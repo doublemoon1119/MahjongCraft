@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverConnection
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameCommandResult
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContextResolver
@@ -47,7 +48,6 @@ import kotlinx.coroutines.withContext
 import net.minecraft.client.multiplayer.ClientPacketListener
 import net.minecraft.server.MinecraftServer
 import java.util.concurrent.CompletableFuture
-import java.util.concurrent.CompletionException
 import java.util.concurrent.RejectedExecutionException
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
@@ -400,7 +400,7 @@ internal object AutotestDrawPresentationStep : AutotestStep {
         suppressCapture: Boolean = false,
         preparationFault: Boolean = false,
     ): HeldDraw? {
-        val ready = ensureGameRunning { startOwnedMatch(it, owned) }
+        val ready = ensureGameRunning { tableId, room -> startOwnedMatch(tableId, room, owned) }
         val running = AutotestWorldServices.services().gameRepository.getGame(tableId)?.matchId
         if (!check("[$name] A game the case started is ready", ready && running != null && running in owned.ownedMatchIds, "match $running")) return null
         val server = checkNotNull(client.singleplayerServer) { "No integrated server" }
@@ -455,7 +455,7 @@ internal object AutotestDrawPresentationStep : AutotestStep {
         val choice = RuleDecisionSubmission.Choice(DebugNotenDeclarationRuleDecisionResolver.REVEAL_TENPAI_OPTION)
         if (!submitPinned(name, "Revealing tenpai is accepted", playerId, key, GameCommand.SubmitRuleDecision(window, choice))) return null
 
-        val parked = awaitServer(name, "The draw presentation waits at the gate", "the bound draw presentation to wait at the gate", server, tableId, attempt) { sample ->
+        val parked = awaitServer(name, "The draw presentation waits at the gate", "the bound draw presentation to wait at the gate", tableId, attempt) { sample ->
             DrawCaseWaits.parked(sample, key)
         } ?: return null
         check(
@@ -482,17 +482,18 @@ internal object AutotestDrawPresentationStep : AutotestStep {
      * 以房主身分開下一場，給 [ensureGameRunning] 當作開下一場的方式。
      *
      * - 場次識別碼由案例先決定，送出要求之前就記為擁有；排入開局的伺服器工作在送出的同一步記下，收拾前等它排入的開局結束。
-     * - 只開案例開始時那一間房，而且之後回到房間的只有案例自己的場次；送出時指定剛讀到的房間狀態，到提交前房間有任何變更時開局被拒絕。
+     * - 只開案例開始時那一間房，而且之後回到房間的只有案例自己的場次；送出時指定讀到的房間狀態，到提交前房間有任何變更時開局被拒絕。
+     * - 等開局完成與核對場次由 [ensureGameRunning] 進行。
      *
      * @param tableId 牌桌。
+     * @param room [ensureGameRunning] 讀到的房間。
      * @param owned 案例自己開的東西。
-     * @return 要求本機玩家坐的起家座位。本機玩家不在房間或開局沒有排入時為 null，已記錄。
+     * @return 要求。本機玩家不在房間或伺服器不接受排入時為 null，已記錄。
      */
-    private suspend fun AutotestContext.startOwnedMatch(tableId: Uuid, owned: CaseResources): Int? {
+    private fun AutotestContext.startOwnedMatch(tableId: Uuid, room: Room, owned: CaseResources): RequestedStart? {
         val server = checkNotNull(client.singleplayerServer) { "No integrated server" }
         val playerId = checkNotNull(client.player).uuid
-        val room = owned.services.roomRepository.getRoom(tableId)
-        if (!check("The room is the one the case started in", owned.baseline.allowsStart(room, owned.returnConfigs), "room $room") || room == null) return null
+        if (!check("The room is the one the case started in", owned.baseline.allowsStart(room, owned.returnConfigs), "room $room")) return null
         val members = room.playerIds
         if (!check("The player is a member of the room", playerId.toKotlinUuid() in members)) return null
         // 與預設的開下一場方式相同，坐到最近一次讀到的座位的下一席。
@@ -510,12 +511,7 @@ internal object AutotestDrawPresentationStep : AutotestStep {
         } catch (rejected: RejectedExecutionException) {
             return null.also { check("The match start is queued", passed = false, detail = "The start could not be scheduled: $rejected") }
         }
-        val queued = awaitFuture("the match start request", start.thenApply { it != null })
-        val detail = when (queued) {
-            is AutotestWaitResult.Failed -> queued.reason
-            is AutotestWaitResult.Ready -> "The player is not on the server or the data is unavailable".takeIf { !queued.value }
-        }
-        return if (check("The match start is queued", detail == null, detail)) seat else null
+        return RequestedStart(seat = seat, matchId = matchId, start = start)
     }
 
     /**
@@ -660,7 +656,6 @@ internal object AutotestDrawPresentationStep : AutotestStep {
      * @param name 案例名稱。
      * @param checkName 檢查內容。
      * @param operation 在等什麼。
-     * @param server 整合伺服器。
      * @param tableId 牌桌。
      * @param attempt 嘗試。
      * @param recordOnOutcome 嘗試已有結果時是否在同一個工作中取樣牌桌，見 [ServerSample.recording]。
@@ -671,31 +666,12 @@ internal object AutotestDrawPresentationStep : AutotestStep {
         name: String,
         checkName: String,
         operation: String,
-        server: MinecraftServer,
         tableId: Uuid,
         attempt: DebugDrawAttempt,
         recordOnOutcome: Boolean = false,
         evaluate: (ServerSample) -> AutotestWaitOutcome<T>,
     ): T? {
-        var pending: CompletableFuture<ServerSample>? = null
-        val result = awaitOutcome(operation) {
-            val current = pending ?: try {
-                CompletableFuture.supplyAsync({ sample(server, tableId, attempt, recordOnOutcome) }, server).also { pending = it }
-            } catch (rejected: RejectedExecutionException) {
-                return@awaitOutcome AutotestWaitOutcome.Failed("The server read could not be scheduled: $rejected")
-            }
-            when {
-                !current.isDone -> AutotestWaitOutcome.Pending("Waiting for a server read")
-                else -> {
-                    pending = null
-                    try {
-                        evaluate(current.join())
-                    } catch (failure: CompletionException) {
-                        AutotestWaitOutcome.Failed("The server read failed: ${failure.cause ?: failure}")
-                    }
-                }
-            }
-        }
+        val result = awaitServerOutcome(operation = operation, sample = { sample(it, tableId, attempt, recordOnOutcome) }, evaluate = evaluate)
         return when (result) {
             is AutotestWaitResult.Ready -> result.value.also { check("[$name] $checkName", passed = true) }
             is AutotestWaitResult.Failed -> null.also { check("[$name] $checkName", passed = false, detail = result.reason) }
@@ -791,7 +767,6 @@ internal object AutotestDrawPresentationStep : AutotestStep {
             name = held.name,
             checkName = "The draw presentation finishes",
             operation = "the outcome of the bound draw presentation",
-            server = server,
             tableId = held.tableId,
             attempt = held.attempt,
             recordOnOutcome = true,

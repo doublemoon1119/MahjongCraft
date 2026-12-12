@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestCheck
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPendingWaits
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestServerSampling
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestTiming
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitAnchors
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
@@ -227,6 +228,29 @@ internal class AutotestContext(
      * @return 工作的結果或失敗原因。
      */
     suspend fun <T> awaitFuture(operation: String, future: CompletableFuture<T>, captured: AutotestWaitAnchors = waitAnchors()): AutotestWaitResult<T> = awaitOutcome(operation, captured) { futureOutcome(operation, future) }
+
+    /**
+     * 在整合伺服器讀取、在這裡判斷，直到判斷等到或不可能等到，見 [awaitOutcome] 與 [AutotestServerSampling]。
+     *
+     * - [sample] 在伺服器執行緒執行，同時最多一次；[evaluate] 在這裡執行，可以記錄檢查。
+     * - [captured] 沒有整合伺服器、伺服器不接受讀取或讀取丟出例外時失敗。
+     *
+     * @param operation 在等什麼。
+     * @param captured 等待依附的世界、連線與伺服器，見 [awaitOutcome]。
+     * @param sample 在伺服器讀一次。
+     * @param evaluate 判斷讀到的內容。
+     * @return 等到的值或失敗原因。
+     */
+    suspend fun <S, T> awaitServerOutcome(
+        operation: String,
+        captured: AutotestWaitAnchors = waitAnchors(),
+        sample: (MinecraftServer) -> S,
+        evaluate: (S) -> AutotestWaitOutcome<T>,
+    ): AutotestWaitResult<T> {
+        val server = captured.server as? MinecraftServer ?: return AutotestWaitResult.Failed("No integrated server for $operation")
+        val sampling = AutotestServerSampling(executor = server) { sample(server) }
+        return awaitOutcome(operation, captured) { sampling.poll(evaluate) }
+    }
 
     /**
      * 目前的世界、連線與整合伺服器，供等待比對。要讓幾段等待依附同一組對象時先取得，再交給 [awaitOutcome]。

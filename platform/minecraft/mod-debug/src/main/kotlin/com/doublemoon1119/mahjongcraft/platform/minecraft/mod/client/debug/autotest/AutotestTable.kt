@@ -4,18 +4,29 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AbortGameUseCase
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionHudController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitAnchors
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.progression.DebugRoundCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.room.DebugRoomCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
+import kotlinx.coroutines.Job
 import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.BuiltInRegistries
+import net.minecraft.server.MinecraftServer
 import net.minecraft.world.phys.Vec3
 import org.koin.core.context.GlobalContext
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.RejectedExecutionException
 import kotlin.math.hypot
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -148,38 +159,66 @@ internal suspend fun AutotestContext.isGameReady(): Boolean {
 /**
  * 確保本機玩家坐在開局的牌桌對局中，而且對局可以接受下一個操作。
  *
- * - 上一場對局已經結束、牌桌回到房間時，以 [restart] 再開一場。
- * - 檢查本機玩家在自己的座位上，這張牌桌每個 AI 座位上也都有角色。
+ * - 先等牌桌有可以接受操作的對局，或回到房間。牌桌回到房間時以 [restart] 再開一場，等開局完成並確認牌桌上是要求的那一場。
+ * - 之後的檢查都針對確認的那一場：本機玩家在自己的座位上，這張牌桌每個 AI 座位上也都有角色，對局可以接受操作。
  * - 牌局的進展是隨機的，可能很早就有人和牌而結束，因此需要牌局的步驟在開始前先呼叫。
- * - 確認這一場在牌桌上之後，它在取得檢查用的對局或之後的檢查期間結束時，從頭再準備一次，必要時再開一場。
- *   第二次準備時這一場又結束就記錄失敗。
- * - 再開一場後，在時限內一直沒讀到新場時記錄失敗，不再準備。自動測試的新場要經過發牌演出，正常進行不會在第一次讀到前
- *   結束，讀不到通常是開局被拒、延遲或故障。
+ * - 確認的那一場在檢查期間回到房間時再準備一次：牌桌必須是那一場回來的房間，從那個房間再開一場；
+ *   牌桌已換成別的場次或別的房間時記錄失敗，不改用別的場次。第二次準備時又結束就記錄失敗。
+ * - 牌桌換成別的場次或被移除時記錄失敗，不改用別的場次。
  *
- * @param restart 牌桌回到房間時要求開下一場，回傳要求本機玩家坐的起家座位，要求失敗時記錄失敗並回傳 null。
- *   之後等新場出現、核對座位與其餘檢查都由這裡進行。等新場出現逾時即失敗，確認新場出現後它才結束時重試一次。
- *   null 時以房主身分讓本機玩家坐到最近一次讀到的座位的下一席，見 [requestNextMatchAtAnotherSeat]。
+ * @param restart 牌桌回到房間時要求開下一場，收到讀到的房間，交回要求；要求失敗時記錄失敗並回傳 null。
+ *   等開局完成、核對場次與座位及其餘檢查都由這裡進行。null 時以房主身分讓本機玩家坐到最近一次讀到的座位的下一席，
+ *   見 [requestNextMatchAtAnotherSeat]。
  * @return 坐在對局中而且對局可以接受操作時為 true。
  */
-internal suspend fun AutotestContext.ensureGameRunning(restart: (suspend (tableId: Uuid) -> Int?)? = null): Boolean {
+internal suspend fun AutotestContext.ensureGameRunning(restart: (suspend (tableId: Uuid, room: Room) -> RequestedStart?)? = null): Boolean {
     val tableId = AutotestTable.tableId ?: return false
-    return when (prepareGame(tableId, restart)) {
-        PreparedGame.READY -> true
-        PreparedGame.FAILED -> false
-        PreparedGame.ENDED -> check("The next match stays open through its checks", prepareGame(tableId, restart) == PreparedGame.READY)
+    val captured = waitAnchors()
+    return when (TableHelperWaits.prepareTwice { returnedFrom -> prepareGame(tableId, restart, captured, returnedFrom) }) {
+        PreparationResult.READY -> true
+        PreparationResult.READY_AFTER_RETURN -> check("The next match stays open through its checks", passed = true)
+        PreparationResult.FAILED -> false
+        PreparationResult.ENDED_TWICE -> check("The next match stays open through its checks", passed = false)
     }
 }
 
-/** [prepareGame] 與 [waitWithinMatch] 的結果。 */
-private enum class PreparedGame {
+/**
+ * 開下一場的要求。
+ *
+ * @property seat 要求本機玩家坐的起家座位。
+ * @property matchId 要求的場次。
+ * @property start 排入開局的結果：開局的工作，沒有排入時為 null。
+ */
+internal class RequestedStart(val seat: Int, val matchId: Uuid, val start: CompletableFuture<Job?>)
+
+/** [waitWithinMatch] 的結果。 */
+private enum class WithinMatch {
     /** 條件成立。 */
     READY,
 
-    /** 檢查失敗，已記錄。 */
-    FAILED,
-
-    /** 等待期間這一場已不在牌桌上，例如結束回到房間。 */
+    /** 這一場先回到房間。 */
     ENDED,
+
+    /** 逾時。 */
+    TIMED_OUT,
+
+    /** 牌桌換成別的場次或被移除，已記錄失敗。 */
+    REPLACED,
+}
+
+/**
+ * 在伺服器執行緒讀一次場地。權威狀態由背景工作更新，查完演出後對局已換掉時當作還不能操作。
+ *
+ * @param server 整合伺服器。
+ * @param venueId 場地識別碼。
+ * @return 讀到的場地。
+ */
+private fun sampleVenue(server: MinecraftServer, venueId: Uuid): VenueSnapshot {
+    val services = AutotestWorldServices.services(server)
+    val state = services.authoritativeStore.state.value
+    val busy = services.presentationBusyTracker.isBusy(venueId)
+    val changed = services.authoritativeStore.state.value.games[venueId] !== state.games[venueId]
+    return VenueSnapshot.of(state = state, venueId = venueId, presentationBusy = busy || changed)
 }
 
 /**
@@ -187,93 +226,150 @@ private enum class PreparedGame {
  *
  * @param tableId 牌桌識別碼。
  * @param restart 開下一場的方式，見 [ensureGameRunning]。
+ * @param captured 準備開始時的世界、連線與伺服器，兩次準備共用。
+ * @param returnedFrom 上一次準備確認的那一場已回到房間時為它：牌桌必須是它回來的房間，見 [TableHelperWaits.returnedRoom]。
+ *   第一次準備時為 null。
  * @return 檢查結果。
  */
-private suspend fun AutotestContext.prepareGame(tableId: Uuid, restart: (suspend (tableId: Uuid) -> Int?)?): PreparedGame {
-    val settled = waitUntil(READY_TIMEOUT) { isGameReady() || hasReturnedToRoom(tableId) }
-    if (!check("The table has a game or a room", settled)) return PreparedGame.FAILED
-    // 對局在等待期間仍會繼續進行，是否要再開一場只看伺服器上的牌桌是不是已經回到房間。
-    val requestedSeat = if (hasReturnedToRoom(tableId)) {
-        (if (restart != null) restart(tableId) else requestNextMatchAtAnotherSeat(tableId)) ?: return PreparedGame.FAILED
-    } else {
-        null
+private suspend fun AutotestContext.prepareGame(
+    tableId: Uuid,
+    restart: (suspend (tableId: Uuid, room: Room) -> RequestedStart?)?,
+    captured: AutotestWaitAnchors,
+    returnedFrom: Uuid?,
+): PreparedGame {
+    val playerId = checkNotNull(client.player).uuid.toKotlinUuid()
+    val checkName = if (returnedFrom == null) "The table has a game or a room" else "The table is the room match $returnedFrom returned to"
+    val settled = awaitServerOutcome(
+        operation = if (returnedFrom == null) "a game or a room at the table" else "the room match $returnedFrom returned to",
+        captured = captured,
+        sample = { sampleVenue(it, tableId) },
+        evaluate = { venue ->
+            // 讀到對局就記下本機玩家的座位，換座位才不會沿用過時的座位，見 [AutotestTable.lastSeat]。
+            venue.game?.let { AutotestTable.rememberSeat(it, playerId) }
+            if (returnedFrom == null) TableHelperWaits.gameOrRoom(venue) else TableHelperWaits.returnedRoom(venue, returnedFrom)
+        },
+    )
+    val venue = when (settled) {
+        is AutotestWaitResult.Ready -> settled.value.also { check(checkName, passed = true) }
+        is AutotestWaitResult.Failed -> return PreparedGame.Failed.also { check(checkName, passed = false, detail = settled.reason) }
     }
-    if (requestedSeat != null) {
-        val opened = waitUntil(READY_TIMEOUT) { AutotestWorldServices.services().gameRepository.getGame(tableId) != null }
-        if (!check("A new match starts", opened)) return PreparedGame.FAILED
+    val game = when (val room = venue.room) {
+        null -> checkNotNull(venue.readyGame)
+        else -> startRequestedMatch(tableId, room, captured, restart) ?: return PreparedGame.Failed
     }
-    val game = AutotestWorldServices.services().gameRepository.getGame(tableId) ?: return PreparedGame.ENDED
     val matchId = game.matchId
-    client.player?.let { AutotestTable.rememberSeat(game, it.uuid.toKotlinUuid()) }
-    if (requestedSeat != null) {
-        val playerId = checkNotNull(client.player).uuid.toKotlinUuid()
-        val seated = game.tableState.players.firstOrNull { it.id == playerId }?.initialSeatIndex
-        if (!check("The new match seats the player at seat $requestedSeat", seated == requestedSeat, "seat $seated")) return PreparedGame.FAILED
-    }
+    AutotestTable.rememberSeat(game, playerId)
     client.setScreen(null)
     val seated = waitWithinMatch(tableId, matchId, SYNC_TIMEOUT) { AutotestTable.isSeated(client) }
-    if (seated != PreparedGame.READY) return checkedWait("The player is seated at the table", seated)
+    if (seated != WithinMatch.READY) return checkedWait("The player is seated at the table", seated, matchId) { null }
     val atSeat = waitWithinMatch(tableId, matchId, SYNC_TIMEOUT) { seatDistance(tableId)?.let { it <= SEAT_TOLERANCE } == true }
-    if (atSeat != PreparedGame.READY) return checkedWait("The player is at their seat", atSeat, "distance ${seatDistance(tableId)}")
+    if (atSeat != WithinMatch.READY) return checkedWait("The player is at their seat", atSeat, matchId) { "distance ${seatDistance(tableId)}" }
     val characters = waitWithinMatch(tableId, matchId, SYNC_TIMEOUT) { tableCharacters(tableId)?.isComplete == true }
-    if (characters != PreparedGame.READY) return checkedWait("Every AI seat at the table has a character", characters, tableCharacters(tableId).toString())
+    if (characters != WithinMatch.READY) return checkedWait("Every AI seat at the table has a character", characters, matchId) { tableCharacters(tableId).toString() }
     // 檢查期間對局會繼續進行，可以接受操作的狀態放在最後確認，緊接著下一個操作。
     val ready = waitWithinMatch(tableId, matchId, READY_TIMEOUT) { isGameReady() }
-    if (ready != PreparedGame.READY) return checkedWait("The game can take the next action", ready)
-    return PreparedGame.READY
+    if (ready != WithinMatch.READY) return checkedWait("The game can take the next action", ready, matchId) { null }
+    return PreparedGame.Ready
+}
+
+/**
+ * 以 [restart] 要求開下一場，等開局完成，確認牌桌上是要求的那一場、本機玩家坐在要求的座位。
+ *
+ * - 排入開局被拒、開局的工作被取消或失敗、開局完成後牌桌不是要求的那一場（被拒、被換掉或已中止）都記錄失敗。
+ * - 等待都依附 [captured]，世界、連線或伺服器換掉時失敗。
+ *
+ * @param tableId 牌桌識別碼。
+ * @param room 讀到的房間，開局以它為準。
+ * @param captured 準備開始時的世界、連線與伺服器。
+ * @param restart 開下一場的方式，見 [ensureGameRunning]。
+ * @return 開好的那一場。失敗時為 null，已記錄。
+ */
+private suspend fun AutotestContext.startRequestedMatch(
+    tableId: Uuid,
+    room: Room,
+    captured: AutotestWaitAnchors,
+    restart: (suspend (tableId: Uuid, room: Room) -> RequestedStart?)?,
+): Game? {
+    val requested = (if (restart != null) restart(tableId, room) else requestNextMatchAtAnotherSeat(room, captured)) ?: return null
+    val job = when (val queued = awaitFuture("the match start request", requested.start, captured)) {
+        is AutotestWaitResult.Failed -> return null.also { check("The match start is queued", passed = false, detail = queued.reason) }
+        is AutotestWaitResult.Ready -> queued.value
+    }
+    if (job == null) return null.also { check("The match start is queued", passed = false, detail = "The player is not on the server or the data is unavailable") }
+    check("The match start is queued", passed = true)
+    val finished = CompletableFuture<Throwable?>()
+    job.invokeOnCompletion { cause -> finished.complete(cause) }
+    val failure = when (val completed = awaitFuture("the match start", finished, captured)) {
+        is AutotestWaitResult.Failed -> completed.reason
+        is AutotestWaitResult.Ready -> completed.value?.let { "The start did not complete: $it" }
+    }
+    if (failure != null) return null.also { check("A new match starts", passed = false, detail = failure) }
+    val started = awaitServerOutcome(
+        operation = "the requested match at the table",
+        captured = captured,
+        sample = { sampleVenue(it, tableId) },
+        evaluate = { TableHelperWaits.startedMatch(it, requested.matchId) },
+    )
+    val game = when (started) {
+        is AutotestWaitResult.Ready -> started.value.also { check("A new match starts", passed = true) }
+        is AutotestWaitResult.Failed -> return null.also { check("A new match starts", passed = false, detail = started.reason) }
+    }
+    val playerId = checkNotNull(client.player).uuid.toKotlinUuid()
+    val seated = game.tableState.players.firstOrNull { it.id == playerId }?.initialSeatIndex
+    return game.takeIf { check("The new match seats the player at seat ${requested.seat}", seated == requested.seat, "seat $seated") }
 }
 
 /**
  * 在 [matchId] 這一場還在牌桌上時等 [condition] 成立。
  *
+ * - 這一場是否還在牌桌上以同一份權威狀態判斷，見 [TableHelperWaits.preparedMatch]。
+ * - 牌桌換成別的場次或被移除時記錄失敗，不改用別的場次。
+ *
  * @param tableId 牌桌識別碼。
  * @param matchId 要等的那一場。
  * @param timeout 最長等待時間。
  * @param condition 要等的條件。
- * @return 條件成立時為 [PreparedGame.READY]，這一場先不在牌桌上時為 [PreparedGame.ENDED]，逾時為 [PreparedGame.FAILED]。
+ * @return 等待的結果。
  */
-private suspend fun AutotestContext.waitWithinMatch(tableId: Uuid, matchId: Uuid, timeout: Duration, condition: suspend () -> Boolean): PreparedGame {
-    suspend fun matchLeft() = AutotestWorldServices.services().gameRepository.getGame(tableId)?.matchId != matchId
-    var ended = false
+private suspend fun AutotestContext.waitWithinMatch(tableId: Uuid, matchId: Uuid, timeout: Duration, condition: suspend () -> Boolean): WithinMatch {
+    fun placement() = TableHelperWaits.preparedMatch(
+        venue = VenueSnapshot.of(state = AutotestWorldServices.services().authoritativeStore.state.value, venueId = tableId, presentationBusy = false),
+        matchId = matchId,
+    )
+    var left: TableHelperWaits.PreparedMatch? = null
     val done = waitUntil(timeout) {
-        ended = matchLeft()
+        left = placement().takeIf { it !is TableHelperWaits.PreparedMatch.Same }
         when {
-            ended -> true
+            left != null -> true
             condition() -> {
                 // 條件可能跨過暫停點讀取，成立後再確認讀到的仍是同一場。
-                ended = matchLeft()
+                left = placement().takeIf { it !is TableHelperWaits.PreparedMatch.Same }
                 true
             }
             else -> false
         }
     }
-    return when {
-        ended -> PreparedGame.ENDED
-        done -> PreparedGame.READY
-        else -> PreparedGame.FAILED
+    return when (val change = left) {
+        is TableHelperWaits.PreparedMatch.Replaced -> WithinMatch.REPLACED.also { check("The prepared match stays at the table", passed = false, detail = change.detail) }
+        TableHelperWaits.PreparedMatch.Returned -> WithinMatch.ENDED
+        else -> if (done) WithinMatch.READY else WithinMatch.TIMED_OUT
     }
 }
 
 /**
- * 記錄一次沒有成立的等待。這一場已結束時不算失敗，只回傳結果。
+ * 記錄一次沒有成立的等待。這一場已回到房間時不算失敗；被換掉時失敗已記錄。
  *
  * @param name 檢查名稱。
- * @param result [waitWithinMatch] 的結果，不是 [PreparedGame.READY]。
- * @param detail 失敗時附上的細節。
- * @return [result]。
+ * @param result [waitWithinMatch] 的結果，不是 [WithinMatch.READY]。
+ * @param matchId 等待的那一場。
+ * @param detail 逾時時附上的細節，只在逾時時讀取。
+ * @return 準備的結果。
  */
-private fun AutotestContext.checkedWait(name: String, result: PreparedGame, detail: String? = null): PreparedGame {
-    if (result == PreparedGame.FAILED) check(name, passed = false, detail = detail)
-    return result
+private suspend fun AutotestContext.checkedWait(name: String, result: WithinMatch, matchId: Uuid, detail: suspend () -> String?): PreparedGame = when (result) {
+    WithinMatch.ENDED -> PreparedGame.Ended(matchId)
+    WithinMatch.TIMED_OUT -> PreparedGame.Failed.also { check(name, passed = false, detail = detail()) }
+    WithinMatch.READY, WithinMatch.REPLACED -> PreparedGame.Failed
 }
-
-/**
- * 伺服器上這張牌桌是否已經回到房間。
- *
- * @param tableId 牌桌識別碼。
- * @return 牌桌是房間時為 true。
- */
-private suspend fun hasReturnedToRoom(tableId: Uuid): Boolean = AutotestWorldServices.services().roomRepository.getRoom(tableId) != null
 
 /**
  * 以房主身分要求再開一場，指定本機玩家坐到最近一次讀到的起家座位的下一席。
@@ -281,16 +377,33 @@ private suspend fun hasReturnedToRoom(tableId: Uuid): Boolean = AutotestWorldSer
  * - 讀到的座位取自 [AutotestTable.lastSeat]。還沒記下時（例如上一場在第一次讀取前就結束）坐座位 0。
  * - 換座位用來檢查新座位沒有被上一場的 AI 擋住。記下的座位若來自更早的一場，新座位可能剛好就是上一場的座位，
  *   這時只少了這項檢查，其餘檢查不受影響。
+ * - 開局以 [room] 為準：房間在排入前換掉時開局被拒，見 [MahjongTableRoomService.start]。
  *
- * @param tableId 牌桌識別碼。
- * @return 要求的座位。本機玩家不在房間或指令失敗時記錄失敗並回傳 null。
+ * @param room 讀到的房間。
+ * @param captured 準備開始時的世界、連線與伺服器。
+ * @return 要求。本機玩家不在房間或伺服器不接受排入時記錄失敗並回傳 null。
  */
-private suspend fun AutotestContext.requestNextMatchAtAnotherSeat(tableId: Uuid): Int? {
-    val playerId = checkNotNull(client.player).uuid.toKotlinUuid()
-    val members = AutotestWorldServices.services().roomRepository.getRoom(tableId)?.playerIds
-    if (!check("The player is a member of the room", members != null && playerId in members)) return null
-    val seat = AutotestTable.lastSeat?.let { (it + 1) % checkNotNull(members).size } ?: 0
-    return seat.takeIf { runCheckedCommand("mahjongcraft debug room start $it") }
+private fun AutotestContext.requestNextMatchAtAnotherSeat(room: Room, captured: AutotestWaitAnchors): RequestedStart? {
+    val playerId = checkNotNull(client.player).uuid
+    val members = room.playerIds
+    if (!check("The player is a member of the room", playerId.toKotlinUuid() in members)) return null
+    val server = captured.server as? MinecraftServer ?: return null.also { check("The match start is queued", passed = false, detail = "No integrated server") }
+    val seat = AutotestTable.lastSeat?.let { (it + 1) % members.size } ?: 0
+    val seatOrder = DebugRoomCommand.seatOrder(members, playerId.toKotlinUuid(), seat)
+    val matchId = Uuid.random()
+    val start = try {
+        CompletableFuture.supplyAsync(
+            {
+                server.playerList.getPlayer(playerId)?.let {
+                    AutotestWorldServices.services(server).roomService.start(player = it, seatOrder = seatOrder, matchId = matchId, expectedRoom = room)
+                }
+            },
+            server,
+        )
+    } catch (rejected: RejectedExecutionException) {
+        return null.also { check("The match start is queued", passed = false, detail = "The start could not be scheduled: $rejected") }
+    }
+    return RequestedStart(seat = seat, matchId = matchId, start = start)
 }
 
 /**
@@ -343,44 +456,95 @@ internal suspend fun AutotestContext.endRoundByCommand(options: String? = null):
 /**
  * 中止 [venueId] 上的對局，等場地回到房間。
  *
- * - 中止以讀到的對局為依據，對局在讀取後又有更新時不會被採用，這時重讀再試，最多 [ABORT_ATTEMPTS] 次。
- * - 對局可能剛好自己結束：中止不被採用，改等它照一般流程回房。一般回房要先播完整場結算，所以等待上限是
- *   [NATURAL_RETURN_TIMEOUT]；中止被採用時是 [SYNC_TIMEOUT]。最後以場地是否回到房間為準。
- *
- * - 指定 [ownedMatchIds] 時只中止其中的場次：讀到的對局是別場時不中止，回傳 false。中止以讀到的對局為依據，讀取與中止之間
- *   換場時中止不被採用，重讀後同樣只中止其中的場次。
+ * - 先讀一次場地。已經是房間時直接成功，例如新建的房間。
+ * - 否則記下讀到的那一場，以場次中止，見 [AbortGameUseCase.abortMatch]：不論它之後又進行到哪一局都會中止，
+ *   後來換上的別場不會被中止。那一場已經自己結束時不中止，改等它照一般流程回房。
+ * - 接著等場地成為那一場回來的房間，見 [TableHelperWaits.matchReturn]。換成別場、牌桌被移除、或結束卻沒有排定回房時失敗。
+ * - 一般回房要先播完整場結算，由伺服器的心跳推進，這裡不設時限。
+ * - 指定 [ownedMatchIds] 時只中止其中的場次：讀到的對局是別場時不中止，回傳 false。
  *
  * @param venueId 場地識別碼。
  * @param reasonId 中止原因。
  * @param diagnostic 中止的診斷說明。
  * @param ownedMatchIds 只中止這些場次。null 時中止讀到的任何一場。
- * @return 場地在時限內是房間時為 true。場地是別場時為 false。
+ * @return 場地成為那一場回來的房間，或一開始就是房間時為 true。讀到的是別場時為 false。其他失敗已記錄並回傳 false。
  */
 internal suspend fun AutotestContext.endMatchAt(venueId: Uuid, reasonId: String, diagnostic: String, ownedMatchIds: Set<Uuid>? = null): Boolean {
-    var aborted = false
-    for (attempt in 1..ABORT_ATTEMPTS) {
-        val game = AutotestWorldServices.services().gameRepository.getGame(venueId) ?: break
-        if (ownedMatchIds != null && game.matchId !in ownedMatchIds) return false
-        aborted = AutotestWorldServices.debug().gameAbort.abort(expectedGame = game, reasonId = reasonId, diagnostic = diagnostic)
-        if (aborted) break
+    val captured = waitAnchors()
+    val first = awaitServerOutcome(
+        operation = "the venue before ending its match",
+        captured = captured,
+        sample = { sampleVenue(it, venueId) },
+        evaluate = { AutotestWaitOutcome.Ready(it) },
+    )
+    val venue = when (first) {
+        is AutotestWaitResult.Ready -> first.value
+        is AutotestWaitResult.Failed -> return false.also { check("The venue can be read before ending its match", passed = false, detail = first.reason) }
     }
-    val timeout = if (aborted) SYNC_TIMEOUT else NATURAL_RETURN_TIMEOUT
-    return waitUntil(timeout) { AutotestWorldServices.services().roomRepository.getRoom(venueId) != null }
+    val game = venue.game
+    if (game == null) return venue.room != null
+    val matchId = game.matchId
+    if (ownedMatchIds != null && matchId !in ownedMatchIds) return false
+    val server = captured.server as? MinecraftServer ?: return false
+    AutotestWorldServices.debug(server).matchAbort.abortMatch(venueId = venueId, matchId = matchId, reasonId = reasonId, diagnostic = diagnostic)
+    val returned = awaitServerOutcome(
+        operation = "match $matchId back to the room",
+        captured = captured,
+        sample = { sampleVenue(it, venueId) },
+        evaluate = { TableHelperWaits.matchReturn(it, matchId) },
+    )
+    return when (returned) {
+        is AutotestWaitResult.Ready -> true
+        is AutotestWaitResult.Failed -> false.also { check("Match $matchId returns to the room", passed = false, detail = returned.reason) }
+    }
 }
 
 /**
- * 以房主身分把房間改成 [config]，等伺服器套用。
+ * 以房主身分把房間改成 [config]，確認伺服器套用。只用來準備測試要的房間設定。
+ *
+ * - 直接寫入房間設定，不經玩家從房間畫面送出設定時的審查與回饋（見 [MahjongTableRoomService.updateConfig]），
+ *   所以不能用來驗證玩家送出的設定。[config] 必須是房間畫面做得到的設定。
+ * - 先讀一次房間，只改讀到的那個房間實例：房間在中間換掉、本機玩家不是房主或設定不被接受時，更新被拒絕，記錄失敗。
+ *   寫入丟出例外時同樣記錄失敗，見 [TableHelperWaits.settingsWriteFailure]。
+ * - 更新被接受後再讀一次，房間必須仍是那個實例、設定仍是 [config]。
  *
  * @param tableId 牌桌識別碼。
  * @param config 新的設定。
  * @param name 檢查名稱。
- * @return 房間已套用時為 true。逾時時已記錄失敗。
+ * @return 房間已套用時為 true。失敗時已記錄。
  */
 internal suspend fun AutotestContext.applyRoomSettings(tableId: Uuid, config: GameConfig, name: String): Boolean {
-    val playerId = checkNotNull(client.player).uuid
-    onServer { server -> AutotestWorldServices.services(server).roomService.updateConfig(checkNotNull(server.playerList.getPlayer(playerId)), config) }
-    val applied = waitUntil(SYNC_TIMEOUT) { AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig == config }
-    return check(name, applied)
+    val playerId = checkNotNull(client.player).uuid.toKotlinUuid()
+    val captured = waitAnchors()
+    val server = captured.server as? MinecraftServer ?: return check(name, passed = false, detail = "No integrated server")
+    val read = awaitServerOutcome(
+        operation = "the room before its settings change",
+        captured = captured,
+        sample = { sampleVenue(it, tableId).room },
+        evaluate = { room -> room?.let { AutotestWaitOutcome.Ready(it) } ?: AutotestWaitOutcome.Failed("The venue is not a room") },
+    )
+    val room = when (read) {
+        is AutotestWaitResult.Ready -> read.value
+        is AutotestWaitResult.Failed -> return check(name, passed = false, detail = read.reason)
+    }
+    val instanceId = room.admission.instanceId
+    val failure = TableHelperWaits.settingsWriteFailure(config) {
+        AutotestWorldServices.debug(server).updateRoomConfig(roomId = tableId, operatorId = playerId, newConfig = config, expectedInstanceId = instanceId)
+    }
+    if (failure != null) return check(name, passed = false, detail = failure)
+    val applied = awaitServerOutcome(
+        operation = "the room after its settings change",
+        captured = captured,
+        sample = { sampleVenue(it, tableId).room },
+        evaluate = { current ->
+            when {
+                current?.admission?.instanceId != instanceId -> AutotestWaitOutcome.Failed("The room was replaced: ${current?.admission?.instanceId}")
+                current.gameConfig != config -> AutotestWaitOutcome.Failed("The room has other settings")
+                else -> AutotestWaitOutcome.Ready(Unit)
+            }
+        },
+    )
+    return check(name, applied is AutotestWaitResult.Ready, (applied as? AutotestWaitResult.Failed)?.reason)
 }
 
 /**
@@ -446,17 +610,11 @@ private suspend fun AutotestContext.tableCharacters(tableId: Uuid): TableCharact
 /** 等牌桌演出結束、換局或再開一場的最長時間。 */
 private val READY_TIMEOUT = 2.minutes
 
-/** [endMatchAt] 中止對局最多嘗試幾次。 */
-private const val ABORT_ATTEMPTS = 3
-
 /** 等用戶端收到伺服器狀態的最長時間。 */
 private val SYNC_TIMEOUT = 10.seconds
 
 /** 輪到本機玩家動作、其他人都在等的階段。 */
 private val LOCAL_TURN_PHASES: Set<TurnPhase> = setOf(TurnPhase.AwaitingAction, TurnPhase.AwaitingDiscard)
-
-/** 對局自己結束時，等它播完整場結算、照一般流程回房的上限。 */
-private val NATURAL_RETURN_TIMEOUT = 1.minutes
 
 /** 玩家或 AI 角色與座位中心水平距離的容許值，與正式入座檢查座位位置的容許值相同。 */
 private const val SEAT_TOLERANCE = 0.25
