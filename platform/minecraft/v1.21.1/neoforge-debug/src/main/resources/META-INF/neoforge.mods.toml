@@ -16,6 +16,10 @@ description = """${description}"""
 [[mixins]]
 config = "mahjongcraft.debug.mixins.json"
 
+# 自動測試記錄伺服器主迴圈每一輪排程的 mixin。
+[[mixins]]
+config = "mahjongcraft.debug.server.mixins.json"
+
 [modproperties.${id}]
 "mahjongcraft:development" = "com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugDevelopmentEntrypoint"
 "mahjongcraft:extension" = "com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugMahjongExtension"

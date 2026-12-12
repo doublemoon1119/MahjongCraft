@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "MinecraftServerTickSampleMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

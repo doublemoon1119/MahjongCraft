@@ -11,7 +11,8 @@
   "icon": "assets/${id}/icon.png",
   "environment": "*",
   "mixins": [
-    "mahjongcraft.debug.mixins.json"
+    "mahjongcraft.debug.mixins.json",
+    "mahjongcraft.debug.server.mixins.json"
   ],
   "entrypoints": {
     "client": [
