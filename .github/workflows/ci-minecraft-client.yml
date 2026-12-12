@@ -77,6 +77,7 @@ jobs:
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: >-
+          mkdir -p build/reports/gc &&
           kotlin .github/scripts/hang-limit.main.kts --limit-minutes 45 --jvm-scope all --evidence build/autotest/supervisor
           --run-dir build/autotest/run --run-id "${AUTOTEST_RUN_ID}" --
           xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24"
@@ -88,7 +89,7 @@ jobs:
           "-Porg.gradle.java.installations.fromEnv=${JAVA_TOOLCHAIN_VARIABLES}"
           "-Porg.gradle.java.installations.auto-download=false"
           "-Pkotlin.compiler.execution.strategy=in-process"
-          "--system-prop=org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+          "--system-prop=org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8 -Xlog:gc:file=${GITHUB_WORKSPACE}/build/reports/gc/client-autotest.log:uptime"
       # Writes outcome.md for every run, and incomplete.md with the phase records, report folders, game logs and
       # thread dumps when the run did not end with a complete summary.
       - name: Collect automated client test evidence
@@ -103,6 +104,16 @@ jobs:
           name: client-autotest-${{ matrix.target }}
           path: build/reports/autotest-client/
           if-no-files-found: ignore
+          retention-days: 7
+      # Gradle's garbage collections during the test, uploaded whatever the outcome to show the memory headroom.
+      # A missing log means Gradle did not get the JVM arguments above, so it fails the job.
+      - name: Upload client test garbage collection log
+        if: always() && steps.client-autotest.outcome != 'skipped'
+        uses: actions/upload-artifact@v7
+        with:
+          name: gc-client-autotest-${{ matrix.target }}
+          path: build/reports/gc/client-autotest.log
+          if-no-files-found: error
           retention-days: 7
       # The run records, the supervisor's record and dumps, and the collector's output.
       - name: Upload automated client test evidence
