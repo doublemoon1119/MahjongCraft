@@ -56,8 +56,21 @@ internal data class AutotestComparisonResult(
  * @property result 結果。
  * @property a A 邊；輸入無法解讀時，識別碼為空。
  * @property b B 邊；輸入無法解讀時，識別碼為空。
+ * @property declaredTargets 比對範圍內的目標（目錄的識別碼，依目錄順序）：有宣告時是宣告中屬於目錄的目標，沒有時是目錄的全部目標。
+ * @property scope 範圍：[AutotestComparison.SCOPE_ALL]、[AutotestComparison.SCOPE_PARTIAL]（部分範圍的結果不能當合併關卡），
+ *   或宣告本身有問題時的 [AutotestComparison.SCOPE_INVALID]。
+ * @property revision 要求兩邊都測的提交；沒有時為 null。
+ * @property scenario 比對依據的情境與版本，例如 `server-matches v1`；定義檔無法讀取時為 null。
  */
-internal data class AutotestComparisonRun(val result: AutotestComparisonResult, val a: AutotestComparisonSide, val b: AutotestComparisonSide)
+internal data class AutotestComparisonRun(
+    val result: AutotestComparisonResult,
+    val a: AutotestComparisonSide,
+    val b: AutotestComparisonSide,
+    val declaredTargets: List<String> = emptyList(),
+    val scope: String = AutotestComparison.SCOPE_ALL,
+    val revision: String? = null,
+    val scenario: String? = null,
+)
 
 /**
  * 一邊的輸入。
@@ -80,7 +93,11 @@ internal data class AutotestComparisonSide(val name: String, val runIds: List<St
  * @property definition 情境定義。
  * @property targets 每邊都必須各有一份報告的目標，例如 `minecraft_v1.21.1_fabric`。
  */
-internal class AutotestComparison(private val definition: AutotestScenarioDefinition, private val targets: List<String>) {
+internal class AutotestComparison(
+    private val definition: AutotestScenarioDefinition,
+    private val targets: List<String>,
+    private val revision: String? = null,
+) {
     /** 第一段應有的每場證據。 */
     private val startInventory = PhaseInventory.of(definition.inventory(AutotestScenarioDefinition.PHASE_START))
 
@@ -162,8 +179,24 @@ internal class AutotestComparison(private val definition: AutotestScenarioDefini
      * @property outcomes 各場的終局。
      * @property replays 各場的牌譜。
      * @property replayFiles 各場牌譜檔的實際路徑，指紋不同時用來找第一個不同。
+     * @property decisions 各場各區段的 AI 決策次數，鍵如 `mahjongcraft:riichi 1 after-restart`。
      */
-    private class TargetEvidence(val revision: String, val outcomes: Map<Key, Outcome>, val replays: Map<Key, Replay>, val replayFiles: Map<Key, Path>)
+    private class TargetEvidence(
+        val revision: String,
+        val outcomes: Map<Key, Outcome>,
+        val replays: Map<Key, Replay>,
+        val replayFiles: Map<Key, Path>,
+        val decisions: Map<String, Long>,
+    )
+
+    /**
+     * 一段報告通過驗證的每場證據。
+     *
+     * @property outcomes 各場的終局。
+     * @property replays 各場的牌譜。
+     * @property decisions 各場各區段的 AI 決策次數。
+     */
+    private class PhaseEvidence(val outcomes: Map<Key, Outcome>, val replays: Map<Key, Replay>, val decisions: Map<String, Long>)
 
     /**
      * 一場驗證過的牌譜檔。
@@ -228,6 +261,7 @@ internal class AutotestComparison(private val definition: AutotestScenarioDefini
         val sides = listOf(a, b).map { side -> side to validateSide(summaryRoot, side, findings) }
         val revisions = sides.flatMap { (_, targets) -> targets.values.map { it.revision } }.toSet()
         if (revisions.size > 1) global.fail("The reports test different revisions: $revisions")
+        if (revision != null && revisions.any { it != revision }) global.fail("The reports test $revisions; expected the pinned revision $revision")
         if (findings.isNotEmpty()) return AutotestComparisonResult(findings, targets, emptyList())
         val (left, right) = sides.map { it.second }
         for (target in targets) {
@@ -240,6 +274,31 @@ internal class AutotestComparison(private val definition: AutotestScenarioDefini
             for (key in one.replays.keys) {
                 if (one.replays[key] != other.replays[key]) {
                     scope.fail("The replays differ: A ${one.replays[key]}, B ${other.replays[key]}; ${replayDifference(key, one, other)}", key)
+                }
+            }
+            for (key in one.decisions.keys) {
+                if (one.decisions[key] != other.decisions[key]) scope.fail("The AI decision counts differ: A ${one.decisions[key]}, B ${other.decisions[key]}", key)
+            }
+        }
+        // 同一模式下各目標打出同樣的牌局：每一邊的其他目標都與第一個目標比對。
+        for ((side, evidence) in sides) {
+            val first = targets.first()
+            for (target in targets.drop(1)) {
+                val scope = Scope(findings, side = side.name, target = target, source = null)
+                val one = evidence.getValue(first)
+                val other = evidence.getValue(target)
+                for (key in one.outcomes.keys) {
+                    if (one.outcomes[key] != other.outcomes[key]) scope.fail("The outcome differs from $first: ${one.outcomes[key]} there, ${other.outcomes[key]} here", key)
+                }
+                for (key in one.replays.keys) {
+                    if (one.replays[key] != other.replays[key]) {
+                        scope.fail("The replay differs from $first; ${replayDifference(key, one, other)} (A is $first, B is $target)", key)
+                    }
+                }
+                for (key in one.decisions.keys) {
+                    if (one.decisions[key] != other.decisions[key]) {
+                        scope.fail("The AI decision count differs from $first: ${one.decisions[key]} there, ${other.decisions[key]} here", key)
+                    }
                 }
             }
         }
@@ -363,7 +422,7 @@ internal class AutotestComparison(private val definition: AutotestScenarioDefini
             }
         }
         // 終局記錄的局號就是牌譜最後一局的局號。
-        val outcomeRounds = listOfNotNull(startRows?.first, resumeRows?.first).flatMap { it.entries }.associate { it.key to it.value.round }
+        val outcomeRounds = listOfNotNull(startRows?.outcomes, resumeRows?.outcomes).flatMap { it.entries }.associate { it.key to it.value.round }
         for (file in replayFiles) {
             val round = outcomeRounds[file.key] ?: continue
             if (file.lastRound != null && round != file.lastRound) scope.fail("The outcome ends in round $round, but the replay's last round is ${file.lastRound}", file.key)
@@ -383,8 +442,9 @@ internal class AutotestComparison(private val definition: AutotestScenarioDefini
         if (scope.count != before || revision == null || startRows == null || resumeRows == null) return null
         return TargetEvidence(
             revision = revision,
-            outcomes = startRows.first + resumeRows.first,
-            replays = startRows.second + resumeRows.second,
+            outcomes = startRows.outcomes + resumeRows.outcomes,
+            replays = startRows.replays + resumeRows.replays,
+            decisions = startRows.decisions + resumeRows.decisions,
             replayFiles = replayFiles.associate { it.key to it.path },
         )
     }
@@ -462,7 +522,7 @@ internal class AutotestComparison(private val definition: AutotestScenarioDefini
      * @param folder 報告資料夾，牌譜檔在其中。
      * @param matchIds 這個目標各場的識別碼，兩段共用。
      * @param replayFiles 這個目標的牌譜檔，兩段共用。
-     * @return 這一段的終局與牌譜；證據無法讀取時為 null。
+     * @return 這一段的終局、牌譜與 AI 決策次數；證據無法讀取時為 null。
      */
     private fun checkEvidence(
         scope: Scope,
@@ -472,7 +532,7 @@ internal class AutotestComparison(private val definition: AutotestScenarioDefini
         folder: File,
         matchIds: MutableMap<Key, String>,
         replayFiles: MutableList<ReplayFile>,
-    ): Pair<Map<Key, Outcome>, Map<Key, Replay>>? {
+    ): PhaseEvidence? {
         val evidence = report["evidence"] as? JsonObject ?: return null.also { scope.fail("The report has no evidence") }
         if (evidence.long("schema") != SCHEMA) return null.also { scope.fail("Unsupported evidence schema ${evidence["schema"]}") }
         val sections = listOf("outcomes", "aiSegments", "windows", "arrivals", "replays").associateWith { name ->
@@ -509,15 +569,16 @@ internal class AutotestComparison(private val definition: AutotestScenarioDefini
                 val count = row.long(field)
                 if (count != null && count != 0L) scope.fail("The AI segment ${row.string("segment")} has $count $field decisions that fell back to a fixed command", key)
             }
-            (key to row.string("segment")) to row.string("step")
+            Triple(key to row.string("segment"), row.string("step"), row.long("decided"))
         }
         checkUnique(scope, "AI segment", segments.map { it.first })
-        checkKeys(scope, "AI segment", segments.toMap(), inventory.aiSegments)
+        checkKeys(scope, "AI segment", segments.associate { it.first to it.second }, inventory.aiSegments)
+        val decisions = segments.mapNotNull { (key, _, decided) -> decided?.takeIf { it >= 0 }?.let { "${key.first} ${key.second}" to it } }.toMap()
         checkWindows(scope, rows.getValue("windows"), rows.getValue("arrivals"), inventory, mode) { key, row -> join(key, row) }
         val replays = keyed(scope, "replay", rows.getValue("replays")) { row, key -> row.string("step").also { join(key, row) } }
         checkKeys(scope, "replay", replays.mapValues { it.value.second }, inventory.replays)
         val parsedReplays = replays.mapNotNull { (key, value) -> parseReplay(scope, key, value.first, folder, replayFiles)?.let { key to it } }.toMap()
-        return parsedOutcomes to parsedReplays
+        return PhaseEvidence(parsedOutcomes, parsedReplays, decisions)
     }
 
     /**
@@ -710,6 +771,15 @@ internal class AutotestComparison(private val definition: AutotestScenarioDefini
 
     /** 模式、格式版本與報告的寫法。 */
     companion object {
+        /** 範圍：目錄的全部目標。 */
+        const val SCOPE_ALL: String = "all"
+
+        /** 範圍：只有目錄的部分目標。 */
+        const val SCOPE_PARTIAL: String = "partial"
+
+        /** 範圍：宣告的目標本身有問題。 */
+        const val SCOPE_INVALID: String = "invalid"
+
         /** 原速。 */
         const val NORMAL: String = "normal"
 
@@ -726,12 +796,23 @@ internal class AutotestComparison(private val definition: AutotestScenarioDefini
          * @param runsA A 邊各輪的識別碼，以逗號分隔。
          * @param runsB B 邊各輪的識別碼，以逗號分隔。
          * @param modes 兩邊的模式，以逗號分隔。
-         * @param targets 取得應比對的目標。
+         * @param targets 取得目標目錄中有伺服器自動測試的目標，依目錄順序。
+         * @param declaredTargets 只比對這些目標（目錄的識別碼，以逗號分隔）；沒有時比對全部。
+         * @param revision 兩邊都必須測的完整提交；沒有時只要求兩邊相同。
          * @param scenarioFile 情境定義檔。
          * @param summaryRoot 伺服器總報告的根資料夾。
          * @return 輸入與結果。
          */
-        fun run(runsA: String?, runsB: String?, modes: String?, targets: () -> List<String>, scenarioFile: File, summaryRoot: File): AutotestComparisonRun {
+        fun run(
+            runsA: String?,
+            runsB: String?,
+            modes: String?,
+            targets: () -> List<AutotestServerTarget>,
+            declaredTargets: String? = null,
+            revision: String? = null,
+            scenarioFile: File,
+            summaryRoot: File,
+        ): AutotestComparisonRun {
             val problems = mutableListOf<String>()
             val modeList = split(modes, "mahjongcraftCompareModes", problems)
             if (modes != null && modeList.size != 2) problems += "mahjongcraftCompareModes must name two modes, for example normal,accelerated: $modes"
@@ -744,18 +825,40 @@ internal class AutotestComparison(private val definition: AutotestScenarioDefini
             } catch (unreadable: IOException) {
                 null.also { problems += "The scenario definition $scenarioFile cannot be read: ${unreadable.message}" }
             }
-            val expected = try {
+            val catalog = try {
                 targets()
             } catch (invalid: GradleException) {
-                emptyList<String>().also { problems += "The target catalog cannot be read: ${invalid.message}" }
+                emptyList<AutotestServerTarget>().also { problems += "The target catalog cannot be read: ${invalid.message}" }
             } catch (unreadable: UncheckedIOException) {
-                emptyList<String>().also { problems += "The target catalog cannot be read: ${unreadable.message}" }
+                emptyList<AutotestServerTarget>().also { problems += "The target catalog cannot be read: ${unreadable.message}" }
             }
+            val ids = catalog.map { it.id }
+            val declarationProblems = mutableListOf<String>()
+            val declared = declaredTargets?.let { split(it, "mahjongcraftCompareTargets", declarationProblems) }
+            if (declared != null) {
+                if (declared.toSet().size != declared.size) declarationProblems += "mahjongcraftCompareTargets lists a target twice: $declaredTargets"
+                val unknown = declared.filter { it !in ids }
+                if (unknown.isNotEmpty()) declarationProblems += "mahjongcraftCompareTargets names targets that are not in the catalog: $unknown; expected some of $ids"
+            }
+            problems += declarationProblems
+            // 範圍依目錄順序；第一個目標是跨目標比對的基準。
+            val selected = if (declared == null) catalog else catalog.filter { it.id in declared }
+            val scope = when {
+                declarationProblems.isNotEmpty() -> SCOPE_INVALID
+                selected.size == catalog.size -> SCOPE_ALL
+                else -> SCOPE_PARTIAL
+            }
+            val declaredIds = selected.map { it.id }
+            val pinned = revision?.takeIf(REVISION::matches)
+            if (revision != null && pinned == null) problems += "mahjongcraftCompareRevision is not a full commit hash: $revision"
+            val expected = selected.map { it.name }
+            val scenario = definition?.let { "${it.scenario} v${it.version}" }
             if (problems.isNotEmpty() || definition == null) {
                 val findings = problems.map { AutotestComparisonFinding(side = null, target = null, source = null, key = null, message = it) }
-                return AutotestComparisonRun(AutotestComparisonResult(findings, expected, emptyList()), a, b)
+                return AutotestComparisonRun(AutotestComparisonResult(findings, expected, emptyList()), a, b, declaredIds, scope, revision, scenario)
             }
-            return AutotestComparisonRun(AutotestComparison(definition, expected).compare(summaryRoot, a, b), a, b)
+            val result = AutotestComparison(definition, expected, pinned).compare(summaryRoot, a, b)
+            return AutotestComparisonRun(result, a, b, declaredIds, scope, pinned, scenario)
         }
 
         /**
@@ -793,17 +896,25 @@ internal class AutotestComparison(private val definition: AutotestScenarioDefini
         /**
          * 比對結果的 Markdown。
          *
-         * @param result 結果。
-         * @param a A 邊。
-         * @param b B 邊。
+         * @param run 輸入與結果。
          * @return Markdown 文字。
          */
-        fun markdown(result: AutotestComparisonResult, a: AutotestComparisonSide, b: AutotestComparisonSide): String = buildString {
+        fun markdown(run: AutotestComparisonRun): String = buildString {
+            val result = run.result
             appendLine("# Automated server test comparison")
             appendLine()
             appendLine("- Result: ${if (result.passed) "PASSED" else "FAILED"}")
-            listOf(a, b).forEach { appendLine("- ${it.name} (${it.mode}): ${it.runIds.joinToString()}") }
+            appendLine("- Scope: ${run.scope}; catalog targets in scope: ${run.declaredTargets.joinToString().ifEmpty { "none" }}")
+            when (run.scope) {
+                SCOPE_PARTIAL -> appendLine("- This comparison does not cover every catalog target and cannot stand for the full comparison.")
+                SCOPE_INVALID -> appendLine("- The declared targets are invalid; this comparison cannot stand for the full comparison.")
+            }
+            listOf(run.a, run.b).forEach { appendLine("- ${it.name} (${it.mode}): ${it.runIds.joinToString()}") }
+            appendLine("- Expected targets: ${result.expectedTargets.joinToString().ifEmpty { "none" }}")
             appendLine("- Compared targets: ${result.comparedTargets.joinToString().ifEmpty { "none" }}")
+            appendLine("- Cross-target: ${crossTarget(result)}")
+            appendLine("- Phases: start, resume; every match of the scenario ${run.scenario ?: "(unreadable)"}")
+            appendLine("- Revision: ${run.revision ?: "any, the same on both sides"}")
             if (result.findings.isEmpty()) return@buildString
             appendLine()
             appendLine("## Findings")
@@ -817,17 +928,18 @@ internal class AutotestComparison(private val definition: AutotestScenarioDefini
         /**
          * 比對結果的 JSON。
          *
-         * @param result 結果。
-         * @param a A 邊。
-         * @param b B 邊。
+         * @param run 輸入與結果。
          * @return JSON 文字。
          */
-        fun json(result: AutotestComparisonResult, a: AutotestComparisonSide, b: AutotestComparisonSide): String = buildJsonObject {
+        fun json(run: AutotestComparisonRun): String = buildJsonObject {
+            val result = run.result
             put("passed", JsonPrimitive(result.passed))
+            put("scope", JsonPrimitive(run.scope))
+            put("declaredTargets", JsonArray(run.declaredTargets.map(::JsonPrimitive)))
             put(
                 "sides",
                 JsonArray(
-                    listOf(a, b).map { side ->
+                    listOf(run.a, run.b).map { side ->
                         buildJsonObject {
                             put("name", JsonPrimitive(side.name))
                             put("mode", JsonPrimitive(side.mode))
@@ -836,7 +948,12 @@ internal class AutotestComparison(private val definition: AutotestScenarioDefini
                     },
                 ),
             )
+            put("expectedTargets", JsonArray(result.expectedTargets.map(::JsonPrimitive)))
             put("comparedTargets", JsonArray(result.comparedTargets.map(::JsonPrimitive)))
+            put("crossTarget", JsonPrimitive(crossTarget(result)))
+            put("phases", JsonArray(listOf(JsonPrimitive("start"), JsonPrimitive("resume"))))
+            put("scenario", JsonPrimitive(run.scenario))
+            put("revision", JsonPrimitive(run.revision))
             put(
                 "findings",
                 JsonArray(
@@ -852,6 +969,18 @@ internal class AutotestComparison(private val definition: AutotestScenarioDefini
                 ),
             )
         }.toString()
+
+        /**
+         * 跨目標比對的說明。
+         *
+         * @param result 結果。
+         * @return 說明。
+         */
+        private fun crossTarget(result: AutotestComparisonResult): String = when (result.expectedTargets.size) {
+            0 -> "no target"
+            1 -> "no pair: only one target"
+            else -> "each side's targets are compared with ${result.expectedTargets.first()}"
+        }
 
         /**
          * 讀一個 JSON 物件檔。

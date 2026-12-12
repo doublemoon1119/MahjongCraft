@@ -139,6 +139,59 @@ class AutotestAggregateTest {
         assertTrue(summaries.any { it.contains("\"runId\":\"${runIds[1]}\"") && it.contains("\"complete\":true") }, summaries.toString())
     }
 
+    /**
+     * 比對任務經過設定快取仍依目錄順序取目標，每個屬性都影響結果：
+     *
+     * - 目錄刻意不依字母順序；第二次執行重用快取，預期的目標與範圍不變。
+     * - 換宣告的目標或釘選的提交，結果跟著改變。
+     */
+    @Test
+    fun `the comparison keeps catalog order and properties through the configuration cache`() = withFixture(withLoader = false) { root ->
+        val catalog = root.resolve("gradle/platform/test/v1/targets.toml").apply { parentFile.mkdirs() }
+        catalog.writeText(
+            buildString {
+                appendLine("schema-version = 1")
+                for (loader in listOf("zeta", "alpha")) {
+                    root.resolve("platform/test/v1/$loader").mkdirs()
+                    appendLine()
+                    appendLine("[[targets]]")
+                    appendLine("id = \"test-v1-$loader\"")
+                    appendLine("platform = \"test\"")
+                    appendLine("java-toolchain = 17")
+                    appendLine("java-release = 17")
+                    appendLine("modules = [\"platform/test/v1/$loader\"]")
+                    appendLine()
+                    appendLine("[targets.attributes]")
+                    appendLine("loader = \"$loader\"")
+                }
+            },
+        )
+        val output = root.resolve("build/reports/autotest-compare")
+        var json = ""
+        // 每次執行都必須新增恰好一個結果資料夾；讀的是這一次的結果。
+        val compare = { extra: List<String> ->
+            val before = output.listFiles().orEmpty().toSet()
+            val result = runner(root, "compareAutotestServerRuns", "-PmahjongcraftCompareA=a", "-PmahjongcraftCompareB=b", "-PmahjongcraftCompareModes=normal,accelerated", "--configuration-cache", *extra.toTypedArray())
+                .buildAndFail()
+            val added = output.listFiles().orEmpty().toSet() - before
+            assertTrue(added.size == 1, "$added")
+            json = added.single().resolve("compare.json").readText()
+            result
+        }
+        compare(emptyList())
+        val first = json
+        val second = compare(emptyList())
+        assertTrue(second.output.contains("Reusing configuration cache"), second.output)
+        for (report in listOf(first, json)) {
+            assertTrue(report.contains("\"scope\":\"all\"") && report.contains("\"declaredTargets\":[\"test-v1-zeta\",\"test-v1-alpha\"]"), report)
+            assertTrue(report.contains("\"expectedTargets\":[\"test_v1_zeta\",\"test_v1_alpha\"]") && report.contains("compared with test_v1_zeta"), report)
+        }
+        compare(listOf("-PmahjongcraftCompareTargets=test-v1-alpha"))
+        assertTrue(json.contains("\"scope\":\"partial\"") && json.contains("\"expectedTargets\":[\"test_v1_alpha\"]"), json)
+        compare(listOf("-PmahjongcraftCompareRevision=abc"))
+        assertTrue(json.contains("not a full commit hash"), json)
+    }
+
     /** 單獨執行遊戲任務時也開始新的一輪，寫出清單。 */
     @Test
     fun `a game task run alone starts a run`() = withFixture(withLoader = true) { root ->

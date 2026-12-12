@@ -19,8 +19,9 @@ import org.gradle.api.tasks.TaskProvider
  *   - `autotest`：`build/reports/autotest/<開始時間>/summary.md`。
  * - 所選目標沒有對應的自動測試時，總任務不啟動任何遊戲並成功。
  * - [AUTOTEST_COMPARE_TASK] 不執行遊戲，比對 [AUTOTEST_SERVER_TASK] 已寫出的兩邊報告（[AutotestCompareTask]），兩邊各輪的識別碼
- *   由 `mahjongcraftCompareA`、`mahjongcraftCompareB` 指定，模式由 `mahjongcraftCompareModes` 指定。結果寫在
- *   `build/reports/autotest-compare/`。
+ *   由 `mahjongcraftCompareA`、`mahjongcraftCompareB` 指定，模式由 `mahjongcraftCompareModes` 指定。選填的
+ *   `mahjongcraftCompareTargets`（目標目錄的識別碼，以逗號分隔）只比對其中幾個目標，`mahjongcraftCompareRevision` 要求兩邊都測
+ *   這個完整提交。結果寫在 `build/reports/autotest-compare/`。
  */
 fun Project.registerAutotestAggregate() {
     tasks.register(AUTOTEST_COMPARE_TASK, AutotestCompareTask::class.java) {
@@ -29,7 +30,10 @@ fun Project.registerAutotestAggregate() {
         runsA.set(providers.gradleProperty("mahjongcraftCompareA"))
         runsB.set(providers.gradleProperty("mahjongcraftCompareB"))
         modes.set(providers.gradleProperty("mahjongcraftCompareModes"))
-        targets.set(provider { autotestServerTargets(PlatformTargetCatalog.loadAll(rootDir)) })
+        val root = rootDir
+        targets.set(provider { autotestServerTargets(PlatformTargetCatalog.loadAll(root)) })
+        declaredTargets.set(providers.gradleProperty("mahjongcraftCompareTargets"))
+        revision.set(providers.gradleProperty("mahjongcraftCompareRevision"))
         scenarioFile.set(layout.projectDirectory.file(AutotestScenarioDefinition.PATH))
         summaryRoot.set(layout.buildDirectory.dir("reports/autotest-server"))
         outputRoot.set(layout.buildDirectory.dir("reports/autotest-compare"))
@@ -108,24 +112,24 @@ private fun Project.registerAutotestSummary(
 }
 
 /**
- * 目標目錄中有伺服器自動測試的目標在報告中的名稱：每個有 `loader` 屬性的目標，由名稱等於載入器的模組執行伺服器自動測試，報告以該模組的
+ * 目標目錄中有伺服器自動測試的目標：每個有 `loader` 屬性的目標，由名稱等於載入器的模組執行伺服器自動測試，報告以該模組的
  * 專案名稱標示，例如 `platform/minecraft/v1.21.1/fabric` 是 `minecraft_v1.21.1_fabric`。
  *
  * @param catalog 整份目標目錄。
- * @return 報告中的目標名稱，依目錄順序。
+ * @return 目標的識別碼與報告中的名稱，依目錄順序。
  * @throws GradleException 一個目標沒有、或有多個名稱等於載入器的模組，或兩個目標對到同一個名稱時拋出。
  */
-internal fun autotestServerTargets(catalog: List<PlatformTarget>): List<String> {
+internal fun autotestServerTargets(catalog: List<PlatformTarget>): List<AutotestServerTarget> {
     val names = catalog.mapNotNull { target ->
         val loader = target.attributes["loader"] ?: return@mapNotNull null
         val modules = target.modules.filter { it.substringAfterLast('/') == loader }
         if (modules.size != 1) throw GradleException("Target ${target.id} needs exactly one $loader module: $modules")
-        target.id to modulePathToProjectPath(modules.single()).substringAfterLast(':')
+        AutotestServerTarget(id = target.id, name = modulePathToProjectPath(modules.single()).substringAfterLast(':'))
     }
     // 兩個目標對到同一個報告名稱時，同一份報告會被兩個目標重複計算。
-    val shared = names.groupBy({ it.second }, { it.first }).filterValues { it.size > 1 }
+    val shared = names.groupBy({ it.name }, { it.id }).filterValues { it.size > 1 }
     if (shared.isNotEmpty()) throw GradleException("Targets share a server autotest report name: $shared")
-    return names.map { it.second }
+    return names
 }
 
 /** 比對兩邊伺服器自動測試報告的總任務名稱。 */

@@ -33,6 +33,9 @@ class AutotestComparisonTest {
     /** 應比對的目標。 */
     private val targets = listOf("minecraft_v1.20.1_fabric", "minecraft_v1.20.1_forge", "minecraft_v1.21.1_fabric", "minecraft_v1.21.1_neoforge")
 
+    /** 目標目錄，刻意不依字母順序：第一個目標（跨目標比對的基準）是 1.21.1 Fabric。 */
+    private val catalog = listOf(targets[2], targets[0], targets[3], targets[1]).map { AutotestServerTarget(id = it.replace('_', '-'), name = it) }
+
     /** 總報告的根資料夾。 */
     private val root: File = createTempDirectory("autotest-compare").toFile()
 
@@ -527,7 +530,7 @@ class AutotestComparisonTest {
             attributes = mapOf("minecraft-version" to "v1.21.1", "loader" to "fabric"),
         )
         val core = fabric.copy(id = "other", modules = listOf("core"), attributes = emptyMap())
-        assertEquals(listOf("minecraft_v1.21.1_fabric"), autotestServerTargets(listOf(fabric, core)))
+        assertEquals(listOf(AutotestServerTarget("minecraft-v1.21.1-fabric", "minecraft_v1.21.1_fabric")), autotestServerTargets(listOf(fabric, core)))
         assertFailsWith<GradleException> { autotestServerTargets(listOf(fabric, fabric.copy(id = "minecraft-v1.21.1-fabric-copy"))) }
         assertFailsWith<GradleException> { autotestServerTargets(listOf(fabric.copy(modules = listOf("platform/minecraft/v1.21.1/mod")))) }
         assertFailsWith<GradleException> {
@@ -535,7 +538,7 @@ class AutotestComparisonTest {
         }
         assertEquals(
             listOf("minecraft_v1.20.1_fabric", "minecraft_v1.20.1_forge", "minecraft_v1.21.1_fabric", "minecraft_v1.21.1_neoforge"),
-            autotestServerTargets(PlatformTargetCatalog.loadAll(File(".."))).sorted(),
+            autotestServerTargets(PlatformTargetCatalog.loadAll(File(".."))).map { it.name }.sorted(),
         )
     }
 
@@ -622,7 +625,7 @@ class AutotestComparisonTest {
             runsA = null,
             runsB = "x,",
             modes = "normal",
-            targets = { targets },
+            targets = { catalog },
             scenarioFile = root.resolve("missing.json"),
             summaryRoot = root,
         )
@@ -663,6 +666,131 @@ class AutotestComparisonTest {
         assertFails("expected ABORTED mahjongcraft:players_offline", compare { a, _ -> offline(a.runs.values.first())["completion"] = "COMPLETED" })
         assertFails("expected ABORTED", compare { a, _ -> offline(a.runs.values.first())["reason"] = "mahjongcraft:schedule_completed" })
         assertFails("The outcome is missing", compare { a, _ -> rows(a.runs.values.first().resume, "outcomes").remove(offline(a.runs.values.first())) })
+    }
+
+    /** 兩邊同模式的配對（原速自我一致、加速自我一致）都可以通過。 */
+    @Test
+    fun `same-mode pairs pass`() {
+        assertEquals(emptyList(), compare(modeA = "normal", modeB = "normal").findings)
+        assertEquals(emptyList(), compare(modeA = "accelerated", modeB = "accelerated").findings)
+    }
+
+    /** 同一邊的目標彼此不同時失敗，即使兩邊一致；問題寫明兩個目標與第一個不同。 */
+    @Test
+    fun `targets of one side must play the same matches`() {
+        val outcome = compare { a, b ->
+            listOf(a, b).forEach { side -> list(rows(side.runs.getValue(targets[2]).resume, "outcomes").first()["scores"])[0] = 1 }
+        }
+        val decisions = compare { a, b -> listOf(a, b).forEach { side -> rows(side.runs.getValue(targets[3]).resume, "aiSegments").first()["decided"] = 11 } }
+        assertFails("The AI decision count differs from ${targets[0]}: 10 there, 11 here", decisions)
+        assertTrue(decisions.findings.any { it.side == "B" && it.target == targets[3] })
+        assertFails("The AI decision counts differ: A 10, B 11", compare { _, b -> rows(b.runs.getValue(targets[3]).start, "aiSegments").first()["decided"] = 11 })
+        assertFails("The outcome differs from ${targets[0]}", outcome)
+        assertTrue(outcome.findings.any { it.side == "A" && it.target == targets[2] })
+        val replay = compare { a, b ->
+            listOf(a, b).forEach { side ->
+                val run = side.runs.getValue(targets[1])
+                run.setReplay("mahjongcraft:riichi", 1, run.replayOf("mahjongcraft:riichi", 1).replace("\"step\":2}", "\"step\":7}"))
+            }
+        }
+        assertFails("The replay differs from ${targets[0]}; first difference at rounds[0].transactions[2].projection.step", replay)
+        assertFails("(A is ${targets[0]}, B is ${targets[1]})", replay)
+    }
+
+    /**
+     * 宣告的範圍：
+     *
+     * - 只比對宣告的目標並標明部分範圍；宣告的順序不影響，跨目標比對的基準是範圍內目錄順序的第一個。
+     * - 沒有宣告與宣告全部目標都是全部範圍，並列出目錄的全部目標。
+     * - 未知、重複或空白的目標是無效範圍；一邊少了範圍內的目標、或多了範圍外的目標都失敗。
+     */
+    @Test
+    fun `declared targets limit the comparison and mark it partial`() {
+        val a = Side("A", "normal")
+        val b = Side("B", "accelerated")
+        // 另一組兩邊：目錄第四個目標的牌譜在兩邊都與其他目標不同。
+        val c = Side("A", "normal")
+        val d = Side("B", "accelerated")
+        listOf(c, d).forEach { side ->
+            val differing = side.runs.getValue(targets[1])
+            differing.setReplay("mahjongcraft:riichi", 0, differing.replayOf("mahjongcraft:riichi", 0).replace("\"step\":2}", "\"step\":7}"))
+        }
+        listOf(a, b, c, d).flatMap { it.runs.values }.forEach { it.write() }
+        val ids = catalog.map { it.id }
+        val run = { declared: String?, sideA: AutotestComparisonSide, sideB: AutotestComparisonSide ->
+            AutotestComparison.run(
+                runsA = sideA.runIds.joinToString(","),
+                runsB = sideB.runIds.joinToString(","),
+                modes = "normal,accelerated",
+                targets = { catalog },
+                declaredTargets = declared,
+                scenarioFile = File("..").resolve(AutotestScenarioDefinition.PATH),
+                summaryRoot = root,
+            )
+        }
+        val only = { side: Side, names: List<String> -> AutotestComparisonSide(side.name, names.map { side.runs.getValue(it).runId }, side.mode) }
+        val single = run(ids[3], only(a, listOf(targets[1])), only(b, listOf(targets[1])))
+        assertEquals(emptyList(), single.result.findings)
+        assertTrue(single.result.passed && single.scope == AutotestComparison.SCOPE_PARTIAL)
+        assertEquals(listOf(targets[1]), single.result.comparedTargets)
+        assertTrue("Scope: partial" in AutotestComparison.markdown(single) && "\"scope\":\"partial\"" in AutotestComparison.json(single))
+        assertTrue("no pair: only one target" in AutotestComparison.markdown(single))
+        // 範圍是目錄的第二與第四個目標，宣告時反過來；第四個目標的牌譜在兩邊都不同，基準是第二個目標。
+        val pair = listOf(targets[0], targets[1])
+        val reversed = "${ids[3]},${ids[1]}"
+        assertTrue(run(reversed, only(a, pair), only(b, pair)).result.passed)
+        val crossed = run(reversed, only(c, pair), only(d, pair))
+        assertEquals(listOf(targets[0], targets[1]), crossed.result.expectedTargets)
+        assertFails("The replay differs from ${targets[0]}; first difference at rounds[0].transactions[2].projection.step", crossed.result)
+        assertTrue("compared with ${targets[0]}" in AutotestComparison.markdown(crossed))
+        assertFails("has 0 reports", run(reversed, only(a, listOf(targets[0])), only(b, pair)).result)
+        val implicit = run(null, a.input(), b.input())
+        val full = run(ids.reversed().joinToString(","), a.input(), b.input())
+        for (each in listOf(implicit, full)) {
+            assertTrue(each.result.passed && each.scope == AutotestComparison.SCOPE_ALL, "${each.result.findings}")
+            assertEquals(catalog.map { it.name }, each.result.expectedTargets)
+            assertTrue("\"scope\":\"all\"" in AutotestComparison.json(each))
+        }
+        assertEquals(ids, implicit.declaredTargets)
+        assertTrue("\"declaredTargets\":[${ids.joinToString(",") { "\"$it\"" }}]" in AutotestComparison.json(implicit))
+        assertFails("not a server report of a compared target", run(ids[3], a.input(), b.input()).result)
+        val unknown = run(ids.joinToString(",") + ",minecraft-v9-fabric", a.input(), b.input())
+        assertFails("not in the catalog", unknown.result)
+        assertEquals(AutotestComparison.SCOPE_INVALID, unknown.scope)
+        assertEquals(ids, unknown.declaredTargets)
+        assertTrue("\"scope\":\"invalid\"" in AutotestComparison.json(unknown) && "declared targets are invalid" in AutotestComparison.markdown(unknown))
+        assertTrue("minecraft-v9-fabric" !in AutotestComparison.json(unknown).substringAfter("\"declaredTargets\":").substringBefore("]"))
+        val crossedJson = AutotestComparison.json(crossed)
+        assertTrue("\"declaredTargets\":[\"${ids[1]}\",\"${ids[3]}\"]" in crossedJson, crossedJson)
+        assertTrue("catalog targets in scope: ${ids[1]}, ${ids[3]}" in AutotestComparison.markdown(crossed))
+        val twice = run("${ids[3]},${ids[3]}", only(a, listOf(targets[1])), only(b, listOf(targets[1])))
+        assertFails("lists a target twice", twice.result)
+        assertEquals(listOf(ids[3]), twice.declaredTargets)
+        val blank = run("${ids[3]},", only(a, listOf(targets[1])), only(b, listOf(targets[1])))
+        assertFails("empty value", blank.result)
+        assertEquals(AutotestComparison.SCOPE_INVALID, blank.scope)
+    }
+
+    /** 釘選的提交：兩邊都測這個提交才通過；格式不對是輸入問題。 */
+    @Test
+    fun `a pinned revision must match both sides`() {
+        val a = Side("A", "normal")
+        val b = Side("B", "accelerated")
+        (a.runs.values + b.runs.values).forEach { it.write() }
+        val run = { revision: String ->
+            AutotestComparison.run(
+                runsA = a.input().runIds.joinToString(","),
+                runsB = b.input().runIds.joinToString(","),
+                modes = "normal,accelerated",
+                targets = { catalog },
+                revision = revision,
+                scenarioFile = File("..").resolve(AutotestScenarioDefinition.PATH),
+                summaryRoot = root,
+            )
+        }
+        assertTrue(run(revision).result.passed)
+        assertFails("expected the pinned revision", run("b".repeat(40)).result)
+        assertFails("not a full commit hash", run("abc").result)
     }
 
     /** 牌譜檔與記錄不符、內容損壞或屬於別場時失敗，即使兩邊同樣錯。 */
@@ -715,7 +843,7 @@ class AutotestComparisonTest {
         val project = org.gradle.testfixtures.ProjectBuilder.builder().withProjectDir(root.resolve("project").apply { mkdirs() }).build()
         val task = project.tasks.register("compare", AutotestCompareTask::class.java) {
             modes.set("normal,accelerated")
-            targets.set(this@AutotestComparisonTest.targets)
+            targets.set(this@AutotestComparisonTest.catalog)
             scenarioFile.set(root.resolve("missing.json"))
             summaryRoot.set(root)
             outputRoot.set(root.resolve("compare"))

@@ -16,7 +16,9 @@ import java.time.format.DateTimeFormatter
 /**
  * 比對兩邊的伺服器自動測試報告（[AutotestComparison]），不執行遊戲。
  *
- * - 應比對的目標是目標目錄中每個有載入器的目標（[autotestServerTargets]），步驟與每場證據的預期來自情境定義檔。
+ * - 應比對的目標是目標目錄中每個有載入器的目標（[autotestServerTargets]）；有 [declaredTargets] 時只比對其中宣告的目標，
+ *   沒有涵蓋全部目標時結果標明是部分範圍。步驟與每場證據的預期來自情境定義檔。
+ * - 有 [revision] 時，兩邊的報告都必須測這個提交。
  * - 每邊以逗號分隔各輪的識別碼；每一輪只測一個目標，每個應比對的目標各一輪。
  * - 模式為兩個以逗號分隔的值，依序是 A 邊與 B 邊預期的刻模式，例如 `normal,accelerated`。
  * - 結果寫在 [outputRoot] 底下每次不同的資料夾（`<時間>-<A 的第一輪前綴>-<B 的第一輪前綴>`），有 `compare.md` 與
@@ -25,7 +27,9 @@ import java.time.format.DateTimeFormatter
  * @property runsA A 邊各輪的識別碼，以逗號分隔。
  * @property runsB B 邊各輪的識別碼，以逗號分隔。
  * @property modes 兩邊預期的刻模式，以逗號分隔。
- * @property targets 應比對的目標。
+ * @property targets 目標目錄中有伺服器自動測試的目標，依目錄順序；範圍內的第一個是跨目標比對的基準。
+ * @property declaredTargets 只比對這些目標（目錄的識別碼，以逗號分隔）；沒有時比對全部。
+ * @property revision 兩邊都必須測的完整提交；沒有時只要求兩邊相同。
  * @property scenarioFile 情境定義檔。
  * @property summaryRoot 伺服器總報告的根資料夾。
  * @property outputRoot 比對結果的根資料夾。
@@ -42,7 +46,13 @@ abstract class AutotestCompareTask : DefaultTask() {
     abstract val modes: Property<String>
 
     @get:Internal
-    abstract val targets: ListProperty<String>
+    abstract val targets: ListProperty<AutotestServerTarget>
+
+    @get:Internal
+    abstract val declaredTargets: Property<String>
+
+    @get:Internal
+    abstract val revision: Property<String>
 
     @get:Internal
     abstract val scenarioFile: RegularFileProperty
@@ -58,17 +68,20 @@ abstract class AutotestCompareTask : DefaultTask() {
     fun compare() {
         // 先建立結果資料夾：輸入有問題時也寫出結果檔。
         val output = uniqueFolder(outputRoot.get().asFile, "${LocalDateTime.now().format(FOLDER_TIME)}-${prefix(runsA.orNull)}-${prefix(runsB.orNull)}")
-        val (result, a, b) = AutotestComparison.run(
+        val run = AutotestComparison.run(
             runsA = runsA.orNull,
             runsB = runsB.orNull,
             modes = modes.orNull,
             targets = targets::get,
+            declaredTargets = declaredTargets.orNull,
+            revision = revision.orNull,
             scenarioFile = scenarioFile.get().asFile,
             summaryRoot = summaryRoot.get().asFile,
         )
+        val result = run.result
         val markdown = output.resolve("compare.md")
-        AutotestRun.writeAtomically(markdown, AutotestComparison.markdown(result, a, b))
-        AutotestRun.writeAtomically(output.resolve("compare.json"), AutotestComparison.json(result, a, b))
+        AutotestRun.writeAtomically(markdown, AutotestComparison.markdown(run))
+        AutotestRun.writeAtomically(output.resolve("compare.json"), AutotestComparison.json(run))
         logger.lifecycle("Automated server test comparison: {}", markdown.absolutePath)
         if (!result.passed) throw GradleException("The automated server test runs do not match (${result.findings.size} findings). See ${markdown.absolutePath}")
     }
