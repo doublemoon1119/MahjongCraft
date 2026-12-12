@@ -36,20 +36,21 @@ internal object AutotestOfflinePauseStep : AutotestStep {
         val id = checkNotNull(tableId)
         if (!context.check("The table location is registered", context.waitUntil { AutotestWorldServices.services().tableLocationRegistry.get(id) != null })) return
         if (!openRoom(context, table, bot, id)) return
-        if (!startMatch(context, table, bot, id)) return
+        val matchId = startMatch(context, table, bot, id) ?: return
 
         val standing = table.standingPosition
         if (!context.teleport(x = standing.x, y = standing.y, z = standing.z, yaw = 0f, pitch = 30f)) return
         context.onServer { AutotestBotPlayer.leave(bot) }
-        val paused = context.waitUntil { AutotestWorldServices.services().offlineMatchPause.isPaused(id) }
-        if (!context.check("The match pauses once its seated player is offline", paused)) return
-        val shown = context.waitUntil { context.roundInfo(id)?.offlinePaused == true }
-        if (!context.check("The spectator's round info shows the pause", shown)) return
+        val paused = context.awaitWhileMatchAt("The match pauses once its seated player is offline", id, matchId) {
+            AutotestWorldServices.services().offlineMatchPause.isPaused(id)
+        }
+        if (!paused) return
+        if (!context.awaitWhileMatchAt("The spectator's round info shows the pause", id, matchId) { context.roundInfo(id)?.offlinePaused == true }) return
         val panel = checkNotNull(context.roundInfo(id)).position()
         // 局況顯示永遠面向鏡頭，從南方平視即可看到整塊面板。
         context.screenshotFrom("offline-pause", eye = Vec3(panel.x, panel.y, panel.z + CAMERA_DISTANCE), yaw = CAMERA_YAW, pitch = 0f)
 
-        abortPausedMatch(context, id)
+        abortPausedMatch(context, id, matchId)
     }
 
     /**
@@ -86,22 +87,29 @@ internal object AutotestOfflinePauseStep : AutotestStep {
      * @param table 機器人的牌桌。
      * @param bot 機器人玩家。
      * @param tableId 牌桌識別碼。
-     * @return 機器人的決策時間開始倒數時為 true。
+     * @return 機器人的決策時間開始倒數時為開好的那一場；失敗時為 null，已記錄。
      */
-    private suspend fun startMatch(context: AutotestContext, table: AutotestServerTable, bot: ServerPlayer, tableId: Uuid): Boolean {
+    private suspend fun startMatch(context: AutotestContext, table: AutotestServerTable, bot: ServerPlayer, tableId: Uuid): Uuid? {
         val runtime = AutotestWorldServices.runtime()
         val members = checkNotNull(runtime.services.roomRepository.getRoom(tableId)).playerIds
         val seatOrder = listOf(bot.playerId()) + (members - bot.playerId())
-        context.onServer { server ->
+        val matchId = Uuid.random()
+        val started = context.onServer { server ->
             // 目前的執行環境與讀取名單時相同，才用這份名單開局。
             val current = AutotestWorldServices.runtime(server)
             if (current === runtime) {
-                AutotestServerTable.rooms(current.services).start(player = bot, seatOrder = seatOrder, matchSeed = table.matchSeed(0))
+                AutotestServerTable.rooms(current.services).start(player = bot, seatOrder = seatOrder, matchSeed = table.matchSeed(0), matchId = matchId)
+            } else {
+                null
             }
         }
-        if (!context.check("The bot starts a match", context.waitUntil { AutotestWorldServices.services().gameRepository.getGame(tableId) != null })) return false
-        val counting = context.waitUntil { AutotestWorldServices.services().decisionTimerManager.getStatuses(tableId)[bot.playerId()] != null }
-        return context.check("The bot's decision time is counting down", counting)
+        if (!context.awaitJob("The bot's match start finishes", started)) return null
+        val game = AutotestWorldServices.services().gameRepository.getGame(tableId)
+        if (!context.check("The bot starts a match", game?.matchId == matchId, "match ${game?.matchId}")) return null
+        val counting = context.awaitWhileMatchAt("The bot's decision time is counting down", tableId, matchId) {
+            AutotestWorldServices.services().decisionTimerManager.getStatuses(tableId)[bot.playerId()] != null
+        }
+        return matchId.takeIf { counting }
     }
 
     /**
@@ -109,16 +117,16 @@ internal object AutotestOfflinePauseStep : AutotestStep {
      *
      * @param context 步驟環境。
      * @param tableId 牌桌識別碼。
+     * @param matchId 暫停中的那一場。
      */
-    private suspend fun abortPausedMatch(context: AutotestContext, tableId: Uuid) {
+    private suspend fun abortPausedMatch(context: AutotestContext, tableId: Uuid, matchId: Uuid) {
         // 先記下原本的設定與這次的整合伺服器，再修改暫停時限。
         val (server, original) = context.onServer { server -> server to AutotestWorldServices.services(server).configState.current }
         try {
             context.onServer { current ->
                 if (current === server) AutotestWorldServices.services(current).configState.replace(original.copy(offlinePauseTimeout = 1.seconds))
             }
-            val aborted = context.waitUntil { AutotestWorldServices.services(server).gameRepository.getGame(tableId) == null }
-            context.check("The paused match is aborted once the pause limit has passed", aborted)
+            context.awaitMatchLeaves("The paused match is aborted once the pause limit has passed", tableId, matchId)
         } finally {
             withContext(NonCancellable) {
                 context.onServer { current ->

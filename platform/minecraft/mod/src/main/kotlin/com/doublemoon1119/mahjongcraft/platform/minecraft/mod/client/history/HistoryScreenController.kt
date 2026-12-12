@@ -207,6 +207,8 @@ class HistoryScreenController internal constructor(
         session.open()
     }
 
+    override fun automationOpenPending(): Boolean = pending != null
+
     override fun automationSnapshot(): HistoryScreenAutomationSnapshot? {
         val session = active?.takeIf { it.isOpen } ?: return null
         val state = session.controller.state.value

@@ -39,6 +39,8 @@ import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
@@ -110,7 +112,8 @@ class HistoryGenerationControllerTest {
             limits = UNLIMITED,
         )
         try {
-            assertEquals(HistoryGenerationStartResult.Started, controller.start("mahjongcraft:riichi/history_scenario/east", 2))
+            val started = assertIs<HistoryGenerationStartResult.Started>(controller.start("mahjongcraft:riichi/history_scenario/east", 2))
+            assertEquals(started.batchId, controller.snapshot()?.batchId, "The progress belongs to the started batch")
             awaitFactoryEntry(entered, controller)
             assertEquals(HistoryGenerationStartResult.Busy, controller.start("mahjongcraft:riichi/history_scenario/east", 1))
             assertTrue(controller.cancel())
@@ -164,7 +167,7 @@ class HistoryGenerationControllerTest {
         )
         try {
             val staleSession = checkNotNull(writer.currentSessionId)
-            assertEquals(HistoryGenerationStartResult.Started, controller.start("mahjongcraft:riichi/history_scenario/east", 1))
+            val stale = assertIs<HistoryGenerationStartResult.Started>(controller.start("mahjongcraft:riichi/history_scenario/east", 1))
             awaitFactoryEntry(entered, controller)
             writer.detach()
             writer.attach(secondPath)
@@ -184,7 +187,10 @@ class HistoryGenerationControllerTest {
             assertFalse(secondStart.isCompleted, "The second start still waits for the previous batch's cleanup")
             release.complete(Unit)
             val results = listOf(freshStart.await(), secondStart.await())
-            assertEquals(setOf(HistoryGenerationStartResult.Started, HistoryGenerationStartResult.Busy), results.toSet())
+            assertEquals(1, results.count { it == HistoryGenerationStartResult.Busy })
+            val fresh = results.filterIsInstance<HistoryGenerationStartResult.Started>().single()
+            assertNotEquals(stale.batchId, fresh.batchId, "A later batch gets a new identity")
+            assertEquals(fresh.batchId, controller.snapshot()?.batchId, "The progress belongs to the later batch")
         } finally {
             release.complete(Unit)
             scope.cancelAndJoin()

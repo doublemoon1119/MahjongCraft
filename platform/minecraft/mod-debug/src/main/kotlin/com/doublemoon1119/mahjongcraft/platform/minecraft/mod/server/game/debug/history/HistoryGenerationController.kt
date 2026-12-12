@@ -155,10 +155,11 @@ class HistoryGenerationController(
                 scope.coroutineContext.ensureActive()
                 cancellationRequested.set(false)
                 sessionId = session
-                state.value = HistoryGenerationProgress(label, count)
+                val batchId = Uuid.random()
+                state.value = HistoryGenerationProgress(batchId = batchId, scenarioId = label, requested = count)
                 job = scope.launch(dispatchers.default, start = CoroutineStart.LAZY) { runBatch(count, session, create, verify) }
                 job?.start()
-                HistoryGenerationStartResult.Started
+                HistoryGenerationStartResult.Started(batchId)
             }
             // 等待期間又有前一個 session 的批次時重來一輪。
             if (published != null) return published

@@ -13,11 +13,14 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldServices
+import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HistoryGenerationStartResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixture
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixtures
+import kotlinx.coroutines.launch
 import net.minecraft.client.gui.screens.Screen
 import org.koin.core.context.GlobalContext
 import org.lwjgl.glfw.GLFW
+import java.util.concurrent.CompletableFuture
 
 /**
  * 產生固定內容的測試牌譜並檢查牌譜畫面。
@@ -112,19 +115,45 @@ internal object AutotestReplayStep : AutotestStep {
     }
 
     /**
-     * 產生一份測試牌譜並等它封存完成。等待與最終讀取都使用開始時這個存檔的產生器。
+     * 產生一份測試牌譜並等它封存完成。開始與等待都使用開始時這個存檔的產生器，等待只看這次開始的那一批。
+     *
+     * 以失敗結束：
+     * - 產生器拒絕開始，例如已有一批在執行、政策不允許或儲存不可用；
+     * - 產生器不再屬於目前的存檔，或進度換成了別的一批；
+     * - 這一批記下了停止的原因。
      *
      * @param fixture 測試牌譜。
      * @return 封存的對局識別碼。失敗時為 null。
      */
     private suspend fun AutotestContext.generate(fixture: HistoryFixture): String? {
         val generation = historyGeneration()
-        if (!runCheckedCommand("mahjongcraft debug history fixture ${fixture.id}")) return null
-        val finished = waitUntil { generation.snapshot()?.let { it.scenarioId == fixture.id && !it.running } == true }
-        val progress = generation.snapshot()
+        val services = AutotestWorldServices.services()
+        val started = CompletableFuture<HistoryGenerationStartResult>()
+        services.appScope.launch(services.dispatchers.main) {
+            started.complete(generation.startFixture(fixture.id))
+        }.invokeOnCompletion { cause -> if (cause != null) started.completeExceptionally(cause) }
+        val batchId = when (val admitted = awaitFuture("the start of history fixture ${fixture.id}", started)) {
+            is AutotestWaitResult.Failed -> return null.also { check("Fixture ${fixture.id} starts generating", passed = false, detail = admitted.reason) }
+            is AutotestWaitResult.Ready -> when (val result = admitted.value) {
+                is HistoryGenerationStartResult.Started -> result.batchId
+                else -> return null.also { check("Fixture ${fixture.id} starts generating", passed = false, detail = "The generation refused to start: $result") }
+            }
+        }
+        val finished = awaitOutcome(operation = "history fixture ${fixture.id}") {
+            val progress = generation.snapshot()
+            when {
+                progress == null -> AutotestWaitOutcome.Failed("The history generation no longer belongs to this save")
+                progress.batchId != batchId -> AutotestWaitOutcome.Failed("Another generation batch replaced this one: $progress")
+                progress.failure != null -> AutotestWaitOutcome.Failed("The history generation stopped: ${progress.failure}")
+                !progress.running -> AutotestWaitOutcome.Ready(progress)
+                else -> AutotestWaitOutcome.Pending("progress $progress")
+            }
+        }
+        val progress = (finished as? AutotestWaitResult.Ready)?.value
         val archived = progress?.archivedMatchIds?.singleOrNull()
-        check("Fixture ${fixture.id} is generated and archived", finished && progress?.failure == null && archived != null, "progress $progress")
-        return archived.takeIf { finished && progress?.failure == null }
+        val detail = (finished as? AutotestWaitResult.Failed)?.reason ?: "progress $progress"
+        check("Fixture ${fixture.id} is generated and archived", archived != null, detail)
+        return archived
     }
 
     /**
@@ -135,10 +164,12 @@ internal object AutotestReplayStep : AutotestStep {
      */
     private suspend fun AutotestContext.openAllMatches(matchIds: Collection<String>): Boolean = measured(LIST) {
         historyScreens().openFromCommand()
-        if (!check("The history list opens", waitForPage(HistoryScreenAutomationPage.LIST) != null, describe())) return@measured false
+        if (!checkPage("The history list opens", waitForPage(HistoryScreenAutomationPage.LIST))) return@measured false
         if (!check("The history list switches to every match", automation().automationShowAllMatches(), describe())) return@measured false
         val listed = waitForPage(HistoryScreenAutomationPage.LIST)
-        check("The history list shows every fixture", listed?.listedMatchIds?.containsAll(matchIds) == true, "listed ${listed?.listedMatchIds}")
+        if (!checkPage("The history list loads every match", listed)) return@measured false
+        val ids = (listed as AutotestWaitResult.Ready).value.listedMatchIds
+        check("The history list shows every fixture", ids.containsAll(matchIds), "listed $ids")
     }
 
     /**
@@ -326,23 +357,43 @@ internal object AutotestReplayStep : AutotestStep {
      * @param name 檢查名稱。
      * @param page 應該切換到的頁面。
      * @param action 切換的操作。
-     * @return 切換成功而且載入完成時為 true。
+     * @return 操作被接受而且新頁面載入完成時為 true。
      */
     private suspend fun AutotestContext.openPage(name: String, page: HistoryScreenAutomationPage, action: (HistoryScreenAutomation) -> Boolean): Boolean {
-        val accepted = action(automation())
-        val ready = accepted && measured("$PAGE:${page.name.lowercase()}") { waitForPage(page) } != null
-        return check("The history $name opens", ready, describe())
+        if (!check("The history accepts opening the $name", action(automation()), describe())) return false
+        return checkPage("The history $name opens", measured("$PAGE:${page.name.lowercase()}") { waitForPage(page) })
     }
 
     /**
-     * 等牌譜瀏覽切換到指定頁面並載入完成。
+     * 把頁面等待的結果記為一項檢查。
+     *
+     * @param name 檢查的名稱。
+     * @param result 等待的結果。
+     * @return 等到時為 true。
+     */
+    private fun AutotestContext.checkPage(name: String, result: AutotestWaitResult<HistoryScreenAutomationSnapshot>): Boolean = check(name, passed = result is AutotestWaitResult.Ready, detail = (result as? AutotestWaitResult.Failed)?.let { "${it.reason}; ${describe()}" })
+
+    /**
+     * 等牌譜瀏覽切換到指定頁面並載入完成，沒有時限。開啟要求還沒處理時繼續等；頁面的切換在操作當下就完成。
+     * 頁面已不可能載入時以失敗結束：
+     * - 牌譜畫面沒有開啟，也沒有還沒處理的開啟要求，例如要求被放棄或畫面已關閉；
+     * - 牌譜畫面在別的頁面；
+     * - 那一頁的查詢失敗；
+     * - 世界、連線或伺服器換掉或停止，見 [AutotestContext.awaitOutcome]。
      *
      * @param page 頁面。
-     * @return 載入完成時的狀態。查詢失敗，或等待時世界、連線或伺服器換掉或停止時為 null。
+     * @return 等待的結果，載入完成時帶著那時的狀態。
      */
-    private suspend fun AutotestContext.waitForPage(page: HistoryScreenAutomationPage): HistoryScreenAutomationSnapshot? {
-        waitUntil { automation().automationSnapshot()?.let { it.page == page && (!it.loading || it.failed) } == true }
-        return automation().automationSnapshot()?.takeIf { it.page == page && !it.loading && !it.failed }
+    private suspend fun AutotestContext.waitForPage(page: HistoryScreenAutomationPage): AutotestWaitResult<HistoryScreenAutomationSnapshot> = awaitOutcome(operation = "the history ${page.name.lowercase()} page") {
+        val snapshot = automation().automationSnapshot()
+        when {
+            snapshot == null && automation().automationOpenPending() -> AutotestWaitOutcome.Pending("The history screen opens at the next client tick")
+            snapshot == null -> AutotestWaitOutcome.Failed("The history screen is not open")
+            snapshot.page != page -> AutotestWaitOutcome.Failed("The history screen shows ${snapshot.page}")
+            snapshot.loading -> AutotestWaitOutcome.Pending("The page is loading")
+            snapshot.failed -> AutotestWaitOutcome.Failed("The history ${page.name.lowercase()} page failed to load")
+            else -> AutotestWaitOutcome.Ready(snapshot)
+        }
     }
 
     /**
