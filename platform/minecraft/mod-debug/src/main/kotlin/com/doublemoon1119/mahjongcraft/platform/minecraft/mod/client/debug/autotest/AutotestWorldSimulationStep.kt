@@ -2,8 +2,10 @@
 
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
+import com.doublemoon1119.mahjongcraft.flow.client.game.ClientDecisionTimerState
 import com.doublemoon1119.mahjongcraft.flow.client.game.ClientDecisionTimerStateStore
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.DecisionTimeStatus
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.ActivePlayerDecisionStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
@@ -77,7 +79,7 @@ internal object AutotestWorldSimulationStep : AutotestStep {
         val frozen = context.onServer { server -> Snapshot.of(server, tableId, playerId) }
         if (!context.check("The server still times the local player's own turn", frozen.status?.phase == PlayerDecisionPhase.OWN_TURN, "$frozen")) return
         context.check("Gameplay is not admitted while frozen", !frozen.admitted)
-        context.check("The client holds the server's remaining time", timers().state?.baseRemainingAtSync == frozen.status?.time?.baseRemaining, "${timers().state} / ${frozen.status}")
+        context.check("The client holds the server's remaining time", timers().state.holds(frozen.status?.time), "${timers().state} / ${frozen.status}")
         context.waitServerTicks(HELD_TICKS)
         val held = context.onServer { server -> Snapshot.of(server, tableId, playerId) }
         context.check("Game time, the timer, the game and the world time stay while frozen", held.sameAs(frozen), "$frozen -> $held")
@@ -87,9 +89,12 @@ internal object AutotestWorldSimulationStep : AutotestStep {
         context.waitServerTicks(HELD_TICKS)
         val stepped = context.onServer { server -> Snapshot.of(server, tableId, playerId) }
         context.check("One step is one tick of game time and world time", stepped.gameTime == frozen.gameTime + TICK && stepped.worldTime == frozen.worldTime + 1, "$frozen -> $stepped")
-        val steppedBase = stepped.status?.time?.baseRemaining
-        context.check("The step uses one tick of the decision time", steppedBase == frozen.status?.time?.baseRemaining?.minus(TICK), "$frozen -> $stepped")
-        val synced = context.waitUntil { timers().state.let { it?.pace == 0.0 && it.baseRemainingAtSync == steppedBase } }
+        val steppedTime = stepped.status?.time
+        // 基本時間用完時這一刻從保留時間扣，所以看兩者的合計。
+        val frozenTotal = frozen.status?.time?.let { it.baseRemaining + it.reserveRemaining }
+        val steppedTotal = steppedTime?.let { it.baseRemaining + it.reserveRemaining }
+        context.check("The step uses one tick of the decision time", frozenTotal != null && steppedTotal == frozenTotal - TICK, "$frozen -> $stepped")
+        val synced = context.waitUntil { timers().state.let { it?.pace == 0.0 && it.holds(steppedTime) } }
         context.check("The client receives the stepped countdown, still held", synced, "${timers().state}")
 
         context.onServer { server -> tick(server, "tick rate $HALF_TICK_RATE") }
@@ -159,6 +164,14 @@ internal object AutotestWorldSimulationStep : AutotestStep {
 
     /** 客戶端的決策倒數。 */
     private fun timers(): ClientDecisionTimerStateStore = GlobalContext.get().get()
+
+    /**
+     * 客戶端記下的剩餘時間是否與 [time] 相同，基本時間與保留時間都要相同。
+     *
+     * @param time 伺服器的剩餘時間。沒有時為 null。
+     * @return 都相同時為 true；任一方沒有時為 false。
+     */
+    private fun ClientDecisionTimerState?.holds(time: DecisionTimeStatus?): Boolean = this != null && time != null && baseRemainingAtSync == time.baseRemaining && reserveRemainingAtSync == time.reserveRemaining
 
     /**
      * 某一刻伺服器上與世界模擬有關的狀態。
