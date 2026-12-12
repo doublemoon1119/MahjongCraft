@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiWinCelebrationCueIds
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAdmitted
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameAction
@@ -454,8 +455,24 @@ internal object AutotestWinPresentationStep : AutotestStep {
         if (!check("[$name] An unclaimed continuation wait is written", wait != null) || wait == null) return
         val written = services.gameRepository.getGame(tableId)?.pendingTransition
         if (!check("[$name] The game holds the written wait", written == wait, written.toString())) return
-        val resumed = withContext(services.dispatchers.main) { AutotestWorldServices.debug().gameFlowCoordinator.resumePendingGameTransition(tableId) }
-        check("[$name] The resume flow handles the wait", resumed)
+        val debug = AutotestWorldServices.debug()
+        val loadGeneration = services.authoritativeStore.published.value.loadGeneration
+        val resumed = debug.gameplayAdmission.runAdmitted {
+            // 等到准許之後，在呼叫恢復流程的同一個執行緒確認仍是這次載入、這一場與寫入的等待，不恢復換掉的對局。
+            withContext(services.dispatchers.main) {
+                val published = services.authoritativeStore.published.value
+                val current = published.snapshot.games[tableId]
+                if (published.loadGeneration != loadGeneration || current?.matchId != held.matchId || current.pendingTransition != wait) {
+                    return@withContext "The fixture changed before the resume: $current"
+                }
+                debug.gameFlowCoordinator.resumePendingGameTransition(tableId)
+            }
+        }
+        if (resumed is String) {
+            check("[$name] The resume flow handles the wait", passed = false, detail = resumed)
+            return
+        }
+        check("[$name] The resume flow handles the wait", resumed == true)
         val after = services.gameRepository.getGame(tableId)
         check(
             name = "[$name] The resume flow removes the written wait",

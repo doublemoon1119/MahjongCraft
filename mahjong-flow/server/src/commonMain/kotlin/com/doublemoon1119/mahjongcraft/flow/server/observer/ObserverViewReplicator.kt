@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverView
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverViewUpdate
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverAudienceSource
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverConnection
+import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverVenueSource
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverViewSender
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerKey
@@ -49,8 +50,10 @@ import kotlin.uuid.Uuid
  * - 連線第一次要求內容、或權威狀態載入替換後，先通知新的同步輪次；通知送達前不送任何視圖，客戶端據此丟掉舊內容與晚到的舊視圖。
  * - 決策元件另有一本帳與獨立的送出，只依這位玩家的決策與計時器決定是否送出；其他人的動作不讓它重送。送出前在同一段不中斷的
  *   工作中確認：計時樣本的鍵、權威狀態中他目前的決策、再一次計時樣本的鍵都和投影時相同，平台捕捉的場地來源也還是同一個。
- *   剩餘時間在送出時以伺服器時間算出。
- * - 對局已在等玩家的下一個決策、計時器還沒換上時（見 [DecisionResolution.Unsettled]），不送決策，客戶端維持已顯示的提示。
+ *   剩餘時間在送出時以伺服器時間算出。在場真人不論是否在可見範圍內都是收件對象，客戶端持有的決策因此一直跟著校正，
+ *   離開再回到範圍不另外重送；只有連線重新要求內容時才強制重送決策。
+ * - 對局已在等玩家的下一個決策、計時器還沒換上時（見 [DecisionResolution.Unsettled]），不送新的決策，客戶端維持已顯示的提示。
+ *   校正時重送客戶端持有的同一個決策與提示，剩餘時間依它目前的計時器算出，例如世界暫停時讓客戶端的倒數停住。
  * - 場地失效的交付在鎖外等待平台，期間該場地不送任何內容；其他場地照常同步。
  *
  * [replicate]、[synchronize] 與 [correctAll] 由平台在主執行緒呼叫：取得鎖之後到釋放鎖都不掛起，[ObserverAudienceSource]、
@@ -96,7 +99,7 @@ class ObserverViewReplicator(
      * @property seated 投影時觀察者是不是在場真人。
      * @property timerKey 投影時場地的計時鍵。
      * @property delivered 客戶端目前持有的決策元件。
-     * @property holding 是否正等待新的計時器（見 [DecisionResolution.Unsettled]）。等待期間不送決策，也不校正。
+     * @property holding 是否正等待新的計時器（見 [DecisionResolution.Unsettled]）。等待期間不送新的決策，校正時只重送持有的決策。
      */
     private class SentDecision(
         val game: Game?,
@@ -740,8 +743,9 @@ class ObserverViewReplicator(
     /**
      * 比對並送出單一連線在單一場地的決策元件。須持有 [mutex]，不掛起。
      *
-     * - 客戶端持有提示與倒數、而且沒有在等新計時器時，[correct] 讓它即使內容相同也重送。
-     * - 投影為 [DecisionResolution.Unsettled] 時只記下等待狀態，不送出。
+     * - 客戶端持有提示與倒數時，[correct] 讓它即使內容相同也重送。
+     * - 投影為 [DecisionResolution.Unsettled] 時記下等待狀態，不送新的決策；強制重送時重送客戶端持有的同一個決策與提示，
+     *   剩餘時間依它目前的計時器算出。
      * - 送出前的確認不成立、平台捕捉不到場地來源或送出失敗時保留強制旗標，帳本不變。
      */
     private fun replicateDecision(
@@ -757,7 +761,7 @@ class ObserverViewReplicator(
         val key = samples.keyOf(venueId)
         val sent = state.decisions[venueId]
         val delivered = sent?.delivered ?: ObserverDecision.None
-        val forced = venueId in state.forcedDecisionVenueIds || (correct && delivered is ObserverDecision.Active && sent?.holding != true)
+        val forced = venueId in state.forcedDecisionVenueIds || (correct && delivered is ObserverDecision.Active)
         if (!forced && sent == null && !seated) return
         if (!forced && sent != null && sent.game === game && sent.seated == seated && sent.timerKey == key) return
         // 先捕捉來源再投影：來源在投影之後才開始移除時，送出會被平台擋下。
@@ -766,8 +770,13 @@ class ObserverViewReplicator(
         val resolution = decisionProjector.resolve(game, observerId, samples.timersOf(venueId), published.loadGeneration, held)
         val next = when (resolution) {
             DecisionResolution.Unsettled -> {
-                recordDecision(state, venueId, SentDecision(game, seated, key, delivered, holding = true))
-                state.forcedDecisionVenueIds -= venueId
+                if (forced && delivered is ObserverDecision.Active) {
+                    val current = checkNotNull(samples.timersOf(venueId)[observerId]) { "An unsettled decision keeps its timer" }
+                    resendHeld(state, venueId, game, seated, key, delivered.copy(timer = current.timer), source)
+                } else {
+                    recordDecision(state, venueId, SentDecision(game, seated, key, delivered, holding = true))
+                    state.forcedDecisionVenueIds -= venueId
+                }
                 return
             }
 
@@ -795,6 +804,41 @@ class ObserverViewReplicator(
             return
         }
         recordDecision(state, venueId, SentDecision(game, seated, key, next, holding = false))
+        state.forcedDecisionVenueIds -= venueId
+    }
+
+    /**
+     * 重送客戶端持有、正等待新計時器的決策（見 [DecisionResolution.Unsettled]）。須持有 [mutex]，不掛起。
+     *
+     * 送出前的確認不成立、平台捕捉不到場地來源或送出失敗時保留強制旗標，帳本不變。
+     *
+     * @param state 連線的同步狀態。
+     * @param venueId 場地。
+     * @param game 投影時場地的權威對局。
+     * @param seated 投影時觀察者是不是在場真人。
+     * @param key 投影時場地的計時鍵。
+     * @param held 客戶端持有的決策，計時器換成它目前的計時器。
+     * @param source 投影前捕捉的場地來源。捕捉不到時為 `null`。
+     */
+    private fun resendHeld(
+        state: ConnectionState,
+        venueId: Uuid,
+        game: Game?,
+        seated: Boolean,
+        key: DecisionTimerKey,
+        held: ObserverDecision.Active,
+        source: ObserverVenueSource?,
+    ) {
+        if (source == null || !isDecisionStillCurrent(state, venueId, key, DecisionResolution.Unsettled, held.decision)) {
+            state.forcedDecisionVenueIds += venueId
+            return
+        }
+        val delivery = ObserverDecisionDelivery.Active(held.decision.phase, held.timer.statusAt(clock.now()), held.prompt)
+        if (!sender.sendDecision(state.connection, venueId, state.epoch, delivery, source)) {
+            state.forcedDecisionVenueIds += venueId
+            return
+        }
+        recordDecision(state, venueId, SentDecision(game, seated, key, held, holding = true))
         state.forcedDecisionVenueIds -= venueId
     }
 

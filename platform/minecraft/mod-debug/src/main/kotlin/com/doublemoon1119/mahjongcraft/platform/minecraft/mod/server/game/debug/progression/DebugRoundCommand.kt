@@ -45,7 +45,7 @@ import kotlin.uuid.toKotlinUuid
  * @property advanceManager 結束後請求推進，讓局末流程接著進行。
  * @property membershipRepository 供補全解析呼叫者目前入座的牌桌。
  * @property scope 執行補全所需的非同步查詢。
- * @property playerTableScope 解析呼叫者目前入座的牌桌。
+ * @property playerTableScope 解析呼叫者目前入座的牌桌，世界暫停時不結束本局。
  */
 class DebugRoundCommand(
     private val gameRepository: GameRepository,
@@ -63,7 +63,7 @@ class DebugRoundCommand(
      * @param optionsText 選項文字；沒寫選項時為 null。
      * @return 指令執行狀態碼。
      */
-    private fun endRound(source: CommandSourceStack, optionsText: String?): Int = playerTableScope.runSuspending(source) { tableId, _ ->
+    private fun endRound(source: CommandSourceStack, optionsText: String?): Int = playerTableScope.runGameplay(source) { tableId, _ ->
         val reply = endRoundAt(tableId = tableId, optionsText = optionsText, gameRepository = gameRepository, moduleRegistry = moduleRegistry, forceEnd = forceEndRound::invoke)
         if (reply.ended) advanceManager.request(tableId)
         reply.ruleFailure?.let { failure ->

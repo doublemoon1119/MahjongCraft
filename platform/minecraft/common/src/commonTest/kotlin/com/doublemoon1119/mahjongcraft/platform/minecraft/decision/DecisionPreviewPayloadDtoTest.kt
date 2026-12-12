@@ -7,7 +7,9 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.model.TileDto
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 /** [DecisionPreviewPayloadDto] 與 [ObserverDecisionPayloadDto] 的 JSON 契約測試。 */
@@ -29,6 +31,7 @@ class DecisionPreviewPayloadDtoTest {
             phase = PlayerDecisionPhaseDto.OWN_TURN,
             baseRemaining = 4_000.milliseconds,
             reserveRemaining = 20_000.milliseconds,
+            pace = 0.25,
             prompt = PlayerDecisionPromptDto(
                 matchId = null,
                 decisionKey = "game:player:own-turn:tile",
@@ -105,6 +108,16 @@ class DecisionPreviewPayloadDtoTest {
         }
     }
 
+    /** 倒數速率為負數或不是有限數的內容不能建立，也不能解碼。 */
+    @Test
+    fun `a negative or non finite pace is rejected when decoding`() {
+        listOf(-0.5, Double.NaN, Double.POSITIVE_INFINITY).forEach { pace ->
+            assertFailsWith<IllegalArgumentException> { DecisionTimerStatusDto(PlayerDecisionPhaseDto.OWN_TURN, 1.seconds, 1.seconds, pace, prompt = null) }
+        }
+        val valid = Json.encodeToString(DecisionTimerStatusDto.serializer(), DecisionTimerStatusDto(PlayerDecisionPhaseDto.OWN_TURN, 1.seconds, 1.seconds, 1.0, prompt = null))
+        assertFailsWith<IllegalArgumentException> { Json.decodeFromString(DecisionTimerStatusDto.serializer(), valid.replace("\"pace\":1.0", "\"pace\":-1.0")) }
+    }
+
     /** 驗證封包寫出每個欄位，且欄位名稱與列舉值固定。 */
     @Test
     fun `test payload keeps its wire field names`() {
@@ -114,6 +127,7 @@ class DecisionPreviewPayloadDtoTest {
                 phase = PlayerDecisionPhaseDto.OWN_TURN,
                 baseRemaining = 1_000.milliseconds,
                 reserveRemaining = 2_000.milliseconds,
+                pace = 1.0,
                 prompt = PlayerDecisionPromptDto(
                     matchId = null,
                     decisionKey = "key",
@@ -131,7 +145,7 @@ class DecisionPreviewPayloadDtoTest {
         )
 
         assertEquals(
-            expected = """{"previewId":"game","status":{"phase":"OWN_TURN","baseRemaining":"PT1S","reserveRemaining":"PT2S",""" +
+            expected = """{"previewId":"game","status":{"phase":"OWN_TURN","baseRemaining":"PT1S","reserveRemaining":"PT2S","pace":1.0,""" +
                 """"prompt":{"decisionKey":"key","matchId":null,"ruleModuleId":null,""" +
                 """"actions":[{"token":"pass","actionId":"mahjongcraft:pass","referenceTileAssetKey":null,"previewTileAssetKeys":[],""" +
                 """"claimedTileIndex":null,"tileSelection":null}],""" +

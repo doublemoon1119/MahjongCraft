@@ -37,6 +37,9 @@ import kotlin.uuid.Uuid
  *      這裡只請求、不等待。
  *
  * 每秒（伺服器 tick）一次的全域處理在它自己的工作中進行：丟掉對局已不存在的場地的計時紀錄，再以伺服器時間校正所有倒數。
+ * 倒數改變時（例如世界暫停、恢復、改變刻速或凍結中單步，見 [WorldSimulationTicks.onCountdownChanged]），同一個伺服器 tick 結束時
+ * 另外啟動一次校正，不等定期處理；客戶端持有的倒數因此立即換成新的剩餘時間與速率。上一次校正還沒結束時，之後的要求合併成
+ * 結束後的一次（例如連續幾步單步只送一次），客戶端收到的是那時最新的剩餘時間；校正失敗時由下一次定期處理再校正。
  *
  * 每張桌的工作與全域處理中可以隔離的失敗記錄後等下一輪重試；取消照常往外傳。
  *
@@ -82,10 +85,11 @@ class DecisionTimerScheduler(
                 synchronizer.correctAll()
             }
         },
+        correctionWork = { isolating("Failed to correct decision countdowns") { synchronizer.correctAll() } },
     )
 
     /**
-     * 登記每 tick 的處理：各桌跟著世界模擬的 tick，全域處理跟著伺服器 tick。
+     * 登記每 tick 的處理：各桌跟著世界模擬的 tick，全域處理跟著伺服器 tick，倒數改變時要求校正。
      *
      * @param events 登記事件用的伺服器事件來源。
      * @param simulationTicks 世界模擬的 tick。
@@ -93,6 +97,7 @@ class DecisionTimerScheduler(
     fun registerEvents(events: ServerEvents, simulationTicks: WorldSimulationTicks) {
         simulationTicks.onSimulationTick { processor.tickTables() }
         events.onServerTickEnd { processor.tickGlobal() }
+        simulationTicks.onCountdownChanged { processor.requestCorrection() }
     }
 
     /** 執行一個世界有模擬的伺服器 tick 的處理，見 [DecisionTickProcessor]。只在伺服器執行緒上呼叫。 */

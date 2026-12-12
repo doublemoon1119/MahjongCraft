@@ -3,6 +3,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameplayAdmission
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAdmitted
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AbortGameUseCase
@@ -79,6 +81,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresent
  * @property winShowcaseOverride 讓自動測試指定下一次和牌的展示理由。
  * @property tableStateDelivery 讓自動測試確認牌桌狀態的送出來源沒有換掉。
  * @property updateRoomConfig 讓自動測試把指定場地的房間設定改回去，不經玩家目前所在的房間解析。
+ * @property gameplayAdmission 讓自動測試在伺服器端送出命令與執行恢復流程時，等到准許遊戲推進，見 [runAdmitted]。
  */
 internal class DebugWorldServices(
     val historyGeneration: HistoryGenerationController,
@@ -115,6 +118,7 @@ internal class DebugWorldServices(
     val winShowcaseOverride: DebugWinShowcaseOverride,
     val tableStateDelivery: TableStateDelivery,
     val updateRoomConfig: UpdateConfigUseCase,
+    val gameplayAdmission: GameplayAdmission,
 ) {
     /** 附加在 [WorldRuntime] 上的鍵。 */
     companion object {

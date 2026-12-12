@@ -11,6 +11,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 /** 驗證 [WorldSimulationTicks] 依登記的伺服器 tick 事件推進遊戲時間，並以 tick 開始到下一個 tick 開始為准許遊戲推進的期間。 */
@@ -27,6 +28,15 @@ class WorldSimulationTicksTest {
     /** 這一個伺服器 tick 開始時的決定，tick 結束時讀取，與原版相同。 */
     private var decided = true
 
+    /** 世界照常模擬時的遊戲時間速率，例如原版刻速換算。 */
+    private var rate = 1.0
+
+    /** 世界是否凍結，不論是否正在單步。 */
+    private var frozen = false
+
+    /** 伺服器是否正在衝刺。 */
+    private var sprinting = false
+
     /** 開始與結束時判斷的次數。 */
     private var samples = 0
 
@@ -41,6 +51,18 @@ class WorldSimulationTicksTest {
             check(sampled === server)
             samples++
             decided
+        },
+        timePace = { sampled ->
+            check(sampled === server)
+            rate
+        },
+        frozen = { sampled ->
+            check(sampled === server)
+            frozen
+        },
+        sprinting = { sampled ->
+            check(sampled === server)
+            sprinting
         },
     )
 
@@ -156,6 +178,64 @@ class WorldSimulationTicksTest {
         dispatcher.drain()
         assertTrue(resumed)
         assertTrue(waiting.isCompleted)
+    }
+
+    /** 倒數速率在 tick 開始時跟著准許更新：模擬時是刻速換算的速率，暫停時為 0；只有改變時才通知。 */
+    @Test
+    fun `the countdown pace follows admission and tick rate and notifies changes`() {
+        val changes = mutableListOf<Double>()
+        ticks.onCountdownChanged { changes += ticks.countdownPace() }
+
+        tick()
+        assertEquals(1.0, ticks.countdownPace())
+        running = false
+        tickStart()
+        assertEquals(0.0, ticks.countdownPace())
+        tickEnd()
+        tick()
+        running = true
+        rate = 0.25
+        tick()
+        assertEquals(0.25, ticks.countdownPace())
+
+        assertEquals(listOf(0.0, 0.25), changes)
+    }
+
+    /**
+     * 凍結中單步時准許推進但倒數速率為 0；每一步在遊戲時間前進之後通知倒數改變，連續的單步每一步都通知。開始或結束衝刺也通知。
+     */
+    @Test
+    fun `each frozen step holds the countdown and notifies after the game time advances`() {
+        val notified = mutableListOf<Pair<Double, Duration>>()
+        ticks.onCountdownChanged { notified += ticks.countdownPace() to clock.now() }
+        tick()
+        frozen = true
+        running = false
+        tick()
+        assertEquals(listOf(0.0 to clock.now()), notified)
+        notified.clear()
+        val before = clock.now()
+
+        running = true
+        tickStart()
+        assertTrue(ticks.isOpen())
+        assertEquals(0.0, ticks.countdownPace())
+        tickEnd()
+        tick()
+        running = false
+        tick()
+
+        val step = TickTaskQueue.TICK_DURATION
+        assertEquals(listOf(0.0 to before + step, 0.0 to before + step * 2), notified)
+        notified.clear()
+        sprinting = true
+        tick()
+        frozen = false
+        running = true
+        tick()
+        sprinting = false
+        tick()
+        assertEquals(listOf(0.0, 1.0, 1.0), notified.map { it.first })
     }
 
     /** 准許期間呼叫等待時立即返回。 */

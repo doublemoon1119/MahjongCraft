@@ -83,7 +83,7 @@ import kotlin.uuid.toKotlinUuid
  * @property decisionAvailabilityService 重新計算 rule decision 的決策可用性與計時器。
  * @property membershipRepository 供 tab 補全解析呼叫者目前入座的桌子。
  * @property scope 執行 tab 補全所需的非同步查詢。
- * @property playerTableScope 解析呼叫者目前入座的桌子。
+ * @property playerTableScope 解析呼叫者目前入座的桌子，世界暫停時不改變對局。
  * @property entityLifecycle 排定分析預覽牌的到期清除。
  * @property json 序列化送往 client 的 HUD payload。
  */
@@ -155,6 +155,7 @@ class DebugDecisionCommand(
                     phase = preview.phase,
                     baseRemaining = 8.seconds,
                     reserveRemaining = 15.seconds,
+                    pace = 1.0,
                     prompt = preview.prompt("debug:$gameId", analysisTileId),
                 ),
             ),
@@ -268,7 +269,7 @@ class DebugDecisionCommand(
      * @param maxCount 選牌情境允許的最多張數。其他情境忽略。
      * @return Brigadier 指令結果碼。
      */
-    private fun startRuleDecision(source: CommandSourceStack, preview: RuleDecisionPreview, minCount: Int = 3, maxCount: Int = 3): Int = playerTableScope.runSuspending(source) { tableId, playerId ->
+    private fun startRuleDecision(source: CommandSourceStack, preview: RuleDecisionPreview, minCount: Int = 3, maxCount: Int = 3): Int = playerTableScope.runGameplay(source) { tableId, playerId ->
         val written = openRuleDecisionPreview(
             tableId = tableId,
             gameRepository = gameRepository,
@@ -302,8 +303,8 @@ class DebugDecisionCommand(
      * @param submission 要送出的測試選擇。
      * @return Brigadier 指令結果碼。
      */
-    private fun submitRuleDecision(source: CommandSourceStack, submission: RuleDecisionSubmission): Int = playerTableScope.runSuspending(source) { tableId, playerId ->
-        val windowId = gameRepository.getGame(tableId)?.pendingRuleDecision?.id ?: return@runSuspending "No rule decision window is open"
+    private fun submitRuleDecision(source: CommandSourceStack, submission: RuleDecisionSubmission): Int = playerTableScope.runGameplay(source) { tableId, playerId ->
+        val windowId = gameRepository.getGame(tableId)?.pendingRuleDecision?.id ?: return@runGameplay "No rule decision window is open"
         gameFlowCoordinator.dispatch(tableId, playerId, GameCommand.SubmitRuleDecision(windowId, submission))
         advanceManager.request(tableId)
         "Rule decision submission sent"
@@ -315,7 +316,7 @@ class DebugDecisionCommand(
      * @param context Brigadier 指令內容。
      * @return Brigadier 指令結果碼。
      */
-    private fun timeoutRuleDecision(context: CommandContext<CommandSourceStack>): Int = playerTableScope.runSuspending(context.source) { tableId, playerId ->
+    private fun timeoutRuleDecision(context: CommandContext<CommandSourceStack>): Int = playerTableScope.runGameplay(context.source) { tableId, playerId ->
         markDecisionTimedOut(tableId = tableId, playerId = playerId, gameRepository = gameRepository)
         advanceManager.request(tableId)
         "Rule decision timeout fallback requested"
@@ -329,7 +330,7 @@ class DebugDecisionCommand(
      * @param context Brigadier 指令內容。
      * @return Brigadier 指令結果碼。
      */
-    private fun cancelRuleDecision(context: CommandContext<CommandSourceStack>): Int = playerTableScope.runSuspending(context.source) { tableId, _ ->
+    private fun cancelRuleDecision(context: CommandContext<CommandSourceStack>): Int = playerTableScope.runGameplay(context.source) { tableId, _ ->
         val previewWindowId = previewWindows.latest(tableId)
         val written = closeRuleDecisionPreview(tableId = tableId, gameRepository = gameRepository, previewWindowId = previewWindowId)
         if (written == RuleDecisionPreviewWrite.Closed) {
