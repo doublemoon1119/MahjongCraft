@@ -27,7 +27,7 @@ class AutotestServerSamplingTest {
 
     /** 讀取還沒完成時不再排入，也不判斷；完成後在呼叫的執行緒判斷，下一次檢查才排入新的讀取。 */
     @Test
-    fun `one read is in flight and evaluated on the caller`() {
+    fun `one read is in flight and evaluated on the caller`() = runBlocking {
         val executor = ManualExecutor()
         var reads = 0
         val sampling = AutotestServerSampling(executor) { ++reads }
@@ -46,7 +46,7 @@ class AutotestServerSamplingTest {
 
     /** 執行緒不接受讀取時失敗。 */
     @Test
-    fun `a refused read fails`() {
+    fun `a refused read fails`() = runBlocking {
         val sampling = AutotestServerSampling<Int>({ throw RejectedExecutionException("stopped") }) { 1 }
 
         val outcome = sampling.poll { AutotestWaitOutcome.Ready(it) }
@@ -56,7 +56,7 @@ class AutotestServerSamplingTest {
 
     /** 讀取丟出例外時失敗，不判斷。 */
     @Test
-    fun `a thrown read fails without evaluation`() {
+    fun `a thrown read fails without evaluation`() = runBlocking {
         val executor = ManualExecutor()
         val sampling = AutotestServerSampling<Int>(executor) { error("broken read") }
         var evaluations = 0
@@ -67,6 +67,19 @@ class AutotestServerSamplingTest {
 
         assertTrue(outcome is AutotestWaitOutcome.Failed && "broken read" in outcome.reason, "$outcome")
         assertEquals(0, evaluations)
+    }
+
+    /** 讀取以 [Error] 結束時也是失敗，不往外丟、不判斷。 */
+    @Test
+    fun `an error from the read fails without evaluation`() = runBlocking {
+        val executor = ManualExecutor()
+        val sampling = AutotestServerSampling<Int>(executor) { throw AssertionError("broken invariant") }
+
+        sampling.poll { AutotestWaitOutcome.Ready(it) }
+        executor.run()
+        val outcome = sampling.poll { AutotestWaitOutcome.Ready(it) }
+
+        assertTrue(outcome is AutotestWaitOutcome.Failed && "broken invariant" in outcome.reason, "$outcome")
     }
 
     /** 伺服器收下讀取後停止、讀取永遠不執行：等待在依附的對象結束時失敗，不會一直等。 */

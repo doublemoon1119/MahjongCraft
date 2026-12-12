@@ -8,22 +8,22 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnaps
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestMarker
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.completionCause
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.ResultMatchKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.RoundResultKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateTicket
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import net.minecraft.SharedConstants
 import net.minecraft.server.Bootstrap
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.dedicated.DedicatedServer
 import sun.misc.Unsafe
-import java.util.concurrent.CancellationException
-import java.util.concurrent.ExecutionException
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
@@ -80,9 +80,25 @@ class DebugResultMarkersTest {
      * @param request 已結束的請求。
      * @return 例外的訊息。
      */
-    private fun failureOf(request: DebugResultMarkerRequest): String {
-        assertTrue(request.result.isCompletedExceptionally)
-        return assertFailsWith<ExecutionException> { request.result.get() }.cause?.message.orEmpty()
+    private fun failureOf(request: DebugResultMarkerRequest): String = assertIs<IllegalStateException>(completionCause(request)).message.orEmpty()
+
+    /**
+     * 已結束的請求結束的原因，即以例外結束時的那個例外本身。
+     *
+     * @param request 已結束的請求。
+     * @return 原因。正常送出時為 null。
+     */
+    private fun completionCause(request: DebugResultMarkerRequest): Throwable? = request.result.completionCause()
+
+    /**
+     * 已送出的請求的標記。
+     *
+     * @param request 已送出的請求。
+     * @return 標記。
+     */
+    private fun sentMarker(request: DebugResultMarkerRequest): AutotestMarker {
+        assertTrue(request.result.isCompleted)
+        return runBlocking { request.result.await() }
     }
 
     /** 沒有指定局結算時，第一次處理就在請求的連線送出標記；請求的序號遞增。 */
@@ -92,8 +108,8 @@ class DebugResultMarkersTest {
         val second = markers.request(RUN_ID, connection, scope(), expected = null)
         markers.process(server)
 
-        assertEquals(AutotestMarker(RUN_ID, 0), first.result.get())
-        assertEquals(AutotestMarker(RUN_ID, 1), second.result.get())
+        assertEquals(AutotestMarker(RUN_ID, 0), sentMarker(first))
+        assertEquals(AutotestMarker(RUN_ID, 1), sentMarker(second))
         assertEquals(listOf<Pair<ObserverConnection, AutotestMarker>>(connection to first.marker, connection to second.marker), environment.sent)
     }
 
@@ -103,12 +119,12 @@ class DebugResultMarkersTest {
         environment.state = ObserverRoundDeliveryState.PENDING
         val request = markers.request(RUN_ID, connection, scope(), expected = key)
         markers.process(server)
-        assertFalse(request.result.isDone)
+        assertFalse(request.result.isCompleted)
         assertTrue(environment.sent.isEmpty())
 
         environment.state = ObserverRoundDeliveryState.PASSED
         markers.process(server)
-        assertEquals(request.marker, request.result.get())
+        assertEquals(request.marker, sentMarker(request))
         assertEquals(listOf<Pair<ObserverConnection, AutotestMarker>>(connection to request.marker), environment.sent)
     }
 
@@ -121,7 +137,7 @@ class DebugResultMarkersTest {
         val request = markers.request(RUN_ID, connection, scope(), expected = key)
         markers.process(server)
 
-        assertSame(stuck, assertFailsWith<ExecutionException> { request.result.get() }.cause?.cause)
+        assertSame(stuck, completionCause(request)?.cause)
         assertTrue(environment.sent.isEmpty())
     }
 
@@ -178,7 +194,7 @@ class DebugResultMarkersTest {
         environment.state = ObserverRoundDeliveryState.PASSED
         markers.process(server)
 
-        assertFailsWith<CancellationException> { cancelled.result.get() }
+        assertIs<CancellationException>(completionCause(cancelled))
         assertTrue(failureOf(stopped).contains("stopped"))
         assertTrue(environment.sent.isEmpty())
     }

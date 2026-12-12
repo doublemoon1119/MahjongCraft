@@ -9,6 +9,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.Client
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitAnchors
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.executeDeferred
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.nestedDeferredOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTileEntityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
@@ -29,7 +31,6 @@ import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.EntityHitResult
 import net.minecraft.world.phys.Vec3
 import org.koin.core.context.GlobalContext
-import java.util.concurrent.CompletableFuture
 import java.util.concurrent.RejectedExecutionException
 import kotlin.math.atan2
 import kotlin.math.sqrt
@@ -174,15 +175,12 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
      */
     private suspend fun AutotestContext.loadHeld(label: String, server: MinecraftServer, hold: DebugScenarioFixtureHold): DebugHeldScenarioOutcome.Held? {
         val playerId = checkNotNull(client.player).uuid
-        val future = CompletableFuture.supplyAsync(
-            {
-                val player = checkNotNull(server.playerList.getPlayer(playerId)) { "The player is not on the server" }
-                AutotestWorldServices.debug(server).scenario.loadHeld(player, SCENARIO_ID, hold, DebugHeldScenarioShape.DISCARD_REACTION)
-            },
-            server,
-        ).thenCompose { it }
+        val load = server.executeDeferred {
+            val player = checkNotNull(server.playerList.getPlayer(playerId)) { "The player is not on the server" }
+            AutotestWorldServices.debug(server).scenario.loadHeld(player, SCENARIO_ID, hold, DebugHeldScenarioShape.DISCARD_REACTION)
+        }
         val name = "The scenario loads and holds its position ($label)"
-        return when (val result = awaitFuture("the held scenario load", future)) {
+        return when (val result = awaitOutcome("the held scenario load") { nestedDeferredOutcome("the held scenario load", load) }) {
             is AutotestWaitResult.Failed -> null.also { check(name, passed = false, detail = result.reason) }
             is AutotestWaitResult.Ready -> when (val outcome = result.value) {
                 is DebugHeldScenarioOutcome.Rejected -> null.also { check(name, passed = false, detail = "${outcome.reason} (may have been applied: ${outcome.committed})") }
@@ -339,7 +337,7 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
     }
 
     /**
-     * 在 [server] 的執行緒執行 [work] 並等它完成，等待依附 [captured]，見 [AutotestContext.awaitFuture]。
+     * 在 [server] 的執行緒執行 [work] 並等它完成，等待依附 [captured]，見 [AutotestContext.awaitDeferred]。
      *
      * @param operation 在等什麼。
      * @param server 執行的伺服器。
@@ -348,12 +346,12 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
      * @return 完成時為 Ready。無法排入或等待以失敗結束時為 Failed。
      */
     private suspend fun AutotestContext.onCapturedServer(operation: String, server: MinecraftServer, captured: AutotestWaitAnchors, work: () -> Unit): AutotestWaitResult<Unit> {
-        val future = try {
-            CompletableFuture.supplyAsync(work, server)
+        val done = try {
+            server.executeDeferred(work)
         } catch (rejected: RejectedExecutionException) {
             return AutotestWaitResult.Failed("$operation could not be scheduled: $rejected")
         }
-        return awaitFuture(operation, future, captured)
+        return awaitDeferred(operation, done, captured)
     }
 
     /**

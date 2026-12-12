@@ -7,10 +7,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.completionCause
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.deferredOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.performCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomMemberCandidateResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
 import com.mojang.brigadier.arguments.StringArgumentType
+import kotlinx.coroutines.future.asDeferred
 import net.minecraft.commands.CommandSource
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.network.chat.Component
@@ -49,10 +52,10 @@ internal class AutotestCommandChecks(
      */
     suspend fun AutotestServerContext.reload(): Boolean {
         val before = server.commands.dispatcher
-        val reload = server.reloadResources(server.packRepository.selectedIds)
-        val done = awaitCheck("The data packs reload", "the data pack reload") { if (reload.isDone) AutotestWaitOutcome.Ready(Unit) else AutotestWaitOutcome.Pending("Reloading") }
+        val reload = server.reloadResources(server.packRepository.selectedIds).asDeferred()
+        val done = awaitCheck("The data packs reload", "the data pack reload") { if (reload.isCompleted) AutotestWaitOutcome.Ready(Unit) else AutotestWaitOutcome.Pending("Reloading") }
         if (done == null) return false
-        val error = runCatching { reload.join() }.exceptionOrNull()
+        val error = reload.completionCause()
         if (!check("The data packs reload without an error", error == null, error?.toString())) return false
         return check("Reloading replaces the command dispatcher", server.commands.dispatcher !== before)
     }
@@ -172,10 +175,10 @@ internal class AutotestCommandChecks(
     private suspend fun AutotestServerContext.aiTargetSuggestions(host: ServerPlayer): List<String> {
         val dispatcher = server.commands.dispatcher
         val parsed = dispatcher.parse("$ROOT room ai strategy ", host.createCommandSourceStack())
-        val suggestions = dispatcher.getCompletionSuggestions(parsed)
-        val result = awaitOutcome("the AI target suggestions") { if (suggestions.isDone) AutotestWaitOutcome.Ready(Unit) else AutotestWaitOutcome.Pending("Suggesting") }
+        val suggestions = dispatcher.getCompletionSuggestions(parsed).asDeferred()
+        val result = awaitOutcome("the AI target suggestions") { deferredOutcome("the AI target suggestions", suggestions) }
         check(result is AutotestWaitResult.Ready) { "No suggestions: $result" }
-        return suggestions.join().list.map { it.text }
+        return result.value.list.map { it.text }
     }
 
     /** 沒有實體的指令來源，記錄收到的回覆。 */

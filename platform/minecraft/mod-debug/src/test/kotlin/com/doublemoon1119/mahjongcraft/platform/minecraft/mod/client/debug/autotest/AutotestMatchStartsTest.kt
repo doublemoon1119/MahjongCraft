@@ -1,16 +1,18 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AUTOTEST_POLL_INTERVAL
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.future.await
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import java.util.concurrent.Executor
 import java.util.concurrent.RejectedExecutionException
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -27,17 +29,56 @@ class AutotestMatchStartsTest {
         val caller = launch(start = CoroutineStart.UNDISPATCHED) { starts.submit(executor) { start }.await() }
         caller.cancelAndJoin()
 
-        val settling = launch { starts.settle() }
-        runCurrent()
+        var settled: Boolean? = null
+        val settling = launch { settled = starts.settle { true } }
+        advanceTimeBy(POLLS)
         assertFalse(settling.isCompleted, "The submission has not run")
 
         executor.runAll()
-        runCurrent()
+        advanceTimeBy(POLLS)
         assertFalse(settling.isCompleted, "The start is still running")
 
         start.complete()
-        runCurrent()
+        advanceTimeBy(POLLS)
         assertTrue(settling.isCompleted)
+        assertEquals(true, settled)
+    }
+
+    /** 伺服器收下排入工作後停止、工作永遠不執行：收尾不再等，回報沒有全部結束。 */
+    @Test
+    fun `settling stops waiting when the server stops`() = runTest {
+        val starts = AutotestMatchStarts()
+        starts.submit(ManualExecutor()) { Job() }
+        var running = true
+
+        var settled: Boolean? = null
+        val settling = launch { settled = starts.settle { running } }
+        advanceTimeBy(POLLS)
+        assertFalse(settling.isCompleted)
+
+        running = false
+        advanceTimeBy(POLLS)
+        assertTrue(settling.isCompleted)
+        assertEquals(false, settled)
+    }
+
+    /** 開局的工作在伺服器停止後仍沒有結束時，收尾不再等。 */
+    @Test
+    fun `settling stops waiting for a start when the server stops`() = runTest {
+        val executor = ManualExecutor()
+        val starts = AutotestMatchStarts()
+        starts.submit(executor) { Job() }
+        executor.runAll()
+        var running = true
+
+        var settled: Boolean? = null
+        val settling = launch { settled = starts.settle { running } }
+        advanceTimeBy(POLLS)
+        assertFalse(settling.isCompleted)
+
+        running = false
+        advanceTimeBy(POLLS)
+        assertEquals(false, settled)
     }
 
     /** 排入工作失敗或沒有排入開局時沒有開局要等，收尾照樣完成。 */
@@ -49,9 +90,10 @@ class AutotestMatchStartsTest {
         starts.submit(executor) { null }
         executor.runAll()
 
-        val settling = launch { starts.settle() }
+        var settled: Boolean? = null
+        launch { settled = starts.settle { true } }
         runCurrent()
-        assertTrue(settling.isCompleted)
+        assertEquals(true, settled)
     }
 
     /** 執行緒不接受工作時直接丟出，不記下任何東西。 */
@@ -60,9 +102,15 @@ class AutotestMatchStartsTest {
         val starts = AutotestMatchStarts()
         assertFailsWith<RejectedExecutionException> { starts.submit({ throw RejectedExecutionException("stopped") }) { Job() } }
 
-        val settling = launch { starts.settle() }
+        var settled: Boolean? = null
+        launch { settled = starts.settle { true } }
         runCurrent()
-        assertTrue(settling.isCompleted)
+        assertEquals(true, settled)
+    }
+
+    private companion object {
+        /** 足夠收尾檢查幾次的時間。 */
+        val POLLS = AUTOTEST_POLL_INTERVAL * 3
     }
 
     /** 由測試決定何時執行工作的執行緒。 */

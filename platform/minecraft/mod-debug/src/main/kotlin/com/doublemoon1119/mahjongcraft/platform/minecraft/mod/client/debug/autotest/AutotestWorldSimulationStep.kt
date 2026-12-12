@@ -10,13 +10,13 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.ActivePlayerDeci
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.autotestPollPause
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.executeDeferred
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.performCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.serverFrozen
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import net.minecraft.server.MinecraftServer
 import org.koin.core.context.GlobalContext
-import java.util.concurrent.CompletableFuture
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.uuid.Uuid
@@ -59,11 +59,11 @@ internal object AutotestWorldSimulationStep : AutotestStep {
      */
     private suspend fun restoreTicks(server: MinecraftServer) {
         if (!server.isRunning) return
-        val restored = CompletableFuture.runAsync({
+        val restored = server.executeDeferred {
             tick(server, "tick unfreeze")
             tick(server, "tick rate $NORMAL_TICK_RATE")
-        }, server)
-        while (!restored.isDone && server.isRunning) autotestPollPause()
+        }
+        while (!restored.isCompleted && server.isRunning) autotestPollPause()
     }
 
     /**

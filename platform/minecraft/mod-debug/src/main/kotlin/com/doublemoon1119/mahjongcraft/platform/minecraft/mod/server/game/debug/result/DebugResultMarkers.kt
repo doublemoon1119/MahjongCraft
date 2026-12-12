@@ -7,8 +7,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.RoundResultKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateTicket
+import kotlinx.coroutines.CompletableDeferred
 import net.minecraft.server.MinecraftServer
-import java.util.concurrent.CompletableFuture
 import kotlin.uuid.Uuid
 
 /**
@@ -80,7 +80,7 @@ internal class DebugResultMarkers(
     @Synchronized
     fun cancel(request: DebugResultMarkerRequest) {
         pending -= request
-        request.result.cancel(false)
+        request.result.cancel()
     }
 
     /**
@@ -99,7 +99,7 @@ internal class DebugResultMarkers(
                 request.result.completeExceptionally(failure)
                 true
             }
-            if (done || request.result.isDone) iterator.remove()
+            if (done || request.result.isCompleted) iterator.remove()
         }
     }
 
@@ -202,5 +202,5 @@ internal class DebugResultMarkerRequest(
     val scope: DebugResultMarkerScope,
     val expected: RoundResultKey?,
 ) {
-    val result = CompletableFuture<AutotestMarker>()
+    val result = CompletableDeferred<AutotestMarker>()
 }
