@@ -34,7 +34,7 @@ class StressAiDecisionsTest {
         val previousGame = Uuid.random()
         val gate = CompletableDeferred<Unit>()
         decisions.register(previousGame, previous)
-        val waiting = async { decisions.executor.decide(previousGame, playerId, null, decide = { uncooperative(gate) }, fallback = { "fallback" }) }
+        val waiting = async { decisions.executor.decide(previousGame, Uuid.random(), playerId, null, decide = { uncooperative(gate) }, fallback = { "fallback" }) }
         testScheduler.runCurrent()
 
         // 上一輪停止：取消登記並取消等待中的推進；策略工作不理會取消而繼續執行。
@@ -45,12 +45,12 @@ class StressAiDecisionsTest {
         decisions.register(nextGame, next)
 
         assertEquals(1, decisions.executor.unfinishedStrategyCalls)
-        assertEquals("fallback", decisions.executor.decide(nextGame, playerId, null, decide = { "decided" }, fallback = { "fallback" }))
+        assertEquals("fallback", decisions.executor.decide(nextGame, Uuid.random(), playerId, null, decide = { "decided" }, fallback = { "fallback" }))
         assertEquals(listOf(AiDecisionOutcome.TIMED_OUT), next.outcomes, "The next run waited for the permit held by the previous run")
 
         gate.complete(Unit)
         testScheduler.runCurrent()
-        assertEquals("decided", decisions.executor.decide(nextGame, playerId, null, decide = { "decided" }, fallback = { "fallback" }))
+        assertEquals("decided", decisions.executor.decide(nextGame, Uuid.random(), playerId, null, decide = { "decided" }, fallback = { "fallback" }))
         assertEquals(emptyList(), previous.outcomes)
     }
 
@@ -63,7 +63,7 @@ class StressAiDecisionsTest {
         val previousGame = Uuid.random()
         val gate = CompletableDeferred<String>()
         decisions.register(previousGame, previous)
-        val late = async { decisions.executor.decide(previousGame, playerId, null, decide = { gate.await() }, fallback = { "fallback" }) }
+        val late = async { decisions.executor.decide(previousGame, Uuid.random(), playerId, null, decide = { gate.await() }, fallback = { "fallback" }) }
         testScheduler.runCurrent()
 
         decisions.unregister(previousGame, previous)
@@ -71,13 +71,13 @@ class StressAiDecisionsTest {
         decisions.register(nextGame, next)
         gate.complete("decided")
         assertEquals("decided", late.await())
-        decisions.executor.decide(nextGame, playerId, null, decide = { "decided" }, fallback = { "fallback" })
+        decisions.executor.decide(nextGame, Uuid.random(), playerId, null, decide = { "decided" }, fallback = { "fallback" })
 
         assertEquals(emptyList(), previous.outcomes)
         assertEquals(listOf(AiDecisionOutcome.DECIDED), next.outcomes)
     }
 
-    /** 取消登記時登記的接收者已換成別的，不移除現有的登記。 */
+    /** 取消登記時登記的接收者已換成別的，不移除現有的登記。轉送時帶上原本的對局與那一場。 */
     @Test
     fun `unregistering with another observer keeps the registration`() = runTest {
         val decisions = decisions(this, capacity = 4)
@@ -86,9 +86,11 @@ class StressAiDecisionsTest {
         decisions.register(gameId, owner)
 
         decisions.unregister(gameId, RecordingObserver())
-        decisions.executor.decide(gameId, playerId, null, decide = { "decided" }, fallback = { "fallback" })
+        val matchId = Uuid.random()
+        decisions.executor.decide(gameId, matchId, playerId, null, decide = { "decided" }, fallback = { "fallback" })
 
         assertEquals(listOf(AiDecisionOutcome.DECIDED), owner.outcomes)
+        assertEquals(listOf(gameId to matchId), owner.sources)
     }
 
     /**
@@ -119,13 +121,17 @@ class StressAiDecisionsTest {
         "late"
     }
 
-    /** 依序記錄收到的決策結果來源。 */
+    /** 依序記錄收到的決策結果來源與所屬的對局和那一場。 */
     private class RecordingObserver : AiDecisionObserver {
         /** 按通知順序保存的決策結果。 */
         val outcomes = mutableListOf<AiDecisionOutcome>()
 
-        override fun onDecision(gameId: Uuid, outcome: AiDecisionOutcome, latency: Duration) {
+        /** 按通知順序保存的對局與那一場。 */
+        val sources = mutableListOf<Pair<Uuid, Uuid>>()
+
+        override fun onDecision(gameId: Uuid, matchId: Uuid, outcome: AiDecisionOutcome, latency: Duration) {
             outcomes += outcome
+            sources += gameId to matchId
         }
     }
 

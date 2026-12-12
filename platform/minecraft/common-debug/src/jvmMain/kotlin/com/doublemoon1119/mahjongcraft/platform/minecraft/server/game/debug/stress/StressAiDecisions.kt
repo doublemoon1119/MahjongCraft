@@ -20,7 +20,7 @@ class StressAiDecisions(createExecutor: (AiDecisionObserver) -> AiDecisionExecut
     private val observers = ConcurrentHashMap<Uuid, AiDecisionObserver>()
 
     /** 各輪共用的執行器。 */
-    val executor: AiDecisionExecutor = createExecutor { gameId, outcome, latency -> observers[gameId]?.onDecision(gameId, outcome, latency) }
+    val executor: AiDecisionExecutor = createExecutor { gameId, matchId, outcome, latency -> observers[gameId]?.onDecision(gameId, matchId, outcome, latency) }
 
     /**
      * 登記 [gameId] 屬於以 [observer] 接收結果的那一輪。

@@ -94,6 +94,7 @@ class AiTurnDriver(
 
             is AiTurnRequest.Strategy -> decisionExecutor.decide(
                 gameId = request.basis.id,
+                matchId = request.basis.matchId,
                 playerId = request.playerId,
                 strategyKey = request.strategyKey,
                 decide = { request.strategy.decideGameCommand(request.context) },

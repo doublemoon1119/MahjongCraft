@@ -86,7 +86,8 @@ class AiDecisionExecutor(
      * 為 [gameId] 的 [playerId] 計算一次決策。
      *
      * @param T 決策結果的型別。
-     * @param gameId 對局。
+     * @param gameId 對局。同一個對局同時只有一個策略呼叫。
+     * @param matchId 建立決策請求時的場次識別碼，只用於回報（[AiDecisionObserver]）。
      * @param playerId 決策的 AI 玩家。
      * @param strategyKey 玩家的策略 key，只用於回報。
      * @param decide 呼叫策略的計算，在執行策略的調度器上執行。
@@ -96,6 +97,7 @@ class AiDecisionExecutor(
     @Suppress("SuspendFunSwallowedCancellation") // 協程被取消時先做收尾，再把取消往外丟，取消沒有被吞掉。
     suspend fun <T : Any> decide(
         gameId: Uuid,
+        matchId: Uuid,
         playerId: Uuid,
         strategyKey: String?,
         decide: suspend () -> T,
@@ -108,7 +110,7 @@ class AiDecisionExecutor(
             Claim.Busy -> return null
             is Claim.Abandoned -> {
                 if (claim.firstReport) outsideRule { reporter.onPreviousStillRunning(gameId, playerId, strategyKey) }
-                return fallback().also { outsideRule { observer?.onDecision(gameId, AiDecisionOutcome.PREVIOUS_STILL_RUNNING, start.elapsedNow()) } }
+                return fallback().also { outsideRule { observer?.onDecision(gameId, matchId, AiDecisionOutcome.PREVIOUS_STILL_RUNNING, start.elapsedNow()) } }
             }
         }
         var started: Deferred<T>? = null
@@ -133,12 +135,12 @@ class AiDecisionExecutor(
             finish(gameId, call)
             if (!failurePolicy.isIsolatable(failure)) throw failure
             outsideRule { reporter.onStrategyFailed(gameId, playerId, strategyKey, failure) }
-            return fallback().also { outsideRule { observer?.onDecision(gameId, AiDecisionOutcome.STRATEGY_FAILED, start.elapsedNow()) } }
+            return fallback().also { outsideRule { observer?.onDecision(gameId, matchId, AiDecisionOutcome.STRATEGY_FAILED, start.elapsedNow()) } }
         }
-        if (value != null) return value.also { outsideRule { observer?.onDecision(gameId, AiDecisionOutcome.DECIDED, start.elapsedNow()) } }
+        if (value != null) return value.also { outsideRule { observer?.onDecision(gameId, matchId, AiDecisionOutcome.DECIDED, start.elapsedNow()) } }
         abandon(gameId, call, started)
         outsideRule { reporter.onTimedOut(gameId, playerId, strategyKey) }
-        return fallback().also { outsideRule { observer?.onDecision(gameId, AiDecisionOutcome.TIMED_OUT, start.elapsedNow()) } }
+        return fallback().also { outsideRule { observer?.onDecision(gameId, matchId, AiDecisionOutcome.TIMED_OUT, start.elapsedNow()) } }
     }
 
     /**

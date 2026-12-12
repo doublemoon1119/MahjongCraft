@@ -49,7 +49,7 @@ class AiDecisionExecutorPeakConcurrencyTest {
             val firstRead = CompletableDeferred<Unit>()
             val playerId = Uuid.random()
             val held = async(Dispatchers.Default) {
-                executor.decide(gameId = Uuid.random(), playerId = playerId, strategyKey = null, decide = {
+                executor.decide(gameId = Uuid.random(), matchId = Uuid.random(), playerId = playerId, strategyKey = null, decide = {
                     heldEntered.complete(Unit)
                     firstRead.await()
                     "held"
@@ -71,7 +71,7 @@ class AiDecisionExecutorPeakConcurrencyTest {
                 (1..CALLERS).map {
                     async(Dispatchers.Default) {
                         repeat(DECISIONS_PER_CALLER) {
-                            executor.decide(gameId = Uuid.random(), playerId = playerId, strategyKey = null, decide = {
+                            executor.decide(gameId = Uuid.random(), matchId = Uuid.random(), playerId = playerId, strategyKey = null, decide = {
                                 yield()
                                 "decided"
                             }, fallback = { "fallback" })

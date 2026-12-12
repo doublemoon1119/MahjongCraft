@@ -4,12 +4,16 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecision
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestTiming
 import kotlinx.coroutines.Job
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLongArray
 import kotlin.time.Duration
 import kotlin.uuid.Uuid
 
 /**
- * 依結果累計測試牌桌上每次有結果的 AI 決策，供步驟比較前後兩次讀數。
+ * 依結果累計測試牌桌上每次有結果的 AI 決策，供步驟比較前後兩次讀數。全部牌桌合計之外，也依建立決策請求時的場次分開累計。
+ *
+ * 合計與各場的累計數分別更新，每種結果也逐項讀取；讀取期間仍有回報時，各數值可能來自不同時點。需要一致的讀數時，先等回報決策
+ * 結果的工作結束（[settledSince]）。
  *
  * 只計 AI 決策執行器回報的結果：策略算出、等待逾時、先前的呼叫仍未結束與策略失敗。指令驗證失敗後改用預設指令的情況不在其中。
  * 回報可能來自任何執行緒，計數以原子操作累計。
@@ -20,8 +24,13 @@ internal class AutotestAiDecisionCounter(private val tracked: (Uuid) -> Boolean)
     /** 依 [AiDecisionOutcome] 順序排列的累計數。 */
     private val counts = AtomicLongArray(AiDecisionOutcome.entries.size)
 
-    override fun onDecision(gameId: Uuid, outcome: AiDecisionOutcome, latency: Duration) {
-        if (tracked(gameId)) counts.incrementAndGet(outcome.ordinal)
+    /** 每一場依 [AiDecisionOutcome] 順序排列的累計數。 */
+    private val countsByMatch = ConcurrentHashMap<Uuid, AtomicLongArray>()
+
+    override fun onDecision(gameId: Uuid, matchId: Uuid, outcome: AiDecisionOutcome, latency: Duration) {
+        if (!tracked(gameId)) return
+        counts.incrementAndGet(outcome.ordinal)
+        countsByMatch.computeIfAbsent(matchId) { AtomicLongArray(AiDecisionOutcome.entries.size) }.incrementAndGet(outcome.ordinal)
     }
 
     /**
@@ -29,7 +38,22 @@ internal class AutotestAiDecisionCounter(private val tracked: (Uuid) -> Boolean)
      *
      * @return 讀數。
      */
-    fun read(): Count = Count(AiDecisionOutcome.entries.associateWith { counts.get(it.ordinal) })
+    fun read(): Count = counts.toCount()
+
+    /**
+     * 一場目前的累計數。
+     *
+     * @param matchId 那一場。
+     * @return 讀數。這一場沒有任何有結果的決策時，每種結果都是 0。
+     */
+    fun read(matchId: Uuid): Count = countsByMatch[matchId]?.toCount() ?: Count(AiDecisionOutcome.entries.associateWith { 0L })
+
+    /**
+     * 把累計數轉成讀數。
+     *
+     * @return 讀數。
+     */
+    private fun AtomicLongArray.toCount(): Count = Count(AiDecisionOutcome.entries.associateWith { get(it.ordinal) })
 
     /**
      * [work] 已自行結束時，自 [start] 以來的次數。AI 決策的結果由 [work] 底下的工作回報，它結束後不會再有結果。

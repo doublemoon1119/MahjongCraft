@@ -26,7 +26,7 @@ class AiDecisionObservers : AiDecisionObserver {
         return AutoCloseable { observers -= observer }
     }
 
-    override fun onDecision(gameId: Uuid, outcome: AiDecisionOutcome, latency: Duration) {
-        observers.forEach { it.onDecision(gameId, outcome, latency) }
+    override fun onDecision(gameId: Uuid, matchId: Uuid, outcome: AiDecisionOutcome, latency: Duration) {
+        observers.forEach { it.onDecision(gameId, matchId, outcome, latency) }
     }
 }
