@@ -538,6 +538,26 @@ class DebugGameScenarioLoaderTest {
         hold.close()
     }
 
+    /** 牌桌的對局不是指定的那一場：拒絕，不預留、不寫入、不排除場次；是那一場時照常換上。 */
+    @Test
+    fun `a held load for another match is rejected with no write`() = runBlocking {
+        val fixture = Fixture()
+        val before = fixture.storedGame()
+        val hold = DebugScenarioFixtureHold()
+
+        val outcome = fixture.loader.loadHeld(fixture.invokerId, NOTEN_DRAW, hold, DebugHeldScenarioShape.OWN_DISCARD, expectedMatchId = Uuid.random())
+        val result = assertIs<DebugHeldScenarioOutcome.Rejected>(outcome)
+
+        assertFalse(result.committed)
+        assertNull(hold.closeAndReservedMatchId())
+        assertEquals(before, fixture.storedGame())
+        assertFalse(fixture.exclusions.contains(before.matchId))
+
+        val expected = DebugScenarioFixtureHold()
+        assertIs<DebugHeldScenarioOutcome.Held>(fixture.loader.loadHeld(fixture.invokerId, NOTEN_DRAW, expected, DebugHeldScenarioShape.OWN_DISCARD, expectedMatchId = before.matchId))
+        expected.close()
+    }
+
     /** 局面不符合要求的種類：拒絕，不寫入、不排除場次。 */
     @Test
     fun `a scenario of another shape is rejected with no write`() = runBlocking {

@@ -64,6 +64,7 @@ class DebugScenarioCommand(
      * @param scenarioId 情境識別碼。
      * @param hold 這次載入使用的持有。
      * @param shape 要求的局面種類。
+     * @param expectedMatchId 只換掉這一場，見 [DebugGameScenarioLoader.loadHeld]。
      * @return 載入的結果。
      */
     internal fun loadHeld(
@@ -71,10 +72,11 @@ class DebugScenarioCommand(
         scenarioId: String,
         hold: DebugScenarioFixtureHold,
         shape: DebugHeldScenarioShape,
+        expectedMatchId: Uuid? = null,
     ): CompletableFuture<DebugHeldScenarioOutcome> {
         val future = CompletableFuture<DebugHeldScenarioOutcome>()
         val job = scope.launch {
-            val outcome = when (val loaded = loader.loadHeld(playerId = player.uuid.toKotlinUuid(), scenarioId = scenarioId, hold = hold, shape = shape)) {
+            val outcome = when (val loaded = loader.loadHeld(playerId = player.uuid.toKotlinUuid(), scenarioId = scenarioId, hold = hold, shape = shape, expectedMatchId = expectedMatchId)) {
                 is DebugHeldScenarioOutcome.Rejected -> loaded
                 is DebugHeldScenarioOutcome.Held -> withContext(dispatchers.main) {
                     val missing = loaded.handTileIds.filter { ManagedTileEntityIds.find(player.serverLevel(), loaded.matchId, it) == null }

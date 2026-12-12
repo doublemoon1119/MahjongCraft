@@ -158,10 +158,10 @@ internal suspend fun AutotestContext.isGameReady(): Boolean {
  *
  * @param restart 牌桌回到房間時要求開下一場，回傳要求本機玩家坐的起家座位，要求失敗時記錄失敗並回傳 null。
  *   之後等新場出現、核對座位與其餘檢查都由這裡進行。等新場出現逾時即失敗，確認新場出現後它才結束時重試一次。
- *   預設以房主身分讓本機玩家坐到最近一次讀到的座位的下一席，見 [requestNextMatchAtAnotherSeat]。
+ *   null 時以房主身分讓本機玩家坐到最近一次讀到的座位的下一席，見 [requestNextMatchAtAnotherSeat]。
  * @return 坐在對局中而且對局可以接受操作時為 true。
  */
-internal suspend fun AutotestContext.ensureGameRunning(restart: suspend (tableId: Uuid) -> Int? = { requestNextMatchAtAnotherSeat(it) }): Boolean {
+internal suspend fun AutotestContext.ensureGameRunning(restart: (suspend (tableId: Uuid) -> Int?)? = null): Boolean {
     val tableId = AutotestTable.tableId ?: return false
     return when (prepareGame(tableId, restart)) {
         PreparedGame.READY -> true
@@ -189,11 +189,15 @@ private enum class PreparedGame {
  * @param restart 開下一場的方式，見 [ensureGameRunning]。
  * @return 檢查結果。
  */
-private suspend fun AutotestContext.prepareGame(tableId: Uuid, restart: suspend (tableId: Uuid) -> Int?): PreparedGame {
+private suspend fun AutotestContext.prepareGame(tableId: Uuid, restart: (suspend (tableId: Uuid) -> Int?)?): PreparedGame {
     val settled = waitUntil(READY_TIMEOUT) { isGameReady() || hasReturnedToRoom(tableId) }
     if (!check("The table has a game or a room", settled)) return PreparedGame.FAILED
     // 對局在等待期間仍會繼續進行，是否要再開一場只看伺服器上的牌桌是不是已經回到房間。
-    val requestedSeat = if (hasReturnedToRoom(tableId)) restart(tableId) ?: return PreparedGame.FAILED else null
+    val requestedSeat = if (hasReturnedToRoom(tableId)) {
+        (if (restart != null) restart(tableId) else requestNextMatchAtAnotherSeat(tableId)) ?: return PreparedGame.FAILED
+    } else {
+        null
+    }
     if (requestedSeat != null) {
         val opened = waitUntil(READY_TIMEOUT) { AutotestWorldServices.services().gameRepository.getGame(tableId) != null }
         if (!check("A new match starts", opened)) return PreparedGame.FAILED

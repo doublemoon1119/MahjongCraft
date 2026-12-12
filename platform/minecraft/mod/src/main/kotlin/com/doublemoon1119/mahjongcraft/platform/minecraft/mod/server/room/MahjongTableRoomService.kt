@@ -53,6 +53,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RulePresentationR
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
@@ -456,17 +457,32 @@ class MahjongTableRoomService internal constructor(
      * @param player 發起開始操作的房主。
      * @param seatOrder 指定開場的座位順序，例如除錯時固定某位玩家的座位。null 時依種子隨機排座，不符合房間成員時拒絕開局。
      * @param matchSeed 指定這場對局的種子，例如自動測試每次打同一場對局。null 時以安全亂數產生。
+     * @param matchId 這一場的場次識別碼，見 `StartGameUseCase`。預設以亂數產生。
+     * @param expectedRoom 只在玩家所在的房間仍是這個狀態時開局，例如呼叫端事先讀過房間、要確定開的是讀到的那一間。
+     *   房間不同（例如玩家換到別張桌子、房間解散後重開，或中間有一場開始又結束）時拒絕開局；之後到提交前再有任何變更，
+     *   提交時同樣拒絕。null 時開玩家所在的房間。
+     * @return 排入的開局工作，開局提交、被拒絕或檢查沒通過時結束。資料無法使用而沒有排入時為 null。
      */
-    fun start(player: ServerPlayer, seatOrder: List<Uuid>? = null, matchSeed: MatchSeed? = null) {
-        if (dataStatus.rejectIfUnavailable(player)) return
+    fun start(
+        player: ServerPlayer,
+        seatOrder: List<Uuid>? = null,
+        matchSeed: MatchSeed? = null,
+        matchId: Uuid = Uuid.random(),
+        expectedRoom: Room? = null,
+    ): Job? {
+        if (dataStatus.rejectIfUnavailable(player)) return null
         val playerId = player.uuid.toKotlinUuid()
-        scope.launch {
+        return scope.launch {
             val tableId = membershipRepository.getVenueId(playerId)
             if (tableId == null) {
                 feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.PlayerNotInGame)
                 return@launch
             }
             val room = roomRepository.getRoom(tableId)
+            if (expectedRoom != null && room != expectedRoom) {
+                feedbackPublisher.publish(playerId, MinecraftRoomFeedbackResolver.startError(RoomError.RoomLayoutConflict(tableId)))
+                return@launch
+            }
             if (room != null) {
                 if (!isPlayable(room.gameConfig.ruleConfig, room.playerIds.size)) {
                     feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.RuleUnavailable)
@@ -498,7 +514,7 @@ class MahjongTableRoomService internal constructor(
                 return@launch
             }
             startThenRequestAdvance(
-                start = { startPreparedGame(tableId, playerId, room, participants, matchSeed, seatOrder) },
+                start = { startPreparedGame(tableId, playerId, room, participants, matchSeed, seatOrder, matchId) },
                 requestAdvance = advanceManager::request,
                 reportFailure = { error -> feedbackPublisher.publish(playerId, MinecraftRoomFeedbackResolver.startError(error)) },
             )
@@ -514,6 +530,7 @@ class MahjongTableRoomService internal constructor(
      * @param participants 預檢取得的入座參與者。
      * @param matchSeed 指定的對局種子。沒有時為 null。
      * @param seatOrder 指定的座位順序。沒有時為 null。
+     * @param matchId 這一場的場次識別碼。
      * @return 開局結果，成功時為對局 UUID。
      */
     private suspend fun startPreparedGame(
@@ -523,6 +540,7 @@ class MahjongTableRoomService internal constructor(
         participants: List<AiCharacterParticipantCapture>,
         matchSeed: MatchSeed?,
         seatOrder: List<Uuid>?,
+        matchId: Uuid,
     ): Outcome<Uuid, RoomError> = withContext(dispatchers.main) {
         persistence.withParticipants(
             captures = participants,
@@ -558,6 +576,7 @@ class MahjongTableRoomService internal constructor(
                     preparedStart = prepared,
                     matchSeed = matchSeed.takeIf { prepared == null },
                     seatOrder = seatOrder.takeIf { prepared == null },
+                    matchId = matchId,
                 )
             } finally {
                 // 已提交的對局不能因後續通知失敗而按舊房間恢復位置。
