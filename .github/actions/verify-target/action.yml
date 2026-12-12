@@ -27,21 +27,32 @@ runs:
       # The tests run once, with coverage measured, and the coverage report is written from that run.
       run: |
         read -r -a extra_arguments <<< "${GRADLE_ARGUMENTS}"
+        mkdir -p build/reports/gc
         kotlin "${GITHUB_WORKSPACE}/.github/scripts/hang-limit.main.kts" --limit-minutes 60 --jvm-scope all --evidence build/reports/hang -- \
-          ./gradlew build detektAll collectCiArtifacts :koverXmlReport :koverHtmlReport --continue --stacktrace \
+          ./gradlew build detektAll collectCiArtifacts :koverXmlReport :koverHtmlReport --continue --stacktrace --no-daemon \
           "-PmahjongcraftTarget=${TARGET}" \
           "-PmahjongcraftCoverage=true" \
           "${extra_arguments[@]}" \
           "-Porg.gradle.java.installations.fromEnv=${JAVA_TOOLCHAIN_VARIABLES}" \
           "-Porg.gradle.java.installations.auto-download=false" \
           "-Pkotlin.compiler.execution.strategy=in-process" \
-          "--system-prop=org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+          "--system-prop=org.gradle.jvmargs=-Xmx7g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8 -Xlog:gc:file=${GITHUB_WORKSPACE}/build/reports/gc/build-and-verify.log:uptime"
     - name: Upload reports
       if: failure()
       uses: actions/upload-artifact@v7
       with:
         name: reports-${{ inputs.target }}
         path: "**/build/reports/"
+        retention-days: 7
+    # Uploaded whether the build passed or failed, so the memory headroom is visible before it runs out. A missing log
+    # means Gradle did not get the JVM arguments above, so it fails the job.
+    - name: Upload garbage collection log
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: gc-build-and-verify-${{ inputs.target }}
+        path: build/reports/gc/build-and-verify.log
+        if-no-files-found: error
         retention-days: 7
     - name: Upload coverage report
       if: success()
