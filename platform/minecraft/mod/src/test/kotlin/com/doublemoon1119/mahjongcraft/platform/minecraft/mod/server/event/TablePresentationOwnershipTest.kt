@@ -3,17 +3,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationHold
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationHolds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationSettlementListeners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningAdmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.FakeServerThread
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.FakeTickScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationSettlementAction
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.TablePresentationQueue
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.TablePresentationSessionState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -35,7 +28,7 @@ class TablePresentationOwnershipTest {
     /** 排入時就讓整桌忙碌，開始時仍是這一場就收到同一份對局，完成後釋放。 */
     @Test
     fun `work of the current match runs with its game and holds the table until done`() {
-        val fixture = Fixture()
+        val fixture = PresentationOwnershipFixture()
         val game = fixture.lookup.host(fixture.venueId)
         val received = mutableListOf<Game>()
 
@@ -50,7 +43,7 @@ class TablePresentationOwnershipTest {
     /** 開始前換成別場時略過工作，並釋放它取得的忙碌標記。 */
     @Test
     fun `work of a replaced match is skipped and releases its lease`() {
-        val fixture = Fixture()
+        val fixture = PresentationOwnershipFixture()
         val old = fixture.lookup.host(fixture.venueId)
         var ran = false
         fixture.ownership.launch(fixture.venueId, old.matchId, "draw settlement", blocksTable = true) { _, _ -> ran = true }
@@ -66,7 +59,7 @@ class TablePresentationOwnershipTest {
     /** 帶擷取的加入在加入當下擷取，執行時收到擷取的內容，不是執行當下的狀態。 */
     @Test
     fun `venue work receives what was captured when it was enqueued`() {
-        val fixture = Fixture()
+        val fixture = PresentationOwnershipFixture()
         var state = "at enqueue"
         val received = mutableListOf<String>()
 
@@ -80,7 +73,7 @@ class TablePresentationOwnershipTest {
     /** 開局範圍的帶擷取加入同樣在加入當下擷取；開始時已不是這個開局就不執行。 */
     @Test
     fun `opening work receives its capture and is skipped for another opening`() {
-        val fixture = Fixture()
+        val fixture = PresentationOwnershipFixture()
         val game = fixture.lookup.host(fixture.venueId)
         var state = 1
         val received = mutableListOf<Int>()
@@ -98,7 +91,7 @@ class TablePresentationOwnershipTest {
     /** 佇列不接受時不擷取也不執行。 */
     @Test
     fun `refused venue work neither captures nor runs`() {
-        val fixture = Fixture(start = false)
+        val fixture = PresentationOwnershipFixture(start = false)
         var captured = false
         var ran = false
 
@@ -112,7 +105,7 @@ class TablePresentationOwnershipTest {
     /** 開局項目依發布順序開始一次，不論哪一次排空先輪到。 */
     @Test
     fun `opening items start in publish order`() {
-        val fixture = Fixture()
+        val fixture = PresentationOwnershipFixture()
         val matchId = fixture.lookup.host(fixture.venueId).matchId
         val order = mutableListOf<String>()
 
@@ -130,7 +123,7 @@ class TablePresentationOwnershipTest {
     /** 會掛起的開局項目先做完掛起前的工作，之後加入的工作才開始；項目的結算在忙碌標記釋放之前執行。 */
     @Test
     fun `a suspending opening item starts before later work and settles before its lease is released`() {
-        val fixture = Fixture()
+        val fixture = PresentationOwnershipFixture()
         val game = fixture.lookup.host(fixture.venueId)
         val order = mutableListOf<String>()
         val wallLanded = CompletableDeferred<Unit>()
@@ -154,7 +147,7 @@ class TablePresentationOwnershipTest {
     /** 被認領時公開的結果，之後開始的工作在開始時就看得到；比它先加入的工作看不到。 */
     @Test
     fun `a claimed item is visible to work that starts after it`() {
-        val fixture = Fixture()
+        val fixture = PresentationOwnershipFixture()
         val game = fixture.lookup.host(fixture.venueId)
         val order = mutableListOf<String>()
         var barrier: CompletableDeferred<Unit>? = null
@@ -185,7 +178,7 @@ class TablePresentationOwnershipTest {
     /** 開局項目在加入時就讓整桌忙碌，場次提交前不算，提交後立即算。 */
     @Test
     fun `an opening item published before the match is committed counts once committed`() {
-        val fixture = Fixture()
+        val fixture = PresentationOwnershipFixture()
         val matchId = Uuid.random()
 
         fixture.opening(matchId, "wall") {}
@@ -200,7 +193,7 @@ class TablePresentationOwnershipTest {
     /** 失敗的開局項目不影響後面的項目，並照常結算、釋放標記。 */
     @Test
     fun `a failing opening item does not stop later items`() {
-        val fixture = Fixture()
+        val fixture = PresentationOwnershipFixture()
         val matchId = fixture.lookup.host(fixture.venueId).matchId
         val order = mutableListOf<String>()
 
@@ -215,11 +208,11 @@ class TablePresentationOwnershipTest {
     /** 項目內容拒絕加入時不加入，取得的忙碌標記當場釋放；佇列拒絕時也一樣。 */
     @Test
     fun `a refused opening item keeps no lease`() {
-        val fixture = Fixture()
+        val fixture = PresentationOwnershipFixture()
         val matchId = fixture.lookup.host(fixture.venueId).matchId
 
         val accepted = fixture.ownership.submitOpening(fixture.venueId, matchId, "dice", blocksTable = true) { null }
-        val stopped = Fixture(start = false)
+        val stopped = PresentationOwnershipFixture(start = false)
         val stoppedMatchId = stopped.lookup.host(stopped.venueId).matchId
         val refused = stopped.opening(stoppedMatchId, "wall") {}
 
@@ -233,7 +226,7 @@ class TablePresentationOwnershipTest {
     @Test
     fun `work held before its check is skipped after the next match registers`() {
         val release = CompletableDeferred<Unit>()
-        val fixture = Fixture(hold = { _, _, operation -> if (operation == "old settlement" || operation == "new deal") release.await() })
+        val fixture = PresentationOwnershipFixture(hold = { _, _, operation -> if (operation == "old settlement" || operation == "new deal") release.await() })
         val oldMatchId = fixture.lookup.host(fixture.venueId).matchId
         val order = mutableListOf<String>()
         fixture.ownership.launch(fixture.venueId, oldMatchId, "old settlement", blocksTable = true) { _, _ -> order += "old settlement" }
@@ -263,7 +256,7 @@ class TablePresentationOwnershipTest {
     @Test
     fun `late work of a replaced match gets no presentation key and leaves the next match's key active`() {
         val release = CompletableDeferred<Unit>()
-        val fixture = Fixture(hold = { _, _, operation -> if (operation == "new settlement") release.await() })
+        val fixture = PresentationOwnershipFixture(hold = { _, _, operation -> if (operation == "new settlement") release.await() })
         val presentations = ActiveTablePresentations { venueId -> fixture.lookup.currentGame(venueId)?.matchId }
         val old = fixture.lookup.host(fixture.venueId)
         val next = fixture.lookup.host(fixture.venueId)
@@ -301,7 +294,7 @@ class TablePresentationOwnershipTest {
     /** 帶開局世代的工作只交給同一個開局：同場換成下一個開局時略過，並釋放標記。 */
     @Test
     fun `opening work of a replaced opening in the same match is skipped`() {
-        val fixture = Fixture()
+        val fixture = PresentationOwnershipFixture()
         val first = fixture.lookup.host(fixture.venueId)
         val received = mutableListOf<Game>()
         fixture.ownership.launch(fixture.venueId, first.matchId, first.openingGeneration, "old step", blocksTable = true) { _, owned -> received += owned }
@@ -320,7 +313,7 @@ class TablePresentationOwnershipTest {
     /** 局範圍的工作只交給產生它的那一局：同一個開局前進到下一局、或換成下一個開局時略過，並釋放標記；同一局照常執行。 */
     @Test
     fun `round work of an earlier round or opening is skipped`() {
-        val fixture = Fixture()
+        val fixture = PresentationOwnershipFixture()
         val first = fixture.lookup.host(fixture.venueId)
         val received = mutableListOf<String>()
         fun launch(name: String, openingGeneration: Long, roundSerial: Int) = fixture.ownership.launchForRound(
@@ -350,7 +343,7 @@ class TablePresentationOwnershipTest {
     fun `round work held when the queue closes never runs and releases its lease`() {
         val release = CompletableDeferred<Unit>()
         var held = false
-        val fixture = Fixture(
+        val fixture = PresentationOwnershipFixture(
             hold = { _, _, _ ->
                 held = true
                 release.await()
@@ -386,7 +379,7 @@ class TablePresentationOwnershipTest {
      */
     @Test
     fun `round work reports acceptance, start and a stale round`() {
-        val fixture = Fixture()
+        val fixture = PresentationOwnershipFixture()
         val first = fixture.lookup.host(fixture.venueId)
         val events = mutableListOf<String>()
         fun launch(name: String, roundSerial: Int) = fixture.ownership.launchForRound(
@@ -427,7 +420,7 @@ class TablePresentationOwnershipTest {
     @Test
     fun `round work held when the queue closes reports only its start`() {
         val release = CompletableDeferred<Unit>()
-        val fixture = Fixture(hold = { _, _, _ -> release.await() })
+        val fixture = PresentationOwnershipFixture(hold = { _, _, _ -> release.await() })
         val game = fixture.lookup.host(fixture.venueId)
         val events = mutableListOf<String>()
 
@@ -453,7 +446,7 @@ class TablePresentationOwnershipTest {
     /** 佇列不接受的局範圍工作不通知接受、開始、過時或略過。 */
     @Test
     fun `refused round work reports nothing`() {
-        val fixture = Fixture()
+        val fixture = PresentationOwnershipFixture()
         val game = fixture.lookup.host(fixture.venueId)
         fixture.queue.close()
         val events = mutableListOf<String>()
@@ -479,7 +472,7 @@ class TablePresentationOwnershipTest {
     /** 工作結算時通知本體丟出的例外（略過的工作沒有例外），通知當下忙碌標記已釋放。 */
     @Test
     fun `settlement listeners receive the body failure after the lease is released`() {
-        val fixture = Fixture()
+        val fixture = PresentationOwnershipFixture()
         val game = fixture.lookup.host(fixture.venueId)
         val failure = IllegalStateException("body failed")
         val settled = mutableListOf<Triple<String, Throwable?, List<String>>>()
@@ -512,7 +505,7 @@ class TablePresentationOwnershipTest {
     /** 被拒絕的加入也通知結算；通知丟錯只記錄，不傳給呼叫端，回傳的工作仍已完成。 */
     @Test
     fun `a refused submission notifies and a failing listener does not reach the caller`() {
-        val fixture = Fixture(start = false)
+        val fixture = PresentationOwnershipFixture(start = false)
         val game = fixture.lookup.host(fixture.venueId)
         val notified = mutableListOf<String>()
         fixture.settlementListeners.register { _, _, operation, _ ->
@@ -530,7 +523,7 @@ class TablePresentationOwnershipTest {
     /** 加入準備失敗而撤銷時，通知之前已放掉忙碌標記，回傳的工作已完成，本體不執行。 */
     @Test
     fun `a refusal after the admission preparation notifies after the lease is released`() {
-        val fixture = Fixture()
+        val fixture = PresentationOwnershipFixture()
         val game = fixture.lookup.host(fixture.venueId)
         val busyAtNotification = mutableListOf<Boolean>()
         var pendingAtCapture = emptyList<String>()
@@ -560,7 +553,7 @@ class TablePresentationOwnershipTest {
     /** 佇列關閉之後才加入的局範圍工作被拒絕：不進入加入準備（不擷取、不取得忙碌標記），也不執行。 */
     @Test
     fun `round work submitted after the queue closed is refused without a lease`() {
-        val fixture = Fixture()
+        val fixture = PresentationOwnershipFixture()
         val game = fixture.lookup.host(fixture.venueId)
         fixture.queue.close()
         var ran = false
@@ -586,7 +579,7 @@ class TablePresentationOwnershipTest {
     /** 佇列不接受加入時，忙碌標記當場釋放，回傳的工作已完成，工作不執行。 */
     @Test
     fun `refused work releases its lease at once`() {
-        val fixture = Fixture(start = false)
+        val fixture = PresentationOwnershipFixture(start = false)
         val game = fixture.lookup.host(fixture.venueId)
         var ran = false
 
@@ -601,8 +594,8 @@ class TablePresentationOwnershipTest {
     /** 不掛起的工作在效果區段內執行：佇列在確認之前關閉時不執行，忙碌標記仍由結算釋放。 */
     @Test
     fun `work does not run once the queue closed before its effect`() {
-        lateinit var fixture: Fixture
-        fixture = Fixture(hold = { _, _, _ -> fixture.queue.close() })
+        lateinit var fixture: PresentationOwnershipFixture
+        fixture = PresentationOwnershipFixture(hold = { _, _, _ -> fixture.queue.close() })
         val game = fixture.lookup.host(fixture.venueId)
         var ran = false
 
@@ -617,9 +610,9 @@ class TablePresentationOwnershipTest {
     /** 不掛起的工作收到效果區段確認時取得的那一份對局，不是加入或開始時的對局。 */
     @Test
     fun `work receives the game its effect checked`() {
-        lateinit var fixture: Fixture
+        lateinit var fixture: PresentationOwnershipFixture
         var replacement: Game? = null
-        fixture = Fixture(hold = { venueId, matchId, _ -> replacement = fixture.lookup.host(venueId, matchId) })
+        fixture = PresentationOwnershipFixture(hold = { venueId, matchId, _ -> replacement = fixture.lookup.host(venueId, matchId) })
         val game = fixture.lookup.host(fixture.venueId)
         val received = mutableListOf<Game>()
 
@@ -633,7 +626,7 @@ class TablePresentationOwnershipTest {
     /** 不限定場次的工作自己包效果區段；佇列關閉之後區段被拒絕。 */
     @Test
     fun `venue work effects are refused once the queue closed`() {
-        val fixture = Fixture()
+        val fixture = PresentationOwnershipFixture()
         val results = mutableListOf<Boolean>()
 
         fixture.ownership.launchForVenue(fixture.venueId, "clear") { context ->
@@ -649,7 +642,7 @@ class TablePresentationOwnershipTest {
     /** 不掛起的工作收到這個項目擷取的伺服器。 */
     @Test
     fun `work receives the captured server`() {
-        val fixture = Fixture()
+        val fixture = PresentationOwnershipFixture()
         val game = fixture.lookup.host(fixture.venueId)
         val received = mutableListOf<FakeServerThread>()
 
@@ -662,7 +655,7 @@ class TablePresentationOwnershipTest {
     /** 中途等待的工作每一段寫入各自確認：同場換成下一個開局之後，之後的區段不執行。 */
     @Test
     fun `each effect of suspending work checks the opening again`() {
-        val fixture = Fixture()
+        val fixture = PresentationOwnershipFixture()
         val first = fixture.lookup.host(fixture.venueId)
         val received = mutableListOf<Game>()
         var later: Boolean? = null
@@ -682,7 +675,7 @@ class TablePresentationOwnershipTest {
     /** 開局項目的效果區段在佇列關閉後被拒絕；結算仍補完它的結果並釋放忙碌標記。 */
     @Test
     fun `an opening effect is refused once the queue closed and the item still settles`() {
-        val fixture = Fixture()
+        val fixture = PresentationOwnershipFixture()
         val matchId = fixture.lookup.host(fixture.venueId).matchId
         val completion = CompletableDeferred<Unit>()
         var effected: Boolean? = null
@@ -708,7 +701,7 @@ class TablePresentationOwnershipTest {
     /** 批次的每一步都有被接受的項目，全部正常結束後才有結果：完成。 */
     @Test
     fun `a batch completes after every accepted item settles`() {
-        val fixture = Fixture()
+        val fixture = PresentationOwnershipFixture()
         val game = fixture.lookup.host(fixture.venueId)
 
         val batch = PresentationBatch.admit { steps ->
@@ -726,7 +719,7 @@ class TablePresentationOwnershipTest {
     /** 准入還沒結束時前面的項目已結算：結果等准入結束、之後的項目也結算才選定，並且算進之後項目的失敗。 */
     @Test
     fun `items settled before the batch is sealed still wait for later steps`() {
-        val fixture = Fixture()
+        val fixture = PresentationOwnershipFixture()
         val game = fixture.lookup.host(fixture.venueId)
         val batch = PresentationBatch.admit { steps ->
             steps.step { fixture.ownership.launch(fixture.venueId, game.matchId, "clear", blocksTable = true) { _, _ -> } }
@@ -743,7 +736,7 @@ class TablePresentationOwnershipTest {
     /** 佇列已關閉時一步沒有被接受的項目：准入被拒，在准入返回時就已知道。 */
     @Test
     fun `a batch step refused by a closed queue is rejected at admission`() {
-        val fixture = Fixture(start = false)
+        val fixture = PresentationOwnershipFixture(start = false)
         val game = fixture.lookup.host(fixture.venueId)
 
         val batch = PresentationBatch.admit { steps ->
@@ -756,7 +749,7 @@ class TablePresentationOwnershipTest {
     /** 佇列開放時一步沒有被接受的項目（準備回傳 null、提交丟出例外、沒有提交）：准入失敗，在准入返回時就已知道，先接受的項目照常結算。 */
     @Test
     fun `a batch step with nothing accepted by an open queue fails admission`() {
-        val failures = listOf<(Fixture, Uuid) -> Unit>(
+        val failures = listOf<(PresentationOwnershipFixture, Uuid) -> Unit>(
             { fixture, matchId -> fixture.ownership.submitOpening(fixture.venueId, matchId, "wall", blocksTable = true) { null } },
             { fixture, matchId ->
                 fixture.ownership.submitOpening(fixture.venueId, matchId, "deal", blocksTable = true) {
@@ -766,7 +759,7 @@ class TablePresentationOwnershipTest {
             { _, _ -> },
         )
         failures.forEach { failing ->
-            val fixture = Fixture()
+            val fixture = PresentationOwnershipFixture()
             val game = fixture.lookup.host(fixture.venueId)
 
             val batch = PresentationBatch.admit { steps ->
@@ -785,7 +778,7 @@ class TablePresentationOwnershipTest {
     /** 提交途中丟出一般例外：准入失敗，之後的步驟不提交，批次照常回傳。 */
     @Test
     fun `an exception while admitting a batch fails admission and stops later steps`() {
-        val fixture = Fixture()
+        val fixture = PresentationOwnershipFixture()
         var later = false
 
         val batch = PresentationBatch.admit { steps ->
@@ -801,7 +794,7 @@ class TablePresentationOwnershipTest {
     /** 被接受的項目本體丟出例外：失敗。 */
     @Test
     fun `an accepted item that throws fails the batch`() {
-        val fixture = Fixture()
+        val fixture = PresentationOwnershipFixture()
         val game = fixture.lookup.host(fixture.venueId)
 
         val batch = PresentationBatch.admit { steps ->
@@ -817,7 +810,7 @@ class TablePresentationOwnershipTest {
     /** 佇列在項目開始之前關閉為未開始；項目停在等待點時關閉為取消。 */
     @Test
     fun `closing the queue before or during an accepted item is reported`() {
-        val waiting = Fixture()
+        val waiting = PresentationOwnershipFixture()
         val game = waiting.lookup.host(waiting.venueId)
         val notStarted = PresentationBatch.admit { steps ->
             steps.step { waiting.ownership.launch(waiting.venueId, game.matchId, "clear", blocksTable = true) { _, _ -> } }
@@ -827,7 +820,7 @@ class TablePresentationOwnershipTest {
         assertEquals(PresentationBatchResult.NOT_STARTED, notStarted.getCompleted())
 
         val release = CompletableDeferred<Unit>()
-        val holding = Fixture(hold = { _, _, _ -> release.await() })
+        val holding = PresentationOwnershipFixture(hold = { _, _, _ -> release.await() })
         val held = holding.lookup.host(holding.venueId)
         val cancelled = PresentationBatch.admit { steps ->
             steps.step { holding.ownership.launch(holding.venueId, held.matchId, "clear", blocksTable = true) { _, _ -> } }
@@ -842,7 +835,7 @@ class TablePresentationOwnershipTest {
     /** 提交期間其他執行緒加入的項目不是成員：這一步自己沒有被接受的項目，准入失敗。 */
     @Test
     fun `items submitted by another thread during a step are not batch members`() {
-        val fixture = Fixture()
+        val fixture = PresentationOwnershipFixture()
         val game = fixture.lookup.host(fixture.venueId)
 
         val batch = PresentationBatch.admit { steps ->
@@ -862,88 +855,4 @@ class TablePresentationOwnershipTest {
      * @return 結果完成時完成。
      */
     private fun PresentationBatch.result(): Deferred<PresentationBatchResult> = CoroutineScope(Dispatchers.Unconfined).async { await() }
-
-    /**
-     * 測試用的歸屬物件與它的協作者。
-     *
-     * @param hold 工作確認歸屬前的等待點。null 時不等待。
-     * @param start 是否開始佇列的 session。
-     */
-    private class Fixture(hold: TablePresentationHold? = null, start: Boolean = true) {
-        /** 代替伺服器主執行緒。 */
-        val server = FakeServerThread()
-
-        /** 呈現佇列。 */
-        val queue = TablePresentationQueue<FakeServerThread>(
-            tickScheduler = FakeTickScheduler(),
-            sessionState = NoSessionState,
-        ).also { if (start) it.startSession(server) }
-
-        /** 測試決定的場地對局。 */
-        val lookup = FakePresentationMatchLookup()
-
-        /** 只依待完成工作判斷忙碌的追蹤器。 */
-        val busyTracker = TablePresentationBusyTracker(lookup, TableLocationRegistry()).apply { markSeeded() }
-
-        /** 工作結算的通知。 */
-        val settlementListeners = TablePresentationSettlementListeners()
-
-        /** 受測物件。 */
-        val ownership = TablePresentationOwnership(
-            queue = queue,
-            matchLookup = lookup,
-            busyTracker = busyTracker,
-            holds = TablePresentationHolds().apply { hold?.let(::register) },
-            settlementListeners = settlementListeners,
-        )
-
-        /** 測試使用的場地。 */
-        val venueId: Uuid = Uuid.random()
-
-        /**
-         * 加入一個開局項目，結算時執行 [onSettle]。
-         *
-         * @param matchId 項目所屬場次。
-         * @param operation 項目名稱。
-         * @param onSettle 結算動作。
-         * @param onClaim 被認領時的動作。
-         * @param body 項目本體，收到等待 holds 的函式。
-         * @return 項目被接受時為 true。
-         */
-        fun opening(
-            matchId: Uuid,
-            operation: String,
-            onSettle: () -> Unit = {},
-            onClaim: () -> Unit = {},
-            body: suspend (suspend () -> Unit) -> Unit,
-        ): Boolean = ownership.submitOpening(venueId, matchId, operation, blocksTable = true) {
-            OpeningAdmission(
-                body = { _, awaitHolds -> body(awaitHolds) },
-                settlement = listOf(PresentationSettlementAction("settle $operation", worldAffine = false, action = onSettle)),
-                onClaim = onClaim,
-            )
-        }
-
-        /** 處理佇列目前能做的工作，包括工作自己加入的工作與完成後的結算。 */
-        fun drain() {
-            repeat(DRAIN_ROUNDS) { server.runPosted() }
-        }
-    }
-
-    /** 不需要清理的 session 呈現狀態。 */
-    private object NoSessionState : TablePresentationSessionState<FakeServerThread> {
-        override fun clearSession(): List<Pair<String, () -> Unit>> = emptyList()
-
-        override fun fatalTeardown(): List<Pair<String, () -> Unit>> = emptyList()
-
-        override fun hasRepairDebt(): Boolean = false
-
-        override fun repair(world: FakeServerThread) = Unit
-    }
-
-    /** [Fixture.drain] 的常數所在的伴生物件。 */
-    private companion object {
-        /** 每次處理重複的輪數，涵蓋工作加入工作、完成後再結算的情況。 */
-        const val DRAIN_ROUNDS = 4
-    }
 }

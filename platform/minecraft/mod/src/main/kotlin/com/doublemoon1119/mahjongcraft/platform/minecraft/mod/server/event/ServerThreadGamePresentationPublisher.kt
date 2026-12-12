@@ -37,8 +37,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPresentationResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollTimeline
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.ExhaustiveDrawOutcome
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.ExhaustiveDrawPublication
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableEndListeners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinCelebrationRequestAdjusters
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPresentationProbes
@@ -354,154 +352,88 @@ class ServerThreadGamePresentationPublisher(
         playerInfoPresenter.showScoreChanges(gameId, matchId, resolved.location, changes)
     }
 
-    /**
-     * 確認場地仍是產生流局的那一局之後才準備請求，不符時不準備、不揭曉。準備丟錯時記錄警告，略過這次的揭曉與舞台；
-     * 揭曉丟錯只記錄，不擋舞台。
-     * 揭曉照排定時捕捉的桌子來源確認，舞台照表演識別碼與桌子解析確認。
-     * 每次排定都以 [WinPresentationProbe.exhaustiveDrawFinished] 通知一個結果，見 [ExhaustiveDrawOutcome]。
-     */
+    /** 流局結算的演出，見 [ExhaustiveDrawPresentation]。 */
+    private val exhaustiveDraws = ExhaustiveDrawPresentation(
+        probes = winPresentationProbes,
+        captureIdentity = resultPublication::capture,
+        captureTicket = tableStateDelivery::capture,
+        reveal = resultPublication::revealDraw,
+        launch = ExhaustiveDrawLaunch.of(ownership, activeTablePresentations::admit),
+    )
+
+    /** 流局結算的演出，見 [ExhaustiveDrawPresentation]。舞台照表演識別碼與桌子解析確認，見 [showExhaustiveDrawSettlement]。 */
     override fun publishExhaustiveDrawSettlement(
         gameId: Uuid,
         matchId: Uuid,
         openingGeneration: Long,
         roundSerial: Int,
         preparation: ExhaustiveDrawSettlementPreparation,
-    ) {
-        val publication = try {
-            val identity = resultPublication.capture(gameId, matchId, openingGeneration, roundSerial)
-            ExhaustiveDrawPublication(
-                tableId = gameId,
-                matchId = matchId,
-                openingGeneration = openingGeneration,
-                roundSerial = roundSerial,
-                loadGeneration = identity?.loadGeneration,
-            ) to identity
-        } catch (failure: Throwable) {
-            winPresentationProbes.exhaustiveDrawPublicationFailed(gameId, failure)
-            throw failure
-        }
-        try {
-            scheduleExhaustiveDrawSettlement(publication.first, publication.second, preparation)
-        } catch (failure: Throwable) {
-            winPresentationProbes.exhaustiveDrawFinished(publication.first, ExhaustiveDrawOutcome.Failed(failure))
-            throw failure
-        }
-    }
+    ) = exhaustiveDraws.publish(
+        venueId = gameId,
+        matchId = matchId,
+        openingGeneration = openingGeneration,
+        roundSerial = roundSerial,
+        preparation = preparation,
+        display = ::showExhaustiveDrawSettlement,
+    )
 
     /**
-     * 排定 [publishExhaustiveDrawSettlement] 的演出工作，工作結算時通知結果。
+     * 擺出流局結算的舞台。表演已失效或桌子無法解析時不擺；擺不下時記錄警告。擺好之後先呼叫 [staged]，再延長演出時間。
      *
-     * @param publication 這次演出。
-     * @param identity 排定時記下的揭曉身分。場地已不是這一場時為 null。
-     * @param preparation 建立流局結算請求。
+     * @param world 伺服器。
+     * @param presentationKey 表演識別碼。場地已不是這一場時為 null。
+     * @param game 確認過的對局。
+     * @param request 準備好的請求。
+     * @param staged 舞台擺好時呼叫。
      */
-    private fun scheduleExhaustiveDrawSettlement(
-        publication: ExhaustiveDrawPublication,
-        identity: ObserverResultPublication.RevealIdentity?,
-        preparation: ExhaustiveDrawSettlementPreparation,
+    private fun showExhaustiveDrawSettlement(
+        world: MinecraftPresentationServerThread,
+        presentationKey: Uuid?,
+        game: Game,
+        request: ExhaustiveDrawSettlementPresentationRequest,
+        staged: () -> Unit,
     ) {
-        val gameId = publication.tableId
-        val matchId = publication.matchId
-        winPresentationProbes.exhaustiveDrawScheduled(publication)
-        val ticket = if (winPresentationProbes.suppressesExhaustiveDrawCapture(publication)) null else tableStateDelivery.capture(gameId)
-        // 每次執行準備都先經過探針，開發工具看到的就是實際建立請求的次數。
-        val observedPreparation = if (winPresentationProbes.isActive) {
-            ExhaustiveDrawSettlementPreparation {
-                winPresentationProbes.beforeExhaustiveDrawPreparation(publication)
-                preparation.prepare()
-            }
-        } else {
-            preparation
-        }
-        val progress = ExhaustiveDrawProgress()
-        val settled = ownership.launchForRound(
-            venueId = gameId,
+        val gameId = game.id
+        val matchId = game.matchId
+        val operation = ExhaustiveDrawPresentation.OPERATION
+        logExhaustiveDrawSettlement(gameId, request)
+        if (presentationKey == null || !presentationStillActive(gameId, presentationKey, operation)) return
+        val resolved = tableContexts.resolve(world.server, gameId, operation) ?: return
+        val tableState = game.tableState
+        val stageInputs = exhaustiveDrawSettlementStageInputs(
+            request = request,
+            tableState = tableState,
+            cornerWidthsBySeat = cornerWidthsBySeat(gameId, matchId, tableState),
+            tileLayout = arranger.tileLayoutFor(tableState),
+            wallClearance = roundWallClearance(tableState),
+            revealedTileFaces = visibilityPolicy.publicTileFaces(tableState, request.players.flatMap { it.revealedHandTileIds }),
+            tileAssetRegistry = tileAssetRegistry,
+        )
+        val endGameTime = exhaustiveDrawSettlementScheduler.schedule(
+            world = resolved.world,
+            tableId = gameId,
             matchId = matchId,
-            openingGeneration = publication.openingGeneration,
-            roundSerial = publication.roundSerial,
-            operation = "publishExhaustiveDrawSettlement",
-            blocksTable = true,
-            capture = { activeTablePresentations.admit(gameId, matchId) },
-            onAccepted = { progress.accepted = true },
-            onStart = { winPresentationProbes.exhaustiveDrawStarted(publication) },
-            onStale = { current ->
-                progress.staleRoundSerial = current?.takeIf { it.matchId == matchId && it.openingGeneration == publication.openingGeneration }?.tableState?.roundSerial
-                progress.stale = true
-            },
-            onSkipped = { progress.skipped = true },
-        ) { world, presentationKey, game ->
-            val ran = ExhaustiveDrawOutcome.Ran(
-                captured = ticket != null,
-                preparationFailure = null,
-                prepared = false,
-                revealed = null,
-                staged = false,
-                failure = null,
-            )
-            progress.ran = ran
-            try {
-                val request = try {
-                    observedPreparation.prepare()
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (cause: Exception) {
-                    progress.ran = ran.copy(preparationFailure = cause)
-                    logger.warn("Skipped the exhaustive draw settlement for game {} because preparing it failed", gameId, cause)
-                    return@launchForRound
-                }
-                progress.ran = ran.copy(prepared = true)
-                logExhaustiveDrawSettlement(gameId, request)
-                ticket?.let {
-                    revealIsolated(gameId, "publishExhaustiveDrawSettlement") {
-                        val revealed = resultPublication.revealDraw(identity, it, game, request)
-                        progress.ran = progress.ran?.copy(revealed = revealed)
-                    }
-                }
-                if (presentationKey == null || !presentationStillActive(gameId, presentationKey, "publishExhaustiveDrawSettlement")) return@launchForRound
-                val resolved = tableContexts.resolve(world.server, gameId, "publishExhaustiveDrawSettlement") ?: return@launchForRound
-                val tableState = game.tableState
-                val stageInputs = exhaustiveDrawSettlementStageInputs(
-                    request = request,
-                    tableState = tableState,
-                    cornerWidthsBySeat = cornerWidthsBySeat(gameId, matchId, tableState),
-                    tileLayout = arranger.tileLayoutFor(tableState),
-                    wallClearance = roundWallClearance(tableState),
-                    revealedTileFaces = visibilityPolicy.publicTileFaces(tableState, request.players.flatMap { it.revealedHandTileIds }),
-                    tileAssetRegistry = tileAssetRegistry,
-                )
-                val endGameTime = exhaustiveDrawSettlementScheduler.schedule(
-                    world = resolved.world,
-                    tableId = gameId,
-                    matchId = matchId,
-                    tiles = TileEntityLookup.ofMatch(resolved.world, matchId),
-                    presentationKey = presentationKey,
-                    controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
-                    tableFacing = resolved.facing,
-                    placement = MahjongTileTableLayout.showcaseStagePlacement(
-                        controllerX = resolved.location.x,
-                        controllerY = resolved.location.y,
-                        controllerZ = resolved.location.z,
-                    ),
-                    request = request,
-                    waitingTileAssetsBySeat = stageInputs.waitingTileAssetsBySeat,
-                    revealedTileAssetsById = stageInputs.revealedTileAssetsById,
-                    handShiftsBySeat = stageInputs.handShiftsBySeat,
-                )
-                if (endGameTime == null) {
-                    logger.warn("Skipped the exhaustive draw settlement display for game {} because the display could not be placed", gameId)
-                } else {
-                    progress.ran = progress.ran?.copy(staged = true)
-                    resolved.tableState.extendPresentationUntil(endGameTime)
-                    logger.debug("Exhaustive draw settlement presentation created gameId={} endGameTime={}", gameId, endGameTime)
-                }
-            } catch (failure: Throwable) {
-                progress.ran = progress.ran?.copy(failure = failure)
-                throw failure
-            } finally {
-                winPresentationProbes.exhaustiveDrawBodyEnded(publication)
-            }
+            tiles = TileEntityLookup.ofMatch(resolved.world, matchId),
+            presentationKey = presentationKey,
+            controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
+            tableFacing = resolved.facing,
+            placement = MahjongTileTableLayout.showcaseStagePlacement(
+                controllerX = resolved.location.x,
+                controllerY = resolved.location.y,
+                controllerZ = resolved.location.z,
+            ),
+            request = request,
+            waitingTileAssetsBySeat = stageInputs.waitingTileAssetsBySeat,
+            revealedTileAssetsById = stageInputs.revealedTileAssetsById,
+            handShiftsBySeat = stageInputs.handShiftsBySeat,
+        )
+        if (endGameTime == null) {
+            logger.warn("Skipped the exhaustive draw settlement display for game {} because the display could not be placed", gameId)
+        } else {
+            staged()
+            resolved.tableState.extendPresentationUntil(endGameTime)
+            logger.debug("Exhaustive draw settlement presentation created gameId={} endGameTime={}", gameId, endGameTime)
         }
-        settled.invokeOnCompletion { winPresentationProbes.exhaustiveDrawFinished(publication, progress.outcome()) }
     }
 
     /**
@@ -2341,39 +2273,3 @@ class ServerThreadGamePresentationPublisher(
 
 /** 坐在標準座位上的人頭部相對於座位腳底的高度。 */
 private const val SEATED_HEAD_HEIGHT: Double = 1.5
-
-/**
- * 一次流局結算演出走到哪裡，在工作結算時換成 [ExhaustiveDrawOutcome]。佇列在伺服器執行緒以外結算時也從那裡讀取，欄位都是 volatile。
- */
-internal class ExhaustiveDrawProgress {
-    /** 佇列是否接受了工作。 */
-    @Volatile
-    var accepted = false
-
-    /** 開始後確認局時是否略過。 */
-    @Volatile
-    var skipped = false
-
-    /** 確認局時場地是否已不是這一局。 */
-    @Volatile
-    var stale = false
-
-    /** [stale] 時場地目前的局，只在仍是同一場、同一開局時有值。 */
-    @Volatile
-    var staleRoundSerial: Int? = null
-
-    /** 確認過局之後的進度。沒有走到確認過局時為 null。 */
-    @Volatile
-    var ran: ExhaustiveDrawOutcome.Ran? = null
-
-    /**
-     * 目前的結果。
-     *
-     * @return 依目前進度的結果。
-     */
-    fun outcome(): ExhaustiveDrawOutcome = ran ?: when {
-        !accepted -> ExhaustiveDrawOutcome.Refused
-        skipped -> ExhaustiveDrawOutcome.Skipped(stale = stale, currentRoundSerial = staleRoundSerial)
-        else -> ExhaustiveDrawOutcome.NotStarted
-    }
-}

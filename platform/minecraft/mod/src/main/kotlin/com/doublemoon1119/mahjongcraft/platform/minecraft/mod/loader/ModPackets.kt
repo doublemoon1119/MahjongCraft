@@ -10,17 +10,13 @@ object ModPackets {
     @Volatile
     private var installedTransport: PacketTransport? = null
 
-    /** 只在用戶端使用的收送方式。 */
-    @Volatile
-    private var installedClientTransport: ClientPacketTransport? = null
-
     /** 伺服器與用戶端都會用到的收送方式。 */
     val transport: PacketTransport
         get() = checkNotNull(installedTransport) { "Packet transport is not installed" }
 
     /** 只在用戶端使用的收送方式。 */
     val clientTransport: ClientPacketTransport
-        get() = checkNotNull(installedClientTransport) { "Client packet transport is not installed" }
+        get() = client.transport
 
     /**
      * 安裝伺服器與用戶端都會用到的收送方式。
@@ -46,8 +42,8 @@ object ModPackets {
         return true
     }
 
-    /** 用戶端收送方式安裝之後要執行的動作。 */
-    private val afterClientInstall = AfterInstallActions()
+    /** 只在用戶端使用的收送方式，與裝好之後要執行的動作。 */
+    private val client = ClientTransportSlot()
 
     /**
      * 安裝只在用戶端使用的收送方式，之後執行 [afterClientInstalled] 排入的動作。
@@ -55,8 +51,7 @@ object ModPackets {
      * @param transport 載入器的用戶端收送方式。
      */
     fun installClient(transport: ClientPacketTransport) {
-        installedClientTransport = transport
-        afterClientInstall.markInstalled()
+        client.install(transport)
     }
 
     /**
@@ -67,7 +62,44 @@ object ModPackets {
      * @param action 要執行的動作。
      */
     fun afterClientInstalled(action: () -> Unit) {
-        afterClientInstall.run(action)
+        client.afterInstalled(action)
+    }
+}
+
+/**
+ * 用戶端收送方式的位置。[ModPackets] 的用戶端部分直接交給它，測試可以單獨建立一份。
+ *
+ * - 安裝之前排入的動作在安裝時、收送方式已可讀取之後執行；安裝之後排入的立刻執行。
+ */
+internal class ClientTransportSlot {
+    /** 裝好的收送方式。 */
+    @Volatile
+    private var installed: ClientPacketTransport? = null
+
+    /** 裝好之後要執行的動作。 */
+    private val afterInstall = AfterInstallActions()
+
+    /** 裝好的收送方式。尚未安裝時丟出例外。 */
+    val transport: ClientPacketTransport
+        get() = checkNotNull(installed) { "Client packet transport is not installed" }
+
+    /**
+     * 裝上收送方式，再執行排入的動作。
+     *
+     * @param transport 收送方式。
+     */
+    fun install(transport: ClientPacketTransport) {
+        installed = transport
+        afterInstall.markInstalled()
+    }
+
+    /**
+     * 裝好之後執行 [action]。已裝好時立刻執行。
+     *
+     * @param action 要執行的動作。
+     */
+    fun afterInstalled(action: () -> Unit) {
+        afterInstall.run(action)
     }
 }
 
