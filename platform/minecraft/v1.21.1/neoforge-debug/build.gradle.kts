@@ -66,6 +66,8 @@ neoForge {
 dependencies {
     // 本模組沒有自己的開發執行；這些依賴只供編譯與測試，開發執行時由本體提供。
     implementation(project(":minecraft_v1.21.1_neoforge"))
+    // Kotlin for Forge 的 API（例如本 mod 的事件匯流排）；開發執行時由本體帶入的 Kotlin for Forge 提供。
+    compileOnly(mc1211.kotlinforforge)
     // 本體附帶的專案模組與函式庫，與載入器模組相同的共用清單。
     minecraftModLibraries.addTo("implementation")
     implementation(libs.kotlinx.coroutines)
