@@ -32,5 +32,14 @@ internal class FakePresentationMatchLookup : PresentationMatchLookup {
         return game
     }
 
+    /**
+     * 讓場地不再有對局，例如對局已結束。
+     *
+     * @param venueId 場地。
+     */
+    fun remove(venueId: Uuid) {
+        games.remove(venueId)
+    }
+
     override fun currentGame(venueId: Uuid): Game? = games[venueId]
 }
