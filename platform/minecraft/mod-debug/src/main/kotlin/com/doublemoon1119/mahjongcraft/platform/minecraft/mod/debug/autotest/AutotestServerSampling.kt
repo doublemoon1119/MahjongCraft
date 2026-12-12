@@ -1,7 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest
 
-import java.util.concurrent.CompletableFuture
-import java.util.concurrent.CompletionException
+import kotlinx.coroutines.Deferred
 import java.util.concurrent.Executor
 import java.util.concurrent.RejectedExecutionException
 
@@ -18,7 +17,7 @@ import java.util.concurrent.RejectedExecutionException
  */
 internal class AutotestServerSampling<S>(private val executor: Executor, private val sample: () -> S) {
     /** 排入、還沒判斷的讀取。 */
-    private var pending: CompletableFuture<S>? = null
+    private var pending: Deferred<S>? = null
 
     /**
      * 檢查一次。
@@ -27,19 +26,15 @@ internal class AutotestServerSampling<S>(private val executor: Executor, private
      * @param evaluate 判斷讀到的內容。
      * @return 讀取還沒完成時為還在等；[executor] 不接受讀取或讀取丟出例外時為失敗；否則為 [evaluate] 的結果。
      */
-    fun <T> poll(evaluate: (S) -> AutotestWaitOutcome<T>): AutotestWaitOutcome<T> {
+    suspend fun <T> poll(evaluate: (S) -> AutotestWaitOutcome<T>): AutotestWaitOutcome<T> {
         val current = pending ?: try {
-            CompletableFuture.supplyAsync(sample, executor).also { pending = it }
+            executor.executeDeferred(sample).also { pending = it }
         } catch (rejected: RejectedExecutionException) {
             return AutotestWaitOutcome.Failed("The read could not be scheduled: $rejected")
         }
-        if (!current.isDone) return AutotestWaitOutcome.Pending("Waiting for a read")
+        if (!current.isCompleted) return AutotestWaitOutcome.Pending("Waiting for a read")
         pending = null
-        val read = try {
-            current.join()
-        } catch (failure: CompletionException) {
-            return AutotestWaitOutcome.Failed("The read failed: ${failure.cause ?: failure}")
-        }
-        return evaluate(read)
+        current.completionCause()?.let { failure -> return AutotestWaitOutcome.Failed("The read failed: $failure") }
+        return evaluate(current.await())
     }
 }

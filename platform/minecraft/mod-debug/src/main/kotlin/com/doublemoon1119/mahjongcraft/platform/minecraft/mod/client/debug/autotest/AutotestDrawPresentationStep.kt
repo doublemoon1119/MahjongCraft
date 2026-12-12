@@ -23,6 +23,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftIntern
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.DrawCaseWaits.DRAW_OPERATION
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.executeDeferred
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.nestedDeferredOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.ExhaustiveDrawOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.RoundResultKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldServices
@@ -48,7 +50,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import net.minecraft.client.multiplayer.ClientPacketListener
 import net.minecraft.server.MinecraftServer
-import java.util.concurrent.CompletableFuture
 import java.util.concurrent.RejectedExecutionException
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
@@ -94,6 +95,8 @@ internal object AutotestDrawPresentationStep : AutotestStep {
     private suspend fun AutotestContext.runCase(tableId: Uuid, case: DrawCase, original: GameConfig): Boolean {
         val debug = AutotestWorldServices.debug()
         val services = AutotestWorldServices.services()
+        val server = client.singleplayerServer
+        if (!check("[${case.name}] An integrated server runs the case", server != null) || server == null) return false
         // 先確認是房間再開始任何紀錄，這裡結束時沒有要收拾的東西。
         val room = services.roomRepository.getRoom(tableId)
         if (!check("[${case.name}] The table is a room when the case starts", room != null) || room == null) return false
@@ -105,6 +108,7 @@ internal object AutotestDrawPresentationStep : AutotestStep {
         watchTableTicks(tableId)
         val owned = CaseResources(
             tableId = tableId,
+            server = server,
             debug = debug,
             services = services,
             baseline = baseline,
@@ -117,8 +121,10 @@ internal object AutotestDrawPresentationStep : AutotestStep {
         } finally {
             withContext(NonCancellable) {
                 try {
-                    // 案例排入的開局都結束之後才收拾，之後不會再有案例的開局提交。
-                    val settled = cleanupStep(case.name, "settle the case's match starts") { owned.starts.settle() } != null
+                    // 案例排入的開局都結束之後才收拾，之後不會再有案例的開局提交。案例的伺服器先停止時記錄沒等完，照樣收拾。
+                    val settled = cleanupStep(case.name, "settle the case's match starts") {
+                        owned.starts.settle { owned.server.isRunning }.also { check("[${case.name}] The case's match starts end before the server stops", it) }
+                    } == true
                     tableCleaned = cleanUpCase(tableId, case.name, original, owned) && settled
                 } finally {
                     try {
@@ -243,12 +249,14 @@ internal object AutotestDrawPresentationStep : AutotestStep {
      * 一個案例自己開的東西，案例結束時關掉。每一項只屬於這個案例，關掉不影響之後的案例。
      *
      * @property tableId 案例的牌桌。
+     * @property server 案例開始時的整合伺服器。案例的開局都排在它上面，收拾時以它是否還在執行決定還等不等。
      * @property debug 案例開始時的 debug 服務。收拾與關掉時不再查目前的世界。
      * @property services 案例開始時的世界服務。
      * @property baseline 案例開始時的房間。
      */
     private class CaseResources(
         val tableId: Uuid,
+        val server: MinecraftServer,
         val debug: DebugWorldServices,
         val services: WorldEntryServices,
         val baseline: CaseRoomBaseline,
@@ -489,10 +497,11 @@ internal object AutotestDrawPresentationStep : AutotestStep {
      * @param tableId 牌桌。
      * @param room [ensureGameRunning] 讀到的房間。
      * @param owned 案例自己開的東西。
-     * @return 要求。本機玩家不在房間或伺服器不接受排入時為 null，已記錄。
+     * @return 要求。整合伺服器不是案例開始時的、本機玩家不在房間或伺服器不接受排入時為 null，已記錄。
      */
     private fun AutotestContext.startOwnedMatch(tableId: Uuid, room: Room, owned: CaseResources): RequestedStart? {
-        val server = checkNotNull(client.singleplayerServer) { "No integrated server" }
+        val server = owned.server
+        if (!check("The integrated server is the one the case started on", client.singleplayerServer === server)) return null
         val playerId = checkNotNull(client.player).uuid
         if (!check("The room is the one the case started in", owned.baseline.allowsStart(room, owned.returnConfigs), "room $room")) return null
         val members = room.playerIds
@@ -536,18 +545,15 @@ internal object AutotestDrawPresentationStep : AutotestStep {
         val playerId = checkNotNull(client.player).uuid
         val hold = DebugScenarioFixtureHold()
         try {
-            val future = try {
-                CompletableFuture.supplyAsync(
-                    {
-                        val player = checkNotNull(server.playerList.getPlayer(playerId)) { "The player is not on the server" }
-                        AutotestWorldServices.debug(server).scenario.loadHeld(player, SCENARIO_ID, hold, DebugHeldScenarioShape.OWN_DISCARD, expectedMatchId)
-                    },
-                    server,
-                ).thenCompose { it }
+            val load = try {
+                server.executeDeferred {
+                    val player = checkNotNull(server.playerList.getPlayer(playerId)) { "The player is not on the server" }
+                    AutotestWorldServices.debug(server).scenario.loadHeld(player, SCENARIO_ID, hold, DebugHeldScenarioShape.OWN_DISCARD, expectedMatchId)
+                }
             } catch (rejected: RejectedExecutionException) {
                 return null.also { check("[$name] The scenario loads", passed = false, detail = "The load could not be scheduled: $rejected") }
             }
-            val result = awaitFuture("the held scenario load", future)
+            val result = awaitOutcome("the held scenario load") { nestedDeferredOutcome("the held scenario load", load) }
             val outcome = (result as? AutotestWaitResult.Ready)?.value
             val detail = when {
                 result is AutotestWaitResult.Failed -> result.reason
@@ -854,7 +860,7 @@ internal object AutotestDrawPresentationStep : AutotestStep {
         val debug = AutotestWorldServices.debug()
         val request = onServer { _ -> debug.resultMarkers.request(runId, held.connection, held.scope(roundSerials), expected) }
         owned.markers += request
-        val sent = when (val result = awaitFuture("the result marker on the server", request.result)) {
+        val sent = when (val result = awaitDeferred("the result marker on the server", request.result)) {
             is AutotestWaitResult.Ready -> result.value
             is AutotestWaitResult.Failed -> return null.also { check("[${held.name}] The server sends the result marker", passed = false, detail = result.reason) }
         }

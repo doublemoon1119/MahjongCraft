@@ -10,11 +10,15 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.autotestPollPause
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.awaitWaitOutcome
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.futureOutcome
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.completedValue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.deferredOutcome
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.executeDeferred
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.waitLifetimeEnd
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.performCommand
 import com.mojang.blaze3d.platform.NativeImage
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.future.asDeferred
 import net.minecraft.client.Minecraft
 import net.minecraft.client.Screenshot
 import net.minecraft.client.gui.screens.AlertScreen
@@ -32,7 +36,6 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.phys.Vec3
 import java.nio.file.Files
 import java.nio.file.Path
-import java.util.concurrent.CompletableFuture
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -79,15 +82,18 @@ internal class AutotestContext(
      * @param action 要執行的程式。
      * @return [action] 的結果。
      * @throws IllegalStateException 沒有整合伺服器，或等待期間伺服器停止或換掉時丟出。
+     * @throws java.util.concurrent.RejectedExecutionException 伺服器不接受程式時丟出。
+     * @throws Throwable [action] 丟出的例外本身，不另外包裝；[action] 丟出的取消例外包成 [IllegalStateException]，
+     *   不會被當成等待的一方被取消。
      */
     suspend fun <T> onServer(action: (MinecraftServer) -> T): T {
         val server = checkNotNull(client.singleplayerServer) { "No integrated server" }
-        val result = CompletableFuture.supplyAsync({ action(server) }, server)
-        while (!result.isDone) {
+        val result = server.executeDeferred { action(server) }
+        while (!result.isCompleted) {
             check(server.isRunning && client.singleplayerServer === server) { "The integrated server stopped before running the action" }
             autotestPollPause()
         }
-        return result.join()
+        return result.completedValue("The action on the server")
     }
 
     /**
@@ -114,16 +120,16 @@ internal class AutotestContext(
      * 以本機玩家的身分在伺服器上取得指令的補全，套用到指令文字上。補全在伺服器主執行緒上開始，等待時不佔用它。
      *
      * @param command 不含開頭斜線、到游標為止的指令文字。
-     * @return 套用每個候選後的指令文字。等待沒能結束（見 [awaitFuture]）時為空，原因已記為一項檢查。
+     * @return 套用每個候選後的指令文字。等待沒能結束（見 [awaitDeferred]）時為空，原因已記為一項檢查。
      */
     suspend fun commandSuggestions(command: String): List<String> {
         val playerId = checkNotNull(client.player) { "No player to complete the command" }.uuid
         val suggestions = onServer { server ->
             val player = checkNotNull(server.playerList.getPlayer(playerId)) { "The player is not on the server" }
             val dispatcher = server.commands.dispatcher
-            dispatcher.getCompletionSuggestions(dispatcher.parse(command, player.createCommandSourceStack()))
+            dispatcher.getCompletionSuggestions(dispatcher.parse(command, player.createCommandSourceStack())).asDeferred()
         }
-        return when (val result = awaitFuture("the suggestions for /$command", suggestions)) {
+        return when (val result = awaitDeferred("the suggestions for /$command", suggestions)) {
             is AutotestWaitResult.Ready -> result.value.list.map { it.apply(command) }
             is AutotestWaitResult.Failed -> emptyList<String>().also { check("The suggestions for /$command arrive", passed = false, detail = result.reason) }
         }
@@ -314,14 +320,14 @@ internal class AutotestContext(
     )
 
     /**
-     * 等一個在別處執行的工作完成，沒有時限，見 [awaitOutcome] 與 [futureOutcome]。
+     * 等一個在別處執行的工作完成，沒有時限，見 [awaitOutcome] 與 [deferredOutcome]。等待的一方被取消不影響工作。
      *
      * @param operation 在等什麼。
-     * @param future 工作。
+     * @param work 工作。
      * @param captured 等待依附的世界、連線與伺服器，見 [awaitOutcome]。
      * @return 工作的結果或失敗原因。
      */
-    suspend fun <T> awaitFuture(operation: String, future: CompletableFuture<T>, captured: AutotestWaitAnchors = waitAnchors()): AutotestWaitResult<T> = awaitOutcome(operation, captured) { futureOutcome(operation, future) }
+    suspend fun <T> awaitDeferred(operation: String, work: Deferred<T>, captured: AutotestWaitAnchors = waitAnchors()): AutotestWaitResult<T> = awaitOutcome(operation, captured) { deferredOutcome(operation, work) }
 
     /**
      * 在整合伺服器讀取、在這裡判斷，直到判斷等到或不可能等到，見 [awaitOutcome] 與 [AutotestServerSampling]。

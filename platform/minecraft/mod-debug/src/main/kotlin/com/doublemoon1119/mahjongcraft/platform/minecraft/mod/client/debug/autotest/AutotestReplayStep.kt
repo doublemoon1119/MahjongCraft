@@ -16,11 +16,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HistoryGenerationStartResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixture
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixtures
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import net.minecraft.client.gui.screens.Screen
 import org.koin.core.context.GlobalContext
 import org.lwjgl.glfw.GLFW
-import java.util.concurrent.CompletableFuture
 
 /**
  * 產生固定內容的測試牌譜並檢查牌譜畫面。
@@ -128,11 +128,11 @@ internal object AutotestReplayStep : AutotestStep {
     private suspend fun AutotestContext.generate(fixture: HistoryFixture): String? {
         val generation = historyGeneration()
         val services = AutotestWorldServices.services()
-        val started = CompletableFuture<HistoryGenerationStartResult>()
+        val started = CompletableDeferred<HistoryGenerationStartResult>()
         services.appScope.launch(services.dispatchers.main) {
             started.complete(generation.startFixture(fixture.id))
         }.invokeOnCompletion { cause -> if (cause != null) started.completeExceptionally(cause) }
-        val batchId = when (val admitted = awaitFuture("the start of history fixture ${fixture.id}", started)) {
+        val batchId = when (val admitted = awaitDeferred("the start of history fixture ${fixture.id}", started)) {
             is AutotestWaitResult.Failed -> return null.also { check("Fixture ${fixture.id} starts generating", passed = false, detail = admitted.reason) }
             is AutotestWaitResult.Ready -> when (val result = admitted.value) {
                 is HistoryGenerationStartResult.Started -> result.batchId

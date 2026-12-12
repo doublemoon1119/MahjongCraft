@@ -18,10 +18,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Pre
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.PreparedGame
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.TableHelperWaits
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.VenueSnapshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.executeDeferred
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.progression.DebugRoundCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.room.DebugRoomCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
@@ -29,7 +32,6 @@ import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.server.MinecraftServer
 import net.minecraft.world.phys.Vec3
 import org.koin.core.context.GlobalContext
-import java.util.concurrent.CompletableFuture
 import java.util.concurrent.RejectedExecutionException
 import kotlin.math.hypot
 import kotlin.uuid.Uuid
@@ -190,7 +192,7 @@ internal suspend fun AutotestContext.ensureGameRunning(restart: (suspend (tableI
  * @property matchId 要求的場次。
  * @property start 排入開局的結果：開局的工作，沒有排入時為 null。
  */
-internal class RequestedStart(val seat: Int, val matchId: Uuid, val start: CompletableFuture<Job?>)
+internal class RequestedStart(val seat: Int, val matchId: Uuid, val start: Deferred<Job?>)
 
 /** [waitWithinMatch] 的結果。 */
 private enum class WithinMatch {
@@ -286,15 +288,15 @@ private suspend fun AutotestContext.startRequestedMatch(
     restart: (suspend (tableId: Uuid, room: Room) -> RequestedStart?)?,
 ): Game? {
     val requested = (if (restart != null) restart(tableId, room) else requestNextMatchAtAnotherSeat(room, captured)) ?: return null
-    val job = when (val queued = awaitFuture("the match start request", requested.start, captured)) {
+    val job = when (val queued = awaitDeferred("the match start request", requested.start, captured)) {
         is AutotestWaitResult.Failed -> return null.also { check("The match start is queued", passed = false, detail = queued.reason) }
         is AutotestWaitResult.Ready -> queued.value
     }
     if (job == null) return null.also { check("The match start is queued", passed = false, detail = "The player is not on the server or the data is unavailable") }
     check("The match start is queued", passed = true)
-    val finished = CompletableFuture<Throwable?>()
+    val finished = CompletableDeferred<Throwable?>()
     job.invokeOnCompletion { cause -> finished.complete(cause) }
-    val failure = when (val completed = awaitFuture("the match start", finished, captured)) {
+    val failure = when (val completed = awaitDeferred("the match start", finished, captured)) {
         is AutotestWaitResult.Failed -> completed.reason
         is AutotestWaitResult.Ready -> completed.value?.let { "The start did not complete: $it" }
     }
@@ -386,14 +388,11 @@ private fun AutotestContext.requestNextMatchAtAnotherSeat(room: Room, captured: 
     val seatOrder = DebugRoomCommand.seatOrder(members, playerId.toKotlinUuid(), seat)
     val matchId = Uuid.random()
     val start = try {
-        CompletableFuture.supplyAsync(
-            {
-                server.playerList.getPlayer(playerId)?.let {
-                    AutotestWorldServices.services(server).roomService.start(player = it, seatOrder = seatOrder, matchId = matchId, expectedRoom = room)
-                }
-            },
-            server,
-        )
+        server.executeDeferred {
+            server.playerList.getPlayer(playerId)?.let {
+                AutotestWorldServices.services(server).roomService.start(player = it, seatOrder = seatOrder, matchId = matchId, expectedRoom = room)
+            }
+        }
     } catch (rejected: RejectedExecutionException) {
         return null.also { check("The match start is queued", passed = false, detail = "The start could not be scheduled: $rejected") }
     }

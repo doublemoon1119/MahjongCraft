@@ -1,10 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
-import java.util.concurrent.CompletableFuture
-import java.util.concurrent.CompletionException
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -75,18 +76,65 @@ internal fun waitLifetimeEnd(operation: String, captured: AutotestWaitAnchors, c
 /**
  * 一個在別處執行的工作目前的情況，供 [awaitWaitOutcome] 檢查：還沒完成、完成、被取消、失敗各自不同。
  *
+ * 只在工作已完成時取結果：正常完成時才取值，取值不會暫停，也不受呼叫端是否被取消影響。
+ *
  * @param operation 在等什麼。
- * @param future 工作。
+ * @param work 工作。
  * @return 這次檢查的結果。
  */
-internal fun <T> futureOutcome(operation: String, future: CompletableFuture<T>): AutotestWaitOutcome<T> = when {
-    !future.isDone -> AutotestWaitOutcome.Pending("Not finished")
-    future.isCancelled -> AutotestWaitOutcome.Failed("$operation was cancelled")
-    else -> try {
-        AutotestWaitOutcome.Ready(future.join())
-    } catch (failure: CompletionException) {
-        AutotestWaitOutcome.Failed("$operation failed: ${failure.cause ?: failure}")
+internal suspend fun <T> deferredOutcome(operation: String, work: Deferred<T>): AutotestWaitOutcome<T> {
+    if (!work.isCompleted) return AutotestWaitOutcome.Pending("Not finished")
+    return when (val cause = work.completionCause()) {
+        null -> AutotestWaitOutcome.Ready(work.await())
+        is CancellationException -> AutotestWaitOutcome.Failed("$operation was cancelled")
+        else -> AutotestWaitOutcome.Failed("$operation failed: $cause")
     }
+}
+
+/**
+ * 已完成的工作結束的原因，即以例外結束時的那個例外本身；正常完成時為 null。
+ *
+ * 已完成的工作登記完成時的處理會立刻執行，所以不會暫停，也不需要捕捉例外。
+ *
+ * @return 原因。
+ * @throws IllegalStateException 工作還沒完成時丟出。
+ */
+internal fun Job.completionCause(): Throwable? {
+    check(isCompleted) { "The work has not completed" }
+    var cause: Throwable? = null
+    invokeOnCompletion { cause = it }
+    return cause
+}
+
+/**
+ * 已完成的工作的值。
+ *
+ * - 正常完成時回傳它的值，不會暫停。
+ * - 以例外結束時丟出那個例外本身，不另外包裝；被取消時丟出 [IllegalStateException]，原因為取消例外，
+ *   不會被呼叫端當成自己被取消。
+ *
+ * @param operation 在等什麼，寫進取消時的訊息。
+ * @return 值。
+ * @throws IllegalStateException 工作還沒完成或被取消時丟出。
+ */
+internal suspend fun <T> Deferred<T>.completedValue(operation: String): T = when (val cause = completionCause()) {
+    null -> await()
+    is CancellationException -> throw IllegalStateException("$operation was cancelled", cause)
+    else -> throw cause
+}
+
+/**
+ * 先在別處開始、開始後交回另一個工作時，兩者合起來的情況，見 [deferredOutcome]：開始的那一步還沒完成時還在等，
+ * 失敗時以它的原因失敗，完成後看交回的工作。
+ *
+ * @param operation 在等什麼。
+ * @param start 開始的那一步，完成時交回工作。
+ * @return 這次檢查的結果。
+ */
+internal suspend fun <T> nestedDeferredOutcome(operation: String, start: Deferred<Deferred<T>>): AutotestWaitOutcome<T> = when (val started = deferredOutcome(operation, start)) {
+    is AutotestWaitOutcome.Ready -> deferredOutcome(operation, started.value)
+    is AutotestWaitOutcome.Pending -> started
+    is AutotestWaitOutcome.Failed -> started
 }
 
 /** 兩次檢查之間的實際時間，約一個遊戲刻。只決定檢查的頻率，不決定結果。 */

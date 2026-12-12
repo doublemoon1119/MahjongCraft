@@ -1,18 +1,22 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
-import java.util.concurrent.CompletableFuture
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /** 沒有時限的等待依檢查結果與等待能否結束收尾，並在任何結束方式下從等待紀錄移除。 */
@@ -147,13 +151,59 @@ class AutotestWaitLoopTest {
 
     /** 工作還沒完成、完成、被取消與失敗各自有不同的結果。 */
     @Test
-    fun `a future maps to distinct outcomes`() {
-        val pending = CompletableFuture<String>()
-        assertEquals(AutotestWaitOutcome.Pending("Not finished"), futureOutcome("load", pending))
-        assertEquals(AutotestWaitOutcome.Ready("done"), futureOutcome("load", CompletableFuture.completedFuture("done")))
-        val cancelled = CompletableFuture<String>().apply { cancel(false) }
-        assertEquals(AutotestWaitOutcome.Failed("load was cancelled"), futureOutcome("load", cancelled))
-        val failed = CompletableFuture<String>().apply { completeExceptionally(IllegalStateException("no table")) }
-        assertEquals(AutotestWaitOutcome.Failed("load failed: java.lang.IllegalStateException: no table"), futureOutcome("load", failed))
+    fun `a deferred maps to distinct outcomes`() = runBlocking {
+        assertEquals(AutotestWaitOutcome.Pending("Not finished"), deferredOutcome("load", CompletableDeferred<String>()))
+        assertEquals(AutotestWaitOutcome.Ready("done"), deferredOutcome("load", CompletableDeferred("done")))
+        val cancelled = CompletableDeferred<String>().apply { cancel() }
+        assertEquals(AutotestWaitOutcome.Failed("load was cancelled"), deferredOutcome("load", cancelled))
+        val failed = CompletableDeferred<String>().apply { completeExceptionally(IllegalStateException("no table")) }
+        assertEquals(AutotestWaitOutcome.Failed("load failed: java.lang.IllegalStateException: no table"), deferredOutcome("load", failed))
+    }
+
+    /** 檢查的協程已被取消時，已完成的工作照樣交回結果，不把呼叫端的取消當成工作被取消。 */
+    @Test
+    fun `a completed deferred is read even when the caller is cancelled`() = runBlocking {
+        var outcome: AutotestWaitOutcome<String>? = null
+        launch {
+            coroutineContext.job.cancel()
+            outcome = deferredOutcome("load", CompletableDeferred("done"))
+        }.join()
+        assertEquals(AutotestWaitOutcome.Ready("done"), outcome)
+    }
+
+    /** 工作以 [Error] 結束時也是失敗的結果，不往外丟。 */
+    @Test
+    fun `an error from the work is a failed outcome`() = runBlocking {
+        val failed = CompletableDeferred<String>().apply { completeExceptionally(AssertionError("bad hand")) }
+        assertEquals(AutotestWaitOutcome.Failed("load failed: java.lang.AssertionError: bad hand"), deferredOutcome("load", failed))
+    }
+
+    /** 已完成的工作的值：正常時回傳值，失敗時丟出原本的例外，被取消時丟出以取消為原因的一般例外。 */
+    @Test
+    fun `a completed value keeps failures and wraps cancellation`() = runBlocking {
+        assertEquals("done", CompletableDeferred("done").completedValue("load"))
+        val failure = IllegalArgumentException("no seat")
+        val failed = CompletableDeferred<String>().apply { completeExceptionally(failure) }
+        assertSame(failure, assertFailsWith<IllegalArgumentException> { failed.completedValue("load") })
+        val cancellation = CancellationException("stopped by the action")
+        val cancelled = CompletableDeferred<String>().apply { completeExceptionally(cancellation) }
+        val wrapped = assertFailsWith<IllegalStateException> { cancelled.completedValue("load") }
+        assertEquals("load was cancelled", wrapped.message)
+        assertSame(cancellation, wrapped.cause)
+    }
+
+    /** 開始的那一步與交回的工作合起來：開始還沒完成或失敗時看開始的那一步，完成後看交回的工作。 */
+    @Test
+    fun `a nested deferred follows the start and then the work`() = runBlocking {
+        val start = CompletableDeferred<Deferred<String>>()
+        assertEquals(AutotestWaitOutcome.Pending("Not finished"), nestedDeferredOutcome("load", start))
+        val work = CompletableDeferred<String>()
+        start.complete(work)
+        assertEquals(AutotestWaitOutcome.Pending("Not finished"), nestedDeferredOutcome("load", start))
+        work.complete("done")
+        assertEquals(AutotestWaitOutcome.Ready("done"), nestedDeferredOutcome("load", start))
+
+        val refused = CompletableDeferred<Deferred<String>>().apply { completeExceptionally(IllegalStateException("no player")) }
+        assertEquals(AutotestWaitOutcome.Failed("load failed: java.lang.IllegalStateException: no player"), nestedDeferredOutcome("load", refused))
     }
 }

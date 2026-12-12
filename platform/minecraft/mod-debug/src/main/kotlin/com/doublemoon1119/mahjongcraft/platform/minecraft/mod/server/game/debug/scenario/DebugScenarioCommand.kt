@@ -10,6 +10,8 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
 import com.mojang.brigadier.suggestion.Suggestions
 import com.mojang.brigadier.suggestion.SuggestionsBuilder
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.minecraft.commands.CommandSourceStack
@@ -73,8 +75,8 @@ class DebugScenarioCommand(
         hold: DebugScenarioFixtureHold,
         shape: DebugHeldScenarioShape,
         expectedMatchId: Uuid? = null,
-    ): CompletableFuture<DebugHeldScenarioOutcome> {
-        val future = CompletableFuture<DebugHeldScenarioOutcome>()
+    ): Deferred<DebugHeldScenarioOutcome> {
+        val result = CompletableDeferred<DebugHeldScenarioOutcome>()
         val job = scope.launch {
             val outcome = when (val loaded = loader.loadHeld(playerId = player.uuid.toKotlinUuid(), scenarioId = scenarioId, hold = hold, shape = shape, expectedMatchId = expectedMatchId)) {
                 is DebugHeldScenarioOutcome.Rejected -> loaded
@@ -88,15 +90,15 @@ class DebugScenarioCommand(
                 }
             }
             if (outcome is DebugHeldScenarioOutcome.Rejected) hold.close()
-            future.complete(outcome)
+            result.complete(outcome)
         }
         job.invokeOnCompletion { cause ->
-            if (!future.isDone) {
+            if (!result.isCompleted) {
                 hold.close()
-                future.completeExceptionally(cause ?: IllegalStateException("The held scenario load ended without a result"))
+                result.completeExceptionally(cause ?: IllegalStateException("The held scenario load ended without a result"))
             }
         }
-        return future
+        return result
     }
 
     /**

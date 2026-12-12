@@ -39,6 +39,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongCha
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
+import kotlinx.coroutines.CompletableDeferred
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.core.registries.BuiltInRegistries
@@ -56,7 +57,6 @@ import net.minecraft.world.ticks.TickContainerAccess
 import org.koin.core.context.GlobalContext
 import java.security.MessageDigest
 import java.util.Locale
-import java.util.concurrent.CompletableFuture
 import kotlin.math.atan2
 import kotlin.math.floor
 import kotlin.math.sqrt
@@ -492,7 +492,7 @@ internal class ShowcaseScene(private val context: AutotestContext) {
             }
         }
         if (!context.check("The server receives the fixed-seat start", job != null)) return null
-        return RequestedStart(seat = seatIndex, matchId = matchId, start = CompletableFuture.completedFuture(job))
+        return RequestedStart(seat = seatIndex, matchId = matchId, start = CompletableDeferred(value = job))
     }
 
     /**
