@@ -26,6 +26,8 @@ import kotlin.uuid.toKotlinUuid
  *   可以加速，見 [withMatchAcceleration]；之後的檢查都以原速進行。
  * - 一局戰可能因連莊或流局重來打不只一局，結算的則數以伺服器上這一場開過的局數為準。
  * - 這一場打完之後，在回到房間之前由回房等待點停住，讀取結束的對局之後才放行；不然回房可能在兩次讀取之間完成，對局已經不在。
+ * - 截圖兩組：開局之後、開啟自動操作之前拍「打牌中」；終局停在回房等待點時拍「局終」。原速與加速拍的張數相同。
+ *   每組都先等用戶端顯示這一場的牌，而且桌旁沒有其他場的牌。
  * - 終局訊息列出的名次與分數和伺服器固定的終局結果相同，本機玩家的名字在其中。
  * - 終局之後牌桌自行回到房間。一回到房間就關上牌桌的呈現等待點、以同樣的座位開下一場，新場的座位工作停在等待點時：
  *   - 伺服器與客戶端都已沒有剛結束那一場的牌。
@@ -72,11 +74,12 @@ internal object AutotestResultChatStep : AutotestStep {
         val returnGate = AutotestWorldServices.debug().returnGate
         returnGate.arm(tableId)
         val game = try {
-            val started = startAutomaticOneHandMatch(tableId, original, beforeAutomaticPlay = AutotestRuntime::clearChat) ?: return null
+            val started = startAutomaticOneHandMatch(tableId, original, beforeAutomaticPlay = { beforeAutomaticPlay(tableId, it.matchId) }) ?: return null
             val held = waitUntil { returnGate.heldMatch(tableId) == started.matchId }
             if (!check("The one-hand match plays to its end and waits before returning to the room", held, "held ${returnGate.heldMatch(tableId)}")) return null
             val ended = AutotestWorldServices.services().gameRepository.getGame(tableId)?.takeIf { it.matchId == started.matchId && it.isMatchOver }
             if (!check("The ended match is still at the table", ended != null)) return null
+            matchScreenshots(tableId, started.matchId, "round-over")
             checkNotNull(ended)
         } finally {
             returnGate.release(tableId)
@@ -100,6 +103,30 @@ internal object AutotestResultChatStep : AutotestStep {
         val playerId = checkNotNull(client.player).uuid.toKotlinUuid()
         check("The local player is in the match result", result.players.any { it.playerId == playerId })
         return PlayedMatch(ended = game, printed = results.size)
+    }
+
+    /**
+     * 開啟自動操作之前：清掉聊天，再拍「打牌中」。
+     *
+     * @param tableId 牌桌識別碼。
+     * @param matchId 開出的這一場。
+     */
+    private suspend fun AutotestContext.beforeAutomaticPlay(tableId: Uuid, matchId: Uuid) {
+        AutotestRuntime.clearChat()
+        matchScreenshots(tableId, matchId, "playing")
+    }
+
+    /**
+     * 等用戶端顯示 [matchId] 這一場的牌、桌旁沒有其他場的牌，再拍牌桌的截圖；等不到時不拍。
+     *
+     * @param tableId 牌桌識別碼。
+     * @param matchId 要拍的那一場。
+     * @param name 截圖名稱。
+     */
+    private suspend fun AutotestContext.matchScreenshots(tableId: Uuid, matchId: Uuid, name: String) {
+        val shown = waitUntil { tilesOnClient(tableId) { it == matchId } > 0 && tilesOnClient(tableId) { it != matchId } == 0 }
+        val detail = "this ${tilesOnClient(tableId) { it == matchId }}, other ${tilesOnClient(tableId) { it != matchId }}"
+        if (check("The client shows only this match's tiles before $name", shown, detail)) tableScreenshots(name)
     }
 
     /**
@@ -218,8 +245,17 @@ internal object AutotestResultChatStep : AutotestStep {
      * @param matchId 場次。
      * @return 牌數。
      */
-    private fun AutotestContext.endedTilesOnClient(tableId: Uuid, matchId: Uuid): Int = client.level?.entitiesForRendering()
-        ?.count { it is MahjongTileEntity && !it.isRemoved && it.managedTableId == tableId && it.managedMatchId == matchId }
+    private fun AutotestContext.endedTilesOnClient(tableId: Uuid, matchId: Uuid): Int = tilesOnClient(tableId) { it == matchId }
+
+    /**
+     * 客戶端載入的這張牌桌的牌中，場次符合 [match] 的牌數。
+     *
+     * @param tableId 牌桌識別碼。
+     * @param match 場次的條件。
+     * @return 牌數。
+     */
+    private fun AutotestContext.tilesOnClient(tableId: Uuid, match: (Uuid?) -> Boolean): Int = client.level?.entitiesForRendering()
+        ?.count { it is MahjongTileEntity && !it.isRemoved && it.managedTableId == tableId && match(it.managedMatchId) }
         ?: 0
 
     /**
