@@ -58,9 +58,11 @@ internal object AutotestTableStep : AutotestStep {
         client.gameMode?.useItemOn(player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(position), Direction.UP, position, false))
         val opened = context.waitUntil { client.screen is RoomScreen }
         if (!context.check("Right-clicking the table opens the room screen", opened)) return
-        val tableId = (client.screen as? RoomScreen)?.tableId ?: error("The room screen closed before its table ID was read")
+        // 兩張房間截圖都綁定這個畫面物件：它被關掉或換掉時截圖失敗，不會拍到別的畫面。
+        val roomScreen = client.screen as? RoomScreen ?: error("The room screen closed before its table ID was read")
+        val tableId = roomScreen.tableId
         AutotestTable.tableId = tableId
-        context.screenshot("room-vacant")
+        context.screenshot("room-vacant", expectedScreen = roomScreen)
 
         val koin = GlobalContext.get()
         val json = koin.get<NetworkJson>()
@@ -73,7 +75,7 @@ internal object AutotestTableStep : AutotestStep {
             val added = context.waitUntil { states.roomSnapshot(tableId)?.playerIds?.size == index + 1 }
             if (!context.check("Added AI player $index", added)) return
         }
-        context.screenshot("room-full")
+        context.screenshot("room-full", expectedScreen = roomScreen)
         if (!context.tourRoomSettings()) return
 
         if (!context.check("The room screen is still open before starting", (client.screen as? RoomScreen)?.tableId == tableId)) return

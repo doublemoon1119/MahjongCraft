@@ -1,6 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture.AutotestFrameCapture
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture.CameraExpectation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture.CameraPose
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture.CaptureOutcome
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture.FrameCaptureRequest
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture.FrameCaptureResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture.ScreenExpectation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestCheck
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPendingWaits
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestServerSampling
@@ -14,13 +21,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.com
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.deferredOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.executeDeferred
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.waitLifetimeEnd
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.DebugCameraAccess
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.performCommand
-import com.mojang.blaze3d.platform.NativeImage
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.future.asDeferred
+import net.minecraft.client.CameraType
 import net.minecraft.client.Minecraft
-import net.minecraft.client.Screenshot
 import net.minecraft.client.gui.screens.AlertScreen
 import net.minecraft.client.gui.screens.BackupConfirmScreen
 import net.minecraft.client.gui.screens.ConfirmScreen
@@ -33,9 +40,13 @@ import net.minecraft.server.MinecraftServer
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.decoration.ArmorStand
 import net.minecraft.world.entity.player.Player
+import net.minecraft.world.level.Level
 import net.minecraft.world.phys.Vec3
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.UUID
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -187,14 +198,20 @@ internal class AutotestContext(
     /**
      * 把本機玩家傳送到指定位置與方向，等用戶端收到新的位置。
      *
+     * - 到達以位置在容許差內、角度完全相等判斷。
+     * - 原版把水平角度換算到 -180（含）到 180（不含）之間，例如 180 會變成 -180，永遠不等於傳入的值；所以 [yaw] 必須已在這個
+     *   範圍內，否則直接丟出例外，不等待。朝北請用 -180。
+     *
      * @param x 腳下的 x 座標。
      * @param y 腳下的 y 座標。
      * @param z 腳下的 z 座標。
-     * @param yaw 水平角度。
+     * @param yaw 水平角度，-180（含）到 180（不含）。
      * @param pitch 俯仰角度。
      * @return 到達時為 true。
+     * @throws IllegalArgumentException [yaw] 不在 -180（含）到 180（不含）之間。
      */
     suspend fun teleport(x: Double, y: Double, z: Double, yaw: Float, pitch: Float): Boolean {
+        require(yaw >= -HALF_TURN && yaw < HALF_TURN) { "Yaw $yaw is outside [-180, 180); the game would wrap it and the arrival check would never pass" }
         if (!runCheckedCommand("tp @s $x $y $z $yaw $pitch")) return false
         val target = Vec3(x, y, z)
         val arrived = waitUntil {
@@ -422,46 +439,105 @@ internal class AutotestContext(
 
     /**
      * 移除測試世界中玩家與本 mod 實體以外的實體，例如區塊生成時出現的動物與掉落物，讓截圖只留下要看的東西。
+     *
+     * @return 在用戶端目前所在維度移除的實體。
      */
-    suspend fun removeStrayEntities() {
-        onServer { server ->
-            server.allLevels.forEach { level ->
-                level.allEntities.toList()
-                    .filter { it !is Player && BuiltInRegistries.ENTITY_TYPE.getKey(it.type).namespace != MinecraftModMetadata.MOD_ID }
-                    .forEach(Entity::discard)
-            }
+    suspend fun removeStrayEntities(): Set<UUID> {
+        val dimension = client.level?.dimension()
+        return onServer { server ->
+            server.allLevels.flatMap { level ->
+                val strays = level.allEntities.toList().filter { it !is Player && BuiltInRegistries.ENTITY_TYPE.getKey(it.type).namespace != MinecraftModMetadata.MOD_ID }
+                strays.forEach(Entity::discard)
+                if (level.dimension() == dimension) strays.map(Entity::getUUID) else emptyList()
+            }.toSet()
         }
     }
 
     /**
-     * 等畫面畫完下一幀後截圖，存成 PNG。
+     * 截一張圖，存成 PNG：在畫出那一幀的同一刻驗證並擷取，見 [AutotestFrameCapture]。
+     *
+     * - 先移除雜散實體、清掉聊天與提示，再等 [SCREENSHOT_SETTLE_TICKS] 刻讓狀態送達。
+     * - [expectedScreen] 不為 null 時，擷取的那一幀最上面畫的就是它；它被關掉時以失敗結束。
+     * - 擷取不到時記為一項失敗的檢查，不寫檔、不加入 [screenshots]。
      *
      * @param name 截圖名稱，會加上步驟識別碼作為檔名。
+     * @param expectedScreen 預期畫在最上面的畫面；為 null 時不看。
+     * @return 存好截圖時為 true。
      */
-    suspend fun screenshot(name: String) {
-        removeStrayEntities()
+    suspend fun screenshot(name: String, expectedScreen: Screen? = null): Boolean {
+        val anchors = waitAnchors()
+        val removed = removeStrayEntities()
+        if (!sameSession(name, anchors)) return false
         // 聊天訊息與右上角的提示會遮住畫面，截圖前清掉。
         client.gui.chat.clearMessages(false)
         client.toasts.clear()
-        waitTicks(SCREENSHOT_SETTLE_TICKS)
-        val fileName = "screenshots/$stepId-$name.png"
-        val file = outputDirectory.resolve(fileName)
-        Files.createDirectories(file.parent)
-        Screenshot.takeScreenshot(client.mainRenderTarget).use { image: NativeImage -> image.writeToFile(file) }
-        screenshots += fileName
+        if (!settle(name, anchors)) return false
+        val screen = expectedScreen?.let(ScreenExpectation::Exactly) ?: ScreenExpectation.Unspecified
+        return capture(name, FrameCaptureRequest(generation = AutotestFrameCapture.generation, screen = screen, camera = null), removed, anchors)
     }
 
     /**
-     * 從指定位置與方向截圖，不移動玩家：暫時把鏡頭交給一個不在世界中的隱形盔甲座，並隱藏介面與手，截完圖再還原。
+     * 從指定位置與方向截圖，不移動玩家：暫時把鏡頭交給一個不在世界中的隱形盔甲座，並隱藏介面與手、切成第一人稱，截完圖再還原。
+     *
+     * - 擷取的那一幀要以這個鏡頭、這個位置與朝向畫世界。
+     * - 鏡頭的眼高直接設成盔甲座的眼高，不從前一個鏡頭補間。
+     * - 視角與隱藏介面在仍是這裡設的值時還原；鏡頭實體與眼高只在同一個世界、鏡頭仍是這個盔甲座時還原。
+     * - 沒有世界時記為一項失敗的檢查。
      *
      * @param name 截圖名稱。
      * @param eye 鏡頭的位置。
      * @param yaw 鏡頭的水平角度，與原版相同：0 朝南（z 增加的方向）。
      * @param pitch 鏡頭的俯仰角度，正值朝下。
      * @param beforeCapture 鏡頭就位後、截圖前執行，例如等鏡頭附近的地形畫好。
+     * @return 存好截圖時為 true。
      */
-    suspend fun screenshotFrom(name: String, eye: Vec3, yaw: Float, pitch: Float, beforeCapture: suspend () -> Unit = {}) {
-        val level = client.level ?: return screenshot(name)
+    suspend fun screenshotFrom(name: String, eye: Vec3, yaw: Float, pitch: Float, beforeCapture: suspend () -> Unit = {}): Boolean {
+        val anchors = waitAnchors()
+        val level = client.level ?: return check("Screenshot $name has a world to capture", passed = false)
+        val camera = cameraStand(level, eye, yaw, pitch)
+        val previous = client.cameraEntity ?: client.player
+        val cameraAccess = client.gameRenderer.mainCamera as DebugCameraAccess
+        val previousEyeHeight = cameraAccess.`mahjongcraft$eyeHeight`()
+        val hideGui = client.options.hideGui
+        val cameraType = client.options.cameraType
+        client.options.hideGui = true
+        client.options.cameraType = CameraType.FIRST_PERSON
+        client.setCameraEntity(camera)
+        cameraAccess.`mahjongcraft$setEyeHeight`(camera.eyeHeight)
+        try {
+            beforeCapture()
+            if (!sameSession(name, anchors)) return false
+            val removed = removeStrayEntities()
+            if (!sameSession(name, anchors)) return false
+            client.gui.chat.clearMessages(false)
+            client.toasts.clear()
+            if (!settle(name, anchors)) return false
+            if (client.cameraEntity !== camera) return check("Screenshot $name keeps its temporary camera until capture", passed = false, detail = "${client.cameraEntity}")
+            // 等待中鏡頭的眼高可能被原版的刻更新；送出前再設一次。
+            cameraAccess.`mahjongcraft$setEyeHeight`(camera.eyeHeight)
+            val expected = CameraExpectation(entity = camera, pose = CameraPose(x = eye.x, y = eye.y, z = eye.z, yaw = yaw, pitch = pitch))
+            val request = FrameCaptureRequest(generation = AutotestFrameCapture.generation, screen = ScreenExpectation.Unspecified, camera = expected)
+            return capture(name, request, removed, anchors)
+        } finally {
+            if (client.options.cameraType == CameraType.FIRST_PERSON) client.options.cameraType = cameraType
+            if (client.options.hideGui) client.options.hideGui = hideGui
+            if (waitLifetimeEnd("screenshot $name", anchors, waitAnchors(), serverRunning = true) == null && client.cameraEntity === camera) {
+                previous?.let(client::setCameraEntity)
+                cameraAccess.`mahjongcraft$setEyeHeight`(previousEyeHeight)
+            }
+        }
+    }
+
+    /**
+     * 建立一個不在世界中的隱形盔甲座當鏡頭，眼睛在 [eye]，朝向 [yaw]、[pitch]，上一刻的位置與朝向相同（不補間）。
+     *
+     * @param level 用戶端世界。
+     * @param eye 眼睛的位置。
+     * @param yaw 水平角度。
+     * @param pitch 俯仰角度。
+     * @return 盔甲座。
+     */
+    internal fun cameraStand(level: Level, eye: Vec3, yaw: Float, pitch: Float): ArmorStand {
         val camera = ArmorStand(level, eye.x, eye.y, eye.z)
         camera.setPos(eye.x, eye.y - camera.eyeHeight, eye.z)
         camera.isInvisible = true
@@ -473,16 +549,90 @@ internal class AutotestContext(
         camera.xRot = pitch
         camera.xRotO = pitch
         camera.setOldPosAndRot()
-        val previous = client.cameraEntity ?: client.player
-        val hideGui = client.options.hideGui
-        client.options.hideGui = true
-        client.setCameraEntity(camera)
+        return camera
+    }
+
+    /**
+     * 送出擷取請求並等它結束，見 [AutotestFrameCapture]。等待依附 [anchors]；結束時（含取消）沒有取走的影像會釋放。
+     *
+     * @param operation 在等什麼。
+     * @param request 條件。
+     * @param removed 要在畫世界時觀察是否還在的實體。
+     * @param anchors 等待依附的世界、連線與伺服器。
+     * @return 結果與不符合的幀的原因。結果是擷取到的影像時由呼叫端釋放。
+     */
+    internal suspend fun awaitFrame(operation: String, request: FrameCaptureRequest, removed: Set<UUID> = emptySet(), anchors: AutotestWaitAnchors = waitAnchors()): FrameCaptureResult {
+        val capture = AutotestFrameCapture.submit(request, anchors, removed)
+        var taken = false
         try {
-            beforeCapture()
-            screenshot(name)
+            val result = awaitOutcome(operation, anchors) {
+                when (val outcome = capture.outcome) {
+                    null -> AutotestWaitOutcome.Pending(if (client.noRender) "Rendering is off" else capture.lastSkip ?: "No frame finished since the request")
+                    else -> AutotestWaitOutcome.Ready(outcome)
+                }
+            }
+            val outcome = when (result) {
+                is AutotestWaitResult.Ready -> result.value
+                is AutotestWaitResult.Failed -> CaptureOutcome.Failed(result.reason)
+            }
+            taken = outcome === capture.outcome
+            return FrameCaptureResult(outcome = outcome, skipCount = capture.skipCount, skipKinds = capture.skipKinds.toSet(), lastSkip = capture.lastSkip)
         } finally {
-            previous?.let(client::setCameraEntity)
-            client.options.hideGui = hideGui
+            AutotestFrameCapture.finish(capture, taken)
+        }
+    }
+
+    /**
+     * 截圖途中等待之後確認仍是開始截圖時的世界、連線與伺服器；不是時記為一項失敗的檢查。
+     *
+     * @param name 截圖名稱。
+     * @param anchors 開始截圖時的世界、連線與伺服器。
+     * @return 仍相同時為 true。
+     */
+    private fun sameSession(name: String, anchors: AutotestWaitAnchors): Boolean {
+        val server = anchors.server as? MinecraftServer
+        val ended = waitLifetimeEnd("screenshot $name", anchors, waitAnchors(), serverRunning = server?.isRunning == true) ?: return true
+        return check("Screenshot $name is captured", passed = false, detail = ended)
+    }
+
+    /**
+     * 截圖前等 [SCREENSHOT_SETTLE_TICKS] 個用戶端世界刻讓狀態送達；等待依附 [anchors]，換了世界、連線或伺服器，或伺服器停止時
+     * 記為一項失敗的檢查。
+     *
+     * @param name 截圖名稱。
+     * @param anchors 開始截圖時的世界、連線與伺服器。
+     * @return 等完且仍是同一個工作階段時為 true。
+     */
+    private suspend fun settle(name: String, anchors: AutotestWaitAnchors): Boolean {
+        val level = client.level ?: return check("Screenshot $name is captured", passed = false, detail = "No world")
+        val end = level.gameTime + SCREENSHOT_SETTLE_TICKS
+        val settled = awaitOutcome("the settling ticks before screenshot $name", anchors) {
+            if (level.gameTime >= end) AutotestWaitOutcome.Ready(Unit) else AutotestWaitOutcome.Pending("World time ${level.gameTime} of $end")
+        }
+        return settled is AutotestWaitResult.Ready || check("Screenshot $name is captured", passed = false, detail = (settled as AutotestWaitResult.Failed).reason)
+    }
+
+    /**
+     * 擷取一幀並存成 PNG；擷取不到時記為一項失敗的檢查。
+     *
+     * @param name 截圖名稱。
+     * @param request 條件。
+     * @param removed 要在畫世界時觀察是否還在的實體。
+     * @param anchors 等待依附的世界、連線與伺服器。
+     * @return 存好截圖時為 true。
+     */
+    private suspend fun capture(name: String, request: FrameCaptureRequest, removed: Set<UUID>, anchors: AutotestWaitAnchors): Boolean = when (val outcome = awaitFrame("the frame for screenshot $name", request, removed, anchors).outcome) {
+        is CaptureOutcome.Failed -> check("Screenshot $name is captured", passed = false, detail = outcome.reason)
+        is CaptureOutcome.Captured -> outcome.image.use { image ->
+            outcome.world?.removedPresent?.takeIf { it.isNotEmpty() }?.let { present ->
+                LOGGER.info("Screenshot {} was drawn while removed entities were still in the client world: {}", name, present)
+            }
+            val fileName = "screenshots/$stepId-$name.png"
+            val file = outputDirectory.resolve(fileName)
+            Files.createDirectories(file.parent)
+            image.writeToFile(file)
+            screenshots += fileName
+            true
         }
     }
 
@@ -493,8 +643,14 @@ internal class AutotestContext(
         /** 一個遊戲刻的時間。 */
         val TICK = 50.milliseconds
 
-        /** 截圖前等待畫面穩定的遊戲刻數。 */
+        /** 截圖前等待狀態送達的遊戲刻數。逐步驟換成各自的回執之前保留。 */
         const val SCREENSHOT_SETTLE_TICKS = 2
+
+        /** 記錄截圖觀察的紀錄器。 */
+        val LOGGER: Logger = LoggerFactory.getLogger(AutotestContext::class.java)
+
+        /** 半圈的角度，原版水平角度的範圍是 -180（含）到 180（不含）。 */
+        const val HALF_TURN = 180f
 
         /** 傳送後位置相同的容許誤差，為距離的平方。 */
         const val POSITION_TOLERANCE = 1.0e-4

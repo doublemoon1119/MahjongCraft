@@ -578,10 +578,12 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         val delta = target.subtract(eye)
         val yaw = Math.toDegrees(atan2(-delta.x, delta.z)).toFloat()
         val pitch = -Math.toDegrees(atan2(delta.y, sqrt(delta.x * delta.x + delta.z * delta.z))).toFloat()
-        context.screenshotFrom(name, eye, yaw, pitch) {
+        val captured = context.screenshotFrom(name, eye, yaw, pitch) {
             waitUntilSceneReady(eye, name)
             beforeCapture()
         }
+        // 擷取不到時已記為失敗的檢查，沒有檔案可以記。
+        if (!captured) return
         shots += ShowcaseShot(
             name = name,
             file = context.screenshots.last(),

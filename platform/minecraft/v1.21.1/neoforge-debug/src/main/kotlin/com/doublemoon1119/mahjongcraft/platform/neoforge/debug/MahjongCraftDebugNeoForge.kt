@@ -4,12 +4,17 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.Debug
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.AutotestClientResultLog
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.AutotestClientRunner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.autotestClientSteps
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture.AutotestLoaderFrameHooks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestSelection
 import com.doublemoon1119.mahjongcraft.platform.neoforge.loader.NeoForgeClientEvents
 import com.doublemoon1119.mahjongcraft.platform.neoforge.loader.NeoForgeLoaderPlatform
+import net.minecraft.client.Minecraft
 import net.neoforged.bus.api.EventPriority
 import net.neoforged.fml.common.Mod
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent
+import net.neoforged.neoforge.client.event.RenderFrameEvent
+import net.neoforged.neoforge.client.event.ScreenEvent
+import net.neoforged.neoforge.common.NeoForge
 import org.koin.core.context.GlobalContext
 import thedarkcolour.kotlinforforge.neoforge.forge.MOD_BUS
 
@@ -29,9 +34,22 @@ object MahjongCraftDebugNeoForge {
             MOD_BUS.addListener(EventPriority.NORMAL, false, FMLClientSetupEvent::class.java) { event ->
                 event.enqueueWork { AutotestClientResultLog.install(json = GlobalContext.get().get(), observers = GlobalContext.get().get()) }
             }
-            AutotestSelection.current?.let { AutotestClientRunner(it, autotestClientSteps).register(NeoForgeClientEvents) }
+            AutotestSelection.current?.let {
+                AutotestClientRunner(it, autotestClientSteps).register(NeoForgeClientEvents)
+                registerFrameCaptureHooks()
+            }
         }
     }
+}
+
+/** 接上擷取測試用的 NeoForge 繪製途徑，見 [AutotestLoaderFrameHooks]。 */
+private fun registerFrameCaptureHooks() {
+    NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, ScreenEvent.Render.Pre::class.java) { event ->
+        if (AutotestLoaderFrameHooks.shouldCancelScreenDraw(event.screen)) event.isCanceled = true
+    }
+    NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, RenderFrameEvent.Post::class.java) { AutotestLoaderFrameHooks.onPostRenderEvent() }
+    AutotestLoaderFrameHooks.pushLayer = { Minecraft.getInstance().pushGuiLayer(it) }
+    AutotestLoaderFrameHooks.supported = true
 }
 
 /** debug 工具的 mod ID。 */
