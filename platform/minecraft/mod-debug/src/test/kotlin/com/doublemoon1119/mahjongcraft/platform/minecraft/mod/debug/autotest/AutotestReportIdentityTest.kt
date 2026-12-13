@@ -90,6 +90,7 @@ class AutotestReportIdentityTest {
                 handoffId = null,
             ),
             evidence = null,
+            client = null,
             startedAt = "2026-12-12T23:22",
             durationMillis = 10,
             status = AutotestStatus.ABORTED,

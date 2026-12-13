@@ -8,11 +8,13 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.longOrNull
+import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.security.MessageDigest
 
@@ -125,6 +127,17 @@ internal object AutotestReplayFile {
     } catch (unreadable: IOException) {
         Result.failure(IOException(bounded(unreadable.toString())))
     }
+
+    /**
+     * 報告資料夾中一個牌譜檔的實際路徑。以實際路徑確認：連結到報告資料夾以外的檔案不算。
+     *
+     * @param folder 報告資料夾。
+     * @param file 相對於報告資料夾的路徑。
+     * @return 實際路徑；不存在、不是一般檔案或在報告資料夾以外時為 null。
+     */
+    fun resolveInside(folder: File, file: String): Path? = runCatching {
+        folder.resolve(file).toPath().toRealPath().takeIf { it.startsWith(folder.toPath().toRealPath()) && Files.isRegularFile(it, LinkOption.NOFOLLOW_LINKS) }
+    }.getOrNull()
 
     /**
      * 截短一段說明。

@@ -2210,6 +2210,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
                 handoffId = handoffId,
             ),
             evidence = matchEvidence(),
+            client = null,
             startedAt = startedAt,
             durationMillis = startMark.elapsedNow().inWholeMilliseconds,
             status = status,

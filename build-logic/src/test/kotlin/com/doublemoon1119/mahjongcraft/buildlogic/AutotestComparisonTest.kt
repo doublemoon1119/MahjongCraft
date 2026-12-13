@@ -639,6 +639,18 @@ class AutotestComparisonTest {
         assertFalse(missing.result.passed)
         assertTrue(messages.any { "-PmahjongcraftCompareA" in it } && messages.any { "empty value" in it } && messages.any { "two modes" in it }, "$messages")
         assertTrue(messages.any { "cannot be read" in it }, "$messages")
+        // 情境定義檔的問題列在兩邊的問題之後、目標目錄與提交的問題之前。
+        val ordered = AutotestComparison.run(
+            runsA = "a",
+            runsB = "b",
+            modes = "normal,accelerated",
+            targets = { catalog },
+            revision = "abc",
+            scenarioFile = root.resolve("missing.json"),
+            summaryRoot = root,
+        ).result.findings.map { it.message }
+        assertEquals(2, ordered.size, "$ordered")
+        assertTrue("cannot be read" in ordered[0] && "not a full commit hash" in ordered[1], "$ordered")
         val blocked = root.resolve("file").apply { writeText("") }
         assertFailsWith<GradleException> { AutotestCompareTask.uniqueFolder(blocked, "out") }
         val first = AutotestCompareTask.uniqueFolder(root.resolve("out"), "same")

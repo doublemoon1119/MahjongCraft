@@ -22,22 +22,22 @@ import org.gradle.api.tasks.TaskProvider
  *   由 `mahjongcraftCompareA`、`mahjongcraftCompareB` 指定，模式由 `mahjongcraftCompareModes` 指定。選填的
  *   `mahjongcraftCompareTargets`（目標目錄的識別碼，以逗號分隔）只比對其中幾個目標，`mahjongcraftCompareRevision` 要求兩邊都測
  *   這個完整提交。結果寫在 `build/reports/autotest-compare/`。
+ * - [AUTOTEST_CLIENT_COMPARE_TASK] 以同樣的屬性比對 [AUTOTEST_CLIENT_TASK] 已寫出的兩邊報告，結果寫在
+ *   `build/reports/autotest-compare-client/`。
  */
 fun Project.registerAutotestAggregate() {
-    tasks.register(AUTOTEST_COMPARE_TASK, AutotestCompareTask::class.java) {
-        group = "verification"
-        description = "Compares two sets of automated server test runs without running the game."
-        runsA.set(providers.gradleProperty("mahjongcraftCompareA"))
-        runsB.set(providers.gradleProperty("mahjongcraftCompareB"))
-        modes.set(providers.gradleProperty("mahjongcraftCompareModes"))
-        val root = rootDir
-        targets.set(provider { autotestServerTargets(PlatformTargetCatalog.loadAll(root)) })
-        declaredTargets.set(providers.gradleProperty("mahjongcraftCompareTargets"))
-        revision.set(providers.gradleProperty("mahjongcraftCompareRevision"))
-        scenarioFile.set(layout.projectDirectory.file(AutotestScenarioDefinition.PATH))
-        summaryRoot.set(layout.buildDirectory.dir("reports/autotest-server"))
-        outputRoot.set(layout.buildDirectory.dir("reports/autotest-compare"))
-    }
+    registerAutotestCompare(
+        name = AUTOTEST_COMPARE_TASK,
+        kind = AutotestCompareTask.KIND_SERVER,
+        summaryFolder = "reports/autotest-server",
+        outputFolder = "reports/autotest-compare",
+    )
+    registerAutotestCompare(
+        name = AUTOTEST_CLIENT_COMPARE_TASK,
+        kind = AutotestCompareTask.KIND_CLIENT,
+        summaryFolder = "reports/autotest-client",
+        outputFolder = "reports/autotest-compare-client",
+    )
     registerAutotestSummary(
         name = AUTOTEST_SERVER_TASK,
         summary = "Runs every selected target's automated server test and writes a summary.",
@@ -135,5 +135,34 @@ internal fun autotestServerTargets(catalog: List<PlatformTarget>): List<Autotest
 /** 比對兩邊伺服器自動測試報告的總任務名稱。 */
 internal const val AUTOTEST_COMPARE_TASK: String = "compareAutotestServerRuns"
 
+/** 比對兩邊用戶端自動測試報告的總任務名稱。 */
+internal const val AUTOTEST_CLIENT_COMPARE_TASK: String = "compareAutotestClientRuns"
+
 /** 預設保留的總報告份數，與各目標的報告相同。 */
 private const val DEFAULT_SUMMARY_KEEP = 10
+
+/**
+ * 登記一個比對任務（[AutotestCompareTask]）。兩邊各輪的識別碼、模式、比對的目標與要求的提交都由同一組 Gradle 屬性指定。
+ *
+ * @param name 任務名稱。
+ * @param kind 報告的種類。
+ * @param summaryFolder 總報告的根資料夾，相對於建置資料夾。
+ * @param outputFolder 比對結果的根資料夾，相對於建置資料夾。
+ */
+private fun Project.registerAutotestCompare(name: String, kind: String, summaryFolder: String, outputFolder: String) {
+    tasks.register(name, AutotestCompareTask::class.java) {
+        group = "verification"
+        description = "Compares two sets of automated $kind test runs without running the game."
+        this.kind.set(kind)
+        runsA.set(providers.gradleProperty("mahjongcraftCompareA"))
+        runsB.set(providers.gradleProperty("mahjongcraftCompareB"))
+        modes.set(providers.gradleProperty("mahjongcraftCompareModes"))
+        val root = rootDir
+        targets.set(provider { autotestServerTargets(PlatformTargetCatalog.loadAll(root)) })
+        declaredTargets.set(providers.gradleProperty("mahjongcraftCompareTargets"))
+        revision.set(providers.gradleProperty("mahjongcraftCompareRevision"))
+        scenarioFile.set(layout.projectDirectory.file(AutotestScenarioDefinition.PATH))
+        summaryRoot.set(layout.buildDirectory.dir(summaryFolder))
+        outputRoot.set(layout.buildDirectory.dir(outputFolder))
+    }
+}

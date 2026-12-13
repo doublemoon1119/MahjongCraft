@@ -116,15 +116,26 @@ internal fun isAutotestEnabled(value: String?): Boolean {
  * - 另外傳入這個模組的名稱，例如 `minecraft_v1.20.1_fabric`，供報告記錄測試的目標。
  * - 另外傳入這一輪清單的路徑（[AutotestRun.MANIFEST_PROPERTY]），遊戲在執行時從清單讀出這一輪的識別碼。
  * - `mahjongcraftAutotestKeep` 指定保留最近幾次的報告，沒有指定時由 debug 模組使用預設值。
+ * - `mahjongcraftAutotestAccelerate` 為 `true` 時，用戶端報告記錄這一輪是加速的一輪。沒有指定時為原速。
  * - 自動測試沒有開啟時（[isAutotestEnabled]）為空，開發執行與平常相同。
  *
  * @return 系統屬性名稱與值。
- * @throws GradleException `mahjongcraftAutotestKeep` 不是正整數時拋出。
+ * @throws GradleException `mahjongcraftAutotestKeep` 不是正整數，或 `mahjongcraftAutotestAccelerate` 不是 true／false 時拋出。
  */
 fun Project.autotestSystemProperties(): Map<String, String> {
     val selection = providers.gradleProperty("mahjongcraftAutotest").orNull?.takeIf(::isAutotestEnabled) ?: return emptyMap()
-    return autotestProperties(selection)
+    return autotestProperties(selection) + listOfNotNull(("mahjongcraft.autotest.accelerate" to "true").takeIf { autotestAccelerate() })
 }
+
+/**
+ * `mahjongcraftAutotestAccelerate` 的值。
+ *
+ * @return 為 `true` 時為 true；沒有指定時為 false。
+ * @throws GradleException 不是 true／false 時拋出。
+ */
+private fun Project.autotestAccelerate(): Boolean = providers.gradleProperty("mahjongcraftAutotestAccelerate").orNull?.let { value ->
+    value.toBooleanStrictOrNull() ?: throw GradleException("mahjongcraftAutotestAccelerate must be true or false: $value")
+} == true
 
 /**
  * 啟用自動測試的遊戲要收到的系統屬性。
@@ -269,9 +280,7 @@ fun Project.autotestServerSystemProperties(phase: String): Map<String, String> {
     val sprint = providers.gradleProperty("mahjongcraftAutotestSprint").orNull?.let { value ->
         value.toBooleanStrictOrNull() ?: throw GradleException("mahjongcraftAutotestSprint must be true or false: $value")
     } == true
-    val accelerate = providers.gradleProperty("mahjongcraftAutotestAccelerate").orNull?.let { value ->
-        value.toBooleanStrictOrNull() ?: throw GradleException("mahjongcraftAutotestAccelerate must be true or false: $value")
-    } == true
+    val accelerate = autotestAccelerate()
     return autotestProperties(selection) + ("mahjongcraft.autotest.serverPhase" to phase) +
         listOfNotNull(
             ("mahjongcraft.autotest.sprint" to "true").takeIf { sprint },

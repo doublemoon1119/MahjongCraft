@@ -1,14 +1,17 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestCheck
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestClientEvidence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPendingWaits
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReport
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReportIdentity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReportRetention
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestRunEvidence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestSelection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestSoundRecord
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestStepResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestTickMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.autotestReportMarkdown
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
@@ -242,8 +245,22 @@ internal class AutotestClientRunner(
         val report = AutotestReport(
             target = target(),
             runId = evidence?.runId,
-            identity = null,
+            identity = evidence?.let { run ->
+                AutotestReportIdentity(
+                    schema = AutotestReportIdentity.SCHEMA,
+                    runId = run.runId,
+                    target = target(),
+                    revision = run.manifest.revision,
+                    worktree = run.manifest.worktree,
+                    scenario = SCENARIO,
+                    scenarioVersion = SCENARIO_VERSION,
+                    phase = PHASE,
+                    tickMode = tickMode(),
+                    handoffId = null,
+                )
+            },
             evidence = null,
+            client = AutotestClientEvidence(schema = AutotestClientEvidence.SCHEMA, play = null),
             startedAt = startedAt.toString(),
             durationMillis = startMark.elapsedNow().inWholeMilliseconds,
             status = status,
@@ -271,6 +288,22 @@ internal class AutotestClientRunner(
          * @return 系統屬性 [TARGET_PROPERTY] 的值，沒有時為 `unknown`。
          */
         fun target(): String = System.getProperty(TARGET_PROPERTY) ?: "unknown"
+
+        /** 開發執行以這個系統屬性要求加速的一輪。 */
+        const val ACCELERATE_PROPERTY = "mahjongcraft.autotest.accelerate"
+
+        /** 用戶端自動測試的情境名稱，記在報告的執行身分。 */
+        const val SCENARIO = "client-steps"
+
+        /** 用戶端自動測試的情境版本。步驟或固定開局的內容改變時遞增。 */
+        const val SCENARIO_VERSION = 1
+
+        /**
+         * 這一輪要求的刻模式。
+         *
+         * @return 系統屬性 [ACCELERATE_PROPERTY] 為 `true` 時為 [AutotestTickMode.ACCELERATED]，否則為 [AutotestTickMode.NORMAL]。
+         */
+        fun tickMode(): AutotestTickMode = if (System.getProperty(ACCELERATE_PROPERTY) == "true") AutotestTickMode.ACCELERATED else AutotestTickMode.NORMAL
 
         /** 截圖時的視野角度。 */
         const val FOV = 70
