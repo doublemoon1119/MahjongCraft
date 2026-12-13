@@ -86,3 +86,6 @@ tasks.test {
     // 將 JAR 的完整路徑交給測試，讓測試建立的臨時專案能找到規則。
     systemProperty("mahjongcraft.detektRulesJar", detektRulesJar.flatMap { it.archiveFile }.get().asFile.absolutePath)
 }
+
+// 測試建立的暫存檔放在 build 目錄中，不累積在系統的暫存資料夾。
+apply(from = file("gradle/test-temporary-directory.gradle.kts"))

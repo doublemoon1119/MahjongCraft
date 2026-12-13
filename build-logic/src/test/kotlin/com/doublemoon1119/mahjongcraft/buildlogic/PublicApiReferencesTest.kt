@@ -171,7 +171,8 @@ class PublicApiReferencesTest {
     private fun runner(root: File, vararg arguments: String): GradleRunner = GradleRunner.create()
         .withProjectDir(root)
         .withPluginClasspath()
-        .withArguments(*arguments)
+        // 在 Gradle 程序內編譯，不留下測試結束後仍在執行、開著暫存資料夾中記錄檔的 Kotlin 背景程序。
+        .withArguments(*arguments, "-Pkotlin.compiler.execution.strategy=in-process")
         .forwardOutput()
 
     /**
