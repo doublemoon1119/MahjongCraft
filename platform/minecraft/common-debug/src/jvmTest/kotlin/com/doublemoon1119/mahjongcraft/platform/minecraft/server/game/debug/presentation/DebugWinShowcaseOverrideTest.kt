@@ -25,7 +25,7 @@ class DebugWinShowcaseOverrideTest {
     /** 在開發環境中啟用的展示覆寫器。 */
     private val override = DebugWinShowcaseOverride(DevelopmentEnvironment)
 
-    /** 武裝後下一次胡牌的所有贏家都會拿到指定 cue。 */
+    /** 指定之後，下一次胡牌的所有贏家都會拿到指定 cue。 */
     @Test
     fun `an armed override replaces every winner's cue`() {
         override.arm(tableId, CUE_KEY)
@@ -47,7 +47,7 @@ class DebugWinShowcaseOverrideTest {
         assertEquals(emptySet(), override.armedTableIds())
     }
 
-    /** 沒武裝時原樣回傳，連物件都不重建。 */
+    /** 沒有指定時原樣回傳，連物件都不重建。 */
     @Test
     fun `an unarmed table passes the request through untouched`() {
         val original = request(cues = listOf(emptyList()))
@@ -55,7 +55,7 @@ class DebugWinShowcaseOverrideTest {
         assertSame(original, override.applyTo(tableId, original))
     }
 
-    /** 以桌為範圍：對另一桌武裝不得影響這一桌。 */
+    /** 以桌為範圍：替另一桌指定不得影響這一桌。 */
     @Test
     fun `arming one table does not affect another`() {
         override.arm(Uuid.random(), CUE_KEY)
@@ -64,7 +64,7 @@ class DebugWinShowcaseOverrideTest {
         assertSame(original, override.applyTo(tableId, original))
     }
 
-    /** 清除未用掉的武裝。對局結束／桌子被破壞時就是走這條路徑。 */
+    /** 清除指定了但還沒用到的展示理由。對局結束／桌子被破壞時就是走這條路徑。 */
     @Test
     fun `clearing removes an unused arming`() {
         override.arm(tableId, CUE_KEY)

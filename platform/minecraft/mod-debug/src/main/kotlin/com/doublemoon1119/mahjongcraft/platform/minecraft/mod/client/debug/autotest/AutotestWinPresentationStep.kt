@@ -40,7 +40,7 @@ import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
 /**
- * 和牌演出的收尾，包括各種中途失敗：自摸一發的和牌演出停在呈現閘門上，故障案例先武裝一個故障，放行後檢查伺服器端快照與畫面。
+ * 和牌演出的收尾，包括各種中途失敗：自摸一發的和牌演出停在呈現閘門上，要測失敗的案例先讓演出的某一步故意失敗，放行後檢查伺服器端快照與畫面。
  *
  * - 每個案例重新開一局、載入情境，結束時（包括檢查失敗而提早結束時）放開閘門、清掉故障與覆寫、關閉續打模式並中止對局。
  * - 停住時和牌演出的忙碌標記有一筆，本體走到收尾的案例在本體結束時的快照仍有一筆，結算通知到達時已不在。自摸之後排在它後面的其他呈現工作
@@ -239,7 +239,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
      * @param scenarioId 情境。
      * @param continuing 是否讓和牌後本局繼續。
      * @param showcase 是否以要求等待的展示理由覆寫這次和牌。
-     * @param arm 送出自摸之前武裝故障。
+     * @param arm 送出自摸之前，讓演出的某一步故意失敗。
      * @return 停住的和牌。任一步失敗時為 null。
      */
     private suspend fun AutotestContext.holdTsumo(
@@ -946,7 +946,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
     /** 立直後自摸一發的情境。 */
     private const val SCENARIO_ID = "mahjongcraft:riichi/debug/ippatsu_tsumo"
 
-    /** 同上，改用開發用可宣告不聽的規則，提示解析經過可武裝的失敗外層。 */
+    /** 同上，改用開發用可宣告不聽的規則，提示解析經過一層可以讓它故意失敗的包裝。 */
     private const val NOTEN_SCENARIO_ID = "mahjongcraft:riichi/debug/ippatsu_tsumo_noten_declaration"
 
     /** 和牌演出在等待點與忙碌標記上的操作名稱。 */

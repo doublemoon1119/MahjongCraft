@@ -21,11 +21,11 @@ class DebugWinShowcaseOverride(
     private val armedCuesByTableId = ConcurrentHashMap<Uuid, String>()
 
     /**
-     * 替 [tableId] 武裝一次性覆寫。
+     * 讓 [tableId] 的下一次胡牌改用指定的展示理由，只生效一次。
      *
      * @param tableId 要覆寫下一次胡牌演出的牌桌。
      * @param cueKey 要使用的展示理由識別碼。
-     * @return 是否成功武裝。非開發環境一律為 `false`。
+     * @return 是否設定成功。非開發環境一律為 `false`。
      */
     fun arm(tableId: Uuid, cueKey: String): Boolean {
         if (!minecraftEnvironment.isDevelopment) return false
@@ -58,7 +58,7 @@ class DebugWinShowcaseOverride(
     fun armedTableIds(): Set<Uuid> = armedCuesByTableId.keys.toSet()
 
     /**
-     * 若 [tableId] 有武裝，回傳把所有贏家的展示理由換成該 cue 的 [WinCelebrationRequest]。否則原樣回傳。
+     * 若 [tableId] 已指定下一次胡牌的展示理由，回傳把所有贏家的展示理由換成該 cue 的 [WinCelebrationRequest]。否則原樣回傳。
      *
      * 必須在 `blocksTable` 判定**之前**套用，否則 showcase 會播、卻不擋全桌，
      * 剛好把這個覆寫想驗證的那條路徑跳過去。

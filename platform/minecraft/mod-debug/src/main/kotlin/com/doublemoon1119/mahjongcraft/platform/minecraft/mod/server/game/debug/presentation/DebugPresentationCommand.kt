@@ -163,7 +163,7 @@ class DebugPresentationCommand(
     }
 
     /**
-     * 替執行者目前所在那一桌武裝一次性的役滿 showcase 覆寫，見 [DebugWinShowcaseOverride]——只覆寫
+     * 替執行者目前所在那一桌指定下一次胡牌的役滿 showcase 展示理由，只生效一次，見 [DebugWinShowcaseOverride]——只覆寫
      * 呈現用的 cue，動不到權威役種、番數、分數或結算結果。
      *
      * @param source 指令發起來源。

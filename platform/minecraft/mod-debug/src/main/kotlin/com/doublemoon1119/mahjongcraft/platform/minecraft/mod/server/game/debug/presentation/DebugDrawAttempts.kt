@@ -7,7 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.Table
 import kotlin.uuid.Uuid
 
 /**
- * 自動測試等待的一次流局演出：測試先武裝一次嘗試，之後第一個身分相同的 [ExhaustiveDrawPublication] 綁定這次嘗試，
+ * 自動測試等待的一次流局演出：測試先登記一次嘗試，之後第一個身分相同的 [ExhaustiveDrawPublication] 綁定這次嘗試，
  * 這次嘗試的故障只對綁定的演出觸發，觀察也只記綁定的演出。
  *
  * - 每張桌子同時最多一次嘗試。
@@ -17,17 +17,17 @@ import kotlin.uuid.Uuid
  * @property busyTracker 讀取演出本體結束時桌子尚未完成的忙碌標記。
  */
 internal class DebugDrawAttempts(private val busyTracker: TablePresentationBusyTracker) : WinPresentationProbe {
-    /** 各桌目前武裝的嘗試。 */
+    /** 各桌目前登記的嘗試。 */
     private val attempts = mutableMapOf<Uuid, Attempt>()
 
     /**
-     * 武裝一次嘗試。
+     * 登記一次嘗試。
      *
      * @param key 要等待的流局。
      * @param suppressCapture 綁定的演出交接時是否不擷取結果票據。
      * @param preparationFault 綁定的演出準備時是否丟一般例外。
      * @return 這次嘗試。
-     * @throws IllegalStateException 這張桌子已有武裝的嘗試時。
+     * @throws IllegalStateException 這張桌子已有登記的嘗試時。
      */
     @Synchronized
     fun arm(key: DebugDrawAttemptKey, suppressCapture: Boolean = false, preparationFault: Boolean = false): DebugDrawAttempt {
@@ -60,7 +60,7 @@ internal class DebugDrawAttempts(private val busyTracker: TablePresentationBusyT
     }
 
     /**
-     * 嘗試是否仍是它那張桌子目前武裝的嘗試。呼叫端必須持有這個物件的鎖。
+     * 嘗試是否仍是它那張桌子目前登記的嘗試。呼叫端必須持有這個物件的鎖。
      *
      * @param state 嘗試的狀態。
      * @return 仍是時為 true。
@@ -68,7 +68,7 @@ internal class DebugDrawAttempts(private val busyTracker: TablePresentationBusyT
     private fun isArmed(state: Attempt): Boolean = attempts[state.key.tableId] === state
 
     /**
-     * 結束一次嘗試，之後的演出不再記到它。已結束時什麼都不做；不影響同一張桌子之後武裝的嘗試。
+     * 結束一次嘗試，之後的演出不再記到它。已結束時什麼都不做；不影響同一張桌子之後登記的嘗試。
      *
      * @param attempt 嘗試。
      */
@@ -79,7 +79,7 @@ internal class DebugDrawAttempts(private val busyTracker: TablePresentationBusyT
     }
 
     /**
-     * 清掉桌子武裝的嘗試。
+     * 清掉桌子登記的嘗試。
      *
      * @param tableId 牌桌。
      */

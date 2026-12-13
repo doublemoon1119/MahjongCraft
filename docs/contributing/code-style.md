@@ -12,6 +12,11 @@
   steps, start with one short sentence and list them as bullet points, or as a numbered list when the order
   matters. This is a recommendation, not a strict rule: a single fact stays one sentence, and a list is used
   where it keeps the text short and easy to follow. Avoid joining clauses with semicolons.
+- **Plain wording**: Write comments and KDoc in everyday Traditional Chinese that a reader understands
+  without knowing the English term. Do not translate English jargon word for word.
+  - Describe what actually happens, in words someone outside the project would understand.
+  - Example: do not write 掛起, a literal translation of "suspend". Write 先停下來，等結果回來再繼續
+    instead.
 - **Completeness**: Every Kotlin declaration must have a complete comment or KDoc.
 - **Constructor properties**: Document properties declared in a class's primary constructor with `@property`
   in the class KDoc. Do not place a separate KDoc immediately above each constructor property unless that
