@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestCheck
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestClientEvidence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPendingWaits
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPlayEvidence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReportIdentity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReportRetention
@@ -64,6 +65,10 @@ internal class AutotestClientRunner(
     /** 正在執行的步驟的環境，沒有時為 null；遊戲在步驟途中關閉時以它記下已有的檢查與牌譜。 */
     @Volatile
     private var runningContext: AutotestContext? = null
+
+    /** `play` 產生的證據；沒有時為 null。 */
+    @Volatile
+    private var playEvidence: AutotestPlayEvidence? = null
 
     /** 報告是否已經寫出。 */
     @Volatile
@@ -231,6 +236,7 @@ internal class AutotestClientRunner(
             timings = context.timings.toList(),
             replays = context.replays.toList(),
         )
+        context.playEvidence?.let { playEvidence = it }
         record(result, finishesStep = true)
         logger.info("Autotest step {} {}", step.id, if (passed) "passed" else "failed")
         context.abortReason?.let { logger.error("Autotest step {} stopped the remaining steps: {}", step.id, it) }
@@ -301,7 +307,7 @@ internal class AutotestClientRunner(
                 )
             },
             evidence = null,
-            client = AutotestClientEvidence(schema = AutotestClientEvidence.SCHEMA, play = null),
+            client = AutotestClientEvidence(schema = AutotestClientEvidence.SCHEMA, play = playEvidence),
             startedAt = startedAt.toString(),
             durationMillis = startMark.elapsedNow().inWholeMilliseconds,
             status = status,

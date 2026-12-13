@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture.ScreenExpectation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestCheck
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPendingWaits
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPlayEvidence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReplayFingerprint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestServerSampling
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestTiming
@@ -99,6 +100,10 @@ internal class AutotestContext(
         document = document,
         matchId = matchId,
     ) { recorded -> recorded.also { replays += it } }
+
+    /** `play` 每一項檢查都通過時產生的證據，由報告的用戶端證據寫出；沒有時為 null。 */
+    @Volatile
+    var playEvidence: AutotestPlayEvidence? = null
 
     /** 要求停止之後所有步驟的原因；沒有要求時為 null。 */
     var abortReason: String? = null

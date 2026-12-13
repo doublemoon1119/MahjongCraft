@@ -3,7 +3,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AdoptedHumanCommand
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.HumanCommandSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPlayDiscards
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.uuid.Uuid
@@ -38,5 +40,22 @@ class AutotestHumanCommandsTest {
         assertNotNull(AutotestHumanCommands.failure(automatic + adopted(HumanCommandSource.FORCED), localDiscards = 3))
         assertNotNull(AutotestHumanCommands.failure(automatic, localDiscards = 3))
         assertNotNull(AutotestHumanCommands.failure(emptyList(), localDiscards = 0))
+    }
+
+    /** 打牌依來源計數；摸牌等其他命令不計。 */
+    @Test
+    fun `discards are counted by source`() {
+        val commands = listOf(
+            adopted(HumanCommandSource.SERVER_ACTION, GameCommand.Draw),
+            adopted(HumanCommandSource.AUTOMATIC_CONTROL),
+            adopted(HumanCommandSource.AUTOMATIC_CONTROL),
+            adopted(HumanCommandSource.PLAYER),
+            adopted(HumanCommandSource.FORCED),
+        )
+
+        assertEquals(
+            expected = AutotestPlayDiscards(automatic = 2, player = 1, serverAction = 0, forced = 1),
+            actual = AutotestHumanCommands.discards(commands),
+        )
     }
 }

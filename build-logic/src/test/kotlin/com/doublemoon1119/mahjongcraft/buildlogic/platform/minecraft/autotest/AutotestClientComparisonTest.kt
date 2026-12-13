@@ -93,10 +93,6 @@ class AutotestClientComparisonTest {
         @Suppress("UNCHECKED_CAST")
         val identity: MutableMap<String, Any?> get() = report["identity"] as MutableMap<String, Any?>
 
-        /** 檢查點。 */
-        @Suppress("UNCHECKED_CAST")
-        val checkpoints: MutableList<MutableMap<String, Any?>> get() = play["checkpoints"] as MutableList<MutableMap<String, Any?>>
-
         /** 用戶端證據。 */
         @Suppress("UNCHECKED_CAST")
         val client: MutableMap<String, Any?> get() = report["client"] as MutableMap<String, Any?>
@@ -149,16 +145,6 @@ class AutotestClientComparisonTest {
                     "strategies" to listOf("east", "south", "west"),
                 ),
                 "matchId" to Uuid.random().toString(),
-                "checkpoints" to mutableListOf(
-                    checkpoint("opening-held", 0, 0),
-                    checkpoint("controls-accepted", 0, 0),
-                    checkpoint("opening-released", 0, 0),
-                    checkpoint("local-discard-1", 0, 3),
-                    checkpoint("local-discard-2", 0, 7),
-                    checkpoint("round-settled", 0, FIXTURE_TRANSACTIONS - 1),
-                    checkpoint("match-ended", null, null),
-                    checkpoint("returned-to-room", null, null),
-                ),
                 "replay" to mutableMapOf<String, Any?>(
                     "rule" to RULE,
                     "matchIndex" to 0,
@@ -169,29 +155,7 @@ class AutotestClientComparisonTest {
                 ),
                 "settlement" to mutableMapOf<String, Any?>("kind" to "exhaustive-draw", "scores" to listOf(25_000, 25_000, 25_000, 25_000)),
                 "matchResult" to mutableMapOf<String, Any?>("reason" to "completed", "scores" to listOf(25_000, 25_000, 25_000, 25_000)),
-                "audit" to mutableMapOf<String, Any?>("violations" to 0, "authorizedRevision" to 3),
-                "inputs" to mutableMapOf<String, Any?>("rejectedActions" to 0, "rejectedControlUpdates" to 0),
-                "discards" to mutableMapOf<String, Any?>("automatic" to 2, "player" to 0, "timeout" to 0, "offline" to 0),
-                "ai" to mutableMapOf<String, Any?>(
-                    "requests" to 9,
-                    "adopted" to 9,
-                    "notAdopted" to 0,
-                    "substituted" to 0,
-                    "failed" to 0,
-                    "superseded" to 0,
-                    "fixedActions" to 12,
-                ),
-                "sounds" to mutableMapOf<String, Any?>(
-                    "expected" to 2,
-                    "sent" to 2,
-                    "scheduleFailed" to 0,
-                    "expired" to 0,
-                    "entityRemoved" to 0,
-                    "queueReplaced" to 0,
-                    "notDelivered" to 0,
-                    "received" to 2,
-                    "missing" to 0,
-                ),
+                "discards" to mutableMapOf<String, Any?>("automatic" to 2, "player" to 0, "serverAction" to 0, "forced" to 0),
                 "lease" to if (mode == "accelerated") lease() else null,
                 // 各階段的真實時間兩邊不同，比對不看它。
                 "phases" to mutableMapOf<String, Any?>("playMillis" to if (mode == "accelerated") 2_000 else 9_000),
@@ -290,51 +254,14 @@ class AutotestClientComparisonTest {
         assertFails("match 1, not mahjongcraft:riichi match 0", compare { a, _ -> a.first.part("replay")["matchIndex"] = 1 })
     }
 
-    /** 檢查點缺少、順序不對、打牌的編號不連續。 */
+    /** 本機玩家沒有打牌，或有不是自動操作的打牌。 */
     @Test
-    fun `checkpoints out of order fail`() {
-        assertFails("The checkpoints are", compare { a, _ -> a.first.checkpoints.removeAt(1) })
-        assertFails("The checkpoints are", compare { a, _ -> a.first.checkpoints.add(0, a.first.checkpoints.removeAt(5)) })
-        assertFails("The checkpoints are", compare { a, _ -> a.first.checkpoints[4]["name"] = "local-discard-3" })
-        assertFails("has transaction", compare { a, _ -> a.first.checkpoints[3]["transaction"] = -1 })
-        assertFails("expected round 0 and a transaction", compare { a, _ -> a.first.checkpoints[3]["transaction"] = null })
-        assertFails("expected round 0 and a transaction", compare { a, _ -> a.first.checkpoints[5]["round"] = 1 })
-        assertFails("before the previous checkpoint", compare { a, _ -> a.first.checkpoints[4]["transaction"] = 2 })
-        assertFails("the replay has 20", compare { a, _ -> a.first.checkpoints[5]["transaction"] = FIXTURE_TRANSACTIONS })
-        assertFails("has a round or transaction", compare { a, _ -> a.first.checkpoints[6]["round"] = 0 })
-    }
-
-    /** 持有期間有未授權的採用、開局放開後有被拒的輸入、AI 有異常的結果。 */
-    @Test
-    fun `audit, input and AI anomalies fail`() {
-        assertFails("unauthorized adoptions", compare { a, _ -> a.first.part("audit")["violations"] = 1 })
-        assertFails("1 rejectedActions", compare { _, b -> b.first.part("inputs")["rejectedActions"] = 1 })
-        assertFails("The AI has 1 notAdopted", compare { a, _ -> a.first.part("ai")["notAdopted"] = 1 })
-        assertFails("adopted 8 of 9", compare { a, _ -> a.first.part("ai")["adopted"] = 8 })
-        assertFails("not non-negative integers", compare { a, _ -> a.first.part("ai")["failed"] = -1 })
-    }
-
-    /** 本機打牌不是全部由自動摸切採用，或聲音提示沒有送出、沒有對到。 */
-    @Test
-    fun `discard and sound anomalies fail`() {
-        assertFails("1 player discards", compare { a, _ -> a.first.part("discards")["player"] = 1 })
-        assertFails("but 2 discard checkpoints", compare { a, _ -> a.first.part("discards")["automatic"] = 3 })
-        assertFails("1 sent sound cues were not received", compare { a, _ -> a.first.part("sounds").putAll(mapOf("received" to 1, "missing" to 1)) })
-        assertFails("for 2 local discards", compare { a, _ -> a.first.part("sounds")["expected"] = 3 })
-        for (outcome in listOf("scheduleFailed", "expired", "entityRemoved", "queueReplaced", "notDelivered")) {
-            assertFails("1 sound cues ended as $outcome", compare { a, _ -> a.first.part("sounds").putAll(mapOf("sent" to 1, outcome to 1)) })
+    fun `a play without automatic local discards fails`() {
+        assertFails("did not discard", compare { a, _ -> a.first.part("discards")["automatic"] = 0 })
+        for (source in listOf("player", "serverAction", "forced")) {
+            assertFails("1 $source discards", compare { a, _ -> a.first.part("discards")[source] = 1 })
         }
-    }
-
-    /** 本機玩家一張牌都沒打，或自動操作的更新沒有被接受：這一輪不能證明無人操作地打完。 */
-    @Test
-    fun `a play without a local discard or an accepted controls update fails`() {
-        assertFails("did not discard", compare { a, _ ->
-            a.first.checkpoints.removeAll { it["name"].toString().startsWith("local-discard-") }
-            a.first.part("discards")["automatic"] = 0
-            a.first.part("sounds").putAll(mapOf("expected" to 0, "sent" to 0, "received" to 0))
-        })
-        assertFails("was not accepted", compare { a, _ -> a.first.part("audit")["authorizedRevision"] = null })
+        assertFails("not non-negative integers", compare { a, _ -> a.first.part("discards")["forced"] = -1 })
     }
 
     /** 原速的一輪有租約，或加速的一輪沒有租約、沒有改回、沒有進度。 */
@@ -366,12 +293,11 @@ class AutotestClientComparisonTest {
         assertEquals(emptyList(), result.findings)
     }
 
-    /** 兩邊打出不同的牌局：檢查點、牌譜或結算不同。 */
+    /** 兩邊打出不同的牌局：牌譜、結算或打牌來源不同。 */
     @Test
     fun `different play between the sides fails`() {
-        assertFails("The play evidence differs: checkpoints", compare { _, b -> b.first.checkpoints[3]["transaction"] = 4 })
         assertFails("The play evidence differs: settlement", compare { _, b -> b.first.part("settlement")["kind"] = "win" })
-        assertFails("The play evidence differs: AI counts", compare { _, b -> b.first.part("ai").putAll(mapOf("requests" to 10, "adopted" to 10)) })
+        assertFails("The play evidence differs: discard sources", compare { _, b -> b.first.part("discards")["automatic"] = 3 })
         assertFails("The play evidence differs: replay", compare { _, b -> b.first.changeReplay() })
     }
 
@@ -419,17 +345,6 @@ class AutotestClientComparisonTest {
             "timings" to emptyList<String>(),
             "replays" to emptyList<String>(),
         )
-
-        /**
-         * 一個檢查點。
-         *
-         * @param name 名稱。
-         * @param round 局。
-         * @param transaction 交易序號。
-         * @return 檢查點。
-         */
-        fun checkpoint(name: String, round: Int?, transaction: Int?): MutableMap<String, Any?> =
-            mutableMapOf("name" to name, "round" to round, "transaction" to transaction)
 
         /** 租約開始前的每刻間隔。 */
         const val BASELINE = 50_000_000

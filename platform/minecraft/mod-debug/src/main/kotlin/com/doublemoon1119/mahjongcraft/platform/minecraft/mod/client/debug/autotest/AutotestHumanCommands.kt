@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AdoptedHumanCommand
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.HumanCommandSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPlayDiscards
 
 /** 檢查一位玩家在一場對局中被採用的命令是否都來自他啟用的自動操作，見 `play` 步驟。 */
 internal object AutotestHumanCommands {
@@ -26,6 +27,23 @@ internal object AutotestHumanCommands {
             automaticDiscards != localDiscards -> "Automatic discards $automaticDiscards differ from replay discards $localDiscards: ${summary(commands)}"
             else -> null
         }
+    }
+
+    /**
+     * 打牌依來源的次數。
+     *
+     * @param commands 這位玩家在這一場被採用的命令。
+     * @return 各來源的打牌數。
+     */
+    fun discards(commands: List<AdoptedHumanCommand>): AutotestPlayDiscards {
+        val bySource = commands.filter { it.command is GameCommand.Discard }.groupingBy { it.source }.eachCount()
+        fun count(source: HumanCommandSource) = (bySource[source] ?: 0).toLong()
+        return AutotestPlayDiscards(
+            automatic = count(HumanCommandSource.AUTOMATIC_CONTROL),
+            player = count(HumanCommandSource.PLAYER),
+            serverAction = count(HumanCommandSource.SERVER_ACTION),
+            forced = count(HumanCommandSource.FORCED),
+        )
     }
 
     /**

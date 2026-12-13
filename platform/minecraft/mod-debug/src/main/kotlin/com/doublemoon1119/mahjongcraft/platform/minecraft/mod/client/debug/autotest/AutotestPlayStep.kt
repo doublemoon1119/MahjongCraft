@@ -5,10 +5,16 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AdoptedHumanCommand
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientAutomaticControlStateStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPlayEvidence
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPlayFixture
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPlayMatchResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPlaySettlement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReplayFingerprint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitAnchors
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
@@ -30,6 +36,7 @@ import kotlinx.serialization.json.JsonObject
 import net.minecraft.server.MinecraftServer
 import org.koin.core.context.GlobalContext
 import java.util.concurrent.RejectedExecutionException
+import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
 import kotlin.uuid.toKotlinUuid
@@ -55,6 +62,15 @@ internal object AutotestPlayStep : AutotestStep {
 
     /** 固定的一場使用的規則。 */
     private const val RIICHI_RULE_ID = "mahjongcraft:riichi"
+
+    /** 固定開局的名稱，寫進證據。 */
+    private const val FIXTURE = "play-one-hand"
+
+    /** 固定開局的版本；開局的設定、種子或策略改變時遞增。 */
+    private const val FIXTURE_VERSION = 1
+
+    /** 整場正常結束時，證據記下的結束原因。 */
+    private const val COMPLETED = "completed"
 
     /** 結束牌桌上原本那一場時的中止原因。 */
     private const val ABORT_REASON_ID = "mahjongcraft:autotest_play"
@@ -117,10 +133,12 @@ internal object AutotestPlayStep : AutotestStep {
         val matchId = Uuid.random()
         val seatOrder = DebugRoomCommand.seatOrder(readback.playerIds, playerId, SEAT)
         val soundsBefore = AutotestRuntime.peekSounds().size
+        val playMark = TimeSource.Monotonic.markNow()
         if (!startFixedMatch(server, readback, playerId, seatOrder, matchId)) return false
         if (scenario.failAfterStart) return check("The injected failure stops the play step after the start", false)
 
         val returned = awaitReturn(captured, tableId, readback, matchId) ?: return false
+        val playMillis = playMark.elapsedNow().inWholeMilliseconds
         val sounds = AutotestRuntime.peekSounds().drop(soundsBefore).map(AutotestSoundRequest::soundId)
 
         if (!restoreRoom(captured, debug, snapshot, returned, playerId)) return false
@@ -133,21 +151,64 @@ internal object AutotestPlayStep : AutotestStep {
             null
         }
         val published = try {
-            publishReplay(rule = rule, ordinal = 0, document = document, matchId = matchId)
-            null
+            Result.success(publishReplay(rule = rule, ordinal = 0, document = document, matchId = matchId))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            failure
+            Result.failure(failure)
         }
-        check("The replay is written to the report", published == null, published?.let { "${it::class.simpleName}: ${it.message}" })
-        if (facts == null) return false
+        check("The replay is written to the report", published.isSuccess, published.exceptionOrNull()?.let { "${it::class.simpleName}: ${it.message}" })
+        val fingerprint = published.getOrNull()
+        if (facts == null || fingerprint == null) return false
         checkFacts(facts, readback, seatOrder)
         val commands = debug.humanCommands.commands(matchId).filter { it.playerId == playerId }
         val sources = AutotestHumanCommands.failure(commands, localDiscards = facts.discards.count { it.seat == SEAT })
         check("Every local discard comes from the automatic controls", sources == null, sources ?: AutotestHumanCommands.summary(commands))
         check("Tile sounds play during the match", sounds.any { it.startsWith("mahjongcraft:tile.") }, sounds.filter { it.startsWith("mahjongcraft:") }.distinct().joinToString())
+        if (checks.all { it.passed }) {
+            playEvidence = evidence(rule = rule, matchId = matchId, replay = fingerprint, facts = facts, commands = commands, playMillis = playMillis)
+        }
         return true
+    }
+
+    /**
+     * 這一場的證據，供比對原速與加速兩輪；只在每一項檢查都通過之後呼叫，牌譜事實已確認恰好一局、正常結束。
+     *
+     * @param rule 規則識別碼。
+     * @param matchId 這一場。
+     * @param replay 寫進報告的牌譜指紋。
+     * @param facts 牌譜事實。
+     * @param commands 本機玩家在這一場被採用的命令。
+     * @param playMillis 從開局到回到房間的真實時間。
+     * @return 證據。
+     */
+    private fun evidence(
+        rule: String,
+        matchId: Uuid,
+        replay: AutotestReplayFingerprint,
+        facts: AutotestReplayFacts,
+        commands: List<AdoptedHumanCommand>,
+        playMillis: Long,
+    ): AutotestPlayEvidence {
+        val round = facts.roundCompletions.single()
+        val seats = facts.playerIds.indices
+        return AutotestPlayEvidence(
+            fixture = AutotestPlayFixture(
+                name = FIXTURE,
+                version = FIXTURE_VERSION,
+                rule = rule,
+                seats = facts.playerIds.size,
+                seed = SEED_WORD,
+                strategies = List(facts.playerIds.size - 1) { DebugScriptedAiStrategy.TSUMOGIRI_KEY },
+            ),
+            matchId = matchId.toString(),
+            replay = replay,
+            settlement = AutotestPlaySettlement(kind = checkNotNull(round.classification), scores = seats.map(round.settledScores::getValue)),
+            matchResult = AutotestPlayMatchResult(reason = COMPLETED, scores = seats.map(facts.matchCompletions.single().finalScores::getValue)),
+            discards = AutotestHumanCommands.discards(commands),
+            lease = null,
+            phases = mapOf("playMillis" to playMillis),
+        )
     }
 
     /**

@@ -14,15 +14,12 @@ import java.io.File
  *   任何一項不成立就記下問題。
  * - `play` 證據的驗證：
  *   - 固定開局屬於 [FIXTURE] 第 [FIXTURE_VERSION] 版；
- *   - 檢查點依序是開局持有、自動操作被接受、開局放開、本機玩家逐次打牌、局結算、整場結束、回到房間；
  *   - 牌譜檔存在於報告資料夾，內容與記錄的指紋相符；
- *   - 持有期間的稽核、被拒的輸入、AI 的異常結果、沒有送出或沒有對到的聲音都是零；
- *   - 自動操作的更新被接受（有授權的修訂號）；
- *   - 本機玩家至少打一張牌，每次都由自動摸切採用，每次各有一個聲音提示，每個提示恰好一個終點結果；
+ *   - 本機玩家至少打一張牌，都來自自動操作：其他來源的打牌都是零；
  *   - 原速的一輪沒有租約；加速的一輪租約改回成功、hook 都觸發過、沒有干擾，快刻只出現在閘門開著而且套用了的段落，
  *     至少一段兩邊都有完成的刻。
- * - 兩邊都沒有問題時，才逐個目標比較兩邊，並在每一邊比較各目標與第一個目標：固定開局、檢查點、牌譜指紋、結算、整場結果、
- *   AI 與打牌來源的計數，以及聲音提示的預期數都要相同。各階段的真實時間不比較。
+ * - 兩邊都沒有問題時，才逐個目標比較兩邊，並在每一邊比較各目標與第一個目標：固定開局、牌譜指紋、結算、整場結果與打牌來源的
+ *   計數都要相同。各階段的真實時間不比較。
  * - 只讀檔案，不執行遊戲或 Git。
  *
  * @property targets 每邊都必須各有一份報告的目標，例如 `minecraft_v1.21.1_fabric`。
@@ -50,35 +47,20 @@ internal class AutotestClientComparison(
     private data class Fixture(val name: String, val version: Long, val rule: String, val seats: Int, val seed: String, val strategies: List<String>)
 
     /**
-     * 一個檢查點。
-     *
-     * @property name 名稱。
-     * @property round 局的序號；與局無關時為 null。
-     * @property transaction 交易序號；不對應交易時為 null。
-     */
-    private data class Checkpoint(val name: String, val round: Long?, val transaction: Long?)
-
-    /**
      * 兩邊與各目標之間必須相同的 `play` 內容。
      *
      * @property fixture 固定開局。
-     * @property checkpoints 檢查點。
      * @property replay 牌譜的整理格式、交易數與指紋。
      * @property settlement 這一局的結算種類與分數。
      * @property matchResult 整場的結束原因與分數。
-     * @property ai AI 的策略要求數、採用數與固定動作數。
      * @property discards 本機玩家打牌的來源計數。
-     * @property expectedSounds 預期的聲音提示數。
      */
     private data class Play(
         val fixture: Fixture,
-        val checkpoints: List<Checkpoint>,
         val replay: Triple<Long, Long, String>,
         val settlement: Pair<String, List<Long>>,
         val matchResult: Pair<String, List<Long>>,
-        val ai: Triple<Long, Long, Long>,
         val discards: List<Long>,
-        val expectedSounds: Long,
     )
 
     /**
@@ -139,13 +121,10 @@ internal class AutotestClientComparison(
      */
     private fun difference(one: Play, other: Play): String? = listOf(
         "fixture" to (one.fixture to other.fixture),
-        "checkpoints" to (one.checkpoints to other.checkpoints),
         "replay" to (one.replay to other.replay),
         "settlement" to (one.settlement to other.settlement),
         "match result" to (one.matchResult to other.matchResult),
-        "AI counts" to (one.ai to other.ai),
         "discard sources" to (one.discards to other.discards),
-        "expected sounds" to (one.expectedSounds to other.expectedSounds),
     ).firstOrNull { (_, values) -> values.first != values.second }?.let { (name, values) -> "$name: ${values.first} versus ${values.second}" }
 
     /**
@@ -240,58 +219,26 @@ internal class AutotestClientComparison(
         val fixture = parseFixture(scope, play.obj("fixture", scope))
         if (play.stringField("matchId")?.let(UUID::matches) != true) scope.fail("The match id ${play["matchId"]} is not a UUID")
         val replay = fixture?.let { parseReplay(scope, play.obj("replay", scope), folder, rule = it.rule, seats = it.seats) }
-        val checkpoints = parseCheckpoints(scope, play["checkpoints"], replay?.second)
         val seats = fixture?.seats?.toLong()
         val settlement = play.obj("settlement", scope)?.let { parseScored(scope, it, "settlement", "kind", seats) }
         val matchResult = play.obj("matchResult", scope)?.let { parseScored(scope, it, "match result", "reason", seats) }
-        val audit = play.counts("audit", listOf("violations"), scope)
-        play.obj("audit", scope)?.let { row ->
-            if (row.longField("authorizedRevision")?.takeIf { it >= 0 } == null) {
-                scope.fail("The authorized revision ${row["authorizedRevision"]} is not a non-negative integer; the automatic controls update was not accepted")
-            }
-        }
-        val inputs = play.counts("inputs", listOf("rejectedActions", "rejectedControlUpdates"), scope)
-        val discards = play.counts("discards", listOf("automatic", "player", "timeout", "offline"), scope)
-        val ai = play.counts("ai", listOf("requests", "adopted", "notAdopted", "substituted", "failed", "superseded", "fixedActions"), scope)
-        val sounds = play.counts("sounds", listOf("expected", "sent") + SOUND_NOT_SENT + listOf("received", "missing"), scope)
-        audit?.let { if (it.getValue("violations") != 0L) scope.fail("${it["violations"]} unauthorized adoptions happened while the opening was held") }
-        inputs?.forEach { (name, value) -> if (value != 0L) scope.fail("$value $name after the opening was released") }
-        ai?.let {
-            for (name in listOf("notAdopted", "substituted", "failed", "superseded")) if (it.getValue(name) != 0L) scope.fail("The AI has ${it[name]} $name requests")
-            if (it.getValue("adopted") != it.getValue("requests")) scope.fail("The AI adopted ${it["adopted"]} of ${it["requests"]} strategy requests")
-        }
-        val localDiscards = checkpoints?.count { it.name.startsWith(LOCAL_DISCARD_PREFIX) }?.toLong()
-        if (localDiscards == 0L) scope.fail("The local player did not discard; the play shows no unattended local turn")
+        val discards = play.counts("discards", DISCARD_SOURCES, scope)
         discards?.let {
-            for (name in listOf("player", "timeout", "offline")) if (it.getValue(name) != 0L) scope.fail("The local player has ${it[name]} $name discards")
-            if (localDiscards != null && it.getValue("automatic") != localDiscards) {
-                scope.fail("The local player has ${it["automatic"]} automatic discards but $localDiscards discard checkpoints")
-            }
-        }
-        sounds?.let {
-            if (localDiscards != null && it.getValue("expected") != localDiscards) scope.fail("${it["expected"]} sound cues are expected for $localDiscards local discards")
-            for (name in SOUND_NOT_SENT) if (it.getValue(name) != 0L) scope.fail("${it[name]} sound cues ended as $name")
-            if (it.getValue("missing") != 0L) scope.fail("${it["missing"]} sent sound cues were not received")
-            // 沒有送出的結果都是零、送出數等於預期數、對到數等於送出數：每個預期提示恰好一個終點結果，而且都送到、都對到。不加總計數。
-            if (it.getValue("received") != it.getValue("sent") || it.getValue("sent") != it.getValue("expected")) {
-                scope.fail("Of ${it["expected"]} expected sound cues, ${it["sent"]} were sent and ${it["received"]} received")
-            }
+            if (it.getValue("automatic") == 0L) scope.fail("The local player did not discard; the play shows no unattended local turn")
+            for (name in DISCARD_SOURCES.drop(1)) if (it.getValue(name) != 0L) scope.fail("The local player has ${it[name]} $name discards")
         }
         checkLease(scope, play["lease"], mode)
         val phases = play["phases"] as? JsonObject
         if (phases == null || phases.values.any { (it as? JsonPrimitive)?.takeIf { value -> !value.isString }?.content?.toLongOrNull()?.takeIf { value -> value >= 0 } == null }) {
             scope.fail("The phases ${play["phases"]} are not non-negative milliseconds")
         }
-        if (scope.count != before || fixture == null || checkpoints == null || replay == null || settlement == null || matchResult == null) return null
+        if (scope.count != before || fixture == null || replay == null || settlement == null || matchResult == null) return null
         return Play(
             fixture = fixture,
-            checkpoints = checkpoints,
             replay = replay,
             settlement = settlement,
             matchResult = matchResult,
-            ai = checkNotNull(ai).let { Triple(it.getValue("requests"), it.getValue("adopted"), it.getValue("fixedActions")) },
-            discards = checkNotNull(discards).let { counts -> listOf("automatic", "player", "timeout", "offline").map(counts::getValue) },
-            expectedSounds = checkNotNull(sounds).getValue("expected"),
+            discards = checkNotNull(discards).let { counts -> DISCARD_SOURCES.map(counts::getValue) },
         )
     }
 
@@ -320,53 +267,6 @@ internal class AutotestClientComparison(
         val valid = name == FIXTURE && version == FIXTURE_VERSION && rule != null && seats != null && seed != null && strategies != null &&
             strategies.none { it.isNullOrEmpty() } && strategies.size.toLong() == seats - 1
         return if (valid) Fixture(FIXTURE, FIXTURE_VERSION, checkNotNull(rule), checkNotNull(seats).toInt(), checkNotNull(seed), checkNotNull(strategies).filterNotNull()) else null
-    }
-
-    /**
-     * 驗證檢查點：
-     *
-     * - 名稱屬於固定集合、各出現一次而且依序，本機打牌從 1 起連續編號，位在開局放開與局結算之間；
-     * - 局內的檢查點（[ROUND_POINTS] 與本機打牌）有局與交易序號，局只有第 0 局，交易序號不遞減而且小於牌譜的交易數；
-     * - 整場結束與回到房間不對應交易，局與交易序號都是 null。
-     *
-     * @param scope 記下問題的範圍。
-     * @param value 紀錄。
-     * @param transactions 牌譜的交易數；牌譜無效時為 null，不檢查上限。
-     * @return 檢查點；有問題時為 null。
-     */
-    private fun parseCheckpoints(scope: AutotestComparisonScope, value: JsonElement?, transactions: Long?): List<Checkpoint>? {
-        val before = scope.count
-        val rows = (value as? JsonArray)?.map { it as? JsonObject }
-        if (rows == null || rows.any { it == null }) return null.also { scope.fail("The checkpoints are not a list of objects") }
-        val checkpoints = rows.filterNotNull().map { row ->
-            val optional = { key: String ->
-                val field = row[key]
-                if (field is JsonNull) null else row.longField(key)?.takeIf { it >= 0 } ?: null.also { scope.fail("The checkpoint ${row["name"]} has $key $field") }
-            }
-            Checkpoint(name = row.stringField("name").orEmpty(), round = optional("round"), transaction = optional("transaction"))
-        }
-        val names = checkpoints.map { it.name }
-        val discards = names.filter { it.startsWith(LOCAL_DISCARD_PREFIX) }
-        val expected = ORDER.take(ORDER.indexOf(DISCARDS_AFTER) + 1) + discards.indices.map { "$LOCAL_DISCARD_PREFIX${it + 1}" } +
-            ORDER.drop(ORDER.indexOf(DISCARDS_AFTER) + 1)
-        if (names != expected) scope.fail("The checkpoints are $names; expected $expected")
-        var previous = 0L
-        for (point in checkpoints) {
-            val inRound = point.name in ROUND_POINTS || point.name.startsWith(LOCAL_DISCARD_PREFIX)
-            if (!inRound) {
-                if (point.round != null || point.transaction != null) scope.fail("The checkpoint ${point.name} has a round or transaction")
-                continue
-            }
-            val transaction = point.transaction
-            if (point.round != 0L || transaction == null) {
-                scope.fail("The checkpoint ${point.name} is at round ${point.round} transaction ${point.transaction}; expected round 0 and a transaction")
-                continue
-            }
-            if (transaction < previous) scope.fail("The checkpoint ${point.name} is at transaction $transaction, before the previous checkpoint at $previous")
-            if (transactions != null && transaction >= transactions) scope.fail("The checkpoint ${point.name} is at transaction $transaction; the replay has $transactions")
-            previous = transaction
-        }
-        return checkpoints.takeIf { scope.count == before }
     }
 
     /**
@@ -527,26 +427,14 @@ internal class AutotestClientComparison(
         /** `play` 的固定開局版本。 */
         const val FIXTURE_VERSION: Long = 1L
 
-        /** 本機玩家第 N 次打牌的檢查點名稱前綴。 */
-        const val LOCAL_DISCARD_PREFIX: String = "local-discard-"
-
         /** 支援的執行身分與用戶端證據的格式版本。 */
         private const val SCHEMA = 1L
 
         /** 最多的座位數。 */
         private const val MAX_SEATS = 4L
 
-        /** 固定檢查點的順序；本機打牌插在 [DISCARDS_AFTER] 之後。 */
-        private val ORDER = listOf("opening-held", "controls-accepted", "opening-released", "round-settled", "match-ended", "returned-to-room")
-
-        /** 局內、對應交易序號的固定檢查點。 */
-        private val ROUND_POINTS = setOf("opening-held", "controls-accepted", "opening-released", "round-settled")
-
-        /** 聲音提示沒有送出的各種終點結果。 */
-        private val SOUND_NOT_SENT = listOf("scheduleFailed", "expired", "entityRemoved", "queueReplaced", "notDelivered")
-
-        /** 本機打牌之前的最後一個固定檢查點。 */
-        private const val DISCARDS_AFTER = "opening-released"
+        /** 本機玩家打牌的來源，依比較的順序；第一個是唯一允許的自動操作。 */
+        private val DISCARD_SOURCES = listOf("automatic", "player", "serverAction", "forced")
 
         /** SHA-256。 */
         private val SHA256 = Regex("[0-9a-f]{64}")
