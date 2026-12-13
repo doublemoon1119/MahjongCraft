@@ -58,24 +58,11 @@ class AutotestClientEvidenceTest {
         discards = AutotestPlayDiscards(automatic = 17, player = 0, serverAction = 0, forced = 0),
         lease = AutotestPlayLease(
             baselineIntervalNanos = 50_000_000,
-            segments = listOf(
-                element = AutotestPlayLeaseSegment(
-                    sequence = 1,
-                    gateOpen = true,
-                    intervalNanos = 12_500_000,
-                    serverApplied = true,
-                    clientApplied = true,
-                    zeroProgress = false,
-                    serverFastArrivals = 400,
-                    clientFastTicks = 400,
-                    truncated = 0,
-                    serverCompleted = 400,
-                    clientCompleted = 400,
-                ),
-            ),
+            intervalNanos = 5_000_000,
             restore = "restored",
-            hooksFired = true,
             interference = null,
+            serverCompleted = 400,
+            clientCompleted = 400,
         ),
         phases = mapOf("playMillis" to 20_000L),
     )

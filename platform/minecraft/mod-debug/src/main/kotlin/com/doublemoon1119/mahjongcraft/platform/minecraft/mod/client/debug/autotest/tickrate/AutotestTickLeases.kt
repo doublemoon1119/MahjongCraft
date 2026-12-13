@@ -49,6 +49,7 @@ internal data class AutotestTickLeaseRelease(val client: AutotestClientTickCount
  *
  * @param intervalNanos 加速的每刻間隔，必須為正。
  * @param barrier 取得時是否先裝上柵欄，見 [AutotestClientTickLease.barrier]。
+ * @param gateClosed 推進閘門，見 [AutotestTickRateOwner.runAcquire]；沒有時為 null。
  * @param registered 登記世代成功之後、任何可能暫停或丟出例外的動作之前呼叫，參數是登記的擁有者；讓呼叫端在取得途中被取消或丟出
  *   例外時也能檢查改回責任。
  * @return 取得的租約或失敗原因。
@@ -56,6 +57,7 @@ internal data class AutotestTickLeaseRelease(val client: AutotestClientTickCount
 internal suspend fun AutotestContext.acquireTickLease(
     intervalNanos: Long,
     barrier: Boolean = false,
+    gateClosed: (() -> Boolean)? = null,
     registered: (AutotestTickRateOwner) -> Unit = {},
 ): AutotestTickLeaseAcquisition {
     if (intervalNanos <= 0L) return failedAcquisition("The interval must be positive: $intervalNanos")
@@ -86,7 +88,7 @@ internal suspend fun AutotestContext.acquireTickLease(
     var waited: AutotestWaitResult<TickLeaseState>? = null
     try {
         val rejected = try {
-            server.execute { owner.runAcquire(generation, intervalNanos) }
+            server.execute { owner.runAcquire(generation, intervalNanos, gateClosed) }
             null
         } catch (e: RejectedExecutionException) {
             e

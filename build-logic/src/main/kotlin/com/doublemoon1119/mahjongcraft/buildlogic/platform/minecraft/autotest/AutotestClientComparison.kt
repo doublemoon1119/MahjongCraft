@@ -16,8 +16,7 @@ import java.io.File
  *   - 固定開局屬於 [FIXTURE] 第 [FIXTURE_VERSION] 版；
  *   - 牌譜檔存在於報告資料夾，內容與記錄的指紋相符；
  *   - 本機玩家至少打一張牌，都來自自動操作：其他來源的打牌都是零；
- *   - 原速的一輪沒有租約；加速的一輪租約改回成功、hook 都觸發過、沒有干擾，快刻只出現在閘門開著而且套用了的段落，
- *     至少一段兩邊都有完成的刻。
+ *   - 原速的一輪沒有租約；加速的一輪租約改回成功、沒有干擾、加速間隔比基準短，兩邊都有以加速間隔完成的刻。
  * - 兩邊都沒有問題時，才逐個目標比較兩邊，並在每一邊比較各目標與第一個目標：固定開局、牌譜指紋、結算、整場結果與打牌來源的
  *   計數都要相同。各階段的真實時間不比較。
  * - 只讀檔案，不執行遊戲或 Git。
@@ -31,8 +30,8 @@ internal class AutotestClientComparison(
     private val revision: String? = null,
     private val catalog: Map<String, String> = emptyMap(),
 ) {
-    /** 找出兩邊各輪的用戶端報告。 */
-    private val reports = AutotestComparisonReports(targets, catalog, kind = "client")
+    /** 找出兩邊各輪的用戶端報告；一輪可以一次執行好幾個目標（`autotestClient` 並行）。 */
+    private val reports = AutotestComparisonReports(targets, catalog, kind = "client", singleTargetRuns = false)
 
     /**
      * 固定開局的身分。
@@ -321,13 +320,7 @@ internal class AutotestClientComparison(
     }
 
     /**
-     * 確認租約符合這一邊的模式：原速時沒有。加速時：
-     *
-     * - 改回成功、hook 都觸發過、沒有干擾；
-     * - 各段的序號遞增、計數非負；閘門關著的段落使用基準間隔，開著的段落間隔比基準短；
-     * - 只有閘門開著而且套用了的那一邊有快刻，完成的刻數不超過那一邊的快刻數；
-     * - 零進度的標記恰好是兩邊都套用但都沒有完成的刻；
-     * - 至少一段閘門開著的段落兩邊都有完成的刻（短的段落可以是零進度）。
+     * 確認租約符合這一邊的模式：原速時沒有。加速時改回成功、沒有干擾、加速間隔比基準短，兩邊都有以加速間隔完成的刻。
      *
      * @param scope 記下問題的範圍。
      * @param value 紀錄。
@@ -340,44 +333,15 @@ internal class AutotestClientComparison(
         }
         val lease = value as? JsonObject ?: return scope.fail("The accelerated run has no tick lease")
         if (lease.stringField("restore") != "restored") scope.fail("The tick lease ended with ${lease["restore"]}; expected restored")
-        if (lease["hooksFired"].booleanValue() != true) scope.fail("Not every tick lease hook fired: ${lease["hooksFired"]}")
         if (lease["interference"] !is JsonNull) scope.fail("The tick lease was interfered with: ${lease["interference"]}")
-        val baseline = lease.longField("baselineIntervalNanos")?.takeIf { it > 0 } ?: return scope.fail("The tick lease baseline ${lease["baselineIntervalNanos"]} is not positive")
-        val segments = (lease["segments"] as? JsonArray)?.map { it as? JsonObject }
-        if (segments.isNullOrEmpty() || segments.any { it == null }) return scope.fail("The tick lease has no readable segments")
-        val fields = listOf("sequence", "intervalNanos", "serverFastArrivals", "clientFastTicks", "truncated", "serverCompleted", "clientCompleted")
-        val flags = listOf("gateOpen", "serverApplied", "clientApplied", "zeroProgress")
-        var previous = 0L
-        var progressed = false
-        for (segment in segments.filterNotNull()) {
-            val counts = fields.associateWith { segment.longField(it)?.takeIf { value -> value >= 0 } }
-            val marks = flags.associateWith { segment[it].booleanValue() }
-            if (counts.values.any { it == null } || marks.values.any { it == null }) {
-                scope.fail("The tick lease segment $segment has a missing or negative field")
-                continue
-            }
-            val count = { name: String -> checkNotNull(counts[name]) }
-            val mark = { name: String -> checkNotNull(marks[name]) }
-            val sequence = count("sequence")
-            if (sequence <= previous) scope.fail("The tick lease sequence $sequence does not increase from $previous")
-            previous = sequence
-            val open = mark("gateOpen")
-            val interval = count("intervalNanos")
-            if (open && (interval == 0L || interval >= baseline)) scope.fail("The open segment $sequence has interval $interval, not faster than the baseline $baseline")
-            if (!open && interval != baseline) scope.fail("The closed segment $sequence has interval $interval, not the baseline $baseline")
-            val sides = listOf(
-                Triple(mark("serverApplied"), count("serverFastArrivals"), count("serverCompleted")),
-                Triple(mark("clientApplied"), count("clientFastTicks"), count("clientCompleted")),
-            )
-            for ((applied, fast, completed) in sides) {
-                if ((!open || !applied) && (fast != 0L || completed != 0L)) scope.fail("The segment $sequence counts fast ticks without an open, applied gate: $segment")
-                if (completed > fast) scope.fail("The segment $sequence completed $completed ticks out of $fast fast ticks")
-            }
-            val zero = mark("serverApplied") && mark("clientApplied") && count("serverCompleted") == 0L && count("clientCompleted") == 0L
-            if (mark("zeroProgress") != zero) scope.fail("The segment $sequence is marked zero progress ${mark("zeroProgress")}; its counts say $zero")
-            if (open && count("serverCompleted") > 0L && count("clientCompleted") > 0L) progressed = true
+        val baseline = lease.longField("baselineIntervalNanos")
+        val interval = lease.longField("intervalNanos")
+        if (baseline == null || interval == null || interval <= 0L || interval >= baseline) {
+            scope.fail("The tick lease interval $interval is not faster than the baseline $baseline")
         }
-        if (!progressed) scope.fail("No open tick lease segment completed ticks on both sides")
+        for (side in listOf("serverCompleted", "clientCompleted")) {
+            if ((lease.longField(side) ?: 0L) <= 0L) scope.fail("The tick lease has ${lease[side]} $side accelerated ticks")
+        }
     }
 
     /**

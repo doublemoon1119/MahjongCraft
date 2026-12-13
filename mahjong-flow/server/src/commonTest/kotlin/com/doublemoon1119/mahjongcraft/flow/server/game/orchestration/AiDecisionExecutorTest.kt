@@ -10,6 +10,7 @@ import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -23,6 +24,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
@@ -127,6 +129,28 @@ class AiDecisionExecutorTest {
         assertEquals(TIMEOUT.inWholeMilliseconds, testScheduler.currentTime)
         assertFalse(gate.isCompleted, "The strategy must still be running")
         gate.complete(Unit)
+    }
+
+    /** 換掉等待上限的對局依換上的上限等待；其他對局照用執行器的上限。 */
+    @Test
+    fun `a per-game timeout replaces the executor timeout`() = runTest {
+        val executor = AiDecisionExecutor(
+            dispatcher = StandardTestDispatcher(testScheduler),
+            capacity = 4,
+            timeout = TIMEOUT,
+            timeouts = { game, default -> if (game == gameId) Duration.INFINITE else default },
+            failurePolicy = ExtensionFailurePolicy.Default,
+        )
+        val slowStrategy: suspend () -> String = {
+            delay(TIMEOUT * 10)
+            "decided"
+        }
+        val slow = async { executor.decide(gameId, matchId, playerId, STRATEGY_KEY, decide = slowStrategy, fallback = { "fallback" }) }
+        val other = async { executor.decide(otherGameId, matchId, playerId, STRATEGY_KEY, decide = slowStrategy, fallback = { "fallback" }) }
+
+        assertEquals("fallback", other.await())
+        assertEquals("decided", slow.await())
+        assertEquals((TIMEOUT * 10).inWholeMilliseconds, testScheduler.currentTime)
     }
 
     /** 逾時但尚未結束的策略工作仍占用名額，名額要等它真正結束才釋放。 */

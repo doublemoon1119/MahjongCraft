@@ -37,6 +37,7 @@ import kotlin.uuid.Uuid
  * @property capacity 同時存在、尚未結束的策略工作上限，必須大於零。
  * @property failurePolicy 判斷策略丟出的失敗能否改用固定結果。無法隔離的失敗原樣往外傳。
  * @property timeout 等待一次決策結果的上限，必須為正值。
+ * @property timeouts 依對局換掉 [timeout]，例如讓自動測試的固定對局不限等待。
  * @property reporter 接收逾時與舊呼叫仍未結束的情況。
  * @property observer 接收每次有結果的決策。不需要量測時為 null。
  * @property timeSource 量測決策延遲的時間來源。
@@ -47,6 +48,7 @@ class AiDecisionExecutor(
     private val capacity: Int,
     private val failurePolicy: ExtensionFailurePolicy,
     private val timeout: Duration = DEFAULT_TIMEOUT,
+    private val timeouts: AiDecisionTimeouts = AiDecisionTimeouts.DEFAULT,
     private val reporter: AiDecisionReporter = AiDecisionReporter.NONE,
     private val observer: AiDecisionObserver? = null,
     private val timeSource: TimeSource = TimeSource.Monotonic,
@@ -115,7 +117,7 @@ class AiDecisionExecutor(
         }
         var started: Deferred<T>? = null
         val value = try {
-            withTimeoutOrNull(timeout) {
+            withTimeoutOrNull(timeouts.timeout(gameId, timeout)) {
                 permits.acquire()
                 // 取得名額到建立工作之間沒有掛起點，名額不會在登記完成回呼前遺失。
                 countStrategyCall(+1)

@@ -94,6 +94,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.ConfiguredMatch
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.WorldScope
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.AiDecisionTimeoutOverrides
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DecisionTimerHolds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.AiDecisionObservers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
@@ -112,12 +113,14 @@ import org.koin.plugin.module.dsl.scoped
  * - 胡牌後續判定（`WinRoundContinuationResolution`）由平台在每次開啟存檔時組成，用例取得那一份。
  * - 設定狀態以預設的有效設定作為初值。
  * - AI 決策執行器的容量依 runtime 平行度計算，同時存在的策略工作上限為 AI 執行緒數的 [AiDecisionExecutor.CAPACITY_PER_THREAD] 倍。
+ *   等待上限由 [AiDecisionTimeoutOverrides] 依對局換掉；沒有換掉時使用執行器的上限。
  * - 單局推進管理器以 [AutomatedAdvanceManager.forCoordinator] 將協調器組成推進 callback，
  *   在目前執行階段的作用域與權威狀態調度器上推進遊戲。
  */
 val worldScopeModule: Module = module {
     scope<WorldScope> {
         scoped<AiDecisionObservers>()
+        scoped<AiDecisionTimeoutOverrides>()
         scoped {
             val dispatchers = get<CoroutineDispatchers>()
             AiDecisionExecutor(
@@ -126,6 +129,7 @@ val worldScopeModule: Module = module {
                 reporter = get(),
                 failurePolicy = get(),
                 observer = get<AiDecisionObservers>(),
+                timeouts = get<AiDecisionTimeoutOverrides>(),
             )
         }
         scoped {

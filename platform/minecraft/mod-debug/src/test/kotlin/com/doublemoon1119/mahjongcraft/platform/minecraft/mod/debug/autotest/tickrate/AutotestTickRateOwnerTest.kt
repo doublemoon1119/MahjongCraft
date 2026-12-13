@@ -17,6 +17,7 @@ class AutotestTickRateOwnerTest {
         var failBeforeCommit = 0
         var failAfterCommit = 0
         var nestedWrite: Long? = null
+        var duringWrite: (() -> Unit)? = null
         val writes = mutableListOf<Long>()
 
         override fun baselineIntervalNanos(): Long = BASELINE
@@ -29,6 +30,7 @@ class AutotestTickRateOwnerTest {
             value = intervalNanos
             writes += intervalNanos
             owner.onCommittedWrite()
+            duringWrite?.invoke()
             nestedWrite?.let {
                 nestedWrite = null
                 external(it)
@@ -434,6 +436,114 @@ class AutotestTickRateOwnerTest {
         control.external(BASELINE)
         loop()
         assertEquals(1L, owner.baselineSamplesAfterEnd)
+    }
+
+    /** 閘門關著時公布基準、開著時公布加速，每次改寫一個新序號；自己的改寫不算外部寫入，結束時照常改回。 */
+    @Test
+    fun `the gate publishes the baseline while closed and the fast interval while open`() {
+        var closed = false
+        val generation = gatedAcquire { closed }
+        val first = assertIs<TickLeaseState.Owned>(owner.state())
+        loop()
+        assertEquals(first, owner.state(), "An unchanged gate publishes nothing")
+
+        closed = true
+        loop()
+        val gated = assertIs<TickLeaseState.Owned>(owner.state())
+        assertEquals(BASELINE, gated.intervalNanos)
+        assertEquals(first.sequence + 1, gated.sequence)
+        assertEquals(BASELINE, control.value)
+
+        closed = false
+        loop()
+        val reopened = assertIs<TickLeaseState.Owned>(owner.state())
+        assertEquals(FAST, reopened.intervalNanos)
+        assertEquals(gated.sequence + 1, reopened.sequence)
+
+        owner.close(generation)
+        owner.runRelease(generation)
+        assertEquals(TickLeaseOutcome.RESTORED, result().outcome)
+        assertNull(result().interference)
+        assertEquals(BASELINE, control.value)
+    }
+
+    /** 窗口跟著用戶端確認的最新序號；基準間隔的序號不算抵達與完成。 */
+    @Test
+    fun `the window follows the latest acknowledged fast sequence`() {
+        var closed = false
+        val generation = gatedAcquire { closed }
+        owner.acknowledgeClient(generation, assertIs<TickLeaseState.Owned>(owner.state()).sequence)
+        loop(arrivalKnown = false)
+        loop()
+        loop()
+        assertEquals(1L, owner.liveCompleted)
+
+        // 閘門關上之前已以加速間隔排定的刻仍是快刻（最多兩次抵達）；之後以基準間隔排定的刻不算。
+        closed = true
+        loop()
+        loop()
+        val atClose = owner.liveCompleted
+        owner.acknowledgeClient(generation, assertIs<TickLeaseState.Owned>(owner.state()).sequence)
+        loop()
+        loop()
+        assertEquals(atClose, owner.liveCompleted, "Baseline ticks are not accelerated")
+
+        // 再開：新的序號在用戶端確認之後的第一次抵達開窗，之後的刻才算。
+        closed = false
+        loop()
+        val reopened = assertIs<TickLeaseState.Owned>(owner.state()).sequence
+        owner.acknowledgeClient(generation, reopened)
+        loop()
+        loop()
+        assertTrue(owner.windowOpen(generation, reopened))
+        loop()
+        assertEquals(atClose + 1, owner.liveCompleted)
+        owner.close(generation)
+        owner.runRelease(generation)
+    }
+
+    /** 閘門改寫提交之後、公布之前要求結束：提交的改寫仍由殘留責任改回。 */
+    @Test
+    fun `a gate write committed before closing is still restored`() {
+        var closed = false
+        val generation = gatedAcquire { closed }
+        closed = true
+        control.duringWrite = { owner.close(generation) }
+        loop()
+        control.duringWrite = null
+        assertIs<TickLeaseState.Closing>(owner.state())
+
+        owner.runRelease(generation)
+        assertEquals(TickLeaseOutcome.RESTORED, result().outcome)
+        assertEquals(BASELINE, control.value)
+        assertTrue(!owner.cleanupPending)
+    }
+
+    /** 閘門期間的外部寫入仍讓租約失效並保留外部的值；閘門判斷丟出例外也讓租約失效。 */
+    @Test
+    fun `external writes and gate failures poison a gated lease`() {
+        var closed = true
+        var generation = gatedAcquire { closed }
+        loop()
+        control.external(FAST * 2)
+        owner.runRelease(generation)
+        assertEquals(TickLeaseOutcome.EXTERNALLY_SUPERSEDED, result().outcome)
+        assertEquals(FAST * 2, control.value)
+
+        control.value = BASELINE
+        closed = false
+        generation = gatedAcquire { error("broken gate") }
+        loop()
+        assertIs<TickLeaseState.Closing>(owner.state())
+        owner.runRelease(generation)
+        assertEquals(TickLeaseOutcome.RESTORED, result().outcome)
+        assertTrue(result().interference.orEmpty().startsWith("The gate failed"))
+    }
+
+    private fun gatedAcquire(gate: () -> Boolean): Long {
+        val generation = assertNotNull(owner.register().generation)
+        owner.runAcquire(generation, FAST, gate)
+        return generation
     }
 
     /** 主迴圈的一輪：以目前租約的間隔（或基準）排程，刻結束時回報世界是否推進。 */

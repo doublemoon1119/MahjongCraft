@@ -90,49 +90,21 @@ internal data class AutotestPlayMatchResult(val reason: String, val scores: List
 internal data class AutotestPlayDiscards(val automatic: Long, val player: Long, val serverAction: Long, val forced: Long)
 
 /**
- * `play` 的刻速租約。
+ * `play` 的刻速租約：開局之前取得，回到房間之後釋放；牌局推進時閘門改回基準間隔。
  *
- * @property baselineIntervalNanos 租約開始前的每刻間隔（奈秒）；閘門關著的段落使用它。
- * @property segments 每個公布的序號一段，依序號。
+ * @property baselineIntervalNanos 基準的每刻間隔（奈秒）。
+ * @property intervalNanos 閘門開著時的加速間隔（奈秒）。
  * @property restore 改回的結果，例如 `restored`、`restore-failed`、`externally-superseded`。
- * @property hooksFired 每個必要的 hook 都觸發過。
  * @property interference 讓租約失效的干擾；沒有時為 null。
+ * @property serverCompleted 伺服器以加速間隔完成的刻數。
+ * @property clientCompleted 用戶端以加速間隔完成的刻數。
  */
 @Serializable
 internal data class AutotestPlayLease(
     val baselineIntervalNanos: Long,
-    val segments: List<AutotestPlayLeaseSegment>,
-    val restore: String,
-    val hooksFired: Boolean,
-    val interference: String?,
-)
-
-/**
- * 租約中一個序號的一段。只有閘門開著的段落有快刻；完成的刻數只算快刻中世界推進的刻。
- *
- * @property sequence 序號。
- * @property gateOpen 這一段閘門是否開著（加速間隔）；關著時是基準間隔。
- * @property intervalNanos 這一段公布的每刻間隔（奈秒）。
- * @property serverApplied 伺服器的套用 hook 收到這一段。
- * @property clientApplied 用戶端的套用 hook 收到這一段。
- * @property zeroProgress 兩邊都套用了這一段，但兩邊都沒有完成的刻（例如閘門很快又關上）。
- * @property serverFastArrivals 伺服器以這一段的快間隔排定而且閘門開著時抵達的刻數。
- * @property clientFastTicks 用戶端以這一段准入而且執行的快刻數。
- * @property truncated 用戶端被更新的序號截斷的快刻數。
- * @property serverCompleted 伺服器在這一段的合格刻中世界推進的刻數。
- * @property clientCompleted 用戶端在這一段的合格刻中世界推進的刻數。
- */
-@Serializable
-internal data class AutotestPlayLeaseSegment(
-    val sequence: Long,
-    val gateOpen: Boolean,
     val intervalNanos: Long,
-    val serverApplied: Boolean,
-    val clientApplied: Boolean,
-    val zeroProgress: Boolean,
-    val serverFastArrivals: Long,
-    val clientFastTicks: Long,
-    val truncated: Long,
+    val restore: String,
+    val interference: String?,
     val serverCompleted: Long,
     val clientCompleted: Long,
 )

@@ -105,10 +105,6 @@ class AutotestClientComparisonTest {
         @Suppress("UNCHECKED_CAST")
         val lease: MutableMap<String, Any?> get() = play["lease"] as MutableMap<String, Any?>
 
-        /** 租約的各段。 */
-        @Suppress("UNCHECKED_CAST")
-        val segments: MutableList<MutableMap<String, Any?>> get() = lease["segments"] as MutableList<MutableMap<String, Any?>>
-
         /** 換成另一份合法的牌譜（多一筆交易），並依新的內容重算記錄的雜湊與交易數。 */
         fun changeReplay() {
             replayText = AutotestReplayFixture.text(RULE, 1, SEATS)
@@ -116,18 +112,15 @@ class AutotestClientComparisonTest {
             part("replay")["transactionCount"] = FIXTURE_TRANSACTIONS + 1
         }
 
-        /** 寫進總報告的根資料夾。 */
-        fun write() {
-            summaries++
-            val folder = root.resolve("2026-12-13_00-00-%02d".format(summaries)).apply { mkdirs() }
-            val summary = mapOf(
-                "runId" to runId,
-                "startedAt" to "2026-12-13_00-00-00",
-                "complete" to true,
-                "passed" to true,
-                "entries" to listOf(mapOf("label" to "$target client", "status" to "passed", "reason" to null)),
-            )
-            folder.resolve("summary.json").writeText(json(summary).toString())
+        /** 寫進總報告的根資料夾，這一輪自己一份總報告。 */
+        fun write() = writeSummary(listOf(this))
+
+        /**
+         * 把報告寫進總報告資料夾。
+         *
+         * @param folder 總報告資料夾。
+         */
+        fun writeReport(folder: File) {
             val reports = folder.resolve(AutotestSummary.folderName("$target client")).apply { mkdirs() }
             reports.resolve("report.json").writeText(json(report).toString())
             reports.resolve(AutotestReplayFile.fileName(RULE, 0)).apply { parentFile.mkdirs() }.writeText(replayText)
@@ -163,20 +156,46 @@ class AutotestClientComparisonTest {
     }
 
     /**
-     * 一邊：每個目標各一輪。
+     * 寫出一份總報告，列出 [runs] 的每個目標。
+     *
+     * @param runs 同一輪的各目標。
+     */
+    private fun writeSummary(runs: List<Run>) {
+        summaries++
+        val folder = root.resolve("2026-12-13_00-00-%02d".format(summaries)).apply { mkdirs() }
+        val summary = mapOf(
+            "runId" to runs.first().runId,
+            "startedAt" to "2026-12-13_00-00-00",
+            "complete" to true,
+            "passed" to true,
+            "entries" to runs.map { mapOf("label" to "${it.target} client", "status" to "passed", "reason" to null) },
+        )
+        folder.resolve("summary.json").writeText(json(summary).toString())
+        runs.forEach { it.writeReport(folder) }
+    }
+
+    /**
+     * 一邊：每個目標各一輪，或所有目標同一輪（一次執行好幾個目標）。
      *
      * @property name 哪一邊。
      * @property mode 刻模式。
+     * @property oneRun 所有目標是否同一輪、同一份總報告。
      */
-    private inner class Side(val name: String, val mode: String) {
+    private inner class Side(val name: String, val mode: String, val oneRun: Boolean = false) {
+        /** 同一輪時共用的識別碼。 */
+        private val sharedRunId = Uuid.random().toString()
+
         /** 各目標的一輪。 */
-        val runs: Map<String, Run> = targets.associateWith { Run(Uuid.random().toString(), it, mode) }
+        val runs: Map<String, Run> = targets.associateWith { Run(if (oneRun) sharedRunId else Uuid.random().toString(), it, mode) }
+
+        /** 寫出這一邊的總報告。 */
+        fun write() = if (oneRun) writeSummary(runs.values.toList()) else runs.values.forEach { it.write() }
 
         /** 第一個目標的一輪。 */
         val first: Run get() = runs.getValue(targets.first())
 
         /** @return 比對的輸入。 */
-        fun input(): AutotestComparisonSide = AutotestComparisonSide(name, runs.values.map { it.runId }, mode)
+        fun input(): AutotestComparisonSide = AutotestComparisonSide(name, runs.values.map { it.runId }.distinct(), mode)
     }
 
     /**
@@ -184,14 +203,21 @@ class AutotestClientComparisonTest {
      *
      * @param modeA A 邊的模式。
      * @param modeB B 邊的模式。
+     * @param oneRun 每一邊是否所有目標同一輪。
      * @param change 寫出前的修改。
      * @return 結果。
      */
-    private fun compare(modeA: String = "normal", modeB: String = "accelerated", change: (Side, Side) -> Unit = { _, _ -> }): AutotestComparisonResult {
-        val a = Side("A", modeA)
-        val b = Side("B", modeB)
+    private fun compare(
+        modeA: String = "normal",
+        modeB: String = "accelerated",
+        oneRun: Boolean = false,
+        change: (Side, Side) -> Unit = { _, _ -> },
+    ): AutotestComparisonResult {
+        val a = Side("A", modeA, oneRun)
+        val b = Side("B", modeB, oneRun)
         change(a, b)
-        (a.runs.values + b.runs.values).forEach { it.write() }
+        a.write()
+        b.write()
         return AutotestClientComparison(targets).compare(root, a.input(), b.input())
     }
 
@@ -213,6 +239,15 @@ class AutotestClientComparisonTest {
         assertEquals(emptyList(), result.findings)
         assertEquals(targets, result.comparedTargets)
         assertTrue(compare(modeB = "normal").passed)
+    }
+
+    /** 一次執行所有目標：每邊一份總報告列出每個目標，仍逐個目標比對。 */
+    @Test
+    fun `one run per side covering every target passes`() {
+        val result = compare(oneRun = true)
+        assertEquals(emptyList(), result.findings)
+        assertEquals(targets, result.comparedTargets)
+        assertFails("The play evidence differs", compare(oneRun = true) { _, b -> b.runs.getValue(targets[1]).changeReplay() })
     }
 
     /** 報告沒有 `play` 證據，或沒有 `play` 步驟。 */
@@ -264,33 +299,15 @@ class AutotestClientComparisonTest {
         assertFails("not non-negative integers", compare { a, _ -> a.first.part("discards")["forced"] = -1 })
     }
 
-    /** 原速的一輪有租約，或加速的一輪沒有租約、沒有改回、沒有進度。 */
+    /** 原速的一輪有租約，或加速的一輪沒有租約、沒有改回、有干擾、沒有加速或沒有完成的快刻。 */
     @Test
     fun `a lease that does not match the mode fails`() {
         assertFails("The normal run has a tick lease", compare { a, _ -> a.first.play["lease"] = lease() })
         assertFails("has no tick lease", compare { _, b -> b.first.play["lease"] = null })
         assertFails("expected restored", compare { _, b -> b.first.lease["restore"] = "restore-failed" })
         assertFails("was interfered with", compare { _, b -> b.first.lease["interference"] = "external write" })
-        assertFails("completed ticks on both sides", compare { _, b ->
-            b.first.segments.forEach { it["clientCompleted"] = 0 }
-            b.first.segments.forEach { it["zeroProgress"] = it["serverCompleted"] == 0 }
-        })
-        assertFails("does not increase", compare { _, b -> b.first.segments[1]["sequence"] = 1 })
-        assertFails("out of 0 fast ticks", compare { _, b -> b.first.segments[1].putAll(mapOf("serverFastArrivals" to 0, "clientFastTicks" to 0)) })
-        assertFails("not faster than the baseline", compare { _, b -> b.first.segments[1]["intervalNanos"] = BASELINE })
-        assertFails("not the baseline", compare { _, b -> b.first.segments[0]["intervalNanos"] = 12_500_000 })
-        assertFails("without an open, applied gate", compare { _, b -> b.first.segments[1]["clientApplied"] = false })
-        assertFails("marked zero progress", compare { _, b -> b.first.segments[1]["zeroProgress"] = true })
-    }
-
-    /** 加速的一輪可以有零進度的短段落，只要另一段兩邊都有完成的刻；沒有套用的段落沒有快刻。 */
-    @Test
-    fun `zero-progress and unapplied segments pass beside a progressing segment`() {
-        val result = compare { _, b ->
-            b.first.segments.add(segment(sequence = 3, open = true, completed = 0).apply { put("zeroProgress", true) })
-            b.first.segments.add(segment(sequence = 4, open = true, completed = 0).apply { putAll(mapOf("serverApplied" to false, "clientApplied" to false, "zeroProgress" to false)) })
-        }
-        assertEquals(emptyList(), result.findings)
+        assertFails("not faster than the baseline", compare { _, b -> b.first.lease["intervalNanos"] = BASELINE })
+        assertFails("0 clientCompleted", compare { _, b -> b.first.lease["clientCompleted"] = 0 })
     }
 
     /** 兩邊打出不同的牌局：牌譜、結算或打牌來源不同。 */
@@ -349,35 +366,14 @@ class AutotestClientComparisonTest {
         /** 租約開始前的每刻間隔。 */
         const val BASELINE = 50_000_000
 
-        /** @return 有效的租約：一段閘門關著、一段開著。 */
+        /** @return 有效的租約。 */
         fun lease(): MutableMap<String, Any?> = mutableMapOf(
             "baselineIntervalNanos" to BASELINE,
-            "segments" to mutableListOf(segment(sequence = 1, open = false, completed = 0), segment(sequence = 2, open = true, completed = 400)),
+            "intervalNanos" to 5_000_000,
             "restore" to "restored",
-            "hooksFired" to true,
             "interference" to null,
-        )
-
-        /**
-         * 租約的一段。
-         *
-         * @param sequence 序號。
-         * @param open 閘門是否開著。
-         * @param completed 兩邊完成的刻數。
-         * @return 一段。
-         */
-        fun segment(sequence: Int, open: Boolean, completed: Int): MutableMap<String, Any?> = mutableMapOf(
-            "sequence" to sequence,
-            "gateOpen" to open,
-            "intervalNanos" to if (open) 12_500_000 else BASELINE,
-            "serverApplied" to true,
-            "clientApplied" to true,
-            "zeroProgress" to (completed == 0),
-            "serverFastArrivals" to if (open) completed else 0,
-            "clientFastTicks" to if (open) completed else 0,
-            "truncated" to 0,
-            "serverCompleted" to completed,
-            "clientCompleted" to completed,
+            "serverCompleted" to 400,
+            "clientCompleted" to 400,
         )
 
         /**

@@ -10,13 +10,20 @@ import java.io.File
  * - 根資料夾可以直接放報告資料夾，也可以多一層分組資料夾，名稱為 `<模式>-<目標目錄的識別碼>`。分組內的總報告必須屬於那個目標，
  *   而且只能用在宣告那個模式的一邊。
  * - 同一個識別碼出現兩份總報告、無法讀取的總報告，以及其他名稱的資料夾都是問題。
- * - 每一輪恰好一份完整而且通過的總報告，總報告恰好一個項目，項目是比對目標之一、名稱以 [kind] 結尾的報告。
+ * - 每一輪恰好一份完整而且通過的總報告。[singleTargetRuns] 時總報告恰好一個項目；否則可以列出好幾個目標（一次執行好幾個目標）。
+ *   每個項目都是比對目標之一、名稱以 [kind] 結尾的報告。
  *
  * @property targets 每邊都必須各有一份報告的目標，例如 `minecraft_v1.21.1_fabric`。
  * @property catalog 目標目錄：識別碼對報告中的名稱。
  * @property kind 報告的種類，項目名稱的結尾，例如 `server`、`client`。
+ * @property singleTargetRuns 每一輪是否只能測一個目標。
  */
-internal class AutotestComparisonReports(private val targets: List<String>, private val catalog: Map<String, String>, private val kind: String) {
+internal class AutotestComparisonReports(
+    private val targets: List<String>,
+    private val catalog: Map<String, String>,
+    private val kind: String,
+    private val singleTargetRuns: Boolean = true,
+) {
     /**
      * 一份總報告。
      *
@@ -107,9 +114,10 @@ internal class AutotestComparisonReports(private val targets: List<String>, priv
             val summaryScope = scope.at(folder.resolve("summary.json"))
             if (summary["complete"].booleanValue() != true || summary["passed"].booleanValue() != true) summaryScope.fail("The summary is not complete and passed", runId)
             val entries = (summary["entries"] as? JsonArray)?.map { it as? JsonObject }
-            // 每一輪只測一個目標：一份總報告不能代替好幾個目標。
-            if (entries?.size != 1 || entries.any { it == null }) {
-                summaryScope.fail("The summary has ${entries?.size} entries; expected exactly one readable entry", runId)
+            // 只測一個目標的一輪：一份總報告不能代替好幾個目標。
+            if (entries.isNullOrEmpty() || entries.any { it == null } || (singleTargetRuns && entries.size != 1)) {
+                val expected = if (singleTargetRuns) "exactly one readable entry" else "readable entries"
+                summaryScope.fail("The summary has ${entries?.size} entries; expected $expected", runId)
                 continue
             }
             for (entry in entries.filterNotNull()) {

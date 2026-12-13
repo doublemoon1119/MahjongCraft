@@ -319,7 +319,7 @@ internal class AutotestClientRunner(
         evidence?.finished(outputDirectory)
     }
 
-    private companion object {
+    internal companion object {
         /** 列出不存在的步驟時，報告中記錄失敗的那一項的識別碼。 */
         const val SELECTION_STEP_ID = "selection"
 

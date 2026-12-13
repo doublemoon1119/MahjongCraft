@@ -17,6 +17,8 @@ import java.util.concurrent.atomic.AtomicReference
  * - 刻速寫入的修訂號：每次提交的寫入（含同值）加一。自己發出的寫入只認那一次呼叫的第一個提交；之後的提交（例如回呼中的巢狀寫入）
  *   一律當外部寫入。
  * - 殘留責任：寫入加速間隔之前就記下基準；改回提交、外部寫入取代或伺服器停止之前一直保留。有殘留責任時拒絕新的租約。
+ * - 推進閘門：取得時可以給一個閘門判斷。擁有中每刻結束時，閘門關著要基準間隔、開著要加速間隔；和公布的間隔不同時以自己的寫入改寫，
+ *   提交的修訂號交給殘留責任，再以新的序號公布。用戶端確認與伺服器的窗口都跟著最新的序號；只有加速間隔的序號計入抵達與完成。
  *
  * @property control 讀寫這個伺服器的刻速。
  * @property lanAttempts 這個伺服器進行中的區網開放嘗試數；擁有者建立之前開始的嘗試也算在內。
@@ -141,6 +143,12 @@ internal class AutotestTickRateOwner(private val control: Control, private val l
     var stopCleanup: TickLeaseOutcome? = null
         private set
 
+    /** 目前世代的閘門判斷：為 true 時要基準間隔。沒有閘門時為 null。只在伺服器主執行緒上讀寫。 */
+    private var gateClosed: (() -> Boolean)? = null
+
+    /** 目前世代的加速間隔。只在伺服器主執行緒上讀寫。 */
+    private var fastIntervalNanos = 0L
+
     /** 測試用：取得任務在寫入之後、公布之前呼叫，參數是世代號。 */
     internal var afterWriteBeforePublish: ((Long) -> Unit)? = null
 
@@ -176,8 +184,9 @@ internal class AutotestTickRateOwner(private val control: Control, private val l
      *
      * @param generation [register] 給的世代號。
      * @param intervalNanos 加速的每刻間隔。
+     * @param gateClosed 推進閘門，在伺服器主執行緒的刻結束時呼叫；為 true 時改用基準間隔。沒有閘門時為 null，整個租約都是加速間隔。
      */
-    fun runAcquire(generation: Long, intervalNanos: Long) {
+    fun runAcquire(generation: Long, intervalNanos: Long, gateClosed: (() -> Boolean)? = null) {
         if (intervalNanos <= 0L) {
             poison(generation, "The interval must be positive: $intervalNanos")
             end(generation, TickLeaseOutcome.NOT_WRITTEN, server = null, acquireError = "The interval must be positive: $intervalNanos", cleanupError = null)
@@ -187,6 +196,8 @@ internal class AutotestTickRateOwner(private val control: Control, private val l
             end(generation, TickLeaseOutcome.NOT_WRITTEN, server = null, acquireError = null, cleanupError = null)
             return
         }
+        this.gateClosed = gateClosed
+        fastIntervalNanos = intervalNanos
         try {
             acquireWriting(generation, intervalNanos)
         } catch (e: Exception) {
@@ -343,21 +354,23 @@ internal class AutotestTickRateOwner(private val control: Control, private val l
         val arrival = if (arrivalKnown) scheduledToken else null
         val current = state.get()
         if (current is TickLeaseState.Ended && restoredRevision == revision && scheduledIntervalNanos == control.baselineIntervalNanos()) baselineSamplesAfterEnd++
+        // 只有加速間隔的序號有排程記號：閘門關著時公布的基準間隔不算加速。
         scheduledToken = (current as? TickLeaseState.Owned)
-            ?.takeIf { !frozen && scheduledIntervalNanos == it.intervalNanos && revision == residual?.ownedRevision }
+            ?.takeIf { !frozen && scheduledIntervalNanos == it.intervalNanos && it.intervalNanos == fastIntervalNanos && revision == residual?.ownedRevision }
             ?.let { it.generation to it.sequence }
         admittedThisTick = false
         if (arrival == null || !counting(arrival.first)) return
         arrivals++
-        val opened = window.get()
-        if (opened == null) {
-            if (clientAcknowledgement.get() == arrival && window.compareAndSet(null, arrival)) openedAtArrival = arrivals
+        if (window.get() != arrival) {
+            // 每個序號的窗口在用戶端確認它之後的第一個抵達打開，取代前一個序號的窗口。
+            if (clientAcknowledgement.get() == arrival) {
+                window.set(arrival)
+                if (openedAtArrival == null) openedAtArrival = arrivals
+            }
             return
         }
-        if (opened == arrival) {
-            admitted++
-            admittedThisTick = true
-        }
+        admitted++
+        admittedThisTick = true
     }
 
     /** sprint 分支的一刻（伺服器主執行緒）：清掉排程記號並記為干擾。 */
@@ -382,16 +395,43 @@ internal class AutotestTickRateOwner(private val control: Control, private val l
             liveCompleted = completed
         }
         admittedThisTick = false
+        if (current is TickLeaseState.Owned) applyGate(current)
     }
 
     /**
-     * 用戶端第一次以這個序號的間隔換算（用戶端執行緒）。
+     * 依閘門改寫間隔（伺服器主執行緒）。提交的寫入先交給殘留責任，所以之後公布失敗（例如用戶端已要求結束）時仍會改回。寫入沒有提交、
+     * 丟出例外、被外部取代或閘門判斷丟出例外時讓租約失效。
+     *
+     * @param current 這一刻結束時的狀態。
+     */
+    private fun applyGate(current: TickLeaseState.Owned) {
+        val gate = gateClosed ?: return
+        val owed = residual ?: return
+        if (revision != owed.ownedRevision) return
+        val wanted = try {
+            if (gate()) owed.baselineNanos else fastIntervalNanos
+        } catch (e: Exception) {
+            poison("The gate failed: $e")
+            return
+        }
+        if (wanted == current.intervalNanos) return
+        val (committed, error) = ownWrite(wanted)
+        if (committed != null) residual = owed.copy(ownedRevision = committed)
+        if (committed == null || error != null || revision != committed) {
+            poison("The gate write failed: $error")
+            return
+        }
+        replace(current, TickLeaseState.Owned(current.generation, ++lastSequence, wanted))
+    }
+
+    /**
+     * 用戶端第一次以這個序號的間隔換算（用戶端執行緒）。序號依公布順序確認，記下最新的一個。
      *
      * @param generation 世代號。
      * @param sequence 序號。
      */
     fun acknowledgeClient(generation: Long, sequence: Long) {
-        clientAcknowledgement.compareAndSet(null, generation to sequence)
+        clientAcknowledgement.set(generation to sequence)
     }
 
     /**

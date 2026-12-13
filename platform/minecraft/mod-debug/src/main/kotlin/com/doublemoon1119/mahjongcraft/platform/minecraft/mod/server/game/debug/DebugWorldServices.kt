@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.ChangeAiStrategy
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.UpdateConfigUseCase
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.AiDecisionTimeoutOverrides
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePropRestoreDebts
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.animation.DebugAnimationCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.DebugHumanCommandLog
@@ -70,6 +71,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresent
  * @property dealOccupant 讓自動測試在沒有實體牌牆的發牌生成牌之前佔用它的 UUID。
  * @property returnGate 讓自動測試在對局自然結束、回到房間之前停下。
  * @property humanCommands 讓自動測試讀取一場對局中被採用的真人命令與它們的來源。
+ * @property aiDecisionTimeouts 讓自動測試換掉一局的 AI 決策等待上限。
  * @property removedMatchClears 讓自動測試確認被移除的對局確實執行了清除。
  * @property winPresentationProbe 讓自動測試在和牌演出步驟注入失敗並讀取觀察結果。
  * @property drawAttempts 讓自動測試把一次流局演出的觀察與故障綁定到它等待的那一次。
@@ -111,6 +113,7 @@ internal class DebugWorldServices(
     val dealOccupant: DebugDealOccupantProbe,
     val returnGate: DebugReturnToRoomGate,
     val humanCommands: DebugHumanCommandLog,
+    val aiDecisionTimeouts: AiDecisionTimeoutOverrides,
     val removedMatchClears: DebugRemovedMatchClears,
     val winPresentationProbe: DebugWinPresentationProbe,
     val drawAttempts: DebugDrawAttempts,
