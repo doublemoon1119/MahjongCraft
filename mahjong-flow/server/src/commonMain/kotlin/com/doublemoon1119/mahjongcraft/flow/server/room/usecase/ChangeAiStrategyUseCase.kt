@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.room.usecase
 
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomAdmissionState
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
@@ -27,6 +28,8 @@ class ChangeAiStrategyUseCase(
      * @param operatorId 發起請求的玩家 Uuid（必須為房主）。
      * @param targetAiId 欲更換策略的 AI 玩家 Uuid，必須是房間內的 AI。
      * @param strategyKey 新的策略登記 key。未登記的 key 以 [RoomError.UnknownAiStrategy] 拒絕。
+     * @param expectedInstanceId 只更新這個房間實例（[RoomAdmissionState.instanceId]）。房間已換成另一個實例時以
+     *   [RoomError.RoomLayoutConflict] 拒絕，不寫入。null 時不限實例。
      * @return 更換結果，成功時為更換前的策略登記 key（供呼叫端組出「舊策略 → 新策略」的呈現），
      *   失敗時為 [RoomError]。
      */
@@ -35,10 +38,13 @@ class ChangeAiStrategyUseCase(
         operatorId: Uuid,
         targetAiId: Uuid,
         strategyKey: String,
+        expectedInstanceId: Uuid? = null,
     ): Outcome<String, RoomError> {
         return roomRepository.update(roomId) { room ->
             when {
                 room == null -> room to Outcome.Error(RoomError.RoomNotFound(roomId))
+                expectedInstanceId != null && room.admission.instanceId != expectedInstanceId ->
+                    room to Outcome.Error(RoomError.RoomLayoutConflict(roomId))
                 operatorId != room.hostId -> room to Outcome.Error(RoomError.NotHost(operatorId))
                 targetAiId !in room.playerIds -> room to Outcome.Error(RoomError.PlayerNotInRoom(targetAiId, roomId))
                 !room.isAi(targetAiId) -> room to Outcome.Error(RoomError.NotAiPlayer(targetAiId, roomId))

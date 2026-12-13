@@ -7,10 +7,11 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateRequestDto
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateResultDto
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateResultKindDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryManagementResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
@@ -115,60 +116,51 @@ internal class AutotestServerTable(val rule: String, val botName: String, val po
         fun ServerPlayer.playerId(): Uuid = uuid.toKotlinUuid()
 
         /**
-         * 替機器人開啟自動操作：自動摸切、自動和牌、不吃碰槓，與玩家在畫面上開啟相同。
+         * 替玩家開啟自動操作：自動摸切、自動和牌、不吃碰槓，與玩家在畫面上開啟相同。結果的判定見 [automaticControlsFailure]。
          *
          * @param world 所屬存檔的伺服器端服務。
-         * @param game 機器人所在的牌局。
-         * @param bot 機器人玩家。
-         * @return 伺服器接受時為 true。
+         * @param game 玩家所在的牌局。
+         * @param playerId 玩家識別碼。
+         * @return 開啟時為 null；否則為原因。
          */
-        suspend fun enableAutomaticControls(world: WorldEntryServices, game: Game, bot: ServerPlayer): Boolean {
-            val result = world.automaticControlUpdates.invoke(
-                playerId = bot.playerId(),
-                request = AutomaticControlUpdateRequestDto(
-                    requestId = "autotest-${Uuid.random()}",
-                    gameId = game.id.toString(),
-                    matchId = game.matchId.toString(),
-                    expectedRevision = game.automaticControlRevision,
-                    enabledControlIds = AUTOMATIC_CONTROLS,
-                ),
+        suspend fun enableAutomaticControls(world: WorldEntryServices, game: Game, playerId: Uuid): String? {
+            val request = AutomaticControlUpdateRequestDto(
+                requestId = "autotest-${Uuid.random()}",
+                gameId = game.id.toString(),
+                matchId = game.matchId.toString(),
+                expectedRevision = game.automaticControlRevision,
+                enabledControlIds = AUTOMATIC_CONTROLS,
             )
-            return result != null && game.id.let { world.gameRepository.getGame(it) }?.enabledAutomaticControlIdsByPlayerId?.get(bot.playerId()) == AUTOMATIC_CONTROLS
+            val reply = world.automaticControlUpdates.invoke(playerId = playerId, request = request)
+            return automaticControlsFailure(request = request, reply = reply, current = world.gameRepository.getGame(game.id), playerId = playerId)
         }
 
         /**
-         * 查一次這一場是否已封存進牌譜。
+         * 判斷一次自動操作更新是否照要求開啟。
          *
-         * - 先讀權威紀錄狀態，再查收據：收據沒有 Replay 時，依先前讀到的狀態判斷是否還會封存。
-         * - 牌譜 session 換掉或結束時算失敗：同一次等待只認開始時的 session。
-         * - 已被清理、資料庫或權威紀錄狀態記下遺失的事件、停止記錄或沒有完成的終點、場次已結束（沒有待寫事件與記錄狀態）卻沒有 Replay，或牌譜管理回報其他錯誤時算失敗。
+         * - 回覆必須對應這次要求（請求與牌局識別碼相同），結果是接受，附上的快照屬於要求的那一場而且開啟的項目與要求相同。
+         * - 之後讀到的牌局仍是要求的那一場，玩家仍在牌局中，自動操作的修訂號與快照相同，玩家開啟的項目與要求相同。
          *
-         * @param world 所屬存檔的伺服器端服務。
-         * @param matchId 這一場的識別碼。
-         * @param sessionId 等待開始時的牌譜 session。
-         * @return 這一次查詢的結果。
+         * @param request 送出的要求。
+         * @param reply 伺服器的回覆；要求被丟棄時為 null。
+         * @param current 回覆之後讀到的牌局；不在場地上時為 null。
+         * @param playerId 玩家識別碼。
+         * @return 開啟時為 null；否則為原因。
          */
-        suspend fun archiveOutcome(world: WorldEntryServices, matchId: Uuid, sessionId: Uuid): AutotestArchiveOutcome {
-            val writer = world.historyWriter
-            if (writer.currentSessionId != sessionId) return AutotestArchiveOutcome.Failed("the history session changed")
-            val recording = world.authoritativeStore.state.value.historyRecordingState
-            val id = matchId.toString()
-            return when (val result = writer.generationReceipt(setOf(matchId), sessionId)) {
-                is HistoryManagementResult.Busy -> AutotestArchiveOutcome.Pending
-                is HistoryManagementResult.Success -> when {
-                    id in result.value.pruned -> AutotestArchiveOutcome.Failed("the match was pruned")
-                    id in result.value.replayBytes -> AutotestArchiveOutcome.Archived
-                    id in result.value.unarchivable -> AutotestArchiveOutcome.Failed("the history database records a gap, a recording stop or an incomplete end")
-                    matchId in recording.firstMissingSequenceByMatchId ->
-                        AutotestArchiveOutcome.Failed("the recording misses sequence ${recording.firstMissingSequenceByMatchId[matchId]}")
-                    recording.terminalByMatchId[matchId]?.completed == false -> AutotestArchiveOutcome.Failed("the recording did not complete")
-                    matchId !in recording.terminalByMatchId &&
-                        matchId !in recording.nextSequenceByMatchId &&
-                        matchId !in recording.decisionsByMatchId &&
-                        recording.pendingEvents.none { it.matchId == matchId } -> AutotestArchiveOutcome.Failed("the recording settled without a replay")
-                    else -> AutotestArchiveOutcome.Pending
-                }
-                else -> AutotestArchiveOutcome.Failed("history management returned $result")
+        fun automaticControlsFailure(request: AutomaticControlUpdateRequestDto, reply: AutomaticControlUpdateResultDto?, current: Game?, playerId: Uuid): String? {
+            val snapshot = reply?.snapshot
+            return when {
+                reply == null -> "The request was dropped"
+                reply.requestId != request.requestId || reply.gameId != request.gameId -> "The reply belongs to another request: $reply"
+                reply.result != AutomaticControlUpdateResultKindDto.ACCEPTED -> "The update was not accepted: $reply"
+                snapshot == null || snapshot.matchId != request.matchId || snapshot.enabledControlIds != request.enabledControlIds ->
+                    "The accepted snapshot differs from the request: $snapshot"
+                current?.matchId?.toString() != request.matchId -> "Match ${request.matchId} is no longer at the table"
+                current.tableState.players.none { it.id == playerId } -> "Player $playerId is not in match ${request.matchId}"
+                current.automaticControlRevision != snapshot.revision -> "The game is at revision ${current.automaticControlRevision}, not ${snapshot.revision}"
+                current.enabledAutomaticControlIdsByPlayerId[playerId] != request.enabledControlIds ->
+                    "The game has other controls: ${current.enabledAutomaticControlIdsByPlayerId[playerId]}"
+                else -> null
             }
         }
 

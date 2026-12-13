@@ -61,6 +61,10 @@ internal class AutotestClientRunner(
     @Volatile
     private var running: String? = null
 
+    /** 正在執行的步驟的環境，沒有時為 null；遊戲在步驟途中關閉時以它記下已有的檢查與牌譜。 */
+    @Volatile
+    private var runningContext: AutotestContext? = null
+
     /** 報告是否已經寫出。 */
     @Volatile
     private var reported = false
@@ -128,13 +132,13 @@ internal class AutotestClientRunner(
         Runtime.getRuntime().addShutdownHook(Thread({ writeReport(aborted = true) }, "MahjongCraft autotest report"))
         logger.info("Autotest started; report folder {}", outputDirectory)
         CoroutineScope(SupervisorJob() + (client as Executor).asCoroutineDispatcher()).launch {
-            unknownSelection()?.let(results::add)
+            unknownSelection()?.let(::record)
             var abortReason: String? = null
             steps.forEachIndexed { index, step ->
                 val selected = index == 0 || selection.includes(step.id)
                 when {
-                    !selected -> results += skipped(step.id)
-                    abortReason != null -> results += notRunAfterAbort(step.id, abortReason)
+                    !selected -> record(skipped(step.id))
+                    abortReason != null -> record(notRunAfterAbort(step.id, abortReason))
                     else -> abortReason = runStep(client, step)
                 }
             }
@@ -194,21 +198,29 @@ internal class AutotestClientRunner(
      * @return 步驟要求停止之後所有步驟的原因（[AutotestContext.abortRun]）；沒有要求時為 null。
      */
     private suspend fun runStep(client: Minecraft, step: AutotestStep): String? {
-        running = step.id
         logger.info("Autotest step {} started", step.id)
         val context = AutotestContext(client, outputDirectory, step.id, pendingWaits)
+        begin(step.id, context)
         val mark = TimeSource.Monotonic.markNow()
         AutotestRuntime.drainSounds()
+        var settled = false
         val error = try {
             step.run(context)
+            settled = true
             null
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Throwable) {
+            settled = true
             failure
+        } finally {
+            // 只有被取消時沒有結果：記為中止，保留這一步已記下的內容，之後照樣傳出取消。
+            if (!settled) {
+                record(abortedStep(step.id, context, durationMillis = mark.elapsedNow().inWholeMilliseconds), finishesStep = true)
+            }
         }
         val passed = error == null && context.checks.all(AutotestCheck::passed)
-        results += AutotestStepResult(
+        val result = AutotestStepResult(
             id = step.id,
             status = if (passed) AutotestStatus.PASSED else AutotestStatus.FAILED,
             durationMillis = mark.elapsedNow().inWholeMilliseconds,
@@ -217,12 +229,39 @@ internal class AutotestClientRunner(
             sounds = AutotestRuntime.drainSounds().map { AutotestSoundRecord(it.soundId, it.at.inWholeMilliseconds) },
             error = error?.stackTraceToString(),
             timings = context.timings.toList(),
-            replays = emptyList(),
+            replays = context.replays.toList(),
         )
-        running = null
+        record(result, finishesStep = true)
         logger.info("Autotest step {} {}", step.id, if (passed) "passed" else "failed")
         context.abortReason?.let { logger.error("Autotest step {} stopped the remaining steps: {}", step.id, it) }
         return context.abortReason
+    }
+
+    /**
+     * 記下開始執行的步驟與它的環境。與 [writeReport] 用同一把鎖，報告看到的步驟與環境一定屬於同一個步驟。
+     *
+     * @param id 步驟識別碼。
+     * @param context 步驟的環境。
+     */
+    @Synchronized
+    private fun begin(id: String, context: AutotestContext) {
+        running = id
+        runningContext = context
+    }
+
+    /**
+     * 記下一個步驟的結果。與 [writeReport] 用同一把鎖，遊戲關閉時寫出的報告不會看到記下一半的狀態。
+     *
+     * @param result 步驟的結果。
+     * @param finishesStep 結果屬於正在執行的步驟時為 true，同時清掉正在執行的步驟。
+     */
+    @Synchronized
+    private fun record(result: AutotestStepResult, finishesStep: Boolean = false) {
+        results += result
+        if (finishesStep) {
+            running = null
+            runningContext = null
+        }
     }
 
     /**
@@ -236,7 +275,9 @@ internal class AutotestClientRunner(
         if (reported || !::outputDirectory.isInitialized) return
         reported = true
         pendingWaits.stop()
-        val stepResults = results.toList() + listOfNotNull(running?.let(::abortedStep)) + steps.drop(results.size + if (running != null) 1 else 0).map { skipped(it.id) }
+        val active = running
+        val stepResults = results.toList() + listOfNotNull(active?.let { abortedStep(it, runningContext, durationMillis = 0) }) +
+            steps.drop(results.size + if (active != null) 1 else 0).map { skipped(it.id) }
         val status = when {
             aborted -> AutotestStatus.ABORTED
             stepResults.any { it.status == AutotestStatus.FAILED } -> AutotestStatus.FAILED
@@ -323,12 +364,35 @@ internal class AutotestClientRunner(
         fun skipped(id: String) = AutotestStepResult(id, AutotestStatus.SKIPPED, 0, emptyList(), emptyList(), emptyList(), null, emptyList(), emptyList())
 
         /**
-         * 遊戲關閉時正在執行的步驟。
+         * 被取消或遊戲關閉時正在執行的步驟，保留這一步已經記下的檢查、截圖、量測與牌譜。
+         *
+         * 遊戲關閉時報告在步驟仍在執行的執行緒之外寫出；記下的清單是同步的清單，複製時取它們的鎖。
          *
          * @param id 步驟識別碼。
+         * @param context 步驟的環境；沒有時為 null。
+         * @param durationMillis 步驟已經執行的時間。
          * @return 中止的結果。
          */
-        fun abortedStep(id: String) = AutotestStepResult(id, AutotestStatus.ABORTED, 0, emptyList(), emptyList(), emptyList(), null, emptyList(), emptyList())
+        fun abortedStep(id: String, context: AutotestContext?, durationMillis: Long) = AutotestStepResult(
+            id = id,
+            status = AutotestStatus.ABORTED,
+            durationMillis = durationMillis,
+            checks = context.snapshot { checks },
+            screenshots = context.snapshot { screenshots },
+            sounds = emptyList(),
+            error = null,
+            timings = context.snapshot { timings },
+            replays = context.snapshot { replays },
+        )
+
+        /**
+         * 複製步驟環境中記下的一份清單。
+         *
+         * @param T 清單的元素。
+         * @param list 讀出清單。
+         * @return 複製的清單；沒有環境時為空。
+         */
+        private fun <T> AutotestContext?.snapshot(list: AutotestContext.() -> List<T>): List<T> = this?.list()?.let { values -> synchronized(values) { values.toList() } }.orEmpty()
 
         /**
          * 前面的步驟要求停止之後選到的步驟：記為失敗，不執行。

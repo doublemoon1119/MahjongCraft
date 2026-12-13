@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture.ScreenExpectation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestCheck
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPendingWaits
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReplayFingerprint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestServerSampling
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestTiming
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitAnchors
@@ -23,9 +24,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.exe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.waitLifetimeEnd
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.DebugCameraAccess
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.performCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestReplayArchive
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.future.asDeferred
+import kotlinx.serialization.json.JsonObject
 import net.minecraft.client.CameraType
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.AlertScreen
@@ -46,8 +49,10 @@ import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.Collections
 import java.util.UUID
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.uuid.Uuid
 
 /**
  * 一個步驟執行時使用的環境：記錄檢查、截圖、等待遊戲進展。
@@ -63,14 +68,37 @@ internal class AutotestContext(
     private val stepId: String,
     private val pendingWaits: AutotestPendingWaits,
 ) {
-    /** 目前步驟的檢查。 */
-    val checks = mutableListOf<AutotestCheck>()
+    /** 目前步驟的檢查。遊戲關閉時由另一條執行緒複製，所以是同步的清單。 */
+    val checks: MutableList<AutotestCheck> = Collections.synchronizedList(mutableListOf())
 
-    /** 目前步驟的截圖檔名。 */
-    val screenshots = mutableListOf<String>()
+    /** 目前步驟的截圖檔名。遊戲關閉時由另一條執行緒複製，所以是同步的清單。 */
+    val screenshots: MutableList<String> = Collections.synchronizedList(mutableListOf())
 
-    /** 目前步驟量到的耗時分布，依加入順序。 */
-    val timings = mutableListOf<AutotestTiming>()
+    /** 目前步驟量到的耗時分布，依加入順序。遊戲關閉時由另一條執行緒複製，所以是同步的清單。 */
+    val timings: MutableList<AutotestTiming> = Collections.synchronizedList(mutableListOf())
+
+    /** 目前步驟寫出並登記的牌譜，依登記順序。遊戲關閉時由另一條執行緒複製，所以是同步的清單。 */
+    val replays: MutableList<AutotestReplayFingerprint> = Collections.synchronizedList(mutableListOf())
+
+    /**
+     * 整理一份牌譜寫進報告資料夾，登記到這一步的牌譜，見 [AutotestReplayArchive.publish]。
+     *
+     * @param rule 規則識別碼。
+     * @param ordinal 這張牌桌的第幾場對局，從 0 起算。
+     * @param document 牌譜文件。
+     * @param matchId 這場牌譜應屬的對局。
+     * @return 登記的指紋。
+     * @throws IllegalArgumentException 牌譜不符合格式時。
+     * @throws IllegalStateException 超過字元數上限時。
+     * @throws java.nio.file.FileAlreadyExistsException 檔名已存在時。
+     */
+    suspend fun publishReplay(rule: String, ordinal: Int, document: JsonObject, matchId: Uuid): AutotestReplayFingerprint = AutotestReplayArchive.publish(
+        folder = outputDirectory,
+        rule = rule,
+        ordinal = ordinal,
+        document = document,
+        matchId = matchId,
+    ) { recorded -> recorded.also { replays += it } }
 
     /** 要求停止之後所有步驟的原因；沒有要求時為 null。 */
     var abortReason: String? = null

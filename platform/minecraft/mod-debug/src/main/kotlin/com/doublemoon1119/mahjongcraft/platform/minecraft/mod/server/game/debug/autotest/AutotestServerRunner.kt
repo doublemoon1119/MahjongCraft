@@ -63,8 +63,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestServerTable.Companion.playerId
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryManagementResult
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryReplayDocumentRead
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomMemberCandidateResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldAssembly
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
@@ -76,13 +74,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.toTab
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import net.minecraft.server.MinecraftServer
@@ -985,7 +981,8 @@ internal class AutotestServerRunner(private val koin: Koin) {
         stopFlush.hold(games.getValue(stopFlushTable.rule).matchId)
         for (table in tables) {
             val game = games.getValue(table.rule)
-            check("${table.botName} turns on automatic controls", AutotestServerTable.enableAutomaticControls(world(), game, bots.getValue(table.botName)))
+            val failure = AutotestServerTable.enableAutomaticControls(world(), game, bots.getValue(table.botName).playerId())
+            check("${table.botName} turns on automatic controls", failure == null, failure)
         }
         profiled(tables.map { it to games.getValue(it.rule) }) {
             if (!check("Only one of the sprint trial and the tick acceleration is requested", !(sprintTrial && accelerationRequested))) return@profiled
@@ -1641,7 +1638,8 @@ internal class AutotestServerRunner(private val koin: Koin) {
         if (!check("Every match is still in progress", games.values.all { it != null })) return
         for (table in tables) {
             val game = checkNotNull(games[table.rule])
-            check("${table.botName} turns on automatic controls again", AutotestServerTable.enableAutomaticControls(world(), game, bots.getValue(table.botName)))
+            val failure = AutotestServerTable.enableAutomaticControls(world(), game, bots.getValue(table.botName).playerId())
+            check("${table.botName} turns on automatic controls again", failure == null, failure)
         }
         val started = games.mapValues { checkNotNull(it.value) }
         profiled(tables.map { it to started.getValue(it.rule) }) {
@@ -1766,7 +1764,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
                     passed = outcome.round != null && outcome.scores != null,
                     detail = "round ${outcome.round ?: "missing"} seat scores ${outcome.scores ?: "unmatched"}",
                 )
-                if (checkArchived("The ${table.rule} match is archived", game.matchId)) recordReplay(table, game.matchId, matchIndex = 2)
+                archivedSession("The ${table.rule} match is archived", game.matchId)?.let { recordReplay(table, game.matchId, matchIndex = 2, sessionId = it) }
             }
             checkAiDecisions(label = "idle match", count = aiDecisions.read() - aiBefore)
         }
@@ -1872,7 +1870,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
                 }
                 continue
             }
-            if (checkArchived("The ${table.rule} match is archived", game.matchId)) recordReplay(table, game.matchId, matchIndex)
+            archivedSession("The ${table.rule} match is archived", game.matchId)?.let { recordReplay(table, game.matchId, matchIndex, sessionId = it) }
         }
     }
 
@@ -1884,7 +1882,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         val events = with(stopFlush) { verify() } ?: return
         val matchId = checkNotNull(stopFlush.targetMatchId())
         val expected = try {
-            replayFingerprint(checkNotNull(replayEncoder)(events), matchId)
+            AutotestReplayArchive.fingerprint(checkNotNull(replayEncoder)(events), matchId)
         } catch (failure: Exception) {
             check("The expected replay of the stop flush match is encoded", false, "${failure::class.simpleName}: ${failure.message}")
             return
@@ -1905,15 +1903,15 @@ internal class AutotestServerRunner(private val koin: Koin) {
     private suspend fun AutotestServerContext.checkStopFlushArchived() {
         val (matchId, expected) = readStopFlush(outputDirectory) ?: return run { check("The first phase passed its stop flush checks", false) }
         val table = stopFlushTable
-        val archived = checkArchived("The match written by the stop flush is archived after the restart", matchId)
+        val sessionId = archivedSession("The match written by the stop flush is archived after the restart", matchId)
         check("No event of the match written by the stop flush is still pending in the world save", !stopFlush.pendingSeenAfterRestart())
-        if (!archived) return
-        recordReplay(table, matchId, matchIndex = 0)
+        if (sessionId == null) return
+        recordReplay(table, matchId, matchIndex = 0, sessionId = sessionId)
         // sprint 試驗不記錄跨目標的指紋，與第一段看到的事件比對則照做。
         val name = "The archived replay matches the events observed before the stop"
-        val document = readReplay(name, matchId) ?: return
+        val document = readReplay(name, matchId, sessionId) ?: return
         val archivedSha = try {
-            replayFingerprint(document, matchId)
+            AutotestReplayArchive.fingerprint(document, matchId)
         } catch (failure: Exception) {
             check(name, false, "${failure::class.simpleName}: ${failure.message}")
             return
@@ -1926,89 +1924,51 @@ internal class AutotestServerRunner(private val koin: Koin) {
      *
      * @param name 失敗時記下的檢查名稱。
      * @param matchId 這一場的識別碼。
+     * @param sessionId 確認封存時的牌譜 session，讀取沿用同一個。
      * @return 牌譜文件；讀不到時為 null。
      */
-    private suspend fun AutotestServerContext.readReplay(name: String, matchId: Uuid): JsonObject? {
-        val writer = world().historyWriter
-        val sessionId = writer.currentSessionId ?: return null.also { check(name, false, "no history session") }
+    private suspend fun AutotestServerContext.readReplay(name: String, matchId: Uuid, sessionId: Uuid): JsonObject? {
         // 另一項歷史管理工作進行中時回傳忙碌，等那項工作結束再讀。
-        val read = awaitOutcome("the replay document of $matchId") {
-            when (val result = writer.replayDocument(matchId, REPLAY_MAXIMUM_BYTES, sessionId)) {
-                is HistoryManagementResult.Busy -> AutotestWaitOutcome.Pending("History management is busy")
-                else -> AutotestWaitOutcome.Ready(result)
-            }
-        }
-        if (read is AutotestWaitResult.Failed) return null.also { check(name, false, read.reason) }
-        return when (val result = (read as AutotestWaitResult.Ready).value) {
-            is HistoryManagementResult.Success -> when (val value = result.value) {
-                is HistoryReplayDocumentRead.Found -> value.document
-                else -> null.also { check(name, false, "read $value after the archive receipt") }
-            }
-            else -> null.also { check(name, false, "history management returned $result") }
+        return when (val read = awaitOutcome("the replay document of $matchId") { AutotestReplayArchive.readDocument(world(), matchId, sessionId) }) {
+            is AutotestWaitResult.Ready -> read.value
+            is AutotestWaitResult.Failed -> null.also { check(name, false, read.reason) }
         }
     }
 
     /**
-     * 算出一份牌譜整理後的指紋，不寫出內容。
-     *
-     * @param document 牌譜文件。
-     * @param matchId 這場牌譜應屬的對局。
-     * @return SHA-256 指紋。
-     */
-    private fun replayFingerprint(document: JsonObject, matchId: Uuid): String = AutotestReplayNormalizer.write(document, matchId, DiscardingAppendable, NORMALIZED_REPLAY_MAXIMUM_CHARS).sha256
-
-    /**
      * 讀出一場已封存的牌譜，整理後寫進報告資料夾，並把指紋加進這一步的報告。讀不到、解不開或寫不出時記為失敗並寫明原因，
-     * 不留下寫到一半的檔案。sprint 試驗會改變牌局，跨目標比對沒有意義，不記錄。
+     * 不留下沒有登錄的檔案。sprint 試驗會改變牌局，跨目標比對沒有意義，不記錄。
      *
      * @param table 牌桌。
      * @param matchId 這一場的識別碼。
      * @param matchIndex 這張牌桌的第幾場對局，從 0 起算。
+     * @param sessionId 確認封存時的牌譜 session，讀取沿用同一個。
      * @return 記下的指紋；沒有記下時為 null。
      */
-    private suspend fun AutotestServerContext.recordReplay(table: AutotestServerTable, matchId: Uuid, matchIndex: Int): AutotestReplayFingerprint? {
+    private suspend fun AutotestServerContext.recordReplay(table: AutotestServerTable, matchId: Uuid, matchIndex: Int, sessionId: Uuid): AutotestReplayFingerprint? {
         if (sprintTrial) return null
         val name = "The ${table.rule} replay fingerprint is recorded"
-        val document = readReplay(name, matchId) ?: return null
-        val file = "$REPLAY_FOLDER/${table.rule.replace(':', '-').replace('/', '-')}-$matchIndex.json"
-        val path = outputDirectory.resolve(file)
-        // 寫到一半失敗、或寫完後還沒登錄指紋就被取消時，不留下沒有登錄的檔案。
-        var registered = false
+        val document = readReplay(name, matchId, sessionId) ?: return null
         return try {
-            val recorded = withContext(Dispatchers.IO) {
-                Files.createDirectories(path.parent)
-                val written = Files.newBufferedWriter(path).use { out -> AutotestReplayNormalizer.write(document, matchId, out, NORMALIZED_REPLAY_MAXIMUM_CHARS) }
-                AutotestReplayFingerprint(
+            AutotestReplayArchive.publish(folder = outputDirectory, rule = table.rule, ordinal = matchIndex, document = document, matchId = matchId) { recorded ->
+                replays += recorded
+                replayEvidence += AutotestReplayEvidence(
                     rule = table.rule,
-                    matchIndex = matchIndex,
-                    normalization = AutotestReplayNormalizer.VERSION,
-                    sha256 = written.sha256,
-                    transactionCount = written.transactionCount,
-                    file = file,
+                    ordinal = matchIndex,
+                    matchId = matchId.toString(),
+                    step = stepId,
+                    normalization = recorded.normalization,
+                    transactionCount = recorded.transactionCount,
+                    sha256 = recorded.sha256,
+                    file = recorded.file,
                 )
-            }
-            replays += recorded
-            replayEvidence += AutotestReplayEvidence(
-                rule = table.rule,
-                ordinal = matchIndex,
-                matchId = matchId.toString(),
-                step = stepId,
-                normalization = recorded.normalization,
-                transactionCount = recorded.transactionCount,
-                sha256 = recorded.sha256,
-                file = recorded.file,
-            )
-            registered = true
-            check(name, true, "${recorded.transactionCount} transactions, sha256 ${recorded.sha256}")
-            recorded
+                recorded
+            }.also { check(name, true, "${it.transactionCount} transactions, sha256 ${it.sha256}") }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
             check(name, false, "${failure::class.simpleName}: ${failure.message}")
             null
-        } finally {
-            // 刪不掉時只記錄，不取代原本的失敗或取消。
-            if (!registered) runCatching { Files.deleteIfExists(path) }.onFailure { logger.warn("Could not delete the unregistered replay file {}", path, it) }
         }
     }
 
@@ -2017,22 +1977,22 @@ internal class AutotestServerRunner(private val koin: Koin) {
      *
      * @param name 檢查名稱。
      * @param matchId 這一場的識別碼。
-     * @return 已封存時為 true。
+     * @return 已封存時為確認時的牌譜 session，之後的讀取沿用它；沒有封存時為 null。
      */
-    private suspend fun AutotestServerContext.checkArchived(name: String, matchId: Uuid): Boolean {
-        val sessionId = world().historyWriter.currentSessionId ?: return check(name, false, "no history session")
+    private suspend fun AutotestServerContext.archivedSession(name: String, matchId: Uuid): Uuid? {
+        val sessionId = world().historyWriter.currentSessionId ?: return null.also { check(name, false, "no history session") }
         val read = awaitOutcome("the archive of $matchId") {
-            when (val current = AutotestServerTable.archiveOutcome(world(), matchId, sessionId)) {
+            when (val current = AutotestReplayArchive.archiveOutcome(world(), matchId, sessionId)) {
                 AutotestArchiveOutcome.Pending -> AutotestWaitOutcome.Pending("Not archived yet")
                 else -> AutotestWaitOutcome.Ready(current)
             }
         }
         val outcome = when (read) {
             is AutotestWaitResult.Ready -> read.value
-            is AutotestWaitResult.Failed -> return check(name, false, read.reason)
+            is AutotestWaitResult.Failed -> return null.also { check(name, false, read.reason) }
         }
         if (outcome == AutotestArchiveOutcome.Archived) profiler.mark(matchId, AutotestMatchProfiler.ARCHIVE_OBSERVED_UPPER_BOUND)
-        return check(name, outcome == AutotestArchiveOutcome.Archived, outcome.toString())
+        return sessionId.takeIf { check(name, outcome == AutotestArchiveOutcome.Archived, outcome.toString()) }
     }
 
     /**
@@ -2284,15 +2244,6 @@ internal class AutotestServerRunner(private val koin: Koin) {
         return record
     }
 
-    /** 只算指紋、不保留內容的輸出。 */
-    private object DiscardingAppendable : Appendable {
-        override fun append(csq: CharSequence?): Appendable = this
-
-        override fun append(csq: CharSequence?, start: Int, end: Int): Appendable = this
-
-        override fun append(c: Char): Appendable = this
-    }
-
     /** 伺服器自動測試的階段與系統屬性。 */
     companion object {
         /**
@@ -2377,15 +2328,6 @@ internal class AutotestServerRunner(private val koin: Koin) {
 
         /** 第一段關服時記下的、第二場在重啟前的 AI 決策次數的量測名稱。 */
         private const val SECOND_MATCH_BEFORE_RESTART = "second match AI decisions before the restart"
-
-        /** 報告資料夾中存放整理後牌譜的子資料夾。 */
-        private const val REPLAY_FOLDER = "replays"
-
-        /** 讀取一場牌譜時允許的解壓後大小。測試的單場牌譜在 1 MB 以內。 */
-        private const val REPLAY_MAXIMUM_BYTES = 8 * 1024 * 1024
-
-        /** 一場整理後牌譜的字元數上限。測試的單場整理後約 1 MB 以內。 */
-        private const val NORMALIZED_REPLAY_MAXIMUM_CHARS = 32L * 1024 * 1024
 
         /** 旁觀的機器人名稱。它不入座，在房主都離線時確認對局仍然暫停。 */
         private const val SPECTATOR_NAME = "MahjongSpectator"

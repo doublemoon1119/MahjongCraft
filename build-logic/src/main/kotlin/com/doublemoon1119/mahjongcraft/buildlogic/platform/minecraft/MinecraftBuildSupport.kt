@@ -118,15 +118,35 @@ internal fun isAutotestEnabled(value: String?): Boolean {
  * - 另外傳入這一輪清單的路徑（[AutotestRun.MANIFEST_PROPERTY]），遊戲在執行時從清單讀出這一輪的識別碼。
  * - `mahjongcraftAutotestKeep` 指定保留最近幾次的報告，沒有指定時由 debug 模組使用預設值。
  * - `mahjongcraftAutotestAccelerate` 為 `true` 時，用戶端報告記錄這一輪是加速的一輪。沒有指定時為原速。
+ * - `mahjongcraftAutotestPlayEntry` 與 `mahjongcraftAutotestPlayFault` 選擇 `play` 步驟的情境，見 [AUTOTEST_PLAY_OPTIONS]；
+ *   沒有指定時由 debug 模組使用預設情境。
  * - 自動測試沒有開啟時（[isAutotestEnabled]）為空，開發執行與平常相同。
  *
  * @return 系統屬性名稱與值。
- * @throws GradleException `mahjongcraftAutotestKeep` 不是正整數，或 `mahjongcraftAutotestAccelerate` 不是 true／false 時拋出。
+ * @throws GradleException `mahjongcraftAutotestKeep` 不是正整數、`mahjongcraftAutotestAccelerate` 不是 true／false，
+ *   或 `play` 步驟的情境不是可用的值時拋出。
  */
 fun Project.autotestSystemProperties(): Map<String, String> {
     val selection = providers.gradleProperty("mahjongcraftAutotest").orNull?.takeIf(::isAutotestEnabled) ?: return emptyMap()
-    return autotestProperties(selection) + listOfNotNull(("mahjongcraft.autotest.accelerate" to "true").takeIf { autotestAccelerate() })
+    val play = AUTOTEST_PLAY_OPTIONS.mapNotNull { (gradleProperty, option) ->
+        providers.gradleProperty(gradleProperty).orNull?.let { value ->
+            if (value !in option.second) throw GradleException("$gradleProperty must be one of ${option.second}: $value")
+            option.first to value
+        }
+    }
+    return autotestProperties(selection) + listOfNotNull(("mahjongcraft.autotest.accelerate" to "true").takeIf { autotestAccelerate() }) + play
 }
+
+/**
+ * `play` 步驟的情境選項：Gradle 屬性對應到轉送的系統屬性與可用的值。
+ *
+ * - `mahjongcraftAutotestPlayEntry`：`active` 從牌桌上進行中的一場進入，`idle` 先結束那一場、從閒置的房間進入。
+ * - `mahjongcraftAutotestPlayFault`：`none` 不注入失敗，`afterStart` 在固定的一場開局確認之後讓步驟失敗。
+ */
+private val AUTOTEST_PLAY_OPTIONS: Map<String, Pair<String, Set<String>>> = mapOf(
+    "mahjongcraftAutotestPlayEntry" to ("mahjongcraft.autotest.playEntry" to setOf("active", "idle")),
+    "mahjongcraftAutotestPlayFault" to ("mahjongcraft.autotest.playFault" to setOf("none", "afterStart")),
+)
 
 /**
  * `mahjongcraftAutotestAccelerate` 的值。

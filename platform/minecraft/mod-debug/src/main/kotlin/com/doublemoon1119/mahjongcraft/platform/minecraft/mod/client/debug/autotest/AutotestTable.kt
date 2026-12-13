@@ -169,14 +169,17 @@ internal suspend fun AutotestContext.isGameReady(): Boolean {
  *   牌桌已換成別的場次或別的房間時記錄失敗，不改用別的場次。第二次準備時又結束就記錄失敗。
  * - 牌桌換成別的場次或被移除時記錄失敗，不改用別的場次。
  *
+ * @param captured 準備依附的世界、連線與伺服器，例如呼叫端在更早的時候記下的；預設為現在的。
  * @param restart 牌桌回到房間時要求開下一場，收到讀到的房間，交回要求；要求失敗時記錄失敗並回傳 null。
  *   等開局完成、核對場次與座位及其餘檢查都由這裡進行。null 時以房主身分讓本機玩家坐到最近一次讀到的座位的下一席，
  *   見 [requestNextMatchAtAnotherSeat]。
  * @return 坐在對局中而且對局可以接受操作時為 true。
  */
-internal suspend fun AutotestContext.ensureGameRunning(restart: (suspend (tableId: Uuid, room: Room) -> RequestedStart?)? = null): Boolean {
+internal suspend fun AutotestContext.ensureGameRunning(
+    captured: AutotestWaitAnchors = waitAnchors(),
+    restart: (suspend (tableId: Uuid, room: Room) -> RequestedStart?)? = null,
+): Boolean {
     val tableId = AutotestTable.tableId ?: return false
-    val captured = waitAnchors()
     return when (TableHelperWaits.prepareTwice { returnedFrom -> prepareGame(tableId, restart, captured, returnedFrom) }) {
         PreparationResult.READY -> true
         PreparationResult.READY_AFTER_RETURN -> check("The next match stays open through its checks", passed = true)
@@ -460,10 +463,16 @@ internal suspend fun AutotestContext.endRoundByCommand(options: String? = null):
  * @param reasonId 中止原因。
  * @param diagnostic 中止的診斷說明。
  * @param ownedMatchIds 只中止這些場次。null 時中止讀到的任何一場。
+ * @param captured 讀取與等待依附的世界、連線與伺服器；預設為現在的。
  * @return 場地成為那一場回來的房間，或一開始就是房間時為 true。讀到的是別場時為 false。其他失敗已記錄並回傳 false。
  */
-internal suspend fun AutotestContext.endMatchAt(venueId: Uuid, reasonId: String, diagnostic: String, ownedMatchIds: Set<Uuid>? = null): Boolean {
-    val captured = waitAnchors()
+internal suspend fun AutotestContext.endMatchAt(
+    venueId: Uuid,
+    reasonId: String,
+    diagnostic: String,
+    ownedMatchIds: Set<Uuid>? = null,
+    captured: AutotestWaitAnchors = waitAnchors(),
+): Boolean {
     val first = awaitServerOutcome(
         operation = "the venue before ending its match",
         captured = captured,
