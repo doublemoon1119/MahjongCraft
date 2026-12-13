@@ -1,9 +1,9 @@
-import com.doublemoon1119.mahjongcraft.buildlogic.MinecraftModPackagingExtension
-import com.doublemoon1119.mahjongcraft.buildlogic.hideForgeDeprecationsOfVanillaApis
-import com.doublemoon1119.mahjongcraft.buildlogic.includeSourcesOf
-import com.doublemoon1119.mahjongcraft.buildlogic.includeTestSourcesOf
-import com.doublemoon1119.mahjongcraft.buildlogic.kotlinForForge
-import com.doublemoon1119.mahjongcraft.buildlogic.minecraftModAccessTransformer
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.hideForgeDeprecationsOfVanillaApis
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeSourcesOf
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeTestSourcesOf
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.kotlinForForge
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.minecraftModAccessTransformer
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.packaging.MinecraftModPackagingExtension
 
 plugins {
     alias(libs.plugins.mahjongcraft.minecraft.loader)

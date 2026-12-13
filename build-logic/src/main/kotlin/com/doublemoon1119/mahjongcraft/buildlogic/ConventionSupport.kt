@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.buildlogic
 
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTargetsSettingsPlugin
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.artifacts.VersionCatalogsExtension

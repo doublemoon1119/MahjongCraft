@@ -1,5 +1,5 @@
-import com.doublemoon1119.mahjongcraft.buildlogic.includeSharedVersionSources
-import com.doublemoon1119.mahjongcraft.buildlogic.minecraftModAccessTransformer
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeSharedVersionSources
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.minecraftModAccessTransformer
 
 // 開發專用 debug 工具中呼叫 Minecraft 1.21.1、但不使用任何載入器的部分：debug 指令、情境、壓力測試、歷史生成與自動測試。
 // 由各載入器的 debug 模組一起編譯與打包；這個模組自己只對原版 Minecraft 編譯與測試，確認其中的程式不依賴載入器，

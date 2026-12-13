@@ -1,5 +1,5 @@
-import com.doublemoon1119.mahjongcraft.buildlogic.includeSharedVersionSources
-import com.doublemoon1119.mahjongcraft.buildlogic.modrinth
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeSharedVersionSources
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.modrinth
 
 // Minecraft 1.21.1 中與載入器無關的程式與資源，由各載入器模組一起編譯；這個模組自己只對原版 Minecraft 編譯與測試，
 // 確認其中的程式不依賴任何載入器，產出的 JAR 不發布。

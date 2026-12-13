@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.buildlogic
 
+import com.doublemoon1119.mahjongcraft.buildlogic.publicapi.registerExamplePublicApiUsageCheck
 import dev.detekt.gradle.Detekt
 import dev.detekt.gradle.extensions.DetektExtension
 import org.gradle.api.Plugin

@@ -27,31 +27,31 @@ gradlePlugin {
         }
         register("minecraftModConvention") {
             id = "mahjongcraft.minecraft-mod"
-            implementationClass = "com.doublemoon1119.mahjongcraft.buildlogic.MahjongCraftMinecraftModPlugin"
+            implementationClass = "com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.MahjongCraftMinecraftModPlugin"
         }
         register("minecraftLoaderConvention") {
             id = "mahjongcraft.minecraft-loader"
-            implementationClass = "com.doublemoon1119.mahjongcraft.buildlogic.MahjongCraftMinecraftLoaderPlugin"
+            implementationClass = "com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.MahjongCraftMinecraftLoaderPlugin"
         }
         register("platformTargetsSettings") {
             id = "mahjongcraft.platform-targets"
-            implementationClass = "com.doublemoon1119.mahjongcraft.buildlogic.PlatformTargetsSettingsPlugin"
+            implementationClass = "com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTargetsSettingsPlugin"
         }
         register("targetManagement") {
             id = "mahjongcraft.target-management"
-            implementationClass = "com.doublemoon1119.mahjongcraft.buildlogic.TargetManagementPlugin"
+            implementationClass = "com.doublemoon1119.mahjongcraft.buildlogic.platform.TargetManagementPlugin"
         }
         register("repositoryVerification") {
             id = "mahjongcraft.repository-verification"
-            implementationClass = "com.doublemoon1119.mahjongcraft.buildlogic.RepositoryVerificationPlugin"
+            implementationClass = "com.doublemoon1119.mahjongcraft.buildlogic.verification.RepositoryVerificationPlugin"
         }
         register("ciScripts") {
             id = "mahjongcraft.ci-scripts"
-            implementationClass = "com.doublemoon1119.mahjongcraft.buildlogic.MahjongCraftCiScriptsPlugin"
+            implementationClass = "com.doublemoon1119.mahjongcraft.buildlogic.verification.MahjongCraftCiScriptsPlugin"
         }
         register("publicApiAbi") {
             id = "mahjongcraft.public-api-abi"
-            implementationClass = "com.doublemoon1119.mahjongcraft.buildlogic.PublicApiAbiPlugin"
+            implementationClass = "com.doublemoon1119.mahjongcraft.buildlogic.publicapi.PublicApiAbiPlugin"
         }
     }
 }

@@ -1,4 +1,4 @@
-import com.doublemoon1119.mahjongcraft.buildlogic.registerAutotestAggregate
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotest.registerAutotestAggregate
 import com.doublemoon1119.mahjongcraft.buildlogic.registerCoverageAggregate
 
 plugins {
