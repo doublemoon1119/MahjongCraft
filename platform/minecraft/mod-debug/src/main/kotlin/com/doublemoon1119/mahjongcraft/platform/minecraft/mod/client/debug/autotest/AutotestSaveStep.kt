@@ -25,6 +25,8 @@ import java.util.UUID
 internal object AutotestSaveStep : AutotestStep {
     override val id: String = "save"
 
+    override val tickLease: AutotestStepTickLease = AutotestStepTickLease.NONE
+
     override suspend fun run(context: AutotestContext) {
         val client = context.client
         if (!context.check("A game is running at the table", context.ensureGameRunning())) return

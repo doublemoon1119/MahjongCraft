@@ -4,6 +4,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 internal object AutotestEnterWorldStep : AutotestStep {
     override val id: String = "world"
 
+    override val tickLease: AutotestStepTickLease = AutotestStepTickLease.NONE
+
     /** 固定的時間，白天正午。 */
     private const val FIXED_TIME = 6000L
 

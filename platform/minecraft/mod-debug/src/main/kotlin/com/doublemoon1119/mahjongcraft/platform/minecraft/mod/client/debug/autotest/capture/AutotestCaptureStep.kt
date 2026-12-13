@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.AutotestStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.AutotestStepTickLease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.DebugCameraAccess
 import com.mojang.blaze3d.platform.NativeImage
 import kotlinx.coroutines.NonCancellable
@@ -24,6 +25,8 @@ import net.minecraft.world.phys.Vec3
  */
 internal object AutotestCaptureStep : AutotestStep {
     override val id: String = "capture"
+
+    override val tickLease: AutotestStepTickLease = AutotestStepTickLease.NONE
 
     /** 玩家站的位置，面向西方（看不到牆）。 */
     private val PLAYER = Vec3(0.5, -60.0, 0.5)

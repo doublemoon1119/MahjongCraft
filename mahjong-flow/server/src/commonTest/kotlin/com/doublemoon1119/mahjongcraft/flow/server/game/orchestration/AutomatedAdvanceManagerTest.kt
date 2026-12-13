@@ -38,6 +38,24 @@ class AutomatedAdvanceManagerTest {
         assertFalse(fixture.manager.isAdvancing(gameId))
     }
 
+    /** 任何一場登記推進時為 true，推進結束之後回到 false。 */
+    @Test
+    fun `any advancing reports a registered game until it finishes`() = runTest {
+        val fixture = Fixture(this)
+        val gate = CompletableDeferred<Unit>()
+        fixture.onAdvance = { gate.await() }
+        assertFalse(fixture.manager.isAnyAdvancing())
+
+        fixture.manager.request(gameId)
+        assertTrue(fixture.manager.isAnyAdvancing())
+        testScheduler.runCurrent()
+        assertTrue(fixture.manager.isAnyAdvancing())
+
+        gate.complete(Unit)
+        testScheduler.runCurrent()
+        assertFalse(fixture.manager.isAnyAdvancing())
+    }
+
     /** 不同呼叫端在推進期間請求同一局時，同一時間只有一個推進，推進結束後補跑一輪。 */
     @Test
     fun `requests during an advance run it once more afterwards`() = runTest {

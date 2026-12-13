@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestCheck
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestClientEvidence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPendingWaits
@@ -13,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestStepResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestTickMode
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestTiming
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.autotestReportMarkdown
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
@@ -32,6 +34,7 @@ import java.nio.file.Path
 import java.time.Clock
 import java.time.LocalDateTime
 import java.util.concurrent.Executor
+import kotlin.time.Duration
 import kotlin.time.TimeSource
 
 /**
@@ -210,7 +213,7 @@ internal class AutotestClientRunner(
         AutotestRuntime.drainSounds()
         var settled = false
         val error = try {
-            step.run(context)
+            runWithTickLease(client, step, context)
             settled = true
             null
         } catch (cancelled: CancellationException) {
@@ -241,6 +244,35 @@ internal class AutotestClientRunner(
         logger.info("Autotest step {} {}", step.id, if (passed) "passed" else "failed")
         context.abortReason?.let { logger.error("Autotest step {} stopped the remaining steps: {}", step.id, it) }
         return context.abortReason
+    }
+
+    /**
+     * 執行步驟；加速的一輪中由執行器取得刻速租約的步驟在租約下執行，見 [AutotestStepTickLease.RUNNER]。
+     *
+     * - 閘門是任何一場對局正在自動推進；租約一發布就開始，不等加速刻。
+     * - 這一步期間所有對局的 AI 決策都不限等待：AI 等待上限以伺服器刻排程，閘門在刻結束才更新，加速時可能少算一刻。原速的一輪保留
+     *   正式的上限。
+     * - 兩邊實際完成的加速刻數記為 `tickLease` 計時，整步都在基準間隔進行的步驟看得出來。
+     * - 沒有開著的整合伺服器時以原速執行。
+     *
+     * @param client 目前客戶端。
+     * @param step 要執行的步驟。
+     * @param context 步驟的環境。
+     */
+    @OptIn(MahjongCraftInternalApi::class)
+    private suspend fun runWithTickLease(client: Minecraft, step: AutotestStep, context: AutotestContext) {
+        val server = client.singleplayerServer
+        if (tickMode() != AutotestTickMode.ACCELERATED || step.tickLease != AutotestStepTickLease.RUNNER || server == null) {
+            step.run(context)
+            return
+        }
+        val world = AutotestWorldServices.services(server)
+        AutotestWorldServices.debug(server).aiDecisionTimeouts.overrideAll(Duration.INFINITE).use {
+            val ran = context.withTickLease(server, gateClosed = { world.advanceManager.isAnyAdvancing() }, awaitFastTick = false) { step.run(context) }
+            ran?.second?.let { lease ->
+                context.timings += AutotestTiming(TICK_LEASE_TIMING, mapOf("serverCompleted" to lease.serverCompleted, "clientCompleted" to lease.clientCompleted))
+            }
+        }
     }
 
     /**
@@ -338,6 +370,9 @@ internal class AutotestClientRunner(
 
         /** 開發執行以這個系統屬性要求加速的一輪。 */
         const val ACCELERATE_PROPERTY = "mahjongcraft.autotest.accelerate"
+
+        /** 執行器管理的刻速租約在步驟計時中的名稱。 */
+        const val TICK_LEASE_TIMING = "tickLease"
 
         /** 用戶端自動測試的情境名稱，記在報告的執行身分。 */
         const val SCENARIO = "client-steps"

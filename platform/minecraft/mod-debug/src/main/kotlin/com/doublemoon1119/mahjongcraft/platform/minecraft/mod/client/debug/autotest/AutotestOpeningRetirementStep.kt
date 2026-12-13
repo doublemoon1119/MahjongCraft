@@ -41,6 +41,9 @@ import kotlin.uuid.toKotlinUuid
 internal object AutotestOpeningRetirementStep : AutotestStep {
     override val id: String = "opening-retirement"
 
+    /** 骰子的壽命以刻計，加速時用戶端可能錯過骰子與點數面板同時出現的時機；等待改為以伺服器期限結束之前不加速。 */
+    override val tickLease: AutotestStepTickLease = AutotestStepTickLease.NONE
+
     override suspend fun run(context: AutotestContext) {
         val tableId = AutotestTable.tableId
         if (!context.check("The table is set up", tableId != null)) return

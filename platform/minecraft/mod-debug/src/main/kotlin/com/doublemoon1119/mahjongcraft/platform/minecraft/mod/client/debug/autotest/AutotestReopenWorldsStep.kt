@@ -37,6 +37,8 @@ import kotlin.uuid.toKotlinUuid
 internal object AutotestReopenWorldsStep : AutotestStep {
     override val id: String = "reopen-worlds"
 
+    override val tickLease: AutotestStepTickLease = AutotestStepTickLease.NONE
+
     override suspend fun run(context: AutotestContext) {
         val client = context.client
         val holder = GlobalContext.get().get<WorldRuntimeHolder>()

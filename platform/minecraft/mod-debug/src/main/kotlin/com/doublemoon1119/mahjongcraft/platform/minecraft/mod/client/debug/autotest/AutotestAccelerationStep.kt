@@ -49,6 +49,8 @@ import java.util.concurrent.RejectedExecutionException
 internal object AutotestAccelerationStep : AutotestStep {
     override val id: String = "acceleration"
 
+    override val tickLease: AutotestStepTickLease = AutotestStepTickLease.NONE
+
     /** 租約的每刻間隔：原版的十倍速。 */
     private const val INTERVAL_NANOS = 5_000_000L
 

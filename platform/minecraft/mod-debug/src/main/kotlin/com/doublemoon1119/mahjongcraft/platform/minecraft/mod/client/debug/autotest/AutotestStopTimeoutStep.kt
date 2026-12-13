@@ -21,6 +21,8 @@ import kotlinx.coroutines.launch
 internal object AutotestStopTimeoutStep : AutotestStep {
     override val id: String = "stop-timeout"
 
+    override val tickLease: AutotestStepTickLease = AutotestStepTickLease.NONE
+
     override suspend fun run(context: AutotestContext) {
         val client = context.client
         if (!context.check("A game is running at the table", context.ensureGameRunning())) return

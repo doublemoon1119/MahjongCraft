@@ -95,6 +95,9 @@ class AutomatedAdvanceManager(
      */
     fun isAdvancing(gameId: Uuid): Boolean = gameId in advances.load()
 
+    /** @return 有任何對局已登記推進（排隊中、執行中或等待重跑）時為 true。 */
+    fun isAnyAdvancing(): Boolean = advances.load().isNotEmpty()
+
     /** 開始新的執行階段、清空登記並重新接受推進。不會取消先前的工作，呼叫端須另外管理其生命週期。[close] 之後不做事。 */
     fun startSession() {
         if (admission.load() == Admission.CLOSED) return

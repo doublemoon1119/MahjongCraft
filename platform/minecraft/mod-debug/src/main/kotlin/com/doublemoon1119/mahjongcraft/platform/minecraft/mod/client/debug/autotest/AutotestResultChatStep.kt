@@ -39,6 +39,8 @@ import kotlin.uuid.toKotlinUuid
 internal object AutotestResultChatStep : AutotestStep {
     override val id: String = "result-chat"
 
+    override val tickLease: AutotestStepTickLease = AutotestStepTickLease.SELF
+
     override suspend fun run(context: AutotestContext) {
         val tableId = AutotestTable.tableId
         if (!context.check("The table is set up", tableId != null)) return

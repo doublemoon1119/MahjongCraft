@@ -56,6 +56,8 @@ import kotlin.uuid.toKotlinUuid
 internal object AutotestPlayStep : AutotestStep {
     override val id: String = "play"
 
+    override val tickLease: AutotestStepTickLease = AutotestStepTickLease.SELF
+
     /** 這一步固定的種子字詞。 */
     internal const val SEED_WORD = "play-1"
 

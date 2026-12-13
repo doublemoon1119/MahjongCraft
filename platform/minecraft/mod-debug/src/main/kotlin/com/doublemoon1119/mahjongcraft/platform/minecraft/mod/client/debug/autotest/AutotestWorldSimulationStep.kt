@@ -35,6 +35,8 @@ import kotlin.uuid.toKotlinUuid
 internal object AutotestWorldSimulationStep : AutotestStep {
     override val id: String = "world-simulation"
 
+    override val tickLease: AutotestStepTickLease = AutotestStepTickLease.NONE
+
     override suspend fun run(context: AutotestContext) {
         if (context.onServer { server -> serverFrozen(server) } == null) {
             context.check("This version has no world freeze, so game time follows every server tick", passed = true)
