@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.mixin;
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.ServerLoopSampleListener;
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tickrate.AutotestTickRateOwners;
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.DebugServerLoopSampleAccess;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.server.MinecraftServer;
@@ -18,6 +19,7 @@ import org.spongepowered.asm.mixin.injection.At;
  * - 這一輪抵達的期限是上一個通知的那一輪排的；兩次通知之間伺服器多跑了別的刻（原版 sprint 的一輪不讀這個間隔）時不知道間隔。
  *   以伺服器的刻數判斷：每執行一刻加一，相鄰兩次通知只差一刻時才相連。
  * - 凍結狀態在通知時讀取，包括單步。
+ * - 走 sprint 分支的一輪通知 {@link AutotestTickRateOwners}。
  */
 @Mixin(MinecraftServer.class)
 public abstract class MinecraftServerTickSampleMixin implements DebugServerLoopSampleAccess {
@@ -62,5 +64,17 @@ public abstract class MinecraftServerTickSampleMixin implements DebugServerLoopS
         ServerLoopSampleListener listener = mahjongcraft$loopSampleListener;
         if (listener != null) listener.onLoopSample(arrival, interval, tickRateManager().isFrozen());
         return interval;
+    }
+
+    /** 這一輪走 sprint 分支時通知自動測試的刻速擁有者，回傳原本的值。 */
+    @ModifyExpressionValue(
+        method = "runServer()V",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/server/ServerTickRateManager;checkShouldSprintThisTick()Z"),
+        require = 1,
+        allow = 1
+    )
+    private boolean mahjongcraft$observeSprint(boolean sprint) {
+        if (sprint) AutotestTickRateOwners.onSprintTick((MinecraftServer) (Object) this);
+        return sprint;
     }
 }

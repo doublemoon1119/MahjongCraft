@@ -4,7 +4,10 @@
   "package": "com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "MinecraftServerTickSampleMixin"
+    "MinecraftServerTickSampleMixin",
+    "PlayerListAdmissionMixin",
+    "ServerTickRateManagerMixin",
+    "TickRateManagerWriteMixin"
   ],
   "injectors": {
     "defaultRequire": 1

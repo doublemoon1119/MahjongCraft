@@ -126,8 +126,14 @@ internal class AutotestClientRunner(
         logger.info("Autotest started; report folder {}", outputDirectory)
         CoroutineScope(SupervisorJob() + (client as Executor).asCoroutineDispatcher()).launch {
             unknownSelection()?.let(results::add)
+            var abortReason: String? = null
             steps.forEachIndexed { index, step ->
-                if (index == 0 || selection.includes(step.id)) runStep(client, step) else results += skipped(step.id)
+                val selected = index == 0 || selection.includes(step.id)
+                when {
+                    !selected -> results += skipped(step.id)
+                    abortReason != null -> results += notRunAfterAbort(step.id, abortReason)
+                    else -> abortReason = runStep(client, step)
+                }
             }
             writeReport(aborted = false)
             logger.info("Autotest finished; closing the game")
@@ -182,8 +188,9 @@ internal class AutotestClientRunner(
      *
      * @param client 目前客戶端。
      * @param step 要執行的步驟。
+     * @return 步驟要求停止之後所有步驟的原因（[AutotestContext.abortRun]）；沒有要求時為 null。
      */
-    private suspend fun runStep(client: Minecraft, step: AutotestStep) {
+    private suspend fun runStep(client: Minecraft, step: AutotestStep): String? {
         running = step.id
         logger.info("Autotest step {} started", step.id)
         val context = AutotestContext(client, outputDirectory, step.id, pendingWaits)
@@ -211,6 +218,8 @@ internal class AutotestClientRunner(
         )
         running = null
         logger.info("Autotest step {} {}", step.id, if (passed) "passed" else "failed")
+        context.abortReason?.let { logger.error("Autotest step {} stopped the remaining steps: {}", step.id, it) }
+        return context.abortReason
     }
 
     /**
@@ -287,5 +296,24 @@ internal class AutotestClientRunner(
          * @return 中止的結果。
          */
         fun abortedStep(id: String) = AutotestStepResult(id, AutotestStatus.ABORTED, 0, emptyList(), emptyList(), emptyList(), null, emptyList(), emptyList())
+
+        /**
+         * 前面的步驟要求停止之後選到的步驟：記為失敗，不執行。
+         *
+         * @param id 步驟識別碼。
+         * @param reason 停止的原因。
+         * @return 失敗的結果。
+         */
+        fun notRunAfterAbort(id: String, reason: String) = AutotestStepResult(
+            id = id,
+            status = AutotestStatus.FAILED,
+            durationMillis = 0,
+            checks = listOf(AutotestCheck("An earlier step left the run usable", passed = false, detail = reason)),
+            screenshots = emptyList(),
+            sounds = emptyList(),
+            error = null,
+            timings = emptyList(),
+            replays = emptyList(),
+        )
     }
 }

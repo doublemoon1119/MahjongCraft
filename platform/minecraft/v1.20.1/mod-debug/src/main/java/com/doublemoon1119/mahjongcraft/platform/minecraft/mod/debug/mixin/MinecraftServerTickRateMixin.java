@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.mixin;
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.ServerLoopSampleListener;
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tickrate.AutotestTickRateOwners;
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.DebugServerLoopSampleAccess;
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.DebugServerTickRateAccess;
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.ServerTickIntervals;
@@ -19,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.ModifyConstant;
  *
  * - 主迴圈每一輪讀「現在」之後立即取樣設定的間隔，見 {@link ServerTickIntervals#nextTickTimeAfterSample}。
  * - 主迴圈裡的四個 50 毫秒（落後刻數、跳過逾期的排程、排下一刻、延後工作的期限）都換成這一輪取樣的間隔。
- * - 沒有設定時間隔維持 50 毫秒，與原版相同。
+ * - 沒有設定時間隔維持 50 毫秒，與原版相同。設定提交之後通知 {@link AutotestTickRateOwners}。
  * - 取樣後通知 {@link ServerLoopSampleListener}：這一輪抵達的期限是上一輪以它取樣的間隔排的；第一輪的期限是迴圈之前設的，不知道間隔。
  *   這個版本沒有凍結。
  */
@@ -65,6 +66,8 @@ public abstract class MinecraftServerTickRateMixin implements DebugServerTickRat
     public void mahjongcraft$setConfiguredTickInterval(long millis) {
         if (millis <= 0L) throw new IllegalArgumentException("The tick interval must be positive: " + millis);
         mahjongcraft$configuredTickInterval = millis;
+        // 提交之後通知自動測試的刻速擁有者；同值也算一次。
+        AutotestTickRateOwners.onCommittedWrite((MinecraftServer) (Object) this);
     }
 
     /** 主迴圈一輪開頭讀到「現在」之後取樣間隔，回傳原本的「現在」。 */

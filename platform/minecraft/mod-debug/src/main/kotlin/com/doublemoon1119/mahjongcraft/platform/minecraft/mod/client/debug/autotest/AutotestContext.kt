@@ -61,6 +61,22 @@ internal class AutotestContext(
     /** 目前步驟量到的耗時分布，依加入順序。 */
     val timings = mutableListOf<AutotestTiming>()
 
+    /** 要求停止之後所有步驟的原因；沒有要求時為 null。 */
+    var abortReason: String? = null
+        private set
+
+    /**
+     * 要求停止之後所有步驟：測試環境已無法保證之後的步驟有效（例如刻速改不回來）。第一次要求時在這個步驟記一項失敗的檢查，所以要求
+     * 的步驟本身一定失敗；之後選到的步驟都記為失敗，不執行。
+     *
+     * @param reason 原因。
+     */
+    fun abortRun(reason: String) {
+        if (abortReason != null) return
+        abortReason = reason
+        check("The run stays usable for later steps", false, reason)
+    }
+
     /**
      * 記錄一項檢查。
      *
@@ -311,7 +327,7 @@ internal class AutotestContext(
      * @param poll 每次檢查。
      * @return 等到的值或失敗原因。
      */
-    private suspend fun <T> awaitWithLifetime(operation: String, lifetime: () -> String?, poll: suspend () -> AutotestWaitOutcome<T>): AutotestWaitResult<T> = awaitWaitOutcome(
+    suspend fun <T> awaitWithLifetime(operation: String, lifetime: () -> String?, poll: suspend () -> AutotestWaitOutcome<T>): AutotestWaitResult<T> = awaitWaitOutcome(
         registration = pendingWaits.register(owner = OWNER, step = stepId, operation = operation, gameTime = client.level?.gameTime),
         lifetime = lifetime,
         gameTime = { client.level?.gameTime },

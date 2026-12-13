@@ -5,8 +5,12 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "ChatComponentMixin",
+    "ClientLevelTickRateMixin",
+    "DeltaTrackerTimerTickRateMixin",
+    "IntegratedServerTickRateMixin",
     "KeyboardHandlerMixin",
     "MinecraftMixin",
+    "MinecraftTickRateMixin",
     "MouseHandlerMixin",
     "SoundManagerMixin",
     "WindowMixin"
