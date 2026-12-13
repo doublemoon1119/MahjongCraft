@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.Decisi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DevelopmentWorldHook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DevelopmentWorldPreparation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.EntitySpawnRefusals
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.HumanCommandObservers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.InitialDealProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.MahjongCraftDevelopmentEntrypoint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.RemovedMatchClearListeners
@@ -105,6 +106,7 @@ class DebugDevelopmentEntrypoint : MahjongCraftDevelopmentEntrypoint {
         assembly.get<DecisionTimerHolds>().register(debug.decisionTimerHold)
         assembly.get<InitialDealProbes>().register(debug.dealOccupant)
         assembly.get<ReturnToRoomHolds>().register(debug.returnGate)
+        assembly.get<HumanCommandObservers>().register(debug.humanCommands)
         assembly.get<RemovedMatchClearListeners>().register(debug.removedMatchClears)
         assembly.get<TablePresentationSettlementListeners>().register(probe)
         assembly.get<TablePresentationHolds>().register(debug.presentationGate)

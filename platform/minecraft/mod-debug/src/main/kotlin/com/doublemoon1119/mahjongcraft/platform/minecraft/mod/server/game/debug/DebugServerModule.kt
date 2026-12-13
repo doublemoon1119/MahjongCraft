@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftIntern
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.WorldScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.di.modServerModule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.animation.DebugAnimationCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.DebugHumanCommandLog
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.character.DebugSeatedParticipantCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.decision.DebugDecisionCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.history.DebugHistoryCommand
@@ -91,6 +92,7 @@ val debugServerModule: Module = module {
         scoped<DebugEntitySpawnFault>()
         scoped<DebugDealOccupantProbe>()
         scoped<DebugReturnToRoomGate>()
+        scoped<DebugHumanCommandLog>()
         scoped<DebugRemovedMatchClears>()
         scoped<DebugWinPresentationProbe>()
         scoped<DebugDrawAttempts>()

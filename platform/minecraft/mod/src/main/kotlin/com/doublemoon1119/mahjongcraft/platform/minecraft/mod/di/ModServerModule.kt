@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecision
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceFollowUp
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameplayAdmission
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.HumanCommandObserver
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ReturnToRoomHold
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolution
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
@@ -39,6 +40,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.event.GameEventDeliver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.event.GameEventLocationSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap.WorldStopTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.EntitySpawnRefusals
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.HumanCommandObservers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.InitialDealProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.RemovedMatchClearListeners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.ReturnToRoomHolds
@@ -358,6 +360,7 @@ val modServerModule = module {
         scoped<InitialDealProbes>()
         scoped<RemovedMatchClearListeners>()
         scoped<ReturnToRoomHolds>() bind ReturnToRoomHold::class
+        scoped<HumanCommandObservers>() bind HumanCommandObserver::class
         scoped<TablePresentationSettlementListeners>()
 
         scoped<HistoryCommand>()

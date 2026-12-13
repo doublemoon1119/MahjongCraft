@@ -56,6 +56,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RulePresentationR
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -471,7 +472,10 @@ class MahjongTableRoomService internal constructor(
      * @param expectedRoom 只在玩家所在的房間仍是這個狀態時開局，例如呼叫端事先讀過房間、要確定開的是讀到的那一間。
      *   房間不同（例如玩家換到別張桌子、房間解散後重開，或中間有一場開始又結束）時拒絕開局；之後到提交前再有任何變更，
      *   提交時同樣拒絕。null 時開玩家所在的房間。
-     * @return 排入的開局工作，開局提交、被拒絕或檢查沒通過時結束。資料無法使用而沒有排入時為 null。
+     * @param initialAutomaticControls 新的一場一開始就為真人玩家啟用的自動操作，見 `StartGameUseCase`。非空時必須提供 [expectedRoom]。
+     * @param outcome 接收開局結果，例如開發工具要知道開局是否被採用：成功時為對局 UUID；被拒絕時為錯誤；檢查沒通過、
+     *   不准許遊戲推進而沒有提交時為 null。開局工作失敗或被取消時以同樣的原因結束。null 時不回報。
+     * @return 排入的開局工作，開局提交、被拒絕或檢查沒通過時結束。資料無法使用而沒有排入時為 null，[outcome] 收到 null。
      */
     fun start(
         player: ServerPlayer,
@@ -479,61 +483,94 @@ class MahjongTableRoomService internal constructor(
         matchSeed: MatchSeed? = null,
         matchId: Uuid = Uuid.random(),
         expectedRoom: Room? = null,
+        initialAutomaticControls: Map<Uuid, Set<String>> = emptyMap(),
+        outcome: CompletableDeferred<Outcome<Uuid, RoomError>?>? = null,
     ): Job? {
-        if (dataStatus.rejectIfUnavailable(player)) return null
+        if (dataStatus.rejectIfUnavailable(player)) return null.also { outcome?.complete(null) }
         val playerId = player.uuid.toKotlinUuid()
-        return scope.launch {
-            if (!gameplayAdmission.isOpen()) {
-                feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.WorldPaused)
-                return@launch
+        val job = scope.launch {
+            val result = startChecked(playerId, seatOrder, matchSeed, matchId, expectedRoom, initialAutomaticControls)
+            outcome?.complete(result)
+        }
+        if (outcome != null) {
+            job.invokeOnCompletion { cause -> if (cause != null) outcome.completeExceptionally(cause) }
+        }
+        return job
+    }
+
+    /**
+     * [start] 排入的工作：預檢、提交開局並登記推進。參數見 [start]。
+     *
+     * @param playerId 發起開始操作的房主。
+     * @param seatOrder 指定開場的座位順序。
+     * @param matchSeed 指定這場對局的種子。
+     * @param matchId 這一場的場次識別碼。
+     * @param expectedRoom 只在玩家所在的房間仍是這個狀態時開局。
+     * @param initialAutomaticControls 一開始就啟用的自動操作。
+     * @return 開局結果；檢查沒通過或不准許遊戲推進而沒有提交時為 null，原因已回覆開局者。
+     */
+    private suspend fun startChecked(
+        playerId: Uuid,
+        seatOrder: List<Uuid>?,
+        matchSeed: MatchSeed?,
+        matchId: Uuid,
+        expectedRoom: Room?,
+        initialAutomaticControls: Map<Uuid, Set<String>>,
+    ): Outcome<Uuid, RoomError>? {
+        if (!gameplayAdmission.isOpen()) {
+            feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.WorldPaused)
+            return null
+        }
+        val tableId = membershipRepository.getVenueId(playerId)
+        if (tableId == null) {
+            feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.PlayerNotInGame)
+            return null
+        }
+        val room = roomRepository.getRoom(tableId)
+        if (expectedRoom != null && room != expectedRoom) {
+            feedbackPublisher.publish(playerId, MinecraftRoomFeedbackResolver.startError(RoomError.RoomLayoutConflict(tableId)))
+            return null
+        }
+        if (room != null) {
+            if (!isPlayable(room.gameConfig.ruleConfig, room.playerIds.size)) {
+                feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.RuleUnavailable)
+                return null
             }
-            val tableId = membershipRepository.getVenueId(playerId)
-            if (tableId == null) {
-                feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.PlayerNotInGame)
-                return@launch
-            }
-            val room = roomRepository.getRoom(tableId)
-            if (expectedRoom != null && room != expectedRoom) {
-                feedbackPublisher.publish(playerId, MinecraftRoomFeedbackResolver.startError(RoomError.RoomLayoutConflict(tableId)))
-                return@launch
-            }
-            if (room != null) {
-                if (!isPlayable(room.gameConfig.ruleConfig, room.playerIds.size)) {
-                    feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.RuleUnavailable)
-                    return@launch
-                }
-                val offlinePlayerIds = mutableListOf<Uuid>()
-                val distantPlayerIds = mutableListOf<Uuid>()
-                withContext(dispatchers.main) {
-                    room.humanPlayerIds.forEach { memberId ->
-                        val member = serverHolder.findPlayer(memberId)
-                        when {
-                            member == null -> offlinePlayerIds.add(memberId)
-                            !isPlayerReachable(member, tableId) -> distantPlayerIds.add(memberId)
-                        }
+            val offlinePlayerIds = mutableListOf<Uuid>()
+            val distantPlayerIds = mutableListOf<Uuid>()
+            withContext(dispatchers.main) {
+                room.humanPlayerIds.forEach { memberId ->
+                    val member = serverHolder.findPlayer(memberId)
+                    when {
+                        member == null -> offlinePlayerIds.add(memberId)
+                        !isPlayerReachable(member, tableId) -> distantPlayerIds.add(memberId)
                     }
                 }
-                if (offlinePlayerIds.isNotEmpty() || distantPlayerIds.isNotEmpty()) {
-                    feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.StartBlockedByPlayers(offlinePlayerIds, distantPlayerIds))
-                    return@launch
-                }
-                if (withContext(dispatchers.main) { isTableSpaceObstructed(tableId) }) {
-                    feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.StartBlockedByTableSpace)
-                    return@launch
-                }
             }
-            val participants = if (room == null) emptyList() else withContext(dispatchers.main) { seatedParticipants.prepareStart(room) }
-            if (participants == null) {
-                feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.SeatedParticipantUnavailable)
-                return@launch
+            if (offlinePlayerIds.isNotEmpty() || distantPlayerIds.isNotEmpty()) {
+                feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.StartBlockedByPlayers(offlinePlayerIds, distantPlayerIds))
+                return null
             }
-            startThenRequestAdvance(
-                start = { gameplayAdmission.guarding { startPreparedGame(tableId, playerId, room, participants, matchSeed, seatOrder, matchId) } },
-                requestAdvance = advanceManager::request,
-                reportFailure = { error -> feedbackPublisher.publish(playerId, MinecraftRoomFeedbackResolver.startError(error)) },
-                reportHeld = { feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.WorldPaused) },
-            )
+            if (withContext(dispatchers.main) { isTableSpaceObstructed(tableId) }) {
+                feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.StartBlockedByTableSpace)
+                return null
+            }
         }
+        val participants = if (room == null) emptyList() else withContext(dispatchers.main) { seatedParticipants.prepareStart(room) }
+        if (participants == null) {
+            feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.SeatedParticipantUnavailable)
+            return null
+        }
+        return startThenRequestAdvance(
+            start = {
+                gameplayAdmission.guarding {
+                    startPreparedGame(tableId, playerId, room, participants, matchSeed, seatOrder, matchId, initialAutomaticControls)
+                }
+            },
+            requestAdvance = advanceManager::request,
+            reportFailure = { error -> feedbackPublisher.publish(playerId, MinecraftRoomFeedbackResolver.startError(error)) },
+            reportHeld = { feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.WorldPaused) },
+        )
     }
 
     /**
@@ -546,6 +583,7 @@ class MahjongTableRoomService internal constructor(
      * @param matchSeed 指定的對局種子。沒有時為 null。
      * @param seatOrder 指定的座位順序。沒有時為 null。
      * @param matchId 這一場的場次識別碼。
+     * @param initialAutomaticControls 一開始就啟用的自動操作。
      * @return 開局結果，成功時為對局 UUID。
      */
     private suspend fun startPreparedGame(
@@ -556,6 +594,7 @@ class MahjongTableRoomService internal constructor(
         matchSeed: MatchSeed?,
         seatOrder: List<Uuid>?,
         matchId: Uuid,
+        initialAutomaticControls: Map<Uuid, Set<String>>,
     ): Outcome<Uuid, RoomError> = withContext(dispatchers.main) {
         persistence.withParticipants(
             captures = participants,
@@ -594,6 +633,7 @@ class MahjongTableRoomService internal constructor(
                     matchSeed = matchSeed.takeIf { prepared == null },
                     seatOrder = seatOrder.takeIf { prepared == null },
                     matchId = matchId,
+                    initialAutomaticControls = initialAutomaticControls,
                 )
             } finally {
                 // 已提交的對局不能因後續通知失敗而按舊房間恢復位置。
@@ -859,16 +899,19 @@ class MahjongTableRoomService internal constructor(
  * @param requestAdvance 開局成功後登記對局推進。
  * @param reportFailure 開局失敗時回覆開局者。
  * @param reportHeld 開局因不准許遊戲推進而沒有提交時回覆開局者。
+ * @return [start] 的結果。
  */
 internal suspend fun startThenRequestAdvance(
     start: suspend () -> Outcome<Uuid, RoomError>?,
     requestAdvance: (Uuid) -> Unit,
     reportFailure: (RoomError) -> Unit,
     reportHeld: () -> Unit,
-) = deferringCommitFailures {
-    when (val result = start()) {
-        is Outcome.Success -> requestAdvance(result.value)
-        is Outcome.Error -> reportFailure(result.error)
-        null -> reportHeld()
+): Outcome<Uuid, RoomError>? = deferringCommitFailures {
+    start().also { result ->
+        when (result) {
+            is Outcome.Success -> requestAdvance(result.value)
+            is Outcome.Error -> reportFailure(result.error)
+            null -> reportHeld()
+        }
     }
 }

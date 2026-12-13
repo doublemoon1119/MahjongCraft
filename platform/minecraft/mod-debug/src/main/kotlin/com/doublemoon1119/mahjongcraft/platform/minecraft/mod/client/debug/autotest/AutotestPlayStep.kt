@@ -4,6 +4,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
@@ -24,6 +25,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Wor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomConfigSubmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugScriptedAiStrategy
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.serialization.json.JsonObject
 import net.minecraft.server.MinecraftServer
 import org.koin.core.context.GlobalContext
@@ -33,7 +35,7 @@ import kotlin.uuid.toJavaUuid
 import kotlin.uuid.toKotlinUuid
 
 /**
- * 以固定的種子開一局戰，三家 AI 以固定的腳本摸切，本機玩家開啟自動操作，原速打到結束並回房，再把房間還原，
+ * 以固定的種子開一局戰，三家 AI 以固定的腳本摸切，本機玩家從開局起就啟用自動操作，原速打到結束並回房，再把房間還原，
  * 讀出這一場的牌譜寫進報告並檢查發生了什麼。
  *
  * - 需要 `table` 步驟建立的牌桌，牌桌上有進行中的一場。`active` 情境在這一步開始時結束那一場；`idle` 情境先結束那一場、
@@ -113,14 +115,10 @@ internal object AutotestPlayStep : AutotestStep {
         checkNotNull(readback)
 
         val matchId = Uuid.random()
+        val seatOrder = DebugRoomCommand.seatOrder(readback.playerIds, playerId, SEAT)
         val soundsBefore = AutotestRuntime.peekSounds().size
-        if (!startFixedMatch(captured, server, tableId, readback, playerId, matchId)) return false
+        if (!startFixedMatch(server, readback, playerId, seatOrder, matchId)) return false
         if (scenario.failAfterStart) return check("The injected failure stops the play step after the start", false)
-
-        val game = readVenue(captured, tableId)?.game
-        if (!check("The fixed match is at the table", game?.matchId == matchId)) return false
-        val controls = AutotestServerTable.enableAutomaticControls(world, checkNotNull(game), playerId)
-        if (!check("The local player's automatic controls are on", controls == null, controls)) return false
 
         val returned = awaitReturn(captured, tableId, readback, matchId) ?: return false
         val sounds = AutotestRuntime.peekSounds().drop(soundsBefore).map(AutotestSoundRequest::soundId)
@@ -144,7 +142,10 @@ internal object AutotestPlayStep : AutotestStep {
         }
         check("The replay is written to the report", published == null, published?.let { "${it::class.simpleName}: ${it.message}" })
         if (facts == null) return false
-        checkFacts(facts, readback, playerId)
+        checkFacts(facts, readback, seatOrder)
+        val commands = debug.humanCommands.commands(matchId).filter { it.playerId == playerId }
+        val sources = AutotestHumanCommands.failure(commands, localDiscards = facts.discards.count { it.seat == SEAT })
+        check("Every local discard comes from the automatic controls", sources == null, sources ?: AutotestHumanCommands.summary(commands))
         check("Tile sounds play during the match", sounds.any { it.startsWith("mahjongcraft:tile.") }, sounds.filter { it.startsWith("mahjongcraft:") }.distinct().joinToString())
         return true
     }
@@ -207,53 +208,47 @@ internal object AutotestPlayStep : AutotestStep {
     }
 
     /**
-     * 以固定的種子與座位從 [room] 開這一場，確認牌桌上是這一場、四家的座位照要求排列。
+     * 以固定的種子與座位從 [room] 開這一場，本機玩家一開始就啟用自動操作，確認開局被採用。
      *
-     * 開局只要求一次：準備期間這一場就回到房間時不再開下一場，記為失敗。開局的工作必須正常結束，見 [ensureGameRunning]。
+     * - 開局的交易在鎖內確認房間仍是 [room]、座位包含每位成員，並把自動操作寫進新的對局；採用就代表三者都已提交。
+     * - 不等對局出現在牌桌上：這一場從第一個決策起自動進行，可能在任何取樣之前就打完。座位的實際排列由牌譜確認。
      *
-     * @param captured 開始時的世界、連線與伺服器。
      * @param server 開始時的伺服器。
-     * @param tableId 牌桌識別碼。
      * @param room 寫入固定設定後讀回的房間；房間不同時開局被拒。
      * @param playerId 本機玩家。
+     * @param seatOrder 要求的座位順序。
      * @param matchId 預先決定的場次。
-     * @return 開好時為 true；失敗已記錄。
+     * @return 開局被採用時為 true；失敗已記錄。
      */
     private suspend fun AutotestContext.startFixedMatch(
-        captured: AutotestWaitAnchors,
         server: MinecraftServer,
-        tableId: Uuid,
         room: Room,
         playerId: Uuid,
+        seatOrder: List<Uuid>,
         matchId: Uuid,
     ): Boolean {
-        val seatOrder = DebugRoomCommand.seatOrder(room.playerIds, playerId, SEAT)
-        var requested = false
-        val restart: suspend (Uuid, Room) -> RequestedStart? = restart@{ _, _ ->
-            if (requested) return@restart null.also { check("The fixed match is requested only once", false, "The match returned during its checks") }
-            requested = true
-            val start = try {
-                server.executeDeferred {
-                    server.playerList.getPlayer(playerId.toJavaUuid())?.let { player ->
-                        AutotestWorldServices.services(server).roomService.start(
-                            player = player,
-                            seatOrder = seatOrder,
-                            matchSeed = DebugRoomCommand.matchSeed(SEED_WORD),
-                            matchId = matchId,
-                            expectedRoom = room,
-                        )
-                    }
+        val outcome = CompletableDeferred<Outcome<Uuid, RoomError>?>()
+        val queued = try {
+            server.executeDeferred {
+                server.playerList.getPlayer(playerId.toJavaUuid())?.let { player ->
+                    AutotestWorldServices.services(server).roomService.start(
+                        player = player,
+                        seatOrder = seatOrder,
+                        matchSeed = DebugRoomCommand.matchSeed(SEED_WORD),
+                        matchId = matchId,
+                        expectedRoom = room,
+                        initialAutomaticControls = mapOf(playerId to AutotestServerTable.AUTOMATIC_CONTROLS),
+                        outcome = outcome,
+                    )
                 }
-            } catch (rejected: RejectedExecutionException) {
-                return@restart null.also { check("The fixed match start is queued", false, "The start could not be scheduled: $rejected") }
             }
-            RequestedStart(seat = SEAT, matchId = matchId, start = start)
+        } catch (rejected: RejectedExecutionException) {
+            return check("The fixed match start is queued", false, "The start could not be scheduled: $rejected")
         }
-        val started = ensureGameRunning(restart = restart, captured = captured)
-        if (!check("The fixed match is ready at the table", started)) return false
-        val game = readVenue(captured, tableId)?.game
-        val seats = game?.tableState?.players?.sortedBy { it.initialSeatIndex }?.map { it.id }
-        return check("The fixed match seats the members in the requested order", game?.matchId == matchId && seats == seatOrder, "$seats")
+        // 玩家不在伺服器時開局沒有排入，結果不會完成；先確認排入了開局的工作。開局工作失敗時例外往外傳，這一步失敗。
+        if (queued.await() == null) return check("The fixed match start is queued", false, "The local player is not on the server")
+        val result = outcome.await()
+        return check("The fixed match $matchId is adopted with the local player's automatic controls", result == Outcome.Success(room.id), "$result")
     }
 
     /**
@@ -350,15 +345,15 @@ internal object AutotestPlayStep : AutotestStep {
     }
 
     /**
-     * 檢查牌譜記下的這一場：本機玩家在固定的座位，恰好一局而且荒牌流局，正常結束，本機至少打出一張牌，兩組分數都涵蓋四家。
+     * 檢查牌譜記下的這一場：四家照要求的順序入座，恰好一局而且荒牌流局，正常結束，本機至少打出一張牌，兩組分數都涵蓋四家。
      *
      * @param facts 牌譜事實。
      * @param room 開局時的房間。
-     * @param playerId 本機玩家。
+     * @param seatOrder 要求的座位順序。
      */
-    private fun AutotestContext.checkFacts(facts: AutotestReplayFacts, room: Room, playerId: Uuid) {
+    private fun AutotestContext.checkFacts(facts: AutotestReplayFacts, room: Room, seatOrder: List<Uuid>) {
         val seats = room.playerIds.indices.toSet()
-        check("The replay seats the local player at seat $SEAT", facts.playerIds.getOrNull(SEAT) == playerId, "${facts.playerIds}")
+        check("The replay seats every member in the requested order", facts.playerIds == seatOrder, "${facts.playerIds}, requested $seatOrder")
         check("The replay has exactly one round", facts.roundCount == 1 && facts.roundCompletions.size == 1, "${facts.roundCount} rounds, ${facts.roundCompletions.size} completions")
         check("The round ends in an exhaustive draw", facts.roundCompletions.singleOrNull()?.classification == AutotestReplayFacts.EXHAUSTIVE_DRAW, "${facts.roundCompletions}")
         check("The round settles every seat", facts.roundCompletions.singleOrNull()?.settledScores?.keys == seats, "${facts.roundCompletions}")

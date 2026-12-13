@@ -192,8 +192,8 @@ internal class AutotestServerTable(val rule: String, val botName: String, val po
                 "wall=${table.tileWall.getAllTiles().size} discards=${table.discardOrder.joinToString(",")} hands=$hands"
         }
 
-        /** 替機器人開啟的自動操作。 */
-        private val AUTOMATIC_CONTROLS = setOf("mahjongcraft:auto_tsumogiri", "mahjongcraft:auto_win", "mahjongcraft:decline_calls")
+        /** 替機器人與 `play` 的本機玩家開啟的自動操作。 */
+        internal val AUTOMATIC_CONTROLS = setOf("mahjongcraft:auto_tsumogiri", "mahjongcraft:auto_win", "mahjongcraft:decline_calls")
 
         /**
          * 房間的牌局設定是否已經是指定的設定。

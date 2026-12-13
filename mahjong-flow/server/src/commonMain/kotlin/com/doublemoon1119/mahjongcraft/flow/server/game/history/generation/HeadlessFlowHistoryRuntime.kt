@@ -26,6 +26,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ForcedAuto
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameActionRouter
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameplayAdmission
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.HumanCommandObserver
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ReturnToRoomHold
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RoundConclusionFollowUp
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionAiDriver
@@ -239,6 +240,7 @@ class HeadlessFlowHistoryRuntime private constructor(
             val decisionRepository = if (stepTimer == null) gameRepository else StaleCountingGameRepository(gameRepository, stepTimer)
             val coordinator = GameFlowCoordinator(
                 gameplayAdmission = GameplayAdmission.ALWAYS,
+                humanCommandObserver = HumanCommandObserver.NONE,
                 gameActionRouter = router,
                 gameRepository = decisionRepository,
                 roundConclusionFollowUp = RoundConclusionFollowUp(

@@ -27,6 +27,7 @@ import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentEffectContext
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
+import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
@@ -545,6 +546,51 @@ class StartGameUseCaseTest {
 
         val game = assertNotNull(fixtures.gameRepo.getGame(roomId))
         assertEquals(game.tableState.players.associate { it.id to 37_000.milliseconds }, game.remainingReserveByPlayerId)
+    }
+
+    /** 開局一開始就啟用的自動操作與新的對局在同一筆交易寫入。 */
+    @Test
+    fun `initial automatic controls are committed with the new game`() = runTest {
+        val fixtures = Fixtures()
+        val room = readyRoom()
+        fixtures.roomRepo.setRoom(room)
+        val controls = mapOf(hostId to setOf(BuiltInAutomaticControlIds.AUTO_TSUMOGIRI))
+
+        assertTrue(fixtures.useCase(roomId, hostId, expectedRoom = room, initialAutomaticControls = controls) is Outcome.Success)
+
+        assertEquals(controls, assertNotNull(fixtures.gameRepo.getGame(roomId)).enabledAutomaticControlIdsByPlayerId)
+    }
+
+    /**
+     * 開局一開始就啟用的自動操作不符合時，開局以呼叫端錯誤失敗，房間不變：
+     *
+     * - 對象是 AI 或不在房間；
+     * - 控制集合為空或含規則不支援的控制；
+     * - 沒有提供預期的房間。
+     */
+    @Test
+    fun `invalid initial automatic controls leave the room intact`() = runTest {
+        val aiId = guestIds.last()
+        val room = readyRoom().copy(aiPlayerStrategyKeys = mapOf(aiId to "mahjongcraft:random"))
+        val tsumogiri = setOf(BuiltInAutomaticControlIds.AUTO_TSUMOGIRI)
+        val cases = listOf(
+            mapOf(aiId to tsumogiri) to room,
+            mapOf(Uuid.random() to tsumogiri) to room,
+            mapOf(hostId to emptySet<String>()) to room,
+            mapOf(hostId to setOf("mahjongcraft:unsupported")) to room,
+            mapOf(hostId to tsumogiri) to null,
+        )
+        cases.forEach { (controls, expectedRoom) ->
+            val fixtures = Fixtures()
+            fixtures.roomRepo.setRoom(room)
+
+            assertFailsWith<IllegalArgumentException> {
+                fixtures.useCase(roomId, hostId, expectedRoom = expectedRoom, initialAutomaticControls = controls)
+            }
+
+            assertEquals(room, fixtures.roomRepo.getRoom(roomId), "$controls")
+            assertNull(fixtures.gameRepo.getGame(roomId), "$controls")
+        }
     }
 
     /** 驗證開局時房間登記的 AI 玩家與策略會帶進 Game。 */

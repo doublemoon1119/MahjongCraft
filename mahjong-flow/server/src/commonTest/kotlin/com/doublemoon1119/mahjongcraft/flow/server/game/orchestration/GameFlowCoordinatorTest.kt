@@ -257,6 +257,7 @@ class GameFlowCoordinatorTest {
      * @property decisionTimerManager 管理決策剩餘時間的元件。
      * @property venueSynchronizer 記下決策計時校正後場地同步請求的同步服務。
      * @property decisionAvailabilityService 依呈現與在線狀態暫停或恢復決策計時的元件。
+     * @property adoptedHumanCommands 協調器回報的被採用真人命令，依回報順序。
      * @property coordinator 受測流程協調器。
      */
     private class Fixtures(
@@ -463,8 +464,10 @@ class GameFlowCoordinatorTest {
             abortGameHandler = abortGameHandler,
         )
         val roundConclusionClaims = RoundConclusionClaims()
+        val adoptedHumanCommands = mutableListOf<AdoptedHumanCommand>()
         val coordinator = GameFlowCoordinator(
             gameplayAdmission = gameplayAdmission,
+            humanCommandObserver = { adopted -> adoptedHumanCommands += adopted },
             claims = roundConclusionClaims,
             returnToRoomHold = ReturnToRoomHold.NONE,
             failurePolicy = failurePolicy,
@@ -4509,6 +4512,7 @@ class GameFlowCoordinatorTest {
         runCurrent()
         job.cancelAndJoin()
         assertTrue(cancelled.applied && cancelled.accepted)
+        assertEquals(listOf(HumanCommandSource.PLAYER, HumanCommandSource.PLAYER), fixtures.adoptedHumanCommands.map { it.source })
 
         val rejectedFirst = Fixtures(
             extraCommandHandlers = { registry -> registry.register(definition = scriptedHandler { _, _, _ -> throw FatalTestError() }) },
@@ -4517,6 +4521,48 @@ class GameFlowCoordinatorTest {
         val untouched = CommandAdoption()
         assertFailsWith<FatalTestError> { rejectedFirst.coordinator.dispatch(gameId, playerId, GameCommand.Extension(ScriptedCommand), adoption = untouched) }
         assertFalse(untouched.accepted)
+        assertEquals(emptyList(), rejectedFirst.adoptedHumanCommands)
+    }
+
+    /**
+     * 被採用的真人命令依決定者回報來源，每次分派一次：
+     *
+     * - 玩家自己送出為 [HumanCommandSource.PLAYER]；平台代送的機械動作為 [HumanCommandSource.SERVER_ACTION]。
+     * - 玩家啟用的自動操作為 [HumanCommandSource.AUTOMATIC_CONTROL]；逾時代打為 [HumanCommandSource.FORCED]。
+     * - 被拒絕的命令不回報。
+     */
+    @Test
+    fun `adopted human commands report who decided them`() = runTest {
+        val playerId = Uuid.random()
+        val turn = forcedTurn(playerId).copy(forcedAutoPlayPlayerIds = emptySet())
+        val discard = GameCommand.Discard(turn.tableState.players.first { it.id == playerId }.hand.lastDrawn!!.id)
+        fun adopted(source: HumanCommandSource) = listOf(AdoptedHumanCommand(gameId, turn.matchId, playerId, discard, source))
+
+        val played = Fixtures().apply { gameRepo.setGame(turn) }
+        played.coordinator.dispatch(gameId, playerId, discard)
+        assertEquals(adopted(HumanCommandSource.PLAYER), played.adoptedHumanCommands)
+
+        val mechanical = Fixtures().apply { gameRepo.setGame(turn) }
+        mechanical.coordinator.dispatch(gameId, playerId, discard, initiatedByPlayer = false)
+        assertEquals(adopted(HumanCommandSource.SERVER_ACTION), mechanical.adoptedHumanCommands)
+
+        val onBehalf = Fixtures().apply { gameRepo.setGame(turn) }
+        onBehalf.coordinator.dispatchOnBehalf(gameId, playerId, discard, expected = assertNotNull(onBehalf.coordinator.readGame(gameId)))
+        assertEquals(adopted(HumanCommandSource.SERVER_ACTION), onBehalf.adoptedHumanCommands)
+
+        val automatic = Fixtures().apply {
+            gameRepo.setGame(turn.copy(enabledAutomaticControlIdsByPlayerId = mapOf(playerId to setOf(BuiltInAutomaticControlIds.AUTO_TSUMOGIRI))))
+        }
+        assertTrue(automatic.coordinator.advanceAutomatedPlayerStep(gameId))
+        assertEquals(adopted(HumanCommandSource.AUTOMATIC_CONTROL), automatic.adoptedHumanCommands)
+
+        val forced = Fixtures().apply { gameRepo.setGame(turn.copy(forcedAutoPlayPlayerIds = setOf(playerId))) }
+        assertTrue(forced.coordinator.advanceAutomatedPlayerStep(gameId))
+        assertEquals(adopted(HumanCommandSource.FORCED), forced.adoptedHumanCommands)
+
+        val rejected = Fixtures().apply { gameRepo.setGame(turn.copy(forcedAutoPlayPlayerIds = setOf(playerId))) }
+        rejected.coordinator.dispatch(gameId, playerId, discard)
+        assertEquals(emptyList(), rejected.adoptedHumanCommands)
     }
 
     /**
