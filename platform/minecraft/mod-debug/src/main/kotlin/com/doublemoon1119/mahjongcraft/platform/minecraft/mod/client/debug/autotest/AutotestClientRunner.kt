@@ -249,7 +249,9 @@ internal class AutotestClientRunner(
     /**
      * 執行步驟；加速的一輪中由執行器取得刻速租約的步驟在租約下執行，見 [AutotestStepTickLease.RUNNER]。
      *
-     * - 閘門是任何一場對局正在自動推進；租約一發布就開始，不等加速刻。
+     * - 閘門在下列任一情況關上：任何一場對局正在自動推進、世界中還有到時間就自己消失的演出物件（見 [hasTimedPresentations]）、
+     *   在線玩家正在倒數決策時間（見 [hasOnlinePlayerCountdown]）；
+     *   租約一發布就開始，不等加速刻。
      * - 這一步期間所有對局的 AI 決策都不限等待：AI 等待上限以伺服器刻排程，閘門在刻結束才更新，加速時可能少算一刻。原速的一輪保留
      *   正式的上限。
      * - 兩邊實際完成的加速刻數記為 `tickLease` 計時，整步都在基準間隔進行的步驟看得出來。
@@ -268,7 +270,8 @@ internal class AutotestClientRunner(
         }
         val world = AutotestWorldServices.services(server)
         AutotestWorldServices.debug(server).aiDecisionTimeouts.overrideAll(Duration.INFINITE).use {
-            val ran = context.withTickLease(server, gateClosed = { world.advanceManager.isAnyAdvancing() }, awaitFastTick = false) { step.run(context) }
+            val gateClosed = { world.advanceManager.isAnyAdvancing() || hasTimedPresentations(server) || hasOnlinePlayerCountdown(server, world) }
+            val ran = context.withTickLease(server, gateClosed = gateClosed, awaitFastTick = false) { step.run(context) }
             ran?.second?.let { lease ->
                 context.timings += AutotestTiming(TICK_LEASE_TIMING, mapOf("serverCompleted" to lease.serverCompleted, "clientCompleted" to lease.clientCompleted))
             }

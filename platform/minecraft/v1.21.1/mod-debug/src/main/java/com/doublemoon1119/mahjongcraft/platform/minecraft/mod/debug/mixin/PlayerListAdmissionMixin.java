@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** 玩家一放進玩家清單就讓自動測試的刻速租約失效：租約只在本機一名玩家時有效。 */
+/** 玩家一放進玩家清單就通知自動測試的刻速租約（見 {@link AutotestTickRateOwners#playerAdmitted}）。 */
 @Mixin(PlayerList.class)
 public abstract class PlayerListAdmissionMixin {
     /** 所屬的伺服器。 */
@@ -29,6 +29,6 @@ public abstract class PlayerListAdmissionMixin {
         allow = 1
     )
     private void mahjongcraft$afterPlayerInserted(Connection connection, ServerPlayer player, CommonListenerCookie cookie, CallbackInfo ci) {
-        AutotestTickRateOwners.poison(server, "Player joined");
+        AutotestTickRateOwners.playerAdmitted(server, connection);
     }
 }

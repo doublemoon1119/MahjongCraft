@@ -18,7 +18,7 @@ import kotlin.uuid.Uuid
 /**
  * 自動測試觀察和牌演出的探針：記錄各步驟、在指定步驟注入一次故障，並在演出結算前於伺服器執行緒取快照。
  *
- * - 每種故障以桌子為範圍、武裝一次，觸發後解除並記錄。
+ * - 測試可以讓某張桌子的下一次演出在某一步故意失敗；每種失敗只發生一次，發生後記錄下來。
  * - 快照在探針被呼叫的當下取得：和牌的快照在演出工作結算、釋放忙碌標記之前；結算通知在釋放之後。
  * - 結算通知可能在伺服器執行緒以外到達，所有狀態以這個物件同步。
  *
@@ -34,7 +34,7 @@ internal class DebugWinPresentationProbe(
     private val authoritativeStore: AuthoritativeStateStore,
 ) : WinPresentationProbe,
     TablePresentationSettlementListener {
-    /** 各桌的紀錄與武裝。 */
+    /** 各桌的紀錄，以及還沒發生的故意失敗。 */
     private val tables = mutableMapOf<Uuid, TableRecord>()
 
     /**
@@ -72,13 +72,31 @@ internal class DebugWinPresentationProbe(
     }
 
     /**
-     * 清掉桌子的所有紀錄與武裝。
+     * 清掉桌子的所有紀錄與還沒發生的故意失敗。
      *
      * @param tableId 牌桌。
      */
     @Synchronized
     fun clear(tableId: Uuid) {
         tables -= tableId
+    }
+
+    /**
+     * 取消桌子還沒發生的故意失敗，保留已記下的觀察。對局結束時呼叫：
+     *
+     * - 沒觸發的故障不帶到下一場。
+     * - 觀察留到自動測試自己清掉，所以對局在測試讀取之前就結束時也讀得到。
+     *
+     * @param tableId 牌桌。
+     */
+    @Synchronized
+    fun disarm(tableId: Uuid) {
+        val record = tables[tableId] ?: return
+        record.adjusterFault = false
+        record.reorderFault = false
+        record.hideFault = null
+        // 已排入哨兵的恢復可見故障保留，供測試檢查哨兵的清理，但之後不再觸發。
+        record.restoreFault?.let { restore -> if (restore.targetTileId == null) record.restoreFault = null else restore.cancelled = true }
     }
 
     /**
@@ -116,7 +134,7 @@ internal class DebugWinPresentationProbe(
     }
 
     /**
-     * 和牌調整器鏈的最後一個調整：武裝時丟一般例外，否則原樣回傳。
+     * 和牌調整器鏈的最後一個調整：測試要求故意失敗時丟一般例外，否則原樣回傳。
      *
      * @param tableId 演出所屬的牌桌。
      * @param request 演出請求。
@@ -176,7 +194,7 @@ internal class DebugWinPresentationProbe(
     }
 
     override fun beforeVisibilityRestore(tableId: Uuid, tileId: Uuid, hideStep: AnimationStep.SetInvisible?) {
-        val restore = synchronized(this) { record(tableId).restoreFault?.takeIf { it.targetTileId == tileId && !it.fired } } ?: return
+        val restore = synchronized(this) { record(tableId).restoreFault?.takeIf { it.targetTileId == tileId && !it.fired && !it.cancelled } } ?: return
         val tile = currentMatchId(tableId)?.let { matchId -> findTile(matchId, tileId) }
         val queued = tile?.queuedSteps().orEmpty()
         synchronized(this) {
@@ -266,12 +284,12 @@ internal class DebugWinPresentationProbe(
         CANCELLATION,
     }
 
-    /** 一張桌子的紀錄與武裝。 */
+    /** 一張桌子的紀錄，以及還沒發生的故意失敗。 */
     private class TableRecord {
         /** 調整器鏈被呼叫的次數。 */
         var adjusterCalls = 0
 
-        /** 調整器鏈是否武裝了故障。 */
+        /** 調整器鏈是否要故意失敗。 */
         var adjusterFault = false
 
         /** 調整器鏈的故障是否觸發過。 */
@@ -280,13 +298,13 @@ internal class DebugWinPresentationProbe(
         /** 理牌排好的牌，依呼叫順序。 */
         val reorderedTileIds = mutableListOf<Uuid>()
 
-        /** 理牌是否武裝了故障。 */
+        /** 理牌是否要故意失敗。 */
         var reorderFault = false
 
         /** 理牌的故障是否觸發過。 */
         var reorderFaultFired = false
 
-        /** 展示隱形武裝的故障。 */
+        /** 讓牌隱形的那一步要怎麼故意失敗。 */
         var hideFault: FaultKind? = null
 
         /** 展示隱形的故障觸發時的那張牌。 */
@@ -313,7 +331,7 @@ internal class DebugWinPresentationProbe(
 }
 
 /**
- * 恢復可見故障的武裝與觀察結果。
+ * 恢復可見故障的設定與觀察結果。
  *
  * @property sentinel 排在展示隱形步驟之前、與它相等的哨兵。
  * @property unrelatedMove 排在哨兵之後的無關移動。
@@ -336,6 +354,10 @@ internal class RestoreFault {
     /** 故障是否觸發過。 */
     @Volatile
     var fired = false
+
+    /** 對局結束時還沒觸發，之後不再觸發。 */
+    @Volatile
+    var cancelled = false
 
     /** 故障觸發時那張牌的展示隱形步驟。 */
     @Volatile
@@ -405,7 +427,7 @@ internal data class DebugRestoreFaultObservation(
  * @property reorderFaultFired 理牌的故障是否觸發過。
  * @property hideFaultTileId 展示隱形的故障觸發時的那張牌。沒有觸發時為 null。
  * @property hideFaultThrown 展示隱形的故障丟出的例外。沒有觸發時為 null。
- * @property restoreFault 恢復可見的故障在讀取當下的副本。沒有武裝時為 null。
+ * @property restoreFault 恢復可見的故障在讀取當下的副本。沒有要求時為 null。
  * @property wins 和牌演出結算前的快照。
  * @property settled 呈現工作的結算通知。
  */

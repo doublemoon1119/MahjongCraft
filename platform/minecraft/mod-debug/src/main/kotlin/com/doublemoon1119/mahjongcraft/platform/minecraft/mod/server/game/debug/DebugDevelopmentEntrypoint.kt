@@ -114,7 +114,7 @@ class DebugDevelopmentEntrypoint : MahjongCraftDevelopmentEntrypoint {
         assembly.get<TableEndListeners>().register { tableId ->
             continuationState.clear(tableId)
             showcaseOverride.clear(tableId)
-            probe.clear(tableId)
+            probe.disarm(tableId)
             debug.drawAttempts.clear(tableId)
         }
         runtime.attach(DebugWorldServices.KEY, debug)

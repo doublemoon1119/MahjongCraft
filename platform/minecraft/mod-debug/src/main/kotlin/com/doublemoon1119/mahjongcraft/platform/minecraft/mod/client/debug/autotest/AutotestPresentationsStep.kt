@@ -4,6 +4,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TablePresentationEntity
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.server.MinecraftServer
@@ -23,6 +25,9 @@ import kotlin.uuid.Uuid
 internal object AutotestPresentationsStep : AutotestStep {
     override val id: String = "presentations"
 
+    /** 截圖要對準動畫播到的某個畫面，預覽依世界時間到期；加速時用戶端看到之前預覽可能已播完，所以以原本的速度執行。 */
+    override val tickLease: AutotestStepTickLease = AutotestStepTickLease.NONE
+
     override suspend fun run(context: AutotestContext) {
         if (!context.teleport(x = 0.5, y = -60.0, z = 1.5, yaw = 0f, pitch = 35f)) return
         PRESENTATIONS.forEach { presentation -> if (!runPresentation(context, presentation)) return }
@@ -38,15 +43,25 @@ internal object AutotestPresentationsStep : AutotestStep {
     private suspend fun runPresentation(context: AutotestContext, presentation: Presentation): Boolean {
         val before = context.modEntityPositions().keys
         if (!context.runCheckedCommand(presentation.command)) return false
-        val spawned = context.waitUntil { (context.modEntityPositions().keys - before).isNotEmpty() }
+        // 一出現就記下預覽的桌上表演，之後任何一個在用戶端看到之前離開伺服器，就不會再等到。
+        val expected = mutableSetOf<UUID>()
+        val spawned = context.waitUntil { context.newTablePresentationIds(before).also { expected += it }.isNotEmpty() }
         if (!context.check("Presentation ${presentation.name} spawns its entities", spawned)) return false
         val firstSeen = mutableMapOf<UUID, Boolean>()
-        val paired = context.waitUntil {
+        val pairing = context.awaitOutcome("Presentation ${presentation.name} pairing") {
             val serverIds = context.newTablePresentationIds(before)
+            expected += serverIds
             serverIds.forEach { id -> context.clientTablePresentation(id)?.let { entity -> firstSeen.getOrPut(id) { entity.displayConfirmed } } }
-            serverIds.isNotEmpty() && firstSeen.keys.containsAll(serverIds)
+            val lost = expected - serverIds - firstSeen.keys
+            when {
+                lost.isNotEmpty() -> AutotestWaitOutcome.Failed("The preview removed $lost before the client saw them")
+                firstSeen.keys.containsAll(expected) -> AutotestWaitOutcome.Ready(Unit)
+                else -> AutotestWaitOutcome.Pending("${firstSeen.size} of ${expected.size} seen")
+            }
         }
-        if (!context.check("Presentation ${presentation.name} pairs its table presentations with the client", paired, "${firstSeen.size} seen")) return false
+        val paired = pairing is AutotestWaitResult.Ready
+        val pairingDetail = (pairing as? AutotestWaitResult.Failed)?.reason ?: "${firstSeen.size} seen"
+        if (!context.check("Presentation ${presentation.name} pairs its table presentations with the client", paired, pairingDetail)) return false
         val hidden = firstSeen.filterValues { confirmed -> !confirmed }.keys
         context.check("Presentation ${presentation.name} is confirmed when the client first sees it", hidden.isEmpty(), "${hidden.size} of ${firstSeen.size} unconfirmed")
         context.waitTicks(presentation.captureTicks)

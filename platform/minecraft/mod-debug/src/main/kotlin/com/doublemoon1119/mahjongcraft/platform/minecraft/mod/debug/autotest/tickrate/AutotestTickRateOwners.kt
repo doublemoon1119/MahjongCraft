@@ -3,6 +3,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.ti
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.ServerLoopSampleListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.setServerLoopSampleListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestBotPlayer
+import net.minecraft.network.Connection
 import net.minecraft.server.MinecraftServer
 import java.util.Collections
 import java.util.WeakHashMap
@@ -110,6 +112,18 @@ object AutotestTickRateOwners {
     @JvmStatic
     fun poison(server: MinecraftServer, reason: String) {
         get(server)?.poison(reason)
+    }
+
+    /**
+     * 玩家剛放進玩家清單（伺服器主執行緒）。租約只在本機一名玩家時有效，所以記下干擾；
+     * 自動測試自己加入的機器人玩家除外：它收到的封包都直接丟掉，看不到加速。
+     *
+     * @param server 伺服器。
+     * @param connection 加入的連線。
+     */
+    @JvmStatic
+    fun playerAdmitted(server: MinecraftServer, connection: Connection) {
+        if (!AutotestBotPlayer.isJoining(connection)) poison(server, "Player joined")
     }
 
     /**

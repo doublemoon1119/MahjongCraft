@@ -33,6 +33,9 @@ internal object AutotestBotPlayer {
     /** 每位在線機器人的連線，以它的連線處理器找。離開或存檔清理時移除。以自身同步讀寫。 */
     private val connections = WeakHashMap<ServerGamePacketListenerImpl, Connection>()
 
+    /** 正在經玩家加入流程放進玩家清單的機器人連線。只在伺服器主執行緒讀寫。 */
+    private val joining = mutableSetOf<Connection>()
+
     /**
      * 讓一位機器人玩家加入伺服器。需要在伺服器主執行緒上呼叫。
      *
@@ -45,10 +48,23 @@ internal object AutotestBotPlayer {
         val connection = Connection(PacketFlow.SERVERBOUND)
         // 通道建立時會通知連線它已經連上；送往機器人的封包經過丟棄的處理器，不會累積在記憶體中。
         EmbeddedChannel(DiscardingOutbound(player), connection)
-        placeNewPlayer(server, connection, player)
+        joining += connection
+        try {
+            placeNewPlayer(server, connection, player)
+        } finally {
+            joining -= connection
+        }
         synchronized(connections) { connections[player.connection] = connection }
         return player
     }
+
+    /**
+     * 連線是否為正在加入的機器人。需要在伺服器主執行緒上呼叫。
+     *
+     * @param connection 正在放進玩家清單的連線。
+     * @return 由 [join] 加入的機器人連線時為 true。
+     */
+    fun isJoining(connection: Connection): Boolean = connection in joining
 
     /**
      * 機器人玩家的識別碼。離線模式下由名稱決定，不在線時也查得到。

@@ -41,9 +41,6 @@ import kotlin.uuid.toKotlinUuid
 internal object AutotestOpeningRetirementStep : AutotestStep {
     override val id: String = "opening-retirement"
 
-    /** 骰子的壽命以刻計，加速時用戶端可能錯過骰子與點數面板同時出現的時機；等待改為以伺服器期限結束之前不加速。 */
-    override val tickLease: AutotestStepTickLease = AutotestStepTickLease.NONE
-
     override suspend fun run(context: AutotestContext) {
         val tableId = AutotestTable.tableId
         if (!context.check("The table is set up", tableId != null)) return
@@ -204,7 +201,8 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
      * 客戶端從未把它們當成已確認的：
      *
      * - 骰子屬於被中止的那一場，場地已沒有那一場，所以移除。
-     * - 點數面板以投擲判斷，在存下的截止時間之前就移除，表示是因投擲已無效而移除，不是到期。
+     * - 點數面板以投擲判斷，在截止時間之前就移除，表示是因投擲已無效而移除，不是到期。載入前把截止時間改到很遠之後，
+     *   不受中止到載入之間經過多少刻影響。
      *
      * 對照是中止之前那次開局的骰子：它們在客戶端確認過，步驟的紀錄也記到。重新載入的實例另用一份紀錄。
      *
@@ -222,8 +220,13 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
         AutotestDisplayConfirmations.observe { reloaded ->
             val replay = onServer { server ->
                 val level = server.overworld()
-                val end = DiceRollPresentationEntity(world = level).apply { load(opening.savedStage) }.endGameTime
-                AbortedReplay(deadline = end, deadlineAhead = end > level.gameTime, ids = reload(server, opening.savedDice, opening.savedStage, fresh = false))
+                // 存下的截止時間改到載入時之後很遠（顯示時間的長度不變），點數面板在截止前離開只可能是因為投擲已無效；
+                // 伺服器在中止之後到載入之前跑了多少刻都不影響。
+                val stage = opening.savedStage.copy()
+                val end = level.gameTime + RELOADED_STAGE_DEADLINE_TICKS
+                stage.putLong(STAGE_NBT_KEY_END_GAME_TIME, end)
+                stage.putLong(STAGE_NBT_KEY_REVEAL_GAME_TIME, end - DiceRollAnimationSpec.EXTRA_VIEWING_TICKS)
+                AbortedReplay(deadline = end, deadlineAhead = end > level.gameTime, ids = reload(server, opening.savedDice, stage, fresh = false))
             }
             check("The aborted roll's saved deadline is still ahead when it is reloaded", replay.deadlineAhead)
             // 從載入後的第一次檢查起記下點數面板離開伺服器的時刻。
@@ -684,4 +687,13 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
 
     /** 找桌旁骰子與點數面板的水平與垂直範圍。 */
     private const val SEARCH_RADIUS = 16.0
+
+    /** 重新載入被中止那一次投擲的點數面板時，截止時間距離載入時的刻數；遠多於整次自動測試會跑的刻數。 */
+    private const val RELOADED_STAGE_DEADLINE_TICKS = 1_000_000L
+
+    /** 點數面板存檔中的截止時間欄位，與 [DiceRollPresentationEntity] 的存檔格式相同。 */
+    private const val STAGE_NBT_KEY_END_GAME_TIME = "EndGameTime"
+
+    /** 點數面板存檔中的揭曉時間欄位，與 [DiceRollPresentationEntity] 的存檔格式相同。 */
+    private const val STAGE_NBT_KEY_REVEAL_GAME_TIME = "RevealGameTime"
 }
