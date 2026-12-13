@@ -6,6 +6,8 @@
   "mixins": [
     "MinecraftServerTickSampleMixin",
     "PlayerListAdmissionMixin",
+    "ServerGamePacketListenerBreakMixin",
+    "ServerPlayerGameModeBreakMixin",
     "ServerTickRateManagerMixin",
     "TickRateManagerWriteMixin"
   ],
