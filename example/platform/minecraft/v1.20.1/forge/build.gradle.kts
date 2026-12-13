@@ -141,6 +141,7 @@ mixin {
     config("mahjongcraft.forge.mixins.json")
     config("mahjongcraft.mixins.json")
     config("mahjongcraft.debug.mixins.json")
+    config("mahjongcraft.debug.server.mixins.json")
 }
 
 tasks.jar {
