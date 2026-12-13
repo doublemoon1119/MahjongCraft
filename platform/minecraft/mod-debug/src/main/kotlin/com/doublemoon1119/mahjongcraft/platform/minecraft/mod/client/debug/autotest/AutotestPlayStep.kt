@@ -9,12 +9,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AdoptedHum
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.AutotestClientTickLease
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.AutotestTickLeaseRelease
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.acquireTickLease
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.awaitClientRestored
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.awaitTickLeaseQuota
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.releaseTickLease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientAutomaticControlStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPlayEvidence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPlayFixture
@@ -22,15 +16,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPlayMatchResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPlaySettlement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReplayFingerprint
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestTickMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitAnchors
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.TableHelperWaits
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.VenueSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.executeDeferred
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tickrate.TickLeaseOutcome
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.baselineTickIntervalNanos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestArchiveOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestReplayArchive
@@ -42,13 +33,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomConfigSubmiss
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugScriptedAiStrategy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import net.minecraft.server.MinecraftServer
 import org.koin.core.context.GlobalContext
 import java.util.concurrent.RejectedExecutionException
-import kotlin.time.Duration
 import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
@@ -82,9 +70,6 @@ internal object AutotestPlayStep : AutotestStep {
 
     /** 固定開局的版本；開局的設定、種子或策略改變時遞增。 */
     private const val FIXTURE_VERSION = 1
-
-    /** 加速的一輪的每刻間隔：原版的十倍速。 */
-    private const val INTERVAL_NANOS = 5_000_000L
 
     /** 整場正常結束時，證據記下的結束原因。 */
     private const val COMPLETED = "completed"
@@ -150,7 +135,7 @@ internal object AutotestPlayStep : AutotestStep {
         val matchId = Uuid.random()
         val seatOrder = DebugRoomCommand.seatOrder(readback.playerIds, playerId, SEAT)
         val playMark = TimeSource.Monotonic.markNow()
-        val played = playMatch(server, world, captured, readback, playerId, seatOrder, matchId, scenario) ?: return false
+        val played = playMatch(server, captured, readback, playerId, seatOrder, matchId, scenario) ?: return false
         val (returned, lease) = played
         val playMillis = playMark.elapsedNow().inWholeMilliseconds
 
@@ -283,14 +268,9 @@ internal object AutotestPlayStep : AutotestStep {
     }
 
     /**
-     * 開這一場並等它回到房間。
-     *
-     * - 兩種模式都讓這張牌桌的 AI 決策不限等待，回到房間之後改回：AI 的結果與等待上限誰先到不影響這一場。卡住由 CI 的時間上限回報。
-     * - 加速的一輪在開局之前取得刻速租約（[INTERVAL_NANOS]），閘門是這張牌桌正在推進；兩邊各完成一個加速刻之後才開局，回到房間之後
-     *   釋放並確認伺服器改回、用戶端回到原版換算、沒有干擾。原速的一輪不取得租約。
+     * 開這一場並等它回到房間，加速與 AI 等待見 [withMatchAcceleration]。
      *
      * @param server 開始時的伺服器。
-     * @param world 開始時的伺服器的服務。
      * @param captured 開始時的世界、連線與伺服器。
      * @param room 寫入固定設定後讀回的房間。
      * @param playerId 本機玩家。
@@ -301,48 +281,16 @@ internal object AutotestPlayStep : AutotestStep {
      */
     private suspend fun AutotestContext.playMatch(
         server: MinecraftServer,
-        world: WorldEntryServices,
         captured: AutotestWaitAnchors,
         room: Room,
         playerId: Uuid,
         seatOrder: List<Uuid>,
         matchId: Uuid,
         scenario: AutotestPlayScenario,
-    ): Pair<Room, AutotestPlayLease?>? {
-        val accelerated = AutotestClientRunner.tickMode() == AutotestTickMode.ACCELERATED
-        var lease: AutotestClientTickLease? = null
-        var release: AutotestTickLeaseRelease? = null
-        val returned = AutotestWorldServices.debug(server).aiDecisionTimeouts.override(room.id, Duration.INFINITE).use {
-            try {
-                if (accelerated) {
-                    val acquisition = acquireTickLease(intervalNanos = INTERVAL_NANOS, gateClosed = { world.advanceManager.isAdvancing(room.id) })
-                    val held = acquisition.lease ?: return null.also { check("The tick lease is acquired", false, acquisition.failure) }
-                    lease = held
-                    val quota = awaitTickLeaseQuota(held, quota = 1) { server.tickCount }
-                    if (!check("Both sides complete an accelerated tick before the start", quota == null, quota)) return null
-                }
-                if (!startFixedMatch(server, room, playerId, seatOrder, matchId)) return null
-                if (scenario.failAfterStart) return null.also { check("The injected failure stops the play step after the start", false) }
-                awaitReturn(captured, room.id, room, matchId)
-            } finally {
-                lease?.let { held -> release = withContext(NonCancellable) { releaseTickLease(held) } }
-            }
-        } ?: return null
-        val held = lease ?: return returned to null
-        val ended = checkNotNull(release)
-        val result = ended.result
-        if (!check("The tick lease restores the server's tick rate", result?.outcome == TickLeaseOutcome.RESTORED && result.interference == null, "$result ${ended.failure}")) return null
-        val restored = awaitClientRestored(held)
-        if (!check("The client converts with the vanilla interval after the lease", restored == null, restored)) return null
-        val evidence = AutotestPlayLease(
-            baselineIntervalNanos = baselineTickIntervalNanos,
-            intervalNanos = INTERVAL_NANOS,
-            restore = checkNotNull(result).outcome.name.lowercase().replace('_', '-'),
-            interference = result.interference,
-            serverCompleted = result.server?.completed ?: 0L,
-            clientCompleted = ended.client.completions,
-        )
-        return returned to evidence
+    ): Pair<Room, AutotestPlayLease?>? = withMatchAcceleration(server, room.id) {
+        if (!startFixedMatch(server, room, playerId, seatOrder, matchId)) return@withMatchAcceleration null
+        if (scenario.failAfterStart) return@withMatchAcceleration null.also { check("The injected failure stops the play step after the start", false) }
+        awaitReturn(captured, room.id, room, matchId)
     }
 
     /**

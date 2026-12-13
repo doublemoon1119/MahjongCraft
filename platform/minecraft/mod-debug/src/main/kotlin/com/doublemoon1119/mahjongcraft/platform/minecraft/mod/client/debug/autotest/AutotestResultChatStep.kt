@@ -22,8 +22,10 @@ import kotlin.uuid.toKotlinUuid
 /**
  * 打完一場一局戰，檢查客戶端實際收到結果並印出聊天：每一局的結算各一則，終局一則，終局排在最後。
  *
- * - 中止牌桌上的對局，把房間改成一局戰再開一場，本機玩家開啟自動操作，不需要任何輸入就打到終局。
+ * - 中止牌桌上的對局，把房間改成一局戰再開一場，本機玩家開啟自動操作，不需要任何輸入就打到終局。從開這一場到牌桌回到房間
+ *   可以加速，見 [withMatchAcceleration]；之後的檢查都以原速進行。
  * - 一局戰可能因連莊或流局重來打不只一局，結算的則數以伺服器上這一場開過的局數為準。
+ * - 這一場打完之後，在回到房間之前由回房等待點停住，讀取結束的對局之後才放行；不然回房可能在兩次讀取之間完成，對局已經不在。
  * - 終局訊息列出的名次與分數和伺服器固定的終局結果相同，本機玩家的名字在其中。
  * - 終局之後牌桌自行回到房間。一回到房間就關上牌桌的呈現等待點、以同樣的座位開下一場，新場的座位工作停在等待點時：
  *   - 伺服器與客戶端都已沒有剛結束那一場的牌。
@@ -42,13 +44,15 @@ internal object AutotestResultChatStep : AutotestStep {
         if (!context.check("The table is a room before the step", context.endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest frees the table for a one-hand match"))) return
         val original = AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig
         if (!context.check("The room has settings", original != null)) return
-        val played = context.playOneHandMatch(tableId, checkNotNull(original))
-        if (played != null) {
+        checkNotNull(original)
+        val server = context.client.singleplayerServer
+        if (!context.check("An integrated server runs the table", server != null)) return
+        val played = context.withMatchAcceleration(checkNotNull(server), tableId) {
+            val played = context.playOneHandMatch(tableId, original) ?: return@withMatchAcceleration null
             val returned = context.waitUntil { AutotestWorldServices.services().roomRepository.getRoom(tableId) != null }
-            if (context.check("The table returns to the room after the match", returned)) {
-                context.checkImmediateRematch(tableId, played)
-            }
+            played.takeIf { context.check("The table returns to the room after the match", returned) }
         }
+        if (played != null) context.checkImmediateRematch(tableId, played.first)
         val inRoom = context.endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest ends the result chat step")
         if (!context.check("The table is a room at the end of the step", inRoom)) return
         if (AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig != original) {
@@ -65,15 +69,18 @@ internal object AutotestResultChatStep : AutotestStep {
      */
     private suspend fun AutotestContext.playOneHandMatch(tableId: Uuid, original: GameConfig): PlayedMatch? {
         // 開局到可以操作之前，這一場的第一局不會結算，所以清掉聊天之後記到的結果都屬於這一場。
-        val started = startAutomaticOneHandMatch(tableId, original, beforeAutomaticPlay = AutotestRuntime::clearChat) ?: return null
-
-        var ended: Game? = null
-        val over = waitUntil {
-            ended = AutotestWorldServices.services().gameRepository.getGame(tableId)?.takeIf { it.matchId == started.matchId && it.isMatchOver }
-            ended != null
+        val returnGate = AutotestWorldServices.debug().returnGate
+        returnGate.arm(tableId)
+        val game = try {
+            val started = startAutomaticOneHandMatch(tableId, original, beforeAutomaticPlay = AutotestRuntime::clearChat) ?: return null
+            val held = waitUntil { returnGate.heldMatch(tableId) == started.matchId }
+            if (!check("The one-hand match plays to its end and waits before returning to the room", held, "held ${returnGate.heldMatch(tableId)}")) return null
+            val ended = AutotestWorldServices.services().gameRepository.getGame(tableId)?.takeIf { it.matchId == started.matchId && it.isMatchOver }
+            if (!check("The ended match is still at the table", ended != null)) return null
+            checkNotNull(ended)
+        } finally {
+            returnGate.release(tableId)
         }
-        if (!check("The one-hand match plays to its end", over)) return null
-        val game = checkNotNull(ended)
         val result = game.matchResult
         if (!check("The ended match has a fixed result", result != null)) return null
         val printed = waitUntil { AutotestRuntime.peekChat().any { it.hasKey(MinecraftMessageKeys.RANKING_LINE) } }
