@@ -161,6 +161,34 @@ class ChangeAiStrategyUseCaseTest {
         assertEquals(RoomError.NotAiPlayer(guestId, roomId), result.error)
     }
 
+    /** 指定的房間實例已換掉時以版面衝突拒絕，房間不被寫入；實例相符時照常更換。 */
+    @Test
+    fun `a change for another room instance is refused`() = runTest {
+        val roomRepo = FakeRoomRepository()
+        val useCase = ChangeAiStrategyUseCase(roomRepo, strategyRegistry())
+        val aiId = Uuid.random()
+        val room = Room(
+            id = roomId,
+            hostId = hostId,
+            gameConfig = GameConfig(config),
+            playerIds = listOf(hostId, aiId),
+            readyPlayerIds = listOf(aiId),
+            aiPlayerStrategyKeys = mapOf(aiId to "mahjongcraft:random"),
+        )
+        roomRepo.setRoom(room)
+
+        assertEquals(
+            expected = Outcome.Error(RoomError.RoomLayoutConflict(roomId)),
+            actual = useCase(roomId, hostId, aiId, "mymod:hard", expectedInstanceId = Uuid.random()),
+        )
+        assertEquals(room, roomRepo.getRoom(roomId))
+        assertEquals(
+            expected = Outcome.Success("mahjongcraft:random"),
+            actual = useCase(roomId, hostId, aiId, "mymod:hard", expectedInstanceId = room.admission.instanceId),
+        )
+        assertEquals("mymod:hard", roomRepo.getRoom(roomId)?.aiPlayerStrategyKeys?.get(aiId))
+    }
+
     /**
      * 建立登記了本測試用到的策略 key 的 registry。策略本身不會被建立。
      *

@@ -3,16 +3,27 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameplayAdmission
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAdmitted
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AbortGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverResultDelivery
+import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.ChangeAiStrategyUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.UpdateConfigUseCase
+import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.AiDecisionTimeoutOverrides
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePropRestoreDebts
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.animation.DebugAnimationCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.DebugHumanCommandLog
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.character.DebugSeatedParticipantCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.decision.DebugDecisionCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.history.DebugHistoryCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.history.HistoryGenerationController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugDealOccupantProbe
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugDecisionTimerHold
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugDrawAttempts
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugEntitySpawnFault
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugPresentationCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugRemovedMatchClears
@@ -22,6 +33,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugWinPresentationProbe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.progression.DebugProgressionCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.progression.DebugRoundCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.result.DebugResultMarkers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.room.DebugRoomCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugScenarioCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.stress.DebugStressCommand
@@ -31,6 +43,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeAttachmentKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
+import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinShowcaseOverride
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresenter
 
@@ -57,16 +70,28 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresent
  * @property spawnFault 讓自動測試使指定牌桌的實體生成失敗。
  * @property dealOccupant 讓自動測試在沒有實體牌牆的發牌生成牌之前佔用它的 UUID。
  * @property returnGate 讓自動測試在對局自然結束、回到房間之前停下。
+ * @property humanCommands 讓自動測試讀取一場對局中被採用的真人命令與它們的來源。
+ * @property aiDecisionTimeouts 讓自動測試換掉一局的 AI 決策等待上限。
  * @property removedMatchClears 讓自動測試確認被移除的對局確實執行了清除。
- * @property winPresentationProbe 讓自動測試在和牌與流局演出步驟注入失敗並讀取觀察結果。
+ * @property winPresentationProbe 讓自動測試在和牌演出步驟注入失敗並讀取觀察結果。
+ * @property drawAttempts 讓自動測試把一次流局演出的觀察與故障綁定到它等待的那一次。
+ * @property decisionTimerHold 讓自動測試停住指定場地的決策計時。
+ * @property resultMarkers 讓自動測試在一段結果封包都已排出之後收到標記。
+ * @property decisionAvailability 讓自動測試在停住決策計時之後校正一次場地的計時。
  * @property tableTickRecorder 讓自動測試讀取伺服器每一刻記下的牌桌演出變化。
  * @property gameAbort 讓自動測試中止對局。
+ * @property matchAbort 讓自動測試以場次中止對局，見 [AbortGameUseCase.abortMatch]。
  * @property tablePropPresenter 讓自動測試查詢桌中央的預約。
  * @property tablePropRestoreDebts 讓自動測試查詢桌上物件還沒重擺的牌桌。
  * @property resultDelivery 讓自動測試查詢伺服器已收下的局結算。
  * @property gameFlowCoordinator 讓自動測試在伺服器端送出命令與執行恢復流程。
  * @property winShowcaseOverride 讓自動測試指定下一次和牌的展示理由。
  * @property tableStateDelivery 讓自動測試確認牌桌狀態的送出來源沒有換掉。
+ * @property updateRoomConfig 讓自動測試把指定場地的房間設定改回去，不經玩家目前所在的房間解析。
+ * @property changeAiStrategy 讓自動測試以房主身分更換指定場地房間中 AI 的策略，不經玩家目前所在的房間解析。
+ * @property configPresentations 讓自動測試以與房間畫面相同的審查準備房間設定。
+ * @property moduleRegistry 讓自動測試以與房間畫面相同的審查準備房間設定。
+ * @property gameplayAdmission 讓自動測試在伺服器端送出命令與執行恢復流程時，等到准許遊戲推進，見 [runAdmitted]。
  */
 internal class DebugWorldServices(
     val historyGeneration: HistoryGenerationController,
@@ -87,16 +112,28 @@ internal class DebugWorldServices(
     val spawnFault: DebugEntitySpawnFault,
     val dealOccupant: DebugDealOccupantProbe,
     val returnGate: DebugReturnToRoomGate,
+    val humanCommands: DebugHumanCommandLog,
+    val aiDecisionTimeouts: AiDecisionTimeoutOverrides,
     val removedMatchClears: DebugRemovedMatchClears,
     val winPresentationProbe: DebugWinPresentationProbe,
+    val drawAttempts: DebugDrawAttempts,
+    val decisionTimerHold: DebugDecisionTimerHold,
+    val resultMarkers: DebugResultMarkers,
+    val decisionAvailability: GameDecisionAvailabilityService,
     val tableTickRecorder: DebugTableTickRecorder,
     val gameAbort: GameAbortHandler,
+    val matchAbort: AbortGameUseCase,
     val tablePropPresenter: TablePropPresenter,
     val tablePropRestoreDebts: TablePropRestoreDebts,
     val resultDelivery: ObserverResultDelivery,
     val gameFlowCoordinator: GameFlowCoordinator,
     val winShowcaseOverride: DebugWinShowcaseOverride,
     val tableStateDelivery: TableStateDelivery,
+    val updateRoomConfig: UpdateConfigUseCase,
+    val changeAiStrategy: ChangeAiStrategyUseCase,
+    val configPresentations: GameConfigPresentationRegistry,
+    val moduleRegistry: MahjongModuleRegistry,
+    val gameplayAdmission: GameplayAdmission,
 ) {
     /** 附加在 [WorldRuntime] 上的鍵。 */
     companion object {

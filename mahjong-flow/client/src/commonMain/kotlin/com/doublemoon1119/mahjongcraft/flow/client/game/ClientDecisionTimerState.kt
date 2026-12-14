@@ -12,6 +12,7 @@ import kotlin.uuid.Uuid
  * @property baseRemainingAtSync 收到同步時的基本思考時間。
  * @property reserveRemainingAtSync 收到同步時的保留思考時間。
  * @property receivedAt 收到同步時的客戶端單調時間。
+ * @property pace 收到同步之後每單位本地時間，倒數前進多少。0 代表倒數暫停。
  */
 data class ClientDecisionTimerState(
     val gameId: Uuid,
@@ -19,7 +20,16 @@ data class ClientDecisionTimerState(
     val baseRemainingAtSync: Duration,
     val reserveRemainingAtSync: Duration,
     val receivedAt: Duration,
+    val pace: Double,
 ) {
+    /**
+     * 從同步時起經過 [localElapsed] 本地時間後，倒數前進的時間。
+     *
+     * @param localElapsed 從同步時起經過的本地時間。負數視為 0。
+     * @return 倒數前進的時間，不小於 0。
+     */
+    fun countdownElapsed(localElapsed: Duration): Duration = localElapsed.coerceAtLeast(Duration.ZERO) * pace
+
     /**
      * 從同步時起經過 [elapsed] 後的剩餘時間。先扣基本思考時間，用完後才扣保留思考時間。
      *

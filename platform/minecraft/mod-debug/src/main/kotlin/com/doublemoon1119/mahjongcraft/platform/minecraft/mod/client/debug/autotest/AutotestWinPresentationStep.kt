@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiWinCelebrationCueIds
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAdmitted
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameAction
@@ -35,13 +36,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.rotationDegrees
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicInteger
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
 /**
- * 和牌演出的收尾，包括各種中途失敗：自摸一發的和牌演出停在呈現閘門上，故障案例先武裝一個故障，放行後檢查伺服器端快照與畫面。
+ * 和牌演出的收尾，包括各種中途失敗：自摸一發的和牌演出停在呈現閘門上，要測失敗的案例先讓演出的某一步故意失敗，放行後檢查伺服器端快照與畫面。
  *
  * - 每個案例重新開一局、載入情境，結束時（包括檢查失敗而提早結束時）放開閘門、清掉故障與覆寫、關閉續打模式並中止對局。
  * - 停住時和牌演出的忙碌標記有一筆，本體走到收尾的案例在本體結束時的快照仍有一筆，結算通知到達時已不在。自摸之後排在它後面的其他呈現工作
@@ -144,7 +143,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
             val fault = debug.winPresentationProbe.observations(tableId).restoreFault
             val sentinelTileId = fault?.targetTileId ?: return@cleanupStep true
             val sentinelMatchId = checkNotNull(fault.targetMatchId)
-            val removed = waitUntil(SYNC_TIMEOUT) { onServer { server -> findManagedTile(server, sentinelMatchId, sentinelTileId) == null } }
+            val removed = waitUntil { onServer { server -> findManagedTile(server, sentinelMatchId, sentinelTileId) == null } }
             check("[$name] The tile carrying the test sentinel is removed with the match", removed)
         } == true
         cleaned = sentinelRemoved && tableCleared && cleaned
@@ -193,6 +192,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
      * @property nextPlayerId 下一家。
      * @property nextIsAi 下一家是否為 AI。
      * @property wallAtHold 停住時牌山剩下的張數。
+     * @property roundAtSubmit 送出自摸之前的局：場次、局序與開局世代。
      * @property roundAtHold 停住時的局：場次、局序與開局世代。
      * @property revealedAtSubmit 送出自摸之前伺服器收下這一場的局結算次數。
      */
@@ -204,6 +204,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
         val nextPlayerId: Uuid,
         val nextIsAi: Boolean,
         val wallAtHold: Int,
+        val roundAtSubmit: Triple<Uuid, Int, Long>,
         val roundAtHold: Triple<Uuid, Int, Long>,
         val revealedAtSubmit: Int,
     )
@@ -238,7 +239,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
      * @param scenarioId 情境。
      * @param continuing 是否讓和牌後本局繼續。
      * @param showcase 是否以要求等待的展示理由覆寫這次和牌。
-     * @param arm 送出自摸之前武裝故障。
+     * @param arm 送出自摸之前，讓演出的某一步故意失敗。
      * @return 停住的和牌。任一步失敗時為 null。
      */
     private suspend fun AutotestContext.holdTsumo(
@@ -251,8 +252,8 @@ internal object AutotestWinPresentationStep : AutotestStep {
     ): HeldWin? {
         if (!check("[$name] A game is ready", ensureGameRunning())) return null
         val feedback = runCommand("mahjongcraft debug scenario load $scenarioId")
-        val answered = waitUntil(LOAD_TIMEOUT) { feedback.answered }
-        val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result within $LOAD_TIMEOUT" }
+        val answered = waitUntil { feedback.answered }
+        val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result" }
         if (!check("[$name] The scenario loads", answered && feedback.succeeded, detail)) return null
         if (!check("[$name] The scenario presentation finishes", waitUntilTableIdle())) return null
         if (continuing && !check("[$name] The continuing win mode is set", runCheckedCommand("mahjongcraft debug continuing_win full"))) return null
@@ -268,10 +269,11 @@ internal object AutotestWinPresentationStep : AutotestStep {
         arm()
         casePresentationKey = onServer { _ -> AutotestWorldServices.services().activeTablePresentations.current(tableId) }
         debug.presentationGate.close(tableId)
-        val matchId = checkNotNull(AutotestWorldServices.services().gameRepository.getGame(tableId)).matchId
+        val submitted = checkNotNull(AutotestWorldServices.services().gameRepository.getGame(tableId))
+        val matchId = submitted.matchId
         val revealedAtSubmit = revealedRounds(tableId, matchId)
         if (!check("[$name] Tsumo is accepted", submit(tsumo))) return null
-        val held = waitUntil(SYNC_TIMEOUT) { debug.presentationGate.held(tableId).any { it.operation == WIN_OPERATION } }
+        val held = waitUntil { debug.presentationGate.held(tableId).any { it.operation == WIN_OPERATION } }
         if (!check("[$name] The win presentation waits at the gate", held, debug.presentationGate.held(tableId).toString())) return null
         val pending = AutotestWorldServices.services().presentationBusyTracker.pendingOperations(tableId)
         check("[$name] The win presentation holds one lease while held", pending.count { it == WIN_OPERATION } == 1, pending.toString())
@@ -288,6 +290,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
             nextPlayerId = next.id,
             nextIsAi = next.id in game.aiPlayerStrategyKeys,
             wallAtHold = game.tableState.tileWall.remainingCount,
+            roundAtSubmit = submitted.round(),
             roundAtHold = game.round(),
             revealedAtSubmit = revealedAtSubmit,
         )
@@ -305,7 +308,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
         val release = openGateMarked(held.tableId)
         if (!check("[${held.name}] The server marks the release", release != null) || release == null) return null
         var observed: Pair<DebugSettledWork, DebugWinSettledSnapshot?>? = null
-        waitUntil(SETTLEMENT_TIMEOUT) {
+        waitUntil {
             val observations = debug.winPresentationProbe.observations(held.tableId)
             val settled = observations.settled.lastOrNull { it.operation == WIN_OPERATION && it.matchId == held.matchId } ?: return@waitUntil false
             observed = settled to observations.wins.lastOrNull()
@@ -350,7 +353,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
         val settled = release(held) ?: return
         val revealed = revealedRounds(tableId, held.matchId)
         check("[round ends] The server accepts the round result", revealed == held.revealedAtSubmit + 1, "before=${held.revealedAtSubmit} after=$revealed")
-        check("[round ends] The client receives the round result", waitUntil(SYNC_TIMEOUT) { roundResultLines() > chatBaseline })
+        check("[round ends] The client receives the round result", waitUntil { roundResultLines() > chatBaseline })
         check("[round ends] The adjusters are called once", probe.observations(tableId).adjusterCalls == 1)
         check("[round ends] The body ends without failure", settled.settled.failure == null, settled.settled.failure.toString())
         check("[round ends] The settlement panel spawns", settled.entities.panels.isNotEmpty())
@@ -452,8 +455,24 @@ internal object AutotestWinPresentationStep : AutotestStep {
         if (!check("[$name] An unclaimed continuation wait is written", wait != null) || wait == null) return
         val written = services.gameRepository.getGame(tableId)?.pendingTransition
         if (!check("[$name] The game holds the written wait", written == wait, written.toString())) return
-        val resumed = withContext(services.dispatchers.main) { AutotestWorldServices.debug().gameFlowCoordinator.resumePendingGameTransition(tableId) }
-        check("[$name] The resume flow handles the wait", resumed)
+        val debug = AutotestWorldServices.debug()
+        val loadGeneration = services.authoritativeStore.published.value.loadGeneration
+        val resumed = debug.gameplayAdmission.runAdmitted {
+            // 等到准許之後，在呼叫恢復流程的同一個執行緒確認仍是這次載入、這一場與寫入的等待，不恢復換掉的對局。
+            withContext(services.dispatchers.main) {
+                val published = services.authoritativeStore.published.value
+                val current = published.snapshot.games[tableId]
+                if (published.loadGeneration != loadGeneration || current?.matchId != held.matchId || current.pendingTransition != wait) {
+                    return@withContext "The fixture changed before the resume: $current"
+                }
+                debug.gameFlowCoordinator.resumePendingGameTransition(tableId)
+            }
+        }
+        if (resumed is String) {
+            check("[$name] The resume flow handles the wait", passed = false, detail = resumed)
+            return
+        }
+        check("[$name] The resume flow handles the wait", resumed == true)
         val after = services.gameRepository.getGame(tableId)
         check(
             name = "[$name] The resume flow removes the written wait",
@@ -477,8 +496,9 @@ internal object AutotestWinPresentationStep : AutotestStep {
         val name = if (advance == AutotestRoundAdvance.ROUND_SERIAL) "round serial advance" else "opening generation advance"
         val chatBaseline = roundResultLines()
         val held = holdTsumo(name, tableId) ?: return
-        val expected = waitUntilGameSettles(tableId, held.matchId)
-        if (!check("[$name] The game stops changing while the presentation is held", expected != null) || expected == null) return
+        val (matchId, roundSerial, openingGeneration) = held.roundAtSubmit
+        val expected = heldRoundGame(tableId, matchId, roundSerial, openingGeneration)
+        if (!check("[$name] The held round is the table's current game", expected != null) || expected == null) return
         val pending = AutotestWorldServices.services().presentationBusyTracker.pendingOperations(tableId)
         check("[$name] Only the win presentation and the table steps queued behind it hold leases before the advance", pending.sorted() == ADVANCE_WIN_LEASES, pending.toString())
         val winnerTileIds = expected.tableState.players.first { it.id == held.winnerId }.hand.let { hand -> hand.tiles.map { it.id } + listOfNotNull(hand.lastDrawn?.id) }
@@ -569,7 +589,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
             passed = hide >= 0 && restore > hide && steps.getOrNull(restore - 1) == AnimationStep.WaitUntil(latestEnd),
             detail = steps.toString(),
         )
-        val recording = tableRecordingUntil(tableId, latestEnd, SETTLEMENT_TIMEOUT)
+        val recording = tableRecordingUntil(tableId, latestEnd)
         if (!check("[$name] The server samples the table until the latest presentation end", recording != null) || recording == null) return
         val visibility = visibilitySince(recording.tiles[DebugTileKey(held.matchId, tileId)].orEmpty(), settled.release)
         val detail = "visibility=$visibility latest=$latestEnd"
@@ -724,7 +744,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
         check("[$name] The fault fires once", failures == if (mode == DebugCueResolverFault.Mode.THROW) 1 to 0 else 0 to 1, failures.toString())
         val revealed = revealedRounds(tableId, held.matchId)
         check("[$name] The server accepts the round result", revealed == held.revealedAtSubmit + 1, "before=${held.revealedAtSubmit} after=$revealed")
-        check("[$name] The client receives the round result", waitUntil(SYNC_TIMEOUT) { roundResultLines() > chatBaseline })
+        check("[$name] The client receives the round result", waitUntil { roundResultLines() > chatBaseline })
         check("[$name] The ordinary celebration spawns", settled.entities.celebrations.isNotEmpty())
         check("[$name] The settlement panel spawns", settled.entities.panels.isNotEmpty())
     }
@@ -743,7 +763,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
         if (!check("[${held.name}] The server marks the start of the hold", mark != null) || mark == null) return false
         var startIndex = -1
         var games: List<DebugTableGameSample> = emptyList()
-        val awaiting = waitUntil(SYNC_TIMEOUT) {
+        val awaiting = waitUntil {
             games = recorder.recording(held.tableId)?.games.orEmpty()
             val from = games.indexOfLast { it.sequence <= mark.sequence }.coerceAtLeast(0)
             startIndex = (from until games.size).firstOrNull { index ->
@@ -787,7 +807,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
     private suspend fun AutotestContext.checkOverlaysHiddenDuringShowcase(name: String, tableId: Uuid) {
         val stage = AutotestWorldServices.debug().tableTickRecorder.recording(tableId)?.spawnedEntities()?.singleOrNull { it.kind == DebugPresentationEntityKind.SHOWCASE }
         if (!check("[$name] The server records one showcase stage spawn", stage != null) || stage == null) return
-        val recording = tableRecordingUntil(tableId, stage.endGameTime, SETTLEMENT_TIMEOUT)
+        val recording = tableRecordingUntil(tableId, stage.endGameTime)
         if (!check("[$name] The server samples the table until the showcase ends", recording != null) || recording == null) return
         check(
             name = "[$name] Both kinds of table overlay are on the table when the showcase stage spawns",
@@ -832,7 +852,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
     private suspend fun AutotestContext.waitForNextDraw(held: HeldWin, since: DebugRecordingMark): Long? {
         val recorder = AutotestWorldServices.debug().tableTickRecorder
         var draw: Pair<DebugTableGameSample, DebugTableGameSample>? = null
-        waitUntil(SETTLEMENT_TIMEOUT) {
+        waitUntil {
             val games = recorder.recording(held.tableId)?.games.orEmpty()
             val index = games.indices.firstOrNull { index ->
                 index > 0 && games[index].sequence > since.sequence && games[index].game.drawProgress() != games[index - 1].game.drawProgress()
@@ -926,7 +946,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
     /** 立直後自摸一發的情境。 */
     private const val SCENARIO_ID = "mahjongcraft:riichi/debug/ippatsu_tsumo"
 
-    /** 同上，改用開發用可宣告不聽的規則，提示解析經過可武裝的失敗外層。 */
+    /** 同上，改用開發用可宣告不聽的規則，提示解析經過一層可以讓它故意失敗的包裝。 */
     private const val NOTEN_SCENARIO_ID = "mahjongcraft:riichi/debug/ippatsu_tsumo_noten_declaration"
 
     /** 和牌演出在等待點與忙碌標記上的操作名稱。 */
@@ -946,13 +966,4 @@ internal object AutotestWinPresentationStep : AutotestStep {
 
     /** 停住期間在伺服器上觀察下一家沒有摸牌的遊戲刻數。 */
     private const val HELD_OBSERVATION_TICKS = 40
-
-    /** 等伺服器處理與用戶端收到變化的最長時間。 */
-    private val SYNC_TIMEOUT = 10.seconds
-
-    /** 等場景載入結果的最長時間。 */
-    private val LOAD_TIMEOUT = 3.minutes
-
-    /** 放行後等演出結算與收尾的最長時間。 */
-    private val SETTLEMENT_TIMEOUT = 60.seconds
 }

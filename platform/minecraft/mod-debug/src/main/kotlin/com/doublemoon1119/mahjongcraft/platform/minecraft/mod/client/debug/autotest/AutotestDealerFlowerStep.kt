@@ -5,8 +5,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.toKotlinUuid
 
 /**
@@ -23,13 +21,13 @@ internal object AutotestDealerFlowerStep : AutotestStep {
         val tableId = checkNotNull(AutotestTable.tableId)
         val feedback = context.runCommand("mahjongcraft debug scenario load $SCENARIO_ID")
         // 指令只排程載入，結果之後才以回饋送回。
-        val answered = context.waitUntil(LOAD_TIMEOUT) { feedback.answered }
-        val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result within $LOAD_TIMEOUT" }
+        val answered = context.waitUntil { feedback.answered }
+        val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result" }
         if (!context.check("The dealer flower scenario loads", answered && feedback.succeeded, detail)) return
 
         val playerId = checkNotNull(context.client.player).uuid.toKotlinUuid()
         val repository = AutotestWorldServices.services().gameRepository
-        val replaced = context.waitUntil(FLOWER_TIMEOUT) {
+        val replaced = context.waitUntil {
             val game = repository.getGame(tableId)
             val flowers = game?.tableState?.players?.firstOrNull { it.id == playerId }?.tileAreas?.get(TaiwanPlayerTileAreaIds.FLOWERS)?.tiles
             game?.pendingRuleDecision == null && flowers?.size == 1
@@ -50,10 +48,4 @@ internal object AutotestDealerFlowerStep : AutotestStep {
 
     /** 莊家摸開門牌後的手牌張數：十六張加開門牌。補花補進一張，所以補完仍是這個張數。 */
     private const val DEALER_HAND_SIZE = 17
-
-    /** 等場景載入結果的最長時間。比載入指令自己等牌桌空下來的上限更長，失敗時收到的是指令回報的原因。 */
-    private val LOAD_TIMEOUT = 3.minutes
-
-    /** 等載入後的局首補花完成的最長時間。 */
-    private val FLOWER_TIMEOUT = 60.seconds
 }

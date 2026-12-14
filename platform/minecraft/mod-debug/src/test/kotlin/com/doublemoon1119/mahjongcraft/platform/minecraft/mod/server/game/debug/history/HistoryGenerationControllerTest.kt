@@ -39,6 +39,8 @@ import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
@@ -77,6 +79,49 @@ class HistoryGenerationControllerTest {
         }
     }
 
+    /** 等批次完全結束後，下一批立即可以開始，不會因為前一批還在收尾而回報 busy。 */
+    @Test
+    fun `next batch starts right after the previous batch finished`() = runBlocking {
+        val store = AuthoritativeStateStore(historyRecordingEnabled = true, enforcesVenueWriteProofs = true)
+        val config = MinecraftServerConfigState(MinecraftServerConfig(history = MinecraftHistoryConfig(enabled = true, includeAiMatches = true)))
+        val writer = writer(store, config)
+        val path = createTempDirectory("history-controller-sequential-").resolve("history.sqlite")
+        writer.attach(path)
+        var creations = 0
+        val scope = TestAppScope()
+        val controller = HistoryGenerationController(
+            writer = writer,
+            runtimeFactory = HistoryGenerationRuntimeFactory { scenario ->
+                creations++
+                HeadlessFlowHistoryRuntime.create(
+                    scenario = scenario,
+                    registries = bundledHeadlessHistoryRegistries(),
+                    decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default),
+                    matchSeed = testMatchSeed(creations),
+                )
+            },
+            fixtureRuntimeFactory = HistoryFixtureRuntimeFactory { error("runtime must not be created") },
+            store = store,
+            configState = config,
+            scope = scope,
+            dispatchers = TestDispatchers,
+            limits = UNLIMITED,
+        )
+        try {
+            repeat(2) { index ->
+                val started = assertIs<HistoryGenerationStartResult.Started>(controller.start("mahjongcraft:riichi/history_scenario/east", 1), "Batch $index starts")
+                val progress = requireNotNull(controller.awaitBatchFinished(started.batchId))
+                assertEquals(started.batchId, progress.batchId, "The progress belongs to batch $index")
+                assertFalse(progress.running, "Batch $index has finished")
+                assertEquals(null, progress.failure)
+                assertEquals(1, progress.archived)
+            }
+        } finally {
+            scope.cancelAndJoin()
+            writer.detach()
+        }
+    }
+
     /** 第二次開始要求回報 busy，取消只在第一場完成後停止批次。 */
     @Test
     fun `busy and cancel stop after current real match`() = runBlocking {
@@ -110,7 +155,8 @@ class HistoryGenerationControllerTest {
             limits = UNLIMITED,
         )
         try {
-            assertEquals(HistoryGenerationStartResult.Started, controller.start("mahjongcraft:riichi/history_scenario/east", 2))
+            val started = assertIs<HistoryGenerationStartResult.Started>(controller.start("mahjongcraft:riichi/history_scenario/east", 2))
+            assertEquals(started.batchId, controller.snapshot()?.batchId, "The progress belongs to the started batch")
             awaitFactoryEntry(entered, controller)
             assertEquals(HistoryGenerationStartResult.Busy, controller.start("mahjongcraft:riichi/history_scenario/east", 1))
             assertTrue(controller.cancel())
@@ -164,7 +210,7 @@ class HistoryGenerationControllerTest {
         )
         try {
             val staleSession = checkNotNull(writer.currentSessionId)
-            assertEquals(HistoryGenerationStartResult.Started, controller.start("mahjongcraft:riichi/history_scenario/east", 1))
+            val stale = assertIs<HistoryGenerationStartResult.Started>(controller.start("mahjongcraft:riichi/history_scenario/east", 1))
             awaitFactoryEntry(entered, controller)
             writer.detach()
             writer.attach(secondPath)
@@ -184,7 +230,10 @@ class HistoryGenerationControllerTest {
             assertFalse(secondStart.isCompleted, "The second start still waits for the previous batch's cleanup")
             release.complete(Unit)
             val results = listOf(freshStart.await(), secondStart.await())
-            assertEquals(setOf(HistoryGenerationStartResult.Started, HistoryGenerationStartResult.Busy), results.toSet())
+            assertEquals(1, results.count { it == HistoryGenerationStartResult.Busy })
+            val fresh = results.filterIsInstance<HistoryGenerationStartResult.Started>().single()
+            assertNotEquals(stale.batchId, fresh.batchId, "A later batch gets a new identity")
+            assertEquals(fresh.batchId, controller.snapshot()?.batchId, "The progress belongs to the later batch")
         } finally {
             release.complete(Unit)
             scope.cancelAndJoin()

@@ -34,6 +34,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
@@ -83,6 +84,55 @@ class GameDecisionAvailabilityServiceTest {
         val active = assertNotNull(timerManager.samples.value.timersOf(game.id)[playerId])
         assertEquals(3_000.milliseconds, active.timer.statusAt(clock.now).baseRemaining)
         assertEquals(List(3) { RecordingObserverVenueSynchronizer.Synchronization(game.id, false) }, synchronizer.synchronizations)
+    }
+
+    /** 計時停住的場地照常可用，但計時器暫停、寫回剩餘時間；停住期間時間過了多久都不逾時，解除後從同一筆剩餘時間繼續。 */
+    @Test
+    fun `test a timer hold pauses the decision time without changing availability`() = runTest {
+        val repository = FakeGameRepository()
+        val clock = MutableAvailabilityClock()
+        val playerId = Uuid.random()
+        val game = Game(
+            tableState = FakeTableStateFactory.create(
+                players = listOf(
+                    element = FakeMahjongPlayerFactory.create(
+                        id = playerId,
+                        hand = FakeHandFactory.create(lastDrawn = Tile.Honor.East),
+                    ),
+                ),
+            ),
+            flowConfig = GameFlowConfig(),
+        )
+        repository.setGame(game)
+        val timerManager = GameDecisionTimerManager(
+            gameRepository = repository,
+            authorityResolver = GameDecisionAuthorityResolver(),
+            timerFactory = PlayerDecisionTimerFactory(clock),
+            clock = clock,
+        )
+        var held = false
+        val service = GameDecisionAvailabilityService(
+            busyGate = FakeGamePresentationBusyGate(),
+            timerManager = timerManager,
+            synchronizer = RecordingObserverVenueSynchronizer(),
+            timerHold = { venueId -> held && venueId == game.id },
+        )
+        assertTrue(service.reconcile(game.id))
+        clock.now = 2_000.milliseconds
+        held = true
+
+        assertTrue(service.reconcile(game.id), "A held venue stays available")
+        assertEquals(emptyMap(), timerManager.samples.value.timersOf(game.id))
+        clock.now = 10.minutes
+        assertTrue(service.reconcile(game.id))
+        assertEquals(emptyMap(), timerManager.samples.value.timersOf(game.id), "No timer starts while held")
+        assertEquals(0, timerManager.claimTimedOutDecisions(game.id) { _, _ -> }.size)
+
+        held = false
+        assertTrue(service.reconcile(game.id))
+        val active = assertNotNull(timerManager.samples.value.timersOf(game.id)[playerId])
+        assertEquals(3_000.milliseconds, active.timer.statusAt(clock.now).baseRemaining)
+        assertEquals(emptySet(), repository.getGame(game.id)?.forcedAutoPlayPlayerIds)
     }
 
     /** 同一場地的呼叫依序持有場地鎖；最後一位使用者離開後鎖被移除，不隨場地數量累積。 */

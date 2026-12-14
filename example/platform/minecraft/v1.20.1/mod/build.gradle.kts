@@ -1,5 +1,5 @@
-import com.doublemoon1119.mahjongcraft.buildlogic.includeSharedVersionSources
-import com.doublemoon1119.mahjongcraft.buildlogic.minecraftModAccessTransformer
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeSharedVersionSources
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.minecraftModAccessTransformer
 
 // 範例擴充中呼叫 Minecraft 1.20.1、但不使用任何載入器的部分：家具的座位、方塊與實體邏輯、角色的座位規則等。
 // 由各載入器的範例模組一起編譯與打包；這個模組自己只對原版 Minecraft 編譯與測試，確認其中的程式不依賴載入器，

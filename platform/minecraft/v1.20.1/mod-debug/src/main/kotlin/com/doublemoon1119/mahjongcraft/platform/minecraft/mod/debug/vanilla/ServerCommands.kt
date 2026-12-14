@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.ServerLoopSampleListener
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.server.MinecraftServer
 import java.nio.file.Path
@@ -32,23 +33,27 @@ fun serverDirectory(server: MinecraftServer): Path = server.serverDirectory.toPa
 fun serverSprinting(server: MinecraftServer): Boolean? = null
 
 /**
- * 伺服器目前的刻速（每秒刻數）。這個版本沒有可調整的刻速。
+ * 伺服器設定的刻速（每秒刻數），由除錯模組的主迴圈 mixin 提供。立即反映 [setServerTickRate] 的設定；主迴圈在下一輪開頭才取樣。
+ * 需要在伺服器主執行緒上呼叫。
  *
  * @param server 目前伺服器。
- * @return 一律為 null。
+ * @return 每秒刻數；伺服器沒有掛上主迴圈 mixin 時為 null。
  */
-@Suppress("UnusedParameter") // 與其他版本相同的簽名。
-fun serverTickRate(server: MinecraftServer): Float? = null
+fun serverTickRate(server: MinecraftServer): Float? = (server as? DebugServerTickRateAccess)?.let { ServerTickIntervals.ticksPerSecond(it.`mahjongcraft$getConfiguredTickInterval`()) }
 
 /**
- * 設定伺服器的刻速（每秒刻數），與原版 `/tick rate` 相同。這個版本沒有可調整的刻速，不做事。
+ * 設定伺服器的刻速（每秒刻數），由除錯模組的主迴圈 mixin 在下一輪開頭取樣。需要在伺服器主執行緒上呼叫。
  *
  * @param server 目前伺服器。
- * @param ticksPerSecond 每秒刻數。
- * @return 一律為 `false`。
+ * @param ticksPerSecond 每秒刻數，必須是能整除 1000 的正整數，見 [ServerTickIntervals.millisFor]。
+ * @return 有設定時為 `true`；刻速不能表示，或伺服器沒有掛上主迴圈 mixin 時為 `false`。
  */
-@Suppress("UnusedParameter") // 與其他版本相同的簽名。
-fun setServerTickRate(server: MinecraftServer, ticksPerSecond: Float): Boolean = false
+fun setServerTickRate(server: MinecraftServer, ticksPerSecond: Float): Boolean {
+    val access = server as? DebugServerTickRateAccess ?: return false
+    val millis = ServerTickIntervals.millisFor(ticksPerSecond) ?: return false
+    access.`mahjongcraft$setConfiguredTickInterval`(millis)
+    return true
+}
 
 /**
  * 伺服器是否以原版 `/tick freeze` 凍結。這個版本沒有這個功能。
@@ -58,3 +63,26 @@ fun setServerTickRate(server: MinecraftServer, ticksPerSecond: Float): Boolean =
  */
 @Suppress("UnusedParameter") // 與其他版本相同的簽名。
 fun serverFrozen(server: MinecraftServer): Boolean? = null
+
+/**
+ * 凍結或解除凍結世界模擬。這個版本沒有原版的 `/tick freeze`，不改變任何狀態。
+ *
+ * @param server 目前伺服器。
+ * @param frozen 是否凍結。
+ * @return 一律為 `false`。
+ */
+@Suppress("UnusedParameter") // 與其他版本相同的簽名。
+fun setServerFrozen(server: MinecraftServer, frozen: Boolean): Boolean = false
+
+/**
+ * 設定接收伺服器主迴圈每一輪開頭通知的對象，取代之前的對象。需要在伺服器主執行緒上呼叫。
+ *
+ * @param server 目前伺服器。
+ * @param listener 接收通知的對象；null 時不再通知。
+ * @return 有設定時為 `true`；伺服器沒有掛上除錯模組的主迴圈 mixin 時為 `false`。
+ */
+fun setServerLoopSampleListener(server: MinecraftServer, listener: ServerLoopSampleListener?): Boolean {
+    val access = server as? DebugServerLoopSampleAccess ?: return false
+    access.`mahjongcraft$setLoopSampleListener`(listener)
+    return true
+}

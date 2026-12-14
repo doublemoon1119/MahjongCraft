@@ -1,14 +1,14 @@
-import com.doublemoon1119.mahjongcraft.buildlogic.MinecraftModPackagingExtension
-import com.doublemoon1119.mahjongcraft.buildlogic.ModPackagingTestArguments
-import com.doublemoon1119.mahjongcraft.buildlogic.UnpackLibraryJars
-import com.doublemoon1119.mahjongcraft.buildlogic.autotestClientArguments
-import com.doublemoon1119.mahjongcraft.buildlogic.autotestClientEnvironment
-import com.doublemoon1119.mahjongcraft.buildlogic.autotestSystemProperties
-import com.doublemoon1119.mahjongcraft.buildlogic.clientRunDirectory
-import com.doublemoon1119.mahjongcraft.buildlogic.includeSharedVersionSources
-import com.doublemoon1119.mahjongcraft.buildlogic.includeSourcesOf
-import com.doublemoon1119.mahjongcraft.buildlogic.modrinth
-import com.doublemoon1119.mahjongcraft.buildlogic.registerAutotestClientTasks
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotest.registerAutotestClientTasks
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotestClientArguments
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotestClientEnvironment
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotestSystemProperties
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.clientRunDirectory
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeSharedVersionSources
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeSourcesOf
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.modrinth
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.packaging.MinecraftModPackagingExtension
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.packaging.ModPackagingTestArguments
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.packaging.UnpackLibraryJars
 import net.fabricmc.loom.task.RemapJarTask
 
 plugins {

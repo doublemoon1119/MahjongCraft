@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.TickMonotonicClock
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.ServerLoopTickScheduler
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Delay
@@ -20,7 +20,8 @@ import kotlin.time.Duration.Companion.milliseconds
  *   請伺服器處理該佇列，不保證恰好在下一個 tick 邊界執行。
  * - 關服流程可用 [drainUntil] 在主執行緒直接處理佇列。
  * - 沒有目前伺服器時使用 [Dispatchers.Default]，此時不提供伺服器主執行緒保證。
- * - [Delay] 委派給 [tickClock]，依遊戲 tick 計算延遲，而非真實時間。單人世界暫停時延遲也停止前進。
+ * - [Delay] 委派給 [serverLoopTicks]，依伺服器 tick 計算延遲，而非真實時間。單人世界暫停時延遲也停止前進。
+ *   需要遊戲時間的等待由呼叫端明確使用遊戲時鐘，不用協程 `delay`。
  *
  * 主執行緒上的同步程式碼（方塊、實體與 tick 回呼）不得以 runBlocking 等待協程鎖或主執行緒上的工作：
  *
@@ -31,12 +32,12 @@ import kotlin.time.Duration.Companion.milliseconds
  * - 關服收尾以 [drainUntil] 邊處理佇列邊等待。
  *
  * @property serverHolder 查詢目前 server session。
- * @property tickClock 依遊戲 tick 排程延遲工作的時鐘。
+ * @property serverLoopTicks 依伺服器 tick 排程延遲工作的排程器。
  */
 @OptIn(InternalCoroutinesApi::class, ExperimentalCoroutinesApi::class)
 class ServerThreadCoroutineDispatcher(
     private val serverHolder: ServerHolder,
-    private val tickClock: TickMonotonicClock,
+    private val serverLoopTicks: ServerLoopTickScheduler,
 ) : CoroutineDispatcher(),
     Delay,
     MainThreadDrain {
@@ -65,7 +66,7 @@ class ServerThreadCoroutineDispatcher(
     }
 
     override fun scheduleResumeAfterDelay(timeMillis: Long, continuation: CancellableContinuation<Unit>) {
-        val handle = tickClock.scheduleAfter(timeMillis.milliseconds) {
+        val handle = serverLoopTicks.scheduleAfter(timeMillis.milliseconds) {
             dispatch(continuation.context) {
                 with(continuation) { resumeUndispatched(Unit) }
             }
@@ -73,7 +74,7 @@ class ServerThreadCoroutineDispatcher(
         continuation.invokeOnCancellation { handle.dispose() }
     }
 
-    override fun invokeOnTimeout(timeMillis: Long, block: Runnable, context: CoroutineContext): DisposableHandle = tickClock.scheduleAfter(timeMillis.milliseconds) { dispatch(context, block) }
+    override fun invokeOnTimeout(timeMillis: Long, block: Runnable, context: CoroutineContext): DisposableHandle = serverLoopTicks.scheduleAfter(timeMillis.milliseconds) { dispatch(context, block) }
 
     override fun drainUntil(isDone: () -> Boolean, timeout: Duration): Boolean {
         val server = serverHolder.current()

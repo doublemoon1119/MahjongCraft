@@ -17,9 +17,8 @@ import net.minecraft.world.level.levelgen.WorldOptions
  * @param settings 世界設定。
  * @param options 種子等生成選項。
  * @param dimensions 依登記表建立世界的維度。
- * @param returnScreen 建立失敗時回到的畫面。這個版本的原版自行決定，不使用。
+ * @param returnScreen 建立失敗時回到的畫面。
  */
-@Suppress("UNUSED_PARAMETER")
 fun createFreshWorld(
     client: Minecraft,
     levelId: String,
@@ -29,6 +28,8 @@ fun createFreshWorld(
     returnScreen: Screen,
 ) {
     client.createWorldOpenFlows().createFreshLevel(levelId, settings, options, dimensions)
+    // 這個版本的原版在同一次呼叫內啟動整合伺服器；建立失敗時只寫 log、不換畫面，所以由這裡回到指定的畫面。
+    if (client.singleplayerServer == null) client.setScreen(returnScreen)
 }
 
 /**

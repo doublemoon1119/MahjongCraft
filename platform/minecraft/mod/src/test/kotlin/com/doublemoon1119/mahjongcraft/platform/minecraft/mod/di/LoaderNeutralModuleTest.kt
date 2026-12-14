@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftIntern
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.WorldScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.environment.MinecraftEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftPresentationRegistries
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap.WorldStopTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.NativeExtensionRegistries
@@ -53,6 +54,8 @@ class LoaderNeutralModuleTest {
                 override fun resolve(context: WinRoundContinuationContext, ruleModule: MahjongRuleModule<*>): WinRoundDirective = WinRoundDirective.EndRound
             },
         )
+        // 開存檔流程在建立服務之前一定提供這次存檔的停止時限。
+        source.prepare(WorldStopTimings::class, WorldStopTimings())
         val world = koin.createScope<WorldScope>(scopeId = "loader-neutral", source = source)
         world.get<GameFlowCoordinator>()
         world.get<MahjongTableRoomService>()

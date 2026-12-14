@@ -1,9 +1,9 @@
-import com.doublemoon1119.mahjongcraft.buildlogic.MinecraftModPackagingExtension
-import com.doublemoon1119.mahjongcraft.buildlogic.hideForgeDeprecationsOfVanillaApis
-import com.doublemoon1119.mahjongcraft.buildlogic.includeSourcesOf
-import com.doublemoon1119.mahjongcraft.buildlogic.includeTestSourcesOf
-import com.doublemoon1119.mahjongcraft.buildlogic.kotlinForForge
-import com.doublemoon1119.mahjongcraft.buildlogic.minecraftModAccessTransformer
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.hideForgeDeprecationsOfVanillaApis
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeSourcesOf
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeTestSourcesOf
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.kotlinForForge
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.minecraftModAccessTransformer
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.packaging.MinecraftModPackagingExtension
 
 plugins {
     alias(libs.plugins.mahjongcraft.minecraft.loader)
@@ -66,6 +66,10 @@ legacyForge {
 dependencies {
     // 本模組沒有自己的開發執行；這些依賴只供編譯與測試，開發執行時由本體提供。
     implementation(project(":minecraft_v1.20.1_forge"))
+    // 伺服器主迴圈刻速的 mixin 使用 MixinExtras；開發執行時由本體提供。
+    compileOnly(mc1201.mixinextras.common)
+    // Kotlin for Forge 給 mod 用的 API（例如本 mod 的事件匯流排）在 kfflib 中；開發執行時由本體帶入的 Kotlin for Forge 提供。
+    modCompileOnly(mc1201.kotlinforforge.lib)
     // 本體附帶的專案模組與函式庫，與載入器模組相同的共用清單。
     minecraftModLibraries.addTo("implementation")
     implementation(libs.kotlinx.coroutines)

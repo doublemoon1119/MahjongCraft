@@ -4,7 +4,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.riichiFamilyScenarioModule
-import kotlin.time.Duration.Companion.minutes
 
 /**
  * 壓力重播實體牌牆開局的情境三次：每一次都換上新的開局、整批重建桌面，三次都成功。
@@ -28,8 +27,8 @@ internal object AutotestScenarioStressStep : AutotestStep {
         val before = current.openingGeneration
         val feedback = context.runCommand("mahjongcraft debug scenario stress $SCENARIO_ID $PRESENTATION_COUNT")
         // 指令只排程載入，結果在每一批重建都結束後才以回饋送回。
-        val answered = context.waitUntil(STRESS_TIMEOUT) { feedback.answered }
-        val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result within $STRESS_TIMEOUT" }
+        val answered = context.waitUntil { feedback.answered }
+        val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result" }
         if (!context.check("The scenario is rebuilt $PRESENTATION_COUNT times", answered && feedback.succeeded, detail)) return
         val after = repository.getGame(tableId)?.openingGeneration
         context.check("Every rebuild starts a new opening", after == before + PRESENTATION_COUNT, "before=$before after=$after")
@@ -42,7 +41,4 @@ internal object AutotestScenarioStressStep : AutotestStep {
 
     /** 重建的次數，包括第一次載入。 */
     private const val PRESENTATION_COUNT = 3
-
-    /** 等三次重建結果的最長時間。比載入指令自己等牌桌空下來的上限更長，失敗時收到的是指令回報的原因。 */
-    private val STRESS_TIMEOUT = 5.minutes
 }

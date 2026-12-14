@@ -39,14 +39,18 @@ import kotlin.time.TimeSource
  * - 退休的每一個單位各自隔離失敗：一個單位失敗不阻止後面的單位與狀態轉換。
  *   - 處置收集的 [Error] 在全部完成後丟給處置的呼叫者；
  *   - 世界仍在運作時的入口（tick 結束、致命退休期限）只記錄，不丟給伺服器的 tick。
+ * - 只在 [startAdmitted] 為 true 時認領並啟動新的項目，例如世界凍結時不開始新的演出；結算照常。不准許時不重新貼出喚醒，
+ *   由之後的 tick 結束備援抽取再試。停機時不准許開始的排隊項目不算待做的工作，關閉時直接結算。
  *
  * @param W 擷取的伺服器執行緒型別。
- * @property tickScheduler 世界的 tick 時鐘。
+ * @property tickScheduler 演出的遊戲時間，session 派送器的協程延遲以它排程。
  * @property sessionState 處置與致命錯誤時清理的呈現狀態。
  * @property fenceWait 處置等待效果鎖的上限。
- * @property fatalSettleTimeout 致命錯誤後等待結算清空再退休的上限，以世界 tick 計算。
+ * @property fatalSettleTimeout 致命錯誤後等待結算清空再退休的上限，以 [watchdogScheduler] 計算。
  * @property timeSource 計算 [fenceWait] 剩餘時間的時間來源。
  * @property effectLockWait 處置者在剩餘時間內等待效果鎖的方式。
+ * @property watchdogScheduler 致命退休期限的排程，世界凍結時也要前進。
+ * @property startAdmitted 現在是否准許開始新的項目。
  */
 open class TablePresentationQueue<W : PresentationServerThread>(
     private val tickScheduler: PresentationTickScheduler,
@@ -55,6 +59,8 @@ open class TablePresentationQueue<W : PresentationServerThread>(
     private val fatalSettleTimeout: Duration = FATAL_SETTLE_TIMEOUT,
     private val timeSource: TimeSource = TimeSource.Monotonic,
     private val effectLockWait: PresentationEffectLockWait = PresentationEffectLockWait.Native,
+    private val watchdogScheduler: PresentationTickScheduler = tickScheduler,
+    private val startAdmitted: () -> Boolean = { true },
 ) : PresentationAdmissionHistory {
     /** 記錄拒絕、失敗與處置。 */
     private val logger = mahjongCraftLogger(TablePresentationQueue::class)
@@ -188,7 +194,7 @@ open class TablePresentationQueue<W : PresentationServerThread>(
         wake(session)
     }
 
-    /** 停機時等待佇列閒置：沒有排隊、已認領、待結算與結算中的項目。 */
+    /** 停機時等待佇列閒置：沒有已認領、待結算與結算中的項目，也沒有准許開始的排隊項目。 */
     suspend fun awaitIdle() {
         awaitCondition(claimedOnly = false)
     }
@@ -220,7 +226,7 @@ open class TablePresentationQueue<W : PresentationServerThread>(
     }
 
     /**
-     * 停機抽取現在能有進展的工作：session 自己的主執行緒工作、開放時的排隊項目，以及效果鎖空著、處置者未到時的結算。
+     * 停機抽取現在能有進展的工作：session 自己的主執行緒工作、開放且准許開始時的排隊項目，以及效果鎖空著、處置者未到時的結算。
      * 停機抽取的等待用它決定是否醒來；結算在效果鎖被佔用時不算，避免反覆嘗試同一個取不到的鎖。任何執行緒都可呼叫。
      *
      * @return 有能進展的工作時為 true。
@@ -233,7 +239,7 @@ open class TablePresentationQueue<W : PresentationServerThread>(
                 false
             } else {
                 session.taskQueue.isNotEmpty() ||
-                    (session.state == QueueState.Open && session.entries.isNotEmpty()) ||
+                    (session.state == QueueState.Open && session.entries.isNotEmpty() && startAdmitted()) ||
                     (settlementsReady && session.settlements.isNotEmpty())
             }
         }
@@ -403,10 +409,11 @@ open class TablePresentationQueue<W : PresentationServerThread>(
     private fun drainBatch(session: PresentationQueueSession<W>): Int {
         var executed = 0
         var contended = false
+        val admitted = startAdmitted()
         var primary: Throwable? = null
         try {
             executed += runSettlements(session).also { contended = contended || it.contended }.settled
-            val count = session.lock.withLock { session.entries.size }
+            val count = if (admitted) session.lock.withLock { session.entries.size } else 0
             repeat(count) {
                 val claim = claimNext(session) ?: return@repeat
                 executed++
@@ -424,8 +431,8 @@ open class TablePresentationQueue<W : PresentationServerThread>(
             primary = failure
             throw failure
         } finally {
-            // 效果鎖被佔用時不立即重新貼出，避免在同一個 tick 內反覆嘗試；由之後的 tick 結束再試。
-            if (!contended) wake(session)
+            // 效果鎖被佔用、或不准許開始新項目時不立即重新貼出，避免在同一個 tick 內反覆嘗試；由之後的 tick 結束再試。
+            if (!contended && admitted) wake(session)
             val errors = ArrayList<Throwable>()
             notifyIdleWaiters(session, errors)
             val first = primary
@@ -651,14 +658,14 @@ open class TablePresentationQueue<W : PresentationServerThread>(
     }
 
     /**
-     * 以世界 tick 排定致命退休的期限，沿用計時記錄的協定。期限到時，或無法排定時，之後的 tick 結束不等結算清空就退休。
+     * 以 [watchdogScheduler] 排定致命退休的期限，沿用計時記錄的協定。期限到時，或無法排定時，之後的 tick 結束不等結算清空就退休。
      *
      * @param session 所屬 session。
      * @param record 期限的計時記錄。
      */
     private fun scheduleFatalDeadline(session: PresentationQueueSession<W>, record: TimerRecord) {
         val handle = try {
-            tickScheduler.scheduleAfter(fatalSettleTimeout) {
+            watchdogScheduler.scheduleAfter(fatalSettleTimeout) {
                 val due = session.lock.withLock {
                     if (record.state != TimerState.Pending) {
                         false
@@ -1024,7 +1031,7 @@ open class TablePresentationQueue<W : PresentationServerThread>(
      */
     private fun reached(session: PresentationQueueSession<W>, claimedOnly: Boolean): Boolean {
         if (session.isCutOff()) return true
-        return isSettledLocked(session) && (claimedOnly || session.entries.isEmpty())
+        return isSettledLocked(session) && (claimedOnly || session.entries.isEmpty() || !startAdmitted())
     }
 
     /**

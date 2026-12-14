@@ -100,6 +100,7 @@ class RuleDecisionAiDriver(
         val request = pending.request
         val submission = decisionExecutor.decide(
             gameId = request.basis.id,
+            matchId = request.basis.matchId,
             playerId = request.playerId,
             strategyKey = pending.strategyKey,
             decide = { pending.strategy.decideRuleDecision(pending.context) },

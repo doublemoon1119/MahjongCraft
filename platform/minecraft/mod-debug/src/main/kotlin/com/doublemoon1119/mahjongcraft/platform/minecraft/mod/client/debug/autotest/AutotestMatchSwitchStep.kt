@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongSoun
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningWallState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTablePresentationGate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.room.DebugRoomCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigVariantResolver
 import kotlinx.coroutines.NonCancellable
@@ -21,9 +22,8 @@ import net.minecraft.server.MinecraftServer
 import net.minecraft.world.phys.Vec3
 import org.koin.core.context.GlobalContext
 import java.util.UUID
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
+import kotlin.uuid.toJavaUuid
 import kotlin.uuid.toKotlinUuid
 
 /**
@@ -82,8 +82,10 @@ internal object AutotestMatchSwitchStep : AutotestStep {
         // 只停下結算，強制結束之前的其他呈現照常進行，桌子不會因此忙碌而拒絕強制結束。
         gate.close(tableId, operations = setOf(DRAW_OPERATION))
         if (!endRoundByCommand(options = "[combo=1]")) return false
-        val oldHeld = waitUntil(SYNC_TIMEOUT) { gate.held(tableId).any { it.matchId == old.matchId && it.operation == DRAW_OPERATION } }
-        if (!check("A presentation of the old match waits before its check", oldHeld, gate.held(tableId).toString())) return false
+        val oldHeld = awaitWhileMatchAt("A presentation of the old match waits before its check", tableId, old.matchId) {
+            gate.held(tableId).any { it.matchId == old.matchId && it.operation == DRAW_OPERATION }
+        }
+        if (!oldHeld) return false
         gate.close(tableId)
         val stretch = onServer { server ->
             val state = tableState(server, tableId) ?: return@onServer null
@@ -102,40 +104,39 @@ internal object AutotestMatchSwitchStep : AutotestStep {
         if (!check("The old match is still at the table", current?.matchId == old.matchId)) return false
         val aborted = AutotestWorldServices.debug().gameAbort.abort(expectedGame = checkNotNull(current), reasonId = ABORT_REASON_ID, diagnostic = "Autotest switches matches")
         if (!check("The old match is aborted", aborted)) return false
-        val room = waitUntil(SYNC_TIMEOUT) { AutotestWorldServices.services().roomRepository.getRoom(tableId) != null }
+        val room = waitUntil { AutotestWorldServices.services().roomRepository.getRoom(tableId) != null }
         if (!check("The table returns to its room", room)) return false
         waitTicks(SETTLE_TICKS)
         val leftover = onServer { server -> spawnLeftoverPresentation(server, tableId, checkNotNull(oldKey)) }
         if (!check("A leftover presentation of the old match is placed at the table", leftover != null)) return false
-        val leftoverRemoved = waitUntil(SYNC_TIMEOUT) { onServer { server -> server.overworld().getEntity(checkNotNull(leftover)) == null } }
+        val leftoverRemoved = waitUntil { onServer { server -> server.overworld().getEntity(checkNotNull(leftover)) == null } }
         if (!check("A leftover presentation of the old match is removed once the table is a room", leftoverRemoved)) return false
         val settings = AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig
         if (!check("The room has its settings", settings != null)) return false
         rememberSettings(checkNotNull(settings))
         if (!configureWalls(tableId, buildsWall = false)) return false
-        val seat = startMatchAtSeatOf(current) ?: return false
+        val (seat, newMatchId) = startMatchAtSeatOf(current) ?: return false
 
-        val newHeld = waitUntil(READY_TIMEOUT) { gate.held(tableId).any { it.matchId != old.matchId && it.operation == SEAT_OPERATION } }
-        if (!check("The seats of the new match wait before their check", newHeld, gate.held(tableId).toString())) return false
-        val newMatchId = gate.held(tableId).first { it.matchId != old.matchId && it.operation == SEAT_OPERATION }.matchId
-        val committed = AutotestWorldServices.services().gameRepository.getGame(tableId)?.matchId
-        if (!check("The waiting opening belongs to the committed match", committed == newMatchId, "committed $committed")) return false
+        val newHeld = awaitWhileMatchAt("The seats of the new match wait before their check", tableId, newMatchId) {
+            gate.held(tableId).any { it.matchId == newMatchId && it.operation == SEAT_OPERATION }
+        }
+        if (!newHeld) return false
         if (!checkOpeningWaits(tableId, old.matchId, stretchedUntil, "while the new opening waits")) return false
 
         gate.release(tableId, old.matchId)
-        val oldResumed = waitUntil(SYNC_TIMEOUT) { gate.held(tableId).none { it.matchId == old.matchId } }
+        val oldResumed = waitUntil { gate.held(tableId).none { it.matchId == old.matchId } }
         if (!check("The old presentation resumes", oldResumed)) return false
         waitTicks(SETTLE_TICKS)
         if (!checkOpeningWaits(tableId, old.matchId, stretchedUntil, "after the old presentation resumes")) return false
 
         AutotestWorldServices.debug().dealOccupant.arm(tableId = tableId, matchId = newMatchId, occupantMatchId = old.matchId)
         gate.open(tableId)
-        val wallSettled = waitUntil(READY_TIMEOUT) { openingWall(tableId, newMatchId) != OpeningWallState.Pending }
+        if (!awaitWhileMatchAt("The new match settles its opening wall", tableId, newMatchId) { openingWall(tableId, newMatchId) != OpeningWallState.Pending }) return false
         val wall = openingWall(tableId, newMatchId)
-        if (!check("The new match opens without a physical wall", wallSettled && wall == OpeningWallState.NoWall, "wall $wall")) return false
+        if (!check("The new match opens without a physical wall", wall == OpeningWallState.NoWall, "wall $wall")) return false
         if (!checkTableResetFor(tableId, newMatchId, stretchedUntil)) return false
 
-        if (!check("The new match opens and can take the next action", waitUntil(READY_TIMEOUT) { isGameReady() })) return false
+        if (!awaitWhileMatchAt("The new match opens and can take the next action", tableId, newMatchId) { isGameReady() }) return false
         if (!checkDealOccupantReplaced(newMatchId)) return false
         if (checkHandOrderAtRest("in the new match", requireTimeline = true) == null) return false
         if (!checkSeat(tableId, seat)) return false
@@ -176,10 +177,10 @@ internal object AutotestMatchSwitchStep : AutotestStep {
         if (!check("The wall-less match is at the table", current != null)) return
         val aborted = AutotestWorldServices.debug().gameAbort.abort(expectedGame = checkNotNull(current), reasonId = ABORT_REASON_ID, diagnostic = "Autotest restores the settings")
         if (!check("The wall-less match is aborted", aborted)) return
-        if (!check("The table returns to its room again", waitUntil(SYNC_TIMEOUT) { AutotestWorldServices.services().roomRepository.getRoom(tableId) != null })) return
+        if (!check("The table returns to its room again", waitUntil { AutotestWorldServices.services().roomRepository.getRoom(tableId) != null })) return
         if (!restoreSettings(tableId, original)) return
-        val seat = startMatchAtSeatOf(current) ?: return
-        if (!check("A match with the original settings opens and can take the next action", waitUntil(READY_TIMEOUT) { isGameReady() })) return
+        val (seat, matchId) = startMatchAtSeatOf(current) ?: return
+        if (!awaitWhileMatchAt("A match with the original settings opens and can take the next action", tableId, matchId) { isGameReady() }) return
         checkSeat(tableId, seat)
     }
 
@@ -222,9 +223,10 @@ internal object AutotestMatchSwitchStep : AutotestStep {
             .firstOrNull { (it.ruleConfig as RiichiRuleConfig).buildsWall == buildsWall }
         if (!check("A riichi variant builds walls: $buildsWall", config != null)) return false
         val playerId = checkNotNull(client.player).uuid
-        onServer { server -> AutotestWorldServices.services(server).roomService.updateConfig(checkNotNull(server.playerList.getPlayer(playerId)), checkNotNull(config)) }
-        val applied = waitUntil(SYNC_TIMEOUT) { roomBuildsWall(tableId) == buildsWall }
-        return check("The room builds walls: $buildsWall", applied, "room builds walls: ${roomBuildsWall(tableId)}")
+        val job = onServer { server -> AutotestWorldServices.services(server).roomService.updateConfig(checkNotNull(server.playerList.getPlayer(playerId)), checkNotNull(config)) }
+        if (!awaitJob("The settings request finishes", job)) return false
+        val builds = roomBuildsWall(tableId)
+        return check("The room builds walls: $buildsWall", builds == buildsWall, "room builds walls: $builds")
     }
 
     /**
@@ -242,13 +244,30 @@ internal object AutotestMatchSwitchStep : AutotestStep {
      * 以房主身分開下一場，本機玩家坐回 [previous] 中自己的起家座位。
      *
      * @param previous 剛中止的那一場，中止前讀到的對局。
-     * @return 已送出開局要求時為要求的座位。本機玩家不在 [previous] 中或指令失敗時記錄失敗並回傳 null。
+     * @return 開局的工作完成、牌桌上是要求的那一場時為要求的座位與那一場的場次。本機玩家不在 [previous] 中、牌桌不是房間、開局沒排入、
+     *   沒完成或牌桌上不是那一場時記錄失敗並回傳 null。
      */
-    private suspend fun AutotestContext.startMatchAtSeatOf(previous: Game): Int? {
+    private suspend fun AutotestContext.startMatchAtSeatOf(previous: Game): Pair<Int, Uuid>? {
         val playerId = checkNotNull(client.player).uuid.toKotlinUuid()
         val seat = previous.tableState.players.firstOrNull { it.id == playerId }?.initialSeatIndex
         if (!check("The player sits in the aborted match", seat != null) || seat == null) return null
-        return seat.takeIf { runCheckedCommand("mahjongcraft debug room start $it") }
+        val tableId = previous.id
+        val room = AutotestWorldServices.services().roomRepository.getRoom(tableId)
+        if (!check("The table is a room before the start", room != null) || room == null) return null
+        val matchId = Uuid.random()
+        val started = onServer { server ->
+            server.playerList.getPlayer(playerId.toJavaUuid())?.let { player ->
+                AutotestWorldServices.services(server).roomService.start(
+                    player = player,
+                    seatOrder = DebugRoomCommand.seatOrder(room.playerIds, playerId, seat),
+                    matchId = matchId,
+                    expectedRoom = room,
+                )
+            }
+        }
+        if (!awaitJob("The match start at seat $seat finishes", started)) return null
+        val committed = AutotestWorldServices.services().gameRepository.getGame(tableId)?.matchId
+        return (seat to matchId).takeIf { check("The requested match is at the table", committed == matchId, "match $committed") }
     }
 
     /**
@@ -376,10 +395,4 @@ internal object AutotestMatchSwitchStep : AutotestStep {
 
     /** 放行舊場工作後，讓它在主執行緒跑完的遊戲刻數。 */
     private const val SETTLE_TICKS = 5
-
-    /** 等伺服器處理一個操作的最長時間。 */
-    private val SYNC_TIMEOUT = 10.seconds
-
-    /** 等開局的最長時間。 */
-    private val READY_TIMEOUT = 2.minutes
 }

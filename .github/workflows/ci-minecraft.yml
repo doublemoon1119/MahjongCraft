@@ -53,6 +53,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
+    env:
+      # Names this job's automated test run; the summary, the phase records and the collector all carry it.
+      AUTOTEST_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.target }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-target
@@ -74,51 +77,181 @@ jobs:
       # match, starts it again on the same world and finishes the matches.
       # The test writes eula=true into its own run directory on the runner: running this workflow accepts the
       # Minecraft EULA (https://aka.ms/MinecraftEULA) on behalf of the owner of the repository it runs in.
+      # The supervisor stops a run that reaches 30 minutes after dumping every JVM's threads; the step limit leaves
+      # time for compiling the script, the dumps and the shutdown. The runner belongs to this job, so every JVM on it
+      # counts as part of the run, including the Gradle daemon the wrapper connects to.
       - name: Automated server test
         id: server-autotest
-        timeout-minutes: 30
+        timeout-minutes: 40
         run: >-
+          mkdir -p build/reports/gc &&
+          kotlin .github/scripts/hang-limit.main.kts --limit-minutes 30 --jvm-scope all --evidence build/autotest/supervisor
+          --run-dir build/autotest/run --run-id "${AUTOTEST_RUN_ID}" --
           ./gradlew autotestServer --stacktrace
+          "-PmahjongcraftAutotestRunId=${AUTOTEST_RUN_ID}"
           "-PmahjongcraftTarget=${{ matrix.target }}"
           "-Porg.gradle.java.installations.fromEnv=${JAVA_TOOLCHAIN_VARIABLES}"
           "-Porg.gradle.java.installations.auto-download=false"
           "-Pkotlin.compiler.execution.strategy=in-process"
-          "-Dorg.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
-      # The build collects the summary, each server's report and its logs into this folder.
-      - name: Upload automated server test reports
+          "--system-prop=org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8 -Xlog:gc:file=${GITHUB_WORKSPACE}/build/reports/gc/server-autotest.log:uptime"
+      - name: Upload automated server test evidence
         if: always() && steps.server-autotest.outcome != 'skipped'
-        uses: actions/upload-artifact@v7
+        uses: ./.github/actions/server-autotest-evidence
         with:
-          name: server-autotest-${{ matrix.target }}
-          path: build/reports/autotest-server/
-          if-no-files-found: ignore
-          retention-days: 7
-      # The build writes the summary last. When the step timed out or the build stopped before that, the reports
-      # and logs are still in each server's own run directory, so those are uploaded instead.
-      - name: Upload uncollected automated server test files
-        if: >-
-          always() && steps.server-autotest.outcome != 'skipped'
-          && hashFiles('build/reports/autotest-server/*/summary.md') == ''
-        uses: actions/upload-artifact@v7
-        with:
-          name: server-autotest-raw-${{ matrix.target }}
-          path: |
-            platform/minecraft/*/*/run/autotest-server/logs/
-            platform/minecraft/*/*/run/autotest-server/autotest/
-          if-no-files-found: ignore
-          retention-days: 7
+          run-id: ${{ env.AUTOTEST_RUN_ID }}
+          target: ${{ matrix.target }}
+          test-outcome: ${{ steps.server-autotest.outcome }}
+          artifact: server-autotest
 
-  # Always runs and passes when every job passed or was skipped, so a required check can name this one job whatever
-  # the targets are and whether the change skipped them.
+  # Runs each target's automated server test again with the game time sped up, in its own job: the two runs share no
+  # run directory, phase records, supervisor evidence or time limit. It does not build or verify the target again.
+  accelerated:
+    name: Accelerated server test (${{ matrix.target }})
+    needs: targets
+    runs-on: ubuntu-latest
+    # Backstop for a step that cannot be stopped from inside the job.
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
+    env:
+      AUTOTEST_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.target }}-accelerated
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-target
+        with:
+          java-toolchains: ${{ toJSON(matrix.javaToolchains) }}
+      # The same test as the verify job's, with -PmahjongcraftAutotestAccelerate=true; see that step for the EULA and
+      # the time limits.
+      - name: Accelerated automated server test
+        id: server-autotest
+        timeout-minutes: 40
+        run: >-
+          mkdir -p build/reports/gc &&
+          kotlin .github/scripts/hang-limit.main.kts --limit-minutes 30 --jvm-scope all --evidence build/autotest/supervisor
+          --run-dir build/autotest/run --run-id "${AUTOTEST_RUN_ID}" --
+          ./gradlew autotestServer --stacktrace
+          "-PmahjongcraftAutotestRunId=${AUTOTEST_RUN_ID}"
+          "-PmahjongcraftAutotestAccelerate=true"
+          "-PmahjongcraftTarget=${{ matrix.target }}"
+          "-Porg.gradle.java.installations.fromEnv=${JAVA_TOOLCHAIN_VARIABLES}"
+          "-Porg.gradle.java.installations.auto-download=false"
+          "-Pkotlin.compiler.execution.strategy=in-process"
+          "--system-prop=org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8 -Xlog:gc:file=${GITHUB_WORKSPACE}/build/reports/gc/server-autotest.log:uptime"
+      - name: Upload automated server test evidence
+        if: always() && steps.server-autotest.outcome != 'skipped'
+        uses: ./.github/actions/server-autotest-evidence
+        with:
+          run-id: ${{ env.AUTOTEST_RUN_ID }}
+          target: ${{ matrix.target }}
+          test-outcome: ${{ steps.server-autotest.outcome }}
+          artifact: server-autotest-accelerated
+
+  # Compares every target's normal run with its accelerated run: the same matches must end the same way with the same
+  # replays, and every target must play the same matches as the others. Runs no game.
+  compare:
+    name: Compare normal and accelerated runs
+    needs: [changes, targets, verify, accelerated]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: ./.github/actions/setup-gradle
+      # Each target's two report artifacts go into their own group folder, <mode>-<target>; the comparison checks that
+      # the summary in a group belongs to that target and is used for that mode only. When failed jobs are rerun, the
+      # artifacts of the jobs that passed come from the earlier attempt.
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: server-autotest-minecraft-*
+          path: build/compare-download/normal
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: server-autotest-accelerated-minecraft-*
+          path: build/compare-download/accelerated
+      # Reads the run IDs from the one summary in each group, in the order of the target list.
+      - name: Arrange the reports
+        env:
+          MATRIX: ${{ needs.targets.outputs.matrix }}
+        run: |
+          set -euo pipefail
+          root=build/reports/autotest-server
+          mkdir -p "${root}"
+          runs_normal=""
+          runs_accelerated=""
+          # Assignments keep a failing command's exit status, so set -e stops here instead of looping over nothing.
+          target_list=$(echo "${MATRIX}" | jq -er '.include[].target')
+          for target in ${target_list}; do
+            for mode in normal accelerated; do
+              prefix=server-autotest
+              if [ "${mode}" = accelerated ]; then prefix=server-autotest-accelerated; fi
+              download="build/compare-download/${mode}/${prefix}-${target}"
+              if [ ! -d "${download}" ]; then
+                echo "::error::The artifact ${prefix}-${target} was not downloaded"
+                exit 1
+              fi
+              group="${root}/${mode}-${target}"
+              mv "${download}" "${group}"
+              found=$(find "${group}" -mindepth 2 -maxdepth 2 -name summary.json)
+              mapfile -t summaries <<< "${found}"
+              if [ -z "${found}" ]; then summaries=(); fi
+              if [ "${#summaries[@]}" -ne 1 ]; then
+                echo "::error::${prefix}-${target} holds ${#summaries[@]} summaries; expected exactly one"
+                exit 1
+              fi
+              run_id=$(jq -er '.runId' "${summaries[0]}")
+              if [ "${mode}" = normal ]; then
+                runs_normal="${runs_normal:+${runs_normal},}${run_id}"
+              else
+                runs_accelerated="${runs_accelerated:+${runs_accelerated},}${run_id}"
+              fi
+            done
+          done
+          # Artifacts of targets no longer in the list would be left behind here.
+          leftover=$(find build/compare-download -mindepth 2 -maxdepth 2 | wc -l)
+          if [ "${leftover}" -ne 0 ]; then
+            echo "::error::Downloaded report artifacts that match no target: $(find build/compare-download -mindepth 2 -maxdepth 2)"
+            exit 1
+          fi
+          echo "RUNS_NORMAL=${runs_normal}" >> "$GITHUB_ENV"
+          echo "RUNS_ACCELERATED=${runs_accelerated}" >> "$GITHUB_ENV"
+      - name: Compare the runs
+        run: >-
+          ./gradlew compareAutotestServerRuns --stacktrace
+          -PmahjongcraftTarget=core
+          "-PmahjongcraftCompareA=${RUNS_NORMAL}"
+          "-PmahjongcraftCompareB=${RUNS_ACCELERATED}"
+          -PmahjongcraftCompareModes=normal,accelerated
+          "-PmahjongcraftCompareRevision=${GITHUB_SHA}"
+      # A rerun that fails before the comparison writes anything leaves the earlier attempt's comparison in place.
+      - name: Upload the comparison
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: server-autotest-compare
+          path: build/reports/autotest-compare/
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
+
+  # Always runs, so a required check can name this one job whatever the targets are and whether the change skipped
+  # them. When the change needs verification every job must pass, so a comparison that never ran fails it.
   result:
     name: CI (Minecraft) result
-    needs: [changes, targets, verify]
+    needs: [changes, targets, verify, accelerated, compare]
     if: always()
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
       - name: Check the jobs
         env:
           RESULTS: ${{ toJSON(needs) }}
-        run: |
-          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          echo "$RESULTS" | jq -e '.changes.result == "success" and ([.[].result] | all(. == "success" or . == "skipped"))' > /dev/null
+        run: kotlin .github/scripts/ci-result.main.kts --gate changes

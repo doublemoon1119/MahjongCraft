@@ -10,6 +10,7 @@ import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -23,6 +24,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
@@ -35,6 +37,9 @@ class AiDecisionExecutorTest {
     /** 驗證跨局名額限制的另一場對局。 */
     private val otherGameId = Uuid.random()
 
+    /** 提出請求時的那一場，只用於回報。 */
+    private val matchId = Uuid.random()
+
     /** 提交決策的受測玩家。 */
     private val playerId = Uuid.random()
 
@@ -45,7 +50,7 @@ class AiDecisionExecutorTest {
         val executor = AiDecisionExecutor(dispatcher, capacity = 1, failurePolicy = ExtensionFailurePolicy.Default)
         var interceptor: ContinuationInterceptor? = null
 
-        val result = executor.decide(gameId = gameId, playerId = playerId, strategyKey = STRATEGY_KEY, decide = {
+        val result = executor.decide(gameId = gameId, matchId = matchId, playerId = playerId, strategyKey = STRATEGY_KEY, decide = {
             interceptor = currentCoroutineContext()[ContinuationInterceptor]
             "decided"
         }, fallback = { "fallback" })
@@ -64,6 +69,7 @@ class AiDecisionExecutorTest {
             expected = "fallback",
             actual = fixture.executor.decide(
                 gameId = gameId,
+                matchId = matchId,
                 playerId = playerId,
                 strategyKey = STRATEGY_KEY,
                 decide = { error("strategy failed") },
@@ -81,6 +87,7 @@ class AiDecisionExecutorTest {
         assertFailsWith<AssertionError> {
             fixture.executor.decide(
                 gameId = gameId,
+                matchId = matchId,
                 playerId = playerId,
                 strategyKey = STRATEGY_KEY,
                 decide = { throw AssertionError("fatal strategy failure") },
@@ -99,6 +106,7 @@ class AiDecisionExecutorTest {
             expected = "fallback",
             actual = fixture.executor.decide(
                 gameId = gameId,
+                matchId = matchId,
                 playerId = playerId,
                 strategyKey = STRATEGY_KEY,
                 decide = { throw IsolatableStrategyError() },
@@ -114,7 +122,7 @@ class AiDecisionExecutorTest {
         val fixture = Fixture(this)
         val gate = CompletableDeferred<Unit>()
 
-        val result = fixture.executor.decide(gameId, playerId, STRATEGY_KEY, decide = { fixture.uncooperative(gate) }, fallback = { "fallback" })
+        val result = fixture.executor.decide(gameId, matchId, playerId, STRATEGY_KEY, decide = { fixture.uncooperative(gate) }, fallback = { "fallback" })
 
         assertEquals("fallback", result)
         assertEquals(listOf("timeout:$gameId"), fixture.reporter.events)
@@ -123,15 +131,37 @@ class AiDecisionExecutorTest {
         gate.complete(Unit)
     }
 
+    /** 換掉等待上限的對局依換上的上限等待；其他對局照用執行器的上限。 */
+    @Test
+    fun `a per-game timeout replaces the executor timeout`() = runTest {
+        val executor = AiDecisionExecutor(
+            dispatcher = StandardTestDispatcher(testScheduler),
+            capacity = 4,
+            timeout = TIMEOUT,
+            timeouts = { game, default -> if (game == gameId) Duration.INFINITE else default },
+            failurePolicy = ExtensionFailurePolicy.Default,
+        )
+        val slowStrategy: suspend () -> String = {
+            delay(TIMEOUT * 10)
+            "decided"
+        }
+        val slow = async { executor.decide(gameId, matchId, playerId, STRATEGY_KEY, decide = slowStrategy, fallback = { "fallback" }) }
+        val other = async { executor.decide(otherGameId, matchId, playerId, STRATEGY_KEY, decide = slowStrategy, fallback = { "fallback" }) }
+
+        assertEquals("fallback", other.await())
+        assertEquals("decided", slow.await())
+        assertEquals((TIMEOUT * 10).inWholeMilliseconds, testScheduler.currentTime)
+    }
+
     /** 逾時但尚未結束的策略工作仍占用名額，名額要等它真正結束才釋放。 */
     @Test
     fun `an abandoned strategy keeps its permit until it ends`() = runTest {
         val fixture = Fixture(this, capacity = 1)
         val gate = CompletableDeferred<Unit>()
-        fixture.executor.decide(gameId, playerId, STRATEGY_KEY, decide = { fixture.uncooperative(gate) }, fallback = { "fallback" })
+        fixture.executor.decide(gameId, matchId, playerId, STRATEGY_KEY, decide = { fixture.uncooperative(gate) }, fallback = { "fallback" })
 
         var otherRan = false
-        val blocked = fixture.executor.decide(gameId = otherGameId, playerId = playerId, strategyKey = STRATEGY_KEY, decide = {
+        val blocked = fixture.executor.decide(gameId = otherGameId, matchId = matchId, playerId = playerId, strategyKey = STRATEGY_KEY, decide = {
             otherRan = true
             "decided"
         }, fallback = { "fallback" })
@@ -140,7 +170,7 @@ class AiDecisionExecutorTest {
 
         gate.complete(Unit)
         testScheduler.runCurrent()
-        val afterRelease = fixture.executor.decide(otherGameId, playerId, STRATEGY_KEY, decide = { "decided" }, fallback = { "fallback" })
+        val afterRelease = fixture.executor.decide(otherGameId, matchId, playerId, STRATEGY_KEY, decide = { "decided" }, fallback = { "fallback" })
         assertEquals("decided", afterRelease)
     }
 
@@ -149,11 +179,11 @@ class AiDecisionExecutorTest {
     fun `a game with a strategy still computing is skipped`() = runTest {
         val fixture = Fixture(this)
         val gate = CompletableDeferred<String>()
-        val first = async { fixture.executor.decide(gameId, playerId, STRATEGY_KEY, decide = { gate.await() }, fallback = { "fallback" }) }
+        val first = async { fixture.executor.decide(gameId, matchId, playerId, STRATEGY_KEY, decide = { gate.await() }, fallback = { "fallback" }) }
         testScheduler.runCurrent()
 
         var secondCalled = false
-        val second = fixture.executor.decide(gameId = gameId, playerId = playerId, strategyKey = STRATEGY_KEY, decide = {
+        val second = fixture.executor.decide(gameId = gameId, matchId = matchId, playerId = playerId, strategyKey = STRATEGY_KEY, decide = {
             secondCalled = true
             "second"
         }, fallback = { "fallback" })
@@ -170,11 +200,11 @@ class AiDecisionExecutorTest {
     fun `a game with an abandoned strategy uses the fallback until it ends`() = runTest {
         val fixture = Fixture(this)
         val gate = CompletableDeferred<Unit>()
-        fixture.executor.decide(gameId, playerId, STRATEGY_KEY, decide = { fixture.uncooperative(gate) }, fallback = { "fallback" })
+        fixture.executor.decide(gameId, matchId, playerId, STRATEGY_KEY, decide = { fixture.uncooperative(gate) }, fallback = { "fallback" })
 
         var called = 0
         repeat(2) {
-            val result = fixture.executor.decide(gameId = gameId, playerId = playerId, strategyKey = STRATEGY_KEY, decide = {
+            val result = fixture.executor.decide(gameId = gameId, matchId = matchId, playerId = playerId, strategyKey = STRATEGY_KEY, decide = {
                 called++
                 "decided"
             }, fallback = { "fallback" })
@@ -185,7 +215,7 @@ class AiDecisionExecutorTest {
 
         gate.complete(Unit)
         testScheduler.runCurrent()
-        val afterEnd = fixture.executor.decide(gameId, playerId, STRATEGY_KEY, decide = { "decided" }, fallback = { "fallback" })
+        val afterEnd = fixture.executor.decide(gameId, matchId, playerId, STRATEGY_KEY, decide = { "decided" }, fallback = { "fallback" })
         assertEquals("decided", afterEnd)
     }
 
@@ -196,7 +226,7 @@ class AiDecisionExecutorTest {
         val executor = AiDecisionExecutor(held, capacity = 1, timeout = TIMEOUT, failurePolicy = ExtensionFailurePolicy.Default)
         var started = false
         val waiting = async(start = CoroutineStart.UNDISPATCHED) {
-            executor.decide(gameId = gameId, playerId = playerId, strategyKey = STRATEGY_KEY, decide = {
+            executor.decide(gameId = gameId, matchId = matchId, playerId = playerId, strategyKey = STRATEGY_KEY, decide = {
                 started = true
                 "decided"
             }, fallback = { "fallback" })
@@ -209,20 +239,20 @@ class AiDecisionExecutorTest {
         assertFalse(started)
         assertTrue(waiting.isCancelled)
         held.runEach = true
-        assertEquals("next", executor.decide(gameId, playerId, STRATEGY_KEY, decide = { "next" }, fallback = { "fallback" }))
-        assertEquals("other", executor.decide(otherGameId, playerId, STRATEGY_KEY, decide = { "other" }, fallback = { "fallback" }))
+        assertEquals("next", executor.decide(gameId, matchId, playerId, STRATEGY_KEY, decide = { "next" }, fallback = { "fallback" }))
+        assertEquals("other", executor.decide(otherGameId, matchId, playerId, STRATEGY_KEY, decide = { "other" }, fallback = { "fallback" }))
     }
 
     /** 等待結果的協程被取消（例如 server session 結束）時，合作的策略跟著取消，這一局之後照常詢問策略。 */
     @Test
     fun `a cancelled caller cancels a cooperative strategy`() = runTest {
         val fixture = Fixture(this)
-        val waiting = async { fixture.executor.decide(gameId, playerId, STRATEGY_KEY, decide = { awaitCancellation() }, fallback = { "fallback" }) }
+        val waiting = async { fixture.executor.decide(gameId, matchId, playerId, STRATEGY_KEY, decide = { awaitCancellation() }, fallback = { "fallback" }) }
         testScheduler.runCurrent()
         waiting.cancel()
         testScheduler.runCurrent()
 
-        assertEquals("next", fixture.executor.decide(gameId, playerId, STRATEGY_KEY, decide = { "next" }, fallback = { "fallback" }))
+        assertEquals("next", fixture.executor.decide(gameId, matchId, playerId, STRATEGY_KEY, decide = { "next" }, fallback = { "fallback" }))
         assertEquals(emptyList(), fixture.reporter.events)
     }
 
@@ -235,48 +265,54 @@ class AiDecisionExecutorTest {
     fun `an uncooperative strategy outliving its caller still counts`() = runTest {
         val fixture = Fixture(this, capacity = 1)
         val gate = CompletableDeferred<Unit>()
-        val waiting = async { fixture.executor.decide(gameId, playerId, STRATEGY_KEY, decide = { fixture.uncooperative(gate) }, fallback = { "fallback" }) }
+        val waiting = async { fixture.executor.decide(gameId, matchId, playerId, STRATEGY_KEY, decide = { fixture.uncooperative(gate) }, fallback = { "fallback" }) }
         testScheduler.runCurrent()
         waiting.cancel()
         testScheduler.runCurrent()
 
-        assertEquals("fallback", fixture.executor.decide(gameId, playerId, STRATEGY_KEY, decide = { "decided" }, fallback = { "fallback" }))
-        assertEquals("fallback", fixture.executor.decide(otherGameId, playerId, STRATEGY_KEY, decide = { "decided" }, fallback = { "fallback" }))
+        assertEquals("fallback", fixture.executor.decide(gameId, matchId, playerId, STRATEGY_KEY, decide = { "decided" }, fallback = { "fallback" }))
+        assertEquals("fallback", fixture.executor.decide(otherGameId, matchId, playerId, STRATEGY_KEY, decide = { "decided" }, fallback = { "fallback" }))
 
         gate.complete(Unit)
         testScheduler.runCurrent()
-        assertEquals("decided", fixture.executor.decide(otherGameId, playerId, STRATEGY_KEY, decide = { "decided" }, fallback = { "fallback" }))
+        assertEquals("decided", fixture.executor.decide(otherGameId, matchId, playerId, STRATEGY_KEY, decide = { "decided" }, fallback = { "fallback" }))
     }
 
-    /** 每次有結果的決策都回報結果的來源與延遲。同一局正在計算而略過的請求不回報。尚未結束的策略工作數包含逾時後仍在執行的工作。 */
+    /** 每次有結果的決策都回報提出請求時的那一場、結果的來源與延遲。同一局正在計算而略過的請求不回報。尚未結束的策略工作數包含逾時後仍在執行的工作。 */
     @Test
-    fun `decisions with a result are observed with their latency`() = runTest {
-        val observed = mutableListOf<Pair<AiDecisionOutcome, Long>>()
+    fun `decisions with a result are observed with the match of their request and their latency`() = runTest {
+        val observed = mutableListOf<Triple<Uuid, AiDecisionOutcome, Long>>()
         val executor = AiDecisionExecutor(
             dispatcher = StandardTestDispatcher(testScheduler),
             capacity = 4,
             timeout = TIMEOUT,
-            observer = { _, outcome, latency -> observed += outcome to latency.inWholeMilliseconds },
+            observer = { _, match, outcome, latency -> observed += Triple(match, outcome, latency.inWholeMilliseconds) },
             timeSource = testScheduler.timeSource,
             failurePolicy = ExtensionFailurePolicy.Default,
         )
         val gate = CompletableDeferred<Unit>()
 
-        assertEquals("decided", executor.decide(gameId, playerId, STRATEGY_KEY, decide = { "decided" }, fallback = { "fallback" }))
-        executor.decide(gameId = gameId, playerId = playerId, strategyKey = STRATEGY_KEY, decide = {
+        assertEquals("decided", executor.decide(gameId, matchId, playerId, STRATEGY_KEY, decide = { "decided" }, fallback = { "fallback" }))
+        executor.decide(gameId = gameId, matchId = matchId, playerId = playerId, strategyKey = STRATEGY_KEY, decide = {
             withContext(NonCancellable) { gate.await() }
             "late"
         }, fallback = { "fallback" })
         assertEquals(1, executor.unfinishedStrategyCalls, "The timed out call is still running")
-        executor.decide(gameId, playerId, STRATEGY_KEY, decide = { "decided" }, fallback = { "fallback" })
+        val nextMatchId = Uuid.random()
+        executor.decide(gameId, nextMatchId, playerId, STRATEGY_KEY, decide = { "decided" }, fallback = { "fallback" })
 
         assertEquals(
-            expected = listOf(AiDecisionOutcome.DECIDED to 0L, AiDecisionOutcome.TIMED_OUT to TIMEOUT.inWholeMilliseconds, AiDecisionOutcome.PREVIOUS_STILL_RUNNING to 0L),
+            expected = listOf(
+                Triple(matchId, AiDecisionOutcome.DECIDED, 0L),
+                Triple(matchId, AiDecisionOutcome.TIMED_OUT, TIMEOUT.inWholeMilliseconds),
+                Triple(nextMatchId, AiDecisionOutcome.PREVIOUS_STILL_RUNNING, 0L),
+            ),
             actual = observed,
         )
         gate.complete(Unit)
         testScheduler.runCurrent()
         assertEquals(0, executor.unfinishedStrategyCalls)
+        assertEquals(3, observed.size, "The timed out call finishing later is not reported again")
     }
 
     /** 兩次讀取峰值之間開始又全部結束的策略工作仍計入峰值。讀取後從當下的數量重新起算。 */
@@ -286,7 +322,7 @@ class AiDecisionExecutorTest {
         val gate = CompletableDeferred<String>()
         assertEquals(0, executor.takeUnfinishedStrategyPeak())
 
-        val burst = List(3) { async { executor.decide(Uuid.random(), playerId, STRATEGY_KEY, decide = { gate.await() }, fallback = { "fallback" }) } }
+        val burst = List(3) { async { executor.decide(Uuid.random(), matchId, playerId, STRATEGY_KEY, decide = { gate.await() }, fallback = { "fallback" }) } }
         testScheduler.runCurrent()
         gate.complete("decided")
         burst.forEach { assertEquals("decided", it.await()) }
@@ -304,7 +340,7 @@ class AiDecisionExecutorTest {
         val first = CompletableDeferred<String>()
         val second = CompletableDeferred<String>()
         val running = listOf(first, second).map { gate ->
-            async { executor.decide(Uuid.random(), playerId, STRATEGY_KEY, decide = { gate.await() }, fallback = { "fallback" }) }
+            async { executor.decide(Uuid.random(), matchId, playerId, STRATEGY_KEY, decide = { gate.await() }, fallback = { "fallback" }) }
         }
         testScheduler.runCurrent()
         assertEquals(2, executor.takeUnfinishedStrategyPeak())
@@ -324,12 +360,12 @@ class AiDecisionExecutorTest {
     @Test
     fun `a skipped request is not observed`() = runTest {
         var observed = 0
-        val executor = AiDecisionExecutor(StandardTestDispatcher(testScheduler), capacity = 4, timeout = TIMEOUT, observer = { _, _, _ -> observed++ }, failurePolicy = ExtensionFailurePolicy.Default)
+        val executor = AiDecisionExecutor(StandardTestDispatcher(testScheduler), capacity = 4, timeout = TIMEOUT, observer = { _, _, _, _ -> observed++ }, failurePolicy = ExtensionFailurePolicy.Default)
         val gate = CompletableDeferred<String>()
-        val first = async { executor.decide(gameId, playerId, STRATEGY_KEY, decide = { gate.await() }, fallback = { "fallback" }) }
+        val first = async { executor.decide(gameId, matchId, playerId, STRATEGY_KEY, decide = { gate.await() }, fallback = { "fallback" }) }
         testScheduler.runCurrent()
 
-        assertNull(executor.decide(gameId, playerId, STRATEGY_KEY, decide = { "second" }, fallback = { "fallback" }))
+        assertNull(executor.decide(gameId, matchId, playerId, STRATEGY_KEY, decide = { "second" }, fallback = { "fallback" }))
         assertEquals(0, observed)
         gate.complete("first")
         first.await()

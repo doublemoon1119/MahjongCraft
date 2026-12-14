@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnaps
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistoryConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
@@ -144,6 +145,50 @@ class HistoryOutboxWriterTest {
             assertEquals(game, store.getGame(game.id))
             assertEquals(listOf(pending), store.snapshot().historyRecordingState.pendingEvents)
             assertEquals(HistoryRecordingDecision.STOPPED_PRUNED, store.snapshot().historyRecordingState.decisionsByMatchId[game.matchId])
+            assertTrue(withDatabase(path) { it.readPending(game.matchId.toString()).isEmpty() })
+        } finally {
+            writer.detach()
+        }
+    }
+
+    /** 同一場同時有墓碑與 Replay（注入的資料庫狀態）時墓碑優先：可接續場次的待寫事件不寫入、也不以 Replay 為由確認移除。 */
+    @Test
+    fun `a tombstone wins over a replay of the same active match`() = runBlocking<Unit> {
+        val game = Game(FakeTableStateFactory.create(), GameFlowConfig())
+        val pending = event().copy(matchId = game.matchId, venueId = game.id)
+        val store = AuthoritativeStateStore()
+        store.load(
+            state = AuthoritativeStateSnapshot(
+                games = mapOf(game.id to game),
+                historyRecordingState = HistoryRecordingState(pendingEvents = listOf(pending)),
+            ),
+        )
+        val path = createTempDirectory("history-tombstone-and-replay-").resolve("history.sqlite")
+        withDatabase(path) { database ->
+            database.recordTerminals(listOf(HistoryTerminalRecord(game.matchId.toString(), game.id.toString(), 100L, false)))
+            database.pruneMatches(mapOf(game.matchId.toString() to "EXPIRED"), 101L)
+            val classification = database.classifyPendingMatches(listOf(game.matchId.toString()))
+            assertEquals(setOf(game.matchId.toString()), classification.tombstoned)
+        }
+        // 正常的清理會刪掉 Replay；這裡直接寫入一列，模擬兩者並存。
+        DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
+            connection.prepareStatement("INSERT INTO history_replay (match_id, format_version, created_at_epoch_millis, payload) VALUES (?, 1, 102, ?)").use { statement ->
+                statement.setString(1, game.matchId.toString())
+                statement.setBytes(2, byteArrayOf(0))
+                statement.executeUpdate()
+            }
+        }
+        withDatabase(path) { database ->
+            val classification = database.classifyPendingMatches(listOf(game.matchId.toString()))
+            assertEquals(setOf(game.matchId.toString()), classification.tombstoned)
+            assertEquals(setOf(game.matchId.toString()), classification.archived)
+        }
+        val stages = CopyOnWriteArrayList<HistoryWriterStage>()
+        val writer = writer(store, observer = stageRecorder(stages))
+        try {
+            assertTrue(writer.attach(path))
+            awaitWorkerRounds(writer, stages, rounds = 1)
+            assertEquals(listOf(pending), store.snapshot().historyRecordingState.pendingEvents)
             assertTrue(withDatabase(path) { it.readPending(game.matchId.toString()).isEmpty() })
         } finally {
             writer.detach()
@@ -1496,6 +1541,57 @@ class HistoryOutboxWriterTest {
             assertNull(writer.status().lastError)
         } finally {
             release.countDown()
+            writer.detach()
+        }
+    }
+
+    /**
+     * 寫入觀察留下的事件：背景寫入只寫其他事件，留下的事件留在待寫佇列；detach 的最後寫入照常寫入它，並回報提交的那一批。
+     */
+    @OptIn(MahjongCraftInternalApi::class)
+    @Test
+    fun `events held from background writes are written by the last write`() = runBlocking<Unit> {
+        val store = AuthoritativeStateStore()
+        val writer = writer(store)
+        val first = event()
+        val held = first.copy(sequence = 2L, transactionFirstSequence = 2L)
+        val firstSeen = AtomicBoolean()
+        val firstAcknowledged = CompletableDeferred<Unit>()
+        val committed = CopyOnWriteArrayList<HistoryOutboxEvent>()
+        writer.writeProbe = object : HistoryWriteProbe {
+            override fun heldFromBackgroundWrite(candidates: List<HistoryOutboxEvent>): Set<HistoryOutboxEvent> {
+                // 看過第一筆之後，待寫事件不再有它表示它已寫入並確認；留下的事件是否還在由下面的檢查決定。
+                if (first in candidates) {
+                    firstSeen.set(true)
+                } else if (firstSeen.get()) {
+                    firstAcknowledged.complete(Unit)
+                }
+                return setOf(held)
+            }
+
+            override fun onFinalWriteCommitted(events: List<HistoryOutboxEvent>) {
+                committed += events
+            }
+        }
+        val path = createTempDirectory("history-probe-hold-").resolve("history.sqlite")
+        try {
+            assertTrue(writer.attach(path))
+            store.load(AuthoritativeStateSnapshot(historyRecordingState = HistoryRecordingState(nextSequenceByMatchId = mapOf(first.matchId to 3L), pendingEvents = listOf(first, held))))
+            firstAcknowledged.await()
+            assertEquals(listOf(held), store.snapshot().historyRecordingState.pendingEvents)
+            assertTrue(committed.isEmpty(), "the background write reported a final write")
+
+            assertTrue(writer.detach())
+
+            assertEquals(listOf(held), committed.toList())
+            assertTrue(store.snapshot().historyRecordingState.pendingEvents.isEmpty())
+            val written = SqliteHistoryDatabase.open(path)
+            try {
+                assertEquals(listOf(1L, 2L), written.readPending(first.matchId.toString()).map { it.sequence })
+            } finally {
+                written.close()
+            }
+        } finally {
             writer.detach()
         }
     }

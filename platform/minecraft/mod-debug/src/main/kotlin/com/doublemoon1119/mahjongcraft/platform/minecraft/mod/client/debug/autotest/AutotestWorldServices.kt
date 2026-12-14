@@ -59,4 +59,12 @@ internal object AutotestWorldServices {
      * @return debug 服務。沒有開啟中的單人世界，或它沒有 debug 服務時丟例外。
      */
     fun debug(): DebugWorldServices = checkNotNull(runtime().attachment(DebugWorldServices.KEY)) { "The open world has no debug services" }
+
+    /**
+     * 取得 [runtime] 以同一個伺服器查到的執行環境的 debug 服務。
+     *
+     * @param server 排程時捕捉的伺服器。
+     * @return debug 服務。沒有開啟、尚未就緒、已開始停止或沒有 debug 服務時丟例外。
+     */
+    fun debug(server: MinecraftServer): DebugWorldServices = checkNotNull(runtime(server).attachment(DebugWorldServices.KEY)) { "The open world has no debug services" }
 }

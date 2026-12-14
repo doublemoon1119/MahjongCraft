@@ -36,11 +36,15 @@ import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarat
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -62,12 +66,14 @@ class AiTurnDriverTest {
      *
      * @property command 正常完成時回傳的命令。
      * @property hangs 是否掛起直到取消，用於等待上限測試。
+     * @property gate 不為 null 時，回傳命令前先等它完成。
      * @property lastContext 最近一次收到的決策情境。
      * @property callCount 已接收的決策呼叫次數。
      */
     private class FakeMahjongAiStrategy(
         private val command: GameCommand = GameCommand.Draw,
         private val hangs: Boolean = false,
+        private val gate: CompletableDeferred<Unit>? = null,
     ) : MahjongAiStrategy {
         var lastContext: AiDecisionContext? = null
             private set
@@ -78,6 +84,7 @@ class AiTurnDriverTest {
             lastContext = context
             callCount++
             if (hangs) awaitCancellation()
+            gate?.await()
             return command
         }
     }
@@ -90,6 +97,8 @@ class AiTurnDriverTest {
      *
      * @param strategyCommand 策略正常完成時回傳的命令。
      * @param strategyHangs 是否讓策略掛起直到取消。
+     * @param strategyGate 不為 null 時，策略回傳命令前先等它完成。
+     * @param observer 接收每次有結果的決策。
      * @property gameRepo 保存測試對局的資料倉庫。
      * @property moduleRegistry 登記內建規則的註冊中心。
      * @property strategy 記錄情境的固定策略。
@@ -97,10 +106,15 @@ class AiTurnDriverTest {
      * @property actionContextResolver 解析玩家可操作情境的元件。
      * @property driver 受測的 AI 行動解析器。
      */
-    private class Fixtures(strategyCommand: GameCommand = GameCommand.Draw, strategyHangs: Boolean = false) {
+    private class Fixtures(
+        strategyCommand: GameCommand = GameCommand.Draw,
+        strategyHangs: Boolean = false,
+        strategyGate: CompletableDeferred<Unit>? = null,
+        observer: AiDecisionObserver? = null,
+    ) {
         val gameRepo = FakeGameRepository()
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
-        val strategy = FakeMahjongAiStrategy(strategyCommand, strategyHangs)
+        val strategy = FakeMahjongAiStrategy(strategyCommand, strategyHangs, strategyGate)
         val strategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = STRATEGY_KEY, services = emptyAiStrategyServices()).apply {
             register(MahjongAiStrategyDefinition(STRATEGY_KEY) { strategy })
         }
@@ -110,7 +124,12 @@ class AiTurnDriverTest {
             aiStrategyRegistry = strategyRegistry,
             visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
             moduleRegistry = moduleRegistry,
-            decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default),
+            decisionExecutor = AiDecisionExecutor(
+                dispatcher = Dispatchers.Unconfined,
+                capacity = Int.MAX_VALUE,
+                failurePolicy = ExtensionFailurePolicy.Default,
+                observer = observer,
+            ),
             commandResolver = AutomaticGameCommandResolver(moduleRegistry, actionContextResolver),
             actionContextResolver = actionContextResolver,
         )
@@ -581,5 +600,30 @@ class AiTurnDriverTest {
         assertEquals(GameCommand.Discard(lastDrawn.id), result.command)
         assertEquals(reads, fixtures.gameRepo.getGameCallCount)
         assertEquals(tableReads, fixtures.gameRepo.getTableStateCallCount)
+    }
+
+    /** 驗證策略計算期間同一張桌換到下一場時，晚到的結果仍回報為提出請求時的那一場。 */
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `test a result arriving after the match changed is reported for the match of the request`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val observed = mutableListOf<Pair<Uuid, AiDecisionOutcome>>()
+        val fixtures = Fixtures(strategyCommand = GameCommand.Discard(Uuid.random()), strategyGate = gate, observer = { _, matchId, outcome, _ -> observed += matchId to outcome })
+        val aiId = Uuid.random()
+        val ai = FakeMahjongPlayerFactory.create(id = aiId, initialSeat = Wind.EAST, hand = Hand(lastDrawn = FakeIdentifiedTileFactory.create(Tile.Honor.East)))
+        val table = FakeTableStateFactory.create(id = gameId, players = listOf(ai), config = RiichiRuleConfig(), currentPlayerIndex = 0)
+        fixtures.gameRepo.setTableState(table, mapOf(aiId to strategyKey))
+        val requested = assertNotNull(fixtures.gameRepo.getGame(gameId))
+        val request = assertNotNull(fixtures.driver.capture(requested))
+
+        val pending = async { fixtures.driver.decide(request) }
+        testScheduler.runCurrent()
+        assertEquals(1, fixtures.strategy.callCount, "The strategy is waiting for the gate.")
+        fixtures.gameRepo.setGame(requested.copy(matchId = Uuid.random()))
+        gate.complete(Unit)
+        assertNotNull(pending.await())
+
+        assertEquals(listOf(requested.matchId to AiDecisionOutcome.DECIDED), observed)
+        assertNotEquals(requested.matchId, fixtures.gameRepo.getGame(gameId)?.matchId)
     }
 }

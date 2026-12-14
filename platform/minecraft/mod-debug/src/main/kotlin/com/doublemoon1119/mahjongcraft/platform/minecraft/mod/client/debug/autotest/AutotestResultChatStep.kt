@@ -16,16 +16,18 @@ import net.minecraft.network.chat.contents.TranslatableContents
 import net.minecraft.server.MinecraftServer
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
 /**
  * 打完一場一局戰，檢查客戶端實際收到結果並印出聊天：每一局的結算各一則，終局一則，終局排在最後。
  *
- * - 中止牌桌上的對局，把房間改成一局戰再開一場，本機玩家開啟自動操作，不需要任何輸入就打到終局。
+ * - 中止牌桌上的對局，把房間改成一局戰再開一場，本機玩家開啟自動操作，不需要任何輸入就打到終局。從開這一場到牌桌回到房間
+ *   可以加速，見 [withMatchAcceleration]；之後的檢查都以原速進行。
  * - 一局戰可能因連莊或流局重來打不只一局，結算的則數以伺服器上這一場開過的局數為準。
+ * - 這一場打完之後，在回到房間之前由回房等待點停住，讀取結束的對局之後才放行；不然回房可能在兩次讀取之間完成，對局已經不在。
+ * - 截圖兩組：開局之後、開啟自動操作之前拍「打牌中」；終局停在回房等待點時拍「局終」。原速與加速拍的張數相同。
+ *   每組都先等用戶端顯示這一場的牌，而且桌旁沒有其他場的牌。
  * - 終局訊息列出的名次與分數和伺服器固定的終局結果相同，本機玩家的名字在其中。
  * - 終局之後牌桌自行回到房間。一回到房間就關上牌桌的呈現等待點、以同樣的座位開下一場，新場的座位工作停在等待點時：
  *   - 伺服器與客戶端都已沒有剛結束那一場的牌。
@@ -37,6 +39,8 @@ import kotlin.uuid.toKotlinUuid
 internal object AutotestResultChatStep : AutotestStep {
     override val id: String = "result-chat"
 
+    override val tickLease: AutotestStepTickLease = AutotestStepTickLease.SELF
+
     override suspend fun run(context: AutotestContext) {
         val tableId = AutotestTable.tableId
         if (!context.check("The table is set up", tableId != null)) return
@@ -44,13 +48,15 @@ internal object AutotestResultChatStep : AutotestStep {
         if (!context.check("The table is a room before the step", context.endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest frees the table for a one-hand match"))) return
         val original = AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig
         if (!context.check("The room has settings", original != null)) return
-        val played = context.playOneHandMatch(tableId, checkNotNull(original))
-        if (played != null) {
-            val returned = context.waitUntil(ROOM_TIMEOUT) { AutotestWorldServices.services().roomRepository.getRoom(tableId) != null }
-            if (context.check("The table returns to the room after the match", returned)) {
-                context.checkImmediateRematch(tableId, played)
-            }
+        checkNotNull(original)
+        val server = context.client.singleplayerServer
+        if (!context.check("An integrated server runs the table", server != null)) return
+        val played = context.withMatchAcceleration(checkNotNull(server), tableId) {
+            val played = context.playOneHandMatch(tableId, original) ?: return@withMatchAcceleration null
+            val returned = context.waitUntil { AutotestWorldServices.services().roomRepository.getRoom(tableId) != null }
+            played.takeIf { context.check("The table returns to the room after the match", returned) }
         }
+        if (played != null) context.checkImmediateRematch(tableId, played.first)
         val inRoom = context.endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest ends the result chat step")
         if (!context.check("The table is a room at the end of the step", inRoom)) return
         if (AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig != original) {
@@ -67,18 +73,22 @@ internal object AutotestResultChatStep : AutotestStep {
      */
     private suspend fun AutotestContext.playOneHandMatch(tableId: Uuid, original: GameConfig): PlayedMatch? {
         // 開局到可以操作之前，這一場的第一局不會結算，所以清掉聊天之後記到的結果都屬於這一場。
-        val started = startAutomaticOneHandMatch(tableId, original, beforeAutomaticPlay = AutotestRuntime::clearChat) ?: return null
-
-        var ended: Game? = null
-        val over = waitUntil(MATCH_TIMEOUT) {
-            ended = AutotestWorldServices.services().gameRepository.getGame(tableId)?.takeIf { it.matchId == started.matchId && it.isMatchOver }
-            ended != null
+        val returnGate = AutotestWorldServices.debug().returnGate
+        returnGate.arm(tableId)
+        val game = try {
+            val started = startAutomaticOneHandMatch(tableId, original, beforeAutomaticPlay = { beforeAutomaticPlay(tableId, it.matchId) }) ?: return null
+            val held = waitUntil { returnGate.heldMatch(tableId) == started.matchId }
+            if (!check("The one-hand match plays to its end and waits before returning to the room", held, "held ${returnGate.heldMatch(tableId)}")) return null
+            val ended = AutotestWorldServices.services().gameRepository.getGame(tableId)?.takeIf { it.matchId == started.matchId && it.isMatchOver }
+            if (!check("The ended match is still at the table", ended != null)) return null
+            matchScreenshots(tableId, started.matchId, "round-over")
+            checkNotNull(ended)
+        } finally {
+            returnGate.release(tableId)
         }
-        if (!check("The one-hand match plays to its end", over)) return null
-        val game = checkNotNull(ended)
         val result = game.matchResult
         if (!check("The ended match has a fixed result", result != null)) return null
-        val printed = waitUntil(SYNC_TIMEOUT) { AutotestRuntime.peekChat().any { it.hasKey(MinecraftMessageKeys.RANKING_LINE) } }
+        val printed = waitUntil { AutotestRuntime.peekChat().any { it.hasKey(MinecraftMessageKeys.RANKING_LINE) } }
         if (!check("The match result is printed in chat", printed)) return null
 
         val results = resultMessages()
@@ -95,6 +105,30 @@ internal object AutotestResultChatStep : AutotestStep {
         val playerId = checkNotNull(client.player).uuid.toKotlinUuid()
         check("The local player is in the match result", result.players.any { it.playerId == playerId })
         return PlayedMatch(ended = game, printed = results.size)
+    }
+
+    /**
+     * 開啟自動操作之前：清掉聊天，再拍「打牌中」。
+     *
+     * @param tableId 牌桌識別碼。
+     * @param matchId 開出的這一場。
+     */
+    private suspend fun AutotestContext.beforeAutomaticPlay(tableId: Uuid, matchId: Uuid) {
+        AutotestRuntime.clearChat()
+        matchScreenshots(tableId, matchId, "playing")
+    }
+
+    /**
+     * 等用戶端顯示 [matchId] 這一場的牌、桌旁沒有其他場的牌，再拍牌桌的截圖；等不到時不拍。
+     *
+     * @param tableId 牌桌識別碼。
+     * @param matchId 要拍的那一場。
+     * @param name 截圖名稱。
+     */
+    private suspend fun AutotestContext.matchScreenshots(tableId: Uuid, matchId: Uuid, name: String) {
+        val shown = waitUntil { tilesOnClient(tableId) { it == matchId } > 0 && tilesOnClient(tableId) { it != matchId } == 0 }
+        val detail = "this ${tilesOnClient(tableId) { it == matchId }}, other ${tilesOnClient(tableId) { it != matchId }}"
+        if (check("The client shows only this match's tiles before $name", shown, detail)) tableScreenshots(name)
     }
 
     /**
@@ -124,7 +158,7 @@ internal object AutotestResultChatStep : AutotestStep {
         } finally {
             gate.open(tableId)
         }
-        if (!check("The next match opens and can take the next action", waitUntil(READY_TIMEOUT) { isGameReady() })) return
+        if (!check("The next match opens and can take the next action", waitUntil { isGameReady() })) return
         val next = AutotestWorldServices.services().gameRepository.getGame(tableId)
         check("The match that opens is the one that waited at the gate", next?.matchId == nextMatchId, "current ${next?.matchId}")
         val nextSeat = next?.tableState?.players?.firstOrNull { it.id == playerId }?.initialSeatIndex
@@ -145,7 +179,7 @@ internal object AutotestResultChatStep : AutotestStep {
     private suspend fun AutotestContext.heldRematch(tableId: Uuid, played: PlayedMatch, gate: DebugTablePresentationGate, seat: Int): Uuid? {
         val ended = played.ended
         if (!runCheckedCommand("mahjongcraft debug room start $seat")) return null
-        val held = waitUntil(READY_TIMEOUT) { gate.held(tableId).any { it.matchId != ended.matchId && it.operation == SEAT_OPERATION } }
+        val held = waitUntil { gate.held(tableId).any { it.matchId != ended.matchId && it.operation == SEAT_OPERATION } }
         if (!check("The seats of the next match wait at the gate", held, gate.held(tableId).toString())) return null
         val nextMatchId = gate.held(tableId).first { it.matchId != ended.matchId && it.operation == SEAT_OPERATION }.matchId
         if (!checkWaiting(tableId, gate, nextMatchId, "after it starts")) return null
@@ -154,7 +188,7 @@ internal object AutotestResultChatStep : AutotestStep {
         check("The server has no tiles of the ended match while the next match waits", serverLeft == 0, "left $serverLeft")
         val clientLoaded = client.level != null && client.level?.isLoaded(AutotestTable.POSITION) == true
         check("The client has the table loaded", clientLoaded)
-        val clientCleared = clientLoaded && waitUntil(SYNC_TIMEOUT) { endedTilesOnClient(tableId, ended.matchId) == 0 }
+        val clientCleared = clientLoaded && waitUntil { endedTilesOnClient(tableId, ended.matchId) == 0 }
         check("The client no longer shows the ended match's tiles", clientCleared, "left ${endedTilesOnClient(tableId, ended.matchId)}")
         val leftover = onServer { server ->
             val level = server.overworld()
@@ -162,7 +196,7 @@ internal object AutotestResultChatStep : AutotestStep {
             ManagedTileEntityIds.create(level, tableId, ended.matchId, Uuid.random()).also { it.moveTo(center.x, center.y + 1.0, center.z, 0f, 0f) }.takeIf { level.addFreshEntity(it) }
         }
         if (!check("A leftover tile of the ended match is placed on the table", leftover != null)) return null
-        val removed = waitUntil(SYNC_TIMEOUT) { onServer { _ -> checkNotNull(leftover).isRemoved } }
+        val removed = waitUntil { onServer { _ -> checkNotNull(leftover).isRemoved } }
         if (!removed) onServer { _ -> checkNotNull(leftover).discard() }
         check("The leftover tile of the ended match removes itself while the next match waits", removed)
         return nextMatchId.takeIf { checkWaiting(tableId, gate, it, "after the leftover tile is checked") }
@@ -213,8 +247,17 @@ internal object AutotestResultChatStep : AutotestStep {
      * @param matchId 場次。
      * @return 牌數。
      */
-    private fun AutotestContext.endedTilesOnClient(tableId: Uuid, matchId: Uuid): Int = client.level?.entitiesForRendering()
-        ?.count { it is MahjongTileEntity && !it.isRemoved && it.managedTableId == tableId && it.managedMatchId == matchId }
+    private fun AutotestContext.endedTilesOnClient(tableId: Uuid, matchId: Uuid): Int = tilesOnClient(tableId) { it == matchId }
+
+    /**
+     * 客戶端載入的這張牌桌的牌中，場次符合 [match] 的牌數。
+     *
+     * @param tableId 牌桌識別碼。
+     * @param match 場次的條件。
+     * @return 牌數。
+     */
+    private fun AutotestContext.tilesOnClient(tableId: Uuid, match: (Uuid?) -> Boolean): Int = client.level?.entitiesForRendering()
+        ?.count { it is MahjongTileEntity && !it.isRemoved && it.managedTableId == tableId && match(it.managedMatchId) }
         ?: 0
 
     /**
@@ -225,13 +268,13 @@ internal object AutotestResultChatStep : AutotestStep {
      */
     private suspend fun AutotestContext.checkNoReprint(printed: Int): Boolean {
         val start = onServer { it.tickCount }
-        val ticked = waitUntil(SYNC_TIMEOUT) { onServer { it.tickCount } >= start + RETRY_TICKS }
+        val ticked = waitUntil { onServer { it.tickCount } >= start + RETRY_TICKS }
         if (!check("The server retries pending results after the room returns", ticked)) return false
         // 同一條連線依序送達：標記訊息出現時，之前排出的結果都已處理完。
         val marker = "Autotest result chat marker ${Uuid.random()}"
         val playerId = checkNotNull(client.player).uuid
         onServer { server -> server.playerList.getPlayer(playerId)?.sendSystemMessage(Component.literal(marker)) }
-        val arrived = waitUntil(SYNC_TIMEOUT) { AutotestRuntime.peekChat().any { it.string == marker } }
+        val arrived = waitUntil { AutotestRuntime.peekChat().any { it.string == marker } }
         if (!check("Results sent before the marker reach the client", arrived)) return false
         val after = resultMessages().size
         return check("No result is printed again after the table returns to the room", after == printed, "printed $printed, now $after")
@@ -296,18 +339,6 @@ internal object AutotestResultChatStep : AutotestStep {
     /** 在桌旁找牌的範圍。 */
     private const val TILE_SEARCH_RADIUS = 16.0
 
-    /** 等下一場開局到可以操作的最長時間。 */
-    private val READY_TIMEOUT = 2.minutes
-
-    /** 等伺服器套用或客戶端收到結果的最長時間。 */
-    private val SYNC_TIMEOUT = 10.seconds
-
-    /** 等終局演出結束、牌桌自行回到房間的最長時間。 */
-    private val ROOM_TIMEOUT = 1.minutes
-
     /** 回房之後等伺服器跑過的 tick 數，期間會重試待送的結果。 */
     private const val RETRY_TICKS = 2
-
-    /** 等一局戰打到終局的最長時間，連莊或流局重來時會打不只一局。 */
-    private val MATCH_TIMEOUT = 15.minutes
 }

@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.Mahj
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongPresentationVisibilityConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestCheck
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPendingWaits
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReportRetention
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.showcase.ShowcaseImages
@@ -26,6 +27,7 @@ import net.minecraft.client.tutorial.TutorialSteps
 import org.koin.core.context.GlobalContext
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.Clock
 import java.time.LocalDateTime
 import java.util.concurrent.Executor
 import javax.imageio.ImageIO
@@ -87,7 +89,8 @@ internal class ShowcaseClientRunner(private val mode: ShowcaseMode) {
         AutotestReportRetention.prune(root, AutotestReportRetention.keepCount(null))
         logger.info("Showcase started; output folder {}", outputDirectory)
         CoroutineScope(SupervisorJob() + (client as Executor).asCoroutineDispatcher()).launch {
-            val context = AutotestContext(client, outputDirectory, STEP_ID)
+            val pendingWaits = AutotestPendingWaits.inMemory(phase = STEP_ID, clock = Clock.systemUTC())
+            val context = AutotestContext(client, outputDirectory, STEP_ID, pendingWaits)
             val scene = ShowcaseScene(context)
             val error = try {
                 scene.run()

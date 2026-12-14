@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatingPolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatorHandVisibility
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.FakeRoomRepository
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
@@ -82,6 +83,25 @@ class UpdateConfigUseCaseTest {
         // 驗證配置維持原樣
         val roomInRepo = roomRepo.getRoom(roomId)
         assertEquals(initialConfig, roomInRepo?.gameConfig?.ruleConfig, "Config should remain unchanged after failed update.")
+    }
+
+    /** 指定的房間實例已換掉時以版面衝突拒絕，換上的房間不被寫入；實例相符時照常更新。 */
+    @Test
+    fun `an update for another room instance is refused`() = runTest {
+        val roomRepo = FakeRoomRepository()
+        val useCase = UpdateConfigUseCase(roomRepo)
+        val room = Room(id = roomId, hostId = hostId, gameConfig = GameConfig(initialConfig), playerIds = listOf(hostId))
+        roomRepo.setRoom(room)
+
+        assertEquals(
+            expected = Outcome.Error(RoomError.RoomLayoutConflict(roomId)),
+            actual = useCase(roomId, hostId, GameConfig(newConfig), expectedInstanceId = Uuid.random()),
+        )
+        assertEquals(room, roomRepo.getRoom(roomId))
+        assertEquals(
+            expected = Outcome.Success(GameConfig(newConfig)),
+            actual = useCase(roomId, hostId, GameConfig(newConfig), expectedInstanceId = room.admission.instanceId),
+        )
     }
 
     /**

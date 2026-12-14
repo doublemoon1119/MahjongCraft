@@ -14,7 +14,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ControlledGameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.guarding
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
@@ -25,6 +27,7 @@ import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentEffectContext
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
+import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
@@ -269,6 +272,25 @@ class StartGameUseCaseTest {
 
         assertNotNull(fixtures.gameRepo.getGame(roomId))
         assertNull(fixtures.roomRepo.getRoom(roomId))
+    }
+
+    /** 在遊戲推進的守門下開局而不准許時，開局沒有提交：房間保持原狀，沒有對局與開局呈現；准許之後照常開局。 */
+    @Test
+    fun `a start held by gameplay admission does not commit`() = runTest {
+        val fixtures = Fixtures()
+        val room = readyRoom()
+        fixtures.roomRepo.setRoom(room)
+        val admission = ControlledGameplayAdmission(initiallyOpen = false)
+
+        assertNull(admission.guarding { fixtures.useCase(roomId, hostId) })
+
+        assertEquals(room, fixtures.roomRepo.getRoom(roomId))
+        assertNull(fixtures.gameRepo.getGame(roomId))
+        assertNull(fixtures.presentationPublisher.getPublishedInitialDeal(roomId))
+
+        admission.open()
+        assertEquals(Outcome.Success(roomId), admission.guarding { fixtures.useCase(roomId, hostId) })
+        assertNotNull(fixtures.gameRepo.getGame(roomId))
     }
 
     /** 規則不砌實體牌牆時不查詢開局就公開的牌牆牌，開局照常。 */
@@ -526,6 +548,51 @@ class StartGameUseCaseTest {
         assertEquals(game.tableState.players.associate { it.id to 37_000.milliseconds }, game.remainingReserveByPlayerId)
     }
 
+    /** 開局一開始就啟用的自動操作與新的對局在同一筆交易寫入。 */
+    @Test
+    fun `initial automatic controls are committed with the new game`() = runTest {
+        val fixtures = Fixtures()
+        val room = readyRoom()
+        fixtures.roomRepo.setRoom(room)
+        val controls = mapOf(hostId to setOf(BuiltInAutomaticControlIds.AUTO_TSUMOGIRI))
+
+        assertTrue(fixtures.useCase(roomId, hostId, expectedRoom = room, initialAutomaticControls = controls) is Outcome.Success)
+
+        assertEquals(controls, assertNotNull(fixtures.gameRepo.getGame(roomId)).enabledAutomaticControlIdsByPlayerId)
+    }
+
+    /**
+     * 開局一開始就啟用的自動操作不符合時，開局以呼叫端錯誤失敗，房間不變：
+     *
+     * - 對象是 AI 或不在房間；
+     * - 控制集合為空或含規則不支援的控制；
+     * - 沒有提供預期的房間。
+     */
+    @Test
+    fun `invalid initial automatic controls leave the room intact`() = runTest {
+        val aiId = guestIds.last()
+        val room = readyRoom().copy(aiPlayerStrategyKeys = mapOf(aiId to "mahjongcraft:random"))
+        val tsumogiri = setOf(BuiltInAutomaticControlIds.AUTO_TSUMOGIRI)
+        val cases = listOf(
+            mapOf(aiId to tsumogiri) to room,
+            mapOf(Uuid.random() to tsumogiri) to room,
+            mapOf(hostId to emptySet<String>()) to room,
+            mapOf(hostId to setOf("mahjongcraft:unsupported")) to room,
+            mapOf(hostId to tsumogiri) to null,
+        )
+        cases.forEach { (controls, expectedRoom) ->
+            val fixtures = Fixtures()
+            fixtures.roomRepo.setRoom(room)
+
+            assertFailsWith<IllegalArgumentException> {
+                fixtures.useCase(roomId, hostId, expectedRoom = expectedRoom, initialAutomaticControls = controls)
+            }
+
+            assertEquals(room, fixtures.roomRepo.getRoom(roomId), "$controls")
+            assertNull(fixtures.gameRepo.getGame(roomId), "$controls")
+        }
+    }
+
     /** 驗證開局時房間登記的 AI 玩家與策略會帶進 Game。 */
     @Test
     fun `test start game carries room ai strategy keys into the game`() = runTest {
@@ -654,6 +721,21 @@ class StartGameUseCaseTest {
             expected = listOf("reserveOpening", "publishGameStarted", "publishWallStructure", "publishOpeningRolls", "publishInitialDeal"),
             actual = presented.map { it.operation },
         )
+        assertTrue(presented.all { it.matchId == matchId })
+    }
+
+    /** 呼叫端指定的場次識別碼就是預約與建立的對局的場次。 */
+    @Test
+    fun `a given match id names the reservation and the created game`() = runTest {
+        val fixtures = Fixtures()
+        fixtures.roomRepo.setRoom(readyRoom())
+        val matchId = Uuid.random()
+
+        fixtures.useCase(roomId, hostId, matchId = matchId)
+
+        assertEquals(matchId, fixtures.gameRepo.getGame(roomId)?.matchId)
+        val presented = fixtures.presentationPublisher.getPresentedMatches(roomId)
+        assertEquals(matchId, presented.single { it.operation == "reserveOpening" }.matchId)
         assertTrue(presented.all { it.matchId == matchId })
     }
 

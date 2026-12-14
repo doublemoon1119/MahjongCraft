@@ -29,17 +29,19 @@ class HandOrderTimelines {
      * @param logId 紀錄。
      * @param firstSequence 接著送來的第一個項目序號。
      * @param backfill 交付方式，見 [HandOrderResetPayloadDto.backfill]。
+     * @return 是否開始了一條時間軸。同一份紀錄已在接收時為 false，不做任何事。
      */
-    fun reset(venueId: Uuid, matchId: Uuid, openingGeneration: Long, logId: Uuid, firstSequence: Long, backfill: Boolean) {
+    fun reset(venueId: Uuid, matchId: Uuid, openingGeneration: Long, logId: Uuid, firstSequence: Long, backfill: Boolean): Boolean {
         val key = TimelineKey(matchId, openingGeneration)
         val timelines = tables.getOrPut(venueId) { mutableListOf() }
-        if (timelines.any { it.key == key && it.logId == logId }) return
+        if (timelines.any { it.key == key && it.logId == logId }) return false
         timelines.removeAll { it.key == key }
         timelines += Timeline(key, logId, backfill, firstSequence)
         while (timelines.size > MAX_TIMELINES_PER_TABLE) {
             val evicted = timelines.firstOrNull { it.key != inUse[venueId] } ?: break
             timelines.remove(evicted)
         }
+        return true
     }
 
     /**

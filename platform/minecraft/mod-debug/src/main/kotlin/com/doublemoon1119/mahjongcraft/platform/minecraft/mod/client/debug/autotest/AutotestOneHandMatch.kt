@@ -17,10 +17,10 @@ import kotlin.uuid.Uuid
  *
  * @param tableId 牌桌識別碼。牌桌是房間。
  * @param original 房間原本的設定。
- * @param beforeAutomaticPlay 開啟自動操作之前執行，這時這一場還沒有任何結算。
+ * @param beforeAutomaticPlay 開啟自動操作之前以開出的這一場執行，這時這一場還沒有任何結算。
  * @return 開出的這一場；任一步失敗時為 null。
  */
-internal suspend fun AutotestContext.startAutomaticOneHandMatch(tableId: Uuid, original: GameConfig, beforeAutomaticPlay: () -> Unit = {}): Game? {
+internal suspend fun AutotestContext.startAutomaticOneHandMatch(tableId: Uuid, original: GameConfig, beforeAutomaticPlay: suspend (Game) -> Unit = {}): Game? {
     val rule = original.ruleConfig
     if (!check("The table plays riichi", rule is RiichiRuleConfig, rule::class.simpleName)) return null
     val oneHand = original.copy(ruleConfig = (rule as RiichiRuleConfig).copy(gameLength = RiichiGameLength.OneGame))
@@ -28,6 +28,6 @@ internal suspend fun AutotestContext.startAutomaticOneHandMatch(tableId: Uuid, o
     if (!check("A one-hand match is ready at the table", ensureGameRunning())) return null
     val started = checkNotNull(AutotestWorldServices.services().gameRepository.getGame(tableId))
     if (!check("The match is still in its first hand", started.tableState.roundSerial == 0 && started.pendingTransition == null, "round ${started.tableState.roundSerial}")) return null
-    beforeAutomaticPlay()
+    beforeAutomaticPlay(started)
     return started.takeIf { enableAutomaticPlay(tableId) }
 }

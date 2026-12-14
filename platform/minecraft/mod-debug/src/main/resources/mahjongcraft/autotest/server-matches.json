@@ -1,0 +1,30 @@
+{
+  "scenario": "server-matches",
+  "version": 1,
+  "tables": [
+    { "name": "riichi", "rule": "mahjongcraft:riichi", "seats": 4, "bot": "MahjongBot1", "position": [0, -60, 6], "seeds": [1, 1, 1] },
+    { "name": "taiwan", "rule": "mahjongcraft:taiwan", "seats": 4, "bot": "MahjongBot2", "position": [12, -60, 6], "seeds": [1, 1, 1] },
+    { "name": "three-player", "rule": "mahjongcraft:riichi_three_player", "seats": 3, "bot": "MahjongBot3", "position": [24, -60, 6], "seeds": [1, 1, 1] }
+  ],
+  "waitingSeat": { "name": "waiting-seat", "bot": "MahjongSeatBot", "position": [36, -60, 6] },
+  "idleGuests": ["MahjongBot4", "MahjongBot5"],
+  "roles": {
+    "ownership": "riichi",
+    "decisionTimer": "riichi",
+    "spectator": "taiwan",
+    "commands": "taiwan",
+    "stopFlush": "three-player",
+    "offlineTimeout": "riichi",
+    "inactiveEnd": "three-player"
+  },
+  "steps": {
+    "start": [
+      "bots", "tables", "first-match", "room-owned-cleanup", "second-match", "game-owned-cleanup", "offline-pause", "waiting-seat",
+      "collision-config", "interrupt", "start-shutdown"
+    ],
+    "resume": [
+      "early-table-loads", "restore", "stop-flush", "waiting-seat-kept", "collision-config-applied", "restart-pause", "rejoin", "resume",
+      "finish", "offline-timeout", "inactive-end", "commands", "shutdown-bot", "resume-shutdown"
+    ]
+  }
+}

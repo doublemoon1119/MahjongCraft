@@ -1,6 +1,6 @@
-import com.doublemoon1119.mahjongcraft.buildlogic.includeSharedVersionSources
-import com.doublemoon1119.mahjongcraft.buildlogic.includeSourcesOf
-import com.doublemoon1119.mahjongcraft.buildlogic.includeTestSourcesOf
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeSharedVersionSources
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeSourcesOf
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeTestSourcesOf
 
 plugins {
     alias(libs.plugins.mahjongcraft.minecraft.loader)
@@ -11,7 +11,7 @@ plugins {
     alias(libs.plugins.koin.compiler)
 }
 
-configure<com.doublemoon1119.mahjongcraft.buildlogic.MinecraftModPackagingExtension> {
+configure<com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.packaging.MinecraftModPackagingExtension> {
     modId.set("mahjongcraft_debug")
     // 版本與本體相同；fabric.mod.json 要求同一版本的本體。
     loader.set("fabric")

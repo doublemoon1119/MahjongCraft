@@ -24,12 +24,14 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecis
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.toDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.DecisionTimerScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.MinecraftDecisionPrompt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.ReadinessAnalysisDtoMapper
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.MinecraftObserverConnection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateTicket
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.WorldSimulationTicks
 import net.minecraft.server.level.ServerPlayer
 import kotlin.uuid.Uuid
 
@@ -40,7 +42,8 @@ import kotlin.uuid.Uuid
  *   不一致時整份不送。角色外觀經 [TableStateDelivery.sendRecorded] 送出並記下收件連線，所以只有角色外觀送到、視圖沒送成時，
  *   桌子移除仍會通知這條連線。只帶自動操作設定時不送名稱與角色外觀。[ObserverBase.Hidden] 不需要來源，一律可送。看不到或空桌的
  *   視圖送出後，讓這張桌子的角色外觀下次重送。
- * - 決策：[MahjongChannels.observerDecision]。以投影前捕捉的桌子來源送出，並記下收件連線供桌子移除通知使用。
+ * - 決策：[MahjongChannels.observerDecision]。以投影前捕捉的桌子來源送出，並記下收件連線供桌子移除通知使用。倒數速率取送出當下的
+ *   [WorldSimulationTicks.countdownPace]；速率改變時由 [DecisionTimerScheduler] 重送仍持有的倒數。
  * - 同步輪次：[MahjongChannels.beginEpoch]。客戶端清掉所有桌子，角色外觀因此全部下次重送。之後由 [HandOrderDelivery.beginEpoch]
  *   送出本人手牌排列。
  * - 物理移除：[MahjongChannels.observerView] 的 [ObserverBaseDto.Removed]，不帶同步輪次，只在移除已確定時送出。
@@ -53,6 +56,7 @@ import kotlin.uuid.Uuid
  * @property json 封包序列化設定。
  * @property networkRegistries 規則擴充資料的線路轉換註冊表。
  * @property handOrders 同步輪次開始時送出本人手牌排列。
+ * @property simulationTicks 決策倒數目前的速率。
  */
 class ObserverViewPacketSender(
     private val serverHolder: ServerHolder,
@@ -63,6 +67,7 @@ class ObserverViewPacketSender(
     private val json: NetworkJson,
     private val networkRegistries: NetworkDtoRegistries,
     private val handOrders: HandOrderDelivery,
+    private val simulationTicks: WorldSimulationTicks,
 ) : ObserverViewSender {
     /**
      * 每次要送出已確定的桌子移除之前，以桌子 ID 呼叫，供除錯工具在排入之前暫停這次移除；沒有時為 null。
@@ -115,6 +120,7 @@ class ObserverViewPacketSender(
                     phase = decision.phase.toDto(),
                     baseRemaining = decision.remaining.baseRemaining,
                     reserveRemaining = decision.remaining.reserveRemaining,
+                    pace = simulationTicks.countdownPace(),
                     prompt = decision.prompt?.let { (it as MinecraftDecisionPrompt).dto },
                 ),
             )

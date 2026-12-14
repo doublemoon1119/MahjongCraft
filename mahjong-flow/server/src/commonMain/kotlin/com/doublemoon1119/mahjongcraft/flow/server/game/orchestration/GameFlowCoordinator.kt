@@ -35,6 +35,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersio
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.isDecisionProgress
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.progressionChainFor
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.readGame
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAdmitted
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runGuardedCommand
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.stoppingWhenSuperseded
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.whenPresentationIdle
@@ -109,6 +110,8 @@ import kotlin.uuid.Uuid
  * @property beginRuleDecisionUseCase 自動推進前開啟摸牌後的規則選擇視窗。
  * @property claims 一般流程登記的本局收尾。命令與規則選擇收斂在登記範圍內執行，接續自己提交的本局收尾；恢復流程不接手登記中的待完成流程。
  * @property returnToRoomHold 收斂回房流程時、呼叫 [returnToRoomUseCase] 之前的等待點。
+ * @property gameplayAdmission 是否准許遊戲推進。[advanceRound] 與 [whileAdmitted] 在不准許時等待，它們的寫入只在准許時發生。
+ * @property humanCommandObserver 接收被採用的真人命令與它的來源，見 [HumanCommandObserver]。
  */
 class GameFlowCoordinator(
     private val gameActionRouter: GameActionRouter,
@@ -130,6 +133,8 @@ class GameFlowCoordinator(
     private val beginRuleDecisionUseCase: BeginRuleDecisionUseCase,
     private val claims: RoundConclusionClaims,
     private val returnToRoomHold: ReturnToRoomHold,
+    private val gameplayAdmission: GameplayAdmission,
+    private val humanCommandObserver: HumanCommandObserver,
 ) {
     /** 避免玩家命令與恢復心跳同時重複執行同一個待完成流程。每張桌各自一把，一張桌的恢復卡住時不影響其他桌。 */
     private val pendingTransitionLocks = VenueLocks()
@@ -230,7 +235,15 @@ class GameFlowCoordinator(
                 if (playerId in game.forcedAutoPlayPlayerIds) {
                     return@withExpectedMatch rejectedBeforeCommand(gameId, sameDecision, GameError.ForcedAutoPlayActive(playerId, gameId))
                 }
-                dispatchAndReconcile(gameId, playerId, command, adoption, sameDecision, DecisionCompletion.ACTIVE.takeIf { initiatedByPlayer })
+                dispatchAndReconcile(
+                    gameId = gameId,
+                    playerId = playerId,
+                    command = command,
+                    adoption = adoption,
+                    sameDecision = sameDecision,
+                    completion = DecisionCompletion.ACTIVE.takeIf { initiatedByPlayer },
+                    source = if (initiatedByPlayer) HumanCommandSource.PLAYER else HumanCommandSource.SERVER_ACTION,
+                )
             }
         }
     }
@@ -353,7 +366,16 @@ class GameFlowCoordinator(
                     if (!decisionAvailabilityService.reconcile(gameId)) return@withExpectedMatch null
                     val input = readChecked(gameId)
                     val chained = runCommand(input, adoption) {
-                        dispatchExpectedCommand(gameId, playerId, command, expectation, adoption, onBehalfOfPlayer = true, completion = null) ?: Chained.Stale
+                        dispatchExpectedCommand(
+                            gameId = gameId,
+                            playerId = playerId,
+                            command = command,
+                            expectation = expectation,
+                            adoption = adoption,
+                            onBehalfOfPlayer = true,
+                            completion = null,
+                            source = HumanCommandSource.SERVER_ACTION,
+                        ) ?: Chained.Stale
                     }
                     val result = (chained as? Chained.Completed)?.toCommandResult() ?: return@withExpectedMatch null
                     reconcileAfter(gameId)
@@ -426,12 +448,50 @@ class GameFlowCoordinator(
      * - 其餘：偵測到待完成流程（接續的結果不是「沒有待完成流程」）時為 [AutomatedRoundOutcome.Resumed]，否則為
      *   [AutomatedRoundOutcome.Completed]。
      *
+     * 遊戲推進的准許（[gameplayAdmission]），見 [whileAdmitted]：
+     * - 開始前等到准許；推進鏈確認局面與寫入的交易都確認仍准許，不准許時被擋下的那一筆沒有發生，已生效的寫入維持。
+     * - 被擋下之後等到再次准許，從新的讀取重新推進這一輪，但只推進第一次選定的那一場：場地已換成另一場或重新載入時為
+     *   [AutomatedRoundOutcome.Superseded]。
+     * - AI 算出結果之後、提交之前也先等到准許，等待期間不持有任何鎖。
+     *
      * @param gameId 欲推進的場地。
      * @return 這一輪的結果。場地沒有對局時為 [AutomatedRoundOutcome.Idle]。
      */
-    internal suspend fun advanceRound(gameId: Uuid): AutomatedRoundOutcome = deferringCommitFailures {
+    internal suspend fun advanceRound(gameId: Uuid): AutomatedRoundOutcome {
+        var selected: SelectedMatch? = null
+        return whileAdmitted { advanceRoundOnce(gameId, selected) { selected = it } }
+    }
+
+    /**
+     * 以這個協調器的遊戲推進准許執行 [block]，見 [GameplayAdmission.runAdmitted]。
+     *
+     * @param T 結果型別。
+     * @param block 推進遊戲的工作，例如自動推進之後替真人玩家自動摸牌。
+     * @return [block] 沒有被擋下的那一次結果。
+     */
+    internal suspend fun <T : Any> whileAdmitted(block: suspend () -> T): T = gameplayAdmission.runAdmitted(block)
+
+    /**
+     * [advanceRound] 的一輪，在遊戲推進的守門下執行。
+     *
+     * @param gameId 欲推進的場地。
+     * @param selected 之前被擋下的那一輪選定的場次。第一次為 null。
+     * @param onSelected 收到這一輪選定的場次。
+     * @return 這一輪的結果。
+     */
+    private suspend fun advanceRoundOnce(
+        gameId: Uuid,
+        selected: SelectedMatch?,
+        onSelected: (SelectedMatch) -> Unit,
+    ): AutomatedRoundOutcome = deferringCommitFailures {
         val start = gameRepository.getGameVersioned(gameId)
-        val matchId = start.game?.matchId ?: return@deferringCommitFailures AutomatedRoundOutcome.Idle
+        val current = start.game?.let { SelectedMatch(it.matchId, start.version.loadGeneration) }
+        when {
+            selected != null && current != selected -> return@deferringCommitFailures AutomatedRoundOutcome.Superseded
+            current == null -> return@deferringCommitFailures AutomatedRoundOutcome.Idle
+        }
+        onSelected(current)
+        val matchId = current.matchId
         stoppingWhenSuperseded(onSuperseded = { AutomatedRoundOutcome.Superseded }) {
             withProgressionChain(start, matchId) { chain ->
                 val resumed = resumePending(gameId, matchId) != ResumeResult.NONE
@@ -554,7 +614,11 @@ class GameFlowCoordinator(
                 ruleFailures.track {
                     when (val prepared = prepareAutomatedStep(gameId, matchId, ruleFailures)) {
                         is PreparedStep.Done -> prepared.stopped
-                        is PreparedStep.Compute -> !commitAutomatedDecision(prepared, computeAutomatedDecision(prepared), ruleFailures)
+                        is PreparedStep.Compute -> {
+                            val computed = computeAutomatedDecision(prepared)
+                            gameplayAdmission.awaitOpen()
+                            !commitAutomatedDecision(prepared, computed, ruleFailures)
+                        }
                     }
                 }
             }
@@ -681,7 +745,8 @@ class GameFlowCoordinator(
         if (humanAction != null) {
             val (playerId, command, forced) = humanAction
             val completion = if (forced) DecisionCompletion.TIMED_OUT else DecisionCompletion.ACTIVE
-            val submitted = submitAutomatedDecision(gameId, playerId, command, ruleGame, completion) ?: return PreparedStep.Done(stopped = true)
+            val source = if (forced) HumanCommandSource.FORCED else HumanCommandSource.AUTOMATIC_CONTROL
+            val submitted = submitAutomatedDecision(gameId, playerId, command, ruleGame, completion, source) ?: return PreparedStep.Done(stopped = true)
             if (submitted.stopped) return PreparedStep.Done(stopped = true)
             return PreparedStep.Done(stopped = resumeAfterCommand(gameId, matchId))
         }
@@ -742,7 +807,15 @@ class GameFlowCoordinator(
                 when (computed) {
                     is ComputedDecision.Turn -> {
                         val decision = computed.decision
-                        val submitted = submitAutomatedDecision(gameId, decision.playerId, decision.command, decision.basis, completion = null) ?: return false
+                        // AI 的回合；AI 的命令不回報來源。
+                        val submitted = submitAutomatedDecision(
+                            gameId = gameId,
+                            playerId = decision.playerId,
+                            command = decision.command,
+                            expectedGame = decision.basis,
+                            completion = null,
+                            source = HumanCommandSource.FORCED,
+                        ) ?: return false
                         !submitted.stopped && !resumeAfterCommand(gameId, decision.basis.matchId)
                     }
 
@@ -767,7 +840,15 @@ class GameFlowCoordinator(
      */
     private suspend fun commitRuleDecision(decision: AutomatedRuleDecision): Boolean {
         val completion = DecisionCompletion.TIMED_OUT.takeIf { decision.clearsForcedAutoPlay }
-        val submitted = submitAutomatedDecision(decision.basis.id, decision.playerId, decision.command, decision.basis, completion) ?: return false
+        // 伺服器替參與者提交規則選擇：真人只在逾時時由伺服器提交。
+        val submitted = submitAutomatedDecision(
+            gameId = decision.basis.id,
+            playerId = decision.playerId,
+            command = decision.command,
+            expectedGame = decision.basis,
+            completion = completion,
+            source = HumanCommandSource.FORCED,
+        ) ?: return false
         return !submitted.stopped
     }
 
@@ -1009,6 +1090,7 @@ class GameFlowCoordinator(
      * @param adoption 記錄命令是否已被對局接受。
      * @param sameDecision 見 [dispatchCommand]。
      * @param completion 見 [dispatchAndChain]。
+     * @param source 見 [dispatchAndChain]。
      * @return 分派及後續計時調整後的結果。
      */
     private suspend fun dispatchAndReconcile(
@@ -1018,6 +1100,7 @@ class GameFlowCoordinator(
         adoption: CommandAdoption,
         sameDecision: ((Game) -> Boolean)?,
         completion: DecisionCompletion?,
+        source: HumanCommandSource,
     ): GameCommandResult {
         val input = readChecked(gameId)
         // 入口已讀到這一場；之後才被移除時與被取代相同。
@@ -1032,6 +1115,7 @@ class GameFlowCoordinator(
                 onBehalfOfPlayer = true,
                 sameDecision = sameDecision,
                 completion = completion,
+                source = source,
             ) {
                 gameActionRouter(gameId, playerId, command)
             }
@@ -1102,6 +1186,7 @@ class GameFlowCoordinator(
      * @param command 自動決定的遊戲命令或規則選擇提交。
      * @param expectedGame 決策所依據的權威遊戲。
      * @param completion 主要命令與後備共用，見 [dispatchAndChain]。
+     * @param source 主要命令與後備共用，見 [dispatchAndChain]。
      * 主要命令與後備都被拒絕，或找不到安全的後備時是契約矛盾，以送出前讀到的對局與版本條件中止，見 [guardProgress]。
      *
      * @return 命令或一次合法後備的結果，以及這一步是否要停止。過期、呈現忙碌，或後備被拒時對局已改變為 null。契約矛盾時結果為中止錯誤，中止依據已過期時為
@@ -1113,6 +1198,7 @@ class GameFlowCoordinator(
         command: GameCommand,
         expectedGame: Game,
         completion: DecisionCompletion?,
+        source: HumanCommandSource,
     ): SubmittedDecision? {
         val input = readChecked(gameId)
         if (input.game != expectedGame) return null
@@ -1120,7 +1206,16 @@ class GameFlowCoordinator(
         val primary = CommandAdoption().also { it.claim() }
         var fallbackAdoption: CommandAdoption? = null
         val guarded = guardProgress(input) {
-            val dispatched = dispatchExpectedCommand(gameId, playerId, command, GameExpectation.SameGame(expectedGame), primary, onBehalfOfPlayer = false, completion = completion)
+            val dispatched = dispatchExpectedCommand(
+                gameId = gameId,
+                playerId = playerId,
+                command = command,
+                expectation = GameExpectation.SameGame(expectedGame),
+                adoption = primary,
+                onBehalfOfPlayer = false,
+                completion = completion,
+                source = source,
+            )
                 ?: return@guardProgress null
             val first = dispatched.result
             // 已有寫入生效時不改送後備：命令已經部分套用。
@@ -1137,7 +1232,16 @@ class GameFlowCoordinator(
             }
             val secondary = CommandAdoption().also { it.claim() }
             fallbackAdoption = secondary
-            val redispatched = dispatchExpectedCommand(gameId, playerId, fallback, GameExpectation.SameGame(expectedGame), secondary, onBehalfOfPlayer = false, completion = completion)
+            val redispatched = dispatchExpectedCommand(
+                gameId = gameId,
+                playerId = playerId,
+                command = fallback,
+                expectation = GameExpectation.SameGame(expectedGame),
+                adoption = secondary,
+                onBehalfOfPlayer = false,
+                completion = completion,
+                source = source,
+            )
                 ?: return@guardProgress null
             val retried = redispatched.result
             if (!redispatched.applied && retried is Outcome.Error && retried.error.allowsFallback()) {
@@ -1191,6 +1295,7 @@ class GameFlowCoordinator(
      * @param adoption 這次命令的接受紀錄。
      * @param onBehalfOfPlayer 平台代真人送出時為 true，見 [dispatchAndChain]。
      * @param completion 見 [dispatchAndChain]。
+     * @param source 見 [dispatchAndChain]。
      * @return 套用結果與接續是否過期。命令過期，或命令回報的牌山摸完沒有後續處理、而且命令沒有寫入生效時為 null。
      */
     private suspend fun dispatchExpectedCommand(
@@ -1201,8 +1306,9 @@ class GameFlowCoordinator(
         adoption: CommandAdoption,
         onBehalfOfPlayer: Boolean,
         completion: DecisionCompletion?,
+        source: HumanCommandSource,
     ): Chained.Completed? = when (
-        val chained = dispatchAndChain(gameId, playerId, command, expectation, adoption, onBehalfOfPlayer, completion = completion) {
+        val chained = dispatchAndChain(gameId, playerId, command, expectation, adoption, onBehalfOfPlayer, completion = completion, source = source) {
             dispatchExpectedCommandWrite(gameId, playerId, command, expectation)
         }
     ) {
@@ -1410,6 +1516,7 @@ class GameFlowCoordinator(
      * @param completion 命令完成真人玩家決策的方式。標記以這個函式讀到的對局上他正在做的決策（見 [pendingDecisionOf]）建立：
      *   真人命令省略預期決策時，活動歸屬於分派時讀到的局面；交易前像已換局或已在等另一個決策時不套用。採用這個決策的那一筆寫入一併記錄活動，
      *   逾時代打時也解除強制自動操作，見 [CommandCompletionMark]；AI 只解除、不記活動。null 時都不做，例如 AI 回合或平台代真人送出的機械動作。
+     * @param source [playerId] 是真人時命令由誰決定。命令的第一筆一般寫入生效時，在交易鎖內回報給 [humanCommandObserver]。
      * @param dispatchCommand 實際分派 [command] 的方式。回傳 null 代表命令因過期而沒有執行，此時不做任何系統銜接。
      * @return 命令的執行結果。已過期或 [dispatchCommand] 回傳 null 時為 [Chained.Stale]。
      */
@@ -1422,6 +1529,7 @@ class GameFlowCoordinator(
         onBehalfOfPlayer: Boolean,
         sameDecision: ((Game) -> Boolean)? = null,
         completion: DecisionCompletion? = null,
+        source: HumanCommandSource,
         dispatchCommand: suspend () -> Outcome<Unit, GameError>?,
     ): Chained = claims.withScope(gameId) {
         val versioned = gameRepository.getGameVersioned(gameId)
@@ -1443,6 +1551,7 @@ class GameFlowCoordinator(
         val isBusy = { current: Game, owned: PresentationReservation? -> presentationBusyGate.isBusyFor(gameId, current.matchId, owned) }
         var commandAfter: Game? = null
         var exhaustedWall: VenueCommitReceipt? = null
+        var reported = false
         val guarded = collectingCommitReceipts(
             onReceipt = { receipt ->
                 if (receipt.venueId == gameId) {
@@ -1450,6 +1559,12 @@ class GameFlowCoordinator(
                         // 只記錄牌山已摸完的寫入不算命令生效；之後的寫入都被閂鎖拒絕，所以至多一張。
                         VenueWriteKind.EXHAUSTED_WALL -> exhaustedWall = receipt
                         VenueWriteKind.REGULAR -> {
+                            if (!reported && !game.isAi(playerId)) {
+                                humanCommandObserver.onAdopted(
+                                    command = AdoptedHumanCommand(venueId = gameId, matchId = game.matchId, playerId = playerId, command = command, source = source),
+                                )
+                            }
+                            reported = true
                             adoption.markApplied()
                             commandAfter = receipt.after
                         }
@@ -1729,11 +1844,19 @@ class GameFlowCoordinator(
         TIMED_OUT(timedOut = true, releasesForcedAutoPlay = true),
     }
 
-    private companion object {
-        /** 命令因 blocking presentation 暫時不可執行時使用的穩定原因 ID。 */
+    companion object {
+        /** 場地暫時不接受命令（例如仍有呈現中的工作）而不執行時，[GameError.UnsupportedAction] 使用的穩定原因識別碼。 */
         const val PRESENTATION_BUSY_REASON_ID = "mahjongcraft:presentation_busy"
 
         /** [driveAutomatedPlayers] 預設的最大迭代次數，避免收斂性 bug 讓自動操作鏈路無限跑下去。 */
-        const val MAX_ITERATIONS = 5000
+        private const val MAX_ITERATIONS = 5000
     }
 }
+
+/**
+ * [GameFlowCoordinator.advanceRound] 選定推進的那一場。
+ *
+ * @property matchId 場次。
+ * @property loadGeneration 選定時權威狀態的載入代數。
+ */
+private data class SelectedMatch(val matchId: Uuid, val loadGeneration: Long)

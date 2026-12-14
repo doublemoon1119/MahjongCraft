@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.service
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceManager
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameplayAdmission
 import kotlin.uuid.Uuid
 
 /**
@@ -12,12 +13,14 @@ import kotlin.uuid.Uuid
  * @property advanceManager 為受影響的對局排程推進，由推進代打已進入強制自動操作的玩家並接續既有 AI 流程。
  * @property busyGate 認領交易內最後一次確認呈現沒有在播放，以交易讀到的場次判斷。
  * @property offlinePause 認領交易內最後一次確認對局沒有因所有真人離線而暫停。null 時不因離線而不認領。
+ * @property gameplayAdmission 認領交易內最後一次確認准許遊戲推進。不准許時不認領，逾時的決策留到之後認領。
  */
 class GameDecisionTimeoutService(
     private val timerManager: GameDecisionTimerManager,
     private val advanceManager: AutomatedAdvanceManager,
     private val busyGate: GamePresentationBusyGate,
     private val offlinePause: OfflineMatchPause? = null,
+    private val gameplayAdmission: GameplayAdmission,
 ) {
     /**
      * 處理目前所有已完整逾時的決策：認領逾時並為受影響的對局請求推進，不等待推進完成。
@@ -52,10 +55,11 @@ class GameDecisionTimeoutService(
     )
 
     /**
-     * 交易讀到的對局目前是否可以認領逾時：呈現沒有在播放，也沒有因所有真人離線而暫停。只讀已發布的狀態，不查詢世界。
+     * 交易讀到的對局目前是否可以認領逾時：准許遊戲推進、呈現沒有在播放，也沒有因所有真人離線而暫停。只讀已發布的狀態與准許狀態，
+     * 不查詢世界。
      *
      * @param game 交易讀到的對局。
      * @return 可以認領時為 true。
      */
-    private fun isAvailable(game: Game): Boolean = !busyGate.isBusyFor(game.id, game.matchId) && offlinePause?.isPaused(game.id) != true
+    private fun isAvailable(game: Game): Boolean = gameplayAdmission.isOpen() && !busyGate.isBusyFor(game.id, game.matchId) && offlinePause?.isPaused(game.id) != true
 }

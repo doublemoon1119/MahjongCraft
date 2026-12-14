@@ -155,10 +155,11 @@ class HistoryGenerationController(
                 scope.coroutineContext.ensureActive()
                 cancellationRequested.set(false)
                 sessionId = session
-                state.value = HistoryGenerationProgress(label, count)
+                val batchId = Uuid.random()
+                state.value = HistoryGenerationProgress(batchId = batchId, scenarioId = label, requested = count)
                 job = scope.launch(dispatchers.default, start = CoroutineStart.LAZY) { runBatch(count, session, create, verify) }
                 job?.start()
-                HistoryGenerationStartResult.Started
+                HistoryGenerationStartResult.Started(batchId)
             }
             // 等待期間又有前一個 session 的批次時重來一輪。
             if (published != null) return published
@@ -200,6 +201,17 @@ class HistoryGenerationController(
      * @return 最新進度，或沒有同 session 批次時的 null。
      */
     internal fun snapshot(): HistoryGenerationProgress? = state.value.takeIf { writer.isCurrentSession(sessionId) }
+
+    /**
+     * 等指定批次的工作完全結束，包含更新進度之後的收尾；結束後可以馬上開始下一批。
+     *
+     * @param batchId 開始時取得的批次識別碼。
+     * @return 結束後以 [snapshot] 讀到的進度。目前的批次已不是這一批時不等待，回傳的進度屬於別的批次或為 null。
+     */
+    internal suspend fun awaitBatchFinished(batchId: Uuid): HistoryGenerationProgress? {
+        startMutex.withLock { job.takeIf { state.value?.batchId == batchId } }?.join()
+        return snapshot()
+    }
 
     /**
      * 在批次時間限制內逐場計算及封存。

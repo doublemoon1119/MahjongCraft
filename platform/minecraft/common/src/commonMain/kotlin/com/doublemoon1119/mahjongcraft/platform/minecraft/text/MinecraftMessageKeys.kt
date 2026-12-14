@@ -318,6 +318,9 @@ object MinecraftMessageKeys {
     /** 桌面正在播放呈現動畫（例如擲骰），暫時無法送出操作。 */
     const val TABLE_ANIMATION_BUSY = "mahjongcraft.message.table_animation_busy"
 
+    /** 世界暫停中，對局不推進，操作沒有生效。 */
+    const val WORLD_PAUSED = "mahjongcraft.message.world_paused"
+
     /** 送出操作時看到的局面已被換掉，操作沒有生效。 */
     const val TABLE_CHANGED = "mahjongcraft.message.table_changed"
 
@@ -617,6 +620,7 @@ object MinecraftMessageKeys {
         WALL_EXHAUSTED,
         UNSUPPORTED_GAME_ACTION,
         TABLE_ANIMATION_BUSY,
+        WORLD_PAUSED,
         TABLE_CHANGED,
         GAME_ABORTED,
         GAME_ABORT_REASON_SETTLEMENT,

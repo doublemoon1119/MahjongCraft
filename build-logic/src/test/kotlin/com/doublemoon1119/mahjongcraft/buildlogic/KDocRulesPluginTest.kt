@@ -190,6 +190,8 @@ class KDocRulesPluginTest {
         .withArguments(
             *arguments,
             "--stacktrace",
+            // 在 Gradle 程序內編譯，不留下測試結束後仍在執行、開著暫存資料夾中記錄檔的 Kotlin 背景程序。
+            "-Pkotlin.compiler.execution.strategy=in-process",
             "-Dmahjongcraft.detektRulesJar=${detektRulesJar().absolutePath}",
         )
         .forwardOutput()

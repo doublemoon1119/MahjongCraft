@@ -23,6 +23,31 @@ import kotlin.uuid.Uuid
 
 /** 每存檔路徑、schema v1 與暫存事件去重測試。 */
 class SqliteHistoryDatabaseTest {
+    /** 生成收據列出資料庫記下不會封存的場次：有遺失的事件、停止記錄、終點沒有完成；完成的終點、沒有紀錄與沒有查詢的場次不列入。 */
+    @Test
+    fun `the generation receipt lists matches the database will not archive`() {
+        val database = SqliteHistoryDatabase.open(createTempDirectory("mahjongcraft-history-unarchivable-").resolve("history.sqlite"))
+        try {
+            val (gap, stopped, incomplete, completed, untouched) = List(5) { Uuid.random().toString() }
+            val (otherGap, otherStopped, otherIncomplete) = List(3) { Uuid.random().toString() }
+            database.recordGaps(mapOf(gap to 3L, otherGap to 3L))
+            database.recordRecordingStops(mapOf(stopped to "POLICY_DISABLED", otherStopped to "POLICY_DISABLED"))
+            database.recordTerminals(
+                terminals = listOf(
+                    HistoryTerminalRecord(matchId = incomplete, tableId = Uuid.random().toString(), endedAtEpochMillis = 1L, completed = false),
+                    HistoryTerminalRecord(matchId = completed, tableId = Uuid.random().toString(), endedAtEpochMillis = 1L, completed = true),
+                    HistoryTerminalRecord(matchId = otherIncomplete, tableId = Uuid.random().toString(), endedAtEpochMillis = 1L, completed = false),
+                ),
+            )
+
+            val receipt = database.readGenerationReceipt(setOf(gap, stopped, incomplete, completed, untouched))
+
+            assertEquals(setOf(gap, stopped, incomplete), receipt.unarchivable)
+        } finally {
+            database.close()
+        }
+    }
+
     /** 角色外觀隨同封存保存，重開後仍只屬於原場次。 */
     @Test
     fun `archived character appearance survives reopening without live actors`() {
@@ -106,6 +131,30 @@ class SqliteHistoryDatabaseTest {
         assertEquals(HistoryReplayPayloadRead.Missing, database.readReplayPayload(Uuid.random().toString(), 64))
         assertEquals(HistoryReplayPayloadRead.Found(repetitive), database.readReplayPayload(repetitiveMatchId, repetitive.length))
         assertEquals(HistoryReplayPayloadRead.TooLarge, database.readReplayPayload(repetitiveMatchId, repetitive.length - 1))
+    }
+
+    /** 待寫候選的分類只查給定的場次，分出已清理與已有 Replay 的場次；沒有場次時不開交易（關閉後仍可呼叫）。 */
+    @Test
+    fun `pending candidates are classified in one read`() {
+        val database = SqliteHistoryDatabase.open(createTempDirectory("mahjongcraft-history-merged-").resolve("history.sqlite"))
+        val archived = Uuid.random().toString()
+        val pruned = Uuid.random().toString()
+        val otherArchived = Uuid.random().toString()
+        val plain = Uuid.random().toString()
+        val otherPruned = Uuid.random().toString()
+        database.archive(record = archiveRecord(matchId = archived, replayPayload = "{\"rounds\":[]}"))
+        database.archive(record = archiveRecord(matchId = otherArchived, replayPayload = "{\"rounds\":[]}"))
+        database.recordTerminals(listOf(HistoryTerminalRecord(pruned, "table", 500L, false)))
+        assertEquals(1, database.pruneMatches(mapOf(pruned to "EXPIRED"), 500L))
+        database.recordTerminals(listOf(HistoryTerminalRecord(otherPruned, "table", 500L, false)))
+        assertEquals(1, database.pruneMatches(mapOf(otherPruned to "EXPIRED"), 500L))
+
+        val classification = database.classifyPendingMatches(listOf(archived, pruned, plain))
+        assertEquals(setOf(pruned), classification.tombstoned)
+        assertEquals(setOf(archived), classification.archived)
+        assertEquals(HistoryPendingClassification(emptySet(), emptySet()), database.classifyPendingMatches(listOf(plain)))
+        database.close()
+        assertEquals(HistoryPendingClassification(emptySet(), emptySet()), database.classifyPendingMatches(emptyList()))
     }
 
     /** 封存的 Replay 以壓縮後的 BLOB 存放，存放大小小於 JSON 原文。 */

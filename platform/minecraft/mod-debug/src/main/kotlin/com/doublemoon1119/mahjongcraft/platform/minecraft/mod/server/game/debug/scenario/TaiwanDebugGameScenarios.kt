@@ -516,6 +516,7 @@ private fun Game.withTableState(tableState: TableState): Game = Game(
     aiPlayerStrategyKeys = aiPlayerStrategyKeys,
     hostId = hostId,
     roomPlayerIds = roomPlayerIds,
+    roomAdmission = roomAdmission,
 )
 
 /** 包牌情境呼叫者的十六張牌：前六張是發、中兩組碰，其餘為立牌，碰白並打出北後聽一、四萬。 */

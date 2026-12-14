@@ -532,21 +532,6 @@ internal class SqliteHistoryDatabase private constructor(
     }
 
     /**
-     * 讀取指定場次中已有 Replay 的場次，不載入 payload。
-     *
-     * @param matchIds 要檢查的場次 ID。
-     * @return 其中已有 Replay 的場次 ID。
-     */
-    fun readReplayIds(matchIds: Collection<String>): Set<String> {
-        if (matchIds.isEmpty()) return emptySet()
-        return leasedTransaction {
-            HistoryReplayTable.select(HistoryReplayTable.matchId)
-                .where { HistoryReplayTable.matchId inList matchIds }
-                .mapTo(mutableSetOf()) { it[HistoryReplayTable.matchId] }
-        }
-    }
-
-    /**
      * 讀取並解壓單場 Replay。先在資料庫端檢查存放大小，不把超大內容載入 Kotlin 記憶體，解壓在交易結束後進行。
      *
      * - 上限指解壓後的 UTF-8 位元組數。gzip 存放大小不會明顯大於原文，存放大小超過同一上限時直接視為過大。
@@ -607,12 +592,13 @@ internal class SqliteHistoryDatabase private constructor(
      * 查詢至多一百個生成場次的封存及清理證據，不反序列化 Replay。
      *
      * @param matchIds 此批工作建立的場次 ID。
-     * @return 仍存在的 Replay 存放位元組數（壓縮後）、已清理 ID 及目前磁碟大小。
+     * @return 仍存在的 Replay 存放位元組數（壓縮後）、已清理 ID、資料庫記下不會封存的 ID 及目前磁碟大小。
      */
     fun readGenerationReceipt(matchIds: Set<String>): HistoryGenerationReceipt {
         require(matchIds.size <= 100) { "History generation receipt is limited to 100 matches" }
         val sizes = mutableMapOf<String, Long>()
         val pruned = mutableSetOf<String>()
+        val unarchivable = mutableSetOf<String>()
         if (matchIds.isNotEmpty()) {
             leasedTransaction {
                 val placeholders = matchIds.joinToString(",") { "?" }
@@ -623,9 +609,15 @@ internal class SqliteHistoryDatabase private constructor(
                 TransactionManager.current().exec("SELECT match_id FROM history_tombstone WHERE match_id IN ($placeholders)", arguments) { rows ->
                     while (rows.next()) pruned += rows.getString(1)
                 }
+                val failed = "SELECT match_id FROM history_gap WHERE match_id IN ($placeholders) " +
+                    "UNION SELECT match_id FROM history_recording_stop WHERE match_id IN ($placeholders) " +
+                    "UNION SELECT match_id FROM history_terminal WHERE completed = 0 AND match_id IN ($placeholders)"
+                TransactionManager.current().exec(failed, arguments + arguments + arguments) { rows ->
+                    while (rows.next()) unarchivable += rows.getString(1)
+                }
             }
         }
-        return HistoryGenerationReceipt(sizes, pruned, measureDiskUsage())
+        return HistoryGenerationReceipt(sizes, pruned, unarchivable, measureDiskUsage())
     }
 
     /**
@@ -1238,6 +1230,26 @@ internal class SqliteHistoryDatabase private constructor(
                     .getOrElse { throw IllegalStateException("History tombstone has malformed match ID", it) },
                 prunedAtEpochMillis = row[HistoryTombstoneTable.prunedAtEpochMillis],
                 reason = row[HistoryTombstoneTable.reason],
+            )
+        }
+    }
+
+    /**
+     * 在同一次交易中分類一批待寫候選場次：哪些已清理、哪些已有 Replay。只查給定的場次；沒有場次時不開交易。
+     *
+     * @param matchIds 候選場次 ID。
+     * @return 分類。
+     */
+    fun classifyPendingMatches(matchIds: Collection<String>): HistoryPendingClassification {
+        if (matchIds.isEmpty()) return HistoryPendingClassification(tombstoned = emptySet(), archived = emptySet())
+        return leasedTransaction {
+            HistoryPendingClassification(
+                tombstoned = HistoryTombstoneTable.select(HistoryTombstoneTable.matchId)
+                    .where { HistoryTombstoneTable.matchId inList matchIds }
+                    .mapTo(mutableSetOf()) { it[HistoryTombstoneTable.matchId] },
+                archived = HistoryReplayTable.select(HistoryReplayTable.matchId)
+                    .where { HistoryReplayTable.matchId inList matchIds }
+                    .mapTo(mutableSetOf()) { it[HistoryReplayTable.matchId] },
             )
         }
     }

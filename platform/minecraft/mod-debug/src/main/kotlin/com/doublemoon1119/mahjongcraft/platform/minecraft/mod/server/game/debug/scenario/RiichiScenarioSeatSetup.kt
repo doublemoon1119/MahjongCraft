@@ -216,6 +216,7 @@ internal class SeatSetupScenario(
                 matchId = currentGame.matchId,
                 hostId = currentGame.hostId,
                 roomPlayerIds = currentGame.roomPlayerIds,
+                roomAdmission = currentGame.roomAdmission,
                 aiPlayerStrategyKeys = aiPlayerStrategyKeys,
             ),
             wallStructure = if (initialPhysicalLayout == null) emptyMap() else structure,

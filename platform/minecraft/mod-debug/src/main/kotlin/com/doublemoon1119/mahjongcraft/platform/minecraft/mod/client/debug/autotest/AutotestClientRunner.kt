@@ -1,20 +1,33 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestCheck
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestClientEvidence
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPendingWaits
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPlayEvidence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReport
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReportIdentity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReportRetention
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestRunEvidence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestSelection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestSoundRecord
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestStepResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestTickMode
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestTiming
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.autotestReportMarkdown
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import net.minecraft.client.CloudStatus
 import net.minecraft.client.Minecraft
@@ -23,15 +36,18 @@ import net.minecraft.client.gui.screens.TitleScreen
 import net.minecraft.client.tutorial.TutorialSteps
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.Clock
 import java.time.LocalDateTime
 import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicLongArray
+import kotlin.time.Duration
 import kotlin.time.TimeSource
 
 /**
  * 用戶端自動測試的執行者：遊戲到主選單後依序執行各步驟，寫出報告並關閉遊戲。
  *
  * - 報告寫在遊戲資料夾的 `autotest/<開始時間>/`，包含 `report.md`、`report.json` 與截圖。
- * - `autotest/latest.txt` 記錄最近一次的資料夾名稱。
+ * - `autotest/latest.txt` 記錄最近一次的資料夾名稱，只供人查看；總報告依這一輪的紀錄（[AutotestRunEvidence]）找報告。
  * - 只保留最近幾次的報告（[AutotestReportRetention]），更舊的在開始時刪掉。
  * - 遊戲在測試途中被關閉時，仍寫出報告，未完成的步驟記為中止。
  *
@@ -55,6 +71,14 @@ internal class AutotestClientRunner(
     @Volatile
     private var running: String? = null
 
+    /** 正在執行的步驟的環境，沒有時為 null；遊戲在步驟途中關閉時以它記下已有的檢查與牌譜。 */
+    @Volatile
+    private var runningContext: AutotestContext? = null
+
+    /** `play` 產生的證據；沒有時為 null。 */
+    @Volatile
+    private var playEvidence: AutotestPlayEvidence? = null
+
     /** 報告是否已經寫出。 */
     @Volatile
     private var reported = false
@@ -68,16 +92,25 @@ internal class AutotestClientRunner(
     /** 報告所在的資料夾。 */
     private lateinit var outputDirectory: Path
 
+    /** 這一輪的紀錄。啟動時沒有收到清單的路徑（例如從 IDE 執行）時為 null。 */
+    private val evidence = AutotestRunEvidence.open(target = target(), phase = PHASE, clock = Clock.systemUTC())
+
+    /** 這一段的等待紀錄。沒有這一輪的紀錄時只保存在記憶體。 */
+    private val pendingWaits = evidence?.pendingWaits()
+        ?: AutotestPendingWaits.inMemory(phase = PHASE, clock = Clock.systemUTC())
+
     /**
      * 掛上用戶端事件。
      *
      * - 遊戲第一次到主選單、而且啟動時的資源載入已經結束時，開始執行。
      * - 第一次啟動的無障礙設定引導會被略過。
      * - 開始計算世界繪製的幀數，見 [AutotestRenderFrames]。
+     * - 記下遊戲已啟動（[AutotestRunEvidence.launched]）。
      *
      * @param events 登記用戶端事件用的事件來源。
      */
     fun register(events: ClientEvents) {
+        evidence?.launched()
         AutotestRenderFrames.register(events)
         events.onClientTickEnd { client ->
             // Gradle 的自動測試啟動前已寫好選項，不會出現無障礙設定引導；不經過 Gradle 啟動時（例如從 IDE 執行）執行目錄
@@ -105,15 +138,23 @@ internal class AutotestClientRunner(
         outputDirectory = root.resolve(startedAt.format(AutotestReportRetention.FOLDER_FORMAT)).toAbsolutePath().normalize()
         Files.createDirectories(outputDirectory)
         Files.writeString(root.resolve("latest.txt"), outputDirectory.fileName.toString())
+        evidence?.running(outputDirectory)
+        pendingWaits.start()
         val keep = AutotestReportRetention.keepCount(System.getProperty(AutotestReportRetention.KEEP_PROPERTY))
         val pruned = AutotestReportRetention.prune(root, keep)
         if (pruned.isNotEmpty()) logger.info("Autotest kept the latest {} reports and removed {} older ones", keep, pruned.size)
         Runtime.getRuntime().addShutdownHook(Thread({ writeReport(aborted = true) }, "MahjongCraft autotest report"))
         logger.info("Autotest started; report folder {}", outputDirectory)
         CoroutineScope(SupervisorJob() + (client as Executor).asCoroutineDispatcher()).launch {
-            unknownSelection()?.let(results::add)
+            unknownSelection()?.let(::record)
+            var abortReason: String? = null
             steps.forEachIndexed { index, step ->
-                if (index == 0 || selection.includes(step.id)) runStep(client, step) else results += skipped(step.id)
+                val selected = index == 0 || selection.includes(step.id)
+                when {
+                    !selected -> record(skipped(step.id))
+                    abortReason != null -> record(notRunAfterAbort(step.id, abortReason))
+                    else -> abortReason = runStep(client, step)
+                }
             }
             writeReport(aborted = false)
             logger.info("Autotest finished; closing the game")
@@ -168,23 +209,43 @@ internal class AutotestClientRunner(
      *
      * @param client 目前客戶端。
      * @param step 要執行的步驟。
+     * @return 步驟要求停止之後所有步驟的原因（[AutotestContext.abortRun]）；沒有要求時為 null。
      */
-    private suspend fun runStep(client: Minecraft, step: AutotestStep) {
-        running = step.id
+    private suspend fun runStep(client: Minecraft, step: AutotestStep): String? {
         logger.info("Autotest step {} started", step.id)
-        val context = AutotestContext(client, outputDirectory, step.id)
+        val context = AutotestContext(client, outputDirectory, step.id, pendingWaits)
+        begin(step.id, context)
         val mark = TimeSource.Monotonic.markNow()
         AutotestRuntime.drainSounds()
+        val stepJob = currentCoroutineContext().job
+        var settled = false
         val error = try {
-            step.run(context)
+            runWithTickLease(client, step, context)
+            settled = true
             null
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Throwable) {
+            settled = true
             failure
+        } finally {
+            // 已排入的截圖寫出一律等完並登記，被取消的步驟也是，報告才列得出已寫好的截圖，影像也都會關閉。
+            withContext(NonCancellable) { context.finishScreenshotWrites() }
+            // 被取消時沒有結果（包括等截圖寫完時才取消）：記為中止，保留這一步已記下的內容，之後照樣傳出取消。
+            if (!settled || !stepJob.isActive) {
+                settled = false
+                record(abortedStep(step.id, context, durationMillis = mark.elapsedNow().inWholeMilliseconds), finishesStep = true)
+            }
+        }
+        stepJob.ensureActive()
+        if (context.screenshotPhases.get(AutotestContext.SCREENSHOT_PHASES.lastIndex) > 0) {
+            context.timings += AutotestTiming(
+                name = AutotestContext.SCREENSHOT_TIMING,
+                values = AutotestContext.SCREENSHOT_PHASES.mapIndexed { index, name -> name to context.screenshotPhases.get(index) }.toMap(),
+            )
         }
         val passed = error == null && context.checks.all(AutotestCheck::passed)
-        results += AutotestStepResult(
+        val result = AutotestStepResult(
             id = step.id,
             status = if (passed) AutotestStatus.PASSED else AutotestStatus.FAILED,
             durationMillis = mark.elapsedNow().inWholeMilliseconds,
@@ -193,14 +254,101 @@ internal class AutotestClientRunner(
             sounds = AutotestRuntime.drainSounds().map { AutotestSoundRecord(it.soundId, it.at.inWholeMilliseconds) },
             error = error?.stackTraceToString(),
             timings = context.timings.toList(),
-            replays = emptyList(),
+            replays = context.replays.toList(),
         )
-        running = null
+        context.playEvidence?.let { playEvidence = it }
+        record(result, finishesStep = true)
         logger.info("Autotest step {} {}", step.id, if (passed) "passed" else "failed")
+        context.abortReason?.let { logger.error("Autotest step {} stopped the remaining steps: {}", step.id, it) }
+        return context.abortReason
     }
 
     /**
-     * 寫出報告，只寫一次。
+     * 執行步驟；加速的一輪中由執行器取得刻速租約的步驟在租約下執行，見 [AutotestStepTickLease.RUNNER]。
+     *
+     * - 閘門在下列任一情況關上：任何一場對局正在自動推進、步驟在原速段落中（見 [atNormalSpeed]）、在線玩家正在倒數決策時間
+     *   （見 [hasOnlinePlayerCountdown]）；
+     *   租約一發布就開始，不等加速刻。
+     * - 這一步期間所有對局的 AI 決策都不限等待：AI 等待上限以伺服器刻排程，閘門在刻結束才更新，加速時可能少算一刻。原速的一輪保留
+     *   正式的上限。
+     * - 兩邊實際完成的加速刻數記為 `tickLease` 計時，整步都在基準間隔進行的步驟看得出來。
+     * - 閘門每個條件成立的刻結束次數記為 `gateClosed` 計時，看得出這一步因哪個條件以原速進行。
+     * - 沒有開著的整合伺服器時以原速執行。
+     * - 結束時（含失敗與取消）步驟留下的觀察暫停一律放行，並記為一項失敗的檢查，見 [checkWorldReleased]。
+     *
+     * @param client 目前客戶端。
+     * @param step 要執行的步驟。
+     * @param context 步驟的環境。
+     */
+    private suspend fun runWithTickLease(client: Minecraft, step: AutotestStep, context: AutotestContext) {
+        try {
+            runLeased(client, step, context)
+        } finally {
+            withContext(NonCancellable) { context.checkWorldReleased() }
+        }
+    }
+
+    /**
+     * 執行步驟，加速的一輪中依 [AutotestStepTickLease] 取得租約，見 [runWithTickLease]。
+     *
+     * @param client 目前客戶端。
+     * @param step 要執行的步驟。
+     * @param context 步驟的環境。
+     */
+    @OptIn(MahjongCraftInternalApi::class)
+    private suspend fun runLeased(client: Minecraft, step: AutotestStep, context: AutotestContext) {
+        val server = client.singleplayerServer
+        if (tickMode() != AutotestTickMode.ACCELERATED || step.tickLease != AutotestStepTickLease.RUNNER || server == null) {
+            step.run(context)
+            return
+        }
+        val world = AutotestWorldServices.services(server)
+        AutotestWorldServices.debug(server).aiDecisionTimeouts.overrideAll(Duration.INFINITE).use {
+            // 每個條件成立的刻結束次數，依序為自動推進、原速段落、在線倒數；在伺服器執行緒寫入。
+            val closedBy = AtomicLongArray(GATE_CONDITIONS.size)
+            val gateClosed = {
+                val conditions = listOf(world.advanceManager.isAnyAdvancing(), context.normalSpeedSections.get() > 0, hasOnlinePlayerCountdown(server, world))
+                conditions.forEachIndexed { index, held -> if (held) closedBy.incrementAndGet(index) }
+                conditions.any { it }
+            }
+            val ran = context.withTickLease(server, gateClosed = gateClosed, awaitFastTick = false) { step.run(context) }
+            ran?.second?.let { lease ->
+                context.timings += AutotestTiming(TICK_LEASE_TIMING, mapOf("serverCompleted" to lease.serverCompleted, "clientCompleted" to lease.clientCompleted))
+            }
+            context.timings += AutotestTiming(GATE_TIMING, GATE_CONDITIONS.mapIndexed { index, name -> name to closedBy.get(index) }.toMap())
+        }
+    }
+
+    /**
+     * 記下開始執行的步驟與它的環境。與 [writeReport] 用同一把鎖，報告看到的步驟與環境一定屬於同一個步驟。
+     *
+     * @param id 步驟識別碼。
+     * @param context 步驟的環境。
+     */
+    @Synchronized
+    private fun begin(id: String, context: AutotestContext) {
+        running = id
+        runningContext = context
+    }
+
+    /**
+     * 記下一個步驟的結果。與 [writeReport] 用同一把鎖，遊戲關閉時寫出的報告不會看到記下一半的狀態。
+     *
+     * @param result 步驟的結果。
+     * @param finishesStep 結果屬於正在執行的步驟時為 true，同時清掉正在執行的步驟。
+     */
+    @Synchronized
+    private fun record(result: AutotestStepResult, finishesStep: Boolean = false) {
+        results += result
+        if (finishesStep) {
+            running = null
+            runningContext = null
+        }
+    }
+
+    /**
+     * 寫出報告，只寫一次。兩個報告檔都寫好之後才記下這一段已完成（[AutotestRunEvidence.finished]）。
+     * 寫出前先停止等待紀錄的背景寫出並寫出最後的內容，途中關閉時留下當時還在進行的等待。
      *
      * @param aborted 是否因遊戲在測試途中關閉而寫出。
      */
@@ -208,30 +356,86 @@ internal class AutotestClientRunner(
     private fun writeReport(aborted: Boolean) {
         if (reported || !::outputDirectory.isInitialized) return
         reported = true
-        val stepResults = results.toList() + listOfNotNull(running?.let(::abortedStep)) + steps.drop(results.size + if (running != null) 1 else 0).map { skipped(it.id) }
+        pendingWaits.stop()
+        val active = running
+        val stepResults = results.toList() + listOfNotNull(active?.let { abortedStep(it, runningContext, durationMillis = 0) }) +
+            steps.drop(results.size + if (active != null) 1 else 0).map { skipped(it.id) }
         val status = when {
             aborted -> AutotestStatus.ABORTED
             stepResults.any { it.status == AutotestStatus.FAILED } -> AutotestStatus.FAILED
             else -> AutotestStatus.PASSED
         }
         val report = AutotestReport(
-            target = System.getProperty(TARGET_PROPERTY) ?: "unknown",
+            target = target(),
+            runId = evidence?.runId,
+            identity = evidence?.let { run ->
+                AutotestReportIdentity(
+                    schema = AutotestReportIdentity.SCHEMA,
+                    runId = run.runId,
+                    target = target(),
+                    revision = run.manifest.revision,
+                    worktree = run.manifest.worktree,
+                    scenario = SCENARIO,
+                    scenarioVersion = SCENARIO_VERSION,
+                    phase = PHASE,
+                    tickMode = tickMode(),
+                    handoffId = null,
+                )
+            },
+            evidence = null,
+            client = AutotestClientEvidence(schema = AutotestClientEvidence.SCHEMA, play = playEvidence),
             startedAt = startedAt.toString(),
             durationMillis = startMark.elapsedNow().inWholeMilliseconds,
             status = status,
             notes = emptyList(),
             steps = stepResults,
         )
-        Files.writeString(outputDirectory.resolve("report.json"), JSON.encodeToString(AutotestReport.serializer(), report))
-        Files.writeString(outputDirectory.resolve("report.md"), autotestReportMarkdown(report))
+        AutotestRunEvidence.writeAtomically(outputDirectory.resolve("report.json"), JSON.encodeToString(AutotestReport.serializer(), report))
+        AutotestRunEvidence.writeAtomically(outputDirectory.resolve("report.md"), autotestReportMarkdown(report))
+        evidence?.finished(outputDirectory)
     }
 
-    private companion object {
+    internal companion object {
         /** 列出不存在的步驟時，報告中記錄失敗的那一項的識別碼。 */
         const val SELECTION_STEP_ID = "selection"
 
         /** 開發執行以這個系統屬性傳入測試的目標。 */
         const val TARGET_PROPERTY = "mahjongcraft.autotest.target"
+
+        /** 這一段在一輪紀錄中的名稱。 */
+        const val PHASE = "client"
+
+        /**
+         * 測試的目標。
+         *
+         * @return 系統屬性 [TARGET_PROPERTY] 的值，沒有時為 `unknown`。
+         */
+        fun target(): String = System.getProperty(TARGET_PROPERTY) ?: "unknown"
+
+        /** 開發執行以這個系統屬性要求加速的一輪。 */
+        const val ACCELERATE_PROPERTY = "mahjongcraft.autotest.accelerate"
+
+        /** 執行器管理的刻速租約在步驟計時中的名稱。 */
+        const val TICK_LEASE_TIMING = "tickLease"
+
+        /** 閘門各條件成立的刻結束次數在步驟計時中的名稱。 */
+        const val GATE_TIMING = "gateClosed"
+
+        /** 閘門的條件，依序為自動推進、原速段落、在線倒數；也是 [GATE_TIMING] 的欄位名稱。 */
+        val GATE_CONDITIONS = listOf("advancing", "normalSpeedSection", "onlineCountdown")
+
+        /** 用戶端自動測試的情境名稱，記在報告的執行身分。 */
+        const val SCENARIO = "client-steps"
+
+        /** 用戶端自動測試的情境版本。步驟或固定開局的內容改變時遞增。 */
+        const val SCENARIO_VERSION = 1
+
+        /**
+         * 這一輪要求的刻模式。
+         *
+         * @return 系統屬性 [ACCELERATE_PROPERTY] 為 `true` 時為 [AutotestTickMode.ACCELERATED]，否則為 [AutotestTickMode.NORMAL]。
+         */
+        fun tickMode(): AutotestTickMode = if (System.getProperty(ACCELERATE_PROPERTY) == "true") AutotestTickMode.ACCELERATED else AutotestTickMode.NORMAL
 
         /** 截圖時的視野角度。 */
         const val FOV = 70
@@ -251,11 +455,53 @@ internal class AutotestClientRunner(
         fun skipped(id: String) = AutotestStepResult(id, AutotestStatus.SKIPPED, 0, emptyList(), emptyList(), emptyList(), null, emptyList(), emptyList())
 
         /**
-         * 遊戲關閉時正在執行的步驟。
+         * 被取消或遊戲關閉時正在執行的步驟，保留這一步已經記下的檢查、截圖、量測與牌譜。
+         *
+         * 遊戲關閉時報告在步驟仍在執行的執行緒之外寫出；記下的清單是同步的清單，複製時取它們的鎖。
          *
          * @param id 步驟識別碼。
+         * @param context 步驟的環境；沒有時為 null。
+         * @param durationMillis 步驟已經執行的時間。
          * @return 中止的結果。
          */
-        fun abortedStep(id: String) = AutotestStepResult(id, AutotestStatus.ABORTED, 0, emptyList(), emptyList(), emptyList(), null, emptyList(), emptyList())
+        fun abortedStep(id: String, context: AutotestContext?, durationMillis: Long) = AutotestStepResult(
+            id = id,
+            status = AutotestStatus.ABORTED,
+            durationMillis = durationMillis,
+            checks = context.snapshot { checks },
+            screenshots = context.snapshot { screenshots },
+            sounds = emptyList(),
+            error = null,
+            timings = context.snapshot { timings },
+            replays = context.snapshot { replays },
+        )
+
+        /**
+         * 複製步驟環境中記下的一份清單。
+         *
+         * @param T 清單的元素。
+         * @param list 讀出清單。
+         * @return 複製的清單；沒有環境時為空。
+         */
+        private fun <T> AutotestContext?.snapshot(list: AutotestContext.() -> List<T>): List<T> = this?.list()?.let { values -> synchronized(values) { values.toList() } }.orEmpty()
+
+        /**
+         * 前面的步驟要求停止之後選到的步驟：記為失敗，不執行。
+         *
+         * @param id 步驟識別碼。
+         * @param reason 停止的原因。
+         * @return 失敗的結果。
+         */
+        fun notRunAfterAbort(id: String, reason: String) = AutotestStepResult(
+            id = id,
+            status = AutotestStatus.FAILED,
+            durationMillis = 0,
+            checks = listOf(AutotestCheck("An earlier step left the run usable", passed = false, detail = reason)),
+            screenshots = emptyList(),
+            sounds = emptyList(),
+            error = null,
+            timings = emptyList(),
+            replays = emptyList(),
+        )
     }
 }

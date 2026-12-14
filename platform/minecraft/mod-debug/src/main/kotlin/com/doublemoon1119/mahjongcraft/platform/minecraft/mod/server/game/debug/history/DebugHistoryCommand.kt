@@ -82,7 +82,7 @@ class DebugHistoryCommand(
             withContext(dispatchers.main) {
                 if (!writer.isCurrentSession(session)) return@withContext
                 when (result) {
-                    HistoryGenerationStartResult.Started -> source.sendSuccess({ message(HistoryDebugKeys.STARTED, "History generation started", ChatFormatting.GREEN) }, false)
+                    is HistoryGenerationStartResult.Started -> source.sendSuccess({ message(HistoryDebugKeys.STARTED, "History generation started", ChatFormatting.GREEN) }, false)
                     HistoryGenerationStartResult.Busy -> source.sendFailure(message(HistoryDebugKeys.BUSY, "A history generation batch is already running", ChatFormatting.RED))
                     HistoryGenerationStartResult.InvalidScenario -> source.sendFailure(message(HistoryDebugKeys.INVALID_SCENARIO, "Invalid history generation scenario", ChatFormatting.RED))
                     HistoryGenerationStartResult.SessionUnavailable -> source.sendFailure(message(HistoryDebugKeys.STORAGE_UNAVAILABLE, "History storage is unavailable", ChatFormatting.RED))

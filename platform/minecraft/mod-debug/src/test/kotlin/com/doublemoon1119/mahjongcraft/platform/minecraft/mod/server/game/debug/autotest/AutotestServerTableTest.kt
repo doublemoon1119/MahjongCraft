@@ -13,7 +13,8 @@ class AutotestServerTableTest {
     /** 每位機器人站的方塊都不在任何一張牌桌、任何朝向的結構範圍內。 */
     @Test
     fun `bots stand outside every table`() {
-        val tables = AutotestServerTable.all()
+        val scenario = AutotestServerScenario.load(reservedBots = emptySet())
+        val tables = scenario.tables.map(AutotestServerScenario.Table::toServerTable) + scenario.waitingSeat.toServerTable()
         val tableBlocks = tables.flatMap { table ->
             Direction.Plane.HORIZONTAL.flatMap { facing -> MahjongTableStructure.placements(table.position, facing).values }
         }.toSet()
@@ -27,11 +28,11 @@ class AutotestServerTableTest {
     /** 同一張牌桌的同一場對局每次得到相同的種子，測試才會每次打同一場對局。 */
     @Test
     fun `a match gets the same seed every time`() {
-        val first = AutotestServerTable.all()
-        val second = AutotestServerTable.all()
+        val first = AutotestServerScenario.load(reservedBots = emptySet()).tables.map(AutotestServerScenario.Table::toServerTable)
+        val second = AutotestServerScenario.load(reservedBots = emptySet()).tables.map(AutotestServerScenario.Table::toServerTable)
 
         first.zip(second).forEach { (table, again) ->
-            listOf(0, 1).forEach { matchIndex ->
+            (0 until AutotestServerScenario.MATCHES_PER_TABLE).forEach { matchIndex ->
                 assertEquals(table.matchSeed(matchIndex), again.matchSeed(matchIndex), "${table.rule} match $matchIndex changed its seed")
             }
         }

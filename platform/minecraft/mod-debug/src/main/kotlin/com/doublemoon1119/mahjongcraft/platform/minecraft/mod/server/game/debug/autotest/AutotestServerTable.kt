@@ -7,11 +7,11 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateRequestDto
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateResultDto
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateResultKindDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryManagementResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
@@ -104,18 +104,6 @@ internal class AutotestServerTable(val rule: String, val botName: String, val po
         /** 放下的麻將桌物品。 */
         private const val TABLE_ITEM = "wooden_mahjong_table"
 
-        /** 測試的三張牌桌：日麻、台麻與三人麻將，各有一位機器人房主。 */
-        fun all(): List<AutotestServerTable> = listOf(
-            AutotestServerTable(rule = BuiltInRuleModuleIds.RIICHI, botName = "MahjongBot1", position = BlockPos(0, -60, 6), seedNumbers = listOf(1, 1, 1)),
-            AutotestServerTable(rule = BuiltInRuleModuleIds.TAIWAN, botName = "MahjongBot2", position = BlockPos(12, -60, 6), seedNumbers = listOf(1, 1, 1)),
-            AutotestServerTable(
-                rule = BuiltInRuleModuleIds.RIICHI_THREE_PLAYER,
-                botName = "MahjongBot3",
-                position = BlockPos(24, -60, 6),
-                seedNumbers = listOf(1, 1, 1),
-            ),
-        )
-
         /** AI 玩家使用的策略：初級策略的決定只取決於牌局，沒有隨機成分。 */
         const val AI_STRATEGY: String = BuiltInAiStrategyKeys.BEGINNER
 
@@ -128,39 +116,52 @@ internal class AutotestServerTable(val rule: String, val botName: String, val po
         fun ServerPlayer.playerId(): Uuid = uuid.toKotlinUuid()
 
         /**
-         * 替機器人開啟自動操作：自動摸切、自動和牌、不吃碰槓，與玩家在畫面上開啟相同。
+         * 替玩家開啟自動操作：自動摸切、自動和牌、不吃碰槓，與玩家在畫面上開啟相同。結果的判定見 [automaticControlsFailure]。
          *
          * @param world 所屬存檔的伺服器端服務。
-         * @param game 機器人所在的牌局。
-         * @param bot 機器人玩家。
-         * @return 伺服器接受時為 true。
+         * @param game 玩家所在的牌局。
+         * @param playerId 玩家識別碼。
+         * @return 開啟時為 null；否則為原因。
          */
-        suspend fun enableAutomaticControls(world: WorldEntryServices, game: Game, bot: ServerPlayer): Boolean {
-            val result = world.automaticControlUpdates.invoke(
-                playerId = bot.playerId(),
-                request = AutomaticControlUpdateRequestDto(
-                    requestId = "autotest-${Uuid.random()}",
-                    gameId = game.id.toString(),
-                    matchId = game.matchId.toString(),
-                    expectedRevision = game.automaticControlRevision,
-                    enabledControlIds = AUTOMATIC_CONTROLS,
-                ),
+        suspend fun enableAutomaticControls(world: WorldEntryServices, game: Game, playerId: Uuid): String? {
+            val request = AutomaticControlUpdateRequestDto(
+                requestId = "autotest-${Uuid.random()}",
+                gameId = game.id.toString(),
+                matchId = game.matchId.toString(),
+                expectedRevision = game.automaticControlRevision,
+                enabledControlIds = AUTOMATIC_CONTROLS,
             )
-            return result != null && game.id.let { world.gameRepository.getGame(it) }?.enabledAutomaticControlIdsByPlayerId?.get(bot.playerId()) == AUTOMATIC_CONTROLS
+            val reply = world.automaticControlUpdates.invoke(playerId = playerId, request = request)
+            return automaticControlsFailure(request = request, reply = reply, current = world.gameRepository.getGame(game.id), playerId = playerId)
         }
 
         /**
-         * 這一場是否已經封存進牌譜。
+         * 判斷一次自動操作更新是否照要求開啟。
          *
-         * @param world 所屬存檔的伺服器端服務。
-         * @param matchId 這一場的識別碼。
-         * @return 已經封存時為 true。
+         * - 回覆必須對應這次要求（請求與牌局識別碼相同），結果是接受，附上的快照屬於要求的那一場而且開啟的項目與要求相同。
+         * - 之後讀到的牌局仍是要求的那一場，玩家仍在牌局中，自動操作的修訂號與快照相同，玩家開啟的項目與要求相同。
+         *
+         * @param request 送出的要求。
+         * @param reply 伺服器的回覆；要求被丟棄時為 null。
+         * @param current 回覆之後讀到的牌局；不在場地上時為 null。
+         * @param playerId 玩家識別碼。
+         * @return 開啟時為 null；否則為原因。
          */
-        suspend fun isArchived(world: WorldEntryServices, matchId: Uuid): Boolean {
-            val writer = world.historyWriter
-            val sessionId = writer.currentSessionId ?: return false
-            val receipt = writer.generationReceipt(setOf(matchId), sessionId) as? HistoryManagementResult.Success ?: return false
-            return matchId.toString() in receipt.value.replayBytes
+        fun automaticControlsFailure(request: AutomaticControlUpdateRequestDto, reply: AutomaticControlUpdateResultDto?, current: Game?, playerId: Uuid): String? {
+            val snapshot = reply?.snapshot
+            return when {
+                reply == null -> "The request was dropped"
+                reply.requestId != request.requestId || reply.gameId != request.gameId -> "The reply belongs to another request: $reply"
+                reply.result != AutomaticControlUpdateResultKindDto.ACCEPTED -> "The update was not accepted: $reply"
+                snapshot == null || snapshot.matchId != request.matchId || snapshot.enabledControlIds != request.enabledControlIds ->
+                    "The accepted snapshot differs from the request: $snapshot"
+                current?.matchId?.toString() != request.matchId -> "Match ${request.matchId} is no longer at the table"
+                current.tableState.players.none { it.id == playerId } -> "Player $playerId is not in match ${request.matchId}"
+                current.automaticControlRevision != snapshot.revision -> "The game is at revision ${current.automaticControlRevision}, not ${snapshot.revision}"
+                current.enabledAutomaticControlIdsByPlayerId[playerId] != request.enabledControlIds ->
+                    "The game has other controls: ${current.enabledAutomaticControlIdsByPlayerId[playerId]}"
+                else -> null
+            }
         }
 
         /**
@@ -191,8 +192,8 @@ internal class AutotestServerTable(val rule: String, val botName: String, val po
                 "wall=${table.tileWall.getAllTiles().size} discards=${table.discardOrder.joinToString(",")} hands=$hands"
         }
 
-        /** 替機器人開啟的自動操作。 */
-        private val AUTOMATIC_CONTROLS = setOf("mahjongcraft:auto_tsumogiri", "mahjongcraft:auto_win", "mahjongcraft:decline_calls")
+        /** 替機器人與 `play` 的本機玩家開啟的自動操作。 */
+        internal val AUTOMATIC_CONTROLS = setOf("mahjongcraft:auto_tsumogiri", "mahjongcraft:auto_win", "mahjongcraft:decline_calls")
 
         /**
          * 房間的牌局設定是否已經是指定的設定。

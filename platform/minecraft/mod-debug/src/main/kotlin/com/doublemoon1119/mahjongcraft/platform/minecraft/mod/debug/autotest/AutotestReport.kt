@@ -6,6 +6,11 @@ import kotlinx.serialization.Serializable
  * 一次自動測試的報告。
  *
  * @property target 測試的目標，例如 Minecraft 版本與載入器。
+ * @property runId 這份報告所屬的那一輪的識別碼（[AutotestRunEvidence]）。沒有經由 Gradle 的自動測試總任務啟動、沒有那一輪的清單時為 null。
+ * @property identity 這份報告的執行身分，供比對兩輪執行。伺服器自動測試的報告都有；用戶端自動測試的報告在有這一輪的清單時有；
+ *   其他為 null。
+ * @property evidence 這一段自己產生的每場證據，供比對兩輪執行。只有伺服器自動測試的報告有，其他為 null。
+ * @property client 用戶端自動測試自己產生的證據，供比對兩輪執行。只有用戶端自動測試的報告有，其他為 null。
  * @property startedAt 開始時間，ISO 8601 格式。
  * @property durationMillis 總耗時（毫秒）。
  * @property status 整體結果：任何步驟失敗或中止時不是通過。
@@ -15,6 +20,10 @@ import kotlinx.serialization.Serializable
 @Serializable
 internal data class AutotestReport(
     val target: String,
+    val runId: String?,
+    val identity: AutotestReportIdentity?,
+    val evidence: AutotestReportEvidence?,
+    val client: AutotestClientEvidence?,
     val startedAt: String,
     val durationMillis: Long,
     val status: AutotestStatus,

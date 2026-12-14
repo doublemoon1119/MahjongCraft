@@ -1,0 +1,117 @@
+# Collects and uploads one automated server test run's evidence. Run it right after the test step, with
+# `if: always() && steps.<test step>.outcome != 'skipped'`, so the evidence of a failed or stopped run is kept too.
+# Every upload that finds files replaces an artifact of the same name. A rerun that uploads nothing under a name, such
+# as the raw files after a rerun that passed, leaves the earlier attempt's artifact in place. Only the report artifact
+# is read by later jobs: after a passed test the job passes only when that folder holds this run's summary, so a passed
+# job has always replaced it.
+name: Upload automated server test evidence
+description: >-
+  Collects one automated server test run's outcome and uploads its summary and reports, the garbage collection log,
+  the run records and, when the run did not end with a complete summary, the server run directories.
+
+inputs:
+  run-id:
+    description: The run ID the test step passed as -PmahjongcraftAutotestRunId.
+    required: true
+  target:
+    description: The build target ID.
+    required: true
+  test-outcome:
+    description: >-
+      The outcome of the test step. When it is success, the report folder must hold exactly one summary, of this run.
+    required: true
+  artifact:
+    description: >-
+      The artifact name prefix, such as server-autotest or server-autotest-accelerated. The reports are uploaded as
+      <prefix>-<target>, the other evidence as gc-<prefix>-<target>, <prefix>-evidence-<target> and
+      <prefix>-raw-<target>.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # Writes outcome.md for every run, and incomplete.md with the phase records, report folders, game logs and
+    # thread dumps when the run did not end with a complete summary.
+    - name: Collect automated server test evidence
+      id: collect
+      shell: bash
+      env:
+        RUN_ID: ${{ inputs.run-id }}
+      run: kotlin .github/scripts/autotest-collect.main.kts --run-id "${RUN_ID}" --summary-root build/reports/autotest-server
+    # The comparison job reads the run ID from the one summary in the report artifact, so the artifact must not hold
+    # another run's summary. After a passed test it must hold exactly this run's summary; after a failed one whatever
+    # exists is still uploaded for diagnosis, but never a second summary.
+    - name: Check the report folder holds this run
+      if: always()
+      shell: bash
+      env:
+        RUN_ID: ${{ inputs.run-id }}
+        TEST_OUTCOME: ${{ inputs.test-outcome }}
+      run: |
+        set -euo pipefail
+        mkdir -p build/reports/autotest-server
+        found=$(find build/reports/autotest-server -mindepth 2 -maxdepth 2 -name summary.json)
+        count=$(printf '%s' "${found}" | grep -c . || true)
+        echo "Summaries: ${count}"
+        if [ "${count}" -gt 1 ]; then
+          echo "::error::build/reports/autotest-server holds ${count} summaries; expected at most one"
+          exit 1
+        fi
+        if [ "${TEST_OUTCOME}" = success ]; then
+          if [ "${count}" -ne 1 ]; then
+            echo "::error::The test passed but wrote no summary"
+            exit 1
+          fi
+          summary_run=$(jq -er '.runId | strings' "${found}")
+          if [ "${summary_run}" != "${RUN_ID}" ]; then
+            echo "::error::The summary belongs to run ${summary_run}, not ${RUN_ID}"
+            exit 1
+          fi
+        fi
+    # The build collects the summary, each server's report and its logs into this folder.
+    - name: Upload automated server test reports
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ inputs.artifact }}-${{ inputs.target }}
+        path: build/reports/autotest-server/
+        if-no-files-found: ignore
+        retention-days: 7
+        overwrite: true
+    # Gradle's garbage collections during the test, uploaded whatever the outcome to show the memory headroom.
+    # A missing log means Gradle did not get the JVM arguments of the test step, so it fails the job.
+    - name: Upload server test garbage collection log
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: gc-${{ inputs.artifact }}-${{ inputs.target }}
+        path: build/reports/gc/server-autotest.log
+        if-no-files-found: error
+        retention-days: 7
+        overwrite: true
+    # The run records, the supervisor's record and dumps, and the collector's output.
+    - name: Upload automated server test evidence
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ inputs.artifact }}-evidence-${{ inputs.target }}
+        path: build/autotest/
+        if-no-files-found: ignore
+        retention-days: 7
+        overwrite: true
+    # When the run did not end with a complete summary or the collector failed, each server's run directory
+    # is uploaded as it is, which also covers a hang before a server wrote any phase record.
+    - name: Upload uncollected automated server test files
+      if: >-
+        always()
+        && (steps.collect.outcome != 'success' || hashFiles('build/autotest/collected/incomplete.md') != '')
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ inputs.artifact }}-raw-${{ inputs.target }}
+        path: |
+          platform/minecraft/*/*/run/autotest-server/logs/
+          platform/minecraft/*/*/run/autotest-server/autotest/
+          platform/minecraft/*/*/run/autotest-server/crash-reports/
+        if-no-files-found: ignore
+        retention-days: 7
+        overwrite: true

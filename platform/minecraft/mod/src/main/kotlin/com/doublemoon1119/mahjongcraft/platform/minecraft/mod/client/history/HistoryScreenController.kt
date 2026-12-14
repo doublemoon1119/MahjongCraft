@@ -92,7 +92,6 @@ class HistoryScreenController internal constructor(
     /** 同一 client 連線共用的歷史查詢送出 gate。 */
     private val requestGate = ClientHistoryRequestGate(
         minimumInterval = { transport.minimumInterval.value },
-        processingMargin = ClientHistoryRequestGate.SERVER_TICK,
         now = { System.nanoTime().nanoseconds },
         sessionRevision = { transport.sessionRevision.value },
     )
@@ -207,6 +206,8 @@ class HistoryScreenController internal constructor(
         session.open()
     }
 
+    override fun automationOpenPending(): Boolean = pending != null
+
     override fun automationSnapshot(): HistoryScreenAutomationSnapshot? {
         val session = active?.takeIf { it.isOpen } ?: return null
         val state = session.controller.state.value
@@ -228,7 +229,7 @@ class HistoryScreenController internal constructor(
             roundCount = state.summary?.detail?.rounds?.size,
             replayStep = replay?.step,
             replayStepReady = replay?.state != null && replay.status == HistoryBrowseStatus.Ready,
-            replayTransactions = if (replay?.eventsStatus == HistoryBrowseStatus.Ready) replay.eventPages.flatMap { it.transactions } else emptyList(),
+            replayTransactions = if (replay?.eventsStatus == HistoryBrowseStatus.Ready) replay.eventPages.flatMap { it.transactions } else null,
         )
     }
 
@@ -237,6 +238,8 @@ class HistoryScreenController internal constructor(
         val state = controller.state.value
         return state.allowAll && controller.updateQuery(state.query.copy(scope = HistoryQueryScopeDto.ALL))
     }
+
+    override fun automationNextPage(): Boolean = active?.controller?.nextPage() == true
 
     override fun automationOpenSummary(matchId: String): Boolean = active?.openSummary(matchId) == true
 

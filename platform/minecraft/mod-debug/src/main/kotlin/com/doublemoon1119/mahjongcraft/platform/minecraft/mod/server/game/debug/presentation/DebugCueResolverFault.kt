@@ -8,12 +8,12 @@ import java.util.concurrent.atomic.AtomicReference
 /**
  * 開發用規則登記的和牌提示解析外層，讓自動測試觀察提示解析失敗時的和牌演出。
  *
- * - 武裝之後的下一次解析依武裝的方式失敗一次，之後恢復原本的解析。
+ * - 測試要求之後，下一次解析依要求的方式故意失敗一次，之後恢復原本的解析。
  * - 只包住開發用規則的解析，一般日麻對局不受影響。
  * - 解析可能在任何執行緒執行，狀態都是原子的。
  */
 internal object DebugCueResolverFault {
-    /** 武裝的失敗方式，沒有武裝時為 null。 */
+    /** 下一次解析要怎麼故意失敗；沒有要求時為 null。 */
     private val armed = AtomicReference<Mode?>(null)
 
     /** 解析本身丟錯的次數。 */
@@ -32,7 +32,7 @@ internal object DebugCueResolverFault {
     }
 
     /**
-     * 武裝下一次解析的失敗，並把計數歸零。
+     * 讓下一次解析故意失敗，並把計數歸零。
      *
      * @param mode 失敗方式。
      */
@@ -42,19 +42,19 @@ internal object DebugCueResolverFault {
         armed.set(mode)
     }
 
-    /** 解除武裝，計數保留。 */
+    /** 取消還沒發生的故意失敗，計數保留。 */
     fun disarm() {
         armed.set(null)
     }
 
-    /** 武裝之後解析本身丟錯的次數。 */
+    /** 要求之後，解析本身故意丟錯的次數。 */
     fun resolverFailures(): Int = resolverFailures.get()
 
-    /** 武裝之後回傳的清單在讀取時丟錯的次數。 */
+    /** 要求之後，回傳的清單在讀取時故意丟錯的次數。 */
     fun listFailures(): Int = listFailures.get()
 
     /**
-     * 包住 [delegate]，武裝時依武裝的方式失敗一次。
+     * 包住 [delegate]，測試要求時依要求的方式故意失敗一次。
      *
      * @param delegate 原本的解析。
      * @return 包好的解析。

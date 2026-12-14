@@ -50,6 +50,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.pr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerPlayerIdentityStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.RecordingServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.WorldSimulationTicks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSpaceObstructionPayloadDto
@@ -321,6 +322,7 @@ class TableReplacementTickPathTest {
                 json = json,
                 networkRegistries = DefaultNetworkDtoRegistries().apply { registerBundledNetworkDtos() },
                 handOrders = handOrders,
+                simulationTicks = WorldSimulationTicks(),
             ),
         )
 

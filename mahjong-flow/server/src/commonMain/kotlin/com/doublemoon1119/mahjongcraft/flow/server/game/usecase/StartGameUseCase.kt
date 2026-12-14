@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContra
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.contractCall
 import com.doublemoon1119.mahjongcraft.flow.server.game.random.RoundRandomnessSource
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.checkGameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateBusyException
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
@@ -25,6 +26,7 @@ import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.component.internal.initializeRuleComponents
 import com.doublemoon1119.mahjongcraft.logic.config.dealBatchSizes
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.logic.module.internal.requireValidAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializer
 import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.publicFaceUpWallTileIds
 import kotlin.uuid.Uuid
@@ -75,6 +77,12 @@ class StartGameUseCase(
      *   - null 時依種子隨機排座。
      *   - 必須剛好包含房間的每位玩家各一次，否則拒絕開局。
      *   - 有 [preparedStart] 時座位已決定，不可再指定。
+     * @param matchId 這一場的場次識別碼，開局呈現的預備與建立的對局都使用它。預設以亂數產生；呼叫端要在開局之前知道是哪一場時
+     *   自己產生後傳入，例如開發工具。同一次載入內不可重用。
+     * @param initialAutomaticControls 新的一場一開始就為真人玩家啟用的自動操作，例如開發工具要從第一個決策起自動打牌：
+     *   - 與建立對局在同一筆交易寫入，開局被採用就代表這些控制已提交；
+     *   - 每位玩家必須是房間裡的真人，控制識別碼必須屬於規則支援的清單，集合不可為空；
+     *   - 非空時必須提供 [expectedRoom]，交易內以它確認成員。
      * @return 開局結果，成功時包含對局 Uuid（等同 [roomId]），失敗時為 [RoomError]；開局時規則違反契約為
      *   [RoomError.StartRejectedByRule]，沒有開局。提交通知丟出的嚴重錯誤在座位與發牌呈現
      *   排入後才丟出，見 [deferringCommitFailures]。
@@ -87,6 +95,8 @@ class StartGameUseCase(
         preparedStart: PreparedGameStart? = null,
         matchSeed: MatchSeed? = null,
         seatOrder: List<Uuid>? = null,
+        matchId: Uuid = Uuid.random(),
+        initialAutomaticControls: Map<Uuid, Set<String>> = emptyMap(),
     ): Outcome<Uuid, RoomError> = deferringCommitFailures {
         start(
             roomId = roomId,
@@ -96,6 +106,8 @@ class StartGameUseCase(
             preparedStart = preparedStart,
             matchSeed = matchSeed,
             seatOrder = seatOrder,
+            matchId = matchId,
+            initialAutomaticControls = initialAutomaticControls,
         )
     }
 
@@ -109,6 +121,8 @@ class StartGameUseCase(
      * @param preparedStart 預先建立的正式排位。
      * @param matchSeed 指定這場對局的種子。
      * @param seatOrder 指定開場的座位順序。
+     * @param matchId 這一場的場次識別碼。
+     * @param initialAutomaticControls 一開始就啟用的自動操作。
      * @return 開局結果。
      */
     private suspend fun start(
@@ -119,13 +133,24 @@ class StartGameUseCase(
         preparedStart: PreparedGameStart?,
         matchSeed: MatchSeed?,
         seatOrder: List<Uuid>?,
+        matchId: Uuid,
+        initialAutomaticControls: Map<Uuid, Set<String>>,
     ): Outcome<Uuid, RoomError> {
         // 新局一提交就可能被讀到；在提交之前預備呈現，開局呈現排入後才釋放，期間平台視這張牌桌為呈現忙碌。
-        // 預備要標明這一場，所以先決定場次 ID；同一次載入內場次 ID 不重用，交易內建立的對局沿用它。
-        val matchId = Uuid.random()
+        // 預備要標明這一場，所以場次 ID 在提交之前就決定；交易內建立的對局沿用它。
         val reservation = presentationPublisher.reserveOpening(roomId, matchId)
         try {
-            return startReserved(roomId, matchId, operatorId, expectedRoom, requireImmediateCommit, preparedStart, matchSeed, seatOrder)
+            return startReserved(
+                roomId = roomId,
+                matchId = matchId,
+                operatorId = operatorId,
+                expectedRoom = expectedRoom,
+                requireImmediateCommit = requireImmediateCommit,
+                preparedStart = preparedStart,
+                matchSeed = matchSeed,
+                seatOrder = seatOrder,
+                initialAutomaticControls = initialAutomaticControls,
+            )
         } finally {
             reservation.release()
         }
@@ -142,6 +167,7 @@ class StartGameUseCase(
      * @param preparedStart 預先建立的正式排位。
      * @param matchSeed 指定這場對局的種子。
      * @param seatOrder 指定開場的座位順序。
+     * @param initialAutomaticControls 一開始就啟用的自動操作。
      * @return 開局結果。
      */
     private suspend fun startReserved(
@@ -153,13 +179,17 @@ class StartGameUseCase(
         preparedStart: PreparedGameStart?,
         matchSeed: MatchSeed?,
         seatOrder: List<Uuid>?,
+        initialAutomaticControls: Map<Uuid, Set<String>>,
     ): Outcome<Uuid, RoomError> {
+        require(initialAutomaticControls.isEmpty() || expectedRoom != null) { "Initial automatic controls need the expected room" }
         require(preparedStart == null || matchSeed == null) { "A prepared start already decided its match seed" }
         require(preparedStart == null || seatOrder == null) { "A prepared start already decided its seat order" }
         // 1. 驗證房間狀態、初始化桌況、移除 Room、新增 Game 並開啟局前選擇視窗都在同一次 store 交易內完成。
         val outcome = try {
             authoritativeStateStore.writeVenueFor(roomId, immediate = requireImmediateCommit) { proof ->
                 authoritativeStateStore.update(waitForLock = !requireImmediateCommit, held = proof) { state ->
+                    // 在遊戲推進的守門下開局時，同樣要在准許遊戲推進時寫入。
+                    checkGameplayAdmission()
                     val room = state.rooms[roomId]
                     when {
                         room == null -> AuthoritativeStateUpdate(state, Outcome.Error(RoomError.RoomNotFound(roomId)))
@@ -173,6 +203,9 @@ class StartGameUseCase(
                             val prepared = preparedStart ?: initialize(room, matchSeed ?: MatchSeed.generate(), seatOrder)
                             val organizedResult = prepared.initializationResult
                             val organizedState = organizedResult.tableState
+                            // 規則違反契約時例外離開交易，房間保持原狀。
+                            val module = moduleRegistry.getModule(organizedState.config)
+                            room.checkInitialAutomaticControls(initialAutomaticControls, module.getSupportedAutomaticControlIds())
                             val created = Game(
                                 tableState = organizedState,
                                 flowConfig = room.gameConfig.flowConfig,
@@ -182,9 +215,9 @@ class StartGameUseCase(
                                 roomAdmission = room.admission,
                                 aiPlayerStrategyKeys = room.aiPlayerStrategyKeys,
                                 matchSeed = prepared.matchSeed,
+                                // 存入複本：呼叫端之後改動自己的集合不影響已提交的對局。
+                                enabledAutomaticControlIdsByPlayerId = initialAutomaticControls.mapValues { (_, ids) -> ids.toSet() },
                             )
-                            // 規則違反契約時例外離開交易，房間保持原狀。
-                            val module = moduleRegistry.getModule(organizedState.config)
                             val opened = RuleDecisionWindows.open(created, RuleDecisionTiming.ROUND_START, module, resolverRegistry)
                             // 開局就公開的牌牆牌在交易內算好；查詢會呼叫擴充，失敗時開局被規則拒絕。
                             val publicFaceUpWallTileIds = if (organizedResult.initialPhysicalWallLayout == null) {
@@ -359,6 +392,22 @@ class StartGameUseCase(
      * @return 可以用來開局時為 true。
      */
     private fun Room.accepts(seatOrder: List<Uuid>?): Boolean = seatOrder == null || (seatOrder.size == playerIds.size && seatOrder.toSet() == playerIds.toSet())
+
+    /**
+     * 確認開局一開始就啟用的自動操作屬於這個房間的真人，而且都是規則支援的控制。
+     *
+     * @param controls 各玩家一開始就啟用的控制。
+     * @param supported 規則支援的控制識別碼。
+     * @throws IllegalArgumentException 玩家不是房間裡的真人、集合為空，或有不支援的控制。
+     */
+    private fun Room.checkInitialAutomaticControls(controls: Map<Uuid, Set<String>>, supported: Set<String>) {
+        if (controls.isEmpty()) return
+        requireValidAutomaticControlIds(supported)
+        controls.forEach { (playerId, controlIds) ->
+            require(playerId in playerIds && !isAi(playerId)) { "Initial automatic controls need a human member of the room: $playerId" }
+            require(controlIds.isNotEmpty() && controlIds.all { it in supported }) { "Unsupported initial automatic controls for $playerId: $controlIds" }
+        }
+    }
 
     /**
      * 開局交易提交的結果。

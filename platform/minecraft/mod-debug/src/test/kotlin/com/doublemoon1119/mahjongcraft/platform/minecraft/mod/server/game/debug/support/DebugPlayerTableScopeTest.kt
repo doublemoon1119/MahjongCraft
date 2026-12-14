@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
@@ -16,6 +17,8 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /** 驗證 debug 指令共用牌桌範圍對場次紀錄的排除。 */
 class DebugPlayerTableScopeTest {
@@ -41,6 +44,7 @@ class DebugPlayerTableScopeTest {
             stateStore = store,
             scope = createTestAppCoroutineScope(TestCoroutineDispatchers()),
             dispatchers = TestCoroutineDispatchers(),
+            gameplayAdmission = GameplayAdmission.ALWAYS,
         )
 
         playerTableScope.excludeCurrentMatch(game.id)
@@ -49,5 +53,72 @@ class DebugPlayerTableScopeTest {
         assertEquals(HistoryRecordingDecision.STOPPED_EXTERNALLY_MODIFIED, recording.decisionsByMatchId[game.matchId])
         assertEquals(listOf(1L), recording.pendingEvents.map { it.sequence })
         assertEquals(2L, recording.firstMissingSequenceByMatchId[game.matchId])
+    }
+
+    /** 世界暫停時改變對局的指令動作不寫入，回覆世界暫停中；准許時照常寫入並回覆動作的結果。 */
+    @Test
+    fun `a gameplay command changes nothing while the world is paused`() = runTest {
+        val store = AuthoritativeStateStore()
+        val repository = componentValidatedGameRepository(store)
+        val game = Game(FakeTableStateFactory.create(), GameFlowConfig())
+        repository.updateGame(game.id) { game to Unit }
+        var open = false
+        val admission = object : GameplayAdmission {
+            override fun isOpen() = open
+
+            override suspend fun awaitOpen() = error("A command does not wait")
+        }
+        val action: suspend () -> String = {
+            repository.updateGame(game.id) { current -> current?.copy(offlinePauseElapsed = 1.seconds) to Unit }
+            "changed"
+        }
+
+        assertEquals(DebugPlayerTableScope.WORLD_PAUSED_REPLY, gameplayReply(admission, action))
+        assertEquals(Duration.ZERO, repository.getGame(game.id)?.offlinePauseElapsed)
+        open = true
+        assertEquals("changed", gameplayReply(admission, action))
+        assertEquals(1.seconds, repository.getGame(game.id)?.offlinePauseElapsed)
+    }
+
+    /** 世界暫停時改變對局的指令在排除場次之前停下：動作不執行，場次照常紀錄；准許時排除場次並執行動作。 */
+    @Test
+    fun `a gameplay command keeps the match recorded while the world is paused`() = runTest {
+        val store = AuthoritativeStateStore(historyRecordingEnabled = true)
+        val tableState = FakeTableStateFactory.create()
+        val game = Game(tableState, GameFlowConfig())
+        store.update { state ->
+            AuthoritativeStateUpdate(
+                state = state.copy(games = state.games + (game.id to game)),
+                result = Unit,
+                historyDraftsByVenueId = mapOf(
+                    pair = game.id to listOf(HistoryEventDraft(null, HistoryFact.MatchStarted(tableState, game.flowConfig, emptyMap()))),
+                ),
+            )
+        }
+        var open = false
+        val playerTableScope = DebugPlayerTableScope(
+            membershipRepository = PlayerMembershipRepositoryImpl(),
+            gameRepository = componentValidatedGameRepository(store),
+            exclusions = GameEventExclusions(),
+            stateStore = store,
+            scope = createTestAppCoroutineScope(TestCoroutineDispatchers()),
+            dispatchers = TestCoroutineDispatchers(),
+            gameplayAdmission = object : GameplayAdmission {
+                override fun isOpen() = open
+
+                override suspend fun awaitOpen() = error("A command does not wait")
+            },
+        )
+        var runs = 0
+        val recording = store.snapshot().historyRecordingState
+
+        val paused = playerTableScope.gameplayCommandReply(game.id) { "ran ${++runs}" }
+
+        assertEquals(DebugPlayerTableScope.WORLD_PAUSED_REPLY, paused)
+        assertEquals(0, runs)
+        assertEquals(recording, store.snapshot().historyRecordingState)
+        open = true
+        assertEquals("ran 1", playerTableScope.gameplayCommandReply(game.id) { "ran ${++runs}" })
+        assertEquals(HistoryRecordingDecision.STOPPED_EXTERNALLY_MODIFIED, store.snapshot().historyRecordingState.decisionsByMatchId[game.matchId])
     }
 }

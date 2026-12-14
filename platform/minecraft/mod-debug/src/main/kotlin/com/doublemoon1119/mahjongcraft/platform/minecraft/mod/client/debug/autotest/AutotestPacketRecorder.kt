@@ -14,7 +14,8 @@ import java.util.UUID
 /**
  * 記下伺服器送給一位玩家的指定頻道封包內容，依送出順序；封包照常交給原本的傳輸送出。
  *
- * - [install] 記下目前的封包傳輸並換上自己；[uninstall] 換回。兩者都在伺服器執行緒呼叫。
+ * - [install] 記下目前的封包傳輸並換上自己；[uninstall] 停止記錄並結束，換回見 [restoreSlot]。兩者都在伺服器執行緒呼叫。
+ * - 換上與換回都不會蓋掉之間換上的其他收送方式；換回時已不在最上層就留在中間照常轉交，上層換回時略過自己。
  * - 記下的是封包中的 JSON 文字，不改動要送出的緩衝區，也不另外配置需要釋放的緩衝區。
  *
  * @property playerId 要記錄的玩家。
@@ -23,9 +24,18 @@ import java.util.UUID
 internal class AutotestPacketRecorder(
     private val playerId: UUID,
     private val channels: Set<ResourceLocation>,
-) : PacketTransport {
+) : AutotestTransportWrapper {
     /** 換上前的封包傳輸。還沒換上時為 null。 */
+    @Volatile
     private var delegate: PacketTransport? = null
+
+    /** 是否已換回，之後不再記錄。 */
+    @Volatile
+    override var retired = false
+        private set
+
+    override val forwardTo: PacketTransport?
+        get() = delegate
 
     /** 記下的封包，依送出順序。 */
     private val recorded = mutableListOf<RecordedPacket>()
@@ -47,7 +57,7 @@ internal class AutotestPacketRecorder(
 
     override fun dispatch(player: ServerPlayer, packet: PreparedPacket) {
         val recording = packet.native as RecordingPacket
-        if (player.uuid == playerId && recording.content != null) {
+        if (!retired && player.uuid == playerId && recording.content != null) {
             val text = recording.content.readUtf(Int.MAX_VALUE)
             synchronized(recorded) { recorded += RecordedPacket(packet.channelId, text) }
         }
@@ -60,17 +70,21 @@ internal class AutotestPacketRecorder(
         checkNotNull(delegate).registerServerReceiver(channelId, receiver)
     }
 
-    /** 記下目前的封包傳輸並換上自己。已換上時沒有作用。 */
+    /** 記下目前的封包傳輸並換上自己。已換上或已換回時沒有作用。 */
     fun install() {
-        if (delegate != null) return
-        delegate = ModPackets.transport
-        ModPackets.install(this)
+        if (retired || delegate != null) return
+        while (true) {
+            val current = ModPackets.transport
+            delegate = current
+            if (ModPackets.replace(current, this)) return
+        }
     }
 
-    /** 換回記下的封包傳輸。之後送出的封包不再記錄。 */
+    /** 停止記錄並結束，自己仍在最上層時換回。之後送出的封包照常轉交、不再記錄。還沒換上或已換回時沒有作用。 */
     fun uninstall() {
-        val original = delegate ?: return
-        if (ModPackets.transport === this) ModPackets.install(original)
+        if (retired || delegate == null) return
+        retired = true
+        restoreSlot()
     }
 
     /**

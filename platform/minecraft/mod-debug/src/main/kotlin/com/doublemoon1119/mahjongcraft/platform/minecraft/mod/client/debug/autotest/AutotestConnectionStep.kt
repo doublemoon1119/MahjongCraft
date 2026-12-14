@@ -7,9 +7,18 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.message.RoomActionDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.breaking.AutotestBlockAcks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTableOccupancyKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.breaking.AutotestBreakRequests
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.breaking.BreakRequestMailbox
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.breaking.BreakRequestResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.deferredOutcome
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.executeDeferred
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.DebugClientLevelAccess
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEventRouter
 import net.minecraft.core.BlockPos
@@ -17,13 +26,13 @@ import net.minecraft.core.Direction
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.server.MinecraftServer
 import net.minecraft.world.InteractionHand
+import net.minecraft.world.level.GameType
+import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.Vec3
 import org.koin.core.context.GlobalContext
-import java.util.UUID
-import java.util.concurrent.ConcurrentLinkedQueue
-import kotlin.time.Duration.Companion.seconds
+import java.util.concurrent.RejectedExecutionException
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
@@ -33,7 +42,8 @@ import kotlin.uuid.toKotlinUuid
  * - 開始前中止本機玩家還坐在其中的對局，讓它回到房間：前面的步驟可能留下進行中的對局，玩家同時只能屬於一個場地。
  * - 同一條連線上死亡並重生：伺服器上的玩家物件換了，連線處理器不變。
  * - 重生後送出真的開房封包：伺服器照常處理，房間有這位玩家。
- * - 就緒時破壞有房間的麻將桌：伺服器記下這位玩家在這個位置的破壞判斷為拒絕，方塊仍在；破壞一般方塊的判斷為允許，方塊移除。
+ * - 就緒時破壞有房間的麻將桌：伺服器處理這次要求時的判斷為拒絕，方塊仍在；破壞一般方塊的判斷為允許，方塊移除；在判斷之前就取消的
+ *   要求以「沒有判斷」完成。每次破壞都有伺服器處理完的結果與用戶端套用確認兩段有名稱的等待。
  * - 這個步驟沒有驗證的（由共用層以真的玩家表與可控排程的單元測試涵蓋）：
  *   - 早期與停止期間的破壞否決；
  *   - 收件之後才換線、重新登入的舊封包，以及重新登入後處理器換成新的；
@@ -51,9 +61,9 @@ internal object AutotestConnectionStep : AutotestStep {
         if (!endMatchesWithPlayer(context)) return
 
         if (!context.runCheckedCommand("kill @s")) return
-        if (!context.check("The player died", context.waitUntil(SYNC_TIMEOUT) { client.player?.isDeadOrDying == true })) return
+        if (!context.check("The player died", context.waitUntil { client.player?.isDeadOrDying == true })) return
         checkNotNull(client.player).respawn()
-        val respawned = context.waitUntil(SYNC_TIMEOUT) {
+        val respawned = context.waitUntil {
             context.onServer { server -> server.playerList.getPlayer(playerUuid)?.let { it !== playerBefore && it.isAlive } == true }
         }
         client.setScreen(null)
@@ -81,13 +91,13 @@ internal object AutotestConnectionStep : AutotestStep {
         player.inventory.selected = 0
         if (!context.clearInventory()) return null
         if (!context.runCheckedCommand("give @s $TABLE_ITEM")) return null
-        if (!context.check("Holding a wooden table", context.waitUntil(SYNC_TIMEOUT) { BuiltInRegistries.ITEM.getKey(player.mainHandItem.item).toString() == TABLE_ITEM })) return null
+        if (!context.check("Holding a wooden table", context.waitUntil { BuiltInRegistries.ITEM.getKey(player.mainHandItem.item).toString() == TABLE_ITEM })) return null
         val below = TABLE.below()
         client.gameMode?.useItemOn(player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(below).add(0.0, 0.5, 0.0), Direction.UP, below, false))
-        val placed = context.waitUntil(SYNC_TIMEOUT) { BuiltInRegistries.BLOCK.getKey(checkNotNull(client.level).getBlockState(TABLE).block).toString() == TABLE_ITEM }
+        val placed = context.waitUntil { BuiltInRegistries.BLOCK.getKey(checkNotNull(client.level).getBlockState(TABLE).block).toString() == TABLE_ITEM }
         if (!context.check("Placed a table after respawning", placed)) return null
         client.gameMode?.useItemOn(player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(TABLE), Direction.UP, TABLE, false))
-        if (!context.check("Right-clicking the table opens the room screen", context.waitUntil(SYNC_TIMEOUT) { client.screen is RoomScreen })) return null
+        if (!context.check("Right-clicking the table opens the room screen", context.waitUntil { client.screen is RoomScreen })) return null
         val tableId = checkNotNull(client.screen as? RoomScreen).tableId
         client.setScreen(null)
         if (!context.clearInventory()) return null
@@ -99,11 +109,11 @@ internal object AutotestConnectionStep : AutotestStep {
             context.check("The player has no earlier room to leave", passed = true)
         } else {
             earlier.forEach { venue -> MahjongChannels.roomAction.sendToServer(json, RoomActionDto.Leave(venue.toString())) }
-            val left = context.waitUntil(SYNC_TIMEOUT) { context.onServer { server -> roomsWith(server, playerId).isEmpty() } }
+            val left = context.waitUntil { context.onServer { server -> roomsWith(server, playerId).isEmpty() } }
             if (!context.check("A real leave packet after respawning leaves the earlier room", left, "${context.onServer { server -> roomsWith(server, playerId) }}")) return null
         }
         MahjongChannels.roomAction.sendToServer(json, RoomActionDto.Create(tableId.toString()))
-        val inRoom = context.waitUntil(SYNC_TIMEOUT) { koin.get<ClientMahjongStateStore>().roomSnapshot(tableId)?.isInRoom == true }
+        val inRoom = context.waitUntil { koin.get<ClientMahjongStateStore>().roomSnapshot(tableId)?.isInRoom == true }
         val detail = context.onServer { server -> "rooms with the player ${roomsWith(server, playerId)}, room at $tableId ${AutotestWorldServices.services(server).authoritativeStore.state.value.rooms[tableId]?.playerIds}" }
         return tableId.takeIf { context.check("A real room packet after respawning creates a room with the player", inRoom, detail) }
     }
@@ -143,12 +153,12 @@ internal object AutotestConnectionStep : AutotestStep {
     private fun roomsWith(server: MinecraftServer, playerId: Uuid): List<Uuid> = AutotestWorldServices.services(server).authoritativeStore.state.value.rooms.values.filter { playerId in it.playerIds }.map { it.id }
 
     /**
-     * 一般方塊照常移除；有房間的麻將桌被玩家破壞時，載入器的破壞回呼拒絕，方塊仍在。
+     * 一般方塊照常移除；有房間的麻將桌被玩家破壞時，載入器的破壞回呼拒絕，方塊仍在；在判斷之前就取消的要求以「沒有判斷」完成。
      *
-     * - 創造模式兩次破壞之間有冷卻，先破壞石頭，等客戶端過了冷卻的 tick 數再破壞桌子。
-     * - 以 `startDestroyBlock` 的回傳值確認這次破壞確實送出，避免把冷卻中沒送出的操作當成被拒絕。
-     * - 伺服器端以破壞判斷的觀察者記下每次判斷的玩家、位置與結果；等到這位玩家在這個位置的判斷出現，再確認伺服器上的方塊。
-     * - 創造模式的破壞會先在客戶端預測成空氣；被拒絕後伺服器送回原本的方塊，客戶端恢復成桌子。
+     * - 每次破壞都等伺服器處理完這次要求的結果（判斷與處理完時的方塊來自同一次處理，見 [AutotestBreakRequests]），再等用戶端套用
+     *   這次要求的序號確認（[AutotestBlockAcks]），之後立即讀用戶端的方塊。
+     * - 創造模式的破壞直接送出，不讀兩次破壞之間的冷卻，所以不等冷卻。
+     * - 只涵蓋破壞要求本身與預測的確認；放石頭、解散房間、打開與關閉房間畫面、忘記被移除的桌子，仍是只有成功條件與連線壽命的等待。
      *
      * @param context 自動測試的環境。
      * @param tableId 有房間的桌子 ID。
@@ -156,15 +166,19 @@ internal object AutotestConnectionStep : AutotestStep {
     private suspend fun breakTableAndStone(context: AutotestContext, tableId: Uuid) {
         val router = GlobalContext.get().get<WorldEventRouter>()
         val server = checkNotNull(context.client.singleplayerServer)
-        val decisions = ConcurrentLinkedQueue<Triple<UUID, BlockPos, Boolean>>()
+        val tracker = AutotestBreakRequests.tracker
+        val mailbox = BreakRequestMailbox()
         val previous = router.breakDecisionObserver
         router.breakDecisionObserver = { player, pos, allowed ->
-            if (player.server === server) decisions += Triple(player.uuid, pos, allowed)
+            // 判斷在伺服器主執行緒上，記進目前開著的要求範圍；範圍外的判斷不算。
+            if (player.server === server) tracker.decide(player.uuid, pos, allowed)
             previous?.invoke(player, pos, allowed)
         }
+        tracker.sink = mailbox
         try {
-            breakTableAndStone(context, tableId, decisions)
+            breakTableAndStone(context, tableId, mailbox)
         } finally {
+            tracker.sink = null
             router.breakDecisionObserver = previous
         }
     }
@@ -174,33 +188,33 @@ internal object AutotestConnectionStep : AutotestStep {
      *
      * @param context 自動測試的環境。
      * @param tableId 有房間的桌子 ID。
-     * @param decisions 伺服器記下的破壞判斷：玩家 UUID、位置與是否允許。
+     * @param mailbox 伺服器交出的破壞結果。
      */
-    private suspend fun breakTableAndStone(context: AutotestContext, tableId: Uuid, decisions: ConcurrentLinkedQueue<Triple<UUID, BlockPos, Boolean>>) {
+    private suspend fun breakTableAndStone(context: AutotestContext, tableId: Uuid, mailbox: BreakRequestMailbox) {
         val client = context.client
-        val playerId = checkNotNull(client.player).uuid
-
-        /** @return 伺服器對這位玩家在 [pos] 的破壞判斷；還沒判斷時為 null。 */
-        fun decisionAt(pos: BlockPos): Boolean? = decisions.lastOrNull { (id, at, _) -> id == playerId && at == pos }?.third
         if (!context.runCheckedCommand("setblock ${STONE.x} ${STONE.y} ${STONE.z} minecraft:stone")) return
-        if (!context.check("A stone block is placed", context.waitUntil(SYNC_TIMEOUT) { checkNotNull(client.level).getBlockState(STONE).`is`(Blocks.STONE) })) return
-        if (!context.check("Breaking the stone is sent", client.gameMode?.startDestroyBlock(STONE, Direction.UP) == true)) return
-        if (!context.check("The server decides the stone break", context.waitUntil(SYNC_TIMEOUT) { decisionAt(STONE) != null })) return
-        if (!context.check("The server allows breaking an ordinary block", decisionAt(STONE) == true)) return
-        val removed = context.waitUntil(SYNC_TIMEOUT) { context.onServer { server -> server.overworld().getBlockState(STONE).isAir } }
-        if (!context.check("Breaking an ordinary block removes it", removed)) return
+        if (!context.check("A stone block is placed", context.waitUntil { checkNotNull(client.level).getBlockState(STONE).`is`(Blocks.STONE) })) return
 
-        val cooledAt = checkNotNull(client.level).gameTime + DESTROY_COOLDOWN_TICKS
-        if (!context.check("The break cooldown passed", context.waitUntil(SYNC_TIMEOUT) { checkNotNull(client.level).gameTime > cooledAt })) return
-        if (!context.check("Breaking the table is sent", client.gameMode?.startDestroyBlock(TABLE, Direction.UP) == true)) return
-        if (!context.check("The client predicts the table break", checkNotNull(client.level).getBlockState(TABLE).isAir)) return
-        if (!context.check("The server decides the table break", context.waitUntil(SYNC_TIMEOUT) { decisionAt(TABLE) != null })) return
-        if (!context.check("The server refuses breaking a table with room $tableId", decisionAt(TABLE) == false)) return
-        val restored = context.waitUntil(SYNC_TIMEOUT) { BuiltInRegistries.BLOCK.getKey(checkNotNull(client.level).getBlockState(TABLE).block).toString() == TABLE_ITEM }
-        if (!context.check("The server answers the table break by sending the table back", restored)) return
-        val tableKept = context.onServer { server -> BuiltInRegistries.BLOCK.getKey(server.overworld().getBlockState(TABLE).block).toString() == TABLE_ITEM }
-        if (!context.check("Breaking a table with room $tableId is refused and the table stays", tableKept)) return
-        breakEmptyTable(context, tableId, ::decisionAt)
+        val cancelled = breakBlock(context, mailbox, STONE, "the stone break cancelled before the decision", cancelFirst = true) { result ->
+            context.check("A break cancelled before the decision completes without a decision", result.decisions == 0, "$result") &&
+                context.check("The cancelled break leaves the stone on the server", result.blockId == STONE_ID, "$result")
+        } ?: return
+        if (!context.check("The client predicts the cancelled stone break", cancelled.predictedBlock == AIR_ID, cancelled.predictedBlock)) return
+        if (!context.check("The acknowledgement brings the stone back on the client", cancelled.clientBlock == STONE_ID, cancelled.clientBlock)) return
+
+        val stone = breakBlock(context, mailbox, STONE, "the stone break") { result ->
+            decided(context, result, expected = true, name = "The server allows breaking an ordinary block") &&
+                context.check("Breaking an ordinary block removes it", result.blockId == AIR_ID, "$result")
+        } ?: return
+        if (!context.check("The client keeps the stone removed after the acknowledgement", stone.clientBlock == AIR_ID, stone.clientBlock)) return
+
+        val table = breakBlock(context, mailbox, TABLE, "the table break") { result ->
+            decided(context, result, expected = false, name = "The server refuses breaking a table with room $tableId") &&
+                context.check("Breaking a table with room $tableId is refused and the table stays", result.blockId == TABLE_ITEM, "$result")
+        } ?: return
+        if (!context.check("The client predicts the table break", table.predictedBlock == AIR_ID, table.predictedBlock)) return
+        if (!context.check("The acknowledgement brings the table back on the client", table.clientBlock == TABLE_ITEM, table.clientBlock)) return
+        breakEmptyTable(context, tableId, mailbox)
     }
 
     /**
@@ -208,36 +222,152 @@ internal object AutotestConnectionStep : AutotestStep {
      *
      * @param context 自動測試的環境。
      * @param tableId 桌子 ID。
-     * @param decisionAt 伺服器對本機玩家在指定位置的破壞判斷；還沒判斷時為 null。
+     * @param mailbox 伺服器交出的破壞結果。
      */
-    private suspend fun breakEmptyTable(context: AutotestContext, tableId: Uuid, decisionAt: (BlockPos) -> Boolean?) {
+    private suspend fun breakEmptyTable(context: AutotestContext, tableId: Uuid, mailbox: BreakRequestMailbox) {
         val client = context.client
         val player = checkNotNull(client.player)
         val koin = GlobalContext.get()
         val states = koin.get<ClientMahjongStateStore>()
         MahjongChannels.roomAction.sendToServer(koin.get<NetworkJson>(), RoomActionDto.Leave(tableId.toString()))
-        val dissolved = context.waitUntil(SYNC_TIMEOUT) { context.onServer { server -> tableId !in AutotestWorldServices.services(server).authoritativeStore.state.value.rooms } }
+        val dissolved = context.waitUntil { context.onServer { server -> tableId !in AutotestWorldServices.services(server).authoritativeStore.state.value.rooms } }
         if (!context.check("Leaving as the only player dissolves the room", dissolved)) return
         client.gameMode?.useItemOn(player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(TABLE), Direction.UP, TABLE, false))
-        val opened = context.waitUntil(SYNC_TIMEOUT) {
+        val opened = context.waitUntil {
             (client.screen as? RoomScreen)?.tableId == tableId && states.tableOccupancy(tableId)?.kind == ClientTableOccupancyKind.VACANT
         }
         if (!context.check("Right-clicking the empty table opens its room screen", opened)) return
-        val cooledAt = checkNotNull(client.level).gameTime + DESTROY_COOLDOWN_TICKS
-        if (!context.check("The break cooldown passed again", context.waitUntil(SYNC_TIMEOUT) { checkNotNull(client.level).gameTime > cooledAt })) return
         if (!context.check("The empty table's room screen is still open before breaking", (client.screen as? RoomScreen)?.tableId == tableId)) return
-        val refusedBefore = decisionAt(TABLE)
-        if (!context.check("Breaking the empty table is sent", client.gameMode?.startDestroyBlock(TABLE, Direction.UP) == true)) return
-        val allowed = context.waitUntil(SYNC_TIMEOUT) { decisionAt(TABLE) == true }
-        if (!context.check("The server allows breaking an empty table", allowed, "earlier decision $refusedBefore")) return
-        val removed = context.waitUntil(SYNC_TIMEOUT) { context.onServer { server -> server.overworld().getBlockState(TABLE).isAir } }
-        if (!context.check("Breaking an empty table removes it", removed)) return
-        if (!context.check("The removed table closes its room screen", context.waitUntil(SYNC_TIMEOUT) { client.screen !is RoomScreen })) return
-        context.check("The client forgets the removed table", context.waitUntil(SYNC_TIMEOUT) { states.tableOccupancy(tableId) == null })
+        val table = breakBlock(context, mailbox, TABLE, "the empty table break") { result ->
+            decided(context, result, expected = true, name = "The server allows breaking an empty table") &&
+                context.check("Breaking an empty table removes it", result.blockId == AIR_ID, "$result")
+        } ?: return
+        if (!context.check("The client keeps the empty table removed after the acknowledgement", table.clientBlock == AIR_ID, table.clientBlock)) return
+        if (!context.check("The removed table closes its room screen", context.waitUntil { client.screen !is RoomScreen })) return
+        context.check("The client forgets the removed table", context.waitUntil { states.tableOccupancy(tableId) == null })
     }
 
-    /** 創造模式兩次破壞之間的冷卻 tick 數。 */
-    private const val DESTROY_COOLDOWN_TICKS = 5L
+    /**
+     * 一次破壞的觀察。
+     *
+     * @property server 伺服器處理完的結果。
+     * @property predictedBlock 送出之後、確認之前用戶端預測的方塊 ID。
+     * @property clientBlock 套用這次確認之後用戶端的方塊 ID。
+     */
+    private class BreakObservation(val server: BreakRequestResult, val predictedBlock: String, val clientBlock: String)
+
+    /**
+     * 以創造模式送出一次破壞，等伺服器處理完這次要求、先確認伺服器的結果，再等用戶端套用這次要求的確認。
+     *
+     * - 送出前抓住世界、連線與整合伺服器；查伺服器端連線處理者與兩段等待的壽命都綁在它們，送出前再確認一次它們與創造模式。
+     * - 送出前後在同一個用戶端世界讀預測序號，正好加一才算送出了這一次預測。
+     * - 伺服器的結果以連線處理者、預測序號與位置配對，要正好一個；用戶端套用確認之後再數一次（伺服器先交出結果才排確認）。用戶端已套用涵蓋這個序號的確認卻沒有結果時，以「沒有交出處理完成」
+     *   失敗（伺服器先交出結果才排確認）。
+     * - [verifyServer] 不通過時不等用戶端的確認。
+     *
+     * @param context 自動測試的環境。
+     * @param mailbox 伺服器交出的破壞結果。
+     * @param pos 位置。
+     * @param name 這次破壞的說明。
+     * @param cancelFirst 是否讓這次要求在伺服器處理開頭就取消（送出前立即設定，結束時清掉沒用到的）。
+     * @param verifyServer 檢查伺服器的結果並記成檢查。
+     * @return 觀察；送不出、等不到、伺服器的結果不通過或連線結束時記為失敗並回傳 null。
+     */
+    private suspend fun breakBlock(
+        context: AutotestContext,
+        mailbox: BreakRequestMailbox,
+        pos: BlockPos,
+        name: String,
+        cancelFirst: Boolean = false,
+        verifyServer: (BreakRequestResult) -> Boolean,
+    ): BreakObservation? {
+        val client = context.client
+        val level = client.level
+        val connection = client.connection
+        val server = client.singleplayerServer
+        val gameMode = client.gameMode
+        val player = client.player
+        if (level == null || connection == null || server == null || gameMode == null || player == null) {
+            context.check("The client is in the world for $name", false)
+            return null
+        }
+        val lifetime = {
+            when {
+                client.level !== level -> "The client level changed"
+                client.connection !== connection -> "The connection changed"
+                client.singleplayerServer !== server || !server.isRunning -> "The integrated server stopped or changed"
+                else -> null
+            }
+        }
+        val playerId = player.uuid
+        val lookup = try {
+            server.executeDeferred { server.playerList.getPlayer(playerId)?.connection }
+        } catch (e: RejectedExecutionException) {
+            return null.also { context.check("The server has the connection for $name", false, "$e") }
+        }
+        val listener = when (val found = context.awaitWithLifetime("the server connection for $name", lifetime) { deferredOutcome("the server connection for $name", lookup) }) {
+            is AutotestWaitResult.Failed -> return null.also { context.check("The server has the connection for $name", false, found.reason) }
+            is AutotestWaitResult.Ready -> found.value
+        }
+        if (!context.check("The server has the connection for $name", listener != null) || listener == null) return null
+        // 查詢期間可能換了世界或連線；送出前再確認一次，並確認走創造模式直接送出的路徑。
+        lifetime()?.let { return null.also { _ -> context.check("The client is still in the world before sending $name", false, it) } }
+        if (!context.check("$name uses the creative break path", gameMode.playerMode == GameType.CREATIVE, "${gameMode.playerMode}")) return null
+        val tracker = AutotestBreakRequests.tracker
+        try {
+            if (cancelFirst) tracker.cancelNext(listener, pos)
+            val access = level as DebugClientLevelAccess
+            val before = access.`mahjongcraft$predictionSequence`()
+            val sent = gameMode.startDestroyBlock(pos, Direction.UP)
+            val sequence = access.`mahjongcraft$predictionSequence`()
+            if (!context.check("$name is sent as one prediction", sent && sequence == before + 1, "sent $sent, sequence $before -> $sequence")) return null
+            val predicted = blockId(level, pos)
+            val completed = context.awaitWithLifetime("the server to finish $name (sequence $sequence)", lifetime) {
+                // 先讀確認再讀結果：伺服器先交出結果才排確認，所以確認已涵蓋而沒有結果就是沒有交出。
+                val acknowledged = AutotestBlockAcks.covers(level, sequence)
+                val results = mailbox.results(listener, sequence, pos)
+                when {
+                    results.isNotEmpty() -> AutotestWaitOutcome.Ready(results)
+                    acknowledged -> AutotestWaitOutcome.Failed("The client applied the acknowledgement of sequence $sequence but the server published no completion")
+                    else -> AutotestWaitOutcome.Pending("No server completion for sequence $sequence")
+                }
+            }
+            val results = when (completed) {
+                is AutotestWaitResult.Failed -> return null.also { context.check("The server finishes $name", false, completed.reason) }
+                is AutotestWaitResult.Ready -> completed.value
+            }
+            if (!context.check("The server finishes $name exactly once", results.size == 1, "$results")) return null
+            val result = results.single()
+            if (!verifyServer(result)) return null
+            val applied = context.awaitWithLifetime("the client to apply the acknowledgement of $name (sequence $sequence)", lifetime) {
+                if (AutotestBlockAcks.covers(level, sequence)) AutotestWaitOutcome.Ready(Unit) else AutotestWaitOutcome.Pending("Applied acknowledgement ${AutotestBlockAcks.applied(level)}")
+            }
+            if (applied is AutotestWaitResult.Failed) return null.also { context.check("The client applies the acknowledgement of $name", false, applied.reason) }
+            // 伺服器先交出結果才排確認，所以確認套用之後的數量是最後的數量。
+            val final = mailbox.results(listener, sequence, pos)
+            if (!context.check("The server published exactly one completion for $name by the acknowledgement", final.size == 1, "$final")) return null
+            return BreakObservation(server = result, predictedBlock = predicted, clientBlock = blockId(level, pos))
+        } finally {
+            if (cancelFirst) tracker.clearCancel()
+        }
+    }
+
+    /**
+     * 伺服器這次處理中的判斷是 [expected]；沒有判斷時以「沒有判斷就處理完」失敗。
+     *
+     * @param context 自動測試的環境。
+     * @param result 伺服器的結果。
+     * @param expected 預期是否允許。
+     * @param name 檢查名稱。
+     * @return 通過時為 true。
+     */
+    private fun decided(context: AutotestContext, result: BreakRequestResult, expected: Boolean, name: String): Boolean {
+        val detail = if (result.decision == null) "The server processed the break request without a decision: $result" else "$result"
+        return context.check(name, result.decision == expected, detail)
+    }
+
+    /** @return 用戶端世界在 [pos] 的方塊 ID。 */
+    private fun blockId(level: Level, pos: BlockPos): String = BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).block).toString()
 
     /** 這個步驟新放的麻將桌位置，離共用的測試桌夠遠。 */
     private val TABLE: BlockPos = BlockPos(8, -60, 6)
@@ -245,12 +375,15 @@ internal object AutotestConnectionStep : AutotestStep {
     /** 用來確認一般方塊可以破壞的位置。 */
     private val STONE: BlockPos = BlockPos(8, -60, 2)
 
+    /** 空氣的方塊 ID。 */
+    private const val AIR_ID = "minecraft:air"
+
+    /** 石頭的方塊 ID。 */
+    private const val STONE_ID = "minecraft:stone"
+
     /** 木製麻將桌的物品與方塊 ID。 */
     private const val TABLE_ITEM = "${MinecraftModMetadata.MOD_ID}:wooden_mahjong_table"
 
     /** 中止前面步驟留下的對局使用的原因。不是正式原因，訊息與牌譜顯示為未知原因。 */
     private const val ABORT_REASON_ID = "mahjongcraft:autotest_connection"
-
-    /** 等伺服器與客戶端同步的上限。 */
-    private val SYNC_TIMEOUT = 30.seconds
 }

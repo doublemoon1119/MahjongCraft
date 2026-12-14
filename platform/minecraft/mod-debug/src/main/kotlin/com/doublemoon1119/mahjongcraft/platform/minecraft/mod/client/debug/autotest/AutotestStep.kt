@@ -11,6 +11,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 internal interface AutotestStep {
     val id: String
 
+    /** 加速的一輪中由誰取得刻速租約；預設由執行器取得。 */
+    val tickLease: AutotestStepTickLease get() = AutotestStepTickLease.RUNNER
+
     /**
      * 執行這個步驟。在用戶端主執行緒上執行，可以暫停等待遊戲進展。
      *

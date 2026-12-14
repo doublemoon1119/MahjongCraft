@@ -92,6 +92,8 @@ potential-bugs:
     active: true
   MissingPackageDeclaration:
     active: true
+    # A Kotlin script, such as a CI script, has no package.
+    excludes: ['**/*.kts']
   MissingSuperCall:
     active: true
   UnconditionalJumpStatementInLoop:
@@ -126,6 +128,9 @@ mahjongcraft:
     active: true
   # Arguments of calls that span several lines must be named.
   MultilineCallArgumentName:
+    active: true
+  # Autotest code waits on explicit conditions and counts game ticks, never real time.
+  AutotestTimedWait:
     active: true
 
 style:

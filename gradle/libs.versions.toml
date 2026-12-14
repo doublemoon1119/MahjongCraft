@@ -92,6 +92,7 @@ mahjongcraft-minecraft-mod = { id = "mahjongcraft.minecraft-mod" }
 mahjongcraft-minecraft-loader = { id = "mahjongcraft.minecraft-loader" }
 mahjongcraft-target-management = { id = "mahjongcraft.target-management" }
 mahjongcraft-repository-verification = { id = "mahjongcraft.repository-verification" }
+mahjongcraft-ci-scripts = { id = "mahjongcraft.ci-scripts" }
 
 # Kotlin and general build plugins
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }

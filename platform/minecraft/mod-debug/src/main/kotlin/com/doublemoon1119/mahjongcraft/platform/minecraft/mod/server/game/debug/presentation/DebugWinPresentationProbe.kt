@@ -16,10 +16,10 @@ import kotlinx.coroutines.CancellationException
 import kotlin.uuid.Uuid
 
 /**
- * 自動測試觀察和牌與流局演出的探針：記錄各步驟、在指定步驟注入一次故障，並在演出結算前於伺服器執行緒取快照。
+ * 自動測試觀察和牌演出的探針：記錄各步驟、在指定步驟注入一次故障，並在演出結算前於伺服器執行緒取快照。
  *
- * - 每種故障以桌子為範圍、武裝一次，觸發後解除並記錄。
- * - 快照在探針被呼叫的當下取得：和牌與流局的快照在演出工作結算、釋放忙碌標記之前；結算通知在釋放之後。
+ * - 測試可以讓某張桌子的下一次演出在某一步故意失敗；每種失敗只發生一次，發生後記錄下來。
+ * - 快照在探針被呼叫的當下取得：和牌的快照在演出工作結算、釋放忙碌標記之前；結算通知在釋放之後。
  * - 結算通知可能在伺服器執行緒以外到達，所有狀態以這個物件同步。
  *
  * @property serverHolder 取得目前的伺服器。
@@ -34,7 +34,7 @@ internal class DebugWinPresentationProbe(
     private val authoritativeStore: AuthoritativeStateStore,
 ) : WinPresentationProbe,
     TablePresentationSettlementListener {
-    /** 各桌的紀錄與武裝。 */
+    /** 各桌的紀錄，以及還沒發生的故意失敗。 */
     private val tables = mutableMapOf<Uuid, TableRecord>()
 
     /**
@@ -65,18 +65,6 @@ internal class DebugWinPresentationProbe(
         record(tableId).restoreFault = RestoreFault()
     }
 
-    /** 讓桌子下一次流局交接時不擷取結果票據。 */
-    @Synchronized
-    fun armCaptureSuppression(tableId: Uuid) {
-        record(tableId).suppressCapture = true
-    }
-
-    /** 讓桌子下一次流局準備丟一般例外。 */
-    @Synchronized
-    fun armPreparationFault(tableId: Uuid) {
-        record(tableId).preparationFault = true
-    }
-
     /** 讓桌子下一次和牌演出的調整器鏈在最後丟一般例外。 */
     @Synchronized
     fun armAdjusterFault(tableId: Uuid) {
@@ -84,13 +72,31 @@ internal class DebugWinPresentationProbe(
     }
 
     /**
-     * 清掉桌子的所有紀錄與武裝。
+     * 清掉桌子的所有紀錄與還沒發生的故意失敗。
      *
      * @param tableId 牌桌。
      */
     @Synchronized
     fun clear(tableId: Uuid) {
         tables -= tableId
+    }
+
+    /**
+     * 取消桌子還沒發生的故意失敗，保留已記下的觀察。對局結束時呼叫：
+     *
+     * - 沒觸發的故障不帶到下一場。
+     * - 觀察留到自動測試自己清掉，所以對局在測試讀取之前就結束時也讀得到。
+     *
+     * @param tableId 牌桌。
+     */
+    @Synchronized
+    fun disarm(tableId: Uuid) {
+        val record = tables[tableId] ?: return
+        record.adjusterFault = false
+        record.reorderFault = false
+        record.hideFault = null
+        // 已排入哨兵的恢復可見故障保留，供測試檢查哨兵的清理，但之後不再觸發。
+        record.restoreFault?.let { restore -> if (restore.targetTileId == null) record.restoreFault = null else restore.cancelled = true }
     }
 
     /**
@@ -109,11 +115,7 @@ internal class DebugWinPresentationProbe(
             hideFaultTileId = record.hideFaultTileId,
             hideFaultThrown = record.hideFaultThrown,
             restoreFault = record.restoreFault?.observe(),
-            captureSuppressed = record.captureSuppressed,
-            preparations = record.preparations,
-            preparationFaultFired = record.preparationFaultFired,
             wins = record.wins.toList(),
-            draws = record.draws.toList(),
             settled = record.settled.toList(),
         )
     }
@@ -132,7 +134,7 @@ internal class DebugWinPresentationProbe(
     }
 
     /**
-     * 和牌調整器鏈的最後一個調整：武裝時丟一般例外，否則原樣回傳。
+     * 和牌調整器鏈的最後一個調整：測試要求故意失敗時丟一般例外，否則原樣回傳。
      *
      * @param tableId 演出所屬的牌桌。
      * @param request 演出請求。
@@ -192,7 +194,7 @@ internal class DebugWinPresentationProbe(
     }
 
     override fun beforeVisibilityRestore(tableId: Uuid, tileId: Uuid, hideStep: AnimationStep.SetInvisible?) {
-        val restore = synchronized(this) { record(tableId).restoreFault?.takeIf { it.targetTileId == tileId && !it.fired } } ?: return
+        val restore = synchronized(this) { record(tableId).restoreFault?.takeIf { it.targetTileId == tileId && !it.fired && !it.cancelled } } ?: return
         val tile = currentMatchId(tableId)?.let { matchId -> findTile(matchId, tileId) }
         val queued = tile?.queuedSteps().orEmpty()
         synchronized(this) {
@@ -221,35 +223,6 @@ internal class DebugWinPresentationProbe(
             tiles = tileIds.associateWith { tileId -> matchId?.let { findTile(it, tileId) }?.let(::tileSnapshot) },
         )
         synchronized(this) { record(tableId).wins += snapshot }
-    }
-
-    override fun suppressesExhaustiveDrawCapture(tableId: Uuid): Boolean = synchronized(this) {
-        val record = record(tableId)
-        record.suppressCapture.also { armed ->
-            if (armed) {
-                record.suppressCapture = false
-                record.captureSuppressed = true
-            }
-        }
-    }
-
-    override fun beforeExhaustiveDrawPreparation(tableId: Uuid) {
-        val fire = synchronized(this) {
-            val record = record(tableId)
-            record.preparations++
-            record.preparationFault.also { armed ->
-                if (armed) {
-                    record.preparationFault = false
-                    record.preparationFaultFired = true
-                }
-            }
-        }
-        if (fire) throw IllegalStateException("Autotest preparation fault")
-    }
-
-    override fun exhaustiveDrawSettled(tableId: Uuid, captured: Boolean, prepared: Boolean, staged: Boolean) {
-        val snapshot = DebugDrawSettledSnapshot(captured, prepared, staged, busyTracker.pendingOperations(tableId))
-        synchronized(this) { record(tableId).draws += snapshot }
     }
 
     override fun onSettled(venueId: Uuid, matchId: Uuid, operation: String, failure: Throwable?) {
@@ -311,12 +284,12 @@ internal class DebugWinPresentationProbe(
         CANCELLATION,
     }
 
-    /** 一張桌子的紀錄與武裝。 */
+    /** 一張桌子的紀錄，以及還沒發生的故意失敗。 */
     private class TableRecord {
         /** 調整器鏈被呼叫的次數。 */
         var adjusterCalls = 0
 
-        /** 調整器鏈是否武裝了故障。 */
+        /** 調整器鏈是否要故意失敗。 */
         var adjusterFault = false
 
         /** 調整器鏈的故障是否觸發過。 */
@@ -325,13 +298,13 @@ internal class DebugWinPresentationProbe(
         /** 理牌排好的牌，依呼叫順序。 */
         val reorderedTileIds = mutableListOf<Uuid>()
 
-        /** 理牌是否武裝了故障。 */
+        /** 理牌是否要故意失敗。 */
         var reorderFault = false
 
         /** 理牌的故障是否觸發過。 */
         var reorderFaultFired = false
 
-        /** 展示隱形武裝的故障。 */
+        /** 讓牌隱形的那一步要怎麼故意失敗。 */
         var hideFault: FaultKind? = null
 
         /** 展示隱形的故障觸發時的那張牌。 */
@@ -343,26 +316,8 @@ internal class DebugWinPresentationProbe(
         /** 恢復可見的故障。 */
         var restoreFault: RestoreFault? = null
 
-        /** 流局交接是否武裝了不擷取票據。 */
-        var suppressCapture = false
-
-        /** 流局交接是否不擷取票據過。 */
-        var captureSuppressed = false
-
-        /** 流局準備被執行的次數。 */
-        var preparations = 0
-
-        /** 流局準備是否武裝了故障。 */
-        var preparationFault = false
-
-        /** 流局準備的故障是否觸發過。 */
-        var preparationFaultFired = false
-
         /** 和牌演出結算前的快照。 */
         val wins = mutableListOf<DebugWinSettledSnapshot>()
-
-        /** 流局演出結算前的快照。 */
-        val draws = mutableListOf<DebugDrawSettledSnapshot>()
 
         /** 呈現工作的結算通知。 */
         val settled = mutableListOf<DebugSettledWork>()
@@ -376,7 +331,7 @@ internal class DebugWinPresentationProbe(
 }
 
 /**
- * 恢復可見故障的武裝與觀察結果。
+ * 恢復可見故障的設定與觀察結果。
  *
  * @property sentinel 排在展示隱形步驟之前、與它相等的哨兵。
  * @property unrelatedMove 排在哨兵之後的無關移動。
@@ -399,6 +354,10 @@ internal class RestoreFault {
     /** 故障是否觸發過。 */
     @Volatile
     var fired = false
+
+    /** 對局結束時還沒觸發，之後不再觸發。 */
+    @Volatile
+    var cancelled = false
 
     /** 故障觸發時那張牌的展示隱形步驟。 */
     @Volatile
@@ -468,12 +427,8 @@ internal data class DebugRestoreFaultObservation(
  * @property reorderFaultFired 理牌的故障是否觸發過。
  * @property hideFaultTileId 展示隱形的故障觸發時的那張牌。沒有觸發時為 null。
  * @property hideFaultThrown 展示隱形的故障丟出的例外。沒有觸發時為 null。
- * @property restoreFault 恢復可見的故障在讀取當下的副本。沒有武裝時為 null。
- * @property captureSuppressed 流局交接是否不擷取票據過。
- * @property preparations 流局準備被執行的次數。
- * @property preparationFaultFired 流局準備的故障是否觸發過。
+ * @property restoreFault 恢復可見的故障在讀取當下的副本。沒有要求時為 null。
  * @property wins 和牌演出結算前的快照。
- * @property draws 流局演出結算前的快照。
  * @property settled 呈現工作的結算通知。
  */
 internal data class DebugWinPresentationObservations(
@@ -484,11 +439,7 @@ internal data class DebugWinPresentationObservations(
     val hideFaultTileId: Uuid?,
     val hideFaultThrown: Throwable?,
     val restoreFault: DebugRestoreFaultObservation?,
-    val captureSuppressed: Boolean,
-    val preparations: Int,
-    val preparationFaultFired: Boolean,
     val wins: List<DebugWinSettledSnapshot>,
-    val draws: List<DebugDrawSettledSnapshot>,
     val settled: List<DebugSettledWork>,
 )
 
@@ -522,21 +473,6 @@ internal data class DebugTileSnapshot(
     val invisible: Boolean,
     val nonBlockingUntilGameTime: Long,
     val queuedSteps: List<AnimationStep<*>>,
-)
-
-/**
- * 流局演出本體結束、結算之前的快照。
- *
- * @property captured 交接時是否擷取到結果票據。
- * @property prepared 是否準備好流局結算。
- * @property staged 是否生成了流局舞台。
- * @property pendingOperations 桌子尚未完成的忙碌標記的工作名稱。
- */
-internal data class DebugDrawSettledSnapshot(
-    val captured: Boolean,
-    val prepared: Boolean,
-    val staged: Boolean,
-    val pendingOperations: List<String>,
 )
 
 /**

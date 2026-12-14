@@ -12,6 +12,7 @@ import kotlin.uuid.Uuid
  * @property sample 擺放所用的排列與來源。
  * @property player 那一幀對局快照中的本人。
  * @property matchId 那一幀桌子的場次。
+ * @property openingGeneration 那一幀對局快照的開局世代。
  * @property worldTime 那一幀的世界時間，包含部分 tick。
  */
 @MahjongCraftInternalApi
@@ -20,5 +21,6 @@ data class SeatedHandFrame(
     val sample: HandOrderSample,
     val player: MahjongPlayerSnapshot,
     val matchId: Uuid,
+    val openingGeneration: Long,
     val worldTime: Double,
 )

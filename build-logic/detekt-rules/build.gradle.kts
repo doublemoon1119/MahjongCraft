@@ -16,3 +16,6 @@ dependencies {
 tasks.test {
     useJUnitPlatform()
 }
+
+// 測試建立的暫存檔放在 build 目錄中，不累積在系統的暫存資料夾。
+apply(from = rootProject.file("gradle/test-temporary-directory.gradle.kts"))

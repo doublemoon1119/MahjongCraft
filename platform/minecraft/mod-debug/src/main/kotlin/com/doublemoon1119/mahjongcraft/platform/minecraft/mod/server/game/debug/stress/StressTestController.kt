@@ -569,7 +569,7 @@ class StressTestController(
         private val decisions = sharedDecisions.executor
 
         /** 接收這一輪對局的 AI 決策結果。登記與取消登記使用同一個實例。 */
-        private val decisionObserver = AiDecisionObserver(::onDecision)
+        private val decisionObserver = AiDecisionObserver { gameId, _, outcome, latency -> onDecision(gameId, outcome, latency) }
 
         init {
             // 策略工作峰值從這一輪開始重新起算。
