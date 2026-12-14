@@ -27,6 +27,7 @@ import com.doublemoon1119.mahjongcraft.logic.component.internal.initializeRuleCo
 import com.doublemoon1119.mahjongcraft.logic.config.dealBatchSizes
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.module.internal.requireValidAutomaticControlIds
+import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializationResult
 import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializer
 import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.publicFaceUpWallTileIds
 import kotlin.uuid.Uuid
@@ -201,7 +202,8 @@ class StartGameUseCase(
                         !room.accepts(seatOrder) -> AuthoritativeStateUpdate(state, Outcome.Error(RoomError.RoomLayoutConflict(roomId)))
                         else -> {
                             val prepared = preparedStart ?: initialize(room, matchSeed ?: MatchSeed.generate(), seatOrder)
-                            val organizedResult = prepared.initializationResult
+                            // 手牌依提交當下的偏好整理：準備之後才改的偏好也生效。發牌順序與座位維持準備時的。
+                            val organizedResult = organizeHands(prepared.initializationResult)
                             val organizedState = organizedResult.tableState
                             // 規則違反契約時例外離開交易，房間保持原狀。
                             val module = moduleRegistry.getModule(organizedState.config)
@@ -227,7 +229,12 @@ class StartGameUseCase(
                                     module.publicFaceUpWallTileIds(organizedState, componentRegistry).toSet()
                                 }
                             }
-                            val committed = CommittedStart(prepared, opened.game.openingGeneration, publicFaceUpWallTileIds)
+                            val committed = CommittedStart(
+                                start = prepared,
+                                initializationResult = organizedResult,
+                                openingGeneration = opened.game.openingGeneration,
+                                publicFaceUpWallTileIds = publicFaceUpWallTileIds,
+                            )
                             AuthoritativeStateUpdate(
                                 state = state.copy(
                                     rooms = state.rooms - roomId,
@@ -269,8 +276,7 @@ class StartGameUseCase(
      * @param committed 交易內決定的開局資料。
      */
     private fun publishOpening(roomId: Uuid, matchId: Uuid, committed: CommittedStart) {
-        val (startOutcome, openingGeneration, publicFaceUpWallTileIds) = committed
-        val initializationResult = startOutcome.initializationResult
+        val (startOutcome, initializationResult, openingGeneration, publicFaceUpWallTileIds) = committed
         val tableState = initializationResult.tableState
 
         // 先讓玩家入座，再建牌牆、擲骰、發牌。牌牆先建、骰子後擲——真實麻將
@@ -339,28 +345,36 @@ class StartGameUseCase(
             random = randomness.components,
         )
         val dealtState = initializationResult.tableState
-        // 發牌順序（哪張牌在哪一批發出），只提供給呈現使用，不是實際寫回權威狀態
-        // 的手牌順序——實際寫回的是下面整理過的 organizedState，讓後續所有讀取 Hand.tiles
-        // 的地方（例如摸牌後的重新呈現）自然維持排序，不需要每個呼叫點各自重新整理一次，
-        // 見 HandSortPreferenceStore KDoc。
+        // 發牌順序（哪張牌在哪一批發出），只提供給呈現使用，不是實際寫回權威狀態的手牌順序。
+        // 實際寫回的是提交時依偏好整理過的桌況（見 organizeHands）。
         val dealOrderHandTileIdsBySeatIndex = dealtState.players.withIndex().associate { (seatIndex, player) ->
             seatIndex to player.hand.tiles.map { tile -> tile.id }
         }
-        val organizedPlayers = dealtState.players.map { player ->
-            if (handSortPreferenceStore.isEnabled(player.id)) {
-                player.copy(hand = player.hand.organize(module.tileOrder))
-            } else {
-                player
-            }
-        }
-        val organizedState = dealtState.copy(players = organizedPlayers)
-        val organizedResult = initializationResult.copy(tableState = organizedState)
         return PreparedGameStart(
             room = room,
-            initializationResult = organizedResult,
+            initializationResult = initializationResult,
             dealOrderHandTileIdsBySeatIndex = dealOrderHandTileIdsBySeatIndex,
             matchSeed = matchSeed,
         )
+    }
+
+    /**
+     * 依玩家目前的偏好整理開局手牌。只在持有場地寫入的開局交易內呼叫，讓同桌較早的偏好更新已生效、較晚的還沒生效。
+     *
+     * - 寫回權威狀態的是整理後的手牌，讓後續所有讀取 Hand.tiles 的地方（例如摸牌後的重新呈現）自然維持排序，
+     *   不需要每個呼叫點各自重新整理一次，見 HandSortPreferenceStore KDoc。
+     * - 沒有啟用自動整理的玩家維持發牌順序。
+     *
+     * @param dealt 發牌後、整理之前的開局桌況。
+     * @return 手牌依偏好整理後的開局桌況。
+     */
+    private fun organizeHands(dealt: GameInitializationResult): GameInitializationResult {
+        if (dealt.tableState.players.none { handSortPreferenceStore.isEnabled(it.id) }) return dealt
+        val tileOrder = moduleRegistry.getModule(dealt.tableState.config).tileOrder
+        val organizedPlayers = dealt.tableState.players.map { player ->
+            if (handSortPreferenceStore.isEnabled(player.id)) player.copy(hand = player.hand.organize(tileOrder)) else player
+        }
+        return dealt.copy(tableState = dealt.tableState.copy(players = organizedPlayers))
     }
 
     /**
@@ -412,12 +426,14 @@ class StartGameUseCase(
     /**
      * 開局交易提交的結果。
      *
-     * @property start 提交的開局資料。
+     * @property start 提交的開局資料，提供發牌順序。
+     * @property initializationResult 依提交當下理牌偏好整理後的開局結果，即對局採用的桌況。
      * @property openingGeneration 提交的對局的開局世代。
      * @property publicFaceUpWallTileIds 牌牆建立當下就公開且正面朝上的牌。沒有實體牌牆時為空集合。
      */
     private data class CommittedStart(
         val start: PreparedGameStart,
+        val initializationResult: GameInitializationResult,
         val openingGeneration: Long,
         val publicFaceUpWallTileIds: Set<Uuid>,
     )

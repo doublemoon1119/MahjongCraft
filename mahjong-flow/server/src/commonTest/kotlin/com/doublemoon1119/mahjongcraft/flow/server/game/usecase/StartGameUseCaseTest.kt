@@ -948,6 +948,37 @@ class StartGameUseCaseTest {
         assertSame(prepared.initializationResult.tableState, fixtures.gameRepo.getTableState(roomId))
     }
 
+    /** 準備之後才切換的理牌偏好在提交時生效（啟用與停用兩個方向）；發牌順序與座位維持準備時的。 */
+    @Test
+    fun `prepared start organizes hands by the preference at commit`() = runTest {
+        listOf(true, false).forEach { enabledAtCommit ->
+            val fixtures = Fixtures()
+            val room = readyRoom()
+            fixtures.roomRepo.setRoom(room)
+            room.playerIds.forEach { fixtures.handSortPreferenceStore.set(it, !enabledAtCommit) }
+            val prepared = assertIs<Outcome.Success<PreparedGameStart>>(fixtures.useCase.prepare(room, hostId)).value
+            room.playerIds.forEach { fixtures.handSortPreferenceStore.set(it, enabledAtCommit) }
+
+            assertIs<Outcome.Success<Uuid>>(fixtures.useCase(roomId, hostId, room, preparedStart = prepared))
+
+            val adopted = assertNotNull(fixtures.gameRepo.getTableState(roomId))
+            val tileOrder = fixtures.moduleRegistry.getModule(adopted.config).tileOrder
+            val dealt = prepared.initializationResult.tableState
+            assertEquals(dealt.players.map { it.id }, adopted.players.map { it.id }, "seats stay as prepared")
+            adopted.players.zip(dealt.players).forEach { (player, dealtPlayer) ->
+                val expected = if (enabledAtCommit) dealtPlayer.hand.organize(tileOrder).tiles else dealtPlayer.hand.tiles
+                assertEquals(expected.map { it.id }, player.hand.tiles.map { it.id }, "enabledAtCommit=$enabledAtCommit")
+            }
+            val deal = assertNotNull(fixtures.presentationPublisher.getPublishedInitialDeal(roomId))
+            assertEquals(prepared.dealOrderHandTileIdsBySeatIndex, deal.handTileIdsBySeatIndex, "the deal order stays as prepared")
+            assertEquals(
+                expected = adopted.players.withIndex().associate { (seat, player) -> seat to player.hand.tiles.map { it.id } },
+                actual = deal.postFlipHandTileIdsBySeatIndex,
+                message = "the deal ends in the adopted order",
+            )
+        }
+    }
+
     /** 入座預檢後房間變動或操作者不是房主，都不能使用舊的正式排位。 */
     @Test
     fun `prepared start rejects stale rooms and unauthorized preparation`() = runTest {
