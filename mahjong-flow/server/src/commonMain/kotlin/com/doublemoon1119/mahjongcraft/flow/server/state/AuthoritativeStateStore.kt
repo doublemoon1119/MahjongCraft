@@ -205,8 +205,8 @@ class AuthoritativeStateStore(
      */
     val published: StateFlow<PublishedAuthoritativeState> = ProjectedStateFlow(publication) { it.publishedState() }
 
-    /** 離開場地的場次的接收者，見 [setDepartedMatchListener]。 */
-    @Volatile private var departedMatchListener: DepartedMatchListener = DepartedMatchListener.NONE
+    /** 離開場地的場次的接收者，依登記順序，見 [addDepartedMatchListener]。整份以原子方式替換。 */
+    private val departedMatchListeners = AtomicReference(emptyList<DepartedMatchListener>())
 
     /** 已提交事實的接收者。同一交易的提交與釋放通知使用同一個接收者快照。 */
     @Volatile private var committedFactsListener: CommittedFactsListener = CommittedFactsListener.NONE
@@ -546,12 +546,15 @@ class AuthoritativeStateStore(
     }
 
     /**
-     * 登記離開場地的場次的接收者，取代先前登記的接收者。不補發先前的交易。
+     * 加入離開場地的場次的接收者，排在先前登記的接收者之後。不補發先前的交易。
      *
-     * @param listener 接收者。傳入 [DepartedMatchListener.NONE] 即可停止接收。
+     * @param listener 接收者。
      */
-    fun setDepartedMatchListener(listener: DepartedMatchListener) {
-        departedMatchListener = listener
+    fun addDepartedMatchListener(listener: DepartedMatchListener) {
+        while (true) {
+            val current = departedMatchListeners.load()
+            if (departedMatchListeners.compareAndSet(current, current + listener)) return
+        }
     }
 
     /**
@@ -866,7 +869,7 @@ class AuthoritativeStateStore(
             val departures = previous.games.values.filter { it.matchId in departed }.map { old ->
                 DepartedMatch(venueId = old.id, matchId = old.matchId, venueHasGame = nextState.games[old.id] != null)
             }
-            notifyCommitCallback(failures, CommitCallback.DEPARTED_MATCHES) { departedMatchListener.onDeparted(departures) }
+            departedMatchListeners.load().forEach { listener -> notifyCommitCallback(failures, CommitCallback.DEPARTED_MATCHES) { listener.onDeparted(departures) } }
         }
         matchResultsSeen -= departed
         nextState.games.values.filter { it.matchResult != null }.mapTo(matchResultsSeen) { it.matchId }

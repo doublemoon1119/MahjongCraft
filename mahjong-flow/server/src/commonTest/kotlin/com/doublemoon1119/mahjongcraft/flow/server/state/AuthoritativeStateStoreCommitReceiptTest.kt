@@ -203,7 +203,7 @@ class AuthoritativeStateStoreCommitReceiptTest {
                 }
             },
         )
-        store.setDepartedMatchListener {
+        store.addDepartedMatchListener {
             calls += CommitCallback.DEPARTED_MATCHES
             error("departed")
         }

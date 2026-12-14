@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.CommitFailureDeferral
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommitReceiptSink
 import com.doublemoon1119.mahjongcraft.flow.server.state.DepartedMatch
 import com.doublemoon1119.mahjongcraft.flow.server.state.DepartedMatchListener
+import com.doublemoon1119.mahjongcraft.flow.server.state.UnavailableVenueWrite
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueCommitReceipt
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueGameVersion
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteKind
@@ -38,7 +39,7 @@ import kotlin.uuid.Uuid
  * 對局版本與交易回執比照正式 store：對局實際改變時換新版本，權威寫入把回執交給協程情境的 [CommitReceiptSink]，[setGame] 只換版本。
  * 修改區塊、收尾登記與桌況替換和正式實作一樣附上規則失敗的依據。
  * 命令的完成標記也和正式實作一樣，在決策修訂還原之後、收尾登記之前套用，提交後才算已套用，見 [CommandWriteGuard.complete]。
- * 權威寫入讓場次離開場地時，比照正式 store 通知 [setDepartedMatchListener] 登記的接收者；[setGame] 與 [removeGame] 不通知。
+ * 權威寫入讓場次離開場地時，比照正式 store 通知 [addDepartedMatchListener] 登記的接收者；[setGame] 與 [removeGame] 不通知。
  * [writeVenue] 依場地依序執行；其他寫入沒有鎖定或並行交易隔離，僅適用於由測試控制呼叫順序的情境。
  */
 internal class FakeGameRepository :
@@ -60,10 +61,10 @@ internal class FakeGameRepository :
         private set
 
     /** 離開場地的場次的接收者。 */
-    private var departedMatchListener: DepartedMatchListener = DepartedMatchListener.NONE
+    private val departedMatchListeners = mutableListOf<DepartedMatchListener>()
 
-    override fun setDepartedMatchListener(listener: DepartedMatchListener) {
-        departedMatchListener = listener
+    override fun addDepartedMatchListener(listener: DepartedMatchListener) {
+        departedMatchListeners += listener
     }
 
     override suspend fun <T> writeVenue(venueId: Uuid, block: suspend (VenueWriteProof) -> T): T {
@@ -165,7 +166,8 @@ internal class FakeGameRepository :
         if (next == null) games.remove(gameId) else games[gameId] = next
         if (previous != null && previous.matchId != next?.matchId) {
             retiredMatchIds += previous.matchId
-            departedMatchListener.onDeparted(listOf(DepartedMatch(venueId = gameId, matchId = previous.matchId, venueHasGame = next != null)))
+            val departures = listOf(DepartedMatch(venueId = gameId, matchId = previous.matchId, venueHasGame = next != null))
+            departedMatchListeners.forEach { listener -> listener.onDeparted(departures) }
         }
         if (previous == next) return
         val before = versionOf(gameId)
@@ -281,6 +283,7 @@ internal class FakeGameRepository :
         afterUnchanged: (Game?, T) -> (() -> Unit)?,
         exhaustedWall: (T) -> GameError.WallExhausted?,
         held: VenueWriteProof?,
+        unavailableWrite: UnavailableVenueWrite?,
         block: suspend (Game?) -> Pair<Game?, T>,
     ): ConcludingWrite<T> {
         beforeWrite?.invoke()

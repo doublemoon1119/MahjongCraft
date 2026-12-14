@@ -72,5 +72,5 @@ class GameDecisionTimeoutService(
     private fun isAvailable(game: Game): Boolean = gameplayAdmission.isOpen() &&
         !busyGate.isBusyFor(game.id, game.matchId) &&
         !timerHold.holds(game.id) &&
-        offlinePause?.isPaused(game.id) != true
+        offlinePause?.isPaused(game) != true
 }

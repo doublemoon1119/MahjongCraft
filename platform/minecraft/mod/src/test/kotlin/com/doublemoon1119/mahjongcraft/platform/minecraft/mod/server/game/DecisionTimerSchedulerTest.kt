@@ -8,14 +8,21 @@ import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimeoutService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.OfflineMatchPause
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.OfflinePauseExpiryService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionTimerFactory
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerPresence
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AbortGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.ServerLifecycleAppCoroutineScope
@@ -23,6 +30,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Rec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.WorldSimulationTicks
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -46,7 +54,7 @@ import kotlin.uuid.Uuid
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DecisionTimerSchedulerTest {
-    /** A 桌卡在等待自己的場地寫入時，B 桌照常建立計時、認領逾時、請求推進，下一輪也照常推進。 */
+    /** A 桌卡在等待自己的場地寫入時（另有呼叫端也在排隊），B 桌照常建立計時、認領逾時、請求推進，下一輪也照常推進。 */
     @Test
     fun `a table waiting for its venue does not hold up another table`() = runTest {
         val fixture = Fixture(this)
@@ -54,10 +62,14 @@ class DecisionTimerSchedulerTest {
         val release = CompletableDeferred<Unit>()
         val holder = backgroundScope.launch { fixture.store.writeVenue(fixture.stuck.id) { release.await() } }
         runCurrent()
+        // 另一個呼叫端也在 A 桌的場地寫入前排隊。
+        val contender = backgroundScope.launch { fixture.availability.reconcile(fixture.stuck.id) }
+        runCurrent()
 
         fixture.assertOtherTableProceeds()
 
         assertTrue(holder.isActive)
+        assertTrue(contender.isActive)
         assertEquals(emptySet(), fixture.forcedAutoPlay(fixture.stuck))
         release.complete(Unit)
         fixture.cycle()
@@ -90,25 +102,6 @@ class DecisionTimerSchedulerTest {
         simulates = true
         tick()
         assertEquals(2, fixture.synchronizer.correctAllCount, "Resuming starts a correction at once")
-        fixture.appScope.cancel()
-    }
-
-    /** 另一個呼叫端持有 A 桌的可用性鎖而卡住時，排程器的 A 桌工作在可用性鎖前等待，B 桌照常認領逾時與推進。 */
-    @Test
-    fun `a table waiting for its availability lock does not hold up another table`() = runTest {
-        val fixture = Fixture(this)
-        fixture.insertGames()
-        val release = CompletableDeferred<Unit>()
-        backgroundScope.launch { fixture.store.writeVenue(fixture.stuck.id) { release.await() } }
-        runCurrent()
-        val contender = backgroundScope.launch { fixture.availability.reconcile(fixture.stuck.id) }
-        runCurrent()
-
-        fixture.assertOtherTableProceeds()
-
-        assertTrue(contender.isActive)
-        release.complete(Unit)
-        fixture.cycle()
         fixture.appScope.cancel()
     }
 
@@ -188,7 +181,22 @@ class DecisionTimerSchedulerTest {
                 availabilityService = availability,
                 timeoutService = GameDecisionTimeoutService(timerManager, advanceManager, busyGate, gameplayAdmission = GameplayAdmission.ALWAYS),
                 timerManager = timerManager,
-                offlinePauseExpiryService = OfflinePauseExpiryService(repository, MatchAbsenceSettings.DISABLED) { _, _, _ -> error("No match is aborted") },
+                // 時限為 0：這裡的排程不中止對局。
+                offlinePauseExpiryService = OfflinePauseExpiryService(
+                    gameRepository = repository,
+                    settings = MatchAbsenceSettings.DISABLED,
+                    offlinePause = OfflineMatchPause(repository, PlayerPresence.ALWAYS_ONLINE, clock),
+                    admission = GameplayAdmission.ALWAYS,
+                    abortGame = AbortGameUseCase(
+                        store = store,
+                        presentation = FakeGamePresentationPublisher(),
+                        winHandoff = WinPresentationHandoff(),
+                        effects = GameAbortEffects.NONE,
+                        moduleRegistry = MahjongModuleRegistryImpl(),
+                        diagnostics = GameFailureDiagnosticsReporter.NONE,
+                        failurePolicy = ExtensionFailurePolicy.Default,
+                    ),
+                ),
                 store = store,
                 advanceManager = advanceManager,
                 synchronizer = synchronizer,

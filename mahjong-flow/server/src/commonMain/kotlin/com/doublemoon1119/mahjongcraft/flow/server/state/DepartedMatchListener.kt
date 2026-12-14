@@ -13,10 +13,4 @@ fun interface DepartedMatchListener {
      * @param departures 離開的場次，至少一筆。
      */
     fun onDeparted(departures: List<DepartedMatch>)
-
-    /** 不接收通知的實作。 */
-    companion object {
-        /** 不處理任何通知。 */
-        val NONE: DepartedMatchListener = DepartedMatchListener { }
-    }
 }

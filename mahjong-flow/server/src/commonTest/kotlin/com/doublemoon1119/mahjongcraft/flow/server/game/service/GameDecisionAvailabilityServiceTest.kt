@@ -167,42 +167,10 @@ class GameDecisionAvailabilityServiceTest {
         assertEquals(emptySet(), repository.getGame(game.id)?.forcedAutoPlayPlayerIds)
     }
 
-    /** 同一場地的呼叫依序持有場地鎖；最後一位使用者離開後鎖被移除，不隨場地數量累積。 */
+    /** 同步在放開場地寫入之後才執行：一次同步卡住時，同一個場地之後的交接照常完成，最後仍同步一次最新的狀態。 */
     @Test
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun `test venue locks serialize callers and are removed once unused`() = runTest {
-        val repository = FakeGameRepository()
-        val clock = MutableAvailabilityClock()
-        val synchronizer = RecordingObserverVenueSynchronizer()
-        val service = GameDecisionAvailabilityService(
-            busyGate = FakeGamePresentationBusyGate(),
-            timerManager = GameDecisionTimerManager(repository, GameDecisionAuthorityResolver(), PlayerDecisionTimerFactory(clock), clock),
-            synchronizer = synchronizer,
-        )
-        val venueId = Uuid.random()
-        val release = CompletableDeferred<Unit>()
-        repository.beforeWrite = {
-            repository.beforeWrite = null
-            release.await()
-        }
-        val first = launch { service.reconcile(venueId) }
-        val second = launch { service.reconcile(venueId) }
-        runCurrent()
-
-        assertEquals(0, repository.writeCount, "The second caller waits for the venue lock")
-        assertEquals(2, service.venueLocks.usersOf(venueId))
-        release.complete(Unit)
-        first.join()
-        second.join()
-
-        assertEquals(2, synchronizer.synchronizations.size)
-        assertEquals(0, service.venueLocks.size)
-    }
-
-    /** 同步在放開場地鎖之後才執行：一次同步卡住時，同一個場地之後的交接照常完成，最後仍同步一次最新的狀態。 */
-    @Test
-    @OptIn(ExperimentalCoroutinesApi::class)
-    fun `a stuck synchronization does not hold the venue lock`() = runTest {
+    fun `a stuck synchronization does not hold the venue write`() = runTest {
         val repository = FakeGameRepository()
         val clock = MutableAvailabilityClock()
         val synchronizer = RecordingObserverVenueSynchronizer()
@@ -222,7 +190,6 @@ class GameDecisionAvailabilityServiceTest {
 
         assertTrue(withTimeout(1.seconds) { service.reconcile(venueId) })
 
-        assertEquals(0, service.venueLocks.size)
         release.complete(Unit)
         stuck.join()
         assertEquals(2, synchronizer.synchronizations.size)
@@ -473,26 +440,92 @@ class GameDecisionAvailabilityServiceTest {
         }
     }
 
-    /** 驗證累加的交易內發現場地已換成另一場而沒有寫入時，暫停時刻不動；原本的那一場回來後補齊整段區間。 */
+    /** 第一次進入離線暫停時，計時的寫回在採用前失敗：不記下暫停，計時照舊；下一次校正暫停計時並記下暫停。 */
     @Test
-    fun `test a pause write that finds another match keeps the mark`() = runTest {
-        for (reconnect in listOf(false, true)) {
-            val scenario = PauseScenario().start()
-            scenario.repository.beforeWrite = {
-                scenario.repository.beforeWrite = null
-                scenario.repository.setGame(scenario.game.copy(matchId = Uuid.random()))
-            }
-            scenario.clock.now = 5_000.milliseconds
-            scenario.online = reconnect
-            scenario.pause.update(scenario.game.id)
-            scenario.repository.setGame(scenario.game)
-            assertEquals(Duration.ZERO, scenario.elapsed(), "reconnect=$reconnect")
-
-            scenario.online = false
-            scenario.clock.now = 7_000.milliseconds
-            assertTrue(scenario.pause.update(scenario.game.id), "reconnect=$reconnect")
-            assertEquals(7_000.milliseconds, scenario.elapsed(), "reconnect=$reconnect")
+    fun `a failed timer write back records no offline pause`() = runTest {
+        val repository = FakeGameRepository()
+        val clock = MutableAvailabilityClock()
+        val playerId = Uuid.random()
+        val game = Game(
+            tableState = FakeTableStateFactory.create(
+                players = listOf(element = FakeMahjongPlayerFactory.create(id = playerId, hand = FakeHandFactory.create(lastDrawn = Tile.Honor.East))),
+            ),
+            flowConfig = GameFlowConfig(),
+        )
+        repository.setGame(game)
+        val timerManager = GameDecisionTimerManager(repository, GameDecisionAuthorityResolver(), PlayerDecisionTimerFactory(clock), clock)
+        var isOnline = true
+        val pause = OfflineMatchPause(repository, { isOnline }, clock)
+        val service = GameDecisionAvailabilityService(
+            busyGate = FakeGamePresentationBusyGate(),
+            timerManager = timerManager,
+            synchronizer = RecordingObserverVenueSynchronizer(),
+            offlinePause = pause,
+        )
+        assertTrue(service.reconcile(game.id))
+        isOnline = false
+        repository.beforeWrite = {
+            repository.beforeWrite = null
+            throw IllegalStateException("write back failed")
         }
+
+        assertFailsWith<IllegalStateException> { service.reconcile(game.id) }
+        assertFalse(pause.isPaused(game.id))
+        assertNotNull(timerManager.samples.value.timersOf(game.id)[playerId])
+
+        assertFalse(service.reconcile(game.id))
+        assertTrue(pause.isPaused(game.id))
+        assertEquals(emptyMap(), timerManager.samples.value.timersOf(game.id))
+    }
+
+    /** 暫停紀錄由沒有暫停計時的入口記下時，之後的校正仍暫停計時並寫回，暫停期間沒有仍在走的計時。 */
+    @Test
+    fun `a pause marked without settling timers still pauses them on the next reconcile`() = runTest {
+        val repository = FakeGameRepository()
+        val clock = MutableAvailabilityClock()
+        val playerId = Uuid.random()
+        val game = Game(
+            tableState = FakeTableStateFactory.create(
+                players = listOf(element = FakeMahjongPlayerFactory.create(id = playerId, hand = FakeHandFactory.create(lastDrawn = Tile.Honor.East))),
+            ),
+            flowConfig = GameFlowConfig(),
+        )
+        repository.setGame(game)
+        val timerManager = GameDecisionTimerManager(repository, GameDecisionAuthorityResolver(), PlayerDecisionTimerFactory(clock), clock)
+        var isOnline = true
+        val pause = OfflineMatchPause(repository, { isOnline }, clock)
+        val service = GameDecisionAvailabilityService(
+            busyGate = FakeGamePresentationBusyGate(),
+            timerManager = timerManager,
+            synchronizer = RecordingObserverVenueSynchronizer(),
+            offlinePause = pause,
+        )
+        assertTrue(service.reconcile(game.id))
+        isOnline = false
+        assertTrue(pause.update(game.id))
+        assertNotNull(timerManager.samples.value.timersOf(game.id)[playerId])
+
+        assertFalse(service.reconcile(game.id))
+
+        assertEquals(emptyMap(), timerManager.samples.value.timersOf(game.id))
+    }
+
+    /** 權威寫入讓暫停中的那一場離開場地時，暫停紀錄隨即移除；之後回到場地的同一場從下一次判斷重新開始計算。 */
+    @Test
+    fun `test a departing match retires its pause mark`() = runTest {
+        val scenario = PauseScenario().start()
+        scenario.repository.updateGame(scenario.game.id) { _ -> null to Unit }
+
+        assertFalse(scenario.pause.isPaused(scenario.game.id))
+        assertFalse(scenario.pause.isPaused(scenario.game))
+
+        scenario.repository.setGame(scenario.game)
+        scenario.clock.now = 5_000.milliseconds
+        assertTrue(scenario.pause.update(scenario.game.id))
+        assertEquals(Duration.ZERO, scenario.elapsed(), "The departed interval is not counted")
+        scenario.clock.now = 7_000.milliseconds
+        assertTrue(scenario.pause.update(scenario.game.id))
+        assertEquals(2_000.milliseconds, scenario.elapsed())
     }
 
     /**
@@ -556,37 +589,6 @@ class GameDecisionAvailabilityServiceTest {
         assertTrue(service.reconcile(game.id))
 
         assertNotNull(timerManager.samples.value.timersOf(game.id)[playerId])
-    }
-
-    /** 清掃列出對局之後，同一個場地重新開始的暫停保留，不被清掃丟掉。 */
-    @Test
-    @OptIn(ExperimentalCoroutinesApi::class)
-    fun `an offline sweep keeps a pause started after it listed the games`() = runTest {
-        val repository = FakeGameRepository()
-        val pause = OfflineMatchPause(repository, { false }, MutableAvailabilityClock())
-        val recreated = Game(tableState = FakeTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create())), flowConfig = GameFlowConfig())
-        val sweeping = Game(tableState = FakeTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create())), flowConfig = GameFlowConfig())
-        repository.setGame(recreated)
-        check(pause.update(recreated.id))
-        repository.removeGame(recreated.id)
-        repository.setGame(sweeping)
-        val listed = CompletableDeferred<Unit>()
-        val release = CompletableDeferred<Unit>()
-        repository.afterGetAllGameIds = {
-            repository.afterGetAllGameIds = null
-            listed.complete(Unit)
-            release.await()
-        }
-        val sweep = launch { pause.update(sweeping.id) }
-        listed.await()
-
-        val replacement = recreated.copy(matchId = Uuid.random())
-        repository.setGame(replacement)
-        check(pause.update(replacement.id))
-        release.complete(Unit)
-        sweep.join()
-
-        assertTrue(pause.isPaused(replacement.id))
     }
 
     /** 一個場地的離線暫停累加卡住時，另一個場地照常判斷與累加。 */

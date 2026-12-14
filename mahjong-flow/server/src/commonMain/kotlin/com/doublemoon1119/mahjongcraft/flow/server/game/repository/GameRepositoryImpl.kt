@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ruleStep
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.DepartedMatchListener
+import com.doublemoon1119.mahjongcraft.flow.server.state.UnavailableVenueWrite
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.logic.component.internal.AuthoritativeComponentValidator
@@ -36,7 +37,7 @@ class GameRepositoryImpl(
 
     override suspend fun <T> writeVenue(venueId: Uuid, block: suspend (VenueWriteProof) -> T): T = access.write(venueId, block)
 
-    override fun setDepartedMatchListener(listener: DepartedMatchListener) = store.setDepartedMatchListener(listener)
+    override fun addDepartedMatchListener(listener: DepartedMatchListener) = store.addDepartedMatchListener(listener)
 
     override suspend fun getGame(gameId: Uuid) = store.getGame(gameId)
 
@@ -139,6 +140,7 @@ class GameRepositoryImpl(
         afterUnchanged: (Game?, T) -> (() -> Unit)?,
         exhaustedWall: (T) -> GameError.WallExhausted?,
         held: VenueWriteProof?,
+        unavailableWrite: UnavailableVenueWrite?,
         block: suspend (Game?) -> Pair<Game?, T>,
     ): ConcludingWrite<T> = access.write(gameId, held) { proof ->
         val claimScope = currentRoundConclusionClaimScope(gameId)
@@ -147,7 +149,7 @@ class GameRepositoryImpl(
         val matchRecordingBlock: suspend (Game?) -> Pair<Game?, T> = { current ->
             block(current).also { (next, _) -> written = next ?: current }
         }
-        val result = updateRegistered(gameId, history, source, afterReleased, afterUnchanged, exhaustedWall, proof, matchRecordingBlock) { registered ->
+        val result = updateRegistered(gameId, history, source, afterReleased, afterUnchanged, exhaustedWall, proof, unavailableWrite, matchRecordingBlock) { registered ->
             {
                 credential = registered
                 claimScope?.accept(registered)
@@ -167,6 +169,7 @@ class GameRepositoryImpl(
      * @param afterUnchanged 寫入沒有改變狀態時取得鎖釋放後執行的動作，見 [GameRepository.updateGameConcluding]。
      * @param exhaustedWall 取出 [block] 回報的牌山已摸完，見 [GameRepository.updateGameConcluding]。
      * @param proof 持有中的寫入證明。
+     * @param unavailableWrite 場地不可用時仍可寫入的操作，見 [GameRepository.updateGame]。
      * @param block 計算候選。
      * @param onAdopted 寫入新掛上帶實例的待完成流程時，以憑據與交易讀到的桌況取得採用後在交易鎖內執行的動作。
      * @return [block] 的結果。
@@ -179,10 +182,11 @@ class GameRepositoryImpl(
         afterUnchanged: (Game?, T) -> (() -> Unit)?,
         exhaustedWall: (T) -> GameError.WallExhausted?,
         proof: VenueWriteProof,
+        unavailableWrite: UnavailableVenueWrite?,
         block: suspend (Game?) -> Pair<Game?, T>,
         onAdopted: (RoundConclusionCredential) -> () -> Unit,
     ): T = expectedWrite(expectedGameScopeFor(gameId)) {
-        holdingWhenUnavailable { updateRegisteredWithin(gameId, history, source, afterReleased, afterUnchanged, exhaustedWall, proof, block, onAdopted) }
+        holdingWhenUnavailable { updateRegisteredWithin(gameId, history, source, afterReleased, afterUnchanged, exhaustedWall, proof, unavailableWrite, block, onAdopted) }
     }
 
     /**
@@ -196,6 +200,7 @@ class GameRepositoryImpl(
      * @param afterUnchanged 寫入沒有改變狀態時取得鎖釋放後執行的動作。
      * @param exhaustedWall 取出 [block] 回報的牌山已摸完。
      * @param proof 持有中的寫入證明。
+     * @param unavailableWrite 場地不可用時仍可寫入的操作。
      * @param block 計算候選。
      * @param onAdopted 採用後在交易鎖內執行的動作。
      * @return [block] 的結果。
@@ -208,6 +213,7 @@ class GameRepositoryImpl(
         afterUnchanged: (Game?, T) -> (() -> Unit)?,
         exhaustedWall: (T) -> GameError.WallExhausted?,
         proof: VenueWriteProof,
+        unavailableWrite: UnavailableVenueWrite?,
         block: suspend (Game?) -> Pair<Game?, T>,
         onAdopted: (RoundConclusionCredential) -> () -> Unit,
     ): T = store.updateVersioned { state, versions ->
@@ -268,6 +274,7 @@ class GameRepositoryImpl(
             afterUnchanged = { current -> afterUnchanged(current.games[gameId], result) },
             exhaustedWallVenueIds = if (recordsExhaustedWall) setOf(gameId) else emptySet(),
             writeProof = proof,
+            unavailableVenueWrite = unavailableWrite,
         )
     }
 

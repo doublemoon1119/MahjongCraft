@@ -106,6 +106,22 @@ class ProgressionChainTest {
         }
     }
 
+    /** 讀到的對局符合停止條件（例如離線暫停）時，鏈記下過期，之後的寫入被拒，對局不變。 */
+    @Test
+    fun `a chain stops once its stop condition holds`() = runTest {
+        val game = createGame()
+        var stop = false
+
+        withProgressionChain(store.getGameVersioned(game.id), game.matchId, stopsWhen = { stop }) { chain ->
+            correct(game.id)
+            stop = true
+            val tip = chain.tip
+            assertFailsWith<ProgressionChainBrokenException> { correct(game.id) }
+            assertTrue(chain.stale)
+            assertEquals(tip, store.getGameVersioned(game.id))
+        }
+    }
+
     /** 已知過期的鏈，即使場地仍是這一場、版本仍是鏈尾，之後的寫入也被拒，對局不變。 */
     @Test
     fun `a stale chain rejects later writes at the tip`() = runTest {

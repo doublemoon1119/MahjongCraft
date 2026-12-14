@@ -9,18 +9,17 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhas
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.CommandWriteGuard
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.HeldVenueWrite
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VenueWorkSupersededException
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.checkVenueScopes
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersioned
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.holdingVenue
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withProgressionChain
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.DepartedMatch
 import com.doublemoon1119.mahjongcraft.flow.server.state.DepartedMatchListener
 import com.doublemoon1119.mahjongcraft.flow.server.state.UnavailableVenueWrite
-import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
-import com.doublemoon1119.mahjongcraft.flow.server.state.allowingUnavailableVenue
-import com.doublemoon1119.mahjongcraft.flow.server.state.collectingCommitReceipts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -87,7 +86,7 @@ class GameDecisionTimerManager(
     override val samples: StateFlow<DecisionTimerSamples> = mutableSamples.asStateFlow()
 
     init {
-        gameRepository.setDepartedMatchListener(::retireDeparted)
+        gameRepository.addDepartedMatchListener(::retireDeparted)
     }
 
     /**
@@ -108,19 +107,38 @@ class GameDecisionTimerManager(
      */
     suspend fun pause(gameId: Uuid): Uuid? {
         checkOutsideCommand()
-        return locked(gameId, unavailableWrite = UnavailableVenueWrite.TIMER_WRITEBACK) { hold ->
-            val snapshot = hold.snapshot
-            val recordedTimers = snapshot.timersOf(gameId)
-            if (recordedTimers.isEmpty()) {
-                val read = gameRepository.getGameVersioned(gameId)
-                checkVenueScopes(read)
-                return@locked read.game?.matchId
-            }
-            val pausedAt = clock.now()
-            updateWithHandoff(gameId, hold) { currentGame ->
-                if (currentGame == null) return@updateWithHandoff Planned(game = null, result = null, index = emptyMap())
-                Planned(game = paused(currentGame, recordedTimers, pausedAt), result = currentGame.matchId, index = emptyMap())
-            }
+        return locked(gameId) { hold -> pause(hold) }
+    }
+
+    /**
+     * 在呼叫端已持有的場地寫入內暫停，見 [pause]。
+     *
+     * @param held 持有中的場地寫入。
+     * @return 同 [pause]。
+     */
+    internal suspend fun pause(held: HeldVenueWrite): Uuid? {
+        checkOutsideCommand()
+        return pause(heldBy(held))
+    }
+
+    /**
+     * [pause] 的本體。
+     *
+     * @param hold 這個作業的持有資料。
+     * @return 同 [pause]。
+     */
+    private suspend fun pause(hold: VenueHold): Uuid? {
+        val gameId = hold.held.venueId
+        val recordedTimers = hold.snapshot.timersOf(gameId)
+        if (recordedTimers.isEmpty()) {
+            val read = gameRepository.getGameVersioned(gameId)
+            checkVenueScopes(read)
+            return read.game?.matchId
+        }
+        val pausedAt = clock.now()
+        return updateWithHandoff(gameId, hold, unavailableWrite = UnavailableVenueWrite.TIMER_WRITEBACK) { currentGame ->
+            if (currentGame == null) return@updateWithHandoff Planned(game = null, result = null, index = emptyMap())
+            Planned(game = paused(currentGame, recordedTimers, pausedAt), result = currentGame.matchId, index = emptyMap())
         }
     }
 
@@ -143,55 +161,77 @@ class GameDecisionTimerManager(
      */
     suspend fun reconcile(gameId: Uuid, paused: (Game) -> Boolean = { false }): Map<Uuid, ActivePlayerDecisionStatus> {
         checkOutsideCommand()
-        return locked(gameId) { hold ->
-            val snapshot = hold.snapshot
-            val recordedTimers = snapshot.timersOf(gameId)
-            val settledAt = clock.now()
-            val nextTimers = updateWithHandoff(gameId, hold) { currentGame ->
-                if (currentGame == null) return@updateWithHandoff Planned(game = null, result = emptyMap(), index = emptyMap())
-                if (paused(currentGame)) {
-                    // 與 [pause] 相同：沒有計時器時不改變對局。
-                    val pausedGame = if (recordedTimers.isEmpty()) currentGame else paused(currentGame, recordedTimers, settledAt)
-                    return@updateWithHandoff Planned(game = pausedGame, result = emptyMap(), index = emptyMap())
-                }
-                val generation = gameRepository.loadGeneration()
-                val previousTimers = recordedTimers.ofMatch(currentGame, generation)
-                val targets = authorityResolver.resolve(currentGame)
-                val keptTimers = previousTimers.filter { (playerId, activeTimer) -> targets[playerId] == activeTimer.decision }
-                val remainingReserveByPlayerId = currentGame.remainingReserveByPlayerId.toMutableMap()
-                val saved = currentDecisionsOnly(currentGame).toMutableMap()
-                (previousTimers - keptTimers.keys).forEach { (playerId, activeTimer) ->
-                    val status = activeTimer.timer.statusAt(settledAt)
-                    if (activeTimer.decision.phase != PlayerDecisionPhase.RULE_DECISION) {
-                        remainingReserveByPlayerId[playerId] = status.reserveRemaining
-                    }
-                    // 只是暫時失去計時資格、仍在做同一個決策時（例如開啟自動操作）保存，恢復資格時接續。
-                    if (isCurrentDecision(currentGame, playerId, activeTimer)) {
-                        saved[playerId] = InterruptedDecisionBase(activeTimer.decision, status.baseRemaining)
-                    }
-                }
-                val resumed = saved.filter { (playerId, base) -> playerId !in keptTimers && targets[playerId] == base.decision }
-                // 仍在進行的計時器已涵蓋同一個決策，不再保留它的舊保存。
-                val updatedGame = currentGame.copy(
-                    remainingReserveByPlayerId = remainingReserveByPlayerId,
-                    interruptedBaseByPlayerId = saved - resumed.keys - keptTimers.keys,
-                )
-                val nextTimers = targets.mapValues { (playerId, decision) ->
-                    keptTimers[playerId] ?: ActiveDecisionTimer(
-                        decision = decision,
-                        timer = timerFactory.create(
-                            game = updatedGame,
-                            playerId = playerId,
-                            phase = decision.phase,
-                            resumedBase = resumed[playerId]?.base,
-                        ),
-                        loadGeneration = generation,
-                    )
-                }
-                Planned(game = updatedGame, result = nextTimers, index = nextTimers)
+        return locked(gameId) { hold -> reconcile(hold, paused) }
+    }
+
+    /**
+     * 在呼叫端已持有的場地寫入內校正，見 [reconcile]。
+     *
+     * @param held 持有中的場地寫入。
+     * @param paused 同 [reconcile]。
+     * @return 同 [reconcile]。
+     */
+    internal suspend fun reconcile(held: HeldVenueWrite, paused: (Game) -> Boolean): Map<Uuid, ActivePlayerDecisionStatus> {
+        checkOutsideCommand()
+        return reconcile(heldBy(held), paused)
+    }
+
+    /**
+     * [reconcile] 的本體。
+     *
+     * @param hold 這個作業的持有資料。
+     * @param paused 同 [reconcile]。
+     * @return 同 [reconcile]。
+     */
+    private suspend fun reconcile(hold: VenueHold, paused: (Game) -> Boolean): Map<Uuid, ActivePlayerDecisionStatus> {
+        val gameId = hold.held.venueId
+        val snapshot = hold.snapshot
+        val recordedTimers = snapshot.timersOf(gameId)
+        val settledAt = clock.now()
+        val nextTimers = updateWithHandoff(gameId, hold) { currentGame ->
+            if (currentGame == null) return@updateWithHandoff Planned(game = null, result = emptyMap(), index = emptyMap())
+            if (paused(currentGame)) {
+                // 與 [pause] 相同：沒有計時器時不改變對局。
+                val pausedGame = if (recordedTimers.isEmpty()) currentGame else paused(currentGame, recordedTimers, settledAt)
+                return@updateWithHandoff Planned(game = pausedGame, result = emptyMap(), index = emptyMap())
             }
-            statusesAt(nextTimers, clock.now())
+            val generation = gameRepository.loadGeneration()
+            val previousTimers = recordedTimers.ofMatch(currentGame, generation)
+            val targets = authorityResolver.resolve(currentGame)
+            val keptTimers = previousTimers.filter { (playerId, activeTimer) -> targets[playerId] == activeTimer.decision }
+            val remainingReserveByPlayerId = currentGame.remainingReserveByPlayerId.toMutableMap()
+            val saved = currentDecisionsOnly(currentGame).toMutableMap()
+            (previousTimers - keptTimers.keys).forEach { (playerId, activeTimer) ->
+                val status = activeTimer.timer.statusAt(settledAt)
+                if (activeTimer.decision.phase != PlayerDecisionPhase.RULE_DECISION) {
+                    remainingReserveByPlayerId[playerId] = status.reserveRemaining
+                }
+                // 只是暫時失去計時資格、仍在做同一個決策時（例如開啟自動操作）保存，恢復資格時接續。
+                if (isCurrentDecision(currentGame, playerId, activeTimer)) {
+                    saved[playerId] = InterruptedDecisionBase(activeTimer.decision, status.baseRemaining)
+                }
+            }
+            val resumed = saved.filter { (playerId, base) -> playerId !in keptTimers && targets[playerId] == base.decision }
+            // 仍在進行的計時器已涵蓋同一個決策，不再保留它的舊保存。
+            val updatedGame = currentGame.copy(
+                remainingReserveByPlayerId = remainingReserveByPlayerId,
+                interruptedBaseByPlayerId = saved - resumed.keys - keptTimers.keys,
+            )
+            val nextTimers = targets.mapValues { (playerId, decision) ->
+                keptTimers[playerId] ?: ActiveDecisionTimer(
+                    decision = decision,
+                    timer = timerFactory.create(
+                        game = updatedGame,
+                        playerId = playerId,
+                        phase = decision.phase,
+                        resumedBase = resumed[playerId]?.base,
+                    ),
+                    loadGeneration = generation,
+                )
+            }
+            Planned(game = updatedGame, result = nextTimers, index = nextTimers)
         }
+        return statusesAt(nextTimers, clock.now())
     }
 
     /**
@@ -516,6 +556,7 @@ class GameDecisionTimerManager(
      * @param T 交易的結果型別。
      * @param gameId 場地。
      * @param hold 持有中的場地寫入。提交交給它的證明；換上時沿用它的樣本的清除世代。
+     * @param unavailableWrite 場地不可用時仍可寫入的操作。null 時場地不可用就被拒。
      * @param afterHandoff 換上之後同步執行的動作。須快、不可掛起、不得丟錯。
      * @param block 由交易讀到的對局算出要寫入的對局、結果與之後的計時器。
      * @return 交易的結果。
@@ -523,22 +564,23 @@ class GameDecisionTimerManager(
     private suspend fun <T> updateWithHandoff(
         gameId: Uuid,
         hold: VenueHold,
+        unavailableWrite: UnavailableVenueWrite? = null,
         afterHandoff: (T) -> Unit = {},
         block: (Game?) -> Planned<T>,
     ): T {
         var planned: Planned<T>? = null
-        try {
-            return gameRepository.updateGame(gameId, held = hold.proof) { currentGame ->
-                val next = block(currentGame)
-                planned = next
-                next.game to next.result
-            }.also { hold.adopted = true }
-        } finally {
-            val handedOff = planned
-            if (hold.adopted && handedOff != null) {
-                handedOff.index?.let { index -> replaceTimers(gameId, hold.snapshot.clearGeneration, index, venueHasGame = handedOff.game != null) }
-                afterHandoff(handedOff.result)
-            }
+        return hold.held.updateGame(
+            unavailableWrite = unavailableWrite,
+            onAdopted = {
+                planned?.let { handedOff ->
+                    handedOff.index?.let { index -> replaceTimers(gameId, hold.snapshot.clearGeneration, index, venueHasGame = handedOff.game != null) }
+                    afterHandoff(handedOff.result)
+                }
+            },
+        ) { currentGame ->
+            val next = block(currentGame)
+            planned = next
+            next.game to next.result
         }
     }
 
@@ -702,39 +744,44 @@ class GameDecisionTimerManager(
     /**
      * 持有一個場地的寫入時取得的資料。
      *
-     * @property snapshot 取得寫入時讀到的樣本。
-     * @property proof 這次寫入的證明，場地內的提交交給 `held`。
+     * @property snapshot 開始這個計時作業時讀到的樣本。
+     * @property held 持有中的場地寫入。
      */
-    private class VenueHold(val snapshot: DecisionTimerSamples, val proof: VenueWriteProof) {
-        /** 持有期間的寫入已被採用：收到它的回執，或它正常返回（含沒有改變對局）。 */
-        var adopted = false
-    }
+    private class VenueHold(val snapshot: DecisionTimerSamples, val held: HeldVenueWrite)
 
     /**
      * 持有 [gameId] 的寫入（見 [GameRepository.writeVenue]），把取得時的樣本與寫入證明交給 [block]。持有期間同一個場地沒有其他寫入，
      * 所以讀計時器、取時間、提交與換上計時器之間不會插入其他寫入。
      *
-     * 持有期間收到這個場地的寫入回執時，把 [VenueHold.adopted] 設為 true。
-     *
      * @param T [block] 的結果型別。
      * @param gameId 場地。
-     * @param unavailableWrite 場地不可用時仍可寫入的操作。null 時場地不可用就被拒。
      * @param block 持有寫入時執行的動作。
      * @return [block] 的結果。
      */
-    private suspend fun <T> locked(gameId: Uuid, unavailableWrite: UnavailableVenueWrite? = null, block: suspend (VenueHold) -> T): T {
-        lateinit var hold: VenueHold
-        // 回執與不可用時的許可都在取得寫入之前套上：持有的證明只在取得它的協程內有效。
-        return collectingCommitReceipts(onReceipt = { receipt -> if (receipt.venueId == gameId) hold.adopted = true }) {
-            val acquire: suspend () -> T = {
-                gameRepository.writeVenue(gameId) { proof ->
-                    hold = VenueHold(snapshot = mutableSamples.value, proof = proof)
-                    block(hold)
-                }
-            }
-            if (unavailableWrite == null) acquire() else allowingUnavailableVenue(unavailableWrite, acquire)
-        }
+    private suspend fun <T> locked(gameId: Uuid, block: suspend (VenueHold) -> T): T = gameRepository.holdingVenue(gameId) { held -> block(heldBy(held)) }
+
+    /**
+     * 取得 [gameId] 的寫入一次，持有期間執行 [block]，見 [holdingVenue]。供把其他寫入與計時作業放在同一次持有內的服務使用，
+     * 例如 [GameDecisionAvailabilityService]。
+     *
+     * @param T 結果型別。
+     * @param gameId 場地。
+     * @param block 持有寫入時執行的作業。
+     * @return [block] 的結果。
+     * @throws IllegalStateException 在命令的寫入範圍內呼叫時。
+     */
+    internal suspend fun <T> holdingVenue(gameId: Uuid, block: suspend (HeldVenueWrite) -> T): T {
+        checkOutsideCommand()
+        return gameRepository.holdingVenue(gameId, block)
     }
+
+    /**
+     * 在呼叫端已持有的場地寫入內開始一個計時作業，讀取這時的樣本。
+     *
+     * @param held 持有中的場地寫入。
+     * @return 這個作業的持有資料。
+     */
+    private fun heldBy(held: HeldVenueWrite): VenueHold = VenueHold(snapshot = mutableSamples.value, held = held)
 
     /** [settleAll] 的時限所在的伴生物件。 */
     companion object {

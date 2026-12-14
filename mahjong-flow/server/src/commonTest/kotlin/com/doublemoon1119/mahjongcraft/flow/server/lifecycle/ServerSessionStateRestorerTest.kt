@@ -28,7 +28,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
-import kotlin.test.assertSame
+import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 /** [ServerSessionStateRestorer] 的 membership 與決策排程恢復測試，以及重新排定失敗時的還原失敗。 */
@@ -170,7 +170,8 @@ class ServerSessionStateRestorerTest {
 
             val actual = assertFailsWith<Throwable> { restorer.restore(state) }
 
-            assertSame(failure, actual)
+            // 跨協程丟出的錯誤可能被複製以補上堆疊，原本的錯誤在原因鏈上。
+            assertTrue(generateSequence(actual) { it.cause }.any { it === failure }, "$actual")
         }
     }
 }

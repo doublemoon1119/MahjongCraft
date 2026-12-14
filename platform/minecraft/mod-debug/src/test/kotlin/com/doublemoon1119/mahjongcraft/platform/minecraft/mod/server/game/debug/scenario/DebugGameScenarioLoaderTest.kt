@@ -20,6 +20,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.BeginRuleDecisio
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.UnavailableVenueWrite
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
@@ -688,10 +689,17 @@ class DebugGameScenarioLoaderTest {
                 history: (Game?, Game?, T) -> List<HistoryEventDraft>,
                 afterReleased: (Game?, T) -> (() -> Unit)?,
                 held: VenueWriteProof?,
+                unavailableWrite: UnavailableVenueWrite?,
                 block: suspend (Game?) -> Pair<Game?, T>,
             ): T {
                 beforeUpdate()
-                return gameRepository.updateGame(gameId = gameId, history = history, afterReleased = afterReleased, held = held) { game ->
+                return gameRepository.updateGame(
+                    gameId = gameId,
+                    history = history,
+                    afterReleased = afterReleased,
+                    held = held,
+                    unavailableWrite = unavailableWrite,
+                ) { game ->
                     insideUpdate()
                     block(game)
                 }.also { afterUpdate() }

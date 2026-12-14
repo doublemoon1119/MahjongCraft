@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuth
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionTimerFactory
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.savedBase
+import com.doublemoon1119.mahjongcraft.flow.server.state.UnavailableVenueWrite
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
@@ -352,13 +353,16 @@ private class InterceptedWrites(
         history: (Game?, Game?, T) -> List<HistoryEventDraft>,
         afterReleased: (Game?, T) -> (() -> Unit)?,
         held: VenueWriteProof?,
+        unavailableWrite: UnavailableVenueWrite?,
         block: suspend (Game?) -> Pair<Game?, T>,
     ): T {
-        if (!counting) return writes.updateGame(gameId = gameId, history = history, afterReleased = afterReleased, held = held, block = block)
+        if (!counting) {
+            return writes.updateGame(gameId = gameId, history = history, afterReleased = afterReleased, held = held, unavailableWrite = unavailableWrite, block = block)
+        }
         var result: Result<T>? = null
         around(++count) {
             result = Result.success(
-                value = writes.updateGame(gameId = gameId, history = history, afterReleased = afterReleased, held = held) { game ->
+                value = writes.updateGame(gameId = gameId, history = history, afterReleased = afterReleased, held = held, unavailableWrite = unavailableWrite) { game ->
                     reads += game?.pendingTransition to writes.loadGeneration()
                     block(game)
                 },

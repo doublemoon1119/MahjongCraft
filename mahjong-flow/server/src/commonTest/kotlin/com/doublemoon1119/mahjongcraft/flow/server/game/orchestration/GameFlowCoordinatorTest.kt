@@ -432,11 +432,14 @@ class GameFlowCoordinatorTest {
             clock = clock,
         )
         val venueSynchronizer = RecordingObserverVenueSynchronizer()
+
+        /** 離線暫停。未提供玩家在線狀態時為 null。 */
+        val offlinePause = playerPresence?.let { OfflineMatchPause(gameRepo, it, clock) }
         val decisionAvailabilityService = GameDecisionAvailabilityService(
             busyGate = busyGate ?: presentationBusyGate,
             timerManager = decisionTimerManager,
             synchronizer = venueSynchronizer,
-            offlinePause = playerPresence?.let { OfflineMatchPause(gameRepo, it, clock) },
+            offlinePause = offlinePause,
         )
         var abortReason: String? = null
         var abortDiagnostic: String? = null
@@ -6918,6 +6921,39 @@ class GameFlowCoordinatorTest {
         val reread = assertNotNull(fixtures.coordinator.readGame(gameId))
         assertEquals(Outcome.Success(Unit), fixtures.coordinator.dispatchOnBehalf(gameId, playerId, GameCommand.Draw, expected = reread)?.outcome)
         assertNotNull(fixtures.gameRepo.getGame(gameId)?.tableState?.players?.single()?.hand?.lastDrawn)
+    }
+
+    /** 代送的命令在校正之後、自己的交易之前進入離線暫停時，交易內被擋下，不寫入。 */
+    @Test
+    fun `a command sent on behalf is stopped inside its write once the offline pause begins`() = runTest {
+        var online = true
+        val fixtures = Fixtures(playerPresence = PlayerPresence { online })
+        val playerId = Uuid.random()
+        fixtures.gameRepo.setTableState(
+            state = FakeTableStateFactory.create(
+                id = gameId,
+                players = listOf(FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST)),
+                config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
+                tileWall = TileWall(listOf(FakeIdentifiedTileFactory.create(Tile.Honor.East))),
+                currentPlayerIndex = 0,
+            ),
+        )
+        val decidedOn = assertNotNull(fixtures.coordinator.readGame(gameId))
+        val pause = checkNotNull(fixtures.offlinePause)
+        fixtures.gameRepo.beforeWrite = {
+            if (currentCoroutineContext()[CommandWriteGuard] != null) {
+                fixtures.gameRepo.beforeWrite = null
+                // 命令的交易之前所有真人離線，另一個流程記下暫停。
+                online = false
+                withTimeout(5.seconds) { check(pause.update(gameId)) }
+            }
+        }
+
+        val outcome = fixtures.coordinator.dispatchOnBehalf(gameId, playerId, GameCommand.Draw, expected = decidedOn)?.outcome
+
+        assertNotEquals<Outcome<Unit, GameError>?>(Outcome.Success(Unit), outcome)
+        assertTrue(pause.isPaused(gameId))
+        assertNull(fixtures.gameRepo.getGame(gameId)?.tableState?.players?.single()?.hand?.lastDrawn)
     }
 
     /** 代送前的計時校正自己寫入（移除已不是目前決策的保存）時，決策沒有改變，命令照常送出。 */

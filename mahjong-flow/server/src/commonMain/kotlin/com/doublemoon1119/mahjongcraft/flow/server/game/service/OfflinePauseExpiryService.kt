@@ -1,55 +1,63 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.service
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersionedOrNull
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.abortIfCurrent
-import kotlin.uuid.Uuid
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.HeldVenueWrite
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AbortGameUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.HeldAbort
 
 /**
- * 中止因所有真人都離線而暫停太久的對局。
+ * 中止因所有真人都離線而暫停太久的對局，由 [GameDecisionAvailabilityService.reconcileOrExpire] 在同一次持有的場地寫入內使用。
  *
  * - 暫停的累計時間（`Game.offlinePauseElapsed`）達到 [MatchAbsenceSettings.offlinePauseLimit] 時，以
  *   [GameAbortReasonIds.PLAYERS_OFFLINE] 中止，不計成績，參與者回到房間。
  * - 時限為 0 時不中止任何對局。已經結束的對局不處理。
- * - 只在對局的版本仍是判斷累計時間時讀到的版本時中止，判斷之後同一場地有改變對局的寫入（例如有人重新上線）就不中止。
- *   倉庫沒有提供版本讀取時，改以讀到的對局值比對。
+ * - 中止的交易內再確認一次：仍是同一局、未結束、累計時間仍達到時限、所有真人仍離線，而且准許遊戲推進（見 [GameplayAdmission]）。
+ *   判斷之後有人重新上線時不中止。
  *
- * @property gameRepository 列出進行中的對局。
+ * @property gameRepository 讀取對局。
  * @property settings 暫停時限的伺服器設定。
- * @property abortHandler 中止對局並還原房間。
+ * @property offlinePause 判斷所有真人是否仍離線。
+ * @property admission 遊戲推進的准許狀態。不准許時不中止。
+ * @property abortGame 在持有的場地寫入內中止對局。
  */
 class OfflinePauseExpiryService(
     private val gameRepository: GameRepository,
     private val settings: MatchAbsenceSettings,
-    private val abortHandler: GameAbortHandler,
+    private val offlinePause: OfflineMatchPause,
+    private val admission: GameplayAdmission,
+    private val abortGame: AbortGameUseCase,
 ) {
-    /** 中止所有暫停超過時限的對局，逐場以 [abortExpired] 處理。 */
-    suspend fun abortExpired() {
-        if (!settings.offlinePauseLimit.isPositive()) return
-        gameRepository.getAllGameIds().forEach { gameId -> abortExpired(gameId) }
+    /**
+     * 在持有的場地寫入內，暫停超過時限時中止這個場地的對局。
+     *
+     * @param held 持有中的場地寫入。
+     * @return 已判定的中止，須在放開寫入之後完成。沒有超過時限時為 null。
+     */
+    internal suspend fun abortHeld(held: HeldVenueWrite): HeldAbort? {
+        val limit = settings.offlinePauseLimit
+        if (!limit.isPositive()) return null
+        val game = gameRepository.getGame(held.venueId) ?: return null
+        if (!isOverdue(game)) return null
+        return abortGame.abortHeld(
+            held = held.proof,
+            basis = game,
+            reasonId = GameAbortReasonIds.PLAYERS_OFFLINE,
+            diagnostic = "Every human player was offline for ${game.offlinePauseElapsed}; the limit is $limit",
+            eligible = { current -> isOverdue(current) && offlinePause.allHumansOffline(current) && admission.isOpen() },
+        )
     }
 
     /**
-     * 暫停超過時限時中止 [gameId] 的對局。
+     * [game] 是否未結束，而且離線暫停的累計時間已達到正值的時限。
      *
-     * @param gameId 場地。
-     * @return 對局已超過時限時為 true，不論中止是否因版本不符而沒有生效；呼叫端這一輪不再處理這個場地。
+     * @param game 對局。
+     * @return 已達時限時為 true。
      */
-    suspend fun abortExpired(gameId: Uuid): Boolean {
+    private fun isOverdue(game: Game): Boolean {
         val limit = settings.offlinePauseLimit
-        if (!limit.isPositive()) return false
-        // 倉庫沒有提供版本讀取時（例如自訂的倉庫），退回以讀到的對局值比對中止。
-        val read = gameRepository.getGameVersionedOrNull(gameId)
-        val game = (if (read != null) read.game else gameRepository.getGame(gameId)) ?: return false
-        if (game.isMatchOver || game.offlinePauseElapsed < limit) return false
-        val reasonId = GameAbortReasonIds.PLAYERS_OFFLINE
-        val diagnostic = "Every human player was offline for ${game.offlinePauseElapsed}; the limit is $limit"
-        if (read != null) {
-            abortHandler.abortIfCurrent(basis = read, reasonId = reasonId, diagnostic = diagnostic)
-        } else {
-            abortHandler.abort(expectedGame = game, reasonId = reasonId, diagnostic = diagnostic)
-        }
-        return true
+        return limit.isPositive() && !game.isMatchOver && game.offlinePauseElapsed >= limit
     }
 }
