@@ -15,6 +15,9 @@ class TableLocationRegistry {
     /** 由持久化資料重建、不另外保存的 chunk 反向索引。 */
     private var tableIdsByChunk: Map<DimensionChunkKey, Set<Uuid>> = emptyMap()
 
+    /** 已確認消失、還沒清掉的位置項目，以桌子 UUID 索引。只在 server thread 讀寫，不保存。 */
+    private var lostEntries: Map<Uuid, TableLocationEntry> = emptyMap()
+
     /** 位置資料實際改變時通知平台 persistence adapter。 */
     private var dirtyListener: (Map<Uuid, TableLocationEntry>) -> Unit = {}
 
@@ -67,7 +70,9 @@ class TableLocationRegistry {
     /**
      * 登記或修正桌子位置。
      *
-     * 相同位置不改變 revision 或 dirty 狀態。位置改變時 revision 遞增。
+     * - 相同位置、而且目前的項目沒有記為消失時，回傳原本的項目，不改變 revision 或 dirty 狀態。
+     * - 位置改變，或目前的項目已記為消失（同一張桌子消失後又放回原位）時，換一個新項目、revision 遞增。
+     *   比對項目身分的延遲工作因此把消失之前的請求視為過期。
      *
      * @param tableId 麻將桌 UUID。
      * @param location 新確認的位置。
@@ -75,14 +80,36 @@ class TableLocationRegistry {
      */
     fun put(tableId: Uuid, location: TableLocation): TableLocationEntry {
         val existing = entriesByTableId[tableId]
-        if (existing?.location == location) return existing
+        if (existing?.location == location && lostEntries[tableId] !== existing) return existing
 
         val next = TableLocationEntry(tableId, location, (existing?.revision ?: 0L) + 1L)
         entriesByTableId = entriesByTableId + (tableId to next)
+        lostEntries = lostEntries - tableId
         rebuildChunkIndex()
         dirtyListener(entriesByTableId)
         return next
     }
+
+    /**
+     * 記下桌子在這個位置項目已確認消失。項目仍留在索引中，等權威清理刪除；之後同一張桌子在任何位置重新登記都會換新項目，
+     * 見 [put]。
+     *
+     * @param entry 確認消失時的位置項目。已不是目前的項目時不做事。
+     * @return 有記下時為 `true`。
+     */
+    fun markLost(entry: TableLocationEntry): Boolean {
+        if (entriesByTableId[entry.tableId] !== entry) return false
+        lostEntries = lostEntries + (entry.tableId to entry)
+        return true
+    }
+
+    /**
+     * 位置項目是否已記為消失。
+     *
+     * @param entry 位置項目。
+     * @return 是目前的項目而且已記為消失時為 `true`。
+     */
+    fun isLost(entry: TableLocationEntry): Boolean = lostEntries[entry.tableId] === entry
 
     /**
      * 只有 revision 仍符合延遲工作的預期時才移除位置。
@@ -95,6 +122,7 @@ class TableLocationRegistry {
         val existing = entriesByTableId[tableId] ?: return false
         if (expectedRevision != null && existing.revision != expectedRevision) return false
         entriesByTableId = entriesByTableId - tableId
+        lostEntries = lostEntries - tableId
         rebuildChunkIndex()
         dirtyListener(entriesByTableId)
         return true
@@ -113,6 +141,7 @@ class TableLocationRegistry {
     fun clear() {
         entriesByTableId = emptyMap()
         tableIdsByChunk = emptyMap()
+        lostEntries = emptyMap()
     }
 
     /** 依目前位置資料完整重建 chunk 反向索引。 */

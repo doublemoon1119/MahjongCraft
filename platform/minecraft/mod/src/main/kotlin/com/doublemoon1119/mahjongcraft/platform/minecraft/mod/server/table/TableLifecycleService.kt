@@ -136,6 +136,7 @@ class TableLifecycleService internal constructor(
             logger.info("Skipped player-broken cleanup for a stale copy of Mahjong table {} at {}; the table is at {}", tableId, location, entry.location)
             return
         }
+        locations.markLost(entry)
         cleanupQueue.submit(tableId = tableId, description = "player-broken table $tableId") { cleanupPlayerBroken(entry) }
     }
 
@@ -161,7 +162,9 @@ class TableLifecycleService internal constructor(
             return
         }
         val removedEntityCount = worldEntities.clear(world, tableId, table.pos)
-        val entry = locations.put(tableId, tableLocation)
+        // 已在這個位置的項目沿用（可能已因同一次移除記為消失），沒有時才登記；之後記為消失。
+        val entry = locations.get(tableId)?.takeIf { it.location == tableLocation } ?: locations.put(tableId, tableLocation)
+        locations.markLost(entry)
         cleanupQueue.submit(tableId = tableId, description = "replaced table $tableId") {
             val result = cleanupService.cleanupMissing(entry)
             logger.debug("Handled replaced Mahjong table {} with cleanup result {}", tableId, result)

@@ -144,7 +144,7 @@ class TableLocationValidationService(
     /**
      * 確保被右鍵的桌子已以目前位置登記，不等延後的登記。
      *
-     * - 已以相同位置登記時不做任何事。
+     * - 已以相同位置登記、而且沒有記為消失時不做任何事。
      * - 不屬於目前 server session 時不登記，與延後登記相同。
      *
      * @param world 桌子所在世界。
@@ -152,7 +152,8 @@ class TableLocationValidationService(
      */
     internal fun ensureRegistered(world: ServerLevel, table: LocatedMahjongTable) {
         if (world.server !== activeServer) return
-        if (locations.get(table.tableId)?.location == world.toTableLocation(table.pos)) return
+        val current = locations.get(table.tableId)
+        if (current?.location == world.toTableLocation(table.pos) && !locations.isLost(current)) return
         register(world, table)
     }
 
@@ -209,6 +210,7 @@ class TableLocationValidationService(
             entry.tableId,
             entry.location,
         )
+        locations.markLost(entry)
         val removedDiceCount = diceRollPresenter.clear(entry.tableId, entry.location)
         val removedWallTileCount = tileWallPresenter.clearTable(entry.tableId, entry.location)
         val removedPlayerAreaTileCount = playerAreaPresenter.clearTable(entry.tableId, entry.location)
