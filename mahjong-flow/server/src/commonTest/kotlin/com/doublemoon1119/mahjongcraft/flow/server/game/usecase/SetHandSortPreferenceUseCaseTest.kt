@@ -5,11 +5,13 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
+import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
@@ -22,7 +24,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -59,8 +60,24 @@ class SetHandSortPreferenceUseCaseTest {
         /** 記錄手牌呈現要求的替身。 */
         val presentationPublisher = FakeGamePresentationPublisher()
 
+        /** 取得場地寫入用的權威狀態。 */
+        val store = AuthoritativeStateStore()
+
+        /** 玩家所屬的場地。 */
+        val memberships = PlayerMembershipRepositoryImpl()
+
         /** 受測手牌排序偏好用例。 */
-        val useCase = SetHandSortPreferenceUseCase(gameRepo, moduleRegistry, preferenceStore, presentationPublisher)
+        val useCase = SetHandSortPreferenceUseCase(gameRepo, moduleRegistry, preferenceStore, presentationPublisher, store, memberships)
+
+        /**
+         * 設定牌桌並讓其中的玩家屬於這個場地。
+         *
+         * @param state 牌桌。
+         */
+        suspend fun seat(state: TableState) {
+            gameRepo.setTableState(state)
+            state.players.forEach { player -> memberships.claim(player.id, state.id) }
+        }
     }
 
     /** 用來確認整理不會移動最後摸牌的牌張。 */
@@ -88,7 +105,7 @@ class SetHandSortPreferenceUseCaseTest {
             config = RiichiRuleConfig(),
             tileWall = TileWall(emptyList()),
         )
-        fixtures.gameRepo.setTableState(table)
+        fixtures.seat(table)
 
         fixtures.useCase(playerId, true, HandSortPreferenceUpdateMode.RESTORE)
 
@@ -124,7 +141,7 @@ class SetHandSortPreferenceUseCaseTest {
             config = RiichiRuleConfig(),
             tileWall = TileWall(emptyList()),
         )
-        fixtures.gameRepo.setTableState(table)
+        fixtures.seat(table)
 
         fixtures.useCase(playerId, true, HandSortPreferenceUpdateMode.USER_CHANGE)
 
@@ -157,7 +174,7 @@ class SetHandSortPreferenceUseCaseTest {
             config = RiichiRuleConfig(),
             tileWall = TileWall(emptyList()),
         )
-        fixtures.gameRepo.setTableState(table)
+        fixtures.seat(table)
 
         fixtures.useCase(playerId, true, HandSortPreferenceUpdateMode.USER_CHANGE)
 
@@ -181,7 +198,7 @@ class SetHandSortPreferenceUseCaseTest {
             initialSeat = Wind.EAST,
             hand = Hand(tiles = unsortedTiles),
         )
-        fixtures.gameRepo.setTableState(
+        fixtures.seat(
             state = FakeTableStateFactory.create(
                 id = gameId,
                 players = listOf(player),
@@ -209,7 +226,7 @@ class SetHandSortPreferenceUseCaseTest {
             config = RiichiRuleConfig(),
             tileWall = TileWall(emptyList()),
         )
-        fixtures.gameRepo.setTableState(table)
+        fixtures.seat(table)
 
         fixtures.useCase(playerId, true, HandSortPreferenceUpdateMode.USER_CHANGE)
 
@@ -223,6 +240,153 @@ class SetHandSortPreferenceUseCaseTest {
     }
 
     /**
+     * 同桌較早的寫入持有場地、還沒讀偏好時，排在後面的偏好更新（三種方式）都不影響它；放行後依序生效。
+     */
+    @Test
+    fun `a preference change waits behind an earlier write of the same table`() = runTest {
+        HandSortPreferenceUpdateMode.entries.forEach { mode ->
+            listOf(true, false).forEach { enabled ->
+                val fixtures = Fixtures()
+                fixtures.preferenceStore.set(playerId, !enabled)
+                fixtures.seat(
+                    state = FakeTableStateFactory.create(
+                        id = gameId,
+                        players = listOf(FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST, hand = Hand(tiles = unsortedTiles))),
+                        config = RiichiRuleConfig(),
+                        tileWall = TileWall(emptyList()),
+                    ),
+                )
+                val readBeforeRelease = CompletableDeferred<Unit>()
+                var observed: Boolean? = null
+                val earlier = launch {
+                    fixtures.store.writeVenue(gameId) {
+                        readBeforeRelease.await()
+                        observed = fixtures.preferenceStore.isEnabled(playerId)
+                    }
+                }
+                testScheduler.runCurrent()
+                val change = launch { fixtures.useCase(playerId, enabled, mode) }
+                testScheduler.runCurrent()
+
+                assertEquals(!enabled, fixtures.preferenceStore.isEnabled(playerId), "mode=$mode enabled=$enabled waits for the earlier write")
+                readBeforeRelease.complete(Unit)
+                joinAll(earlier, change)
+
+                assertEquals(!enabled, observed, "mode=$mode enabled=$enabled: the earlier write reads the old value")
+                assertEquals(enabled, fixtures.preferenceStore.isEnabled(playerId))
+            }
+        }
+    }
+
+    /** 玩家已離開舊場地、加入另一個場地時，改在新的場地更新並整理，舊場地不收到理牌步驟。 */
+    @Test
+    fun `a player who moved is sorted at the new venue only`() = runTest {
+        val fixtures = Fixtures()
+        val oldVenue = Uuid.random()
+        fixtures.memberships.claim(playerId, oldVenue)
+        fixtures.gameRepo.setTableState(
+            state = FakeTableStateFactory.create(
+                id = gameId,
+                players = listOf(FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST, hand = Hand(tiles = unsortedTiles))),
+                config = RiichiRuleConfig(),
+                tileWall = TileWall(emptyList()),
+            ),
+        )
+        val moveRelease = CompletableDeferred<Unit>()
+        val move = launch {
+            fixtures.store.writeVenue(oldVenue) {
+                moveRelease.await()
+                fixtures.memberships.release(playerId, oldVenue)
+                fixtures.memberships.claim(playerId, gameId)
+            }
+        }
+        testScheduler.runCurrent()
+        val change = launch { fixtures.useCase(playerId, true, HandSortPreferenceUpdateMode.USER_CHANGE) }
+        testScheduler.runCurrent()
+        moveRelease.complete(Unit)
+        joinAll(move, change)
+
+        assertTrue(fixtures.presentationPublisher.getPublishedTableStepBatches(oldVenue).isEmpty())
+        assertEquals(listOf(unsortedTiles[1], unsortedTiles[0], unsortedTiles[2]), fixtures.gameRepo.getTableState(gameId)?.players?.single()?.hand?.tiles)
+        assertEquals(1, fixtures.presentationPublisher.getPublishedTableStepBatches(gameId).size)
+    }
+
+    /** 排在舊場地等待時玩家移到新場地：新場地上較早排入的寫入仍看到原本的偏好，偏好在新場地輪到時才生效。 */
+    @Test
+    fun `a moved player's change waits for the new venue's earlier writes`() = runTest {
+        val fixtures = Fixtures()
+        val oldVenue = Uuid.random()
+        fixtures.memberships.claim(playerId, oldVenue)
+        fixtures.seat(
+            state = FakeTableStateFactory.create(
+                id = gameId,
+                players = listOf(FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST, hand = Hand(tiles = unsortedTiles))),
+                config = RiichiRuleConfig(),
+                tileWall = TileWall(emptyList()),
+            ),
+        )
+        fixtures.memberships.release(playerId, gameId)
+        fixtures.memberships.claim(playerId, oldVenue)
+        val oldRelease = CompletableDeferred<Unit>()
+        val newRelease = CompletableDeferred<Unit>()
+        var observedByEarlierWrite: Boolean? = null
+        val oldHolder = launch { fixtures.store.writeVenue(oldVenue) { oldRelease.await() } }
+        testScheduler.runCurrent()
+        val change = launch { fixtures.useCase(playerId, true, HandSortPreferenceUpdateMode.USER_CHANGE) }
+        testScheduler.runCurrent()
+        fixtures.memberships.release(playerId, oldVenue)
+        fixtures.memberships.claim(playerId, gameId)
+        val newHolder = launch {
+            fixtures.store.writeVenue(gameId) {
+                newRelease.await()
+                observedByEarlierWrite = fixtures.preferenceStore.isEnabled(playerId)
+            }
+        }
+        testScheduler.runCurrent()
+        oldRelease.complete(Unit)
+        testScheduler.runCurrent()
+
+        assertFalse(fixtures.preferenceStore.isEnabled(playerId), "the old venue does not apply the change")
+        newRelease.complete(Unit)
+        joinAll(oldHolder, newHolder, change)
+        assertEquals(false, observedByEarlierWrite)
+        assertTrue(fixtures.preferenceStore.isEnabled(playerId))
+    }
+
+    /** 等待期間離開所有場地時仍記錄偏好。 */
+    @Test
+    fun `a player who left every venue while waiting still records the preference`() = runTest {
+        val fixtures = Fixtures()
+        val oldVenue = Uuid.random()
+        fixtures.memberships.claim(playerId, oldVenue)
+        val oldRelease = CompletableDeferred<Unit>()
+        val oldHolder = launch {
+            fixtures.store.writeVenue(oldVenue) {
+                oldRelease.await()
+                fixtures.memberships.release(playerId, oldVenue)
+            }
+        }
+        testScheduler.runCurrent()
+        val change = launch { fixtures.useCase(playerId, true, HandSortPreferenceUpdateMode.USER_CHANGE) }
+        testScheduler.runCurrent()
+        oldRelease.complete(Unit)
+        joinAll(oldHolder, change)
+
+        assertTrue(fixtures.preferenceStore.isEnabled(playerId))
+    }
+
+    /** 不屬於任何場地時更新偏好，不取得任何場地的寫入。 */
+    @Test
+    fun `a player without a venue only records the preference`() = runTest {
+        val fixtures = Fixtures()
+
+        fixtures.useCase(playerId, true, HandSortPreferenceUpdateMode.USER_CHANGE)
+
+        assertTrue(fixtures.preferenceStore.isEnabled(playerId))
+        assertEquals(0, fixtures.store.venueWrites.registeredVenueCount)
+    }
+
+    /**
      * 兩位玩家在場地被其他寫入持有時先後啟用自動理牌：兩筆理牌依登記順序各自採用，每筆的呈現在下一筆採用之前、
      * 以自己採用的桌況排入；最後一筆的呈現在它仍持有場地時排入；最後的權威手牌與最後呈現的手牌一致。
      */
@@ -233,7 +397,15 @@ class SetHandSortPreferenceUseCaseTest {
         val repository = componentValidatedGameRepository(store)
         val publisher = FakeGamePresentationPublisher()
         val preferences = HandSortPreferenceStore()
-        val useCase = SetHandSortPreferenceUseCase(repository, MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }, preferences, publisher)
+        val memberships = PlayerMembershipRepositoryImpl()
+        val useCase = SetHandSortPreferenceUseCase(
+            gameRepository = repository,
+            moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
+            preferenceStore = preferences,
+            presentationPublisher = publisher,
+            store = store,
+            memberships = memberships,
+        )
         val secondPlayerId = Uuid.random()
         val players = listOf(
             FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST, hand = Hand(tiles = unsortedTiles)),
@@ -244,6 +416,7 @@ class SetHandSortPreferenceUseCaseTest {
             flowConfig = GameFlowConfig(),
         )
         repository.updateGame(gameId) { game to Unit }
+        players.forEach { player -> memberships.claim(player.id, gameId) }
         val sortedOrder = listOf(1, 0, 2)
         val handsAtPublish = mutableListOf<Map<Uuid, List<Uuid>>>()
         val heldVenuesAtPublish = mutableListOf<Int>()
@@ -254,12 +427,12 @@ class SetHandSortPreferenceUseCaseTest {
         }
         val holderRelease = CompletableDeferred<Unit>()
         val holder = launch { store.venueWrites.write(gameId) { holderRelease.await() } }
-        runCurrent()
+        testScheduler.runCurrent()
 
         val first = launch { useCase(playerId, true, HandSortPreferenceUpdateMode.USER_CHANGE) }
-        runCurrent()
+        testScheduler.runCurrent()
         val second = launch { useCase(secondPlayerId, true, HandSortPreferenceUpdateMode.USER_CHANGE) }
-        runCurrent()
+        testScheduler.runCurrent()
 
         assertTrue(publisher.getPublishedTableSteps(gameId).isEmpty(), "both sorts wait behind the holder")
         holderRelease.complete(Unit)
