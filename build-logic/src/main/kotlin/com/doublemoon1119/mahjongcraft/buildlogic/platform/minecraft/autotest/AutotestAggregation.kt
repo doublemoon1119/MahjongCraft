@@ -136,6 +136,20 @@ internal fun autotestServerTargets(catalog: List<PlatformTarget>): List<Autotest
     return names
 }
 
+/**
+ * 用戶端報告中各目標的名稱：載入範例模組時用戶端測試由範例模組執行（見 [registerAutotestClientTasks]），報告以範例模組的
+ * 專案名稱標示，例如 `example-minecraft_v1.21.1_fabric`。
+ *
+ * @param targets 目錄中各目標與載入器模組的名稱，見 [autotestServerTargets]。
+ * @param projectExists 專案路徑是否存在。
+ * @return 目標的識別碼與用戶端報告中的名稱，順序不變。
+ */
+internal fun autotestClientTargets(targets: List<AutotestServerTarget>, projectExists: (String) -> Boolean): List<AutotestServerTarget> =
+    targets.map { target ->
+        val example = exampleProjectPath(target.name)
+        if (projectExists(example)) target.copy(name = example.removePrefix(":")) else target
+    }
+
 /** 比對兩邊伺服器自動測試報告的總任務名稱。 */
 internal const val AUTOTEST_COMPARE_TASK: String = "compareAutotestServerRuns"
 
@@ -147,6 +161,7 @@ private const val DEFAULT_SUMMARY_KEEP = 10
 
 /**
  * 登記一個比對任務（[AutotestCompareTask]）。兩邊各輪的識別碼、模式、比對的目標與要求的提交都由同一組 Gradle 屬性指定。
+ * 用戶端比對在載入範例模組時比對範例模組的報告，見 [autotestClientTargets]。
  *
  * @param name 任務名稱。
  * @param kind 報告的種類。
@@ -162,7 +177,16 @@ private fun Project.registerAutotestCompare(name: String, kind: String, summaryF
         runsB.set(providers.gradleProperty("mahjongcraftCompareB"))
         modes.set(providers.gradleProperty("mahjongcraftCompareModes"))
         val root = rootDir
-        targets.set(provider { autotestServerTargets(PlatformTargetCatalog.loadAll(root)) })
+        targets.set(
+            provider {
+                val catalogTargets = autotestServerTargets(PlatformTargetCatalog.loadAll(root))
+                if (kind == AutotestCompareTask.KIND_CLIENT) {
+                    autotestClientTargets(catalogTargets) { path -> rootProject.findProject(path) != null }
+                } else {
+                    catalogTargets
+                }
+            },
+        )
         declaredTargets.set(providers.gradleProperty("mahjongcraftCompareTargets"))
         revision.set(providers.gradleProperty("mahjongcraftCompareRevision"))
         scenarioFile.set(layout.projectDirectory.file(AutotestScenarioDefinition.PATH))

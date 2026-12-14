@@ -550,6 +550,17 @@ class AutotestComparisonTest {
         )
     }
 
+    /** 載入範例模組時，用戶端報告以範例模組的專案名稱比對；沒有範例模組的目標維持原名。 */
+    @Test
+    fun `client targets use the example module when it is loaded`() {
+        val fabric = AutotestServerTarget("minecraft-v1.21.1-fabric", "minecraft_v1.21.1_fabric")
+        val forge = AutotestServerTarget("minecraft-v1.20.1-forge", "minecraft_v1.20.1_forge")
+
+        val targets = autotestClientTargets(listOf(fabric, forge)) { path -> path == ":example-minecraft_v1.21.1_fabric" }
+
+        assertEquals(listOf(fabric.copy(name = "example-minecraft_v1.21.1_fabric"), forge), targets)
+    }
+
     /** 一份總報告列了兩個目標：另一輪的識別碼不必給，目標也都各有一份報告，仍要失敗。 */
     @Test
     fun `one summary cannot stand for several targets`() {
