@@ -247,7 +247,8 @@ class ServerThreadGamePresentationPublisher(
     private val worldTickWaiter: WorldTickWaiter,
     private val visibilityPolicy: GameVisibilityPolicy,
 ) : GamePresentationPublisher,
-    TableSnapshotPresenter {
+    TableSnapshotPresenter,
+    TableSnapshotAdopter {
     /** 呈現略過、生成失敗與排程狀態的診斷記錄。 */
     private val logger = mahjongCraftLogger(ServerThreadGamePresentationPublisher::class)
 
@@ -1619,10 +1620,13 @@ class ServerThreadGamePresentationPublisher(
             matchId = control.matchId,
             controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
         )
+        // 發牌清掉重擺整桌：從這裡到局況擺完都沒有新的中斷時，先前中斷的呈現已不影響桌面。
+        val incompleteMark = ownership.outstanding.incompleteMark(gameId)
         presentAt(resolved.world, openingEndGameTime, gameId, matchId, openingGeneration, "publishInitialDeal") { childServer, game ->
             if (!openingControls.isCurrent(control)) return@presentAt
             val current = tableContexts.resolve(childServer, gameId, "publishInitialDeal") ?: return@presentAt
             presentRoundAndPlayerInfo(gameId, game, current, tableState)
+            ownership.outstanding.repairedSince(gameId, incompleteMark)
         }
     }
 
@@ -1704,24 +1708,49 @@ class ServerThreadGamePresentationPublisher(
             )
         }
         presentedTables[gameId] = PresentedTable(matchId, game.openingGeneration, state, arrangement)
-        handOrders.capture(tableStateDelivery.capture(gameId), matchId, game.openingGeneration)?.let { source ->
-            val now = resolved.world.gameTime
-            handOrders.write(
-                source = source,
-                roundSerial = state.roundSerial,
-                entriesByPlayer = state.players.associate { player ->
-                    player.id to PrivateHandOrderSteps.of(
-                        before = null,
-                        after = PrivateHandOrderSteps.orderOf(player.id, player.hand, arrangement),
-                        departAt = now,
-                        makeRoomAt = now,
-                    )
-                },
-            )
-        }
+        writeHandOrderBaseline(game, resolved, arrangement)
         tableProps.present(server, gameId, matchId, state)
         presentRoundAndPlayerInfo(gameId, game, resolved, state)
         return true
+    }
+
+    /**
+     * 見 [TableSnapshotAdopter.adopt]。
+     *
+     * - 呈現紀錄與手牌排列的基準同 [present]，擺放用存檔時記下的那一份。
+     * - 局況、玩家資訊與桌上物件的實體保留原狀，包括它們的隱藏期限；桌上物件由重建完成後的重新整理接手。
+     * - 呈現時間軸保留控制方塊存檔中的期限，讓接著播的演出照原本的時間讓桌子忙碌。
+     */
+    override fun adopt(server: MinecraftServer, game: Game, arrangement: Map<Uuid, ArrangedTile>): Boolean {
+        val resolved = tableContexts.resolve(server, game.id, "adoptSnapshot") ?: return false
+        presentedTables[game.id] = PresentedTable(game.matchId, game.openingGeneration, game.tableState, arrangement)
+        writeHandOrderBaseline(game, resolved, arrangement)
+        return true
+    }
+
+    /**
+     * 以 [arrangement] 寫入每位玩家立即生效的私人手牌排列，之後的步驟以它為基準。
+     *
+     * @param game 桌上呈現的對局。
+     * @param resolved 桌子目前的位置與世界。
+     * @param arrangement 桌上的擺放。
+     */
+    private fun writeHandOrderBaseline(game: Game, resolved: ResolvedTableContext, arrangement: Map<Uuid, ArrangedTile>) {
+        val state = game.tableState
+        val source = handOrders.capture(tableStateDelivery.capture(game.id), game.matchId, game.openingGeneration) ?: return
+        val now = resolved.world.gameTime
+        handOrders.write(
+            source = source,
+            roundSerial = state.roundSerial,
+            entriesByPlayer = state.players.associate { player ->
+                player.id to PrivateHandOrderSteps.of(
+                    before = null,
+                    after = PrivateHandOrderSteps.orderOf(player.id, player.hand, arrangement),
+                    departAt = now,
+                    makeRoomAt = now,
+                )
+            },
+        )
     }
 
     /**

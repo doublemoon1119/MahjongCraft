@@ -86,5 +86,21 @@ class TablePresentationDisplayTest {
         assertNull(TablePresentationDisplay.readKey(nbt))
     }
 
+    /** 讀檔後等待接手判斷的識別碼，截止時間到了也等待；接手後照截止時間移除，捨棄後移除。 */
+    @Test
+    fun `a candidate key waits past its deadline until the decision`() {
+        val tableId = Uuid.random()
+        val matchId = Uuid.random()
+        val key = Uuid.random()
+        val active = ActiveTablePresentations { matchId }
+        active.importCandidate(tableId, matchId, key)
+
+        assertEquals(DisplayVerdict.Wait, verdict(tableId, key, deadline = 10, gameTime = 20, active = active))
+        assertEquals(DisplayVerdict.Wait, verdict(tableId, key, deadline = 30, gameTime = 20, active = active))
+        active.adoptCandidate(tableId)
+        assertEquals(DisplayVerdict.Discard, verdict(tableId, key, deadline = 10, gameTime = 20, active = active))
+        assertEquals(DisplayVerdict.Confirm, verdict(tableId, key, deadline = 30, gameTime = 20, active = active))
+    }
+
     private fun verdict(tableId: Uuid?, key: Uuid?, deadline: Long?, gameTime: Long, active: ActiveTablePresentations?): DisplayVerdict = TablePresentationDisplay.verdict(tableId = tableId, key = key, deadlineGameTime = deadline, gameTime = gameTime, active = active)
 }

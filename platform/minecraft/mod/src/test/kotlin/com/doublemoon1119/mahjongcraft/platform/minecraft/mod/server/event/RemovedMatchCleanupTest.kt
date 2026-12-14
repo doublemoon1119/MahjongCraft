@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.openi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinCelebrationEffectScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePresentationCleaner
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoptionCandidates
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresentation
@@ -140,7 +141,7 @@ class RemovedMatchCleanupTest {
             openingControls = openingControls,
             presentedTables = presentedTables,
             tablePropPresenter = tableProps,
-            loadedManagedEntities = LoadedManagedEntities(store, presentations, ActiveDiceRolls { currentMatch }, TableActivations.UNTRACKED),
+            loadedManagedEntities = LoadedManagedEntities(store, presentations, ActiveDiceRolls { currentMatch }, TableActivations.UNTRACKED, TableAdoptionCandidates()),
             clearListeners = RemovedMatchClearListeners().apply { register { venueId, matchId -> cleared += venueId to matchId } },
         )
 

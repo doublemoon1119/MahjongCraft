@@ -34,6 +34,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen
 import net.minecraft.client.gui.screens.TitleScreen
 import net.minecraft.client.tutorial.TutorialSteps
+import net.minecraft.server.MinecraftServer
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Clock
@@ -295,28 +296,12 @@ internal class AutotestClientRunner(
      * @param step 要執行的步驟。
      * @param context 步驟的環境。
      */
-    @OptIn(MahjongCraftInternalApi::class)
     private suspend fun runLeased(client: Minecraft, step: AutotestStep, context: AutotestContext) {
-        val server = client.singleplayerServer
-        if (tickMode() != AutotestTickMode.ACCELERATED || step.tickLease != AutotestStepTickLease.RUNNER || server == null) {
+        if (step.tickLease != AutotestStepTickLease.RUNNER) {
             step.run(context)
             return
         }
-        val world = AutotestWorldServices.services(server)
-        AutotestWorldServices.debug(server).aiDecisionTimeouts.overrideAll(Duration.INFINITE).use {
-            // 每個條件成立的刻結束次數，依序為自動推進、原速段落、在線倒數；在伺服器執行緒寫入。
-            val closedBy = AtomicLongArray(GATE_CONDITIONS.size)
-            val gateClosed = {
-                val conditions = listOf(world.advanceManager.isAnyAdvancing(), context.normalSpeedSections.get() > 0, hasOnlinePlayerCountdown(server, world))
-                conditions.forEachIndexed { index, held -> if (held) closedBy.incrementAndGet(index) }
-                conditions.any { it }
-            }
-            val ran = context.withTickLease(server, gateClosed = gateClosed, awaitFastTick = false) { step.run(context) }
-            ran?.second?.let { lease ->
-                context.timings += AutotestTiming(TICK_LEASE_TIMING, mapOf("serverCompleted" to lease.serverCompleted, "clientCompleted" to lease.clientCompleted))
-            }
-            context.timings += AutotestTiming(GATE_TIMING, GATE_CONDITIONS.mapIndexed { index, name -> name to closedBy.get(index) }.toMap())
-        }
+        context.withStepTickLease(client.singleplayerServer) { step.run(context) }
     }
 
     /**
@@ -428,7 +413,37 @@ internal class AutotestClientRunner(
         const val SCENARIO = "client-steps"
 
         /** 用戶端自動測試的情境版本。步驟或固定開局的內容改變時遞增。 */
-        const val SCENARIO_VERSION = 1
+        const val SCENARIO_VERSION = 2
+
+        /**
+         * 以執行器的刻速租約執行 [block]，條件與計時見 [runWithTickLease]。原速的一輪或沒有開著的整合伺服器時直接執行。
+         * 給在步驟內只讓一部分在租約下執行的步驟使用，例如其中有存檔離開再進入的案例。
+         *
+         * @param server 整合伺服器。沒有時為 null。
+         * @param block 要執行的工作。
+         */
+        @OptIn(MahjongCraftInternalApi::class)
+        internal suspend fun AutotestContext.withStepTickLease(server: MinecraftServer?, block: suspend () -> Unit) {
+            if (tickMode() != AutotestTickMode.ACCELERATED || server == null) {
+                block()
+                return
+            }
+            val world = AutotestWorldServices.services(server)
+            AutotestWorldServices.debug(server).aiDecisionTimeouts.overrideAll(Duration.INFINITE).use {
+                // 每個條件成立的刻結束次數，依序為自動推進、原速段落、在線倒數；在伺服器執行緒寫入。
+                val closedBy = AtomicLongArray(GATE_CONDITIONS.size)
+                val gateClosed = {
+                    val conditions = listOf(world.advanceManager.isAnyAdvancing(), normalSpeedSections.get() > 0, hasOnlinePlayerCountdown(server, world))
+                    conditions.forEachIndexed { index, held -> if (held) closedBy.incrementAndGet(index) }
+                    conditions.any { it }
+                }
+                val ran = withTickLease(server, gateClosed = gateClosed, awaitFastTick = false) { block() }
+                ran?.second?.let { lease ->
+                    timings += AutotestTiming(TICK_LEASE_TIMING, mapOf("serverCompleted" to lease.serverCompleted, "clientCompleted" to lease.clientCompleted))
+                }
+                timings += AutotestTiming(GATE_TIMING, GATE_CONDITIONS.mapIndexed { index, name -> name to closedBy.get(index) }.toMap())
+            }
+        }
 
         /**
          * 這一輪要求的刻模式。

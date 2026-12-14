@@ -75,6 +75,65 @@ class TablePresentationOwnershipTest {
         assertFalse(fixture.busyTracker.isBusy(fixture.venueId))
     }
 
+    /** 加入的工作在結算之前都算作場地未完成的工作，包括場地範圍的工作；被拒絕的加入不算。 */
+    @Test
+    fun `accepted work stays outstanding until it settles`() {
+        val fixture = PresentationOwnershipFixture()
+        val game = fixture.lookup.host(fixture.venueId)
+
+        fixture.ownership.launch(fixture.venueId, game.matchId, "deal", blocksTable = false) { _, _ -> }
+        fixture.ownership.launchForVenue(fixture.venueId, "clear", capture = { }) { _, _ -> }
+
+        assertTrue(fixture.ownership.outstanding.has(fixture.venueId))
+        fixture.drain()
+        assertFalse(fixture.ownership.outstanding.has(fixture.venueId))
+
+        val refused = PresentationOwnershipFixture(start = false)
+        refused.ownership.launchForVenue(refused.venueId, "clear", capture = { }) { _, _ -> }
+        assertFalse(refused.ownership.outstanding.has(refused.venueId))
+    }
+
+    /** 本體丟錯的工作結算後，場地記為有中斷的呈現，直到桌子重建；正常走完的工作不記。 */
+    @Test
+    fun `work that fails marks the venue incomplete until it is repaired`() {
+        val fixture = PresentationOwnershipFixture()
+        val game = fixture.lookup.host(fixture.venueId)
+        val outstanding = fixture.ownership.outstanding
+
+        fixture.ownership.launch(fixture.venueId, game.matchId, "deal", blocksTable = false) { _, _ -> }
+        fixture.drain()
+        assertFalse(outstanding.isIncomplete(fixture.venueId))
+
+        fixture.ownership.launchForVenue(fixture.venueId, "clear", capture = { }) { _, _ -> error("injected failure") }
+        fixture.drain()
+        assertFalse(outstanding.has(fixture.venueId))
+        assertTrue(outstanding.isIncomplete(fixture.venueId))
+
+        outstanding.repaired(fixture.venueId)
+        assertFalse(outstanding.isIncomplete(fixture.venueId))
+    }
+
+    /** 整桌擺完時，只有從開始擺放之後沒有新的中斷，才忘記先前中斷的呈現。 */
+    @Test
+    fun `a full layout clears the incomplete mark only without a newer interruption`() {
+        val fixture = PresentationOwnershipFixture()
+        val outstanding = fixture.ownership.outstanding
+        fun fail() {
+            fixture.ownership.launchForVenue(fixture.venueId, "clear", capture = { }) { _, _ -> error("injected failure") }
+            fixture.drain()
+        }
+
+        assertNull(outstanding.incompleteMark(fixture.venueId))
+        fail()
+        val interrupted = outstanding.incompleteMark(fixture.venueId)
+        fail()
+        outstanding.repairedSince(fixture.venueId, interrupted)
+        assertTrue(outstanding.isIncomplete(fixture.venueId))
+
+        outstanding.repairedSince(fixture.venueId, outstanding.incompleteMark(fixture.venueId))
+        assertFalse(outstanding.isIncomplete(fixture.venueId))
+    }
+
     /** 帶擷取的加入在加入當下擷取，執行時收到擷取的內容，不是執行當下的狀態。 */
     @Test
     fun `venue work receives what was captured when it was enqueued`() {

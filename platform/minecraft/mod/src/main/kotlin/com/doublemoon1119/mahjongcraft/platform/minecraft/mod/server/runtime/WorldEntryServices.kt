@@ -47,6 +47,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.Obs
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverViewReplicationService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataStatus
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.TableAdoptionPersistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.TableLocationPersistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.PlayerConnectionLifecycleService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerPlayerIdentityStore
@@ -64,6 +65,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.Table
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSourceRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSourceService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSpaceObstructionService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoptionCandidates
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoptionCapture
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.ServerLoopTickScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.TickMonotonicClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.WorldSimulationTicks
@@ -92,6 +95,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFe
  * @property decisionTimerManager 決策計時器。
  * @property decisionAuthorityResolver 解析玩家目前的決策與計時資格。
  * @property tableLocationPersistence 牌桌位置索引的保存接線。
+ * @property tableAdoptionPersistence 存檔時桌面紀錄的保存接線，讀檔後靠它接手原有桌面。
+ * @property tableAdoptionCapture 擷取目前會寫入存檔的桌面紀錄。
+ * @property tableAdoptionCandidates 讀檔後還沒判斷能否接手的桌面紀錄。
  * @property configManager 伺服器設定。
  * @property configState 目前的伺服器設定。
  * @property activeDiceRolls 仍有效的投擲，骰子與點數面板依它確認顯示。
@@ -164,6 +170,9 @@ class WorldEntryServices internal constructor(
     val decisionTimerManager: GameDecisionTimerManager,
     val decisionAuthorityResolver: GameDecisionAuthorityResolver,
     val tableLocationPersistence: TableLocationPersistence,
+    val tableAdoptionPersistence: TableAdoptionPersistence,
+    val tableAdoptionCapture: TableAdoptionCapture,
+    val tableAdoptionCandidates: TableAdoptionCandidates,
     val configManager: ServerConfigManager,
     val configState: MinecraftServerConfigState,
     val activeDiceRolls: ActiveDiceRolls,

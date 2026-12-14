@@ -12,7 +12,9 @@ import kotlin.uuid.Uuid
  * - debug 預覽與自動測試的展示桌沒有對局，以 [previewKey] 取得預覽識別碼，到 session 結束或 [endPreview] 為止有效。
  * - 識別碼被明確地作廢（[invalidate]、[removeVenue]、[endPreview]）時記下這張桌子，[drainRetiredVenues] 取出後由已載入實體的
  *   登記立即重新判斷這張桌子的實體。換場與回到等待室不經這裡，由登記比對已發布的狀態發現。
- * - 一個伺服器 session 一份。新的 session 從空的開始，所以伺服器重開後舊的表演一律無效。
+ * - 一個伺服器 session 一份。新的 session 從空的開始，只有存檔時保存、讀檔後匯入的候選識別碼（[importCandidate]）例外：
+ *   - 候選識別碼不算有效，帶著它的表演等待（[isCandidate]），不確認也不移除；
+ *   - 桌子接手存檔中的實體時以 [adoptCandidate] 生效，改為重建或桌子消失時以 [dropCandidate] 捨棄，之後帶著它的表演移除。
  * - 加入佇列的準備在提交的執行緒，清除與實體 tick 在伺服器執行緒；讀取、比對、移除與插入在同一個鎖內完成。
  *
  * @property currentMatch 讀已發布的權威狀態中場地目前的場次。場地沒有對局時為 null。
@@ -23,6 +25,9 @@ class ActiveTablePresentations(private val currentMatch: (Uuid) -> Uuid?) {
 
     /** 沒有對局的展示桌的預覽識別碼。 */
     private val previews = mutableMapOf<Uuid, Uuid>()
+
+    /** 讀檔後匯入、等待接手判斷的識別碼：以桌子索引的場次與識別碼。 */
+    private val candidates = mutableMapOf<Uuid, Pair<Uuid, Uuid>>()
 
     /** 識別碼被明確作廢、還沒被取出的桌子。 */
     private val retiredVenues = mutableSetOf<Uuid>()
@@ -77,9 +82,64 @@ class ActiveTablePresentations(private val currentMatch: (Uuid) -> Uuid?) {
         synchronized(this) {
             val removedKeys = keys.remove(tableId) != null
             val removedPreview = previews.remove(tableId) != null
-            if (removedKeys || removedPreview) retiredVenues += tableId
+            val removedCandidate = candidates.remove(tableId) != null
+            if (removedKeys || removedPreview || removedCandidate) retiredVenues += tableId
         }
     }
+
+    /**
+     * 匯入存檔中 [tableId] 的識別碼作為候選。同一張桌子已有候選或已有紀錄時不變。
+     *
+     * @param tableId 桌子。
+     * @param matchId 識別碼所屬的場次。
+     * @param key 識別碼。
+     */
+    fun importCandidate(tableId: Uuid, matchId: Uuid, key: Uuid) {
+        synchronized(this) { if (tableId !in candidates && tableId !in keys) candidates[tableId] = matchId to key }
+    }
+
+    /**
+     * [key] 是否是 [tableId] 等待接手判斷的候選識別碼。
+     *
+     * @param tableId 桌子。
+     * @param key 表演帶的識別碼。
+     * @return 是候選時為 true。
+     */
+    fun isCandidate(tableId: Uuid, key: Uuid): Boolean = synchronized(this) { candidates[tableId]?.second == key }
+
+    /**
+     * 讓 [tableId] 的候選識別碼生效：它的場次仍是場地目前的場次時成為那一場的識別碼，否則捨棄。
+     *
+     * @param tableId 桌子。
+     * @return 生效時為 true。
+     */
+    fun adoptCandidate(tableId: Uuid): Boolean = synchronized(this) {
+        val (matchId, key) = candidates.remove(tableId) ?: return false
+        if (currentMatch(tableId) != matchId) {
+            retiredVenues += tableId
+            return false
+        }
+        keys.getOrPut(tableId) { mutableMapOf() }[matchId] = key
+        true
+    }
+
+    /**
+     * 捨棄 [tableId] 的候選識別碼，帶著它的表演之後移除。
+     *
+     * @param tableId 桌子。
+     */
+    fun dropCandidate(tableId: Uuid) {
+        synchronized(this) { if (candidates.remove(tableId) != null) retiredVenues += tableId }
+    }
+
+    /**
+     * [matchId] 這一場已有的識別碼，不建立。
+     *
+     * @param tableId 桌子。
+     * @param matchId 場次。
+     * @return 識別碼。沒有時為 null。
+     */
+    fun existing(tableId: Uuid, matchId: Uuid): Uuid? = synchronized(this) { keys[tableId]?.get(matchId) }
 
     /**
      * 取得展示桌的預覽識別碼，沒有時建立。

@@ -40,6 +40,7 @@ import kotlin.uuid.Uuid
  * @property holds 工作確認歸屬前的等待點，供開發工具固定工作之間的先後。沒有登記時不等待。
  * @property settlementListeners 以 [launch]、[launchSuspending] 與 [launchForRound] 加入的工作結算時通知開發工具。
  * @property activations 場地目前的重建識別碼。
+ * @property outstanding 各場地加入後還沒結算的工作，三種加入方式都計入。
  */
 class TablePresentationOwnership<W : PresentationServerThread>(
     private val queue: TablePresentationQueue<W>,
@@ -48,6 +49,7 @@ class TablePresentationOwnership<W : PresentationServerThread>(
     private val holds: TablePresentationHolds,
     private val settlementListeners: TablePresentationSettlementListeners,
     private val activations: TableActivations,
+    val outstanding: OutstandingVenueWork = OutstandingVenueWork(),
 ) {
     /** 記錄因場次不符而略過的工作與被拒絕的加入。 */
     private val logger = mahjongCraftLogger(TablePresentationOwnership::class)
@@ -361,9 +363,16 @@ class TablePresentationOwnership<W : PresentationServerThread>(
      */
     fun <T> launchForVenue(venueId: Uuid, operation: String, capture: () -> T, block: (PresentationEntryContext<W>, T) -> Unit) {
         val batch = PresentationBatch.current()
-        val submission = queue.submitDetailed(operation) {
+        val submission = queue.submitDetailed(operation) { preparation ->
+            val outstandingWork = outstanding.begin(venueId, preparation, operation)
             val captured = capture()
-            PresentationAdmission<W>(body = { context -> block(context, captured) }).trackedBy(batch)
+            PresentationAdmission<W>(
+                body = { context ->
+                    block(context, captured)
+                    outstandingWork.finished()
+                },
+                settlement = listOf(outstandingWork.settlement),
+            ).trackedBy(batch)
         }
         if (submission != PresentationSubmission.ACCEPTED) {
             if (submission == PresentationSubmission.CLOSED) batch?.noteClosed()
@@ -396,11 +405,16 @@ class TablePresentationOwnership<W : PresentationServerThread>(
         val submission = queue.submitDetailed(operation) { preparation ->
             val lease = if (blocksTable) busyTracker.beginPending(venueId, matchId, operation) else null
             lease?.let { preparation.onRollback("release the busy lease of $operation") { it.complete() } }
+            val outstandingWork = outstanding.begin(venueId, preparation, operation)
             val opening = prepare() ?: return@submitDetailed null
             PresentationAdmission(
-                body = { context -> opening.body(context) { holds.await(venueId, matchId, operation) } },
+                body = { context ->
+                    opening.body(context) { holds.await(venueId, matchId, operation) }
+                    outstandingWork.finished()
+                },
                 settlement = opening.settlement + listOfNotNull(
-                    element = lease?.let { PresentationSettlementAction("release the busy lease of $operation", worldAffine = false) { it.complete() } },
+                    lease?.let { PresentationSettlementAction("release the busy lease of $operation", worldAffine = false) { it.complete() } },
+                    outstandingWork.settlement,
                 ),
                 publish = opening.publish,
                 onClaim = opening.onClaim,
@@ -463,6 +477,7 @@ class TablePresentationOwnership<W : PresentationServerThread>(
             queue.submitDetailed(operation) { preparation ->
                 val lease = if (blocksTable) busyTracker.beginPending(venueId, matchId, operation) else null
                 lease?.let { preparation.onRollback("release the busy lease of $operation") { it.complete() } }
+                val outstandingWork = outstanding.begin(venueId, preparation, operation)
                 val captured = capture()
                 val activation = activations.current(venueId)
                 val ownedNow = { if (activation != null && activations.current(venueId) == activation) owned() else null }
@@ -478,6 +493,7 @@ class TablePresentationOwnership<W : PresentationServerThread>(
                             } else {
                                 block(OwnedPresentationWork(context, ownedNow), captured)
                             }
+                            outstandingWork.finished()
                         } catch (thrown: Throwable) {
                             failure = thrown
                             throw thrown
@@ -485,6 +501,7 @@ class TablePresentationOwnership<W : PresentationServerThread>(
                     },
                     settlement = listOfNotNull(
                         lease?.let { PresentationSettlementAction("release the busy lease of $operation", worldAffine = false) { it.complete() } },
+                        outstandingWork.settlement,
                         PresentationSettlementAction("notify the settlement of $operation", worldAffine = false) {
                             settlementListeners.notifySettled(venueId, matchId, operation, failure)
                         },

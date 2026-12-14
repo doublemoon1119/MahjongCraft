@@ -8,10 +8,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftIntern
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.OutstandingVenueWork
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationMatchLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableContextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableSnapshotPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningControls
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoption
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoptionStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import net.minecraft.core.BlockPos
@@ -28,6 +31,9 @@ import kotlin.uuid.Uuid
  * - 重建：不等待地持有場地的寫入（見 [AuthoritativeStateStore.tryWriteVenue]），持有期間依序確認仍在等待同一次重建、
  *   位置項目與控制點都還在，結束場地舊的開局，清掉桌子在世界中的實體，以目前的權威狀態擺出整個桌面（場地沒有對局時
  *   只清除），然後讓場地以新的識別碼可用。持有期間沒有掛起，所以這段期間沒有其他寫入，也沒有其他寫入排入的呈現。
+ * - 讀檔後第一次登記、桌面紀錄的條件都成立時，不清掉重擺，直接接手存檔中的桌面（見 [TableAdoption]）：保留紀錄的保存名單中的
+ *   實體，只移除桌子附近不在名單內的這張桌子的實體；
+ *   存檔中的實體還沒全部載入時維持等待。接手同樣在持有場地寫入期間完成，之後才讓場地以新的識別碼可用。
  * - 場地正被持有或重建失敗時維持等待，每個 tick 結束時再試。
  * - 消失（[onLost]）或搬到別處（從可用改為等待重建）：場地改為不可用，並把一次決策計時的暫停排入這張桌子的
  *   [TableCleanupQueue]，不等定期處理。
@@ -47,6 +53,8 @@ import kotlin.uuid.Uuid
  * @property availabilityService 依場地可用狀態暫停或恢復決策計時。
  * @property tablePropRefreshQueue 重建完成後重新整理桌面物件。
  * @property cleanupQueue 與桌子的權威清理依序執行計時的暫停與調整。
+ * @property adoption 讀檔後判斷並接手存檔中的桌面。
+ * @property outstanding 重建後忘記場地先前中斷的呈現。
  */
 class TableSourceService(
     private val sources: TableSourceRegistry,
@@ -60,6 +68,8 @@ class TableSourceService(
     private val availabilityService: GameDecisionAvailabilityService,
     private val tablePropRefreshQueue: TablePropRefreshQueue,
     private val cleanupQueue: TableCleanupQueue,
+    private val adoption: TableAdoption,
+    private val outstanding: OutstandingVenueWork,
 ) : TableSourceEvents {
     /** 記錄重建與消失。 */
     private val logger = mahjongCraftLogger(TableSourceService::class)
@@ -83,6 +93,7 @@ class TableSourceService(
      */
     fun startSession(server: MinecraftServer) {
         sources.clear()
+        adoption.reset()
         activeServer = server
     }
 
@@ -90,6 +101,7 @@ class TableSourceService(
     fun stopSession() {
         activeServer = null
         sources.clear()
+        adoption.reset()
     }
 
     /**
@@ -155,7 +167,7 @@ class TableSourceService(
      *
      * @param server 目前的伺服器。
      * @param pending 讀到的等待狀態。
-     * @return 場地已可用時為 true；不再是同一次等待或控制點不在時為 false。
+     * @return 場地已可用時為 true；不再是同一次等待、控制點不在或等待存檔中的實體載入時為 false。
      * @throws IllegalStateException 擺出桌面失敗時。
      */
     private fun rebuildHolding(server: MinecraftServer, pending: TableSource.Pending): Boolean {
@@ -163,9 +175,23 @@ class TableSourceService(
         if (sources.get(entry.tableId) != pending || locations.get(entry.tableId) !== entry) return false
         val world = contextResolver.resolveWorld(server, entry.location) ?: return false
         val pos = BlockPos(entry.location.x, entry.location.y, entry.location.z)
-        if (MahjongTableLookup.findComplete(world, pos, entry.tableId) == null) return false
+        val table = MahjongTableLookup.findComplete(world, pos, entry.tableId) ?: return false
+        when (val step = adoption.prepare(server, world, entry, table.facing)) {
+            TableAdoptionStep.Wait -> return false
+            TableAdoptionStep.Rebuild -> Unit
+            is TableAdoptionStep.Adopt -> {
+                val activation = sources.nextActivation()
+                sources.rebuilding(entry.tableId, activation) {
+                    adoption.adopt(server, world, pos, step, checkNotNull(sources.spawnStamp(entry.tableId)))
+                }
+                return sources.activate(entry.tableId, pending.attempt, activation)
+            }
+        }
         openingControls.current(entry.tableId)?.let(openingControls::retire)
         worldEntities.clear(world, entry.tableId, pos)
+        // 桌上的演出已隨清除消失，控制方塊存下的呈現期限一併收回，不論場地有沒有對局，不留下看不見的忙碌。
+        table.state.endPresentations(world.gameTime)
+        outstanding.repaired(entry.tableId)
         val activation = sources.nextActivation()
         sources.rebuilding(entry.tableId, activation) {
             matchLookup.currentGame(entry.tableId)?.let { game ->

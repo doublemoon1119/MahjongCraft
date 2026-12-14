@@ -72,6 +72,12 @@ class TableSourceRegistry :
      */
     private fun stampOf(activation: Long): String = "${TableActivations.STAMP_PREFIX}$epoch/$activation"
 
+    /** 可用的場地與它們的狀態。 */
+    fun ready(): Map<Uuid, TableSource.Ready> = sources.mapNotNull { (venueId, source) -> (source as? TableSource.Ready)?.let { venueId to it } }.toMap()
+
+    /** 這次執行期登記過、還有來源狀態的場地。 */
+    fun registeredVenues(): Set<Uuid> = sources.keys
+
     /** 等待重建的場地與它們的狀態。 */
     fun pending(): Map<Uuid, TableSource.Pending> = sources.mapNotNull { (venueId, source) -> (source as? TableSource.Pending)?.let { venueId to it } }.toMap()
 

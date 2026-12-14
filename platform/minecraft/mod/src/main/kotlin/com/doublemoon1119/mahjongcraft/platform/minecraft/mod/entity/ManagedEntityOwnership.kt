@@ -6,7 +6,9 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnaps
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoptionCandidates
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
 import kotlin.uuid.Uuid
@@ -19,6 +21,8 @@ import kotlin.uuid.Uuid
  * - 等待室資訊屬於房間：場地目前有房間時保留。
  * - 讀取 [AuthoritativeStateStore.state] 已發布的快照，不在主執行緒等待權威狀態的鎖，也不會落後於發布。
  * - 麻將資料無法讀取、沒有開啟中的存檔，或執行環境不在接收一般入口的階段時，結果是 [ManagedOwnership.UNKNOWN]，一律保留。
+ * - 對局的 entity 所屬場地讀檔後還沒判斷能否接手存檔中的桌面（[TableAdoptionCandidates]）時，結果也是
+ *   [ManagedOwnership.UNKNOWN]：保留而不推進，判斷前不播放聲音、不開始移動，接手後從存檔時的進度接續。
  * - 每個 tick 都會判斷，所以只讀 [attach] 設定的執行環境來源，不查依賴注入容器。
  */
 object ManagedEntityOwnership {
@@ -43,7 +47,11 @@ object ManagedEntityOwnership {
      * @param matchId entity 所屬的場次。未指派時為 null。
      * @return 判斷結果。
      */
-    fun ofMatch(level: ServerLevel, tableId: Uuid?, matchId: Uuid?): ManagedOwnership = ofMatch(tableId, matchId, snapshot(level))
+    fun ofMatch(level: ServerLevel, tableId: Uuid?, matchId: Uuid?): ManagedOwnership {
+        val services = services(level) ?: return ManagedOwnership.UNKNOWN
+        if (tableId != null && services.tableAdoptionCandidates.get(tableId) != null) return ManagedOwnership.UNKNOWN
+        return ofMatch(tableId, matchId, snapshot(services))
+    }
 
     /**
      * 判斷屬於 [tableId] 等待室的 entity 是否仍有房間。
@@ -158,11 +166,23 @@ object ManagedEntityOwnership {
      * @param level entity 所在的伺服器世界。
      * @return 已發布的權威狀態；執行環境不在接收一般入口的階段或資料無法讀取時為 null。
      */
-    private fun snapshot(level: ServerLevel): AuthoritativeStateSnapshot? {
-        val services = runtimes?.find(level.server, WorldEntryKind.BUSINESS)?.services ?: return null
-        if (!services.dataStatus.isMahjongAvailable) return null
-        return services.authoritativeStore.state.value
-    }
+    private fun snapshot(level: ServerLevel): AuthoritativeStateSnapshot? = services(level)?.let(::snapshot)
+
+    /**
+     * 讀取已發布的權威狀態。
+     *
+     * @param services 目前的執行環境服務。
+     * @return 已發布的權威狀態。麻將資料無法讀取時為 null。
+     */
+    private fun snapshot(services: WorldEntryServices): AuthoritativeStateSnapshot? = if (services.dataStatus.isMahjongAvailable) services.authoritativeStore.state.value else null
+
+    /**
+     * [level] 所在伺服器接收一般入口的執行環境服務。
+     *
+     * @param level 伺服器世界。
+     * @return 服務。沒有開啟中的存檔或不在接收一般入口的階段時為 null。
+     */
+    private fun services(level: ServerLevel): WorldEntryServices? = runtimes?.find(level.server, WorldEntryKind.BUSINESS)?.services
 }
 
 /**

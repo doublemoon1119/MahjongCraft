@@ -2165,6 +2165,7 @@ public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecra
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/table/MahjongTableControllerState {
 	public fun <init> (Lkotlin/jvm/functions/Function0;)V
 	public final fun beginMatch (Lkotlin/uuid/Uuid;)Z
+	public final fun endPresentations (J)V
 	public final fun extendContinuingWinPresentationUntil (J)V
 	public final fun extendPresentationUntil (J)V
 	public final fun getBusyObserver ()Lkotlin/jvm/functions/Function0;

@@ -91,6 +91,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.Table
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePropRestoration
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePropRestoreDebts
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableSnapshotAdopter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableSnapshotPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableTileArranger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TrackerGamePresentationBusyGate
@@ -146,6 +147,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.Ob
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.TableInteractionHolders
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataStatus
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.TableAdoptionPersistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.TableLocationPersistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.PlayerConnectionLifecycleService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerAiPlayerDisplayNameResolver
@@ -204,6 +206,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.Table
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.WorldLocatedTablePresentationClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.WorldTableBlockLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoption
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoptionCandidates
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoptionCapture
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.EntityTablePropPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropKindRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropKindRegistryImpl
@@ -305,7 +310,7 @@ val modServerModule = module {
         scoped<TableSourceRegistry>() bind TableActivations::class
         scoped<TrackerGamePresentationBusyGate>() bind GamePresentationBusyGate::class
         scoped<RemovedMatchCleanup>()
-        scoped<ServerThreadGamePresentationPublisher>() binds arrayOf(GamePresentationPublisher::class, TableSnapshotPresenter::class)
+        scoped<ServerThreadGamePresentationPublisher>() binds arrayOf(GamePresentationPublisher::class, TableSnapshotPresenter::class, TableSnapshotAdopter::class)
         scoped<GameEventExclusions>()
         scoped<ObserverResultPublication>()
         scoped<ResultRetentionListener>() bind ObserverResultDeliveryListener::class
@@ -417,6 +422,22 @@ val modServerModule = module {
         scoped<AuthoritativeStatePersistence>()
         scoped<MahjongDataStatus>()
         scoped<TableLocationPersistence>()
+        scoped<TableAdoptionCandidates>()
+        scoped { get<TablePresentationOwnership<MinecraftPresentationServerThread>>().outstanding }
+        scoped {
+            TableAdoptionCapture(
+                sources = get(),
+                candidates = get(),
+                outstanding = get(),
+                matchLookup = get(),
+                presentedTables = get(),
+                presentations = get(),
+                contextResolver = get(),
+                tableStateCodec = get(),
+            )
+        }
+        scoped<TableAdoptionPersistence>()
+        scoped<TableAdoption>()
 
         scoped<PlayerConnectionLifecycleService>()
         scoped<ServerPlayerPresence>() bind PlayerPresence::class

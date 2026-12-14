@@ -32,6 +32,25 @@ class MahjongTableControllerStateTest {
         assertFalse(state.isPresentingContinuingWin(40L))
     }
 
+    /** 收回把兩條時間軸拉回現在；已經結束時不改變，也不通知存檔。 */
+    @Test
+    fun `ending presentations pulls both timelines back to now`() {
+        var dirtyCount = 0
+        val state = MahjongTableControllerState { dirtyCount += 1 }
+        state.extendPresentationUntil(100L)
+        state.extendContinuingWinPresentationUntil(30L)
+        dirtyCount = 0
+
+        state.endPresentations(50L)
+
+        assertEquals(50L, state.presentationBusyUntilGameTime)
+        assertEquals(30L, state.continuingWinPresentationBusyUntilGameTime)
+        assertFalse(state.isPresenting(50L))
+        assertEquals(1, dirtyCount)
+        state.endPresentations(60L)
+        assertEquals(1, dirtyCount)
+    }
+
     /** 還原會套用存檔內容且不通知存檔。沒有可用 ID 時保留目前的 ID。 */
     @Test
     fun `restore applies saved values without marking dirty`() {

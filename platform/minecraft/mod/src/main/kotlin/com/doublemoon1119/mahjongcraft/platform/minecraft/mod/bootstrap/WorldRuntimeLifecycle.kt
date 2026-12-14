@@ -329,6 +329,7 @@ class WorldRuntimeLifecycle(
             initialize = {
                 services.authoritativeStore.applyHistoryRecordingPolicy(services.configManager.current.historyRecordingPolicy())
                 tableLocationPersistence.attach(server)
+                services.tableAdoptionPersistence.attach(server)
                 if (!historyWriter.attach(server)) {
                     dataStatus.report(
                         problem = MahjongDataProblem(
@@ -346,6 +347,7 @@ class WorldRuntimeLifecycle(
                     if (!services.statePersistence.retire(permitRevoke)) reportUnrevokedPermits(permitRevoke)
                     historyWriter.detach()
                     tableLocationPersistence.detach()
+                    services.tableAdoptionPersistence.detach()
                     services.stateCleaner.clear()
                 }
             },
@@ -432,6 +434,8 @@ class WorldRuntimeLifecycle(
                 )
             }
         }
+        // 呈現佇列排空之後、任何清除之前，固定存檔時的桌面紀錄；之後的最後存檔寫出這份內容。
+        if (serverBound) failures.attempt { services.serverHolder.current()?.let(services.tableAdoptionPersistence::freeze) }
         failures.attempt { services.characterSnapshots.clear() }
         failures.attempt { services.seatedParticipants.stopSession() }
         failures.attempt { services.participantPresence.stopSession() }
@@ -464,7 +468,10 @@ class WorldRuntimeLifecycle(
                     StopStep("stop observer replication") { services.observerReplication.stopSession() },
                     StopStep("stop committed facts dispatch") { services.committedFactsDispatcher.stopSession() },
                     // 已開始的權威工作結束並停止事件接收後，才清除事件投影使用的位置索引。
-                    StopStep("detach table locations") { services.tableLocationPersistence.detach() },
+                    StopStep("detach table locations") {
+                        services.tableLocationPersistence.detach()
+                        services.tableAdoptionPersistence.detach()
+                    },
                     StopStep("stop lobby info") { services.lobbyInfoLifecycle.stopSession() },
                     // 每一場的結算在 I/O 執行緒上，不在停止流程所在的主執行緒。
                     StopStep("settle decision timers") {
