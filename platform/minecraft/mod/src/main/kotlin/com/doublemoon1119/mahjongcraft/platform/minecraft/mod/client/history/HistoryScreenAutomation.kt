@@ -33,6 +33,13 @@ interface HistoryScreenAutomation {
     fun automationShowAllMatches(): Boolean
 
     /**
+     * 在列表查詢下一頁，與按下一頁相同。
+     *
+     * @return 是否已接受查詢；不在列表或沒有下一頁時為 false。
+     */
+    fun automationNextPage(): Boolean
+
+    /**
      * 開啟一場對局的摘要。對局必須在列表目前這一頁。
      *
      * @param matchId 對局識別碼。

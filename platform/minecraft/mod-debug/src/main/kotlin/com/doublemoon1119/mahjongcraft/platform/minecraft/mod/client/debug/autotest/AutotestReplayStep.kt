@@ -12,19 +12,16 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPhaseTimer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldServices
-import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HistoryGenerationStartResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixture
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixtures
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.launch
 import net.minecraft.client.gui.screens.Screen
 import org.koin.core.context.GlobalContext
 import org.lwjgl.glfw.GLFW
 
 /**
- * 產生固定內容的測試牌譜並檢查牌譜畫面。
+ * 以固定內容的測試牌譜檢查牌譜畫面。
  *
+ * - 測試牌譜在背景產生，這一步等它們完成，每一份各記一項檢查，見 [AutotestHistoryFixtureGeneration]。
  * - 從牌譜列表依序打開摘要、規則設定、單局事件、牌面與回放，在回放中跳到要檢查的步驟截圖。
  * - 每份測試牌譜照腳本產生，內容固定。
  * - 要看的步驟依回放中的事件種類找出，不寫死第幾步。
@@ -73,17 +70,18 @@ internal object AutotestReplayStep : AutotestStep {
     /** 產生測試牌譜，依序瀏覽與回放各場對局。 */
     private suspend fun AutotestContext.runMeasured() {
         val context = this
-        val matchIds = HistoryFixtures.ALL.associateWith { fixture -> measured(GENERATE) { context.generate(fixture) } ?: return }
+        val matchIds = measured(GENERATE) { context.generatedFixtures() } ?: return
         context.client.setScreen(null)
-        if (!context.openAllMatches(matchIds.values)) return
-        context.shot("list")
+        if (!context.openAllMatches(matchIds.values, firstPageShot = "list")) return
+        automation().automationClose()
         val ponRiichi = matchIds.getValue(HistoryFixtures.RIICHI_PON_RIICHI_IPPATSU_TSUMO)
+        if (!context.openAllMatches(matchIds.values, target = ponRiichi)) return
         if (!context.browseMatch(ponRiichi)) return
         if (!context.replayRound(name = "pon-riichi-tsumo", round = 1, targets = PON_RIICHI_TARGETS, checkDrags = true)) return
         if (!context.checkReplayDragsEndOnRebuild()) return
         automation().automationClose()
-        if (!context.openAllMatches(matchIds.values)) return
         val ronDraw = matchIds.getValue(HistoryFixtures.RIICHI_RON_THEN_EXHAUSTIVE_DRAW)
+        if (!context.openAllMatches(matchIds.values, target = ronDraw)) return
         if (!context.openPage("summary of the ron fixture", HistoryScreenAutomationPage.SUMMARY) { it.automationOpenSummary(ronDraw) }) return
         if (!context.replayRound(name = "ron", round = 1, targets = RON_TARGETS)) return
         if (!context.openPage("events after the replay", HistoryScreenAutomationPage.ROUND_EVENTS) { it.automationBackToRound() }) return
@@ -91,7 +89,7 @@ internal object AutotestReplayStep : AutotestStep {
         if (!context.replayRound(name = "exhaustive-draw", round = 2, targets = DRAW_TARGETS)) return
         automation().automationClose()
         for ((fixture, rounds) in ROUND_TOURS) {
-            if (!context.openAllMatches(matchIds.values)) return
+            if (!context.openAllMatches(matchIds.values, target = matchIds.getValue(fixture))) return
             if (!context.replayRounds(matchIds.getValue(fixture), rounds)) return
             automation().automationClose()
         }
@@ -115,61 +113,55 @@ internal object AutotestReplayStep : AutotestStep {
     }
 
     /**
-     * 產生一份測試牌譜並等它封存完成。開始與等待都使用開始時這個存檔的產生器，等待只看這次開始的那一批。
+     * 等背景產生的全部測試牌譜（見 [AutotestHistoryFixtureGeneration]）；沒有開始過時在這裡開始。每一份各記一項檢查。
      *
-     * 以失敗結束：
-     * - 產生器拒絕開始，例如已有一批在執行、政策不允許或儲存不可用；
-     * - 產生器不再屬於目前的存檔，或進度換成了別的一批；
-     * - 這一批記下了停止的原因。
-     *
-     * @param fixture 測試牌譜。
-     * @return 封存的對局識別碼。失敗時為 null。
+     * @return 每一份封存的對局識別碼。任何一份失敗或等不到時為 null。
      */
-    private suspend fun AutotestContext.generate(fixture: HistoryFixture): String? {
-        val generation = historyGeneration()
-        val services = AutotestWorldServices.services()
-        val started = CompletableDeferred<HistoryGenerationStartResult>()
-        services.appScope.launch(services.dispatchers.main) {
-            started.complete(generation.startFixture(fixture.id))
-        }.invokeOnCompletion { cause -> if (cause != null) started.completeExceptionally(cause) }
-        val batchId = when (val admitted = awaitDeferred("the start of history fixture ${fixture.id}", started)) {
-            is AutotestWaitResult.Failed -> return null.also { check("Fixture ${fixture.id} starts generating", passed = false, detail = admitted.reason) }
-            is AutotestWaitResult.Ready -> when (val result = admitted.value) {
-                is HistoryGenerationStartResult.Started -> result.batchId
-                else -> return null.also { check("Fixture ${fixture.id} starts generating", passed = false, detail = "The generation refused to start: $result") }
-            }
+    private suspend fun AutotestContext.generatedFixtures(): Map<HistoryFixture, String>? {
+        val server = client.singleplayerServer
+        if (!check("An integrated server generates the history fixtures", server != null)) return null
+        val outcomes = awaitDeferred("the history fixtures", AutotestHistoryFixtureGeneration.start(checkNotNull(server)))
+        if (outcomes !is AutotestWaitResult.Ready) return null.also { check("The history fixtures are generated", passed = false, detail = "$outcomes") }
+        val matchIds = outcomes.value.mapValues { (fixture, outcome) ->
+            check("Fixture ${fixture.id} is generated and archived", outcome.matchId != null, outcome.failure)
+            outcome.matchId
         }
-        val finished = awaitOutcome(operation = "history fixture ${fixture.id}") {
-            val progress = generation.snapshot()
-            when {
-                progress == null -> AutotestWaitOutcome.Failed("The history generation no longer belongs to this save")
-                progress.batchId != batchId -> AutotestWaitOutcome.Failed("Another generation batch replaced this one: $progress")
-                progress.failure != null -> AutotestWaitOutcome.Failed("The history generation stopped: ${progress.failure}")
-                !progress.running -> AutotestWaitOutcome.Ready(progress)
-                else -> AutotestWaitOutcome.Pending("progress $progress")
-            }
-        }
-        val progress = (finished as? AutotestWaitResult.Ready)?.value
-        val archived = progress?.archivedMatchIds?.singleOrNull()
-        val detail = (finished as? AutotestWaitResult.Failed)?.reason ?: "progress $progress"
-        check("Fixture ${fixture.id} is generated and archived", archived != null, detail)
-        return archived
+        return matchIds.takeIf { ids -> ids.values.all { it != null } }?.mapValues { (_, id) -> checkNotNull(id) }
     }
 
     /**
-     * 打開牌譜列表並切換成顯示所有人的對局，確認測試牌譜都在列表中。
+     * 打開牌譜列表並切換成顯示所有人的對局，再往後一頁一頁找：
+     *
+     * - 沒有 [target] 時找到全部測試牌譜為止，確認它們都在列表中。
+     * - 有 [target] 時停在它所在的那一頁，之後可以從這一頁打開它的摘要。
+     * - 列表依結束時間由新到舊，一頁 20 場；別的步驟打完的對局可能排在測試牌譜前面。
      *
      * @param matchIds 應該出現在列表中的對局識別碼。
-     * @return 列表打開而且包含全部對局時為 true。
+     * @param target 要停在哪一場所在的頁。
+     * @param firstPageShot 第一頁載入後截圖的名稱；不截圖時為 null。
+     * @return 列表打開，而且找到要找的對局時為 true。
      */
-    private suspend fun AutotestContext.openAllMatches(matchIds: Collection<String>): Boolean = measured(LIST) {
+    private suspend fun AutotestContext.openAllMatches(matchIds: Collection<String>, target: String? = null, firstPageShot: String? = null): Boolean = measured(LIST) {
         historyScreens().openFromCommand()
         if (!checkPage("The history list opens", waitForPage(HistoryScreenAutomationPage.LIST))) return@measured false
         if (!check("The history list switches to every match", automation().automationShowAllMatches(), describe())) return@measured false
-        val listed = waitForPage(HistoryScreenAutomationPage.LIST)
+        var listed = waitForPage(HistoryScreenAutomationPage.LIST)
         if (!checkPage("The history list loads every match", listed)) return@measured false
-        val ids = (listed as AutotestWaitResult.Ready).value.listedMatchIds
-        check("The history list shows every fixture", ids.containsAll(matchIds), "listed $ids")
+        firstPageShot?.let { shot(it) }
+        val seen = mutableListOf<String>()
+        while (true) {
+            val page = (listed as AutotestWaitResult.Ready).value.listedMatchIds
+            seen += page
+            if (if (target != null) target in page else seen.containsAll(matchIds)) break
+            if (!automation().automationNextPage()) break
+            listed = waitForPage(HistoryScreenAutomationPage.LIST)
+            if (!checkPage("The next history list page loads", listed)) return@measured false
+        }
+        if (target != null) {
+            check("The history list has a page with fixture $target", listed.value.listedMatchIds.contains(target), "listed $seen")
+        } else {
+            check("The history list shows every fixture", seen.containsAll(matchIds), "listed $seen")
+        }
     }
 
     /**
@@ -455,9 +447,6 @@ internal object AutotestReplayStep : AutotestStep {
      * @return 牌譜畫面的開啟入口。
      */
     private fun historyScreens(): HistoryScreenController = GlobalContext.get().get<HistoryScreenController>()
-
-    /** @return 目前執行環境附加的測試牌譜產生器；沒有 [DebugWorldServices] 附屬時拋出例外。 */
-    private fun historyGeneration() = checkNotNull(AutotestWorldServices.runtime().attachment(DebugWorldServices.KEY)).historyGeneration
 
     /**
      * 回放中要看的一個步驟。

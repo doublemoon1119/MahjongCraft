@@ -239,6 +239,8 @@ class HistoryScreenController internal constructor(
         return state.allowAll && controller.updateQuery(state.query.copy(scope = HistoryQueryScopeDto.ALL))
     }
 
+    override fun automationNextPage(): Boolean = active?.controller?.nextPage() == true
+
     override fun automationOpenSummary(matchId: String): Boolean = active?.openSummary(matchId) == true
 
     override fun automationOpenRuleSettings(): Boolean = active?.openRuleSettings() == true
