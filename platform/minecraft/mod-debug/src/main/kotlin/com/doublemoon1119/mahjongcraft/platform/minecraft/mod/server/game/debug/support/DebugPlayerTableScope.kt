@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.guarding
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.GameEventExclusions
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.minecraft.commands.CommandSourceStack
@@ -155,12 +156,16 @@ class DebugPlayerTableScope(
     /**
      * 讓 [tableId] 目前的場次不再產生進度、統計、事件掛勾與歷史紀錄。
      *
+     * 讀對局、排除與停錄在同一次場地寫入持有內完成，排除與停錄的是同一場；排除之後取消也完成停錄。
+     *
      * @param tableId 要排除目前場次的牌桌識別碼。
      */
     internal suspend fun excludeCurrentMatch(tableId: Uuid) {
-        val game = gameRepository.getGame(tableId) ?: return
-        exclusions.exclude(game.matchId)
-        stateStore.stopHistoryRecording(game.matchId)
+        stateStore.writeVenue(tableId) {
+            val game = gameRepository.getGame(tableId) ?: return@writeVenue
+            exclusions.exclude(game.matchId)
+            withContext(NonCancellable) { stateStore.stopHistoryRecording(game.matchId) }
+        }
     }
 
     /**

@@ -23,7 +23,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.continueAutomaticControls
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -39,7 +41,8 @@ import kotlin.uuid.Uuid
  * - 牌桌正在播演出，或對局在換局途中時，等到可以換上情境再載入，等待有上限。
  * - 以完整開局呈現的情境（[DebugGameScenarioPresentation.InitialRound]）與正式開局相同：發牌呈現後開啟局首的規則選擇，例如
  *   台灣麻將的補花。
- * - 換上情境與提交整批桌面呈現在同一次場地寫入持有內完成，之後同場地的寫入產生的呈現都排在整批之後；
+ * - 換上情境、停止那一場的歷史記錄與提交整批桌面呈現在同一次場地寫入持有內完成，之後同場地的寫入不再寫入歷史，
+ *   產生的呈現都排在整批之後；
  *   指令等整批呈現結束才回覆，結果不成功時提示重新載入。
  * - 載入情境是測試的佈置，不經遊戲推進的准許：世界暫停時也會換上；換上之後的推進照常等到准許。
  * - 使用限制：牌桌空閒時載入。載入後的呈現期間同場地有其他呈現（例如玩家選牌、未經場地寫入的刷新）時，
@@ -183,7 +186,6 @@ class DebugGameScenarioLoader(
         )
             ?: return DebugHeldScenarioOutcome.Rejected("The fixture hold was closed before the scenario was loaded", committed = false)
         val game = replacement.replacement.result.game
-        stateStore.stopHistoryRecording(game.matchId)
         rejectionOf(replacement.replacement.admission, timeout = null)?.let { reason -> return DebugHeldScenarioOutcome.Rejected(reason, committed = true) }
         decisionAvailabilityService.reconcile(tableId)
         return DebugHeldScenarioOutcome.Held(
@@ -259,6 +261,8 @@ class DebugGameScenarioLoader(
                     }
                     loaded?.let { (result, fixture) ->
                         val matchId = checkNotNull(adopted) { "The scenario replacement was not adopted" }.matchId
+                        // 同一次持有內停錄，取消也完成：換上之後同桌的下一筆寫入已不寫入歷史。
+                        withContext(NonCancellable) { stateStore.stopHistoryRecording(matchId) }
                         // 場地寫入持有內讀，權威狀態不會在這之間重新載入。
                         val loadGeneration = stateStore.published.value.loadGeneration
                         hold.adopt(busyTracker.beginPending(tableId, matchId, HELD_FIXTURE_OPERATION))
@@ -332,8 +336,6 @@ class DebugGameScenarioLoader(
             logger.warn("Debug scenario {} could not be loaded at table {}", scenarioId, tableId, error)
             return DebugGameScenarioLoadResult.Rejected(error.message ?: "Scenario validation failed")
         }
-        stateStore.stopHistoryRecording(replacement.result.game.matchId)
-
         try {
             val hold = stressHold?.lease
             try {
@@ -414,7 +416,10 @@ class DebugGameScenarioLoader(
                     result.game to result
                 }
                 loaded?.let {
-                    stressHold?.take(checkNotNull(adopted) { "The scenario replacement was not adopted" }.matchId)
+                    val matchId = checkNotNull(adopted) { "The scenario replacement was not adopted" }.matchId
+                    // 同一次持有內停錄，取消也完成：換上之後同桌的下一筆寫入已不寫入歷史。
+                    withContext(NonCancellable) { stateStore.stopHistoryRecording(matchId) }
+                    stressHold?.take(matchId)
                     admit(it, adopted)
                 }
             }

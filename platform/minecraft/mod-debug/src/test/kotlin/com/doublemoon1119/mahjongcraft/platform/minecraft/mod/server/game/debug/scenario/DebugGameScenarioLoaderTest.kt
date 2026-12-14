@@ -1,6 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingDecision
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingState
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.InterruptedDecisionBase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
@@ -98,6 +100,27 @@ class DebugGameScenarioLoaderTest {
 
         assertEquals(DebugGameScenarioLoadResult.Success(DEALER_FLOWER), result)
         assertEquals(listOf("admitted", "writer"), order)
+    }
+
+    /** 換上的那一次場地寫入持有內就停止那一場的歷史記錄：持有期間排隊的同桌寫入取得場地時，記錄已經停止。 */
+    @Test
+    fun `history recording stops before the next write at the table`() = runBlocking {
+        val fixture = Fixture(recordsHistory = true)
+        val matchId = fixture.storedGame().matchId
+        assertEquals(HistoryRecordingDecision.RECORDING, fixture.recordingDecision(matchId))
+        var seen: HistoryRecordingDecision? = null
+        var writer: Job? = null
+        fixture.presenter.onAdmit = {
+            writer = launch(start = CoroutineStart.UNDISPATCHED) {
+                fixture.store.writeVenue(fixture.tableId) { seen = fixture.recordingDecision(matchId) }
+            }
+        }
+
+        val result = fixture.loader.load(fixture.invokerId, DEALER_FLOWER)
+        checkNotNull(writer).join()
+
+        assertEquals(DebugGameScenarioLoadResult.Success(DEALER_FLOWER), result)
+        assertEquals(HistoryRecordingDecision.STOPPED_EXTERNALLY_MODIFIED, seen)
     }
 
     /** 壓力重播的每一次重複都把開局世代加一，以那一次實際採用的對局提交呈現。 */
@@ -649,7 +672,7 @@ class DebugGameScenarioLoaderTest {
     }
 
     /** 以權威儲存、正式開窗用例與台灣麻將補花流程組成的載入器。 */
-    private class Fixture(seed: (Game) -> Game = { it }) {
+    private class Fixture(recordsHistory: Boolean = false, seed: (Game) -> Game = { it }) {
         /** 情境輸入，提供開局前的對局與呼叫者。 */
         private val context = createRiichiScenarioContext()
 
@@ -736,7 +759,7 @@ class DebugGameScenarioLoaderTest {
         init {
             val componentRegistry = bundledCoreExtensionRegistries().componentRegistry
             runBlocking {
-                store.initializeVenueWrites { store.load(AuthoritativeStateSnapshot(games = mapOf(tableId to seed(context.currentGame)))) }
+                store.initializeVenueWrites { store.load(seededState(seed(context.currentGame), recordsHistory)) }
                 store.openVenueWrites()
                 PlayerMembershipRepositoryImpl().also { it.claim(invokerId, tableId) }
             }.let { membership ->
@@ -784,6 +807,14 @@ class DebugGameScenarioLoaderTest {
         suspend fun storedGame(): Game = assertNotNull(store.getGame(tableId))
 
         /**
+         * 場次目前的歷史記錄決策。
+         *
+         * @param matchId 場次。
+         * @return 記錄決策；沒有決策時為 null。
+         */
+        suspend fun recordingDecision(matchId: Uuid): HistoryRecordingDecision? = store.snapshot().historyRecordingState.decisionsByMatchId[matchId]
+
+        /**
          * 以 [change] 寫入場地目前的對局。
          *
          * @param change 由目前的對局算出要寫入的對局。
@@ -819,3 +850,15 @@ class DebugGameScenarioLoaderTest {
         const val NOTEN_DRAW = "mahjongcraft:riichi/debug/noten_declaration_exhaustive_draw"
     }
 }
+
+/**
+ * 載入器測試的初始權威狀態：牌桌上只有 [game]。
+ *
+ * @param game 牌桌上的對局。
+ * @param recordsHistory 為 true 時這一場正在記錄歷史。
+ * @return 初始狀態。
+ */
+private fun seededState(game: Game, recordsHistory: Boolean) = AuthoritativeStateSnapshot(
+    games = mapOf(game.id to game),
+    historyRecordingState = if (recordsHistory) HistoryRecordingState(decisionsByMatchId = mapOf(game.matchId to HistoryRecordingDecision.RECORDING)) else HistoryRecordingState(),
+)
