@@ -1556,6 +1556,7 @@ public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/MatchS
 }
 
 public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/MatchSettlementPresentationRequest {
+	public static final field Companion Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/MatchSettlementPresentationRequest$Companion;
 	public fun <init> (Ljava/lang/String;Ljava/util/List;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/util/List;
@@ -1566,6 +1567,10 @@ public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/MatchS
 	public final fun getRuleModuleId ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/MatchSettlementPresentationRequest$Companion {
+	public final fun of (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/Game;Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/MatchSettlementPresentationRequest;
 }
 
 public abstract interface class com/doublemoon1119/mahjongcraft/flow/common/game/model/PendingGameTransition {

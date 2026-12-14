@@ -5,9 +5,12 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableControllerState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MatchSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.MatchSettlementReplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.OutstandingVenueWork
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationMatchLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableContextResolver
@@ -34,6 +37,9 @@ import kotlin.uuid.Uuid
  * - 讀檔後第一次登記、桌面紀錄的條件都成立時，不清掉重擺，直接接手存檔中的桌面（見 [TableAdoption]）：保留紀錄的保存名單中的
  *   實體，只移除桌子附近不在名單內的這張桌子的實體；
  *   存檔中的實體還沒全部載入時維持等待。接手同樣在持有場地寫入期間完成，之後才讓場地以新的識別碼可用。
+ * - 讀檔時已結束、還沒回房的場次（[MatchSettlementReplays]）：桌子這次執行期第一次可用時，仍持有場地寫入，
+ *   重建的一律重新排出整場結算面板；接手的在保存名單中有這一場、還沒結束的面板時不重新排出，把整桌呈現期限延長到面板結束，
+ *   否則重新排出。之後同一場再重建不再排出。
  * - 場地正被持有或重建失敗時維持等待，每個 tick 結束時再試。
  * - 消失（[onLost]）或搬到別處（從可用改為等待重建）：場地改為不可用，並把一次決策計時的暫停排入這張桌子的
  *   [TableCleanupQueue]，不等定期處理。
@@ -55,6 +61,8 @@ import kotlin.uuid.Uuid
  * @property cleanupQueue 與桌子的權威清理依序執行計時的暫停與調整。
  * @property adoption 讀檔後判斷並接手存檔中的桌面。
  * @property outstanding 重建後忘記場地先前中斷的呈現。
+ * @property settlementReplays 讀檔時已結束、還沒回房的場次。
+ * @property settlementReplay 重新排出整場結算面板。
  */
 class TableSourceService(
     private val sources: TableSourceRegistry,
@@ -70,6 +78,8 @@ class TableSourceService(
     private val cleanupQueue: TableCleanupQueue,
     private val adoption: TableAdoption,
     private val outstanding: OutstandingVenueWork,
+    private val settlementReplays: MatchSettlementReplays,
+    private val settlementReplay: MatchSettlementReplay,
 ) : TableSourceEvents {
     /** 記錄重建與消失。 */
     private val logger = mahjongCraftLogger(TableSourceService::class)
@@ -94,6 +104,7 @@ class TableSourceService(
     fun startSession(server: MinecraftServer) {
         sources.clear()
         adoption.reset()
+        settlementReplays.start(store.published.value.snapshot.games.values)
         activeServer = server
     }
 
@@ -102,6 +113,7 @@ class TableSourceService(
         activeServer = null
         sources.clear()
         adoption.reset()
+        settlementReplays.clear()
     }
 
     /**
@@ -184,7 +196,14 @@ class TableSourceService(
                 sources.rebuilding(entry.tableId, activation) {
                     adoption.adopt(server, world, pos, step, checkNotNull(sources.spawnStamp(entry.tableId)))
                 }
-                return sources.activate(entry.tableId, pending.attempt, activation)
+                if (!sources.activate(entry.tableId, pending.attempt, activation)) return false
+                val key = step.record.presented?.presentationKey
+                replaySettlement(entry.tableId, table.state) {
+                    step.members.filterIsInstance<MatchSettlementPresentationEntity>()
+                        .filter { key != null && it.isBoundTo(key) && it.endGameTime > world.gameTime }
+                        .maxOfOrNull { it.endGameTime }
+                }
+                return true
             }
         }
         openingControls.current(entry.tableId)?.let(openingControls::retire)
@@ -198,7 +217,31 @@ class TableSourceService(
                 check(snapshotPresenter.present(server, game)) { "Could not lay out the table of game ${game.id}" }
             }
         }
-        return sources.activate(entry.tableId, pending.attempt, activation)
+        if (!sources.activate(entry.tableId, pending.attempt, activation)) return false
+        replaySettlement(entry.tableId, table.state) { null }
+        return true
+    }
+
+    /**
+     * 桌子剛可用、仍持有場地寫入時，為讀檔時已結束的場次決定是否重新排出整場結算面板，見類別說明。
+     *
+     * - 接手的實體中有這一場還沒結束的面板時不重新排出，把整桌呈現期限延長到面板結束，回房等面板播完。
+     * - 否則重新排出。呈現工作被接受時，加入當下已取得忙碌標記，之後才完成讀檔時取得的 lease，回房不會插在兩者之間。
+     *
+     * @param venueId 場地。
+     * @param tableState 控制方塊的桌子狀態，存放整桌呈現期限。
+     * @param livePanelEnd 接手的實體中這一場還沒結束的面板的結束時間。沒有時為 null。
+     */
+    private fun replaySettlement(venueId: Uuid, tableState: MahjongTableControllerState, livePanelEnd: () -> Long?) {
+        val game = matchLookup.currentGame(venueId)
+        val lease = settlementReplays.take(venueId, game?.matchId) ?: return
+        try {
+            if (game == null) return
+            val end = livePanelEnd()
+            if (end != null) tableState.extendPresentationUntil(end) else settlementReplay.replay(game)
+        } finally {
+            lease.complete()
+        }
     }
 
     /**

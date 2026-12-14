@@ -76,6 +76,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.Mahj
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.CommittedFactsDispatcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.GameEventExclusions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.LoggingGameEventDeliveryReporter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.MatchSettlementReplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ObserverResultPublication
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationMatchLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentedTables
@@ -182,6 +183,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.Entit
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.EntityMahjongRoundInfoPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.EntityMahjongTileSelectionConfirmPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.LocatedTablePresentationClearer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.MatchSettlementReplays
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.OrphanedTableCleanupService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.PersistentTableOverlayCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ReplacedTableWorldCleanup
@@ -310,7 +312,7 @@ val modServerModule = module {
         scoped<TableSourceRegistry>() bind TableActivations::class
         scoped<TrackerGamePresentationBusyGate>() bind GamePresentationBusyGate::class
         scoped<RemovedMatchCleanup>()
-        scoped<ServerThreadGamePresentationPublisher>() binds arrayOf(GamePresentationPublisher::class, TableSnapshotPresenter::class, TableSnapshotAdopter::class)
+        scoped<ServerThreadGamePresentationPublisher>() binds arrayOf(GamePresentationPublisher::class, TableSnapshotPresenter::class, TableSnapshotAdopter::class, MatchSettlementReplay::class)
         scoped<GameEventExclusions>()
         scoped<ObserverResultPublication>()
         scoped<ResultRetentionListener>() bind ObserverResultDeliveryListener::class
@@ -467,6 +469,7 @@ val modServerModule = module {
         scoped<EntityMahjongTileSelectionConfirmPresenter>() bind MahjongTileSelectionConfirmPresenter::class
         scoped<TableLifecycleService>()
         scoped<TableLocationValidationService>()
+        scoped<MatchSettlementReplays>()
         scoped<TableSourceService>() bind TableSourceEvents::class
         scoped<TablePropRefreshScheduler>()
         scoped<TableSpaceCellScanner> { TableSpaceObstructionScanner }

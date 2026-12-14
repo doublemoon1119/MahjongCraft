@@ -67,6 +67,14 @@ abstract class TablePresentationEntity(
         entityData.set(DISPLAY_CONFIRMED, true)
     }
 
+    /**
+     * 是否屬於 [key] 這個表演。只在伺服器使用。
+     *
+     * @param key 表演識別碼。
+     * @return 綁定的表演識別碼等於 [key] 時為 true。
+     */
+    fun isBoundTo(key: Uuid): Boolean = presentationKey == key
+
     override fun resetDisplayConfirmation() {
         entityData.set(DISPLAY_CONFIRMED, false)
     }

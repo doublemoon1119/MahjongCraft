@@ -7,7 +7,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchResultPlayer
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchSettlementPlayerPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundPlayerActivity
@@ -218,7 +217,6 @@ class AdvanceRoundUseCase(
                                 val advanceOutcome = AdvanceRoundOutcome(
                                     result = AdvanceRoundResult(finalState, isMatchOver = true),
                                     finalRankByPlayerId = finalRankByPlayerId,
-                                    aiPlayerIds = game.aiPlayerIds,
                                     matchSettlementRuleModuleId = module.id,
                                     wallStructure = null,
                                     initialPhysicalWallLayout = null,
@@ -422,20 +420,7 @@ class AdvanceRoundUseCase(
      * @return 排定終局呈現的動作。
      */
     private fun matchSettlement(adopted: Game, outcome: AdvanceRoundOutcome): () -> Unit {
-        val finalRankById = checkNotNull(outcome.finalRankByPlayerId)
-        val request = MatchSettlementPresentationRequest(
-            ruleModuleId = checkNotNull(outcome.matchSettlementRuleModuleId),
-            players = adopted.tableState.players.mapIndexed { seatIndex, player ->
-                MatchSettlementPlayerPresentation(
-                    playerId = player.id,
-                    seatIndex = seatIndex,
-                    isAi = player.id in outcome.aiPlayerIds,
-                    initialSeatIndex = player.initialSeatIndex,
-                    finalScore = player.score,
-                    finalRank = finalRankById.getValue(player.id),
-                )
-            },
-        )
+        val request = MatchSettlementPresentationRequest.of(adopted, checkNotNull(outcome.matchSettlementRuleModuleId))
         return { presentationPublisher.publishMatchSettlement(gameId = adopted.id, matchId = adopted.matchId, request = request) }
     }
 
@@ -448,7 +433,6 @@ class AdvanceRoundUseCase(
      *
      * @property result 對呼叫端回傳的回合推進結果。
      * @property finalRankByPlayerId 整場結束時規則算出的最終名次，牌譜與終局畫面共用。沒有結束時為 null。
-     * @property aiPlayerIds 整場結束時交易讀到的 AI 玩家，終局畫面用它標示。沒有結束時為空。
      * @property matchSettlementRuleModuleId 整場結束時結算這一場的規則模組。沒有結束時為 null。
      * @property wallStructure 新局的牌牆位置。沒有開新局時為 null。
      * @property initialPhysicalWallLayout 新局開始時的實體牌牆排列。沒有開新局時為 null。
@@ -462,7 +446,6 @@ class AdvanceRoundUseCase(
     private data class AdvanceRoundOutcome(
         val result: AdvanceRoundResult,
         val finalRankByPlayerId: Map<Uuid, Int>? = null,
-        val aiPlayerIds: Set<Uuid> = emptySet(),
         val matchSettlementRuleModuleId: String? = null,
         val wallStructure: Map<Uuid, TileWallPosition>?,
         val initialPhysicalWallLayout: TileWallPhysicalLayout?,

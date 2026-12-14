@@ -248,7 +248,8 @@ class ServerThreadGamePresentationPublisher(
     private val visibilityPolicy: GameVisibilityPolicy,
 ) : GamePresentationPublisher,
     TableSnapshotPresenter,
-    TableSnapshotAdopter {
+    TableSnapshotAdopter,
+    MatchSettlementReplay {
     /** 呈現略過、生成失敗與排程狀態的診斷記錄。 */
     private val logger = mahjongCraftLogger(ServerThreadGamePresentationPublisher::class)
 
@@ -484,16 +485,34 @@ class ServerThreadGamePresentationPublisher(
         // 對局結束：通知只屬於這桌的暫存設定清掉，不跨到下一場；gameId 就是該桌的 tableId（整個呈現層都以它查桌）。
         // 在發布時通知，不放在呈現工作內：呈現因換場、桌子不見或重建而略過時，通知仍要送出。
         tableEndListeners.notifyTableEnded(gameId)
+        launchMatchSettlement(gameId, matchId, request, operation = "publishMatchSettlement")
+    }
+
+    override fun replay(game: Game) {
+        if (serverHolder.current() == null) return
+        val request = MatchSettlementPresentationRequest.of(game, moduleRegistry.getModule(game.tableState.config).id)
+        launchMatchSettlement(game.id, game.matchId, request, operation = "replayMatchSettlement")
+    }
+
+    /**
+     * 加入排出整場結算面板的呈現工作，加入當下讓整桌忙碌，面板生成後把整桌呈現期限延長到面板結束。
+     *
+     * @param gameId 桌子識別碼。
+     * @param matchId 已結束的場次。
+     * @param request 面板顯示的資料。
+     * @param operation 診斷記錄與忙碌標記使用的名稱。
+     */
+    private fun launchMatchSettlement(gameId: Uuid, matchId: Uuid, request: MatchSettlementPresentationRequest, operation: String) {
         ownership.launch(
             venueId = gameId,
             matchId = matchId,
-            operation = "publishMatchSettlement",
+            operation = operation,
             blocksTable = true,
             capture = { activeTablePresentations.admit(gameId, matchId) },
         ) { world, presentationKey, _ ->
-            if (presentationKey == null || !presentationStillActive(gameId, presentationKey, "publishMatchSettlement")) return@launch
+            if (presentationKey == null || !presentationStillActive(gameId, presentationKey, operation)) return@launch
             try {
-                val resolved = tableContexts.resolve(world.server, gameId, "publishMatchSettlement") ?: return@launch
+                val resolved = tableContexts.resolve(world.server, gameId, operation) ?: return@launch
                 val end = matchSettlementScheduler.schedule(
                     world = resolved.world,
                     tableId = gameId,
@@ -506,7 +525,7 @@ class ServerThreadGamePresentationPublisher(
                 )
                 if (end != null) resolved.tableState.extendPresentationUntil(end)
             } catch (cause: Exception) {
-                logger.warn("Failed to publish match settlement for gameId={}", gameId, cause)
+                logger.warn("Failed to present the match settlement for gameId={} ({})", gameId, operation, cause)
             }
         }
     }
