@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSett
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchSettlementPresentationRequest
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
@@ -17,6 +18,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.service.OpeningWallStruc
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.PresentationReservation
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.toPresentation
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContextResolver
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.playerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
@@ -201,6 +204,7 @@ import kotlin.uuid.Uuid
  * @property tableStateDelivery 在呈現排定時捕捉桌子來源，手牌排列以這個來源寫入。
  * @property worldTickWaiter 等待指定世界時間的工具。
  * @property visibilityPolicy 以公共讀取者裁切全桌共用演出的牌面與外觀。
+ * @property actionContextResolver 選牌面板生效前重算玩家目前的決策。
  */
 class ServerThreadGamePresentationPublisher(
     private val characters: AiCharacterManager,
@@ -246,6 +250,7 @@ class ServerThreadGamePresentationPublisher(
     private val tableStateDelivery: TableStateDelivery,
     private val worldTickWaiter: WorldTickWaiter,
     private val visibilityPolicy: GameVisibilityPolicy,
+    private val actionContextResolver: PlayerActionContextResolver,
 ) : GamePresentationPublisher,
     TableSnapshotPresenter,
     TableSnapshotAdopter,
@@ -1373,12 +1378,15 @@ class ServerThreadGamePresentationPublisher(
      * 委派給 [tileSelectionConfirmPresenter]，採「建 Presentation、丟給專屬 presenter」的分工——桌子被移除時的清除走 [TableLifecycleService.onBlockReplaced] 直接呼叫
      * 同一個 presenter 的 `clear()`，不經過這裡。
      */
-    override fun publishTileSelectionStarted(gameId: Uuid, matchId: Uuid, playerId: Uuid) {
+    override fun publishTileSelectionStarted(gameId: Uuid, playerId: Uuid, decision: PlayerDecisionIdentity, decisionKey: String) {
         if (serverHolder.current() == null) {
             logger.debug("Skipped a table presentation for game {} because the server is not running (step: publishTileSelectionStarted)", gameId)
             return
         }
+        val matchId = decision.matchId
         ownership.launch(gameId, matchId, "publishTileSelectionStarted", blocksTable = false) { world, game ->
+            // 收到開始之後決策已改變（例如逾時代打），不替舊決策裝上面板。
+            if (game.playerDecisionIdentity(playerId, actionContextResolver) != decision) return@launch
             val resolved = tableContexts.resolve(world.server, gameId, "publishTileSelectionStarted") ?: return@launch
             val tableState = game.tableState
             val seatIndex = tableState.players.indexOfFirst { it.id == playerId }
@@ -1393,17 +1401,22 @@ class ServerThreadGamePresentationPublisher(
                     seatLayout = MahjongTableSeatLayout.forPlayerCount(tableState.players.size),
                     seatIndex = seatIndex,
                     holderId = playerId,
+                    decisionKey = decisionKey,
                 ),
             )
         }
     }
 
-    /** 找不到既有面板時視為 no-op，不記警告——選牌提前結束、面板已被 fallback 逾時清除都是正常情境。 */
-    override fun publishTileSelectionEnded(gameId: Uuid, matchId: Uuid, playerId: Uuid) {
+    /**
+     * 只清 [decisionKey] 這個決策的面板，不看對局現在在等哪個決策：提交被採用後決策已前進，仍要清掉自己的面板。
+     * 找不到面板時視為 no-op，不記警告——面板沒有裝上（例如決策在開始生效前已改變）是正常情境。
+     */
+    override fun publishTileSelectionEnded(gameId: Uuid, playerId: Uuid, decision: PlayerDecisionIdentity, decisionKey: String) {
         if (serverHolder.current() == null) return
+        val matchId = decision.matchId
         ownership.launch(gameId, matchId, "publishTileSelectionEnded", blocksTable = false) { world, _ ->
             val resolved = tableContexts.resolve(world.server, gameId, "publishTileSelectionEnded") ?: return@launch
-            tileSelectionConfirmPresenter.clearForPlayer(gameId, matchId, resolved.location, playerId)
+            tileSelectionConfirmPresenter.clearForPlayer(gameId, matchId, resolved.location, playerId, decisionKey)
         }
     }
 

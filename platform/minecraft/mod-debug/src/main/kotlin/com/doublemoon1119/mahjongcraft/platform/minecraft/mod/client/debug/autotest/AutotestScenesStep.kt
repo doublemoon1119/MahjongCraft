@@ -1,13 +1,20 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.BuiltInGameActionIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionHudController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiGameActionVoiceSoundIds
+import kotlinx.coroutines.withContext
 import net.minecraft.core.registries.BuiltInRegistries
+import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.Entity
 import org.koin.core.context.GlobalContext
+import kotlin.uuid.toKotlinUuid
 
 /**
  * 在開局的牌桌上依序載入日麻的 debug 場景，以玩家的身分做出場景預期的操作，檢查結果並截圖。
@@ -77,6 +84,42 @@ internal object AutotestScenesStep : AutotestStep {
     }
 
     /**
+     * 輪到本機玩家打牌時，以玩家右鍵的方式點剛摸到的牌，等伺服器把它打進牌河。
+     *
+     * - 點擊經過遊戲的實體互動，與玩家在遊戲中右鍵相同。
+     * - 點擊期間停住決策計時，打出的必定是點的那張，不會是逾時自動打牌。
+     * - 停住計時後等本機提示與伺服器為這位玩家建立的提示相同，點擊帶的就是伺服器會核對的決策鍵。
+     *
+     * @param context 步驟環境。
+     */
+    private suspend fun clickDrawnTile(context: AutotestContext) {
+        val tableId = checkNotNull(AutotestTable.tableId)
+        val player = checkNotNull(context.client.player)
+        val playerId = player.uuid.toKotlinUuid()
+        val services = AutotestWorldServices.services()
+        val debug = AutotestWorldServices.debug()
+        debug.decisionTimerHold.open(tableId).use {
+            // 停住之後校正一次：之前讀到「沒有停住」的校正都已結束，它們建立的計時在這次校正暫停。
+            withContext(services.dispatchers.main) { debug.decisionAvailability.reconcile(tableId) }
+            val synced = context.waitUntil {
+                val key = context.currentPrompt?.decisionKey
+                val game = services.gameRepository.getGame(tableId)
+                key != null && game != null && key == services.decisionPromptFactory.create(game, playerId, PlayerDecisionPhase.OWN_TURN)?.decisionKey
+            }
+            if (!context.check("The local player's discard is prompted", synced, context.offeredActions())) return
+            val drawn = services.gameRepository.getGame(tableId)?.tableState?.players?.firstOrNull { it.id == playerId }?.hand?.lastDrawn
+            if (!context.check("The local player has a drawn tile", drawn != null) || drawn == null) return
+            val tile = currentMatchTiles(context.client, tableId)[drawn.id]
+            if (!context.check("The drawn tile is on the client", tile != null) || tile == null) return
+            context.client.gameMode?.interact(player, tile, InteractionHand.MAIN_HAND)
+            val discarded = context.waitUntil {
+                services.gameRepository.getGame(tableId)?.tableState?.players?.firstOrNull { it.id == playerId }?.discardPile?.entries?.lastOrNull()?.tile?.id == drawn.id
+            }
+            context.check("Clicking the drawn tile discards it", discarded)
+        }
+    }
+
+    /**
      * 包牌前的碰：上家打出的牌可以碰。
      *
      * @param context 步驟環境。
@@ -128,7 +171,7 @@ internal object AutotestScenesStep : AutotestStep {
     /** 依序載入的日麻場景。 */
     private val SCENARIOS = listOf(
         Scenario(name = "wall_opening") {},
-        Scenario(name = "meld_showcase") {},
+        Scenario(name = "meld_showcase", play = ::clickDrawnTile),
         Scenario(name = "ippatsu_tsumo", play = ::playIppatsuTsumo),
         Scenario(name = "before_pao_pon", play = ::playBeforePaoPon),
     )

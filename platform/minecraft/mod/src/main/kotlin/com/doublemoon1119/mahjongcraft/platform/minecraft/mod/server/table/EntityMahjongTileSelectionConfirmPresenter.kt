@@ -27,7 +27,8 @@ import kotlin.uuid.Uuid
  *
  * - 一組面板由 [MahjongTileTableLayout.TILE_SELECTION_CONFIRM_SEGMENT_COUNT] 個 entity 拼成，見
  *   `MahjongTileSelectionConfirmEntity` 的 KDoc。
- * - 與 [EntityMahjongRoundInfoPresenter] 不同，每次 [present] 一律先清掉這位玩家既有的整組，再生成一組全新的，不找既有的來更新。
+ * - 與 [EntityMahjongRoundInfoPresenter] 不同，[present] 不更新既有的面板：這位玩家已有同一決策的完整一組時不動，
+ *   否則先清掉既有的整組，再生成一組全新的。
  * - 這個呈現只在多選選牌開始時觸發一次，不會頻繁呼叫，重新生成的成本可以忽略。
  *
  * @property server 這個世界的伺服器，以它解析桌子所在的世界。
@@ -47,7 +48,11 @@ class EntityMahjongTileSelectionConfirmPresenter(
             return MahjongTileSelectionConfirmPresentationResult.TABLE_NOT_FOUND
         }
 
-        findManagedPanelsForHolder(world, presentation.tableId, presentation.matchId, controllerPos, presentation.holderId).forEach { it.discard() }
+        val existing = findManagedPanelsForHolder(world, presentation.tableId, presentation.matchId, controllerPos, presentation.holderId)
+        // 同一決策重複送達的開始：完整的一組已在，不重裝。上次生成失敗時面板已全部移除，這裡會重新生成。
+        val complete = existing.size == MahjongTileTableLayout.TILE_SELECTION_CONFIRM_SEGMENT_COUNT && existing.all { it.decisionKey == presentation.decisionKey }
+        if (complete) return MahjongTileSelectionConfirmPresentationResult.PRESENTED
+        existing.forEach { it.discard() }
 
         val primarySegmentIndex = (MahjongTileTableLayout.TILE_SELECTION_CONFIRM_SEGMENT_COUNT - 1) / 2
         val spawned = mutableListOf<MahjongTileSelectionConfirmEntity>()
@@ -66,6 +71,7 @@ class EntityMahjongTileSelectionConfirmPresenter(
                     tableId = presentation.tableId,
                     matchId = presentation.matchId,
                     playerId = presentation.holderId,
+                    decisionKey = presentation.decisionKey,
                     segmentIndex = segmentIndex,
                     isPrimary = segmentIndex == primarySegmentIndex,
                 )
@@ -80,10 +86,10 @@ class EntityMahjongTileSelectionConfirmPresenter(
         return MahjongTileSelectionConfirmPresentationResult.PRESENTED
     }
 
-    override fun clearForPlayer(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation, holderId: Uuid): Int {
+    override fun clearForPlayer(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation, holderId: Uuid, decisionKey: String): Int {
         val world = resolveWorld(tableLocation) ?: return 0
         val controllerPos = tableLocation.toBlockPos()
-        val panels = findManagedPanelsForHolder(world, tableId, matchId, controllerPos, holderId)
+        val panels = findManagedPanelsForHolder(world, tableId, matchId, controllerPos, holderId).filter { it.decisionKey == decisionKey }
         panels.forEach { it.discard() }
         return panels.size
     }

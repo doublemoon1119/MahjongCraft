@@ -24,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterTargetPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.ResultNamesPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPreviewPayloadDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ManagedTileClickDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSubmissionResultDto
@@ -128,6 +129,14 @@ object MahjongChannels {
     val decisionSelection = C2SChannel(
         id = "decision_selection",
         serializer = PlayerDecisionSelectionDto.serializer(),
+        rateLimit = C2SRateLimits.decisionSelection,
+        maxPayloadBytes = C2SRateLimits.DECISION_SELECTION_BYTES,
+    )
+
+    /** 玩家右鍵受牌局管理的牌。 */
+    val managedTileClick = C2SChannel(
+        id = "managed_tile_click",
+        serializer = ManagedTileClickDto.serializer(),
         rateLimit = C2SRateLimits.decisionSelection,
         maxPayloadBytes = C2SRateLimits.DECISION_SELECTION_BYTES,
     )

@@ -25,20 +25,25 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.playerDecisionId
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ManagedTileClickDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionKindDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSubmissionResultDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSubmissionResultKindDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionPromptDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTileInteraction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.ClientRequestIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.notification.ImmediatePlayerFeedback
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.PlayerReplyTarget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldReplyGate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.canReachEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.GameTurnStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
@@ -46,6 +51,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import net.minecraft.server.level.ServerPlayer
 import kotlin.uuid.Uuid
+import kotlin.uuid.toJavaUuid
 import kotlin.uuid.toKotlinUuid
 
 /**
@@ -77,6 +83,7 @@ import kotlin.uuid.toKotlinUuid
  * @property visibilityPolicy 依本人的讀取權裁切手牌與副露牌面。
  * @property replyGate 建立請求的回覆對象；提交結果只送回原提交的連線。
  * @property gameplayAdmission 是否准許遊戲推進。不准許時（例如世界暫停）拒絕操作，提示稍後再試。
+ * @property immediateFeedback 在伺服器主執行緒立即送出回饋，供只送給原連線的回饋使用。
  */
 class MahjongTableGameActionService(
     private val scope: AppCoroutineScope,
@@ -98,21 +105,92 @@ class MahjongTableGameActionService(
     private val visibilityPolicy: GameVisibilityPolicy,
     private val replyGate: WorldReplyGate,
     private val gameplayAdmission: GameplayAdmission,
+    private val immediateFeedback: ImmediatePlayerFeedback,
 ) {
     /** 對局命令與自動銜接失敗時的專用 logger。 */
     private val logger = mahjongCraftLogger(MahjongTableGameActionService::class)
 
     /**
-     * 處理實體手牌右鍵。立直等「宣告 + 選牌」動作由操作 HUD 端在進入選牌模式後直接送出
-     * [PlayerDecisionSelectionKindDto.ACTION]（見 [select]），不會經過這裡，故一律視為一般捨牌。
+     * 處理客戶端送來的受牌局管理牌右鍵，一律視為一般捨牌。立直等「宣告 + 選牌」動作由操作 HUD 端在進入選牌模式後直接送出
+     * [PlayerDecisionSelectionKindDto.ACTION]（見 [select]），不會經過這裡。在伺服器主執行緒呼叫。
      *
-     * @param player 執行互動的玩家。
-     * @param tileId 被互動的手牌識別碼。
-     * @param matchId 被互動的牌所屬的場次。場地已不是這一場時不執行，見 [discard]。
+     * - 被點的實體要在玩家所在的世界、屬於封包的桌子、場次與牌，玩家不是旁觀者，實體在世界邊界內而且在原版的實體互動距離內；
+     *   不符時不處理。
+     * - 牌不屬於目前場次回報局面已改變；不是自己的手牌回報不合法操作。
+     * - [ManagedTileClickDto.decisionKey] 要是玩家目前的提示決策鍵（客戶端沒有提示時為空字串）；不同時回報局面已改變。
+     *   相同時以那份提示的決策派送捨牌，交易內決策已改變時同樣回報局面已改變，見 [GameFlowCoordinator.dispatch]。
+     * - 兩邊都沒有提示時不派送：沒有等這位玩家的決策，捨牌不可能合法。不是這位玩家的回合時回報不是你的回合，否則回報不合法操作。
+     * - 派送前重驗連線，已換連線時不派送；回饋只送給原連線。
+     *
+     * @param player 點牌的玩家。
+     * @param click 被點的牌與點擊時的決策鍵。
      */
-    fun interactWithHandTile(player: ServerPlayer, tileId: Uuid, matchId: Uuid) {
+    fun clickManagedTile(player: ServerPlayer, click: ManagedTileClickDto) {
         if (dataStatus.rejectIfUnavailable(player)) return
-        discard(player, tileId, expectedMatchId = matchId)
+        val entityId = parseCanonicalUuidOrNull(click.entityId) ?: return
+        val tableId = parseCanonicalUuidOrNull(click.tableId) ?: return
+        val matchId = parseCanonicalUuidOrNull(click.matchId) ?: return
+        val tileId = parseCanonicalUuidOrNull(click.tileId) ?: return
+        if (player.isSpectator) return
+        val entity = player.serverLevel().getEntity(entityId.toJavaUuid()) as? MahjongTileEntity ?: return
+        val sameTile = entity.managedByGame && entity.managedTableId == tableId && entity.managedMatchId == matchId && entity.logicalTileId == tileId
+        if (!sameTile || !entity.level().worldBorder.isWithinBounds(entity.blockPosition()) || !canReachEntity(player, entity)) return
+        discardClickedTile(player, tableId, matchId, tileId, click.decisionKey)
+    }
+
+    /**
+     * 處理已核對過實體的點牌，見 [clickManagedTile]。在伺服器主執行緒呼叫。
+     *
+     * @param player 點牌的玩家。
+     * @param tableId 牌所屬麻將桌。
+     * @param matchId 牌所屬場次。
+     * @param tileId 被點的牌。
+     * @param decisionKey 點擊時客戶端的提示決策鍵。
+     */
+    internal fun discardClickedTile(player: ServerPlayer, tableId: Uuid, matchId: Uuid, tileId: Uuid, decisionKey: String) {
+        val playerId = player.uuid.toKotlinUuid()
+        val reply = replyGate.replyTo(player)
+        val feedback = replyFeedback(reply)
+        scope.launch {
+            val game = gameRepository.getGame(tableId)
+            when (ManagedTileInteraction.decide(game, matchId, playerId, tileId)) {
+                ManagedTileInteraction.TableChanged -> feedback(MinecraftPlayerFeedback.TableChanged)
+                ManagedTileInteraction.NotOwnHandTile -> feedback(MinecraftPlayerFeedback.IllegalGameAction)
+                is ManagedTileInteraction.Dispatch -> {
+                    val resolved = game?.let { promptFactory.resolve(it, playerId) }
+                    if (resolved?.prompt?.decisionKey.orEmpty() != decisionKey) {
+                        feedback(MinecraftPlayerFeedback.TableChanged)
+                        return@launch
+                    }
+                    if (resolved == null) {
+                        // 不派送：沒有決策可以綁定，晚到的點擊不能在之後才輪到的決策捨牌。
+                        val ownTurn = game?.tableState?.currentPlayer?.id == playerId
+                        feedback(if (ownTurn) MinecraftPlayerFeedback.IllegalGameAction else MinecraftPlayerFeedback.NotYourTurn)
+                        return@launch
+                    }
+                    // 已換連線時不派送：舊連線晚到的點擊不替新連線捨牌。
+                    if (!reply.send {}) return@launch
+                    execute(
+                        gameId = tableId,
+                        playerId = playerId,
+                        command = GameCommand.Discard(tileId),
+                        expectedDecision = resolved.decision,
+                        expectedMatchId = matchId,
+                        feedback = feedback,
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * 只送給 [reply] 原連線的回饋：送出前在伺服器主執行緒重驗連線，已換連線、離線或存檔不再就緒時不送。
+     *
+     * @param reply 原請求的回覆對象。
+     * @return 送出回饋的動作。
+     */
+    private fun replyFeedback(reply: PlayerReplyTarget): (MinecraftPlayerFeedback) -> Unit = { feedback ->
+        scope.launch { reply.send { player -> immediateFeedback.publishNow(player.server, reply.playerId, feedback) } }
     }
 
     /**
@@ -129,7 +207,7 @@ class MahjongTableGameActionService(
             if (selection.kind == PlayerDecisionSelectionKindDto.BEGIN_TILE_SELECTION) {
                 try {
                     resolveSelectionPrompt(playerId, selection)?.let { resolved ->
-                        handleBeginTileSelection(resolved.gameId, resolved.matchId, playerId, resolved.prompt, selection)
+                        handleBeginTileSelection(resolved, playerId, selection, reply)
                     }
                 } catch (cancellation: CancellationException) {
                     throw cancellation
@@ -207,7 +285,7 @@ class MahjongTableGameActionService(
                         decision = ActionDecision(resolved.gameId, resolved.decision),
                     )
                     if (actionResult == PlayerDecisionSubmissionResultKindDto.ACCEPTED) {
-                        presentationPublisher.publishTileSelectionEnded(resolved.gameId, resolved.matchId, playerId)
+                        presentationPublisher.publishTileSelectionEnded(resolved.gameId, playerId, resolved.decision, resolved.prompt.decisionKey)
                     }
                     actionResult
                 }
@@ -226,7 +304,7 @@ class MahjongTableGameActionService(
                 } else {
                     val commandResult = submitRuleDecision(RuleDecisionSubmission.Tiles(parsedIds.filterNotNull().toSet()))
                     if (commandResult == PlayerDecisionSubmissionResultKindDto.ACCEPTED) {
-                        presentationPublisher.publishTileSelectionEnded(resolved.gameId, resolved.matchId, playerId)
+                        presentationPublisher.publishTileSelectionEnded(resolved.gameId, playerId, resolved.decision, resolved.prompt.decisionKey)
                     }
                     commandResult
                 }
@@ -267,7 +345,7 @@ class MahjongTableGameActionService(
      * 已驗證且仍有效的 prompt 與所屬對局。
      *
      * @property gameId prompt 所屬對局識別碼。
-     * @property matchId prompt 所屬的場次，選牌呈現的開始與結束都歸屬這一場。
+     * @property matchId prompt 所屬的場次。經選牌確認面板送出時，面板要屬於這一場。
      * @property prompt 目前權威 prompt。
      * @property decision prompt 所屬的決策。
      * @property actions prompt 列出的合法動作。
@@ -285,25 +363,28 @@ class MahjongTableGameActionService(
     /**
      * 驗證開始多選的呈現意圖。此訊號不屬於最終提交，因此不回傳 submission ACK。
      *
-     * @param gameId 對局識別碼。
-     * @param matchId prompt 所屬的場次。
+     * 面板帶著提示所屬的決策交給呈現，生效時決策已改變就不裝上，見 [GamePresentationPublisher.publishTileSelectionStarted]。
+     * 交給呈現前重驗連線：已換連線時不裝上，舊連線晚到的開始不替新連線裝面板。
+     *
+     * @param resolved 已驗證的目前 prompt 與所屬對局。
      * @param playerId 玩家識別碼。
-     * @param prompt 已驗證的目前 prompt。
      * @param selection 開始多選的請求。
+     * @param reply 原請求的回覆對象。
      */
-    private fun handleBeginTileSelection(
-        gameId: Uuid,
-        matchId: Uuid,
+    private suspend fun handleBeginTileSelection(
+        resolved: ResolvedSelectionPrompt,
         playerId: Uuid,
-        prompt: PlayerDecisionPromptDto,
         selection: PlayerDecisionSelectionDto,
+        reply: PlayerReplyTarget,
     ) {
+        val prompt = resolved.prompt
         val maxCount = if (selection.token == null) {
             (prompt.ruleDecision as? RuleDecisionPromptDto.TileSelection)?.maxCount
         } else {
             prompt.actions.firstOrNull { it.token == selection.token }?.tileSelection?.maxCount
         }
-        if (maxCount != null && maxCount > 1) presentationPublisher.publishTileSelectionStarted(gameId, matchId, playerId)
+        if (maxCount == null || maxCount <= 1) return
+        reply.send { presentationPublisher.publishTileSelectionStarted(resolved.gameId, playerId, resolved.decision, prompt.decisionKey) }
     }
 
     /**
@@ -462,6 +543,7 @@ class MahjongTableGameActionService(
      * @param adoption 這次命令的採用紀錄。
      * @param expectedDecision 玩家送出時看到的決策，見 [GameFlowCoordinator.dispatch]。null 時依送出當下的局面執行。
      * @param expectedMatchId 送出依據的那一場，見 [GameFlowCoordinator.dispatch]。null 時不檢查。
+     * @param feedback 送出這次操作的回饋。預設送給 [playerId] 目前的連線。
      * @return 可回覆給 client 的提交結果種類。
      */
     private suspend fun execute(
@@ -471,6 +553,7 @@ class MahjongTableGameActionService(
         adoption: CommandAdoption = CommandAdoption(),
         expectedDecision: PlayerDecisionIdentity? = null,
         expectedMatchId: Uuid? = null,
+        feedback: (MinecraftPlayerFeedback) -> Unit = { feedbackPublisher.publish(playerId, it) },
     ): PlayerDecisionSubmissionResultKindDto {
         val paused = !gameplayAdmission.isOpen()
         if (paused || busyTracker.isBusy(gameId)) {
@@ -479,13 +562,14 @@ class MahjongTableGameActionService(
                 playerId = playerId,
                 expectedDecision = expectedDecision,
                 expectedMatchId = expectedMatchId,
-                feedback = if (paused) MinecraftPlayerFeedback.WorldPaused else MinecraftPlayerFeedback.TableAnimationBusy,
+                reason = if (paused) MinecraftPlayerFeedback.WorldPaused else MinecraftPlayerFeedback.TableAnimationBusy,
+                feedback = feedback,
             )
         }
         val result = try {
             gameplayAdmission.guarding {
                 gameFlowCoordinator.dispatch(gameId, playerId, command, adoption = adoption, expectedDecision = expectedDecision, expectedMatchId = expectedMatchId)
-            } ?: return heldDispatchResult(gameId, playerId, adoption, expectedDecision, expectedMatchId)
+            } ?: return heldDispatchResult(gameId, playerId, adoption, expectedDecision, expectedMatchId, feedback)
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (throwable: Throwable) {
@@ -502,7 +586,7 @@ class MahjongTableGameActionService(
             },
             publishRejection = { error ->
                 val ruleModuleId = gameRepository.getGame(gameId)?.let { game -> moduleRegistry.getModule(game.tableState.config).id }
-                feedbackPublisher.publish(playerId, MinecraftGameFeedbackResolver.actionError(error, ruleModuleId))
+                feedback(MinecraftGameFeedbackResolver.actionError(error, ruleModuleId))
             },
             // 推進的最後會補做真人自動摸牌。
             requestAdvance = { advanceManager.request(gameId) },
@@ -510,13 +594,14 @@ class MahjongTableGameActionService(
     }
 
     /**
-     * 暫時不能操作（世界暫停或動畫進行中）時的回覆。決策或場次已改變時以過期為準，否則以 [feedback] 提示稍後再試。
+     * 暫時不能操作（世界暫停或動畫進行中）時的回覆。決策或場次已改變時以過期為準，否則以 [reason] 提示稍後再試。
      *
      * @param gameId 對局識別碼。
      * @param playerId 發出命令的玩家識別碼。
      * @param expectedDecision 玩家送出時看到的決策。null 時不檢查。
      * @param expectedMatchId 送出依據的那一場。null 時不檢查。
-     * @param feedback 暫時不能操作的原因。
+     * @param reason 暫時不能操作的原因。
+     * @param feedback 送出回饋。
      * @return 可回覆給 client 的提交結果種類。
      */
     private suspend fun rejectWhileWaiting(
@@ -524,15 +609,16 @@ class MahjongTableGameActionService(
         playerId: Uuid,
         expectedDecision: PlayerDecisionIdentity?,
         expectedMatchId: Uuid?,
-        feedback: MinecraftPlayerFeedback,
+        reason: MinecraftPlayerFeedback,
+        feedback: (MinecraftPlayerFeedback) -> Unit,
     ): PlayerDecisionSubmissionResultKindDto {
         val current = if (expectedDecision != null || expectedMatchId != null) gameRepository.getGame(gameId) else null
         val decisionChanged = expectedDecision != null && current?.playerDecisionIdentity(playerId, actionContextResolver) != expectedDecision
         if (decisionChanged || (expectedMatchId != null && current?.matchId != expectedMatchId)) {
-            feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.TableChanged)
+            feedback(MinecraftPlayerFeedback.TableChanged)
             return PlayerDecisionSubmissionResultKindDto.STALE
         }
-        feedbackPublisher.publish(playerId, feedback)
+        feedback(reason)
         return PlayerDecisionSubmissionResultKindDto.REJECTED
     }
 
@@ -545,6 +631,7 @@ class MahjongTableGameActionService(
      * @param adoption 這次命令的採用紀錄。
      * @param expectedDecision 玩家送出時看到的決策。null 時不檢查。
      * @param expectedMatchId 送出依據的那一場。null 時不檢查。
+     * @param feedback 送出回饋。
      * @return 可回覆給 client 的提交結果種類。
      */
     private suspend fun heldDispatchResult(
@@ -553,6 +640,7 @@ class MahjongTableGameActionService(
         adoption: CommandAdoption,
         expectedDecision: PlayerDecisionIdentity?,
         expectedMatchId: Uuid?,
+        feedback: (MinecraftPlayerFeedback) -> Unit,
     ): PlayerDecisionSubmissionResultKindDto {
         if (adoption.accepted) {
             advanceManager.request(gameId)
@@ -563,7 +651,8 @@ class MahjongTableGameActionService(
             playerId = playerId,
             expectedDecision = expectedDecision,
             expectedMatchId = expectedMatchId,
-            feedback = MinecraftPlayerFeedback.WorldPaused,
+            reason = MinecraftPlayerFeedback.WorldPaused,
+            feedback = feedback,
         )
     }
 

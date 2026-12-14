@@ -658,6 +658,8 @@ class WorldRuntimeLifecycle(
         packets.on(MahjongChannels.roomAction) { _, player, action -> services.roomService.handleRoomAction(player, action) }
         // 操作 HUD 的候選選擇，實際合法性仍由伺服器目前 prompt 與正式流程驗證。
         packets.on(MahjongChannels.decisionSelection) { _, player, selection -> services.gameActionService.select(player, selection) }
+        // 右鍵受牌局管理的牌，例如自己回合直接點手牌捨牌。
+        packets.on(MahjongChannels.managedTileClick) { _, player, click -> services.gameActionService.clickManagedTile(player, click) }
         // 客戶端加入世界後主動送出的快照補送請求；麻將停用時直接略過、不提示玩家。
         packets.on(MahjongChannels.requestSnapshot) { _, player, _ ->
             if (services.dataStatus.isMahjongAvailable) services.playerConnections.onSnapshotRequested(services.replyGate.replyTo(player))

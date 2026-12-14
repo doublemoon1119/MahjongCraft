@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailu
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTimeSource
@@ -147,16 +148,129 @@ class MahjongTableGameActionServiceTest {
         fixture.gameRepo.updateGame(gameId) { original.copy(matchId = Uuid.random()) to Unit }
         val replaced = assertNotNull(fixture.gameRepo.getGame(gameId))
 
-        fixture.interact(gameId, drawnTileId, original.matchId)
+        fixture.click(gameId, drawnTileId, original.matchId)
 
         assertEquals(replaced, fixture.gameRepo.getGame(gameId))
         assertTrue(fixture.advanced.isEmpty())
         assertTrue(MinecraftPlayerFeedback.TableChanged in fixture.feedback, "feedback: ${fixture.feedback}")
 
-        fixture.interact(gameId, drawnTileId, replaced.matchId)
+        fixture.click(gameId, drawnTileId, replaced.matchId)
 
         assertNull(fixture.gameRepo.getGame(gameId)!!.tableState.players.first { it.id == dealerId }.hand.lastDrawn)
         assertEquals(listOf(gameId), fixture.advanced)
+    }
+
+    /**
+     * 開始多選帶著提示所屬的決策與決策鍵交給呈現：
+     *
+     * - 交給呈現的決策與提示的決策相同，呈現可以據此略過已過期的開始。
+     * - 連線在交給呈現前被新的連線取代時不交，舊連線晚到的開始不替新連線裝面板。
+     */
+    @Test
+    fun `beginning a tile selection hands over the prompted decision`() = runBlocking {
+        val fixture = Fixture()
+        val gameId = fixture.createStartedGame()
+        fixture.openWindow(gameId, RuleSubmission.TILES, maxCount = 2)
+        val resolved = assertNotNull(fixture.promptFactory.resolve(fixture.gameRepo.getGame(gameId)!!, fixture.dealerId(gameId)))
+        val begin = selection(gameId, resolved.prompt.decisionKey, PlayerDecisionSelectionKindDto.BEGIN_TILE_SELECTION, token = null, tileIds = emptyList())
+
+        fixture.begin(gameId, begin, beforeDrain = { runBlocking { fixture.reconnect(gameId) } })
+
+        assertTrue(fixture.tileSelectionStarted.isEmpty(), "started: ${fixture.tileSelectionStarted}")
+
+        fixture.begin(gameId, begin)
+
+        assertEquals(listOf(resolved.decision to resolved.prompt.decisionKey), fixture.tileSelectionStarted)
+    }
+
+    /**
+     * 點牌帶著點擊時的提示決策鍵，只對那個決策捨牌：
+     *
+     * - 鍵是較早的決策、或客戶端沒有提示（空字串）而現在輪到自己時不捨牌，回報局面已改變。
+     * - 鍵與目前的提示相同時捨牌。
+     */
+    @Test
+    fun `a tile click only discards for the decision it was made in`() = runBlocking {
+        val fixture = Fixture()
+        val gameId = fixture.createOwnTurnGame()
+        val game = assertNotNull(fixture.gameRepo.getGame(gameId))
+        val drawnTileId = assertNotNull(game.tableState.currentPlayer.hand.lastDrawn).id
+
+        fixture.click(gameId, drawnTileId, game.matchId, decisionKey = "older-decision")
+        fixture.click(gameId, drawnTileId, game.matchId, decisionKey = "")
+
+        assertEquals(game, fixture.gameRepo.getGame(gameId))
+        assertEquals(listOf<MinecraftPlayerFeedback>(MinecraftPlayerFeedback.TableChanged, MinecraftPlayerFeedback.TableChanged), fixture.feedback)
+        assertTrue(fixture.advanced.isEmpty())
+
+        fixture.click(gameId, drawnTileId, game.matchId)
+
+        val dealerId = game.tableState.currentPlayer.id
+        assertNull(fixture.gameRepo.getGame(gameId)!!.tableState.players.first { it.id == dealerId }.hand.lastDrawn)
+        assertEquals(listOf(gameId), fixture.advanced)
+    }
+
+    /** 沒有輪到的玩家在沒有提示時點自己的牌：不派送捨牌，回報不是你的回合，之後輪到時也不會因這次點擊捨牌。 */
+    @Test
+    fun `a tile click without a prompt is never dispatched`() = runBlocking {
+        val fixture = Fixture()
+        val gameId = fixture.createOwnTurnGame()
+        val game = assertNotNull(fixture.gameRepo.getGame(gameId))
+        val waiting = game.tableState.players.first { it.id != game.tableState.currentPlayer.id }
+        assertNull(fixture.promptFactory.resolve(game, waiting.id), "The waiting player has no prompt")
+        fixture.onBusyCheck = { error("A click without a prompt reached the coordinator") }
+
+        fixture.click(gameId, waiting.hand.standingTiles.first().id, game.matchId, decisionKey = "", playerId = waiting.id)
+
+        assertEquals(game, fixture.gameRepo.getGame(gameId))
+        assertEquals(listOf<MinecraftPlayerFeedback>(MinecraftPlayerFeedback.NotYourTurn), fixture.feedback)
+        assertTrue(fixture.advanced.isEmpty())
+    }
+
+    /** 點牌驗證決策鍵之後、寫入之前決策換掉時不捨牌，回報局面已改變，對局停在換掉之後的樣子。 */
+    @Test
+    fun `a tile click whose decision changes before the write does not discard`() = runBlocking {
+        val fixture = Fixture()
+        val gameId = fixture.createOwnTurnGame()
+        val game = assertNotNull(fixture.gameRepo.getGame(gameId))
+        val drawnTileId = assertNotNull(game.tableState.currentPlayer.hand.lastDrawn).id
+        val key = fixture.currentKey(gameId)
+        var changed: Game? = null
+        fixture.onBusyCheck = {
+            if (changed == null) {
+                runBlocking {
+                    // 換一張同牌面的摸牌：仍輪到莊家，但已是另一個決策，原本點的牌也不在手上。
+                    fixture.gameRepo.updateGame(gameId) { current ->
+                        val dealer = current!!.tableState.currentPlayer
+                        val redrawn = dealer.hand.copy(lastDrawn = FakeIdentifiedTileFactory.create(DRAWN_TILE))
+                        current.copy(tableState = current.tableState.copy(players = current.tableState.players.map { if (it.id == dealer.id) it.copy(hand = redrawn) else it })) to Unit
+                    }
+                    changed = fixture.gameRepo.getGame(gameId)
+                }
+            }
+        }
+
+        fixture.click(gameId, drawnTileId, game.matchId, decisionKey = key)
+
+        assertEquals(changed, fixture.gameRepo.getGame(gameId))
+        assertEquals(listOf<MinecraftPlayerFeedback>(MinecraftPlayerFeedback.TableChanged), fixture.feedback)
+        assertTrue(fixture.advanced.isEmpty())
+    }
+
+    /** 點牌的連線在處理前被新的連線取代時不捨牌，也不把回饋送到新連線。 */
+    @Test
+    fun `a tile click from a replaced connection does not discard`() = runBlocking {
+        val fixture = Fixture()
+        val gameId = fixture.createOwnTurnGame()
+        val game = assertNotNull(fixture.gameRepo.getGame(gameId))
+        val drawnTileId = assertNotNull(game.tableState.currentPlayer.hand.lastDrawn).id
+
+        fixture.click(gameId, drawnTileId, game.matchId, beforeDrain = { runBlocking { fixture.reconnect(gameId) } })
+        fixture.click(gameId, Uuid.random(), Uuid.random(), beforeDrain = { runBlocking { fixture.reconnect(gameId) } })
+
+        assertEquals(game, fixture.gameRepo.getGame(gameId))
+        assertTrue(fixture.feedback.isEmpty(), "feedback: ${fixture.feedback}")
+        assertTrue(fixture.advanced.isEmpty())
     }
 
     /**
@@ -215,6 +329,7 @@ class MahjongTableGameActionServiceTest {
         assertEquals(selection.replyOf(PlayerDecisionSubmissionResultKindDto.ACCEPTED), reply, "feedback: ${fixture.feedback}")
         assertNull(fixture.gameRepo.getGame(gameId)!!.tableState.players.first { it.id == dealerId }.hand.lastDrawn)
         assertEquals(listOf(Triple(gameId, matchId, dealerId)), fixture.tileSelectionEnded)
+        assertEquals(listOf(selection.decisionKey), fixture.tileSelectionEndedKeys)
         assertEquals(listOf(gameId), fixture.advanced)
     }
 
@@ -373,6 +488,12 @@ class MahjongTableGameActionServiceTest {
         /** 依發布順序記錄的選牌結束：場地、場次與玩家。 */
         val tileSelectionEnded = mutableListOf<Triple<Uuid, Uuid, Uuid>>()
 
+        /** 依發布順序記錄的選牌結束所帶的決策鍵。 */
+        val tileSelectionEndedKeys = mutableListOf<String>()
+
+        /** 依發布順序記錄的選牌開始：提示所屬的決策與決策鍵。 */
+        val tileSelectionStarted = mutableListOf<Pair<PlayerDecisionIdentity, String>>()
+
         /** 依請求順序記錄的推進。 */
         val advanced = mutableListOf<Uuid>()
 
@@ -443,8 +564,13 @@ class MahjongTableGameActionServiceTest {
             busyTracker = TablePresentationBusyTracker(StorePresentationMatchLookup(store), TableLocationRegistry()).apply { markSeeded() },
             promptFactory = promptFactory,
             presentationPublisher = object : GamePresentationPublisher by FakeGamePresentationPublisher() {
-                override fun publishTileSelectionEnded(gameId: Uuid, matchId: Uuid, playerId: Uuid) {
-                    tileSelectionEnded += Triple(gameId, matchId, playerId)
+                override fun publishTileSelectionStarted(gameId: Uuid, playerId: Uuid, decision: PlayerDecisionIdentity, decisionKey: String) {
+                    tileSelectionStarted += decision to decisionKey
+                }
+
+                override fun publishTileSelectionEnded(gameId: Uuid, playerId: Uuid, decision: PlayerDecisionIdentity, decisionKey: String) {
+                    tileSelectionEnded += Triple(gameId, decision.matchId, playerId)
+                    tileSelectionEndedKeys += decisionKey
                 }
             },
             actionContextResolver = PlayerActionContextResolver(),
@@ -464,6 +590,7 @@ class MahjongTableGameActionServiceTest {
 
                 override suspend fun awaitOpen() = check(admitted) { "The service never waits for admission" }
             },
+            immediateFeedback = { _, _, feedback -> this@Fixture.feedback += feedback },
         )
 
         /**
@@ -504,14 +631,19 @@ class MahjongTableGameActionServiceTest {
          *
          * @param gameId 場地。
          * @param submission 提交的種類。
+         * @param maxCount 選牌時最多可選幾張。
          * @return 開啟的視窗。
          */
-        suspend fun openWindow(gameId: Uuid, submission: RuleSubmission): PendingRuleDecision = gameRepo.updateGame(gameId) { game ->
+        suspend fun openWindow(gameId: Uuid, submission: RuleSubmission, maxCount: Int = 1): PendingRuleDecision = gameRepo.updateGame(gameId) { game ->
             val dealer = game!!.tableState.currentPlayer
             val spec = when (submission) {
                 RuleSubmission.CONFIRM -> RuleDecisionInputSpec.Confirmation
                 RuleSubmission.CHOICE -> RuleDecisionInputSpec.SingleChoice(optionIds = listOf(ACCEPT_OPTION, DECLINE_OPTION))
-                RuleSubmission.TILES -> RuleDecisionInputSpec.TileSelection(eligibleTileIds = setOf(dealer.hand.standingTiles.first().id), minCount = 1, maxCount = 1)
+                RuleSubmission.TILES -> RuleDecisionInputSpec.TileSelection(
+                    eligibleTileIds = dealer.hand.standingTiles.take(maxCount).map { it.id }.toSet(),
+                    minCount = 1,
+                    maxCount = maxCount,
+                )
             }
             val window = PendingRuleDecision(
                 id = Uuid.random(),
@@ -607,17 +739,62 @@ class MahjongTableGameActionServiceTest {
         }
 
         /**
+         * 莊家以連線中的玩家送出開始多選，跑完背景與主執行緒上的工作。開始多選沒有回覆。
+         *
+         * @param gameId 場地。
+         * @param selection 開始多選的請求。
+         * @param beforeDrain 送出之後、跑工作之前執行，例如換掉連線。
+         */
+        suspend fun begin(gameId: Uuid, selection: PlayerDecisionSelectionDto, beforeDrain: () -> Unit = {}) {
+            val player = WorldRuntimeTestSupport.player(dealerId(gameId), runtime.server).also { WorldRuntimeTestSupport.connect(it, runtime.server) }
+            service.select(player, selection)
+            beforeDrain()
+            main.drain()
+            assertTrue(failures.isEmpty(), "background failures: $failures")
+        }
+
+        /**
          * 莊家以連線中的玩家右鍵一張手牌，跑完背景與主執行緒上的工作。
          *
          * @param gameId 場地。
          * @param tileId 被點的牌。
          * @param matchId 被點的牌所屬的場次。
+         * @param decisionKey 點擊時客戶端的提示決策鍵。預設為莊家目前的提示。
+         * @param playerId 點牌的玩家。預設為莊家。
+         * @param beforeDrain 送出之後、跑工作之前執行，例如換掉連線。
          */
-        suspend fun interact(gameId: Uuid, tileId: Uuid, matchId: Uuid) {
-            val player = WorldRuntimeTestSupport.player(dealerId(gameId), runtime.server).also { WorldRuntimeTestSupport.connect(it, runtime.server) }
-            service.interactWithHandTile(player, tileId, matchId)
+        suspend fun click(
+            gameId: Uuid,
+            tileId: Uuid,
+            matchId: Uuid,
+            decisionKey: String? = null,
+            playerId: Uuid? = null,
+            beforeDrain: (ServerPlayer) -> Unit = {},
+        ) {
+            val key = decisionKey ?: currentKey(gameId)
+            val player = WorldRuntimeTestSupport.player(playerId ?: dealerId(gameId), runtime.server).also { WorldRuntimeTestSupport.connect(it, runtime.server) }
+            service.discardClickedTile(player, gameId, matchId, tileId, key)
+            beforeDrain(player)
             main.drain()
             assertTrue(failures.isEmpty(), "background failures: $failures")
+        }
+
+        /**
+         * 莊家目前的提示決策鍵。沒有提示時為空字串。
+         *
+         * @param gameId 場地。
+         * @return 決策鍵。
+         */
+        suspend fun currentKey(gameId: Uuid): String = promptFactory.resolve(gameRepo.getGame(gameId)!!, dealerId(gameId))?.prompt?.decisionKey.orEmpty()
+
+        /**
+         * 以新的連線取代莊家目前的連線。
+         *
+         * @param gameId 場地。
+         */
+        suspend fun reconnect(gameId: Uuid) {
+            val player = WorldRuntimeTestSupport.player(dealerId(gameId), runtime.server)
+            WorldRuntimeTestSupport.connect(player, runtime.server)
         }
 
         /**

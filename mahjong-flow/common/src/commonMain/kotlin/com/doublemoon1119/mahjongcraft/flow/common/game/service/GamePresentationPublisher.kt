@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
 import com.doublemoon1119.mahjongcraft.flow.api.extension.WinPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPreparation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchSettlementPresentationRequest
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
@@ -84,24 +85,30 @@ interface GamePresentationPublisher {
      * 通知平台 [playerId] 開始從立牌中選擇多張牌（`tileSelection`／`rule decision` 的 `maxCount > 1`）。平台可據此
      * 提供確認選擇的操作。只需要選一張時不呼叫。
      *
+     * - 呈現生效時對局已不在等 [playerId] 做 [decision] 時不呈現。
+     * - 已有同一決策的呈現時不重複呈現。
+     *
      * 預設 no-op。
      *
      * @param gameId 對局識別碼。
-     * @param matchId 這次呈現所屬的場次。
      * @param playerId 開始選牌的玩家識別碼。
+     * @param decision 選牌所屬的決策，也決定呈現所屬的場次。
+     * @param decisionKey 平台發給玩家、用來辨識 [decision] 的鍵。結束時以同一個鍵找到這次的呈現。
      */
-    fun publishTileSelectionStarted(gameId: Uuid, matchId: Uuid, playerId: Uuid) = Unit
+    fun publishTileSelectionStarted(gameId: Uuid, playerId: Uuid, decision: PlayerDecisionIdentity, decisionKey: String) = Unit
 
     /**
-     * 通知平台 [playerId] 的多張選牌已送出或已失效。沒有進行中的選牌時應為 no-op。
+     * 通知平台 [playerId] 在 [decision] 的多張選牌已送出。只結束這個決策的呈現，不論對局現在在等哪個決策；較新決策的呈現
+     * 不受影響。沒有這個決策的呈現時應為 no-op。
      *
      * 預設 no-op。
      *
      * @param gameId 對局識別碼。
-     * @param matchId 這次呈現所屬的場次。
-     * @param playerId 已送出或失去選牌狀態的玩家識別碼。
+     * @param playerId 已送出選牌的玩家識別碼。
+     * @param decision 選牌所屬的決策，也決定呈現所屬的場次。
+     * @param decisionKey 開始時使用的同一個鍵。
      */
-    fun publishTileSelectionEnded(gameId: Uuid, matchId: Uuid, playerId: Uuid) = Unit
+    fun publishTileSelectionEnded(gameId: Uuid, playerId: Uuid, decision: PlayerDecisionIdentity, decisionKey: String) = Unit
 
     /**
      * 通知平台依輪次呈現本局全部權威擲骰結果。
