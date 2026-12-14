@@ -189,7 +189,7 @@ class DebugGameScenarioTest {
         val presentation = assertIs<DebugGameScenarioPresentation.InitialRound>(result.presentation)
         val publisher = FakeGamePresentationPublisher()
 
-        DebugGameScenarioPresentationPublisher(publisher, fixture.moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry).publish(result)
+        DebugGameScenarioPresentationPublisher(publisher, fixture.moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry).publishOpening(result, presentation)
 
         val gameId = result.game.id
         val wallContext = assertNotNull(publisher.getPublishedWallStructureContext(gameId))
@@ -201,24 +201,6 @@ class DebugGameScenarioTest {
         assertEquals(presentation.dealOrderHandTileIdsBySeatIndex, initialDeal.handTileIdsBySeatIndex)
         assertEquals(presentation.postFlipHandTileIdsBySeatIndex, initialDeal.postFlipHandTileIdsBySeatIndex)
         assertTrue(publisher.getPublishedTableStepBatches(gameId).isEmpty(), "The opening is presented by the initial deal.")
-    }
-
-    /** 可操作情境應維持靜態牌牆與玩家區同步，不得重播骰子或初次發牌。 */
-    @Test
-    fun `test playable scenario keeps static presentation`() {
-        val fixture = createFixture()
-        val result = DebugGameScenarioRegistry().get("mahjongcraft:riichi/debug/before_ankan_1")!!.build(fixture.context)
-        val publisher = FakeGamePresentationPublisher()
-
-        DebugGameScenarioPresentationPublisher(publisher, fixture.moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry).publish(result)
-
-        val gameId = result.game.id
-        val wallContext = assertNotNull(publisher.getPublishedWallStructureContext(gameId))
-        assertFalse(wallContext.isNewOpening)
-        assertEquals(emptyList(), wallContext.openingDiceCounts)
-        assertEquals(result.game.tableState, publisher.getPublishedTableStepBatches(gameId).single().single().tableState)
-        assertTrue(publisher.getPublishedOpeningRolls(gameId).isEmpty())
-        assertNull(publisher.getPublishedInitialDeal(gameId))
     }
 
     /** 重複建立同一情境時應保留語意並換用全新的牌 UUID。 */
@@ -475,27 +457,24 @@ class DebugGameScenarioTest {
         assertEquals(DebugGameScenarioPresentation.StaticWall, kan.presentation)
     }
 
-    /** 不砌牌牆的開局與可操作情境都發布沒有實體牌牆的牌牆步驟，保留區與公開牌都是空集合。 */
+    /** 不砌牌牆的開局發布沒有實體牌牆的牌牆步驟，保留區與公開牌都是空集合。 */
     @Test
-    fun `washizu scenarios publish a wall step without a physical wall`() {
+    fun `washizu opening publishes a wall step without a physical wall`() {
         val fixture = createFixture(RiichiRuleConfig(transparentTiles = true, buildsWall = false, redDoraCount = 0))
-        val registry = DebugGameScenarioRegistry()
-        val componentRegistry = bundledCoreExtensionRegistries().componentRegistry
+        val result = requireNotNull(DebugGameScenarioRegistry().get("mahjongcraft:riichi/debug/washizu_opening")).build(fixture.context)
+        assertTrue(result.game.tableState.reservedWallTiles.isNotEmpty(), "The opening keeps logical reserved tiles")
+        val presentation = assertIs<DebugGameScenarioPresentation.InitialRound>(result.presentation)
+        val publisher = FakeGamePresentationPublisher()
 
-        for ((id, isNewOpening) in listOf("mahjongcraft:riichi/debug/washizu_opening" to true, "mahjongcraft:riichi/debug/before_ankan_1" to false)) {
-            val result = requireNotNull(registry.get(id)).build(fixture.context)
-            assertTrue(result.game.tableState.reservedWallTiles.isNotEmpty(), "$id keeps logical reserved tiles")
-            val publisher = FakeGamePresentationPublisher()
+        DebugGameScenarioPresentationPublisher(publisher, fixture.moduleRegistry, bundledCoreExtensionRegistries().componentRegistry)
+            .publishOpening(result, presentation)
 
-            DebugGameScenarioPresentationPublisher(publisher, fixture.moduleRegistry, componentRegistry).publish(result)
-
-            val gameId = result.game.id
-            val wallContext = assertNotNull(publisher.getPublishedWallStructureContext(gameId), id)
-            assertNull(publisher.getPublishedWallStructure(gameId), id)
-            assertEquals(isNewOpening, wallContext.isNewOpening, id)
-            assertEquals(emptySet(), wallContext.reservedWallTileIds, id)
-            assertEquals(emptySet(), wallContext.revealedTileIds, id)
-        }
+        val gameId = result.game.id
+        val wallContext = assertNotNull(publisher.getPublishedWallStructureContext(gameId))
+        assertNull(publisher.getPublishedWallStructure(gameId))
+        assertTrue(wallContext.isNewOpening)
+        assertEquals(emptySet(), wallContext.reservedWallTileIds)
+        assertEquals(emptySet(), wallContext.revealedTileIds)
     }
 
     /**

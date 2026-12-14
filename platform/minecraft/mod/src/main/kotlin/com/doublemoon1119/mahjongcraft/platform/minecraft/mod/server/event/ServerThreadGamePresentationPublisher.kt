@@ -246,7 +246,8 @@ class ServerThreadGamePresentationPublisher(
     private val tableStateDelivery: TableStateDelivery,
     private val worldTickWaiter: WorldTickWaiter,
     private val visibilityPolicy: GameVisibilityPolicy,
-) : GamePresentationPublisher {
+) : GamePresentationPublisher,
+    TableSnapshotPresenter {
     /** 呈現略過、生成失敗與排程狀態的診斷記錄。 */
     private val logger = mahjongCraftLogger(ServerThreadGamePresentationPublisher::class)
 
@@ -1656,6 +1657,64 @@ class ServerThreadGamePresentationPublisher(
             roundInfoPresenter.clear(gameId, matchId, location)
             playerInfoPresenter.clear(gameId, matchId, location)
         }
+    }
+
+    /**
+     * 見 [TableSnapshotPresenter.present]。
+     *
+     * - 牌的擺放與 [publishTableSteps] 使用同一份計算，寫入桌子最後一次呈現的結果與手牌排列，之後的步驟以它為基準。
+     * - 每張牌在目前位置生成後直接顯示，不落下、不翻動。
+     * - 桌子的呈現時間軸不延長。
+     */
+    override fun present(server: MinecraftServer, game: Game): Boolean {
+        val gameId = game.id
+        val matchId = game.matchId
+        val state = game.tableState
+        val resolved = tableContexts.resolve(server, gameId, "presentSnapshot") ?: return false
+        if (resolved.tableState.presentedMatchId != matchId) resolved.tableState.beginMatch(matchId)
+        tileWallPresenter.clear(gameId, matchId, resolved.location)
+        playerAreaPresenter.clear(gameId, matchId, resolved.location)
+        presentedTables.remove(gameId)
+        val arrangement = arranger.arrange(resolved.location, resolved.facing, state, emptyList(), arranger.roundWallReach(state))
+        val spawned = mutableListOf<MahjongTileEntity>()
+        arrangement.values.forEach { arranged ->
+            val tile = spawnTableTile(spawnGateway, resolved.world, gameId, matchId, arranged.tileId, arranged.placement)
+            if (tile == null) {
+                logger.warn("Snapshot presentation gameId={} failed to spawn tile {}", gameId, arranged.tileId)
+                spawned.forEach(MahjongTileEntity::discard)
+                return false
+            }
+            spawned += tile
+            tile.assignToTable(gameId, matchId, arranged.tileId)
+            val placement = arranged.placement
+            TileAnimationSteps.schedule(
+                tile = tile,
+                steps = listOf(
+                    AnimationStep.Teleport(placement.x, placement.y, placement.z, placement.yaw),
+                    AnimationStep.Custom(arranged.pose),
+                    AnimationStep.SetInvisible(false),
+                ),
+            )
+        }
+        presentedTables[gameId] = PresentedTable(matchId, game.openingGeneration, state, arrangement)
+        handOrders.capture(tableStateDelivery.capture(gameId), matchId, game.openingGeneration)?.let { source ->
+            val now = resolved.world.gameTime
+            handOrders.write(
+                source = source,
+                roundSerial = state.roundSerial,
+                entriesByPlayer = state.players.associate { player ->
+                    player.id to PrivateHandOrderSteps.of(
+                        before = null,
+                        after = PrivateHandOrderSteps.orderOf(player.id, player.hand, arrangement),
+                        departAt = now,
+                        makeRoomAt = now,
+                    )
+                },
+            )
+        }
+        tableProps.present(server, gameId, matchId, state)
+        presentRoundAndPlayerInfo(gameId, game, resolved, state)
+        return true
     }
 
     /**
