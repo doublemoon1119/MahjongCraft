@@ -8,6 +8,7 @@
     "ChatComponentMixin",
     "ClientLevelBlockAckMixin",
     "ClientLevelTickRateMixin",
+    "ClientPacketListenerTickingStateMixin",
     "DeltaTrackerTimerTickRateMixin",
     "GameRendererFrameCaptureMixin",
     "IntegratedServerTickRateMixin",

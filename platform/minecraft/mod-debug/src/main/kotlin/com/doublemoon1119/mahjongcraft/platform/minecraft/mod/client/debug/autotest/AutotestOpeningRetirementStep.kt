@@ -45,7 +45,8 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
         val tableId = AutotestTable.tableId
         if (!context.check("The table is set up", tableId != null)) return
         checkNotNull(tableId)
-        AutotestDisplayConfirmations.observe { confirmations -> context.run(tableId, confirmations) }
+        // 骰子與點數面板有期限，檢查要在用戶端輪詢看到它們在開始擲之前是否顯示，所以整步以原速執行。
+        context.atNormalSpeed { AutotestDisplayConfirmations.observe { confirmations -> context.run(tableId, confirmations) } }
     }
 
     /**

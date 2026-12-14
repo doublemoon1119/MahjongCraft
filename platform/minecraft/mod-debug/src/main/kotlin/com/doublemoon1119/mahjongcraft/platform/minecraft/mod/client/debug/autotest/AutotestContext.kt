@@ -24,10 +24,16 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.def
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.executeDeferred
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.waitLifetimeEnd
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.DebugCameraAccess
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.clientWorldFrozen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.performCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestReplayArchive
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.future.asDeferred
 import kotlinx.serialization.json.JsonObject
 import net.minecraft.client.CameraType
@@ -48,11 +54,14 @@ import net.minecraft.world.level.Level
 import net.minecraft.world.phys.Vec3
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Collections
 import java.util.UUID
-import kotlin.time.Duration.Companion.milliseconds
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLongArray
+import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
 
 /**
@@ -80,6 +89,18 @@ internal class AutotestContext(
 
     /** 目前步驟寫出並登記的牌譜，依登記順序。遊戲關閉時由另一條執行緒複製，所以是同步的清單。 */
     val replays: MutableList<AutotestReplayFingerprint> = Collections.synchronizedList(mutableListOf())
+
+    /** 進行中的原速段落數，見 [atNormalSpeed]。伺服器執行緒在閘門中讀取。 */
+    val normalSpeedSections: AtomicInteger = AtomicInteger()
+
+    /** 這一步截圖各階段累計的毫秒數與截圖次數，依 [SCREENSHOT_PHASES] 的順序；步驟結束時寫成一筆耗時分布。 */
+    val screenshotPhases: AtomicLongArray = AtomicLongArray(SCREENSHOT_PHASES.size)
+
+    /** 寫出截圖檔案的工作，在 IO 執行緒上執行，不屬於步驟的工作。 */
+    private val screenshotWriter = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** 還沒確認結果的截圖寫出，依截圖順序。只在用戶端主執行緒讀寫。 */
+    private val screenshotWrites = mutableListOf<Pair<String, Deferred<Unit>>>()
 
     /**
      * 整理一份牌譜寫進報告資料夾，登記到這一步的牌譜，見 [AutotestReplayArchive.publish]。
@@ -492,10 +513,11 @@ internal class AutotestContext(
      * - 先移除雜散實體、清掉聊天與提示，再等 [SCREENSHOT_SETTLE_TICKS] 刻讓狀態送達。
      * - [expectedScreen] 不為 null 時，擷取的那一幀最上面畫的就是它；它被關掉時以失敗結束。
      * - 擷取不到時記為一項失敗的檢查，不寫檔、不加入 [screenshots]。
+     * - 擷取到的影像在背景存成 PNG，步驟結束時才登記到 [screenshots]；寫不出來時記為一項失敗的檢查。
      *
      * @param name 截圖名稱，會加上步驟識別碼作為檔名。
      * @param expectedScreen 預期畫在最上面的畫面；為 null 時不看。
-     * @return 存好截圖時為 true。
+     * @return 擷取到那一幀、已排入寫出時為 true。寫出的結果在步驟結束時確認，見 [finishScreenshotWrites]。
      */
     suspend fun screenshot(name: String, expectedScreen: Screen? = null): Boolean {
         val anchors = waitAnchors()
@@ -504,9 +526,25 @@ internal class AutotestContext(
         // 聊天訊息與右上角的提示會遮住畫面，截圖前清掉。
         client.gui.chat.clearMessages(false)
         client.toasts.clear()
-        if (!settle(name, anchors)) return false
+        if (!timedPhase(SETTLE_PHASE) { settle(name, anchors) }) return false
         val screen = expectedScreen?.let(ScreenExpectation::Exactly) ?: ScreenExpectation.Unspecified
         return capture(name, FrameCaptureRequest(generation = AutotestFrameCapture.generation, screen = screen, camera = null), removed, anchors)
+    }
+
+    /**
+     * 執行截圖的一個階段，並把耗時加到 [screenshotPhases]。
+     *
+     * @param phase [SCREENSHOT_PHASES] 中的位置。
+     * @param block 階段本體。
+     * @return [block] 的結果。
+     */
+    private inline fun <T> timedPhase(phase: Int, block: () -> T): T {
+        val mark = TimeSource.Monotonic.markNow()
+        try {
+            return block()
+        } finally {
+            screenshotPhases.addAndGet(phase, mark.elapsedNow().inWholeMilliseconds)
+        }
     }
 
     /**
@@ -522,7 +560,7 @@ internal class AutotestContext(
      * @param yaw 鏡頭的水平角度，與原版相同：0 朝南（z 增加的方向）。
      * @param pitch 鏡頭的俯仰角度，正值朝下。
      * @param beforeCapture 鏡頭就位後、截圖前執行，例如等鏡頭附近的地形畫好。
-     * @return 存好截圖時為 true。
+     * @return 擷取到那一幀、已排入寫出時為 true。寫出的結果在步驟結束時確認，見 [finishScreenshotWrites]。
      */
     suspend fun screenshotFrom(name: String, eye: Vec3, yaw: Float, pitch: Float, beforeCapture: suspend () -> Unit = {}): Boolean {
         val anchors = waitAnchors()
@@ -630,7 +668,7 @@ internal class AutotestContext(
 
     /**
      * 截圖前等 [SCREENSHOT_SETTLE_TICKS] 個用戶端世界刻讓狀態送達；等待依附 [anchors]，換了世界、連線或伺服器，或伺服器停止時
-     * 記為一項失敗的檢查。
+     * 記為一項失敗的檢查。用戶端世界凍結時不等：世界時間不前進，觀察暫停已等用戶端處理到凍結通知（見 [holdWorld]）。
      *
      * @param name 截圖名稱。
      * @param anchors 開始截圖時的世界、連線與伺服器。
@@ -638,6 +676,8 @@ internal class AutotestContext(
      */
     private suspend fun settle(name: String, anchors: AutotestWaitAnchors): Boolean {
         val level = client.level ?: return check("Screenshot $name is captured", passed = false, detail = "No world")
+        // 凍結中世界時間不前進；觀察暫停已等用戶端處理到凍結通知，之前的狀態都已送達。
+        if (clientWorldFrozen(level)) return true
         val end = level.gameTime + SCREENSHOT_SETTLE_TICKS
         val settled = awaitOutcome("the settling ticks before screenshot $name", anchors) {
             if (level.gameTime >= end) AutotestWaitOutcome.Ready(Unit) else AutotestWaitOutcome.Pending("World time ${level.gameTime} of $end")
@@ -646,46 +686,84 @@ internal class AutotestContext(
     }
 
     /**
-     * 擷取一幀並存成 PNG；擷取不到時記為一項失敗的檢查。
+     * 擷取一幀並排入背景寫出 PNG；擷取不到時記為一項失敗的檢查。
      *
      * @param name 截圖名稱。
      * @param request 條件。
      * @param removed 要在畫世界時觀察是否還在的實體。
      * @param anchors 等待依附的世界、連線與伺服器。
-     * @return 存好截圖時為 true。
+     * @return 擷取到那一幀、已排入寫出時為 true。寫出的結果在步驟結束時確認，見 [finishScreenshotWrites]。
      */
-    private suspend fun capture(name: String, request: FrameCaptureRequest, removed: Set<UUID>, anchors: AutotestWaitAnchors): Boolean = when (val outcome = awaitFrame("the frame for screenshot $name", request, removed, anchors).outcome) {
-        is CaptureOutcome.Failed -> check("Screenshot $name is captured", passed = false, detail = outcome.reason)
-        is CaptureOutcome.Captured -> outcome.image.use { image ->
-            outcome.world?.removedPresent?.takeIf { it.isNotEmpty() }?.let { present ->
-                LOGGER.info("Screenshot {} was drawn while removed entities were still in the client world: {}", name, present)
+    private suspend fun capture(name: String, request: FrameCaptureRequest, removed: Set<UUID>, anchors: AutotestWaitAnchors): Boolean {
+        val frame = timedPhase(FRAME_PHASE) { awaitFrame("the frame for screenshot $name", request, removed, anchors).outcome }
+        return when (frame) {
+            is CaptureOutcome.Failed -> check("Screenshot $name is captured", passed = false, detail = frame.reason)
+            is CaptureOutcome.Captured -> {
+                frame.world?.removedPresent?.takeIf { it.isNotEmpty() }?.let { present ->
+                    LOGGER.info("Screenshot {} was drawn while removed entities were still in the client world: {}", name, present)
+                }
+                val fileName = "screenshots/$stepId-$name.png"
+                val file = outputDirectory.resolve(fileName)
+                // 與原版截圖相同，在 IO 執行緒寫檔；步驟結束時確認結果，見 [finishScreenshotWrites]。
+                screenshotWrites += fileName to screenshotWriter.async {
+                    frame.image.use { image ->
+                        timedPhase(WRITE_PHASE) {
+                            Files.createDirectories(file.parent)
+                            image.writeToFile(file)
+                        }
+                    }
+                }
+                screenshotPhases.incrementAndGet(COUNT_PHASE)
+                true
             }
-            val fileName = "screenshots/$stepId-$name.png"
-            val file = outputDirectory.resolve(fileName)
-            Files.createDirectories(file.parent)
-            image.writeToFile(file)
-            screenshots += fileName
-            true
         }
     }
 
-    private companion object {
-        /** 等待紀錄中用戶端等待的標示。 */
-        const val OWNER = "client"
+    /**
+     * 等這一步的截圖都寫完：寫好的依截圖順序登記到 [screenshots]，寫不出來的記為一項失敗的檢查。步驟結束時在用戶端主執行緒呼叫。
+     */
+    suspend fun finishScreenshotWrites() {
+        val writes = screenshotWrites.toList()
+        screenshotWrites.clear()
+        for ((fileName, write) in writes) {
+            try {
+                write.await()
+                screenshots += fileName
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: IOException) {
+                check("Screenshot $fileName is written", passed = false, detail = failure.toString())
+            } catch (failure: IllegalStateException) {
+                check("Screenshot $fileName is written", passed = false, detail = failure.toString())
+            }
+        }
+    }
 
-        /** 一個遊戲刻的時間。 */
-        val TICK = 50.milliseconds
+    companion object {
+        /** 截圖耗時分布的名稱。 */
+        const val SCREENSHOT_TIMING = "screenshot"
+
+        /** 截圖耗時分布的欄位，依序為等狀態送達、等那一幀畫好、存成 PNG 的毫秒數，以及截圖次數。 */
+        val SCREENSHOT_PHASES = listOf("settleMillis", "frameMillis", "writeMillis", "count")
+
+        private const val SETTLE_PHASE = 0
+        private const val FRAME_PHASE = 1
+        private const val WRITE_PHASE = 2
+        private const val COUNT_PHASE = 3
+
+        /** 等待紀錄中用戶端等待的標示。 */
+        private const val OWNER = "client"
 
         /** 截圖前等待狀態送達的遊戲刻數。逐步驟換成各自的回執之前保留。 */
-        const val SCREENSHOT_SETTLE_TICKS = 2
+        private const val SCREENSHOT_SETTLE_TICKS = 2
 
         /** 記錄截圖觀察的紀錄器。 */
-        val LOGGER: Logger = LoggerFactory.getLogger(AutotestContext::class.java)
+        private val LOGGER: Logger = LoggerFactory.getLogger(AutotestContext::class.java)
 
         /** 半圈的角度，原版水平角度的範圍是 -180（含）到 180（不含）。 */
-        const val HALF_TURN = 180f
+        private const val HALF_TURN = 180f
 
         /** 傳送後位置相同的容許誤差，為距離的平方。 */
-        const val POSITION_TOLERANCE = 1.0e-4
+        private const val POSITION_TOLERANCE = 1.0e-4
     }
 }

@@ -43,10 +43,13 @@ internal object AutotestTablePresentationStep : AutotestStep {
         if (!context.check("The table is set up", tableId != null)) return
         checkNotNull(tableId)
         try {
-            context.checkLastTickSound(tableId)
-            context.checkRetrackedPresentations()
-            context.checkUntickedPresentationRetired()
-            context.checkMissingTable(tableId)
+            // 這幾項以遊戲時間排定播放時刻，並在播放之前從用戶端觀察，所以以原速執行。
+            context.atNormalSpeed {
+                context.checkLastTickSound(tableId)
+                context.checkRetrackedPresentations()
+                context.checkUntickedPresentationRetired()
+                context.checkMissingTable(tableId)
+            }
             context.checkHeldWorkAfterClear(tableId)
             context.checkNaturalReturnClear(tableId)
         } finally {
@@ -333,10 +336,19 @@ internal object AutotestTablePresentationStep : AutotestStep {
 
         val tsumo = waitForAction(BuiltInGameActionIds.TSUMO)
         if (!check("Tsumo is offered on the ippatsu draw", tsumo != null, offeredActions()) || tsumo == null) return
-        if (!check("Tsumo is accepted", submit(tsumo))) return
-        check("The tsumo call is voiced", waitUntil { soundsSince(baseline).any { it == RiichiGameActionVoiceSoundIds.TSUMO } })
-        val settled = waitUntil { clientWinSettlements(tableId).any { it.displayConfirmed } }
-        if (!check("The win settlement is confirmed and shown", settled)) return
+        // 結算面板有期限，在伺服器確認它顯示的那一刻觀察。
+        val observed = observeWhen(
+            subject = "the win settlement",
+            condition = { server -> winSettlements(server, tableId).any { it.displayConfirmed } },
+            clientCondition = { clientWinSettlements(tableId).any { it.displayConfirmed } },
+            trigger = {
+                val accepted = check("Tsumo is accepted", submit(tsumo))
+                if (accepted) check("The tsumo call is voiced", waitUntil { soundsSince(baseline).any { it == RiichiGameActionVoiceSoundIds.TSUMO } })
+                accepted
+            },
+            observe = { check("The win settlement is confirmed and shown", clientWinSettlements(tableId).any { it.displayConfirmed }) },
+        )
+        if (!observed) return
 
         val saved = onServer { server -> winSettlements(server, tableId).map(::saveTablePresentation) }
         if (!check("The win settlement is on the server", saved.isNotEmpty())) return

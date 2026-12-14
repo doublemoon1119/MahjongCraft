@@ -68,6 +68,18 @@ fun setServerTickRate(server: MinecraftServer, ticksPerSecond: Float): Boolean {
 fun serverFrozen(server: MinecraftServer): Boolean? = server.tickRateManager().isFrozen
 
 /**
+ * 凍結或解除凍結世界模擬，與原版 `/tick freeze`、`/tick unfreeze` 相同；原版同時把凍結狀態同步給玩家。需要在伺服器主執行緒上呼叫。
+ *
+ * @param server 目前伺服器。
+ * @param frozen 是否凍結。
+ * @return 有設定時為 `true`；這個版本沒有凍結時為 `false`。
+ */
+fun setServerFrozen(server: MinecraftServer, frozen: Boolean): Boolean {
+    server.tickRateManager().setFrozen(frozen)
+    return true
+}
+
+/**
  * 設定接收伺服器主迴圈每一輪開頭通知的對象，取代之前的對象。需要在伺服器主執行緒上呼叫。
  *
  * @param server 目前伺服器。

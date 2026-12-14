@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.AutotestClientTickRate
 import net.minecraft.client.DeltaTracker
 import net.minecraft.client.Minecraft
+import net.minecraft.world.level.Level
 
 /** 原版的每秒刻數。 */
 private const val VANILLA_TICKS_PER_SECOND = 20f
@@ -29,3 +30,11 @@ internal fun probeRequestedTicks(client: Minecraft, elapsedMillis: Long, millis:
     val timer = DeltaTracker.Timer(VANILLA_TICKS_PER_SECOND, 0L) { access.`mahjongcraft$tickTargetMillis`(it) }
     return AutotestClientTickRate.probe(timer, millis) { timer.advanceTime(elapsedMillis, true) }
 }
+
+/**
+ * 用戶端世界目前是否凍結（世界時間與實體都不推進）。需要在用戶端執行緒上呼叫。
+ *
+ * @param level 用戶端世界。
+ * @return 凍結時為 true；沒有凍結的版本一律為 false。
+ */
+internal fun clientWorldFrozen(level: Level): Boolean = level.tickRateManager().isFrozen

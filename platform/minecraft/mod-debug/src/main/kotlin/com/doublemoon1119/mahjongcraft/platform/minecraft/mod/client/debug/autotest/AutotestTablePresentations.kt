@@ -117,17 +117,28 @@ internal suspend fun AutotestContext.waitUntilTablePresentationsRemoved(ids: Lis
  * - 對照：同一份紀錄期間，以一張合成展示桌仍有效的識別碼擺一個很久以後才播放的聲音時間線，紀錄要記到它被確認；之後結束那張
  *   展示桌，它就移除。
  *
+ * - [validControl] 不為 null 時，在同一個伺服器工作內也載入這份仍然有效的資料並執行第一次 tick，它必須留著：證明那一刻原本的
+ *   表演仍有效，[saved] 被移除只能是因為它與 [validControl] 不同的地方。留下的對照之後照常播完。
+ *
  * @param saved 存檔資料。
  * @param which 說明是哪一種，用於檢查名稱。
+ * @param validControl 同一刻應該留下的對照資料；沒有對照時為 null。
  */
-internal suspend fun AutotestContext.checkReloadedTablePresentationsNeverShown(saved: List<SavedTablePresentation>, which: String) {
+internal suspend fun AutotestContext.checkReloadedTablePresentationsNeverShown(
+    saved: List<SavedTablePresentation>,
+    which: String,
+    validControl: List<SavedTablePresentation>? = null,
+) {
     AutotestDisplayConfirmations.observe { confirmations ->
         checkConfirmationControl(confirmations, which)
-        val (ids, removedOnFirstTick) = onServer { server ->
+        val reloaded = onServer { server ->
             val entities = reloadTablePresentationEntities(server, saved)
-            entities.forEach(TablePresentationEntity::tick)
-            entities.map(TablePresentationEntity::getUUID) to entities.all(TablePresentationEntity::isRemoved)
+            val controls = validControl?.let { reloadTablePresentationEntities(server, it) }.orEmpty()
+            (entities + controls).forEach(TablePresentationEntity::tick)
+            Triple(entities.map(TablePresentationEntity::getUUID), entities.all(TablePresentationEntity::isRemoved), controls.none(TablePresentationEntity::isRemoved))
         }
+        val (ids, removedOnFirstTick, controlsKept) = reloaded
+        if (validControl != null) check("Valid reloaded copies stay on the same tick as the table presentations $which", controlsKept)
         check("Reloaded table presentations $which are removed on their first tick", removedOnFirstTick)
         check("Reloaded table presentations $which are removed", waitUntilTablePresentationsRemoved(ids))
         check("The client never shows reloaded table presentations $which", !confirmations.anyConfirmed(ids))

@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestMarkerChannel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestSelection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWorldOpenings
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tickrate.AutotestObservationPauses
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tickrate.AutotestTickRateOwners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DecisionTimerHolds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DevelopmentWorldHook
@@ -63,6 +64,7 @@ class DebugDevelopmentEntrypoint : MahjongCraftDevelopmentEntrypoint {
         koin.get<DebugCommand>().register(events)
         events.onServerStopped(AutotestPacketGate::discardOwnedBy)
         AutotestTickRateOwners.register(events)
+        AutotestObservationPauses.register(events)
         // 伺服器自動測試只在 autotestServer 任務啟動、指定了階段的伺服器上執行，其他伺服器照常啟動。
         if (AutotestSelection.current != null && AutotestServerRunner.requestedPhase() != null) {
             serverAutotest = AutotestServerRunner(koin).also { it.register(events) }

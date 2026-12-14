@@ -20,9 +20,14 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ClientEvent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import net.minecraft.client.CloudStatus
 import net.minecraft.client.Minecraft
@@ -34,6 +39,7 @@ import java.nio.file.Path
 import java.time.Clock
 import java.time.LocalDateTime
 import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicLongArray
 import kotlin.time.Duration
 import kotlin.time.TimeSource
 
@@ -211,6 +217,7 @@ internal class AutotestClientRunner(
         begin(step.id, context)
         val mark = TimeSource.Monotonic.markNow()
         AutotestRuntime.drainSounds()
+        val stepJob = currentCoroutineContext().job
         var settled = false
         val error = try {
             runWithTickLease(client, step, context)
@@ -222,10 +229,20 @@ internal class AutotestClientRunner(
             settled = true
             failure
         } finally {
-            // 只有被取消時沒有結果：記為中止，保留這一步已記下的內容，之後照樣傳出取消。
-            if (!settled) {
+            // 已排入的截圖寫出一律等完並登記，被取消的步驟也是，報告才列得出已寫好的截圖，影像也都會關閉。
+            withContext(NonCancellable) { context.finishScreenshotWrites() }
+            // 被取消時沒有結果（包括等截圖寫完時才取消）：記為中止，保留這一步已記下的內容，之後照樣傳出取消。
+            if (!settled || !stepJob.isActive) {
+                settled = false
                 record(abortedStep(step.id, context, durationMillis = mark.elapsedNow().inWholeMilliseconds), finishesStep = true)
             }
+        }
+        stepJob.ensureActive()
+        if (context.screenshotPhases.get(AutotestContext.SCREENSHOT_PHASES.lastIndex) > 0) {
+            context.timings += AutotestTiming(
+                name = AutotestContext.SCREENSHOT_TIMING,
+                values = AutotestContext.SCREENSHOT_PHASES.mapIndexed { index, name -> name to context.screenshotPhases.get(index) }.toMap(),
+            )
         }
         val passed = error == null && context.checks.all(AutotestCheck::passed)
         val result = AutotestStepResult(
@@ -249,20 +266,37 @@ internal class AutotestClientRunner(
     /**
      * 執行步驟；加速的一輪中由執行器取得刻速租約的步驟在租約下執行，見 [AutotestStepTickLease.RUNNER]。
      *
-     * - 閘門在下列任一情況關上：任何一場對局正在自動推進、世界中還有到時間就自己消失的演出物件（見 [hasTimedPresentations]）、
-     *   在線玩家正在倒數決策時間（見 [hasOnlinePlayerCountdown]）；
+     * - 閘門在下列任一情況關上：任何一場對局正在自動推進、步驟在原速段落中（見 [atNormalSpeed]）、在線玩家正在倒數決策時間
+     *   （見 [hasOnlinePlayerCountdown]）；
      *   租約一發布就開始，不等加速刻。
      * - 這一步期間所有對局的 AI 決策都不限等待：AI 等待上限以伺服器刻排程，閘門在刻結束才更新，加速時可能少算一刻。原速的一輪保留
      *   正式的上限。
      * - 兩邊實際完成的加速刻數記為 `tickLease` 計時，整步都在基準間隔進行的步驟看得出來。
+     * - 閘門每個條件成立的刻結束次數記為 `gateClosed` 計時，看得出這一步因哪個條件以原速進行。
      * - 沒有開著的整合伺服器時以原速執行。
+     * - 結束時（含失敗與取消）步驟留下的觀察暫停一律放行，並記為一項失敗的檢查，見 [checkWorldReleased]。
+     *
+     * @param client 目前客戶端。
+     * @param step 要執行的步驟。
+     * @param context 步驟的環境。
+     */
+    private suspend fun runWithTickLease(client: Minecraft, step: AutotestStep, context: AutotestContext) {
+        try {
+            runLeased(client, step, context)
+        } finally {
+            withContext(NonCancellable) { context.checkWorldReleased() }
+        }
+    }
+
+    /**
+     * 執行步驟，加速的一輪中依 [AutotestStepTickLease] 取得租約，見 [runWithTickLease]。
      *
      * @param client 目前客戶端。
      * @param step 要執行的步驟。
      * @param context 步驟的環境。
      */
     @OptIn(MahjongCraftInternalApi::class)
-    private suspend fun runWithTickLease(client: Minecraft, step: AutotestStep, context: AutotestContext) {
+    private suspend fun runLeased(client: Minecraft, step: AutotestStep, context: AutotestContext) {
         val server = client.singleplayerServer
         if (tickMode() != AutotestTickMode.ACCELERATED || step.tickLease != AutotestStepTickLease.RUNNER || server == null) {
             step.run(context)
@@ -270,11 +304,18 @@ internal class AutotestClientRunner(
         }
         val world = AutotestWorldServices.services(server)
         AutotestWorldServices.debug(server).aiDecisionTimeouts.overrideAll(Duration.INFINITE).use {
-            val gateClosed = { world.advanceManager.isAnyAdvancing() || hasTimedPresentations(server) || hasOnlinePlayerCountdown(server, world) }
+            // 每個條件成立的刻結束次數，依序為自動推進、原速段落、在線倒數；在伺服器執行緒寫入。
+            val closedBy = AtomicLongArray(GATE_CONDITIONS.size)
+            val gateClosed = {
+                val conditions = listOf(world.advanceManager.isAnyAdvancing(), context.normalSpeedSections.get() > 0, hasOnlinePlayerCountdown(server, world))
+                conditions.forEachIndexed { index, held -> if (held) closedBy.incrementAndGet(index) }
+                conditions.any { it }
+            }
             val ran = context.withTickLease(server, gateClosed = gateClosed, awaitFastTick = false) { step.run(context) }
             ran?.second?.let { lease ->
                 context.timings += AutotestTiming(TICK_LEASE_TIMING, mapOf("serverCompleted" to lease.serverCompleted, "clientCompleted" to lease.clientCompleted))
             }
+            context.timings += AutotestTiming(GATE_TIMING, GATE_CONDITIONS.mapIndexed { index, name -> name to closedBy.get(index) }.toMap())
         }
     }
 
@@ -376,6 +417,12 @@ internal class AutotestClientRunner(
 
         /** 執行器管理的刻速租約在步驟計時中的名稱。 */
         const val TICK_LEASE_TIMING = "tickLease"
+
+        /** 閘門各條件成立的刻結束次數在步驟計時中的名稱。 */
+        const val GATE_TIMING = "gateClosed"
+
+        /** 閘門的條件，依序為自動推進、原速段落、在線倒數；也是 [GATE_TIMING] 的欄位名稱。 */
+        val GATE_CONDITIONS = listOf("advancing", "normalSpeedSection", "onlineCountdown")
 
         /** 用戶端自動測試的情境名稱，記在報告的執行身分。 */
         const val SCENARIO = "client-steps"

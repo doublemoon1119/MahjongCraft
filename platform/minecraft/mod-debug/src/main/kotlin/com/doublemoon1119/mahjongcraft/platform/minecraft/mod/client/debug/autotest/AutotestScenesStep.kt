@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionHudController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiGameActionVoiceSoundIds
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.world.entity.Entity
@@ -58,11 +59,21 @@ internal object AutotestScenesStep : AutotestStep {
 
         val tsumo = context.waitForAction(BuiltInGameActionIds.TSUMO)
         if (!context.check("Tsumo is offered on the ippatsu draw", tsumo != null, context.offeredActions()) || tsumo == null) return
-        if (!context.check("Tsumo is accepted", context.submit(tsumo))) return
-        context.check("The tsumo call is voiced", context.waitForSound(RiichiGameActionVoiceSoundIds.TSUMO))
-        val settled = context.waitUntil { context.client.level?.entitiesForRendering()?.any(::isWinSettlement) == true }
-        if (!context.check("The win settlement appears", settled)) return
-        context.tableScreenshots("ippatsu-tsumo-settlement")
+        // 結算面板有期限，在伺服器確認它顯示的那一刻觀察並截圖。
+        context.observeWhen(
+            subject = "the win settlement",
+            condition = { server -> server.overworld().allEntities.any { it is WinSettlementPresentationEntity && it.displayConfirmed } },
+            clientCondition = { context.client.level?.entitiesForRendering()?.any(::isWinSettlement) == true },
+            trigger = {
+                val accepted = context.check("Tsumo is accepted", context.submit(tsumo))
+                if (accepted) context.check("The tsumo call is voiced", context.waitForSound(RiichiGameActionVoiceSoundIds.TSUMO))
+                accepted
+            },
+            observe = {
+                val settled = context.client.level?.entitiesForRendering()?.any(::isWinSettlement) == true
+                context.check("The win settlement appears", settled).also { if (it) context.tableScreenshots("ippatsu-tsumo-settlement") }
+            },
+        )
     }
 
     /**
