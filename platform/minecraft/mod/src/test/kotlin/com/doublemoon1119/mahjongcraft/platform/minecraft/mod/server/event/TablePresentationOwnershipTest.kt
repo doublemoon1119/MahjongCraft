@@ -56,6 +56,25 @@ class TablePresentationOwnershipTest {
         assertFalse(fixture.busyTracker.isBusy(fixture.venueId))
     }
 
+    /** 加入之後桌子重建過，或加入時桌子不可用：工作略過並釋放忙碌標記；同一次重建期間加入的工作照常執行。 */
+    @Test
+    fun `work enqueued before a rebuild or while unavailable is skipped`() {
+        var activation: Long? = 1L
+        val fixture = PresentationOwnershipFixture(activations = { activation })
+        val game = fixture.lookup.host(fixture.venueId)
+        val ran = mutableListOf<String>()
+        fixture.ownership.launch(fixture.venueId, game.matchId, "before rebuild", blocksTable = true) { _, _ -> ran += "before rebuild" }
+        activation = null
+        fixture.ownership.launch(fixture.venueId, game.matchId, "while missing", blocksTable = true) { _, _ -> ran += "while missing" }
+        activation = 2L
+        fixture.ownership.launch(fixture.venueId, game.matchId, "after rebuild", blocksTable = true) { _, _ -> ran += "after rebuild" }
+
+        fixture.drain()
+
+        assertEquals(listOf("after rebuild"), ran)
+        assertFalse(fixture.busyTracker.isBusy(fixture.venueId))
+    }
+
     /** 帶擷取的加入在加入當下擷取，執行時收到擷取的內容，不是執行當下的狀態。 */
     @Test
     fun `venue work receives what was captured when it was enqueued`() {

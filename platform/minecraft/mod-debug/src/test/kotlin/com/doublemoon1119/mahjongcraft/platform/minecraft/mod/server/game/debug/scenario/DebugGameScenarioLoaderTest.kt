@@ -27,6 +27,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.environment.MinecraftE
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.GameEventExclusions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationBatchResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.StorePresentationMatchLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableActivations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TrackerGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistryImpl
@@ -149,7 +150,7 @@ class DebugGameScenarioLoaderTest {
     @Test
     fun `a stress replay keeps the table busy for others from the first admission to the last rebuild`() = runBlocking {
         val fixture = Fixture()
-        val gate = TrackerGamePresentationBusyGate(fixture.busyTracker)
+        val gate = TrackerGamePresentationBusyGate(fixture.busyTracker, TableActivations.UNTRACKED)
         val busyAtAdmissions = mutableListOf<Boolean>()
         val busyDuringBatches = mutableListOf<Boolean>()
         fixture.presenter.onAdmit = { busyAtAdmissions += gate.isBusy(fixture.tableId) }

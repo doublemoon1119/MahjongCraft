@@ -480,6 +480,9 @@ class ServerThreadGamePresentationPublisher(
             },
         )
         if (serverHolder.current() == null) return
+        // 對局結束：通知只屬於這桌的暫存設定清掉，不跨到下一場；gameId 就是該桌的 tableId（整個呈現層都以它查桌）。
+        // 在發布時通知，不放在呈現工作內：呈現因換場、桌子不見或重建而略過時，通知仍要送出。
+        tableEndListeners.notifyTableEnded(gameId)
         ownership.launch(
             venueId = gameId,
             matchId = matchId,
@@ -487,8 +490,6 @@ class ServerThreadGamePresentationPublisher(
             blocksTable = true,
             capture = { activeTablePresentations.admit(gameId, matchId) },
         ) { world, presentationKey, _ ->
-            // 對局結束：通知只屬於這桌的暫存設定清掉，不跨到下一場；gameId 就是該桌的 tableId（整個呈現層都以它查桌）。
-            tableEndListeners.notifyTableEnded(gameId)
             if (presentationKey == null || !presentationStillActive(gameId, presentationKey, "publishMatchSettlement")) return@launch
             try {
                 val resolved = tableContexts.resolve(world.server, gameId, "publishMatchSettlement") ?: return@launch

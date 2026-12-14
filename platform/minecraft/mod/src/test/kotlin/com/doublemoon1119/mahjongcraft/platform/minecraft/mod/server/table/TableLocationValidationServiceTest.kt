@@ -64,6 +64,7 @@ class TableLocationValidationServiceTest {
             tablePropPresenter = unused(TablePropPresenter::class.java),
             tablePropRefreshQueue = TablePropRefreshQueue(),
             presentationClearer = { _, _, _, _ -> error("unused") },
+            tableSources = TableSourceEvents.NONE,
         )
         val chunkChecks = mutableListOf<Pair<Int, Int>>()
         service.isChunkLoaded = { _, chunkX, chunkZ -> false.also { chunkChecks += chunkX to chunkZ } }
@@ -160,6 +161,7 @@ class TableLocationValidationServiceTest {
                 tablePropPresenter = zero(TablePropPresenter::class.java),
                 tablePropRefreshQueue = TablePropRefreshQueue(),
                 presentationClearer = { _, _, _, _ -> presentationClears++ },
+                tableSources = TableSourceEvents.NONE,
             )
             service.isChunkLoaded = { _, _, _ -> true }
             service.hasExpectedTable = { _, _ -> false }

@@ -228,6 +228,7 @@ class WorldRuntimeLifecycle(
         services.aiSeatPlacement.registerEvents(worldEvents)
         services.tableLifecycle.registerEvents(worldEvents)
         services.tableLocationValidation.registerEvents(worldEvents)
+        services.tableSources.registerEvents(worldEvents)
         services.tablePropRefresh.registerEvents(worldEvents)
         services.tableSpaceObstruction.registerEvents(worldEvents)
         services.lobbyInfoLifecycle.registerEvents(worldEvents)
@@ -273,7 +274,12 @@ class WorldRuntimeLifecycle(
                 store.initializeVenueWrites {
                     statePersistence.attachOrDisable(server, timings.permitRevoke) && attachSessionStorage(services, server, timings.permitRevoke)
                 }
-            }.also { available -> if (available) store.openVenueWrites() }
+            }.also { available ->
+                if (available) {
+                    store.openVenueWrites()
+                    store.setVenueAvailability(services.tableSourceRegistry)
+                }
+            }
         } catch (failure: Throwable) {
             // 接上路徑失敗時已經結束權威寫入；這裡也涵蓋設定載入、取消與接上之後的失敗，重複結束沒有作用。結束本身的失敗附在原始例外上。
             runCatching { withWaitThread { waits -> retireAuthority(services, waitDispatcher = waits, permitRevoke = timings.permitRevoke) } }.exceptionOrNull()?.let(failure::addSuppressed)
@@ -281,6 +287,7 @@ class WorldRuntimeLifecycle(
         }
         if (!mahjongAvailable) withWaitThread { waits -> retireAuthority(services, waitDispatcher = waits, permitRevoke = timings.permitRevoke) }
         if (mahjongAvailable) runtime.markAuthorityLoaded()
+        if (mahjongAvailable) services.tableSources.startSession(server)
         if (mahjongAvailable) services.tableLocationValidation.startSession(server)
         if (mahjongAvailable) services.tablePropRefresh.startSession(server)
         if (mahjongAvailable) services.tableSpaceObstruction.startSession(server)
@@ -472,6 +479,8 @@ class WorldRuntimeLifecycle(
                 ),
             )
         }
+        // 桌子來源在計時結算之後才清除：結算寫回仍以桌子在場判斷是否可寫。
+        failures.attempt { services.tableSources.stopSession() }
         // 沒有確認應用工作全部結束時，不讓之後的步驟繼續寫入場地：立刻關閉並中止，不等排空。
         val applicationWorkQuiescent = stopProgress.isApplicationWorkQuiescent
         if (!applicationWorkQuiescent) failures.attempt { abortVenueWrites(store) }

@@ -56,6 +56,17 @@ class GameDecisionAvailabilityService(
     }
 
     /**
+     * 不論場地目前是否可用，暫停指定遊戲的決策計時並寫回剩餘時間，返回前同步這個場地的決策提示與倒數，例如平台確認牌桌不見或
+     * 搬動之後。之後的 [reconcile] 依當時的狀態決定是否恢復。
+     *
+     * @param gameId 欲暫停的遊戲識別碼。
+     */
+    suspend fun pause(gameId: Uuid) {
+        withVenueLock(gameId) { timerManager.pause(gameId) }
+        synchronizer.synchronize(gameId, correctDecision = false)
+    }
+
+    /**
      * 在 [matchId] 這一場已從權威狀態移除之後（例如中止），丟棄它的決策計時並同步這個場地的決策提示與倒數。不讀寫場地目前的對局，
      * 場地已開始另一場時也不影響那一場的計時。
      *

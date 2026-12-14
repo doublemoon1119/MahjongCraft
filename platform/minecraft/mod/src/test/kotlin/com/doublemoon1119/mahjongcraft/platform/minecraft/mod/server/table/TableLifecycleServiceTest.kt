@@ -491,6 +491,7 @@ class TableLifecycleServiceTest {
             worldEntities = TableWorldEntities(listOf(clearer)),
             dataStatus = dataStatus,
             tableBlocks = tableBlocks,
+            tableSources = TableSourceEvents.NONE,
         )
 
         init {

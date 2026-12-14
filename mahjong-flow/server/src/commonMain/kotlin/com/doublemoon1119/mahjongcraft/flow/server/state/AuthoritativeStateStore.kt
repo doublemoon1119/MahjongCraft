@@ -127,6 +127,17 @@ class AuthoritativeStateStore(
     suspend fun <T> writeVenue(venueId: Uuid, block: suspend (VenueWriteProof) -> T): T = venueWrites.write(venueId, block)
 
     /**
+     * 不等待地持有 [venueId] 的寫入執行 [block]，例如在伺服器主執行緒上重建場地的呈現：持有期間沒有其他寫入，也沒有其他寫入
+     * 排入的呈現。
+     *
+     * @param T 結果型別。
+     * @param venueId 場地。
+     * @param block 持有寫入時執行的動作。
+     * @return [block] 的結果。場地正被持有、已有登記的等待者、仍在初始化或寫入入口已關閉時為 null，不執行 [block]。
+     */
+    suspend fun <T : Any> tryWriteVenue(venueId: Uuid, block: suspend (VenueWriteProof) -> T): T? = (venueWrites.tryWrite(venueId, block) as? ImmediateVenueWrite.Acquired)?.value
+
+    /**
      * 同 [writeVenue]；[immediate] 為 true 時不等待：場地正被持有或已有登記的等待者時立即拒絕，不執行 [block]。
      *
      * @param T 結果型別。

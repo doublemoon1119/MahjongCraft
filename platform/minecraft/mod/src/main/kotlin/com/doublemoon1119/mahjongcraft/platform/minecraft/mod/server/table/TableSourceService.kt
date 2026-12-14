@@ -1,0 +1,217 @@
+@file:OptIn(MahjongCraftInternalApi::class)
+
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
+
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationMatchLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableContextResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableSnapshotPresenter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningControls
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationEntry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
+import net.minecraft.core.BlockPos
+import net.minecraft.server.MinecraftServer
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.coroutines.startCoroutine
+import kotlin.uuid.Uuid
+
+/**
+ * 依桌子的登記與消失維護 [TableSourceRegistry]，並在桌子登記後重建它的桌面。都在伺服器主執行緒執行。
+ *
+ * - 登記（[onRegistered]）：桌子改為等待重建時當場嘗試重建；同一張桌子原本在別的位置時，先清掉那個位置的世界內容。
+ * - 重建：不等待地持有場地的寫入（見 [AuthoritativeStateStore.tryWriteVenue]），持有期間依序確認仍在等待同一次重建、
+ *   位置項目與控制點都還在，結束場地舊的開局，清掉桌子在世界中的實體，以目前的權威狀態擺出整個桌面（場地沒有對局時
+ *   只清除），然後讓場地以新的識別碼可用。持有期間沒有掛起，所以這段期間沒有其他寫入，也沒有其他寫入排入的呈現。
+ * - 場地正被持有或重建失敗時維持等待，每個 tick 結束時再試。
+ * - 消失（[onLost]）或搬到別處（從可用改為等待重建）：場地改為不可用，並把一次決策計時的暫停排入這張桌子的
+ *   [TableCleanupQueue]，不等定期處理。
+ * - 重建完成後同樣把計時調整排入 [TableCleanupQueue]；之後的推進由定期處理接手。
+ * - 計時的暫停與調整和桌子的權威清理排在同一個佇列，依發生順序逐一執行：
+ *   - 消失之後才排入的清理（例如移除對局）在暫停與它的同步完成後才開始，所以玩家的提示與倒數一定先因暫停收起，之後才看到移除；
+ *   - 桌子很快回來時，計時也會先停一次再從剩餘時間繼續。
+ *
+ * @property sources 桌子的來源狀態。
+ * @property locations 桌子位置索引。
+ * @property store 持有場地寫入。
+ * @property openingControls 重建前結束場地舊的開局。
+ * @property worldEntities 清除桌子在世界中的實體。
+ * @property matchLookup 讀取場地目前的對局。
+ * @property snapshotPresenter 以目前狀態擺出整個桌面。
+ * @property contextResolver 解析桌子所在的世界。
+ * @property availabilityService 依場地可用狀態暫停或恢復決策計時。
+ * @property cleanupQueue 與桌子的權威清理依序執行計時的暫停與調整。
+ */
+class TableSourceService(
+    private val sources: TableSourceRegistry,
+    private val locations: TableLocationRegistry,
+    private val store: AuthoritativeStateStore,
+    private val openingControls: OpeningControls,
+    private val worldEntities: TableWorldEntities,
+    private val matchLookup: PresentationMatchLookup,
+    private val snapshotPresenter: TableSnapshotPresenter,
+    private val contextResolver: TableContextResolver,
+    private val availabilityService: GameDecisionAvailabilityService,
+    private val cleanupQueue: TableCleanupQueue,
+) : TableSourceEvents {
+    /** 記錄重建與消失。 */
+    private val logger = mahjongCraftLogger(TableSourceService::class)
+
+    /** 目前的伺服器。沒有 session 時為 null，不重建。 */
+    private var activeServer: MinecraftServer? = null
+
+    /**
+     * 登記每個 tick 結束時重試等待中的重建。
+     *
+     * @param events 登記事件用的伺服器事件來源。
+     */
+    fun registerEvents(events: ServerEvents) {
+        events.onServerTickEnd { server -> if (server === activeServer) retryPending(server) }
+    }
+
+    /**
+     * 開始一個伺服器 session：之前的來源狀態全部清除，之後登記的桌子才重建。
+     *
+     * @param server 目前的伺服器。
+     */
+    fun startSession(server: MinecraftServer) {
+        sources.clear()
+        activeServer = server
+    }
+
+    /** 結束伺服器 session，清除來源狀態。 */
+    fun stopSession() {
+        activeServer = null
+        sources.clear()
+    }
+
+    /**
+     * 桌子以 [entry] 登記之後呼叫。改為等待重建時當場嘗試重建。
+     *
+     * @param server 目前的伺服器。
+     * @param entry 登記後的位置項目。
+     */
+    override fun onRegistered(server: MinecraftServer, entry: TableLocationEntry) {
+        if (server !== activeServer) return
+        val previous = sources.get(entry.tableId)
+        val pending = sources.register(entry) ?: return
+        if (previous is TableSource.Ready) pauseTimers(entry.tableId)
+        if (previous != null && previous.entry.location != entry.location) clearAt(server, previous.entry)
+        rebuild(server, pending)
+    }
+
+    /**
+     * 桌子在 [entry] 消失之後呼叫：目前的來源就是這個項目時場地改為不可用，並排入它的決策計時暫停。呼叫端之後排入的清理在暫停之後執行。
+     *
+     * @param entry 消失時的位置項目。
+     */
+    override fun onLost(entry: TableLocationEntry) {
+        sources.markLost(entry) ?: return
+        logger.debug("Mahjong table {} at {} is unavailable until it returns", entry.tableId, entry.location)
+        pauseTimers(entry.tableId)
+    }
+
+    override fun tracks(entry: TableLocationEntry): Boolean = sources.get(entry.tableId)?.entry === entry
+
+    /**
+     * 重試所有等待中的重建。
+     *
+     * @param server 目前的伺服器。
+     */
+    private fun retryPending(server: MinecraftServer) {
+        sources.pending().values.forEach { pending -> rebuild(server, pending) }
+    }
+
+    /**
+     * 嘗試重建一張等待中的桌子，見類別說明。
+     *
+     * @param server 目前的伺服器。
+     * @param pending 讀到的等待狀態。
+     */
+    private fun rebuild(server: MinecraftServer, pending: TableSource.Pending) {
+        val entry = pending.entry
+        val activated = try {
+            runWithoutSuspending { store.tryWriteVenue(entry.tableId) { rebuildHolding(server, pending) } } == true
+        } catch (failure: IllegalStateException) {
+            logger.warn("Failed to rebuild Mahjong table {} at {}; retrying on the next tick", entry.tableId, entry.location, failure)
+            false
+        }
+        if (activated) {
+            logger.debug("Rebuilt Mahjong table {} at {}", entry.tableId, entry.location)
+            reconcileTimers(entry.tableId)
+        }
+    }
+
+    /**
+     * 持有場地寫入時的重建本體。
+     *
+     * @param server 目前的伺服器。
+     * @param pending 讀到的等待狀態。
+     * @return 場地已可用時為 true；不再是同一次等待或控制點不在時為 false。
+     * @throws IllegalStateException 擺出桌面失敗時。
+     */
+    private fun rebuildHolding(server: MinecraftServer, pending: TableSource.Pending): Boolean {
+        val entry = pending.entry
+        if (sources.get(entry.tableId) != pending || locations.get(entry.tableId) !== entry) return false
+        val world = contextResolver.resolveWorld(server, entry.location) ?: return false
+        val pos = BlockPos(entry.location.x, entry.location.y, entry.location.z)
+        if (MahjongTableLookup.findComplete(world, pos, entry.tableId) == null) return false
+        openingControls.current(entry.tableId)?.let(openingControls::retire)
+        worldEntities.clear(world, entry.tableId, pos)
+        val activation = sources.nextActivation()
+        matchLookup.currentGame(entry.tableId)?.let { game ->
+            check(snapshotPresenter.present(server, game)) { "Could not lay out the table of game ${game.id}" }
+        }
+        return sources.activate(entry.tableId, pending.attempt, activation)
+    }
+
+    /**
+     * 清除桌子在 [entry] 位置留在世界中的實體，例如桌子搬到別處之後的舊位置。
+     *
+     * @param server 目前的伺服器。
+     * @param entry 舊的位置項目。
+     */
+    private fun clearAt(server: MinecraftServer, entry: TableLocationEntry) {
+        val world = contextResolver.resolveWorld(server, entry.location) ?: return
+        worldEntities.clear(world, entry.tableId, BlockPos(entry.location.x, entry.location.y, entry.location.z))
+    }
+
+    /**
+     * 把依場地目前的可用狀態暫停或恢復決策計時的工作排入 [cleanupQueue]。
+     *
+     * @param venueId 場地。
+     */
+    private fun reconcileTimers(venueId: Uuid) {
+        cleanupQueue.submit(tableId = venueId, description = "timer reconciliation of table $venueId") { availabilityService.reconcile(venueId) }
+    }
+
+    /**
+     * 把暫停場地的決策計時、寫回剩餘時間並同步提示與倒數的工作排入 [cleanupQueue]。
+     *
+     * @param venueId 場地。
+     */
+    private fun pauseTimers(venueId: Uuid) {
+        cleanupQueue.submit(tableId = venueId, description = "timer pause of table $venueId") { availabilityService.pause(venueId) }
+    }
+
+    private companion object {
+        /**
+         * 在目前執行緒執行不會掛起的 [block] 並回傳結果，例如不等待的場地寫入。
+         *
+         * @param T 結果型別。
+         * @param block 要執行的動作。
+         * @return [block] 的結果。
+         * @throws IllegalStateException [block] 掛起時。
+         */
+        fun <T> runWithoutSuspending(block: suspend () -> T): T {
+            var outcome: Result<T>? = null
+            block.startCoroutine(Continuation(EmptyCoroutineContext) { outcome = it })
+            return checkNotNull(outcome) { "The block suspended" }.getOrThrow()
+        }
+    }
+}

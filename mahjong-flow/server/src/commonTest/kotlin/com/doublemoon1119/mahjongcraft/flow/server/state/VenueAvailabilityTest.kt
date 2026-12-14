@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.state
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -86,5 +87,18 @@ class VenueAvailabilityTest {
         }
 
         assertEquals(venueId, store.snapshot().rooms[venueId]?.id)
+    }
+
+    /** 不等待地持有寫入：沒有人持有時執行並回傳結果；正被持有時不執行，回傳 null。 */
+    @Test
+    fun `an immediate hold runs only when the venue is free`() = runTest {
+        val store = AuthoritativeStateStore()
+        val venueId = Uuid.random()
+
+        assertEquals(1, store.tryWriteVenue(venueId) { 1 })
+        store.writeVenue(venueId) {
+            val other = backgroundScope.async { store.tryWriteVenue(venueId) { error("must not run") } }
+            assertNull(other.await())
+        }
     }
 }

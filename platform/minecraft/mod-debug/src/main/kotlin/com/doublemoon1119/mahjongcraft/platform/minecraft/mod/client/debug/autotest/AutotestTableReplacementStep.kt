@@ -352,7 +352,7 @@ internal object AutotestTableReplacementStep : AutotestStep {
      *   關掉，這樣舊畫面只會因為移除而關閉。
      * - 舊桌是對局時，拆掉後等伺服器清掉舊的房間與對局，再放回新桌。
      * - 加入 AI 的指令在右鍵之後經同一條連線送出，伺服器處理它時已處理過右鍵。
-     * - 擋住期間客戶端仍持有舊桌的內容：新桌的內容排在移除之後。
+     * - 擋住期間客戶端仍持有舊桌的內容：新桌的內容排在移除之後。舊桌是對局時，提示與倒數在桌子消失時已因暫停收起。
      *
      * @param context 自動測試的環境。
      * @param tableId 舊桌與新桌共用的 ID。
@@ -398,18 +398,15 @@ internal object AutotestTableReplacementStep : AutotestStep {
                 context.check("While the removal is held the client keeps the old room and its screen", stillOld, "screen ${client.screen}, room ${states.roomSnapshot(tableId)?.aiPlayerIds}")
             }
             is OldTable.Match -> {
-                val stillOld = states.gameSnapshot(tableId) != null &&
-                    old.promptKey != null &&
-                    prompts().gameId == tableId &&
-                    prompts().prompt?.decisionKey == old.promptKey &&
+                // 桌子消失時先暫停計時並收起提示與倒數，之後才排入移除；擋住期間沒有其他東西會收起它們。
+                val withdrawn = old.promptKey != null &&
                     old.timer?.gameId == tableId &&
-                    // 同一個決策的計時可能重新同步，只比對局與階段。
-                    timers().state?.let { it.gameId to it.phase } == old.timer.let { it.gameId to it.phase } &&
-                    old.control?.gameId == tableId.toString() &&
-                    automaticControl().snapshot() == old.control
-                val detail = "game ${states.gameSnapshot(tableId) != null}, prompt ${prompts().prompt?.decisionKey} (was ${old.promptKey}), " +
-                    "timer ${timers().state} (was ${old.timer}), automatic control ${automaticControl().snapshot()} (was ${old.control})"
-                context.check("While the removal is held the client keeps the old match, prompt, timer and automatic control", stillOld, detail)
+                    context.waitUntil { prompts().prompt == null && timers().state == null }
+                val withdrawnDetail = "prompt ${prompts().prompt?.decisionKey} (was ${old.promptKey}), timer ${timers().state} (was ${old.timer})"
+                if (!context.check("The disappearing table withdraws the old prompt and timer before its removal", withdrawn, withdrawnDetail)) return false
+                val stillOld = states.gameSnapshot(tableId) != null && old.control?.gameId == tableId.toString() && automaticControl().snapshot() == old.control
+                val detail = "game ${states.gameSnapshot(tableId) != null}, automatic control ${automaticControl().snapshot()} (was ${old.control})"
+                context.check("While the removal is held the client keeps the old match and automatic control", stillOld, detail)
             }
         }
     }

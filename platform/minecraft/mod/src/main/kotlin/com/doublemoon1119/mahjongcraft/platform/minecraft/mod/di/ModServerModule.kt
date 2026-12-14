@@ -84,6 +84,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.Resul
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ServerThreadGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.SnapshotGameEventLocationSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.StorePresentationMatchLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableActivations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableBusySourceEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableContextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
@@ -191,6 +192,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.Table
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePropRefreshQueue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePropRefreshScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableRemovalNotifier
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSourceEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSourceRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSourceService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSpaceCellScanner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSpaceObstructionScanner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSpaceObstructionService
@@ -298,6 +302,8 @@ val modServerModule = module {
         scoped<CommittedFactsDispatcher>()
         scoped<LoggingGameEventDeliveryReporter>() bind GameEventDeliveryReporter::class
         scoped<SnapshotGameEventLocationSource>() bind GameEventLocationSource::class
+        scoped<TableSourceRegistry>()
+        scoped<TableActivations> { TableActivations(get<TableSourceRegistry>()::activation) }
         scoped<TrackerGamePresentationBusyGate>() bind GamePresentationBusyGate::class
         scoped<RemovedMatchCleanup>()
         scoped<ServerThreadGamePresentationPublisher>() binds arrayOf(GamePresentationPublisher::class, TableSnapshotPresenter::class)
@@ -320,6 +326,7 @@ val modServerModule = module {
                 busyTracker = get(),
                 holds = get(),
                 settlementListeners = get(),
+                activations = get(),
             )
         }
         scoped<MinecraftTablePresentationSessionState>() bind TablePresentationSessionState::class
@@ -440,6 +447,7 @@ val modServerModule = module {
         scoped<EntityMahjongTileSelectionConfirmPresenter>() bind MahjongTileSelectionConfirmPresenter::class
         scoped<TableLifecycleService>()
         scoped<TableLocationValidationService>()
+        scoped<TableSourceService>() bind TableSourceEvents::class
         scoped<TablePropRefreshScheduler>()
         scoped<TableSpaceCellScanner> { TableSpaceObstructionScanner }
         scoped<TableBlockLookup> { WorldTableBlockLookup }

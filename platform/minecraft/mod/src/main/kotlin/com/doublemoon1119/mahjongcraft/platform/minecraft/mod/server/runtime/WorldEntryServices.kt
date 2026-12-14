@@ -61,6 +61,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.Repla
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLifecycleService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLocationValidationService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePropRefreshScheduler
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSourceRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSourceService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSpaceObstructionService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.ServerLoopTickScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.TickMonotonicClock
@@ -120,6 +122,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFe
  * @property replacedTableWorldCleanup 停止期間被替換的麻將桌只清世界實體。
  * @property replyGate 建立請求的回覆對象。
  * @property tableLocationValidation 牌桌位置檢查。
+ * @property tableSources 牌桌的來源狀態與重建。
+ * @property tableSourceRegistry 牌桌的來源狀態，開放一般寫入後交給權威狀態判斷場地是否可用。
  * @property tableLocationRegistry 牌桌位置索引。
  * @property tablePropRefresh 牌桌道具的更新。
  * @property tableSpaceObstruction 牌桌空間的阻擋檢查。
@@ -190,6 +194,8 @@ class WorldEntryServices internal constructor(
     val replacedTableWorldCleanup: ReplacedTableWorldCleanup,
     val replyGate: WorldReplyGate,
     val tableLocationValidation: TableLocationValidationService,
+    val tableSources: TableSourceService,
+    val tableSourceRegistry: TableSourceRegistry,
     val tableLocationRegistry: TableLocationRegistry,
     val tablePropRefresh: TablePropRefreshScheduler,
     val tableSpaceObstruction: TableSpaceObstructionService,

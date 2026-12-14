@@ -17,8 +17,13 @@ import kotlin.uuid.Uuid
  *
  * @param hold 工作確認歸屬前的等待點。null 時不等待。
  * @param start 是否開始佇列的 session。
+ * @param activations 場地目前的重建識別碼。
  */
-internal class PresentationOwnershipFixture(hold: TablePresentationHold? = null, start: Boolean = true) {
+internal class PresentationOwnershipFixture(
+    hold: TablePresentationHold? = null,
+    start: Boolean = true,
+    activations: TableActivations = TableActivations.UNTRACKED,
+) {
     /** 代替伺服器主執行緒。 */
     val server = FakeServerThread()
 
@@ -44,6 +49,7 @@ internal class PresentationOwnershipFixture(hold: TablePresentationHold? = null,
         busyTracker = busyTracker,
         holds = TablePresentationHolds().apply { hold?.let(::register) },
         settlementListeners = settlementListeners,
+        activations = activations,
     )
 
     /** 測試使用的場地。 */

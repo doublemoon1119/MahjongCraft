@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableP
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationBatchResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationMatchLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableActivations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.MinecraftPresentationServerThread
@@ -123,6 +124,7 @@ class DebugGameScenarioPresentationSynchronizerTest {
                 busyTracker = TablePresentationBusyTracker(matchLookup, TableLocationRegistry()).apply { markSeeded() },
                 holds = TablePresentationHolds(),
                 settlementListeners = TablePresentationSettlementListeners(),
+                activations = TableActivations.UNTRACKED,
             ),
         )
     }
