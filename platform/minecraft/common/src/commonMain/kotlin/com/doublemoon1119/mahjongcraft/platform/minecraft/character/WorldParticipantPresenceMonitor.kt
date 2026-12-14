@@ -2,8 +2,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.character
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomParticipantIdentity
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameReading
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MinecraftMatchAbortReasonIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MissingAiPlayerPolicy
 
@@ -12,42 +10,68 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MissingAiPlayer
  *
  * 只檢查桌子已載入、且透過擴充模組接入既有實體的 AI 玩家。
  *
- * @property active 發起本輪檢查的伺服器是否仍在運作。
+ * @property active 發起本輪檢查的伺服器是否仍在運作，而且對局可以推進（例如世界沒有凍結）。
  * @property policy 找不到 AI 玩家時採用的處理方式。
- * @property tableActive 對局的桌子是否已載入且可正常使用。
+ * @property tableActive 對局的桌子是否已載入、來源已就緒且可正常使用。
  * @property available 對應的 AI 玩家是否仍存活、已載入，且位於桌子附近。
- * @property abortHandler 確認對局仍是本次讀取時的狀態後，中止對局並讓玩家返回房間。
+ *
+ * 各判斷在持有場地寫入期間與權威交易內呼叫：須快、不可掛起、只讀，並與呼叫端在同一個執行緒（伺服器執行緒）上執行。
+ * @property abortWhile 持有同桌寫入、對局仍符合條件時中止對局並讓玩家返回房間，見
+ *   [com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AbortGameUseCase.abortWhile]。
  */
 class WorldParticipantPresenceMonitor(
     private val active: () -> Boolean,
     private val policy: () -> MissingAiPlayerPolicy,
     private val tableActive: (Game) -> Boolean,
     private val available: (Game, RoomParticipantIdentity) -> Boolean,
-    private val abortHandler: GameAbortHandler,
+    private val abortWhile: WorldParticipantAbort,
 ) {
     /**
-     * 依序檢查各場對局。找到第一名不在場的 AI 玩家時，中止該場對局。
-     * 繼續對局政策、已結束的對局與未載入的桌子會略過。
+     * 依序檢查各場對局，有一名 AI 玩家不在時中止該場對局。繼續對局政策、已結束的對局、沒有世界參與者與未載入的桌子會略過。
      *
-     * - 政策、桌子與 AI 玩家是否在場都在檢查到該場時才判斷，判斷與送出中止之間不暫停。
-     * - 中止只在對局仍是讀取時那一刻的狀態時進行，見 [GameAbortHandler.abortIfCurrent]：讀取之後對局有任何改變就不中止，留給下一輪重新檢查。
+     * - [games] 只用來挑出有世界參與者的場地與場次；政策、桌子與 AI 玩家是否在場都在持有該場地的寫入時判斷，
+     *   中止的交易內再判斷一次。判斷之後參與者回來就不中止；同桌無關的寫入不會擋下中止。
+     * - 只中止讀到的那一場：等待寫入期間場地換了新場時不中止新場。
      *
-     * @param readings 本輪逐場讀到的對局。
+     * @param games 本輪讀到的對局。
      */
-    suspend fun reconcile(readings: List<GameReading>) {
-        for (reading in readings) {
+    suspend fun reconcile(games: List<Game>) {
+        for (listed in games) {
             if (!active() || policy() != MissingAiPlayerPolicy.ABORT_MATCH) return
-            val game = reading.game
-            if (game.isMatchOver) continue
-            val participants = game.roomAdmission.memberIdentities.filterValues { it.sourceId == SeatedParticipantSources.WORLD_ENTITY }
-            if (participants.isEmpty() || !tableActive(game)) continue
-            val missing = participants.entries.firstOrNull { (_, identity) -> !available(game, identity) } ?: continue
-            if (!active() || policy() != MissingAiPlayerPolicy.ABORT_MATCH) return
-            abortHandler.abortIfCurrent(
-                reading = reading,
+            if (worldParticipants(listed).isEmpty()) continue
+            abortWhile.abort(
+                gameId = listed.id,
                 reasonId = MinecraftMatchAbortReasonIds.AI_PLAYER_MISSING,
-                diagnostic = "World participant is unavailable memberId=${missing.key} entityId=${missing.value.subjectId}",
+                // 交易內判斷的缺席者可能與持有期間讀到的不同，說明不列出是哪一位。
+                diagnostic = { game -> "World participant is unavailable matchId=${game.matchId}" },
+                eligible = { game ->
+                    game.matchId == listed.matchId &&
+                        active() &&
+                        policy() == MissingAiPlayerPolicy.ABORT_MATCH &&
+                        missingParticipant(game) != null
+                },
             )
         }
     }
+
+    /**
+     * [game] 中第一名不在的世界參與者。對局已結束、沒有世界參與者或桌子未載入時為 null。
+     *
+     * @param game 對局。
+     * @return 成員識別碼與身分。
+     */
+    private fun missingParticipant(game: Game): Map.Entry<*, RoomParticipantIdentity>? {
+        if (game.isMatchOver) return null
+        val participants = worldParticipants(game)
+        if (participants.isEmpty() || !tableActive(game)) return null
+        return participants.entries.firstOrNull { (_, identity) -> !available(game, identity) }
+    }
+
+    /**
+     * [game] 中透過擴充模組接入既有實體的參與者。
+     *
+     * @param game 對局。
+     * @return 依成員識別碼的身分。
+     */
+    private fun worldParticipants(game: Game) = game.roomAdmission.memberIdentities.filterValues { it.sourceId == SeatedParticipantSources.WORLD_ENTITY }
 }

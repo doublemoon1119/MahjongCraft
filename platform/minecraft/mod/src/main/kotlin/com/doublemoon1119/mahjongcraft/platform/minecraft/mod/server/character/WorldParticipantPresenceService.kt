@@ -5,12 +5,14 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameplayAdmission
+import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AbortGameUseCase
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.WorldParticipantPresenceMonitor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSourceRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableInteractionReach
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -26,16 +28,20 @@ import kotlin.uuid.toJavaUuid
  *
  * @property gameFlowCoordinator 逐場讀取權威對局。
  * @property sessions 取得已載入桌子的所在世界與位置。
+ * @property tableSources 桌子來源是否就緒；等待重建或已消失的桌子不檢查。
+ * @property admission 對局是否可以推進；世界凍結時不檢查也不中止。
  * @property configState 找不到 AI 玩家時要中止還是繼續的設定。
- * @property abortHandler 確認對局狀態後中止對局，讓玩家返回房間。
+ * @property abortGame 持有同桌寫入、AI 玩家仍不在時中止對局，讓玩家返回房間。
  * @property scope 隨本次伺服器停止而取消的協程作用域。
  * @property dispatchers 伺服器主執行緒調度器。
  */
 internal class WorldParticipantPresenceService(
     private val gameFlowCoordinator: GameFlowCoordinator,
     private val sessions: SeatingSessionFactory,
+    private val tableSources: TableSourceRegistry,
+    private val admission: GameplayAdmission,
     private val configState: MinecraftServerConfigState,
-    private val abortHandler: GameAbortHandler,
+    private val abortGame: AbortGameUseCase,
     private val scope: AppCoroutineScope,
     private val dispatchers: CoroutineDispatchers,
 ) {
@@ -64,9 +70,9 @@ internal class WorldParticipantPresenceService(
             val task = scope.launch(dispatchers.main, start = CoroutineStart.LAZY) {
                 try {
                     val monitor = WorldParticipantPresenceMonitor(
-                        active = { server === current && pending.load() === token },
+                        active = { server === current && pending.load() === token && admission.isOpen() },
                         policy = { configState.current.missingAiPlayerPolicy },
-                        tableActive = { game -> sessions.prepareTable(game.id) != null },
+                        tableActive = { game -> tableSources.isAvailable(game.id) && sessions.prepareTable(game.id) != null },
                         available = { game, identity ->
                             val table = sessions.prepareTable(game.id)
                             val entity = table?.world?.getEntity(identity.subjectId.toJavaUuid())
@@ -83,9 +89,9 @@ internal class WorldParticipantPresenceService(
                                     tableZ = table.location.z,
                                 ) <= TableInteractionReach.SURVIVAL
                         },
-                        abortHandler = abortHandler,
+                        abortWhile = abortGame::abortWhile,
                     )
-                    monitor.reconcile(gameFlowCoordinator.readGames())
+                    monitor.reconcile(gameFlowCoordinator.readGames().map { it.game })
                 } catch (cause: CancellationException) {
                     throw cause
                 } catch (cause: Exception) {

@@ -30,6 +30,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlin.uuid.Uuid
 
 /**
@@ -207,6 +209,35 @@ class AbortGameUseCase(
         val chain = progressionChainFor(basis.id)
         val adopted = store.writeVenue(basis.id) { proof -> adoptWithin(proof, basis, reasonId, chain, isBasis) }
         return finishAdoption(adopted, basis, reasonId, diagnostic, failure, chain)
+    }
+
+    /**
+     * 持有 [gameId] 的寫入一次，對局仍符合 [eligible] 時中止，例如世界上的 AI 參與者已不在。
+     *
+     * - 持有期間讀對局：沒有對局、已結束或不符合 [eligible] 時不中止。符合時在同一次持有內提交中止，交易內以交易讀到的對局
+     *   再判斷一次（見 [abortHeld]）。判斷與中止之間同一個場地沒有其他寫入；不比對版本，同桌無關的寫入不會擋下中止。
+     * - [eligible] 在持有期間與權威交易內呼叫：須快、不可掛起，與呼叫端在同一個執行緒上執行。
+     * - 中止的收尾在放開寫入之後進行；提交之後的通知失敗延到收尾完成之後才丟出，見 [deferringCommitFailures]。
+     * - 不經推進鏈。
+     *
+     * @param gameId 場地。
+     * @param reasonId 終止原因識別碼。
+     * @param diagnostic 由持有期間讀到的對局產生僅提供給管理診斷的說明。
+     * @param eligible 仍要中止的條件。
+     * @return 本次確實提交中止時為 true。
+     */
+    suspend fun abortWhile(gameId: Uuid, reasonId: String, diagnostic: (Game) -> String, eligible: (Game) -> Boolean): Boolean = deferringCommitFailures {
+        var pending: HeldAbort? = null
+        try {
+            store.writeVenue(gameId) { proof ->
+                val game = store.getGame(gameId)?.takeUnless { it.isMatchOver || !eligible(it) } ?: return@writeVenue
+                pending = abortHeld(held = proof, basis = game, reasonId = reasonId, diagnostic = diagnostic(game), eligible = eligible)
+            }
+        } finally {
+            // 已判定的中止，即使之後失敗或取消也要完成收尾。
+            pending?.let { held -> withContext(NonCancellable) { held.finish() } }
+        }
+        pending?.adopted == true
     }
 
     /**
