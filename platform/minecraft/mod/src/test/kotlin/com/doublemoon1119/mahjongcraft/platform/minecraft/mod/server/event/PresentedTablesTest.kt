@@ -7,28 +7,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.uuid.Uuid
 
-/** [PresentedTables] 只移除確切擷取的、或確切那一場的呈現結果。 */
+/** [PresentedTables] 只移除確切那一場的呈現結果。 */
 class PresentedTablesTest {
     /** 測試使用的場地。 */
     private val venueId = Uuid.random()
-
-    /** 以參照比較移除：內容相等的替換、擷取時沒有的情況都不移除，擷取的那一份才移除。 */
-    @Test
-    fun `removeIfSame only removes the captured instance`() {
-        val tables = PresentedTables()
-        val captured = presented(matchId = Uuid.random())
-        val equalReplacement = captured.copy()
-        tables[venueId] = equalReplacement
-
-        tables.removeIfSame(venueId, captured)
-        assertSame(equalReplacement, tables[venueId])
-
-        tables[venueId] = captured
-        tables.removeIfSame(Uuid.random(), captured)
-        assertSame(captured, tables[venueId])
-        tables.removeIfSame(venueId, captured)
-        assertNull(tables[venueId])
-    }
 
     /** 只移除屬於那一場的呈現結果。 */
     @Test
