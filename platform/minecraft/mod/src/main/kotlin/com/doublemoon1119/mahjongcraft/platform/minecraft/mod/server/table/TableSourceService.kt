@@ -31,7 +31,7 @@ import kotlin.uuid.Uuid
  * - 場地正被持有或重建失敗時維持等待，每個 tick 結束時再試。
  * - 消失（[onLost]）或搬到別處（從可用改為等待重建）：場地改為不可用，並把一次決策計時的暫停排入這張桌子的
  *   [TableCleanupQueue]，不等定期處理。
- * - 重建完成後同樣把計時調整排入 [TableCleanupQueue]；之後的推進由定期處理接手。
+ * - 重建完成後同樣把計時調整排入 [TableCleanupQueue]，並重新整理桌面物件（例如等待室的物件）；之後的推進由定期處理接手。
  * - 計時的暫停與調整和桌子的權威清理排在同一個佇列，依發生順序逐一執行：
  *   - 消失之後才排入的清理（例如移除對局）在暫停與它的同步完成後才開始，所以玩家的提示與倒數一定先因暫停收起，之後才看到移除；
  *   - 桌子很快回來時，計時也會先停一次再從剩餘時間繼續。
@@ -45,6 +45,7 @@ import kotlin.uuid.Uuid
  * @property snapshotPresenter 以目前狀態擺出整個桌面。
  * @property contextResolver 解析桌子所在的世界。
  * @property availabilityService 依場地可用狀態暫停或恢復決策計時。
+ * @property tablePropRefreshQueue 重建完成後重新整理桌面物件。
  * @property cleanupQueue 與桌子的權威清理依序執行計時的暫停與調整。
  */
 class TableSourceService(
@@ -57,6 +58,7 @@ class TableSourceService(
     private val snapshotPresenter: TableSnapshotPresenter,
     private val contextResolver: TableContextResolver,
     private val availabilityService: GameDecisionAvailabilityService,
+    private val tablePropRefreshQueue: TablePropRefreshQueue,
     private val cleanupQueue: TableCleanupQueue,
 ) : TableSourceEvents {
     /** 記錄重建與消失。 */
@@ -143,6 +145,7 @@ class TableSourceService(
         }
         if (activated) {
             logger.debug("Rebuilt Mahjong table {} at {}", entry.tableId, entry.location)
+            tablePropRefreshQueue.enqueue(server, entry.tableId)
             reconcileTimers(entry.tableId)
         }
     }
@@ -164,8 +167,10 @@ class TableSourceService(
         openingControls.current(entry.tableId)?.let(openingControls::retire)
         worldEntities.clear(world, entry.tableId, pos)
         val activation = sources.nextActivation()
-        matchLookup.currentGame(entry.tableId)?.let { game ->
-            check(snapshotPresenter.present(server, game)) { "Could not lay out the table of game ${game.id}" }
+        sources.rebuilding(entry.tableId, activation) {
+            matchLookup.currentGame(entry.tableId)?.let { game ->
+                check(snapshotPresenter.present(server, game)) { "Could not lay out the table of game ${game.id}" }
+            }
         }
         return sources.activate(entry.tableId, pending.attempt, activation)
     }

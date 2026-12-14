@@ -108,7 +108,7 @@ class DebugGameScenarioPresentationSynchronizerTest {
         val synchronizer = DebugGameScenarioPresentationSynchronizer(
             tableLocationRegistry = TableLocationRegistry(),
             presentationCleaner = TablePresentationCleaner(
-                winCelebrationEffectScheduler = WinCelebrationEffectScheduler(EntitySpawnGateway(EntitySpawnRefusals()), ActiveTablePresentations { null }),
+                winCelebrationEffectScheduler = WinCelebrationEffectScheduler(EntitySpawnGateway(EntitySpawnRefusals(), TableActivations.UNTRACKED), ActiveTablePresentations { null }),
                 activeTablePresentations = ActiveTablePresentations { null },
             ),
             presentationPublisher = DebugGameScenarioPresentationPublisher(

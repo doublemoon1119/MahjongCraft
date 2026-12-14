@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.RecheckedMa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.ActiveDiceRolls
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableActivations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
 import net.minecraft.server.MinecraftServer
@@ -35,11 +36,13 @@ import kotlin.uuid.Uuid
  * @property store 權威狀態。
  * @property presentations 各張桌子的表演識別碼。
  * @property diceRolls 仍有效的投擲。
+ * @property activations 場地目前的重建標記。
  */
 class LoadedManagedEntities(
     private val store: AuthoritativeStateStore,
     private val presentations: ActiveTablePresentations,
     private val diceRolls: ActiveDiceRolls,
+    private val activations: TableActivations,
 ) {
     /** 登記中的實體與待判斷的工作。 */
     private val rechecks = LoadedEntityRechecks(venueOf = ::venueOf, isRemoved = Entity::isRemoved, recheck = ::recheck, onFailure = ::reportFailure)
@@ -133,11 +136,7 @@ class LoadedManagedEntities(
      * @param entity 登記中的實體。
      * @return 所屬場地。不受管理或沒有指派時為 null。
      */
-    private fun venueOf(entity: Entity): Uuid? = when (entity) {
-        is RecheckedManagedEntity -> entity.managedTableId
-        is MatchOwnedTableProp -> entity.managedTableId
-        else -> null
-    }
+    private fun venueOf(entity: Entity): Uuid? = managedVenueOf(entity)
 
     /**
      * 重新判斷一個實體。
@@ -146,9 +145,50 @@ class LoadedManagedEntities(
      */
     private fun recheck(entity: Entity) {
         val level = entity.level() as? ServerLevel ?: return
+        if (!belongsToCurrentActivation(entity)) {
+            entity.discard()
+            return
+        }
         when (entity) {
             is RecheckedManagedEntity -> entity.recheckManagement(level)
             is MatchOwnedTableProp -> if (MatchOwnedTableProp.isOwnerGone(level, entity)) entity.discard()
         }
     }
+
+    /**
+     * 實體是否屬於場地目前這次重建，見 [TableActivations.stamp]。
+     *
+     * - 沒有所屬場地的實體不受影響。
+     * - 展示桌的預覽沒有桌子也不會重建，不受影響；預覽結束後由表演本身的檢查移除，見 [ActiveTablePresentations.isPreview]。
+     * - 場地不可用（桌子不見了或還沒重建）時不屬於。
+     * - 經 [EntitySpawnGateway] 生成的實體在生成時就蓋上標記（重建期間是那次重建的標記）。沒有標記的實體（例如開發工具直接加入
+     *   世界的）蓋上目前的標記，屬於。
+     * - 有標記的實體只在標記與目前的相同時屬於，例如重建之前或上一次執行期保存、之後才載入的實體不屬於。
+     *
+     * @param entity 受管理的實體。
+     * @return 屬於時為 true。
+     */
+    private fun belongsToCurrentActivation(entity: Entity): Boolean {
+        val venueId = venueOf(entity) ?: return true
+        if (presentations.isPreview(venueId)) return true
+        val current = activations.stamp(venueId) ?: return false
+        val stamps = entity.tags.filter { it.startsWith(TableActivations.STAMP_PREFIX) }
+        if (stamps.isEmpty()) {
+            entity.addTag(current)
+            return true
+        }
+        return stamps.singleOrNull() == current
+    }
+}
+
+/**
+ * 受管理實體的所屬場地。
+ *
+ * @param entity 實體。
+ * @return 所屬場地。不受管理或沒有指派時為 null。
+ */
+internal fun managedVenueOf(entity: Entity): Uuid? = when (entity) {
+    is RecheckedManagedEntity -> entity.managedTableId
+    is MatchOwnedTableProp -> entity.managedTableId
+    else -> null
 }

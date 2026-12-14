@@ -302,8 +302,7 @@ val modServerModule = module {
         scoped<CommittedFactsDispatcher>()
         scoped<LoggingGameEventDeliveryReporter>() bind GameEventDeliveryReporter::class
         scoped<SnapshotGameEventLocationSource>() bind GameEventLocationSource::class
-        scoped<TableSourceRegistry>()
-        scoped<TableActivations> { TableActivations(get<TableSourceRegistry>()::activation) }
+        scoped<TableSourceRegistry>() bind TableActivations::class
         scoped<TrackerGamePresentationBusyGate>() bind GamePresentationBusyGate::class
         scoped<RemovedMatchCleanup>()
         scoped<ServerThreadGamePresentationPublisher>() binds arrayOf(GamePresentationPublisher::class, TableSnapshotPresenter::class)

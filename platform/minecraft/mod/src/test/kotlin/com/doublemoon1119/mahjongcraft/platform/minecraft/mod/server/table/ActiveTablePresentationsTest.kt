@@ -117,6 +117,20 @@ class ActiveTablePresentationsTest {
         assertFalse(active.isActive(tableId, key))
     }
 
+    /** 只有預覽尚未結束的展示桌算是預覽；有對局的桌子不算。 */
+    @Test
+    fun `only a table with an ongoing preview is a preview`() {
+        matches[otherTableId] = Uuid.random()
+        assertNotNull(active.current(otherTableId))
+        assertFalse(active.isPreview(tableId))
+
+        active.previewKey(tableId)
+        assertTrue(active.isPreview(tableId))
+        assertFalse(active.isPreview(otherTableId))
+        active.endPreview(tableId)
+        assertFalse(active.isPreview(tableId))
+    }
+
     /** 明確作廢、移除桌子或結束預覽時記下桌子，取出一次後清空；修剪與沒有紀錄的作廢不記。 */
     @Test
     fun `explicit retirements are drained once`() {

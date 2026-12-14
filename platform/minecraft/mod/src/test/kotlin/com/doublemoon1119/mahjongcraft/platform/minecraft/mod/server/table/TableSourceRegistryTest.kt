@@ -25,7 +25,7 @@ class TableSourceRegistryTest {
         assertTrue(fixture.sources.activate(fixture.tableId, pending.attempt, activation))
 
         assertTrue(fixture.sources.isAvailable(fixture.tableId))
-        assertEquals(activation, fixture.sources.activation(fixture.tableId))
+        assertEquals(activation, fixture.sources.current(fixture.tableId))
         assertNull(fixture.sources.register(fixture.locations.get(fixture.tableId)!!), "Registering the same entry again changes nothing")
     }
 
@@ -69,6 +69,32 @@ class TableSourceRegistryTest {
 
         assertTrue(pending.entry !== lost)
         assertFalse(fixture.sources.isAvailable(fixture.tableId))
+    }
+
+    /** 重建期間生成的實體蓋上這次重建完成後的標記；重建結束後、其他場地與另一次執行期都不用它。 */
+    @Test
+    fun `entities spawned during a rebuild carry the stamp of that rebuild`() {
+        val fixture = Fixture()
+        val pending = assertNotNull(fixture.sources.register(fixture.entryAt(HERE)))
+        val other = Uuid.random()
+        val activation = fixture.sources.nextActivation()
+
+        val (during, otherDuring) = fixture.sources.rebuilding(fixture.tableId, activation) {
+            fixture.sources.spawnStamp(fixture.tableId) to fixture.sources.spawnStamp(other)
+        }
+        assertNull(fixture.sources.stamp(fixture.tableId), "The table is not available while it is rebuilt")
+        assertNull(otherDuring)
+        assertNull(fixture.sources.spawnStamp(fixture.tableId), "The rebuild stamp ends with the rebuild")
+
+        assertTrue(fixture.sources.activate(fixture.tableId, pending.attempt, activation))
+        val stamp = assertNotNull(fixture.sources.stamp(fixture.tableId))
+        assertEquals(stamp, during)
+        assertEquals(stamp, fixture.sources.spawnStamp(fixture.tableId))
+
+        fixture.sources.clear()
+        val again = assertNotNull(fixture.sources.register(fixture.locations.get(fixture.tableId)!!))
+        assertTrue(fixture.sources.activate(fixture.tableId, again.attempt, activation))
+        assertTrue(fixture.sources.stamp(fixture.tableId) != stamp, "Another server session never reuses a stamp")
     }
 
     /**

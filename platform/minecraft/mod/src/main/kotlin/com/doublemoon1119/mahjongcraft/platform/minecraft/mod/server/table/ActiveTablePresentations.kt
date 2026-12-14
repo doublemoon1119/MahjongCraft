@@ -90,6 +90,14 @@ class ActiveTablePresentations(private val currentMatch: (Uuid) -> Uuid?) {
     fun previewKey(previewId: Uuid): Uuid = synchronized(this) { previews.getOrPut(previewId) { Uuid.random() } }
 
     /**
+     * [tableId] 是否是預覽仍在進行的展示桌，見 [previewKey]。
+     *
+     * @param tableId 查詢的桌子識別碼。
+     * @return 是預覽尚未結束的展示桌時為 true。
+     */
+    fun isPreview(tableId: Uuid): Boolean = synchronized(this) { tableId in previews }
+
+    /**
      * 結束展示桌的預覽，之前生成的預覽表演之後一律移除。
      *
      * @param previewId 展示桌的合成識別碼。

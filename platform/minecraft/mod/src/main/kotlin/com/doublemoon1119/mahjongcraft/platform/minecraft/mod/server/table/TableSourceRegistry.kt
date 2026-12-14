@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueAvailability
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableActivations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationEntry
 import kotlin.uuid.Uuid
 
@@ -10,14 +11,24 @@ import kotlin.uuid.Uuid
  * - 只有 [TableSource.Ready] 的場地可用（[isAvailable]），其他狀態與沒有紀錄的場地都不可用；權威狀態拒絕改變不可用場地的寫入。
  * - 桌子登記（[register]）後等待重建；重建在持有場地寫入時完成，之後以新的識別碼成為可用（[activate]）。
  * - 消失（[markLost]）只在消失的位置項目就是目前來源的項目時生效；另一張同 UUID 的桌子已經接手時不影響它。
+ * - 重建標記（[stamp]）帶著這次執行期的識別碼，上一次執行期存進實體的標記一律不符。重建期間（[rebuilding]）生成的實體蓋上
+ *   這次重建的標記（[spawnStamp]）。
  * - 狀態只在伺服器執行緒修改；查詢讀取已發布的不可變 map，可從任何執行緒（包括權威交易內）呼叫。
  */
-class TableSourceRegistry : VenueAvailability {
+class TableSourceRegistry :
+    VenueAvailability,
+    TableActivations {
     /** 以場地索引的來源狀態。 */
     @Volatile private var sources: Map<Uuid, TableSource> = emptyMap()
 
+    /** 這次執行期的識別碼，[clear] 時換新。 */
+    @Volatile private var epoch: Uuid = Uuid.random()
+
     /** 下一個配發的識別碼。只在伺服器執行緒使用。 */
     private var nextId = 1L
+
+    /** 正在重建的場地與候選識別碼。只在伺服器執行緒使用。 */
+    private var rebuild: Pair<Uuid, Long>? = null
 
     override fun isAvailable(venueId: Uuid): Boolean = sources[venueId] is TableSource.Ready
 
@@ -29,13 +40,37 @@ class TableSourceRegistry : VenueAvailability {
      */
     fun get(venueId: Uuid): TableSource? = sources[venueId]
 
+    override fun current(venueId: Uuid): Long? = (sources[venueId] as? TableSource.Ready)?.activation
+
+    override fun stamp(venueId: Uuid): String? = current(venueId)?.let(::stampOf)
+
+    override fun spawnStamp(venueId: Uuid): String? = rebuild?.takeIf { it.first == venueId }?.let { stampOf(it.second) } ?: stamp(venueId)
+
     /**
-     * 場地目前可用時，它的重建識別碼。
+     * 以 [activation] 重建 [venueId] 期間執行 [block]，期間生成的受管理實體蓋上這次重建的標記。只在伺服器執行緒呼叫，不可巢狀。
      *
      * @param venueId 場地。
-     * @return 可用時的識別碼，否則為 null。
+     * @param activation 候選識別碼，見 [nextActivation]。
+     * @param block 重建本體。
+     * @return [block] 的結果。
      */
-    fun activation(venueId: Uuid): Long? = (sources[venueId] as? TableSource.Ready)?.activation
+    fun <T> rebuilding(venueId: Uuid, activation: Long, block: () -> T): T {
+        check(rebuild == null) { "Nested table rebuild: active=$rebuild requested=$venueId" }
+        rebuild = venueId to activation
+        return try {
+            block()
+        } finally {
+            rebuild = null
+        }
+    }
+
+    /**
+     * 識別碼的標記。
+     *
+     * @param activation 識別碼。
+     * @return 以 [TableActivations.STAMP_PREFIX] 開頭、帶這次執行期識別碼的標記。
+     */
+    private fun stampOf(activation: Long): String = "${TableActivations.STAMP_PREFIX}$epoch/$activation"
 
     /** 等待重建的場地與它們的狀態。 */
     fun pending(): Map<Uuid, TableSource.Pending> = sources.mapNotNull { (venueId, source) -> (source as? TableSource.Pending)?.let { venueId to it } }.toMap()
@@ -99,6 +134,7 @@ class TableSourceRegistry : VenueAvailability {
     /** 清除這次執行期的所有狀態。伺服器工作階段結束時呼叫。 */
     fun clear() {
         sources = emptyMap()
+        epoch = Uuid.random()
     }
 
     /**
