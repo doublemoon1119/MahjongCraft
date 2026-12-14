@@ -11,6 +11,7 @@ import kotlin.uuid.Uuid
  *
  * - 每個場地最多一個目前的控制。新的開局取代它時，新控制繼承它自己發布的資源與它尚未履行的義務，
  *   所以中間的開局在重設前就被取代時，更早的資源不會遺失。
+ * - 繼承的義務由新開局的牌牆在重設時履行；牌牆沒有做到重設就結束時，在它的結算履行，不等再下一個開局。
  * - 退休（場次被移除、靜態清牆）的控制留在場地上但不再被視為目前的開局。退休當下補上掛起項目在等的結果並履行它的資源與義務，
  *   沒有完成的留給下一個開局繼承，見 [retire]。
  * - 資源發布、義務加入與取代都在同一把鎖內，所以取代時取出的清單是完整的。
@@ -233,6 +234,20 @@ class OpeningControls {
         val fulfilled = fulfilLogged(control, obligation)
         if (fulfilled) remove(control, obligation)
         return fulfilled
+    }
+
+    /**
+     * [control] 的牌牆沒有做到重設就結算時，在伺服器執行緒履行它目前持有的繼承義務，不等之後的開局。
+     *
+     * - 已做過重設時不做事。
+     * - 已被取代時它的義務已轉移，沒有東西可履行。
+     * - 沒有完成的義務留在 [control] 上，由之後的擁有者重試。
+     *
+     * @param control 牌牆結算的開局控制。
+     */
+    internal fun settleWithoutReset(control: OpeningControl) {
+        if (control.resetDone) return
+        obligations(control).forEach { obligation -> fulfil(control, obligation) }
     }
 
     /**

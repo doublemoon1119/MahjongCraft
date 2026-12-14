@@ -120,6 +120,27 @@ class TablePropRestorationTest {
         assertEquals(listOf(TablePropRestoreDebt(fixture.tableId, current)), fixture.debts.owedDebts())
     }
 
+    /**
+     * 待重擺的債務每次都交出一個那一場的請求，所以世界不可用而被丟棄的請求之後仍會再交出；還清之後不再交出。
+     */
+    @Test
+    fun `a due repaint is requested again after its request was dropped`() {
+        val fixture = Fixture()
+        val current = fixture.matches.host(fixture.tableId).matchId
+        fixture.debts.owe(fixture.tableId, current)
+        fixture.debts.markRepaintDue(fixture.tableId, current)
+        val owned = listOf(TablePropRefreshRequest(fixture.tableId, environment = false, owners = setOf(current)))
+
+        fixture.restoration.requestDueRepaints(fixture.server)
+        assertEquals(owned, fixture.queue.drain(fixture.server), "The first request is dropped")
+        fixture.restoration.requestDueRepaints(fixture.server)
+        assertEquals(owned, fixture.queue.drain(fixture.server))
+
+        fixture.debts.record(fixture.tableId, current, TablePropRestoreOutcome.Settled)
+        fixture.restoration.requestDueRepaints(fixture.server)
+        assertEquals(emptyList(), fixture.queue.drain(fixture.server))
+    }
+
     /** 一張桌子的重擺與它用到的元件；伺服器沒有任何已載入的世界。 */
     private class Fixture {
         /** 桌子。 */

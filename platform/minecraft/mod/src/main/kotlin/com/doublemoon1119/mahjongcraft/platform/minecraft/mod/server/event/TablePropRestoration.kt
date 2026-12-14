@@ -146,6 +146,16 @@ class TablePropRestoration(
     }
 
     /**
+     * 為每一筆待重擺的債務交出一個那一場的重擺請求，見 [TablePropRestoreDebts.markRepaintDue]。每個 tick 在消費重擺佇列之前呼叫；
+     * 同一桌的請求在佇列中合併。
+     *
+     * @param server 目前的伺服器。
+     */
+    fun requestDueRepaints(server: MinecraftServer) {
+        restoreDebts.dueRepaints().forEach { debt -> tablePropRefreshQueue.enqueueOwned(server, debt.tableId, debt.matchId) }
+    }
+
+    /**
      * 修復每一筆欠下的重擺一次，供呈現佇列致命退休後的修復使用，見 [repaintOwned]。
      *
      * - 欠債的場次已不是目前場次時退休，不重擺；只有目前場次的債務重擺。

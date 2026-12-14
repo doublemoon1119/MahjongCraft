@@ -19,6 +19,7 @@ import net.minecraft.server.level.ServerLevel
  *   [TablePropRestoration.claimRequest]。
  * - 不強制載入 chunk。實體尚未載入時原樣放回、下一個 tick 再試；這是等搜尋範圍就緒的唯一重新排入處。
  * - 已移除索引或世界的請求捨棄。
+ * - 每個 tick 先交出待重擺債務的請求，見 [TablePropRestoration.requestDueRepaints]，所以捨棄的請求下一個 tick 會再交出。
  *
  * @property queue 重擺請求。
  * @property locations 桌子的最後已知位置索引。
@@ -65,6 +66,7 @@ class TablePropRefreshScheduler(
      * @param server 目前伺服器。
      */
     private fun drain(server: MinecraftServer) {
+        tableProps.requestDueRepaints(server)
         queue.drain(server).forEach { drained ->
             val request = tableProps.claimRequest(drained) ?: return@forEach
             val entry = locations.get(request.tableId) ?: return@forEach

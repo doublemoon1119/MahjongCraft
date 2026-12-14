@@ -198,6 +198,35 @@ class OpeningControlsTest {
         assertEquals(emptyList(), controls.obligations(next))
     }
 
+    /**
+     * 同一場的下一個開局在重設之前結束時，它繼承的清理在牌牆結算當下履行，不等再下一個開局；
+     * 已被取代的控制沒有東西可履行，控制自己發布的資源也不在其中，所以清理不會碰到之後開局自己的資源。
+     */
+    @Test
+    fun `a wall that settles before its reset fulfils what it inherited`() {
+        val controls = OpeningControls()
+        val log = mutableListOf<String>()
+        val first = controls.install(venueId, matchId, 0L)
+        val inherited = recording("first reservation", log)
+        controls.publishResource(first, inherited)
+        val second = controls.install(venueId, matchId, 1L)
+
+        controls.settleWithoutReset(second)
+
+        assertEquals(listOf("first reservation"), log)
+        assertEquals(emptyList(), controls.obligations(second))
+
+        val third = controls.install(venueId, matchId, 2L)
+        val own = recording("third reservation", log)
+        controls.publishResource(third, own)
+        controls.settleWithoutReset(second)
+        controls.settleWithoutReset(third)
+
+        assertEquals(listOf("first reservation"), log, "The newer opening's own reservation stays with it")
+        val fourth = controls.install(venueId, matchId, 3L)
+        assertEquals(listOf(own), controls.obligations(fourth))
+    }
+
     /** 退休履行期間安裝的新控制收到沒有完成的步驟。 */
     @Test
     fun `a control installed during retirement inherits the unfinished steps`() {

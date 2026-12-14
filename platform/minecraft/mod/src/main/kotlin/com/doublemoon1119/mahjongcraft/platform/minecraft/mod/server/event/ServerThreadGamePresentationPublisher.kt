@@ -740,7 +740,8 @@ class ServerThreadGamePresentationPublisher(
         val controlId = control.controlId
         val center = centerReservationOf(control)
         val step = CenterReservationRelease(
-            release = { tablePropPresenter.releaseCenter(center) },
+            // 釋放的是這一場最後一份生效中的預約時先標成待重擺，下面的重擺被中斷時由之後的 tick 補畫。
+            release = { tablePropPresenter.releaseCenter(center).also { last -> if (last) restoreDebts.markRepaintDue(gameId, control.matchId) } },
             repaint = { tableProps.repaintOwned(server, gameId, control.matchId, "centerReservation", scheduleRetry = true) },
         )
         return RetirementObligation(
@@ -864,6 +865,8 @@ class ServerThreadGamePresentationPublisher(
      * - 實體牌牆：呈現前讓預約生效（移除桌中央的物件）；呈現成功時記錄開門資料並把預約交給擲骰。
      * - 沒有實體牌牆：清除桌上的牌牆。
      * - 結算時牌牆結果尚未設定就記為失敗，釋放沒有交出的預約。
+     * - 結算時還沒有做重設（例如在重設之前被取消，或解析不到桌子）就當場履行繼承的清理：只有牌牆項目會做重設，
+     *   不等之後的開局。
      *
      * @param gameId 桌子識別碼。
      * @param matchId 開局所屬場次。
@@ -887,6 +890,9 @@ class ServerThreadGamePresentationPublisher(
                     },
                     PresentationSettlementAction("release the center reservation kept by the wall", worldAffine = true) {
                         reservation.getAndSet(null)?.let { kept -> openingControls.fulfil(control, kept) }
+                    },
+                    PresentationSettlementAction("settle the inherited cleanup the wall did not reset", worldAffine = true) {
+                        openingControls.settleWithoutReset(control)
                     },
                 ),
                 publish = { openingControls.admit(control) { wallAdmitted = true } },

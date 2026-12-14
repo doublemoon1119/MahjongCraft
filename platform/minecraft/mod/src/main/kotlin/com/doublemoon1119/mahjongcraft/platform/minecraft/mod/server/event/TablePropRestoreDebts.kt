@@ -9,6 +9,8 @@ import kotlin.uuid.Uuid
  * - 重擺結果依 [TablePropRestoreOutcome] 更新同一場的債務：還清、保留等之後的重擺，或失敗。別場的重擺不影響它。
  * - 失敗累計到 [MAX_FAILED_RESTORES] 次就放棄並記錄 error，不再重試。
  * - 桌中央仍被這一場預約時的失敗不計入次數也不重試，由最後一份預約釋放時的完整重擺處理。
+ * - 最後一份生效中的預約釋放時標成待重擺（[markRepaintDue]）。待重擺的債務每個 tick 都交出一次重擺請求（[dueRepaints]），
+ *   直到還清、退休或桌中央又被預約，所以釋放之後的重擺被取消、世界暫時不可用或請求被丟棄時，之後的 tick 仍會補畫。
  * - 場次已不是場地目前的場次時由呼叫端以 [retireStale] 直接退休，不重擺。
  * - 正常停機與世界處置時清空；致命錯誤退休時保留，供之後的修復重試。
  * - 一個伺服器 session 一份。
@@ -17,19 +19,39 @@ class TablePropRestoreDebts {
     /** 記錄放棄的重擺。 */
     private val logger = mahjongCraftLogger(TablePropRestoreDebts::class)
 
-    /** 欠重擺的桌子與場次，以及各自已失敗的次數。 */
-    private val owed = LinkedHashMap<TablePropRestoreDebt, Int>()
+    /** 欠重擺的桌子與場次，以及各自的狀態。 */
+    private val owed = LinkedHashMap<TablePropRestoreDebt, DebtState>()
 
     /**
-     * 記下桌子欠 [matchId] 這一場一次重擺。已欠的不重設失敗次數。
+     * 記下桌子欠 [matchId] 這一場一次重擺，在桌中央預約生效之前呼叫。已欠的不重設失敗次數，但不再待重擺：桌中央又被預約，
+     * 等它釋放。
      *
      * @param tableId 桌子。
      * @param matchId 欠債的場次。
      */
     @Synchronized
     fun owe(tableId: Uuid, matchId: Uuid) {
-        owed.putIfAbsent(TablePropRestoreDebt(tableId, matchId), 0)
+        owed.getOrPut(TablePropRestoreDebt(tableId, matchId)) { DebtState() }.repaintDue = false
     }
+
+    /**
+     * [matchId] 這一場最後一份生效中的桌中央預約已釋放：標成待重擺。沒有欠這一場重擺時不做事。
+     *
+     * @param tableId 桌子。
+     * @param matchId 釋放預約的場次。
+     */
+    @Synchronized
+    fun markRepaintDue(tableId: Uuid, matchId: Uuid) {
+        owed[TablePropRestoreDebt(tableId, matchId)]?.repaintDue = true
+    }
+
+    /**
+     * 待重擺的債務，見 [markRepaintDue]。
+     *
+     * @return 債務清單的複本，依記下的順序。
+     */
+    @Synchronized
+    fun dueRepaints(): List<TablePropRestoreDebt> = owed.filterValues { it.repaintDue }.keys.toList()
 
     /**
      * 欠重擺的桌子與場次。
@@ -55,20 +77,25 @@ class TablePropRestoreDebts {
     @Synchronized
     internal fun record(tableId: Uuid, matchId: Uuid, outcome: TablePropRestoreOutcome, centerReserved: Boolean = false): Boolean {
         val debt = TablePropRestoreDebt(tableId, matchId)
-        val failures = owed[debt] ?: return false
+        val state = owed[debt] ?: return false
         val charged = if (outcome == TablePropRestoreOutcome.Failed && centerReserved) TablePropRestoreOutcome.Pending else outcome
         return when (charged) {
             TablePropRestoreOutcome.Settled, TablePropRestoreOutcome.Stale -> {
                 owed.remove(debt)
                 false
             }
-            TablePropRestoreOutcome.Pending, TablePropRestoreOutcome.WaitingForArea -> false
-            TablePropRestoreOutcome.Failed -> if (failures + 1 >= MAX_FAILED_RESTORES) {
+            // 桌中央仍被預約：等那份預約釋放時再標成待重擺。
+            TablePropRestoreOutcome.Pending -> {
+                state.repaintDue = false
+                false
+            }
+            TablePropRestoreOutcome.WaitingForArea -> false
+            TablePropRestoreOutcome.Failed -> if (state.failures + 1 >= MAX_FAILED_RESTORES) {
                 owed.remove(debt)
-                logger.error("Gave up restoring the table props of table {} match {} after {} failed attempts", tableId, matchId, failures + 1)
+                logger.error("Gave up restoring the table props of table {} match {} after {} failed attempts", tableId, matchId, state.failures + 1)
                 false
             } else {
-                owed[debt] = failures + 1
+                state.failures++
                 true
             }
         }
@@ -100,6 +127,14 @@ class TablePropRestoreDebts {
     fun clear() {
         owed.clear()
     }
+
+    /**
+     * 一筆債務的狀態。
+     *
+     * @property failures 已失敗的次數。
+     * @property repaintDue 最後一份預約已釋放、還沒有還清。
+     */
+    private class DebtState(var failures: Int = 0, var repaintDue: Boolean = false)
 
     /** 常數。 */
     private companion object {
