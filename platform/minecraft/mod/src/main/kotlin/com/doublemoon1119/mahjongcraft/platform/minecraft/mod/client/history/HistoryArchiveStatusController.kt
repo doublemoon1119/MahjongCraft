@@ -119,22 +119,28 @@ internal class HistoryArchiveStatusController(
         repeat(maxPolls.coerceAtLeast(1)) {
             awaitInterval()
             if (paused || transport.sessionRevision.value != revision || target != matchId) return
-            requestGate?.awaitSendSlot(ClientHistoryRequestPriority.BACKGROUND)
-            if (paused || transport.sessionRevision.value != revision || target != matchId) return
-            lastSentAt = now()
-            val requestId = runCatching { transport.query(matchId) }
-                .onFailure { failure ->
-                    logger.warn("History archive status query for match {} failed before it was sent", matchId, failure)
+            val slot = requestGate?.awaitSendSlot(ClientHistoryRequestPriority.BACKGROUND)
+            val result = try {
+                if (paused || transport.sessionRevision.value != revision || target != matchId) return
+                lastSentAt = now()
+                val requestId = runCatching { transport.query(matchId) }
+                    .onFailure { failure ->
+                        logger.warn("History archive status query for match {} failed before it was sent", matchId, failure)
+                    }
+                    .getOrNull()
+                if (requestId == null) {
+                    if (target == matchId) mutableView.value = HistoryArchiveStatusView.Failed(matchId)
+                    return
                 }
-                .getOrNull()
-            if (requestId == null) {
-                if (target == matchId) mutableView.value = HistoryArchiveStatusView.Failed(matchId)
-                return
+                activeRequestId = requestId
+                awaitResult(requestId, matchId).also { result ->
+                    activeRequestId = null
+                    if (result == null) transport.cancel(requestId)
+                }
+            } finally {
+                // 收到回覆、放棄等待或沒有送出時都交還名額，下一筆查詢的間隔從這裡起算。
+                slot?.settle()
             }
-            activeRequestId = requestId
-            val result = awaitResult(requestId, matchId)
-            activeRequestId = null
-            if (result == null) transport.cancel(requestId)
             if (result == null) return
             mutableView.value = if (result == HistoryArchiveStatusDto.PENDING) {
                 HistoryArchiveStatusView.Pending(matchId)

@@ -961,19 +961,20 @@ internal class HistoryBrowseController(
         if (acceptCachedRound(intent)) return
         if (intent !is Intent.ListQuery) beforeDetailQuery()
         if (!available() || intent.generation != generation) return
-        requestGate?.awaitSendSlot(ClientHistoryRequestPriority.FOREGROUND)
-        if (!available() || intent.generation != generation) return
-        lastSentAt = now()
-        val requestId = when (intent) {
-            is Intent.ListQuery -> transport.queryList(intent.query.toRequest(intent.cursor, intent.direction))
-            is Intent.Summary -> transport.querySummary(HistorySummaryRequestDto("", intent.matchId, intent.query.scope))
-            is Intent.RuleSettings -> transport.queryRuleSettings(HistoryRuleSettingsRequestDto("", intent.matchId, intent.query.scope))
-            is Intent.RoundEvents -> transport.queryRoundEvents(intent.request())
-            is Intent.RoundState -> transport.queryRoundState(intent.request())
-            is Intent.ReplayStates -> transport.queryRoundState(intent.request())
-            is Intent.ReplayEvents -> transport.queryRoundEvents(intent.request())
+        val slot = requestGate?.awaitSendSlot(ClientHistoryRequestPriority.FOREGROUND)
+        if (!available() || intent.generation != generation) {
+            slot?.settle()
+            return
         }
-        active = Active(requestId, intent)
+        lastSentAt = now()
+        var requestId: String? = null
+        try {
+            requestId = send(intent)
+        } finally {
+            // 送出本身失敗時這筆查詢不會有回覆，當場交還名額。
+            if (requestId == null) slot?.settle()
+        }
+        active = Active(requestId, intent, slot)
         timeoutJob = scope.launch {
             delay(HistoryBrowseTiming.responseTimeout)
             if (active?.requestId == requestId) {
@@ -983,6 +984,22 @@ internal class HistoryBrowseController(
             }
         }
         accept(transport.state.value)
+    }
+
+    /**
+     * 依查詢種類送出 [intent]。
+     *
+     * @param intent 要送出的查詢。
+     * @return 傳輸分配的配對鍵。
+     */
+    private fun send(intent: Intent): String = when (intent) {
+        is Intent.ListQuery -> transport.queryList(intent.query.toRequest(intent.cursor, intent.direction))
+        is Intent.Summary -> transport.querySummary(HistorySummaryRequestDto("", intent.matchId, intent.query.scope))
+        is Intent.RuleSettings -> transport.queryRuleSettings(HistoryRuleSettingsRequestDto("", intent.matchId, intent.query.scope))
+        is Intent.RoundEvents -> transport.queryRoundEvents(intent.request())
+        is Intent.RoundState -> transport.queryRoundState(intent.request())
+        is Intent.ReplayStates -> transport.queryRoundState(intent.request())
+        is Intent.ReplayEvents -> transport.queryRoundEvents(intent.request())
     }
 
     /**
@@ -1336,6 +1353,7 @@ internal class HistoryBrowseController(
     private fun finish() {
         timeoutJob?.cancel()
         timeoutJob = null
+        active?.slot?.settle()
         active = null
         if (retryIntent == null) replayAutoRetries = 0
         schedule()
@@ -1354,7 +1372,10 @@ internal class HistoryBrowseController(
 
     /** 停止此瀏覽的配對與子工作，不影響其他 session 的要求。 */
     private fun stop() {
-        active?.let { transport.cancel(it.requestId) }
+        active?.let {
+            transport.cancel(it.requestId)
+            it.slot?.settle()
+        }
         active = null
         pending = null
         retryIntent = null
@@ -1516,8 +1537,9 @@ internal class HistoryBrowseController(
      *
      * @property requestId 傳輸實際分配的配對鍵。
      * @property intent 該要求對應的條件及分頁目標。
+     * @property slot 送出時取得的名額，收到回覆或放棄時交還。沒有共用送出 gate 時為 null。
      */
-    private data class Active(val requestId: String, val intent: Intent)
+    private data class Active(val requestId: String, val intent: Intent, val slot: ClientHistoryRequestSlot?)
 
     /** 回放自動重試的條件。 */
     private companion object {
