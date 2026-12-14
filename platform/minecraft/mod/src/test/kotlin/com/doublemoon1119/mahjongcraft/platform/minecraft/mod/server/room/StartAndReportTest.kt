@@ -13,13 +13,14 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
-/** 驗證開局與成功後的推進登記共用提交後錯誤的延後範圍。 */
-class StartThenRequestAdvanceTest {
-    /** 開局的提交通知丟出嚴重錯誤時，仍先登記推進，錯誤之後才往外丟。 */
+/** 驗證開局結果的回覆與提交後錯誤的延後範圍。 */
+class StartAndReportTest {
+    /** 開局的提交通知丟出嚴重錯誤時，開局本身做完之後錯誤才往外丟，不當成失敗回覆。 */
     @Test
-    fun `a fatal commit notification is rethrown after the advance request`() = runTest {
+    fun `a fatal commit notification is rethrown after the start completes`() = runTest {
         val store = AuthoritativeStateStore()
         val repository = componentValidatedGameRepository(store)
         val tableState = FakeTableStateFactory.create()
@@ -31,35 +32,34 @@ class StartThenRequestAdvanceTest {
                 override fun onReleased(sequence: Long) = Unit
             },
         )
-        val requested = mutableListOf<Uuid>()
+        var completed = false
 
         assertFailsWith<StartFatalError> {
-            startThenRequestAdvance(
+            startAndReport(
                 start = {
                     repository.updateGame(
                         gameId = tableState.id,
                         history = { _, _, _ -> listOf(HistoryEventDraft(null, HistoryFact.ReturnedToRoom)) },
                     ) { current -> current!!.copy(isMatchOver = true) to Unit }
+                    completed = true
                     Outcome.Success(tableState.id)
                 },
-                requestAdvance = { requested += it },
                 reportFailure = { error("A committed start must not be reported as a failure") },
                 reportHeld = { error("A committed start was not held") },
             )
         }
 
-        assertEquals(listOf(tableState.id), requested)
+        assertTrue(completed)
     }
 
-    /** 開局失敗時回覆開局者，不登記推進。 */
+    /** 開局失敗時回覆開局者。 */
     @Test
-    fun `a failed start is reported without an advance request`() = runTest {
+    fun `a failed start is reported`() = runTest {
         val roomId = Uuid.random()
         val reported = mutableListOf<RoomError>()
 
-        startThenRequestAdvance(
+        startAndReport(
             start = { Outcome.Error(RoomError.RoomNotFound(roomId)) },
-            requestAdvance = { error("A failed start must not request an advance") },
             reportFailure = { reported += it },
             reportHeld = { error("A failed start was not held") },
         )
@@ -67,14 +67,13 @@ class StartThenRequestAdvanceTest {
         assertEquals(listOf<RoomError>(RoomError.RoomNotFound(roomId)), reported)
     }
 
-    /** 開局因不准許遊戲推進而沒有提交時回覆開局者，不登記推進，也不當成失敗。 */
+    /** 開局因不准許遊戲推進而沒有提交時回覆開局者，不當成失敗。 */
     @Test
-    fun `a held start is reported without an advance request`() = runTest {
+    fun `a held start is reported as held`() = runTest {
         var held = 0
 
-        startThenRequestAdvance(
+        startAndReport(
             start = { null },
-            requestAdvance = { error("A held start must not request an advance") },
             reportFailure = { error("A held start is not a failure") },
             reportHeld = { held++ },
         )

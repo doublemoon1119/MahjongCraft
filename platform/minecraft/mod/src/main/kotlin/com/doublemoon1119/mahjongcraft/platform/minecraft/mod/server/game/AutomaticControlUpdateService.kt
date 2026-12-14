@@ -20,7 +20,7 @@ import kotlin.uuid.Uuid
  * 驗證用戶端送來的更新請求、套用本人本局自動操作集合，並建立可配對的權威回覆。
  *
  * @property updateControls 套用自動操作集合的用例。
- * @property advanceManager 集合實際改變時請求推進，讓新啟用的自動操作立即生效。
+ * @property advanceManager 集合實際改變時登記那一場的推進，讓新啟用的自動操作立即生效。
  * @property dataStatus 麻將資料無法讀取時回覆無法使用。
  * @property failurePolicy 判斷套用時丟出的失敗能否收斂為無法使用。協程取消與無法隔離的失敗原樣往外傳。
  */
@@ -63,11 +63,9 @@ class AutomaticControlUpdateService(
                 expectedMatchId = matchId,
                 expectedRevision = request.expectedRevision,
                 enabledControlIds = request.enabledControlIds,
+                onChanged = advanceManager::request,
             )
         } ?: return request.result(AutomaticControlUpdateResultKindDto.UNAVAILABLE)
-        if (result is UpdatePlayerAutomaticControlsResult.Accepted && result.changed) {
-            advanceManager.request(gameId)
-        }
         return result.toDto(request)
     }
 }

@@ -5453,6 +5453,20 @@ class GameFlowCoordinatorTest {
         assertFalse(manager.isAdvancing(gameId))
     }
 
+    /** 只接受其他場次的一輪不推進場地目前的那一場，也不寫入；接受目前那一場時照常推進。 */
+    @Test
+    fun `a round bound to another match leaves the current match alone`() = runTest {
+        val fixtures = Fixtures()
+        seedSingleAiDiscard(fixtures)
+        val before = assertNotNull(fixtures.gameRepo.peekGame(gameId))
+
+        assertEquals(AutomatedRoundOutcome.Superseded, fixtures.coordinator.advanceRound(gameId, accepted = setOf(Uuid.random())))
+        assertEquals(before, fixtures.gameRepo.peekGame(gameId))
+
+        assertIs<AutomatedRoundOutcome.Completed>(fixtures.coordinator.advanceRound(gameId, accepted = setOf(before.matchId)))
+        assertTrue(assertNotNull(fixtures.gameRepo.peekGame(gameId)).tableState.players.first().discardPile.entries.isNotEmpty())
+    }
+
     /**
      * 一輪在最後一次呈現查詢轉為忙碌而提早結束、之後沒有其他讀取或寫入核對時，同一刻的外部寫入仍由最後一次核對發現而使這一輪過期；最後一次讀取之後的寫入留給後續檢查
      * 自行讀取，這一輪仍算完成。

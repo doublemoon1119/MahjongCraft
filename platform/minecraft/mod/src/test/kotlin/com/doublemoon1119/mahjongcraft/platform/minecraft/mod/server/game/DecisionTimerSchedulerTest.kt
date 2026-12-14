@@ -173,11 +173,11 @@ class DecisionTimerSchedulerTest {
             val advanceManager = AutomatedAdvanceManager(
                 scope = appScope,
                 dispatcher = dispatcher,
-                advanceOnce = { gameId ->
+                advanceOnce = { gameId, _ ->
                     // 推進一輪：以一筆權威寫入代替自動操作，讓這一局的狀態真的往前走。
                     repository.updateGame(gameId) { game -> game?.copy(offlinePauseElapsed = game.offlinePauseElapsed + 1.milliseconds) to Unit }
                     advanced += gameId
-                    false
+                    null
                 },
                 failureReporter = { _, error -> throw error },
             )

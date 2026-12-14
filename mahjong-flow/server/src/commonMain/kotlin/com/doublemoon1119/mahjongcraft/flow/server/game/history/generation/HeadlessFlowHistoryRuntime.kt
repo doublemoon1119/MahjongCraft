@@ -335,7 +335,7 @@ class HeadlessFlowHistoryRuntime private constructor(
             val advances = AutomatedAdvanceManager(
                 scope = CoroutineScope(SupervisorJob()),
                 dispatcher = Dispatchers.Unconfined,
-                advanceOnce = { false },
+                advanceOnce = { _, _ -> null },
                 failureReporter = { _, error -> throw error },
             )
             return HeadlessFlowHistoryRuntime(scenario, store, venueId, gameRepository, coordinator, advances, id, game.matchId)

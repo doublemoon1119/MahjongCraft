@@ -54,10 +54,10 @@ class GameDecisionTimeoutServiceTest {
         val advances = AutomatedAdvanceManager(
             scope = backgroundScope,
             dispatcher = StandardTestDispatcher(testScheduler),
-            advanceOnce = { gameId ->
+            advanceOnce = { gameId, _ ->
                 advanced += gameId
                 gate.await()
-                false
+                null
             },
             failureReporter = { _, error -> throw error },
         )
@@ -93,7 +93,7 @@ class GameDecisionTimeoutServiceTest {
         val advances = AutomatedAdvanceManager(
             scope = backgroundScope,
             dispatcher = StandardTestDispatcher(testScheduler),
-            advanceOnce = { false },
+            advanceOnce = { _, _ -> null },
             failureReporter = { _, error -> throw error },
         )
         val game = reactionGame()
@@ -119,7 +119,7 @@ class GameDecisionTimeoutServiceTest {
         val advances = AutomatedAdvanceManager(
             scope = backgroundScope,
             dispatcher = StandardTestDispatcher(testScheduler),
-            advanceOnce = { false },
+            advanceOnce = { _, _ -> null },
             failureReporter = { _, error -> throw error },
         )
         val game = reactionGame()
@@ -147,7 +147,7 @@ class GameDecisionTimeoutServiceTest {
         val advances = AutomatedAdvanceManager(
             scope = backgroundScope,
             dispatcher = StandardTestDispatcher(testScheduler),
-            advanceOnce = { false },
+            advanceOnce = { _, _ -> null },
             failureReporter = { _, error -> throw error },
         )
         val game = reactionGame()
@@ -176,9 +176,9 @@ class GameDecisionTimeoutServiceTest {
         val advances = AutomatedAdvanceManager(
             scope = backgroundScope,
             dispatcher = StandardTestDispatcher(testScheduler),
-            advanceOnce = { gameId ->
+            advanceOnce = { gameId, _ ->
                 requested += gameId
-                false
+                null
             },
             failureReporter = { _, error -> throw error },
         )
@@ -222,9 +222,9 @@ class GameDecisionTimeoutServiceTest {
         val advances = AutomatedAdvanceManager(
             scope = backgroundScope,
             dispatcher = StandardTestDispatcher(testScheduler),
-            advanceOnce = { gameId ->
+            advanceOnce = { gameId, _ ->
                 requested += gameId
-                false
+                null
             },
             failureReporter = { _, error -> throw error },
         )
@@ -274,9 +274,9 @@ class GameDecisionTimeoutServiceTest {
         val advances = AutomatedAdvanceManager(
             scope = backgroundScope,
             dispatcher = StandardTestDispatcher(testScheduler),
-            advanceOnce = { gameId ->
+            advanceOnce = { gameId, _ ->
                 requested += gameId
-                false
+                null
             },
             failureReporter = { _, error -> throw error },
         )
@@ -323,9 +323,9 @@ class GameDecisionTimeoutServiceTest {
         val advances = AutomatedAdvanceManager(
             scope = backgroundScope,
             dispatcher = StandardTestDispatcher(testScheduler),
-            advanceOnce = { gameId ->
+            advanceOnce = { gameId, _ ->
                 requested += gameId
-                false
+                null
             },
             failureReporter = { _, error -> throw error },
         )

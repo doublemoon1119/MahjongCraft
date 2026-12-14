@@ -80,6 +80,56 @@ class AutomatedAdvanceManagerTest {
         assertFalse(fixture.manager.isAdvancing(gameId))
     }
 
+    /** 指定場次的請求只推進那一場；推進期間收到的請求合併成下一輪，任一請求不限場次時不限。 */
+    @Test
+    fun `requests bound to a match advance only that match`() = runTest {
+        val fixture = Fixture(this)
+        val gates = mutableListOf<CompletableDeferred<Unit>>()
+        fixture.onAdvance = { CompletableDeferred<Unit>().also { gates += it }.await() }
+        val first = Uuid.random()
+        val second = Uuid.random()
+
+        fixture.manager.request(gameId, first)
+        testScheduler.runCurrent()
+        fixture.manager.request(gameId, second)
+        fixture.manager.request(gameId, first)
+        gates.last().complete(Unit)
+        testScheduler.runCurrent()
+        fixture.manager.request(gameId, second)
+        fixture.manager.request(gameId)
+        gates.last().complete(Unit)
+        testScheduler.runCurrent()
+        gates.last().complete(Unit)
+        testScheduler.runCurrent()
+
+        assertEquals(listOf(setOf(first), setOf(first, second), null), fixture.accepted)
+        assertFalse(fixture.manager.isAdvancing(gameId))
+    }
+
+    /** 一輪要求立即再推進時，下一輪只推進這一輪選定的那一場，即使原本的請求不限場次。 */
+    @Test
+    fun `an advance asking for another round stays on its selected match`() = runTest {
+        val fixture = Fixture(this)
+        fixture.again = { fixture.advances < 2 }
+
+        fixture.manager.request(gameId)
+        testScheduler.runCurrent()
+
+        assertEquals(listOf(null, setOf(fixture.selectedMatch)), fixture.accepted)
+    }
+
+    /** 逐步推進期間收到的請求，在逐步推進結束後依那些請求的場次補跑。 */
+    @Test
+    fun `requests during an exclusive run keep their match afterwards`() = runTest {
+        val fixture = Fixture(this)
+        val match = Uuid.random()
+
+        fixture.manager.runExclusive(gameId) { fixture.manager.request(gameId, match) }
+        testScheduler.runCurrent()
+
+        assertEquals<List<Set<Uuid>?>>(listOf(setOf(match)), fixture.accepted)
+    }
+
     /** 推進回報需要再一輪時立即再推進。 */
     @Test
     fun `an advance asking for another round runs again`() = runTest {
@@ -90,6 +140,31 @@ class AutomatedAdvanceManagerTest {
         testScheduler.runCurrent()
 
         assertEquals(3, fixture.advances)
+        assertFalse(fixture.manager.isAdvancing(gameId))
+    }
+
+    /** 推進失敗時，失敗期間其他場次登記的請求仍會補跑。 */
+    @Test
+    fun `a request made during a failing advance still runs`() = runTest {
+        val fixture = Fixture(this)
+        val gate = CompletableDeferred<Unit>()
+        fixture.onAdvance = {
+            if (fixture.advances == 1) {
+                gate.await()
+                error("boom")
+            }
+        }
+        val failing = Uuid.random()
+        val replacement = Uuid.random()
+
+        fixture.manager.request(gameId, failing)
+        testScheduler.runCurrent()
+        fixture.manager.request(gameId, replacement)
+        gate.complete(Unit)
+        testScheduler.runCurrent()
+
+        assertEquals(listOf(gameId), fixture.failures)
+        assertEquals<List<Set<Uuid>?>>(listOf(setOf(failing), setOf(replacement)), fixture.accepted)
         assertFalse(fixture.manager.isAdvancing(gameId))
     }
 
@@ -238,6 +313,12 @@ class AutomatedAdvanceManagerTest {
     private class Fixture(test: TestScope, scope: CoroutineScope = test.backgroundScope) {
         var onAdvance: suspend () -> Unit = {}
         var again: () -> Boolean = { false }
+
+        /** 要求再推進時回報的這一輪場次。 */
+        var selectedMatch: Uuid = Uuid.random()
+
+        /** 每一輪收到的接受場次。 */
+        val accepted = mutableListOf<Set<Uuid>?>()
         var advances = 0
         var maxConcurrent = 0
         val failures = mutableListOf<Uuid>()
@@ -246,7 +327,8 @@ class AutomatedAdvanceManagerTest {
         val manager = AutomatedAdvanceManager(
             scope = scope,
             dispatcher = StandardTestDispatcher(test.testScheduler),
-            advanceOnce = {
+            advanceOnce = { _, acceptedMatches ->
+                accepted += acceptedMatches
                 advances++
                 running++
                 maxConcurrent = maxOf(maxConcurrent, running)
@@ -255,7 +337,7 @@ class AutomatedAdvanceManagerTest {
                 } finally {
                     running--
                 }
-                again()
+                selectedMatch.takeIf { again() }
             },
             failureReporter = { gameId, _ -> failures += gameId },
         )

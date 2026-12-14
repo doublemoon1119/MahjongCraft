@@ -28,6 +28,8 @@ class UpdatePlayerAutomaticControlsUseCase(
      * @param expectedMatchId 提交草稿所依據的場次。不是目前那一場時回覆過期，附目前快照。
      * @param expectedRevision 提交草稿所依據的權威 revision。
      * @param enabledControlIds 欲啟用的完整控制 ID 集合。
+     * @param onChanged 集合實際改變並被採用時，以對局與這一場的場次呼叫，例如登記這一場的推進。在仍持有場地寫入時同步呼叫，
+     *   不會因呼叫端之後被取消而遺漏；未改變、過期、被拒或無法提供時不呼叫。
      * @return 權威更新結果，包含接受、版本過期、拒絕或無法提供狀態的情況。
      * @throws IllegalStateException 實際變更時 revision 已用完。對局不改變。
      */
@@ -37,7 +39,17 @@ class UpdatePlayerAutomaticControlsUseCase(
         expectedMatchId: Uuid,
         expectedRevision: Long,
         enabledControlIds: Set<String>,
-    ): UpdatePlayerAutomaticControlsResult = gameRepository.updateGame(gameId) { game ->
+        onChanged: (gameId: Uuid, matchId: Uuid) -> Unit = { _, _ -> },
+    ): UpdatePlayerAutomaticControlsResult = gameRepository.updateGame(
+        gameId = gameId,
+        afterReleased = { adopted, result ->
+            if (adopted != null && result is UpdatePlayerAutomaticControlsResult.Accepted && result.changed) {
+                { onChanged(gameId, adopted.matchId) }
+            } else {
+                null
+            }
+        },
+    ) { game ->
         if (game == null) {
             return@updateGame null to UpdatePlayerAutomaticControlsResult.Unavailable(
                 reason = AutomaticControlUpdateUnavailableReason.GAME_NOT_FOUND,

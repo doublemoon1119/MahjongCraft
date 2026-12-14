@@ -454,12 +454,15 @@ class GameFlowCoordinator(
      *   [AutomatedRoundOutcome.Superseded]。
      * - AI 算出結果之後、提交之前也先等到准許，等待期間不持有任何鎖。
      *
+     * 只推進 [accepted] 中的場次：場地目前的一場不在其中時為 [AutomatedRoundOutcome.Superseded]，不讀寫那一場。
+     *
      * @param gameId 欲推進的場地。
+     * @param accepted 接受的場次。null 表示不限。
      * @return 這一輪的結果。場地沒有對局時為 [AutomatedRoundOutcome.Idle]。
      */
-    internal suspend fun advanceRound(gameId: Uuid): AutomatedRoundOutcome {
+    internal suspend fun advanceRound(gameId: Uuid, accepted: Set<Uuid>? = null): AutomatedRoundOutcome {
         var selected: SelectedMatch? = null
-        return whileAdmitted { advanceRoundOnce(gameId, selected) { selected = it } }
+        return whileAdmitted { advanceRoundOnce(gameId, accepted, selected) { selected = it } }
     }
 
     /**
@@ -475,12 +478,14 @@ class GameFlowCoordinator(
      * [advanceRound] 的一輪，在遊戲推進的守門下執行。
      *
      * @param gameId 欲推進的場地。
+     * @param accepted 接受的場次。null 表示不限。
      * @param selected 之前被擋下的那一輪選定的場次。第一次為 null。
      * @param onSelected 收到這一輪選定的場次。
      * @return 這一輪的結果。
      */
     private suspend fun advanceRoundOnce(
         gameId: Uuid,
+        accepted: Set<Uuid>?,
         selected: SelectedMatch?,
         onSelected: (SelectedMatch) -> Unit,
     ): AutomatedRoundOutcome = deferringCommitFailures {
@@ -489,6 +494,7 @@ class GameFlowCoordinator(
         when {
             selected != null && current != selected -> return@deferringCommitFailures AutomatedRoundOutcome.Superseded
             current == null -> return@deferringCommitFailures AutomatedRoundOutcome.Idle
+            accepted != null && current.matchId !in accepted -> return@deferringCommitFailures AutomatedRoundOutcome.Superseded
         }
         onSelected(current)
         val matchId = current.matchId

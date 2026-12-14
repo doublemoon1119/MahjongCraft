@@ -428,9 +428,9 @@ class MahjongTableGameActionServiceTest {
             advanceManager = AutomatedAdvanceManager(
                 scope = scope,
                 dispatcher = Dispatchers.Unconfined,
-                advanceOnce = { gameId ->
+                advanceOnce = { gameId, _ ->
                     advanced += gameId
-                    false
+                    null
                 },
                 failureReporter = { _, failure -> failures += failure },
             ),

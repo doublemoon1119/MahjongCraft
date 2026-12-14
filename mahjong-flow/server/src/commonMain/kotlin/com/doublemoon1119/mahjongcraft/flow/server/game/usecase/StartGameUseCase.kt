@@ -84,6 +84,8 @@ class StartGameUseCase(
      *   - 與建立對局在同一筆交易寫入，開局被採用就代表這些控制已提交；
      *   - 每位玩家必須是房間裡的真人，控制識別碼必須屬於規則支援的清單，集合不可為空；
      *   - 非空時必須提供 [expectedRoom]，交易內以它確認成員。
+     * @param onAdopted 開局被採用時，以對局與這一場的場次呼叫，例如登記這一場的推進。在仍持有場地寫入時、開局呈現排入之後同步呼叫
+     *   （排入時丟出例外也呼叫），所以立即開始的推進看到的已是排入呈現的開局，也不會因呼叫端之後被取消而遺漏；開局被拒時不呼叫。
      * @return 開局結果，成功時包含對局 Uuid（等同 [roomId]），失敗時為 [RoomError]；開局時規則違反契約為
      *   [RoomError.StartRejectedByRule]，沒有開局。提交通知丟出的嚴重錯誤在座位與發牌呈現
      *   排入後才丟出，見 [deferringCommitFailures]。
@@ -98,6 +100,7 @@ class StartGameUseCase(
         seatOrder: List<Uuid>? = null,
         matchId: Uuid = Uuid.random(),
         initialAutomaticControls: Map<Uuid, Set<String>> = emptyMap(),
+        onAdopted: (gameId: Uuid, matchId: Uuid) -> Unit = { _, _ -> },
     ): Outcome<Uuid, RoomError> = deferringCommitFailures {
         start(
             roomId = roomId,
@@ -109,6 +112,7 @@ class StartGameUseCase(
             seatOrder = seatOrder,
             matchId = matchId,
             initialAutomaticControls = initialAutomaticControls,
+            onAdopted = onAdopted,
         )
     }
 
@@ -124,6 +128,7 @@ class StartGameUseCase(
      * @param seatOrder 指定開場的座位順序。
      * @param matchId 這一場的場次識別碼。
      * @param initialAutomaticControls 一開始就啟用的自動操作。
+     * @param onAdopted 開局被採用時呼叫。
      * @return 開局結果。
      */
     private suspend fun start(
@@ -136,6 +141,7 @@ class StartGameUseCase(
         seatOrder: List<Uuid>?,
         matchId: Uuid,
         initialAutomaticControls: Map<Uuid, Set<String>>,
+        onAdopted: (gameId: Uuid, matchId: Uuid) -> Unit,
     ): Outcome<Uuid, RoomError> {
         // 新局一提交就可能被讀到；在提交之前預備呈現，開局呈現排入後才釋放，期間平台視這張牌桌為呈現忙碌。
         // 預備要標明這一場，所以場次 ID 在提交之前就決定；交易內建立的對局沿用它。
@@ -151,6 +157,7 @@ class StartGameUseCase(
                 matchSeed = matchSeed,
                 seatOrder = seatOrder,
                 initialAutomaticControls = initialAutomaticControls,
+                onAdopted = onAdopted,
             )
         } finally {
             reservation.release()
@@ -169,6 +176,7 @@ class StartGameUseCase(
      * @param matchSeed 指定這場對局的種子。
      * @param seatOrder 指定開場的座位順序。
      * @param initialAutomaticControls 一開始就啟用的自動操作。
+     * @param onAdopted 開局被採用時呼叫。
      * @return 開局結果。
      */
     private suspend fun startReserved(
@@ -181,6 +189,7 @@ class StartGameUseCase(
         matchSeed: MatchSeed?,
         seatOrder: List<Uuid>?,
         initialAutomaticControls: Map<Uuid, Set<String>>,
+        onAdopted: (gameId: Uuid, matchId: Uuid) -> Unit,
     ): Outcome<Uuid, RoomError> {
         require(initialAutomaticControls.isEmpty() || expectedRoom != null) { "Initial automatic controls need the expected room" }
         require(preparedStart == null || matchSeed == null) { "A prepared start already decided its match seed" }
@@ -241,7 +250,15 @@ class StartGameUseCase(
                                     games = state.games + (roomId to opened.game),
                                 ),
                                 result = Outcome.Success(committed),
-                                afterReleased = { _ -> { publishOpening(roomId, matchId, committed) } },
+                                afterReleased = { _ ->
+                                    {
+                                        try {
+                                            publishOpening(roomId, matchId, committed)
+                                        } finally {
+                                            onAdopted(roomId, matchId)
+                                        }
+                                    }
+                                },
                                 historyDraftsByVenueId = mapOf(
                                     pair = roomId to listOf(
                                         element = HistoryEventDraft(

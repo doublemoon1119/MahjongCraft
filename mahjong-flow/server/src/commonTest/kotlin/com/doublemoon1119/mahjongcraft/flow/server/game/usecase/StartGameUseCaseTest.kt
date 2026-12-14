@@ -619,10 +619,37 @@ class StartGameUseCaseTest {
             },
         )
 
-        assertFailsWith<StartFatalError> { fixtures.useCase(roomId, hostId) }
+        val adopted = mutableListOf<Pair<Uuid, Uuid>>()
+        val matchId = Uuid.random()
+
+        assertFailsWith<StartFatalError> {
+            fixtures.useCase(roomId, hostId, matchId = matchId, onAdopted = { gameId, adoptedMatch -> adopted += gameId to adoptedMatch })
+        }
 
         assertNotNull(fixtures.presentationPublisher.getPublishedInitialDeal(roomId))
         assertNotNull(fixtures.presentationPublisher.getPublishedGameStartedSeating(roomId))
+        assertEquals(listOf(roomId to matchId), adopted, "The adoption is reported before the error leaves")
+    }
+
+    /** 開局被採用時以這一場的場次通知一次，通知時開局呈現已排入；被拒時不通知。 */
+    @Test
+    fun `only an adopted start notifies with its match`() = runTest {
+        val fixtures = Fixtures()
+        fixtures.roomRepo.setRoom(readyRoom())
+        val adopted = mutableListOf<Pair<Uuid, Uuid>>()
+        val matchId = Uuid.random()
+        var dealQueuedAtAdoption = false
+        val record: (Uuid, Uuid) -> Unit = { gameId, adoptedMatch ->
+            adopted += gameId to adoptedMatch
+            dealQueuedAtAdoption = fixtures.presentationPublisher.getPublishedInitialDeal(roomId) != null
+        }
+
+        assertIs<Outcome.Error<RoomError>>(fixtures.useCase(roomId, Uuid.random(), onAdopted = record))
+        assertEquals(emptyList(), adopted)
+
+        assertIs<Outcome.Success<Uuid>>(fixtures.useCase(roomId, hostId, matchId = matchId, onAdopted = record))
+        assertEquals(listOf(roomId to matchId), adopted)
+        assertTrue(dealQueuedAtAdoption, "the opening presentation is queued before the adoption is reported")
     }
 
     /** 測試用的嚴重錯誤，不屬於可隔離的失敗。 */
