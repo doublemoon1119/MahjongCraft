@@ -59,40 +59,60 @@ class GameRepositoryImpl(
 
     override suspend fun setTableState(state: TableState, held: VenueWriteProof?) = access.write(state.id, held) { proof ->
         expectedWrite(expectedGameScopeFor(state.id)) {
-            store.updateVersioned { current, versions ->
-                checkCommandLatch()
-                val input = versions.versioned(current, state.id)
-                checkVenueScopes(input)
-                expectedGameScopeFor(state.id)?.checkBeforeWrite(input)
-                val guard = commandWriteGuardFor(state.id)
-                guard?.checkBeforeWrite(input.game)
-                checkPresentationIdle(state.id, input.game)
-                val completed = ruleStep(input) {
-                    validateComponents(state)
-                    val replaced = current.games[state.id]?.let { RoundConclusionRegistration.replaceTableState(it, state) } ?: Game(state, GameFlowConfig())
-                    guard?.complete(input.game, replaced) ?: CompletedCandidate(replaced, onAdopted = null)
-                }
-                val game = checkNotNull(completed.game)
-                AuthoritativeStateUpdate(
-                    state = current.copy(games = current.games + (state.id to game)),
-                    result = Unit,
-                    afterAdopted = completed.onAdopted,
-                    writeProof = proof,
-                )
+            holdingWhenUnavailable { setTableStateWithin(state, proof) }
+        }
+    }
+
+    /**
+     * [setTableState] 的交易。
+     *
+     * @param state 要寫入的桌況。
+     * @param proof 持有中的寫入證明。
+     */
+    private suspend fun setTableStateWithin(state: TableState, proof: VenueWriteProof) {
+        store.updateVersioned { current, versions ->
+            checkCommandLatch()
+            val input = versions.versioned(current, state.id)
+            checkVenueScopes(input)
+            expectedGameScopeFor(state.id)?.checkBeforeWrite(input)
+            val guard = commandWriteGuardFor(state.id)
+            guard?.checkBeforeWrite(input.game)
+            checkPresentationIdle(state.id, input.game)
+            val completed = ruleStep(input) {
+                validateComponents(state)
+                val replaced = current.games[state.id]?.let { RoundConclusionRegistration.replaceTableState(it, state) } ?: Game(state, GameFlowConfig())
+                guard?.complete(input.game, replaced) ?: CompletedCandidate(replaced, onAdopted = null)
             }
+            val game = checkNotNull(completed.game)
+            AuthoritativeStateUpdate(
+                state = current.copy(games = current.games + (state.id to game)),
+                result = Unit,
+                afterAdopted = completed.onAdopted,
+                writeProof = proof,
+            )
         }
     }
 
     override suspend fun removeTableState(gameId: Uuid, held: VenueWriteProof?) = access.write(gameId, held) { proof ->
         expectedWrite(expectedGameScopeFor(gameId)) {
-            store.updateVersioned { state, versions ->
-                checkCommandLatch()
-                checkVenueScopes(versions.versioned(state, gameId))
-                expectedGameScopeFor(gameId)?.checkBeforeWrite(versions.versioned(state, gameId))
-                commandWriteGuardFor(gameId)?.checkBeforeWrite(state.games[gameId])
-                checkPresentationIdle(gameId, state.games[gameId])
-                AuthoritativeStateUpdate(state.copy(games = state.games - gameId), Unit, writeProof = proof)
-            }
+            holdingWhenUnavailable { removeTableStateWithin(gameId, proof) }
+        }
+    }
+
+    /**
+     * [removeTableState] 的交易。
+     *
+     * @param gameId 要移除的場地。
+     * @param proof 持有中的寫入證明。
+     */
+    private suspend fun removeTableStateWithin(gameId: Uuid, proof: VenueWriteProof) {
+        store.updateVersioned { state, versions ->
+            checkCommandLatch()
+            checkVenueScopes(versions.versioned(state, gameId))
+            expectedGameScopeFor(gameId)?.checkBeforeWrite(versions.versioned(state, gameId))
+            commandWriteGuardFor(gameId)?.checkBeforeWrite(state.games[gameId])
+            checkPresentationIdle(gameId, state.games[gameId])
+            AuthoritativeStateUpdate(state.copy(games = state.games - gameId), Unit, writeProof = proof)
         }
     }
 
@@ -156,7 +176,9 @@ class GameRepositoryImpl(
         proof: VenueWriteProof,
         block: suspend (Game?) -> Pair<Game?, T>,
         onAdopted: (RoundConclusionCredential) -> () -> Unit,
-    ): T = expectedWrite(expectedGameScopeFor(gameId)) { updateRegisteredWithin(gameId, history, source, afterReleased, afterUnchanged, exhaustedWall, proof, block, onAdopted) }
+    ): T = expectedWrite(expectedGameScopeFor(gameId)) {
+        holdingWhenUnavailable { updateRegisteredWithin(gameId, history, source, afterReleased, afterUnchanged, exhaustedWall, proof, block, onAdopted) }
+    }
 
     /**
      * [updateRegistered] 的交易。參數與結果見 [updateRegistered]。

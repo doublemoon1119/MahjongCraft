@@ -70,6 +70,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.CommandWriteG
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.CommandWriteRejection
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ExpectedGameScope
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VenueUnavailableHeldException
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VenueWorkSupersededException
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.expectedMatchScopeFor
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersioned
@@ -829,6 +830,25 @@ class GameFlowCoordinatorTest {
 
         admission.open()
         round.join()
+        val updated = fixtures.gameRepo.getGame(gameId)!!
+        assertTrue(forcedPlayerId !in updated.forcedAutoPlayPlayerIds)
+        assertEquals(1, updated.tableState.players.first { it.id == forcedPlayerId }.discardPile.entries.size, "The forced discard happens once")
+    }
+
+    /** 寫入因場地不可用被拒時，這一輪停下、不中止對局也不改送後備命令；之後再推進時照常寫入一次。 */
+    @Test
+    fun `a write rejected for an unavailable venue stops the round without aborting`() = runTest {
+        val fixtures = Fixtures()
+        val forcedPlayerId = setUpForcedDiscard(fixtures)
+        val before = fixtures.gameRepo.getGame(gameId)
+        var unavailable = true
+        fixtures.gameRepo.beforeWrite = { if (unavailable) throw VenueUnavailableHeldException(gameId) }
+
+        fixtures.coordinator.advanceRound(gameId)
+        assertEquals(before, fixtures.gameRepo.getGame(gameId), "The rejected write did not happen and the match was not aborted")
+
+        unavailable = false
+        fixtures.coordinator.advanceRound(gameId)
         val updated = fixtures.gameRepo.getGame(gameId)!!
         assertTrue(forcedPlayerId !in updated.forcedAutoPlayPlayerIds)
         assertEquals(1, updated.tableState.players.first { it.id == forcedPlayerId }.discardPile.entries.size, "The forced discard happens once")

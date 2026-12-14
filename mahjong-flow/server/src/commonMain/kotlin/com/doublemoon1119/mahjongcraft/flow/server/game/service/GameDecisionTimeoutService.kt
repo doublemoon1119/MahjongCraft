@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameplayAdmission
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VenueUnavailableHeldException
 import kotlin.uuid.Uuid
 
 /**
@@ -43,16 +44,21 @@ class GameDecisionTimeoutService(
     suspend fun processExpiredDecisions(gameId: Uuid): Boolean = claim(gameId).isNotEmpty()
 
     /**
-     * 認領 [gameId] 已逾時的決策：認領交易內最後一次確認場地可用，被採用時請求推進。
+     * 認領 [gameId] 已逾時的決策：認領交易內最後一次確認場地可用，被採用時請求推進。認領因場地不可用被拒時這個場地這次不認領，
+     * 不影響其他場地。
      *
      * @param gameId 場地。
      * @return 交出的認領。
      */
-    private suspend fun claim(gameId: Uuid): List<TimedOutPlayerDecision> = timerManager.claimTimedOutDecisions(
-        gameId = gameId,
-        canClaim = ::isAvailable,
-        onClaimed = { claimedGameId, _ -> advanceManager.request(claimedGameId) },
-    )
+    private suspend fun claim(gameId: Uuid): List<TimedOutPlayerDecision> = try {
+        timerManager.claimTimedOutDecisions(
+            gameId = gameId,
+            canClaim = ::isAvailable,
+            onClaimed = { claimedGameId, _ -> advanceManager.request(claimedGameId) },
+        )
+    } catch (_: VenueUnavailableHeldException) {
+        emptyList()
+    }
 
     /**
      * 交易讀到的對局目前是否可以認領逾時：准許遊戲推進、呈現沒有在播放，也沒有因所有真人離線而暫停。只讀已發布的狀態與准許狀態，

@@ -35,8 +35,9 @@ internal class ExpectedMatchScope(val gameId: Uuid, val matchId: Uuid, val loadG
  * 不是規則失敗，也不改送後備命令。
  *
  * @param message 說明。
+ * @param cause 造成拒絕的例外。沒有時為 null。
  */
-internal sealed class VenueWorkSupersededException(message: String) : RuntimeException(message)
+internal sealed class VenueWorkSupersededException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
 
 /**
  * 讀取核對或寫入時發現場地已沒有預期的那一場（包括權威狀態已重新載入），被拒絕的寫入沒有發生。
