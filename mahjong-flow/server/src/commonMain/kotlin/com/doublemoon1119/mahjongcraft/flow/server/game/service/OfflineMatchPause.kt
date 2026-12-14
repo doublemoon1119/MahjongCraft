@@ -8,7 +8,9 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.checkVenueSco
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersioned
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withProgressionChain
+import com.doublemoon1119.mahjongcraft.flow.server.state.UnavailableVenueWrite
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueLocks
+import com.doublemoon1119.mahjongcraft.flow.server.state.allowingUnavailableVenue
 import com.doublemoon1119.mahjongcraft.flow.server.state.collectingCommitReceipts
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
@@ -100,9 +102,11 @@ class OfflineMatchPause(
         var adopted = false
         try {
             collectingCommitReceipts(onReceipt = { receipt -> if (receipt.venueId == gameId && receipt.after?.matchId == matchId) adopted = true }) {
-                gameRepository.updateGame(gameId) { game ->
-                    val current = game?.takeIf { it.matchId == matchId } ?: return@updateGame game to Unit
-                    current.copy(offlinePauseElapsed = current.offlinePauseElapsed + elapsed) to Unit
+                allowingUnavailableVenue(UnavailableVenueWrite.OFFLINE_PAUSE) {
+                    gameRepository.updateGame(gameId) { game ->
+                        val current = game?.takeIf { it.matchId == matchId } ?: return@updateGame game to Unit
+                        current.copy(offlinePauseElapsed = current.offlinePauseElapsed + elapsed) to Unit
+                    }
                 }
             }
         } finally {

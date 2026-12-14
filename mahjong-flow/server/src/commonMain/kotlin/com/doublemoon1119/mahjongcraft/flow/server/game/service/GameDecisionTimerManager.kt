@@ -15,7 +15,9 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersio
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withProgressionChain
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.UnavailableVenueWrite
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueLocks
+import com.doublemoon1119.mahjongcraft.flow.server.state.allowingUnavailableVenue
 import com.doublemoon1119.mahjongcraft.flow.server.state.collectingCommitReceipts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -109,7 +111,7 @@ class GameDecisionTimerManager(
                 return@locked read.game?.matchId
             }
             val pausedAt = clock.now()
-            updateWithHandoff(gameId, snapshot) { currentGame ->
+            updateWithHandoff(gameId, snapshot, unavailableWrite = UnavailableVenueWrite.TIMER_WRITEBACK) { currentGame ->
                 if (currentGame == null) return@updateWithHandoff Planned(game = null, result = null, index = emptyMap())
                 val targets = authorityResolver.resolve(currentGame)
                 val remainingReserveByPlayerId = currentGame.remainingReserveByPlayerId.toMutableMap()
@@ -237,7 +239,7 @@ class GameDecisionTimerManager(
         return locked(gameId) { snapshot ->
             val recordedTimers = snapshot.timersOf(gameId)
             val settledAt = clock.now()
-            updateWithHandoff(gameId, snapshot) { currentGame ->
+            updateWithHandoff(gameId, snapshot, unavailableWrite = UnavailableVenueWrite.DECISION_RETIREMENT) { currentGame ->
                 if (currentGame == null || !condition(currentGame)) return@updateWithHandoff Planned(game = currentGame, result = false, index = null)
                 val remainingReserveByPlayerId = currentGame.remainingReserveByPlayerId.toMutableMap()
                 recordedTimers.ofMatch(currentGame, gameRepository.loadGeneration()).forEach { (playerId, activeTimer) ->
@@ -519,6 +521,7 @@ class GameDecisionTimerManager(
      * @param gameId 場地。
      * @param snapshot 取得場地鎖時讀到的樣本；換上時沿用它的清除世代。
      * @param afterHandoff 換上之後同步執行的動作。須快、不可掛起、不得丟錯。
+     * @param unavailableWrite 場地不可用時仍可寫入的操作。null 時場地不可用就被拒。
      * @param block 由交易讀到的對局算出要寫入的對局、結果與之後的計時器。
      * @return 交易的結果。
      */
@@ -526,17 +529,21 @@ class GameDecisionTimerManager(
         gameId: Uuid,
         snapshot: DecisionTimerSamples,
         afterHandoff: (T) -> Unit = {},
+        unavailableWrite: UnavailableVenueWrite? = null,
         block: (Game?) -> Planned<T>,
     ): T {
         var planned: Planned<T>? = null
         var adopted = false
         try {
-            return collectingCommitReceipts(onReceipt = { receipt -> if (receipt.venueId == gameId) adopted = true }) {
+            val write: suspend () -> T = {
                 gameRepository.updateGame(gameId) { currentGame ->
                     val next = block(currentGame)
                     planned = next
                     next.game to next.result
-                }.also { adopted = true }
+                }
+            }
+            return collectingCommitReceipts(onReceipt = { receipt -> if (receipt.venueId == gameId) adopted = true }) {
+                (if (unavailableWrite == null) write() else allowingUnavailableVenue(unavailableWrite, write)).also { adopted = true }
             }
         } finally {
             val handedOff = planned

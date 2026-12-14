@@ -26,6 +26,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.MatchOrigin
 import com.doublemoon1119.mahjongcraft.flow.server.state.TransactionVersions
+import com.doublemoon1119.mahjongcraft.flow.server.state.UnavailableVenueWrite
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
@@ -320,6 +321,7 @@ class AbortGameUseCase(
                 pair = gameId to listOf(HistoryEventDraft(actorPlayerId = null, fact = HistoryFact.MatchAborted(reasonId))),
             ),
             afterReleased = removedMatchClear.afterReleased(),
+            unavailableVenueWrite = UnavailableVenueWrite.ABORT,
         )
     }
 

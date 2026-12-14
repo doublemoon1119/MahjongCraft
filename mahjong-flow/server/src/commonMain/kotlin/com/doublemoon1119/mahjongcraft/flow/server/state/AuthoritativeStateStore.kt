@@ -550,6 +550,21 @@ class AuthoritativeStateStore(
         matchResultFactSink = sink
     }
 
+    /** 場地能不能接受寫入，見 [setVenueAvailability]。 */
+    @Volatile private var venueAvailability: VenueAvailability = VenueAvailability.ALWAYS
+
+    /**
+     * 設定判斷場地可不可用的來源，取代先前設定的來源。
+     *
+     * 交易改變了某個場地的房間或對局，而那個場地不可用時，除非交易標明 [AuthoritativeStateUpdate.unavailableVenueWrite]，
+     * 或在 [allowingUnavailableVenue] 之內，整筆交易以 [VenueUnavailableException] 拒絕，不寫入任何變更，也不執行任何提交後通知。
+     *
+     * @param availability 來源。傳入 [VenueAvailability.ALWAYS] 即不再拒絕。
+     */
+    fun setVenueAvailability(availability: VenueAvailability) {
+        venueAvailability = availability
+    }
+
     /**
      * 取出待處理的終局事實：每個場地只取序號最小的一筆，場地輪流，取到的場地排到最後，前面的場地一直沒有確認也不會讓後面的
      * 場地取不到。不會移除事實。
@@ -1197,6 +1212,7 @@ class AuthoritativeStateStore(
      * @return [block] 產生的交易結果。
      * @throws AuthoritativeStateBusyException 不允許等待且已有其他交易時拋出，尚未執行本次修改。
      * @throws AuthoritativeRuntimeEndedException 租約已撤銷、已退休或存檔容器已凍結時拋出，不寫入任何變更。
+     * @throws VenueUnavailableException 改變了不可用的場地，而且交易沒有標明可在不可用時寫入，見 [setVenueAvailability]。不寫入任何變更。
      * @throws IllegalStateException 任一對局的開局世代不符規則、決策修訂需要加一卻已是 [Long] 的最大值，或重用了這一代用過的場次時拋出，
      *   不寫入任何變更。
      */
@@ -1224,6 +1240,7 @@ class AuthoritativeStateStore(
         var adoption: Adoption? = null
         var afterReleased: (() -> Unit)? = null
         val receiptSink = currentCoroutineContext()[CommitReceiptSink]
+        val unavailableWriteScope = currentCoroutineContext()[UnavailableVenueWriteScope]?.write
         try {
             withWriteLock(waitForLock) {
                 checkWritable()
@@ -1235,6 +1252,7 @@ class AuthoritativeStateStore(
                 )
                 checkMatchArrivals(previous = currentState, next = update.state, retiredMatchIds = retiredMatchIds)
                 if (enforcesVenueWriteProofs) checkWriteProof(update, previous = currentState)
+                if ((update.unavailableVenueWrite ?: unavailableWriteScope) == null) checkVenuesAvailable(previous = currentState, next = update.state)
                 var recording = restoreDecisions(update.state)
                 update.state.games.values.forEach { game ->
                     if (currentState.games[game.id]?.matchId != game.matchId) {
@@ -1403,6 +1421,20 @@ class AuthoritativeStateStore(
         val proof = checkNotNull(update.writeProof) { "Venue write without proof: $changed" }
         check(proof.lease === writeLease) { "Venue write proof belongs to another runtime" }
         changed.forEach { venueId -> proof.checkUsable(venueId) }
+    }
+
+    /**
+     * 確認交易改變的每個場地（房間或對局）都可用，見 [setVenueAvailability]。
+     *
+     * @param previous 交易前的狀態。
+     * @param next 交易要採用的狀態。
+     * @throws VenueUnavailableException 有改變的場地不可用。
+     */
+    private fun checkVenuesAvailable(previous: AuthoritativeStateSnapshot, next: AuthoritativeStateSnapshot) {
+        val availability = venueAvailability
+        if (availability === VenueAvailability.ALWAYS) return
+        val changedRooms = (previous.rooms.keys + next.rooms.keys).filterTo(mutableSetOf()) { venueId -> previous.rooms[venueId] != next.rooms[venueId] }
+        (changedVenues(previous, next) + changedRooms).firstOrNull { venueId -> !availability.isAvailable(venueId) }?.let { throw VenueUnavailableException(it) }
     }
 
     /**

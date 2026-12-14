@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RemovedMatchClea
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
+import com.doublemoon1119.mahjongcraft.flow.server.state.UnavailableVenueWrite
 import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MinecraftMatchAbortReasonIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
@@ -120,6 +121,7 @@ class OrphanedTableCleanupService(
                     room != null -> AuthoritativeStateUpdate(
                         state = state.copy(rooms = state.rooms - tableId),
                         result = CleanupDecision.removeRoom(playerIds = room.playerIds.toSet(), humanPlayerIds = room.humanPlayerIds.toSet()),
+                        unavailableVenueWrite = UnavailableVenueWrite.CLEANUP,
                     )
                     else -> {
                         val removedGame = checkNotNull(game)
@@ -127,6 +129,7 @@ class OrphanedTableCleanupService(
                         AuthoritativeStateUpdate(
                             state = state.copy(games = state.games - tableId),
                             afterReleased = removedMatchClear.afterReleased(),
+                            unavailableVenueWrite = UnavailableVenueWrite.CLEANUP,
                             result = CleanupDecision.removeGame(
                                 playerIds = removedGame.tableState.players.map { it.id }.toSet(),
                                 humanPlayerIds = removedGame.humanPlayerIds,
