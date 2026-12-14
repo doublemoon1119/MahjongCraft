@@ -8,9 +8,6 @@ enum class UnavailableVenueWrite {
     /** 依清理政策移除房間或對局。 */
     CLEANUP,
 
-    /** 退休已不屬於任何人的決策。 */
-    DECISION_RETIREMENT,
-
     /** 把暫停時的決策剩餘時間寫回對局，不授予代打。 */
     TIMER_WRITEBACK,
 

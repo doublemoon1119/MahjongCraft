@@ -6632,18 +6632,21 @@ class GameFlowCoordinatorTest {
     @Test
     fun `an ai turn stops when a continuation wait starts at any presentation check`() = runTest {
         val checksBeforeCommit = run {
-            val gate = CountingBusyGate()
-            val fixtures = Fixtures(extraStrategies = mapOf(GATED_STRATEGY_KEY to GatedStrategy().also { it.release.complete(Unit) }), busyGate = gate)
+            val outside = mutableListOf<Int>()
+            lateinit var fixtures: Fixtures
+            val gate = CountingBusyGate(onCheck = { check -> if (!fixtures.gameRepo.isWriting) outside += check })
+            fixtures = Fixtures(extraStrategies = mapOf(GATED_STRATEGY_KEY to GatedStrategy().also { it.release.complete(Unit) }), busyGate = gate)
             val seeded = fixtures.seedAiTurn(aiId = Uuid.random(), strategyKey = GATED_STRATEGY_KEY)
             var atWriteStart = 0
             var atCommit: Int? = null
-            // 只計提交那筆寫入開始之前的查詢；交易內的查詢不能插入其他寫入。
             fixtures.gameRepo.beforeWrite = { atWriteStart = gate.busyChecks }
             fixtures.gameRepo.afterUpdateGame = { if (atCommit == null && fixtures.gameRepo.getGame(gameId) != seeded) atCommit = atWriteStart }
             assertTrue(fixtures.coordinator.advanceAutomatedPlayerStep(gameId))
-            checkNotNull(atCommit)
+            // 只取提交那筆寫入開始之前、寫入之外的查詢；交易內的查詢不能插入其他寫入。
+            outside.filter { it <= checkNotNull(atCommit) }
         }
-        for (startAt in 1..checksBeforeCommit) {
+        assertTrue(checksBeforeCommit.isNotEmpty())
+        for (startAt in checksBeforeCommit) {
             lateinit var fixtures: Fixtures
             var waiting: Game? = null
             val gate = CountingBusyGate(
@@ -8417,7 +8420,7 @@ class GameFlowCoordinatorTest {
         assertEquals(0, settlementCalls)
         assertEquals(0, fixtures.abortCount)
         assertFalse(fixtures.presentationPublisher.isRoundConclusionReserved(gameId))
-        assertEquals(checksAtChange + 1, gate.busyChecks, "One timer reconcile should follow.")
+        assertEquals(checksAtChange + RECONCILE_CHECKS, gate.busyChecks, "One timer reconcile should follow.")
     }
 
     /**
@@ -8481,7 +8484,7 @@ class GameFlowCoordinatorTest {
         assertEquals(1, fixtures.abortCount)
         assertNull(fixtures.abortReason)
         assertFalse(fixtures.presentationPublisher.isRoundConclusionReserved(gameId))
-        assertEquals(checksAtChange + 1, gate.busyChecks, "One timer reconcile should follow.")
+        assertEquals(checksAtChange + RECONCILE_CHECKS, gate.busyChecks, "One timer reconcile should follow.")
     }
 
     /** 驗證 AI 摸完牌山並立即結算後，本局結算後的規則選擇開窗失敗、而中止之前同場已提交新版本時，這一步視為過期。 */
@@ -10941,6 +10944,9 @@ class GameFlowCoordinatorTest {
 
     /** 測試使用的策略識別碼與固定訊息。 */
     private companion object {
+        /** 一次計時校正的呈現查詢次數：取得寫入之前一次，交易內再確認一次。 */
+        const val RECONCILE_CHECKS = 2
+
         /** 一步開始到恢復流程讀到待完成流程為止的讀取次數：場次、步驟開始、校正後與恢復流程各一次。 */
         const val READS_BEFORE_RESUME = 4
 

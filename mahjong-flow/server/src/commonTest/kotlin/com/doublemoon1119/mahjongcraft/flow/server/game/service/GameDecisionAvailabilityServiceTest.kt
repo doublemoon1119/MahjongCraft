@@ -2,6 +2,8 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.service
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationBusyGate
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.PresentationReservation
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.MatchReplacedException
@@ -84,6 +86,36 @@ class GameDecisionAvailabilityServiceTest {
         val active = assertNotNull(timerManager.samples.value.timersOf(game.id)[playerId])
         assertEquals(3_000.milliseconds, active.timer.statusAt(clock.now).baseRemaining)
         assertEquals(List(3) { RecordingObserverVenueSynchronizer.Synchronization(game.id, false) }, synchronizer.synchronizations)
+    }
+
+    /** 排隊等待寫入期間才開始的呈現在交易內被看到：計時器暫停，場地回報不可用。 */
+    @Test
+    fun `a presentation seen inside the reconcile write pauses and reports the venue busy`() = runTest {
+        val repository = FakeGameRepository()
+        val clock = MutableAvailabilityClock()
+        val playerId = Uuid.random()
+        val game = Game(
+            tableState = FakeTableStateFactory.create(
+                players = listOf(element = FakeMahjongPlayerFactory.create(id = playerId, hand = FakeHandFactory.create(lastDrawn = Tile.Honor.East))),
+            ),
+            flowConfig = GameFlowConfig(),
+        )
+        repository.setGame(game)
+        val timerManager = GameDecisionTimerManager(repository, GameDecisionAuthorityResolver(), PlayerDecisionTimerFactory(clock), clock)
+        var startedInside = false
+        val busyGate = object : GamePresentationBusyGate {
+            override fun isBusy(gameId: Uuid): Boolean = false
+
+            override fun isBusyFor(gameId: Uuid, matchId: Uuid, excluding: PresentationReservation?): Boolean = startedInside
+        }
+        val service = GameDecisionAvailabilityService(busyGate = busyGate, timerManager = timerManager, synchronizer = RecordingObserverVenueSynchronizer())
+        assertTrue(service.reconcile(game.id))
+        clock.now = 1_000.milliseconds
+        startedInside = true
+
+        assertFalse(service.reconcile(game.id))
+        assertEquals(emptyMap(), timerManager.samples.value.timersOf(game.id))
+        assertEquals(4_000.milliseconds, repository.getGame(game.id)!!.interruptedBaseByPlayerId.getValue(playerId).base)
     }
 
     /** 計時停住的場地照常可用，但計時器暫停、寫回剩餘時間；停住期間時間過了多久都不逾時，解除後從同一筆剩餘時間繼續。 */

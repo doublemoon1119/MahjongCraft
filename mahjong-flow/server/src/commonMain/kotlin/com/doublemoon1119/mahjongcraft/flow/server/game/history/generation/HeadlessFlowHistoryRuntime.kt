@@ -198,7 +198,6 @@ class HeadlessFlowHistoryRuntime private constructor(
             val abort = AbortGameUseCase(
                 store = store,
                 presentation = presentation,
-                availability = availability,
                 winHandoff = winHandoff,
                 effects = GameAbortEffects.NONE,
                 moduleRegistry = moduleRegistry,

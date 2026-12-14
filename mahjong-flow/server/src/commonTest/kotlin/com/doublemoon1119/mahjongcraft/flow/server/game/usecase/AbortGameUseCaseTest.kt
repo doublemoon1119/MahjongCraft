@@ -32,12 +32,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedD
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withProgressionChain
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.AbortNotAdoptedReason
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.OfflinePauseExpiryService
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionTimerFactory
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
@@ -48,7 +44,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteKind
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.flow.server.state.updateVenue
-import com.doublemoon1119.mahjongcraft.flow.server.time.MonotonicClockImpl
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
@@ -56,10 +51,8 @@ import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.server.game.service.RecordingGameFailureDiagnosticsReporter
-import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -405,19 +398,13 @@ class AbortGameUseCaseTest {
         assertEquals(1, fixtures.abortedFacts(game).size)
     }
 
-    /** 被移除的場次在交易採用時、仍持有場地時交出，早於計時退休與診斷；計時退休時場地已放開，可以再取得。 */
+    /** 被移除的場次在交易採用時、仍持有場地時交出，早於診斷。 */
     @Test
-    fun `the removed match is handed over before timer retirement and the diagnostic`() = runTest {
+    fun `the removed match is handed over before the diagnostic`() = runTest {
         val fixtures = Fixtures()
         val game = fixtures.openGame()
         var venuesHeldAtClear: Int? = null
         fixtures.presentation.onRemovedMatchCleared = { venuesHeldAtClear = fixtures.store.venueWrites.registeredVenueCount }
-        var clearsAtRetirement: List<Uuid>? = null
-        var venuesHeldAtRetirement: Int? = null
-        fixtures.venueSync.onSynchronize = { venueId ->
-            clearsAtRetirement = fixtures.presentation.getRemovedMatchClears(venueId)
-            venuesHeldAtRetirement = fixtures.store.venueWrites.registeredVenueCount
-        }
 
         var clearsAtDiagnostic: List<Uuid>? = null
         val failure = object : RuntimeException() {
@@ -431,9 +418,7 @@ class AbortGameUseCaseTest {
         assertTrue(fixtures.useCase.abortAfterFailure(game, "test:broken", failure))
 
         assertEquals(listOf(game.matchId), clearsAtDiagnostic)
-        assertEquals(listOf(game.matchId), clearsAtRetirement)
         assertEquals(1, venuesHeldAtClear)
-        assertEquals(0, venuesHeldAtRetirement)
         assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
     }
 
@@ -501,23 +486,6 @@ class AbortGameUseCaseTest {
         assertTrue(fixtures.useCase.abort(game, "test:broken", "test diagnostic"))
 
         assertEquals(emptyList(), fixtures.diagnostics.cleanupFailures)
-        assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
-    }
-
-    /** 提交後、額外收尾前房間被修改但沒有開新場時，額外收尾與清桌照常執行。 */
-    @Test
-    fun `a room changed after the commit still runs the venue cleanup`() = runTest {
-        var effectCalls = 0
-        lateinit var fixtures: Fixtures
-        fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _, _ -> effectCalls++ })
-        fixtures.venueSync.onSynchronize = { venueId ->
-            fixtures.store.updateVenue(venueId) { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms.mapValues { it.value.copy(hostId = Uuid.random()) }), Unit) }
-        }
-        val game = fixtures.openGame()
-
-        assertTrue(fixtures.useCase.abort(game, "test:broken", "test diagnostic"))
-
-        assertEquals(1, effectCalls)
         assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
     }
 
@@ -930,29 +898,6 @@ class AbortGameUseCaseTest {
         assertEquals(listOf(untouched.id), fixtures.diagnostics.abortedMatches.map { it.gameId })
     }
 
-    /** 提交後、額外收尾前場地已開始新場次時，額外收尾與清除照常呼叫，清除只交出中止的那一場，新場次不受影響。 */
-    @Test
-    fun `a new match after the commit still clears only the aborted match`() = runTest {
-        var effectCalls = 0
-        var reopened: Game? = null
-        lateinit var fixtures: Fixtures
-        fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _, _ -> effectCalls++ })
-        fixtures.venueSync.onSynchronize = { venueId ->
-            if (reopened == null) {
-                fixtures.store.updateVenue(venueId) { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms - venueId), Unit) }
-                reopened = fixtures.openGame(tableId = venueId, matchId = Uuid.random())
-            }
-        }
-        val game = fixtures.openGame()
-
-        assertTrue(fixtures.useCase.abort(game, "test:broken", "test diagnostic"))
-
-        assertEquals(1, effectCalls)
-        assertEquals(reopened, fixtures.store.getGame(game.id))
-        assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
-        assertEquals(1, fixtures.diagnostics.abortedMatches.size)
-    }
-
     /** 額外收尾期間場地已開始新場次時，清除仍只交出中止的那一場，新場次留著。 */
     @Test
     fun `a new match during the abort effects still clears only the aborted match`() = runTest {
@@ -1124,12 +1069,9 @@ class AbortGameUseCaseTest {
         val presentation = FakeGamePresentationPublisher()
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
 
-        /** 退役決策時收到場地同步請求的觀察者同步，可在提交後、額外收尾前寫入。 */
-        val venueSync = RecordingObserverVenueSynchronizer()
         val useCase = AbortGameUseCase(
             store = store,
             presentation = FailingClearPresentation(presentation, clearFailure),
-            availability = availabilityService(),
             winHandoff = WinPresentationHandoff(),
             effects = effects,
             moduleRegistry = if (resolvesRuleModules) moduleRegistry else MahjongModuleRegistryImpl(),
@@ -1193,17 +1135,6 @@ class AbortGameUseCaseTest {
 
                     override fun onReleased(sequence: Long) = Unit
                 },
-            )
-        }
-
-        private fun availabilityService(): GameDecisionAvailabilityService {
-            val repository = componentValidatedGameRepository(store)
-            val clock = MonotonicClockImpl()
-            val manager = GameDecisionTimerManager(repository, GameDecisionAuthorityResolver(), PlayerDecisionTimerFactory(clock), clock)
-            return GameDecisionAvailabilityService(
-                busyGate = FakeGamePresentationBusyGate(),
-                timerManager = manager,
-                synchronizer = venueSync,
             )
         }
     }

@@ -48,8 +48,21 @@ class GameDecisionAvailabilityService(
         val isAvailable = withVenueLock(gameId) {
             val isOffline = offlinePause?.update(gameId) == true
             val isAvailable = !busyGate.isBusy(gameId) && !isOffline
-            if (isAvailable && !timerHold.holds(gameId)) timerManager.reconcile(gameId) else timerManager.pause(gameId)
-            isAvailable
+            if (isAvailable && !timerHold.holds(gameId)) {
+                // 排隊等待寫入期間呈現可能已開始或計時被停住，交易內再確認一次；交易內看到呈現忙碌時場地也不可用。
+                var busyInside = false
+                timerManager.reconcile(
+                    gameId = gameId,
+                    paused = { game ->
+                        busyInside = busyGate.isBusyFor(game.id, game.matchId)
+                        busyInside || timerHold.holds(game.id)
+                    },
+                )
+                !busyInside
+            } else {
+                timerManager.pause(gameId)
+                isAvailable
+            }
         }
         synchronizer.synchronize(gameId, correctDecision = false)
         return isAvailable
@@ -63,18 +76,6 @@ class GameDecisionAvailabilityService(
      */
     suspend fun pause(gameId: Uuid) {
         withVenueLock(gameId) { timerManager.pause(gameId) }
-        synchronizer.synchronize(gameId, correctDecision = false)
-    }
-
-    /**
-     * 在 [matchId] 這一場已從權威狀態移除之後（例如中止），丟棄它的決策計時並同步這個場地的決策提示與倒數。不讀寫場地目前的對局，
-     * 場地已開始另一場時也不影響那一場的計時。
-     *
-     * @param gameId 場地。
-     * @param matchId 已移除的場次。
-     */
-    suspend fun retireRemovedMatch(gameId: Uuid, matchId: Uuid) {
-        withVenueLock(gameId) { timerManager.discardMatch(gameId, matchId) }
         synchronizer.synchronize(gameId, correctDecision = false)
     }
 

@@ -12,15 +12,21 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.currentRoundC
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ruleStep
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommitFailureDeferral
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommitReceiptSink
+import com.doublemoon1119.mahjongcraft.flow.server.state.DepartedMatch
+import com.doublemoon1119.mahjongcraft.flow.server.state.DepartedMatchListener
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueCommitReceipt
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueGameVersion
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteKind
+import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteLease
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.flow.server.state.assignGameIdentity
+import com.doublemoon1119.mahjongcraft.flow.server.state.requireNoHeldVenueWrite
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.uuid.Uuid
 
 /**
@@ -32,7 +38,8 @@ import kotlin.uuid.Uuid
  * 對局版本與交易回執比照正式 store：對局實際改變時換新版本，權威寫入把回執交給協程情境的 [CommitReceiptSink]，[setGame] 只換版本。
  * 修改區塊、收尾登記與桌況替換和正式實作一樣附上規則失敗的依據。
  * 命令的完成標記也和正式實作一樣，在決策修訂還原之後、收尾登記之前套用，提交後才算已套用，見 [CommandWriteGuard.complete]。
- * 此實作沒有鎖定或並行交易隔離，僅適用於由測試控制呼叫順序的情境。
+ * 權威寫入讓場次離開場地時，比照正式 store 通知 [setDepartedMatchListener] 登記的接收者；[setGame] 與 [removeGame] 不通知。
+ * [writeVenue] 依場地依序執行；其他寫入沒有鎖定或並行交易隔離，僅適用於由測試控制呼叫順序的情境。
  */
 internal class FakeGameRepository :
     GameRepository,
@@ -44,6 +51,27 @@ internal class FakeGameRepository :
     var currentLoadGeneration = 0L
 
     override fun loadGeneration(): Long = currentLoadGeneration
+
+    /** 依場地排序 [writeVenue] 的鎖。 */
+    private val venueWriteLocks = mutableMapOf<Uuid, Mutex>()
+
+    /** [writeVenue] 的累計次數。 */
+    var venueWriteCount: Int = 0
+        private set
+
+    /** 離開場地的場次的接收者。 */
+    private var departedMatchListener: DepartedMatchListener = DepartedMatchListener.NONE
+
+    override fun setDepartedMatchListener(listener: DepartedMatchListener) {
+        departedMatchListener = listener
+    }
+
+    override suspend fun <T> writeVenue(venueId: Uuid, block: suspend (VenueWriteProof) -> T): T {
+        // 比照正式的場地寫入：已持有場地寫入時不得再取得。
+        requireNoHeldVenueWrite()
+        venueWriteCount++
+        return venueWriteLocks.getOrPut(venueId) { Mutex() }.withLock { block(VenueWriteProof(VenueWriteLease(), venueId)) }
+    }
 
     /** 依場地保存的版本序號。 */
     private val versions = mutableMapOf<Uuid, Long>()
@@ -135,7 +163,10 @@ internal class FakeGameRepository :
             check(next.matchId !in retiredMatchIds && games.none { (id, game) -> id != gameId && game.matchId == next.matchId }) { "Match ${next.matchId} was already used" }
         }
         if (next == null) games.remove(gameId) else games[gameId] = next
-        if (previous != null && previous.matchId != next?.matchId) retiredMatchIds += previous.matchId
+        if (previous != null && previous.matchId != next?.matchId) {
+            retiredMatchIds += previous.matchId
+            departedMatchListener.onDeparted(listOf(DepartedMatch(venueId = gameId, matchId = previous.matchId, venueHasGame = next != null)))
+        }
         if (previous == next) return
         val before = versionOf(gameId)
         versions[gameId] = (versions[gameId] ?: 0) + 1

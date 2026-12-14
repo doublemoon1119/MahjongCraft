@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusi
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleFailureLedger
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
+import com.doublemoon1119.mahjongcraft.flow.server.state.DepartedMatchListener
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteKind
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
@@ -23,6 +24,24 @@ import kotlin.uuid.Uuid
  * 負責管理伺服器運行期間遊戲狀態的存取與追蹤。
  */
 interface GameRepository {
+    /**
+     * 持有 [venueId] 的寫入執行 [block]：持有期間同一個場地沒有其他寫入。[block] 內對這個場地的寫入把收到的證明交給 `held`。
+     *
+     * @param T [block] 的結果型別。
+     * @param venueId 場地。
+     * @param block 持有寫入時執行的動作，收到這次寫入的證明。
+     * @return [block] 的結果。
+     * @throws IllegalStateException 目前的協程已持有任何場地的寫入時。
+     */
+    suspend fun <T> writeVenue(venueId: Uuid, block: suspend (VenueWriteProof) -> T): T
+
+    /**
+     * 登記離開場地的場次的接收者，取代先前登記的接收者，見 [DepartedMatchListener]。
+     *
+     * @param listener 接收者。
+     */
+    fun setDepartedMatchListener(listener: DepartedMatchListener)
+
     /** 取得包含流程設定的完整權威 [Game]。 */
     suspend fun getGame(gameId: Uuid): Game?
 

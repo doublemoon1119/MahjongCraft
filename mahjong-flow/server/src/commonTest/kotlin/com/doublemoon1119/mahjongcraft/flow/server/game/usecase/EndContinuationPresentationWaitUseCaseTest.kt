@@ -107,38 +107,6 @@ class EndContinuationPresentationWaitUseCaseTest {
         assertEquals(waiting, repository.getGame(waiting.id))
     }
 
-    /** 淘汰計時之後、移除等待之前權威狀態以同樣內容重新載入：移除的交易也拒絕舊的代數，重現的等待留給之後的恢復。 */
-    @Test
-    fun `a wait reloaded between retirement and removal is left for recovery`() = runTest {
-        val waiting = waitingGame()
-        val writes = FakeGameRepository().apply { setGame(waiting) }
-        var writeCount = 0
-        val reloading = object : GameRepository by writes {
-            override suspend fun <T> updateGame(
-                gameId: Uuid,
-                history: (Game?, Game?, T) -> List<HistoryEventDraft>,
-                afterReleased: (Game?, T) -> (() -> Unit)?,
-                held: VenueWriteProof?,
-                block: suspend (Game?) -> Pair<Game?, T>,
-            ): T {
-                // 第二筆寫入就是移除等待，進入交易前重新載入。
-                if (++writeCount == 2) writes.reload()
-                return writes.updateGame(gameId = gameId, history = history, afterReleased = afterReleased, held = held, block = block)
-            }
-        }
-        val timers = GameDecisionTimerManager(
-            gameRepository = reloading,
-            authorityResolver = GameDecisionAuthorityResolver(),
-            timerFactory = PlayerDecisionTimerFactory(clock),
-            clock = clock,
-        )
-        val readGeneration = writes.loadGeneration()
-
-        assertFalse(EndContinuationPresentationWaitUseCase(reloading, timers)(waiting, WAIT, readGeneration))
-        assertEquals(2, writeCount)
-        assertEquals(WAIT, writes.getGame(waiting.id)?.pendingTransition)
-    }
-
     /**
      * 和牌前開始的計時器在等待期間沒有任何校正、到移除時已過期：移除不讓它逾時代打；之後同一位玩家拿到同一種決策時，
      * 重新取得完整的基本思考時間。
@@ -230,47 +198,25 @@ class EndContinuationPresentationWaitUseCaseTest {
         }
     }
 
-    /** 淘汰計時與移除等待兩筆寫入讀到同一次等待，也都在讀到它的那一次載入。 */
+    /** 淘汰計時與移除等待是同一筆寫入，讀到同一次等待與讀到它的那一次載入。 */
     @Test
-    fun `both writes check the same wait in the same load`() = runTest {
+    fun `one write retires the timing and removes the wait`() = runTest {
         val waiting = savedWaitingGame(turnGame(Uuid.random()))
         val writes = FakeGameRepository().apply { setGame(waiting) }
         val intercepted = InterceptedWrites(writes) { _, write -> write() }.apply { startCounting() }
 
         assertTrue(intercepted.useCase(clock)(waiting, WAIT, writes.loadGeneration()))
 
-        assertEquals(listOf<Pair<PendingGameTransition?, Long>>(WAIT to writes.loadGeneration(), WAIT to writes.loadGeneration()), intercepted.reads)
+        assertEquals(listOf<Pair<PendingGameTransition?, Long>>(WAIT to writes.loadGeneration()), intercepted.reads)
     }
 
-    /** 淘汰計時之後、移除等待之前，同一次載入中換成另一次等待：移除的交易也核對等待本身，不移除新的等待。 */
+    /** 寫入採用之前被取消：等待、保存的基本思考時間與計時器都不變。 */
     @Test
-    fun `a wait replaced between retirement and removal is left alone`() = runTest {
-        val waiting = savedWaitingGame(turnGame(Uuid.random()))
-        val writes = FakeGameRepository().apply { setGame(waiting) }
-        val next = PendingGameTransition.AwaitContinuationPresentation(instance = WAIT.instance + 1)
-        var replaced: Game? = null
-        val intercepted = InterceptedWrites(writes) { index, write ->
-            if (index == REMOVAL) {
-                val other = checkNotNull(writes.getGame(waiting.id)).copy(pendingTransition = next, decisionRevision = next.instance)
-                replaced = other
-                writes.setGame(other)
-            }
-            write()
-        }.apply { startCounting() }
-
-        assertFalse(intercepted.useCase(clock)(waiting, WAIT, writes.loadGeneration()))
-
-        assertEquals(listOf<Pair<PendingGameTransition?, Long>>(WAIT to writes.loadGeneration(), next to writes.loadGeneration()), intercepted.reads)
-        assertEquals(assertNotNull(replaced), writes.getGame(waiting.id))
-    }
-
-    /** 淘汰計時的寫入採用之前被取消：等待、保存的基本思考時間與計時器都不變。 */
-    @Test
-    fun `a cancellation before the retirement is adopted keeps the wait and the timers`() = runTest {
+    fun `a cancellation before the write is adopted keeps the wait and the timers`() = runTest {
         val playerId = Uuid.random()
         val turn = turnGame(playerId)
         val writes = FakeGameRepository().apply { setGame(turn) }
-        val intercepted = InterceptedWrites(writes) { index, write -> if (index == RETIREMENT) throw CancellationException("cancelled before retirement") else write() }
+        val intercepted = InterceptedWrites(writes) { index, write -> if (index == WRITE) throw CancellationException("cancelled before the write") else write() }
         val timers = intercepted.timers(clock)
         val running = timers.reconcile(turn.id)
         val waiting = savedWaitingGame(turn)
@@ -283,54 +229,8 @@ class EndContinuationPresentationWaitUseCaseTest {
         assertEquals(running, timers.getStatuses(waiting.id))
     }
 
-    /** 淘汰計時的寫入採用之後才出現看得到的失敗：計時器照回執換下，保存的基本思考時間已淘汰，等待留給之後的恢復。 */
-    @Test
-    fun `a failure after the retirement is adopted retires the timers and leaves the wait`() = runTest {
-        val playerId = Uuid.random()
-        val turn = turnGame(playerId)
-        val writes = FakeGameRepository().apply { setGame(turn) }
-        val intercepted = InterceptedWrites(writes) { index, write ->
-            write()
-            if (index == RETIREMENT) throw IllegalStateException("failed after retirement")
-        }
-        val timers = intercepted.timers(clock)
-        timers.reconcile(turn.id)
-        val waiting = savedWaitingGame(turn)
-        writes.setGame(waiting)
-        intercepted.startCounting()
-
-        assertFailsWith<IllegalStateException> { EndContinuationPresentationWaitUseCase(intercepted, timers)(waiting, WAIT, writes.loadGeneration()) }
-
-        val retired = assertNotNull(writes.getGame(waiting.id))
-        assertEquals(WAIT, retired.pendingTransition)
-        assertEquals(emptyMap(), retired.interruptedBaseByPlayerId)
-        assertEquals(emptyMap(), timers.getStatuses(waiting.id))
-        assertEquals(1, intercepted.reads.size)
-    }
-
-    /** 移除等待的寫入採用之前被取消：計時已淘汰，等待仍在，留給之後的恢復。 */
-    @Test
-    fun `a cancellation before the removal leaves retired timing and the wait`() = runTest {
-        val playerId = Uuid.random()
-        val turn = turnGame(playerId)
-        val writes = FakeGameRepository().apply { setGame(turn) }
-        val intercepted = InterceptedWrites(writes) { index, write -> if (index == REMOVAL) throw CancellationException("cancelled before removal") else write() }
-        val timers = intercepted.timers(clock)
-        timers.reconcile(turn.id)
-        val waiting = savedWaitingGame(turn)
-        writes.setGame(waiting)
-        intercepted.startCounting()
-
-        assertFailsWith<CancellationException> { EndContinuationPresentationWaitUseCase(intercepted, timers)(waiting, WAIT, writes.loadGeneration()) }
-
-        val retired = assertNotNull(writes.getGame(waiting.id))
-        assertEquals(WAIT, retired.pendingTransition)
-        assertEquals(emptyMap(), retired.interruptedBaseByPlayerId)
-        assertEquals(emptyMap(), timers.getStatuses(waiting.id))
-    }
-
     /**
-     * 移除等待的寫入採用之後才出現看得到的失敗：等待已移除，失敗時已沒有計時器與保存的基本思考時間；
+     * 寫入採用之後才出現看得到的失敗：等待已移除，失敗時已沒有計時器與保存的基本思考時間；
      * 即使和牌前的計時器已用掉一段時間，之後的校正也重新給完整的基本思考時間。
      */
     @Test
@@ -340,7 +240,7 @@ class EndContinuationPresentationWaitUseCaseTest {
         val writes = FakeGameRepository().apply { setGame(turn) }
         val intercepted = InterceptedWrites(writes) { index, write ->
             write()
-            if (index == REMOVAL) throw IllegalStateException("failed after removal")
+            if (index == WRITE) throw IllegalStateException("failed after the write")
         }
         val timers = intercepted.timers(clock)
         val full = timers.reconcile(turn.id).getValue(playerId).time.baseRemaining
@@ -409,11 +309,8 @@ class EndContinuationPresentationWaitUseCaseTest {
         /** 測試用的等待。 */
         val WAIT = PendingGameTransition.AwaitContinuationPresentation(instance = 4L)
 
-        /** 淘汰計時的寫入次序。 */
-        const val RETIREMENT = 1
-
-        /** 移除等待的寫入次序。 */
-        const val REMOVAL = 2
+        /** 淘汰計時並移除等待的寫入次序。 */
+        const val WRITE = 1
     }
 }
 

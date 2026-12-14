@@ -171,6 +171,7 @@ class AuthoritativeStateStoreCommitReceiptTest {
         val reporter = RecordingReporter()
         val store = AuthoritativeStateStore(failureReporter = reporter)
         val game = store.putGame(Game(FakeTableStateFactory.create(), GameFlowConfig()))
+        val departing = store.putGame(Game(FakeTableStateFactory.create(), GameFlowConfig()))
         val calls = mutableListOf<CommitCallback>()
         store.installRecordingSaveTarget().onPrepare = {
             calls += CommitCallback.SAVE_HAND_OFF
@@ -202,8 +203,13 @@ class AuthoritativeStateStoreCommitReceiptTest {
                 }
             },
         )
+        store.setDepartedMatchListener {
+            calls += CommitCallback.DEPARTED_MATCHES
+            error("departed")
+        }
         val sink = object : CommitReceiptSink() {
             override fun onCommitted(receipt: VenueCommitReceipt) {
+                if (receipt.venueId != game.id) return
                 calls += CommitCallback.RECEIPT
                 error("receipt")
             }
@@ -213,7 +219,7 @@ class AuthoritativeStateStoreCommitReceiptTest {
         withContext(sink) {
             store.update { state ->
                 AuthoritativeStateUpdate(
-                    state = state.copy(games = state.games + (game.id to game.copy(inactiveRoundStreak = 1, isMatchOver = true, matchResult = result))),
+                    state = state.copy(games = state.games - departing.id + (game.id to game.copy(inactiveRoundStreak = 1, isMatchOver = true, matchResult = result))),
                     result = Unit,
                     historyDraftsByVenueId = mapOf(game.id to listOf(HistoryEventDraft(null, HistoryFact.ReturnedToRoom))),
                     afterAdopted = {

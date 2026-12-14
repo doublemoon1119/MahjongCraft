@@ -35,14 +35,14 @@ class RuleDecisionPreviewWriteTest {
         assertNull(assertNotNull(store.getGame(game.id)).pendingRuleDecision)
     }
 
-    /** 逾時標記把玩家加入強制自動操作並寫入權威狀態；沒有對局時不寫入。 */
+    /** 逾時標記把玩家加入強制自動操作並寫入權威狀態，回傳標記的場次；沒有對局時不寫入，回傳 null。 */
     @Test
     fun `a timeout mark adds the player to forced auto play`() = runTest {
         val (store, repository, game) = setUp { it }
         val playerId = game.tableState.players.first().id
 
-        markDecisionTimedOut(tableId = game.id, playerId = playerId, gameRepository = repository)
-        markDecisionTimedOut(tableId = Uuid.random(), playerId = playerId, gameRepository = repository)
+        assertEquals(game.matchId, markDecisionTimedOut(tableId = game.id, playerId = playerId, gameRepository = repository))
+        assertNull(markDecisionTimedOut(tableId = Uuid.random(), playerId = playerId, gameRepository = repository))
 
         assertEquals(setOf(playerId), assertNotNull(store.getGame(game.id)).forcedAutoPlayPlayerIds)
         assertEquals(setOf(game.id), store.snapshot().games.keys)

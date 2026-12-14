@@ -317,8 +317,8 @@ class DebugDecisionCommand(
      * @return Brigadier 指令結果碼。
      */
     private fun timeoutRuleDecision(context: CommandContext<CommandSourceStack>): Int = playerTableScope.runGameplay(context.source) { tableId, playerId ->
-        markDecisionTimedOut(tableId = tableId, playerId = playerId, gameRepository = gameRepository)
-        advanceManager.request(tableId)
+        val matchId = markDecisionTimedOut(tableId = tableId, playerId = playerId, gameRepository = gameRepository) ?: return@runGameplay "No game is running"
+        advanceManager.request(tableId, matchId)
         "Rule decision timeout fallback requested"
     }
 
@@ -762,9 +762,8 @@ class DebugDecisionCommand(
  * @param tableId 牌桌識別碼。
  * @param playerId 要標記的玩家。
  * @param gameRepository 讀取並寫入對局。
+ * @return 標記的場次，之後的推進只推進這一場。沒有對局時為 null。
  */
-internal suspend fun markDecisionTimedOut(tableId: Uuid, playerId: Uuid, gameRepository: GameRepository) {
-    gameRepository.updateGame(tableId) { game ->
-        game?.copy(forcedAutoPlayPlayerIds = game.forcedAutoPlayPlayerIds + playerId) to Unit
-    }
+internal suspend fun markDecisionTimedOut(tableId: Uuid, playerId: Uuid, gameRepository: GameRepository): Uuid? = gameRepository.updateGame(tableId) { game ->
+    game?.copy(forcedAutoPlayPlayerIds = game.forcedAutoPlayPlayerIds + playerId) to game?.matchId
 }

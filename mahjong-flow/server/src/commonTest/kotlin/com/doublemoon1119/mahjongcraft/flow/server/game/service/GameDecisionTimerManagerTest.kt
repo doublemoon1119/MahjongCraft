@@ -16,7 +16,9 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.CommandWriteG
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VenueUnavailableHeldException
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.collectingCommitReceipts
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
@@ -119,24 +121,86 @@ class GameDecisionTimerManagerTest {
         assertEquals(replacement.remainingReserveByPlayerId, current.remainingReserveByPlayerId)
     }
 
-    /** 丟棄已移除那一場的計時器只影響那一場：另一場的計時器與權威狀態都不變。 */
+    /**
+     * 移除對局的寫入一被權威儲存採用，那一場的計時器就移除，不寫回；沒有改變對局的寫入與其他場地的計時器不受影響。
+     */
     @Test
-    fun `discarding a removed match keeps the timers of another match`() = runTest {
-        val fixtures = Fixtures()
+    fun `an adopted removal retires the timers of the departed match only`() = runTest {
+        val (repository, fixtures) = storeBacked()
+        val game = fixtures.reactionGame(Uuid.random())
+        val other = fixtures.reactionGame(Uuid.random())
+        repository.updateGame(game.id) { game to Unit }
+        repository.updateGame(other.id) { other to Unit }
+        fixtures.manager.reconcile(game.id)
+        fixtures.manager.reconcile(other.id)
+        val running = fixtures.manager.samples.value
+        val otherWritten = repository.getGame(other.id)
+        fixtures.clock.now = 8_000.milliseconds
+
+        repository.updateGame(game.id) { current -> current to Unit }
+
+        assertSame(running, fixtures.manager.samples.value)
+
+        repository.updateGame(game.id) { null to Unit }
+
+        assertEquals(emptyMap(), fixtures.manager.samples.value.timersOf(game.id))
+        assertEquals(running.timersOf(other.id), fixtures.manager.samples.value.timersOf(other.id))
+        assertEquals(otherWritten, repository.getGame(other.id))
+    }
+
+    /** 場地換成另一場的寫入一被權威儲存採用，舊場的計時器就移除；之後的校正為新的一場重新計時。 */
+    @Test
+    fun `an adopted replacement retires the timers of the previous match`() = runTest {
+        val (repository, fixtures) = storeBacked()
         val playerId = Uuid.random()
         val game = fixtures.reactionGame(playerId)
-        fixtures.repository.setGame(game)
-        val running = fixtures.manager.reconcile(game.id)
+        repository.updateGame(game.id) { game to Unit }
+        fixtures.manager.reconcile(game.id)
+        fixtures.clock.now = 8_000.milliseconds
+        val replacement = repository.getGame(game.id)!!.copy(matchId = Uuid.random())
 
-        fixtures.manager.discardMatch(game.id, Uuid.random())
-
-        assertEquals(running, fixtures.manager.getStatuses(game.id))
-        assertEquals(game, fixtures.repository.peekGame(game.id))
-
-        fixtures.manager.discardMatch(game.id, game.matchId)
+        repository.updateGame(game.id) { replacement to Unit }
 
         assertEquals(emptyMap(), fixtures.manager.getStatuses(game.id))
-        assertEquals(game, fixtures.repository.peekGame(game.id))
+        assertTrue(game.id in fixtures.manager.samples.value.removedVersions)
+        assertEquals(replacement.remainingReserveByPlayerId, repository.getGame(game.id)!!.remainingReserveByPlayerId)
+        assertEquals(20_000.milliseconds, fixtures.manager.reconcile(game.id).getValue(playerId).time.reserveRemaining)
+    }
+
+    /** 一筆權威交易同時移除一個場地的對局、換掉另一個場地的對局時，交易採用後兩者的計時器都已移除，未改變的場地照舊。 */
+    @Test
+    fun `one transaction retiring several venues removes all their timers`() = runTest {
+        val store = AuthoritativeStateStore()
+        val repository = componentValidatedGameRepository(store)
+        val fixtures = Fixtures(gameRepository = repository)
+        val removed = fixtures.reactionGame(Uuid.random())
+        val replaced = fixtures.reactionGame(Uuid.random())
+        val untouched = fixtures.reactionGame(Uuid.random())
+        listOf(removed, replaced, untouched).forEach { game ->
+            repository.updateGame(game.id) { game to Unit }
+            fixtures.manager.reconcile(game.id)
+        }
+        val untouchedTimers = fixtures.manager.samples.value.timersOf(untouched.id)
+
+        store.update { state ->
+            val replacement = state.games.getValue(replaced.id).copy(matchId = Uuid.random())
+            AuthoritativeStateUpdate(state.copy(games = state.games - removed.id + (replaced.id to replacement)), Unit)
+        }
+
+        val sample = fixtures.manager.samples.value
+        assertEquals(emptyMap(), sample.timersOf(removed.id))
+        assertEquals(emptyMap(), sample.timersOf(replaced.id))
+        assertEquals(untouchedTimers, sample.timersOf(untouched.id))
+    }
+
+    /**
+     * 以真實的權威儲存建立管理器，對局的離開經提交通知交給管理器。
+     *
+     * @return 倉庫與共用它的測試設定。
+     */
+    private fun storeBacked(): Pair<GameRepository, Fixtures> {
+        val repository = componentValidatedGameRepository(AuthoritativeStateStore())
+        return repository to Fixtures(gameRepository = repository)
     }
 
     /** 驗證失去決策權的 timer 會結算保留思考時間 並從 runtime 索引移除。 */
@@ -424,7 +488,8 @@ class GameDecisionTimerManagerTest {
         val ai = fixtures.repository.getGame(game.id)!!
         assertEquals(emptySet(), ai.forcedAutoPlayPlayerIds)
         assertEquals(0.milliseconds, ai.remainingReserveByPlayerId.getValue(aiId))
-        assertEquals(mapOf(aiId to saved), ai.interruptedBaseByPlayerId)
+        // 仍是同一個決策，只是由 AI 決定：保存耗盡後的基本思考時間，不進入強制自動操作。
+        assertEquals(mapOf(aiId to saved.copy(base = 0.milliseconds)), ai.interruptedBaseByPlayerId)
         val changed = fixtures.repository.getGame(other.id)!!
         assertEquals(emptySet(), changed.forcedAutoPlayPlayerIds)
         assertEquals(0.milliseconds, changed.remainingReserveByPlayerId.getValue(changedId))
@@ -508,7 +573,7 @@ class GameDecisionTimerManagerTest {
 
         val claimed = fixtures.claim()
 
-        val expected = listOf(TimedOutPlayerDecision(game.id, playerId, PlayerDecisionPhase.DISCARD_REACTION))
+        val expected = listOf(TimedOutPlayerDecision(game.id, game.matchId, playerId, PlayerDecisionPhase.DISCARD_REACTION))
         assertEquals(expected, claimed)
         assertEquals(listOf(game.id to expected), fixtures.delivered)
         val updatedGame = fixtures.repository.getGame(game.id)!!
@@ -536,7 +601,7 @@ class GameDecisionTimerManagerTest {
 
         assertEquals("second match failed", assertFailsWith<IllegalStateException> { fixtures.claim() }.message)
 
-        val firstClaim = listOf(TimedOutPlayerDecision(first.id, firstId, PlayerDecisionPhase.DISCARD_REACTION))
+        val firstClaim = listOf(TimedOutPlayerDecision(first.id, first.matchId, firstId, PlayerDecisionPhase.DISCARD_REACTION))
         assertEquals(listOf(first.id to firstClaim), fixtures.delivered)
         assertEquals(setOf(firstId), fixtures.repository.getGame(first.id)!!.forcedAutoPlayPlayerIds)
         assertEquals(emptySet(), fixtures.repository.getGame(second.id)!!.forcedAutoPlayPlayerIds)
@@ -544,7 +609,7 @@ class GameDecisionTimerManagerTest {
         fixtures.repository.beforeWrite = null
         val retried = fixtures.claim()
 
-        val secondClaim = listOf(TimedOutPlayerDecision(second.id, secondId, PlayerDecisionPhase.DISCARD_REACTION))
+        val secondClaim = listOf(TimedOutPlayerDecision(second.id, second.matchId, secondId, PlayerDecisionPhase.DISCARD_REACTION))
         assertEquals(secondClaim, retried)
         assertEquals(listOf(first.id to firstClaim, second.id to secondClaim), fixtures.delivered)
         assertEquals(0.milliseconds, fixtures.repository.getGame(first.id)!!.remainingReserveByPlayerId.getValue(firstId))
@@ -595,7 +660,7 @@ class GameDecisionTimerManagerTest {
         assertTrue(fixtures.claim().isEmpty())
         fixtures.clock.now += 2_000.milliseconds
         assertEquals(
-            expected = listOf(TimedOutPlayerDecision(game.id, playerId, PlayerDecisionPhase.RULE_DECISION)),
+            expected = listOf(TimedOutPlayerDecision(game.id, game.matchId, playerId, PlayerDecisionPhase.RULE_DECISION)),
             actual = fixtures.claim(),
         )
     }
@@ -617,7 +682,7 @@ class GameDecisionTimerManagerTest {
         val claimed = fixtures.claim()
 
         assertEquals(
-            expected = listOf(TimedOutPlayerDecision(game.id, playerId, PlayerDecisionPhase.RULE_DECISION)),
+            expected = listOf(TimedOutPlayerDecision(game.id, game.matchId, playerId, PlayerDecisionPhase.RULE_DECISION)),
             actual = claimed,
         )
         val updatedGame = fixtures.repository.getGame(game.id)!!
@@ -638,7 +703,7 @@ class GameDecisionTimerManagerTest {
         val claimed = fixtures.claim()
 
         assertEquals(
-            expected = listOf(TimedOutPlayerDecision(game.id, playerId, PlayerDecisionPhase.RULE_ACTION)),
+            expected = listOf(TimedOutPlayerDecision(game.id, game.matchId, playerId, PlayerDecisionPhase.RULE_ACTION)),
             actual = claimed,
         )
         val updatedGame = fixtures.repository.getGame(game.id)!!
@@ -764,25 +829,48 @@ class GameDecisionTimerManagerTest {
         }
     }
 
-    /** 計時中失去計時資格時結算計時器、不新增保存；恢復資格時沒有保存可接續，取得完整基本思考時間。 */
+    /**
+     * 計時中暫時失去計時資格（例如開啟自動操作）、仍在做同一個決策時結算計時器並保存剩餘基本思考時間；恢復資格時接續一次，
+     * 不能靠開關自動操作取回完整的基本思考時間。
+     */
     @Test
-    fun `a running timer losing eligibility is settled without saving`() = runTest {
+    fun `a running timer losing eligibility saves its base for the same decision`() = runTest {
         val fixtures = Fixtures()
         val playerId = Uuid.random()
         val game = fixtures.reactionGame(playerId)
         fixtures.repository.setGame(game)
         fixtures.manager.reconcile(game.id)
-        fixtures.clock.now = 7_000.milliseconds
+        fixtures.clock.now = 2_000.milliseconds
         fixtures.repository.updateGame(game.id) { current -> current!!.copy(forcedAutoPlayPlayerIds = setOf(playerId)) to Unit }
 
         assertEquals(emptyMap(), fixtures.manager.reconcile(game.id))
         val settled = fixtures.repository.getGame(game.id)!!
-        assertEquals(18_000.milliseconds, settled.remainingReserveByPlayerId.getValue(playerId))
-        assertEquals(emptyMap(), settled.interruptedBaseByPlayerId)
+        assertEquals(20_000.milliseconds, settled.remainingReserveByPlayerId.getValue(playerId))
+        assertEquals(3_000.milliseconds, settled.interruptedBaseByPlayerId.getValue(playerId).base)
 
+        fixtures.clock.now = 30_000.milliseconds
         fixtures.repository.updateGame(game.id) { current -> current!!.copy(forcedAutoPlayPlayerIds = emptySet()) to Unit }
 
-        assertEquals(5_000.milliseconds, fixtures.manager.reconcile(game.id).getValue(playerId).time.baseRemaining)
+        assertEquals(3_000.milliseconds, fixtures.manager.reconcile(game.id).getValue(playerId).time.baseRemaining)
+        assertEquals(emptyMap(), fixtures.repository.getGame(game.id)!!.interruptedBaseByPlayerId)
+    }
+
+    /** 暫停時玩家暫時失去計時資格、仍在做同一個決策：保存剩餘基本思考時間，恢復資格後接續。 */
+    @Test
+    fun `pausing saves the base of a temporarily ineligible decision`() = runTest {
+        val fixtures = Fixtures()
+        val playerId = Uuid.random()
+        val game = fixtures.reactionGame(playerId)
+        fixtures.repository.setGame(game)
+        fixtures.manager.reconcile(game.id)
+        fixtures.clock.now = 1_000.milliseconds
+        fixtures.repository.updateGame(game.id) { current -> current!!.copy(forcedAutoPlayPlayerIds = setOf(playerId)) to Unit }
+
+        fixtures.manager.pause(game.id)
+
+        assertEquals(4_000.milliseconds, fixtures.repository.getGame(game.id)!!.interruptedBaseByPlayerId.getValue(playerId).base)
+        fixtures.repository.updateGame(game.id) { current -> current!!.copy(forcedAutoPlayPlayerIds = emptySet()) to Unit }
+        assertEquals(4_000.milliseconds, fixtures.manager.reconcile(game.id).getValue(playerId).time.baseRemaining)
     }
 
     /** 驗證規則選擇暫停只保存基本時間，不會覆寫玩家共用的保留思考時間池。 */
@@ -823,7 +911,7 @@ class GameDecisionTimerManagerTest {
         assertEquals(playerId, timer.timer.playerId)
         assertEquals(GameDecisionAuthorityResolver().resolve(game)[playerId], timer.decision)
 
-        fixtures.manager.discardMatch(game.id, game.matchId)
+        fixtures.repository.updateGame(game.id) { current -> current!!.copy(matchId = Uuid.random()) to Unit }
 
         val stopped = fixtures.manager.samples.value
         assertEquals(emptyMap(), stopped.venues)
@@ -843,7 +931,7 @@ class GameDecisionTimerManagerTest {
         val absent = fixtures.manager.samples.value.keyOf(waiting.id)
 
         fixtures.manager.reconcile(other.id)
-        fixtures.manager.discardMatch(other.id, other.matchId)
+        fixtures.repository.updateGame(other.id) { current -> current!!.copy(matchId = Uuid.random()) to Unit }
 
         assertEquals(absent, fixtures.manager.samples.value.keyOf(waiting.id))
     }
@@ -861,8 +949,7 @@ class GameDecisionTimerManagerTest {
 
         fixtures.repository.removeGame(reconciled.id)
         fixtures.manager.reconcile(reconciled.id)
-        fixtures.repository.removeGame(discarded.id)
-        fixtures.manager.discardMatch(discarded.id, discarded.matchId)
+        fixtures.repository.updateGame(discarded.id) { null to Unit }
 
         val samples = fixtures.manager.samples.value
         assertEquals(emptyMap(), samples.venues)
@@ -1076,6 +1163,30 @@ class GameDecisionTimerManagerTest {
         assertEquals(18_000.milliseconds, running.reserveRemaining)
     }
 
+    /** 場地不可用時淘汰（例如移除續打等待）被拒，對局與計時器不變；暫停照常寫回並移除計時器。 */
+    @Test
+    fun `retiring at an unavailable venue is rejected while pausing still writes back`() = runTest {
+        val store = AuthoritativeStateStore()
+        val repository = componentValidatedGameRepository(store)
+        val fixtures = Fixtures(gameRepository = repository)
+        val playerId = Uuid.random()
+        val game = fixtures.ownTurnGame(playerId)
+        repository.updateGame(game.id) { game to Unit }
+        fixtures.manager.reconcile(game.id)
+        val written = repository.getGame(game.id)
+        val running = fixtures.manager.samples.value
+        store.setVenueAvailability { false }
+        fixtures.clock.now = 7_000.milliseconds
+
+        assertFailsWith<VenueUnavailableHeldException> { fixtures.manager.retireAll(game.id) { it } }
+
+        assertEquals(written, repository.getGame(game.id))
+        assertSame(running, fixtures.manager.samples.value)
+        fixtures.manager.pause(game.id)
+        assertEquals(emptyMap(), fixtures.manager.samples.value.timersOf(game.id))
+        assertEquals(18_000.milliseconds, repository.getGame(game.id)!!.remainingReserveByPlayerId.getValue(playerId))
+    }
+
     /** 權威儲存要求寫入證明時，暫停、恢復、淘汰、認領逾時與全部結算都經場地寫入提交並改變對局。 */
     @Test
     fun `every timer write commits under enforced venue write proofs`() = runTest {
@@ -1095,7 +1206,7 @@ class GameDecisionTimerManagerTest {
         ownTurn.manager.reconcile(game.id)
         assertEquals(emptyMap(), ownTurnRepository.getGame(game.id)!!.interruptedBaseByPlayerId)
         ownTurn.clock.now = 10_000.milliseconds
-        assertTrue(ownTurn.manager.retireAll(game.id) { true })
+        assertTrue(ownTurn.manager.retireAll(game.id) { it })
         assertEquals(15_000.milliseconds, ownTurnRepository.getGame(game.id)!!.remainingReserveByPlayerId.getValue(playerId))
         ownTurn.manager.reconcile(game.id)
         ownTurn.clock.now = 18_000.milliseconds
@@ -1108,8 +1219,51 @@ class GameDecisionTimerManagerTest {
         reactionRepository.updateGame(reactionGame.id) { reactionGame to Unit }
         reaction.manager.reconcile(reactionGame.id)
         reaction.clock.now = 25_000.milliseconds
-        assertEquals(listOf(TimedOutPlayerDecision(reactionGame.id, reactingId, PlayerDecisionPhase.DISCARD_REACTION)), reaction.claim())
+        assertEquals(listOf(TimedOutPlayerDecision(reactionGame.id, reactionGame.matchId, reactingId, PlayerDecisionPhase.DISCARD_REACTION)), reaction.claim())
         assertEquals(setOf(reactingId), reactionRepository.getGame(reactionGame.id)!!.forcedAutoPlayPlayerIds)
+    }
+
+    /** 交易內確認須暫停時照暫停處理：寫回並保存，不建立新的計時器；之後的校正從保存處接續。 */
+    @Test
+    fun `a reconcile that finds the venue paused inside its write pauses instead`() = runTest {
+        val fixtures = Fixtures()
+        val playerId = Uuid.random()
+        val game = fixtures.reactionGame(playerId)
+        fixtures.repository.setGame(game)
+        fixtures.manager.reconcile(game.id)
+        fixtures.clock.now = 2_000.milliseconds
+
+        assertEquals(emptyMap(), fixtures.manager.reconcile(game.id, paused = { it.id == game.id }))
+
+        assertEquals(emptyMap(), fixtures.manager.samples.value.timersOf(game.id))
+        assertEquals(3_000.milliseconds, fixtures.repository.peekGame(game.id)!!.interruptedBaseByPlayerId.getValue(playerId).base)
+        fixtures.clock.now = 6_000.milliseconds
+        assertEquals(3_000.milliseconds, fixtures.manager.reconcile(game.id).getValue(playerId).time.baseRemaining)
+    }
+
+    /** 計時作業持有場地的寫入：另一個寫入持有場地時等它放開，放開之後才讀計時器與時間。 */
+    @Test
+    fun `a timer operation waits for the venue write and samples time after acquiring it`() = runTest {
+        val fixtures = Fixtures()
+        val playerId = Uuid.random()
+        val game = fixtures.reactionGame(playerId)
+        fixtures.repository.setGame(game)
+        fixtures.manager.reconcile(game.id)
+        val release = CompletableDeferred<Unit>()
+        val holding = launch { fixtures.repository.writeVenue(game.id) { release.await() } }
+        runCurrent()
+        val started = fixtures.manager.samples.value
+
+        val pausing = launch { fixtures.manager.pause(game.id) }
+        runCurrent()
+
+        assertSame(started, fixtures.manager.samples.value)
+        fixtures.clock.now = 4_000.milliseconds
+        release.complete(Unit)
+        holding.join()
+        pausing.join()
+
+        assertEquals(1_000.milliseconds, fixtures.repository.peekGame(game.id)!!.interruptedBaseByPlayerId.getValue(playerId).base)
     }
 
     /** 交易在算好新的計時器之後被拒絕時，對局與原本的計時器都不變；之後成功時只結算一次。 */
@@ -1183,10 +1337,9 @@ class GameDecisionTimerManagerTest {
         val entries = listOf<Pair<String, suspend () -> Unit>>(
             "pause" to { fixtures.manager.pause(game.id) },
             "reconcile" to { fixtures.manager.reconcile(game.id) },
-            "retire" to { fixtures.manager.retireAll(game.id) { true } },
+            "retire" to { fixtures.manager.retireAll(game.id) { it } },
             "claim" to { fixtures.claim() },
             "settle" to { fixtures.manager.settleAll() },
-            "discard" to { fixtures.manager.discardMatch(game.id, game.matchId) },
             "clear" to { fixtures.manager.clearAll() },
         )
         listOf(game.id, other.id).forEach { guardedId ->

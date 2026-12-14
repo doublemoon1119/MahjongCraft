@@ -18,7 +18,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.CleanupStepRunne
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.CleanupSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
@@ -49,7 +48,6 @@ import kotlin.uuid.Uuid
  *
  * @property store 房間與對局共用的權威交易來源。
  * @property presentation 清除舊牌張與呈現。
- * @property availability 清除已不存在對局的決策計時。
  * @property winHandoff 丟棄尚未交付的和牌呈現。
  * @property effects 執行環境的額外清理與通知。
  * @property moduleRegistry 解析中止對局的規則模組，供診斷使用。
@@ -59,7 +57,6 @@ import kotlin.uuid.Uuid
 class AbortGameUseCase(
     private val store: AuthoritativeStateStore,
     private val presentation: GamePresentationPublisher,
-    private val availability: GameDecisionAvailabilityService,
     private val winHandoff: WinPresentationHandoff,
     private val effects: GameAbortEffects,
     private val moduleRegistry: MahjongModuleRegistry,
@@ -403,7 +400,6 @@ class AbortGameUseCase(
             )
         }
         steps.step("discard-win-handoff") { winHandoff.discard(gameId, game.matchId) }
-        steps.step("retire-decisions") { availability.retireRemovedMatch(gameId, game.matchId) }
         clear.replay(steps)
         steps.step("abort-effects") {
             effects.apply(

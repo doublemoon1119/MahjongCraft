@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContra
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ruleStep
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
+import com.doublemoon1119.mahjongcraft.flow.server.state.DepartedMatchListener
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.logic.component.internal.AuthoritativeComponentValidator
@@ -32,6 +33,10 @@ class GameRepositoryImpl(
 ) : GameRepository {
     /** 取得場地的寫入。每筆場地寫入在持有中提交，並把證明交給 [store]。 */
     private val access = store.venueWrites
+
+    override suspend fun <T> writeVenue(venueId: Uuid, block: suspend (VenueWriteProof) -> T): T = access.write(venueId, block)
+
+    override fun setDepartedMatchListener(listener: DepartedMatchListener) = store.setDepartedMatchListener(listener)
 
     override suspend fun getGame(gameId: Uuid) = store.getGame(gameId)
 

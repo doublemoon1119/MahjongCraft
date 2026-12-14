@@ -9,26 +9,19 @@ import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomParticipantIde
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameReading
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionTimerFactory
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AbortGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
-import com.doublemoon1119.mahjongcraft.flow.server.time.MonotonicClockImpl
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MinecraftMatchAbortReasonIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MissingAiPlayerPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableInteractionReach
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
-import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -275,25 +268,15 @@ class WorldParticipantPresenceMonitorTest {
      * @param store 權威狀態。
      * @return 中止用例。
      */
-    private fun formalAbort(store: AuthoritativeStateStore): AbortGameUseCase {
-        val repository = componentValidatedGameRepository(store)
-        val clock = MonotonicClockImpl()
-        val timers = GameDecisionTimerManager(repository, GameDecisionAuthorityResolver(), PlayerDecisionTimerFactory(clock), clock)
-        return AbortGameUseCase(
-            store = store,
-            presentation = FakeGamePresentationPublisher(),
-            availability = GameDecisionAvailabilityService(
-                busyGate = FakeGamePresentationBusyGate(),
-                timerManager = timers,
-                synchronizer = RecordingObserverVenueSynchronizer(),
-            ),
-            winHandoff = WinPresentationHandoff(),
-            effects = GameAbortEffects.NONE,
-            moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
-            diagnostics = GameFailureDiagnosticsReporter.NONE,
-            failurePolicy = ExtensionFailurePolicy.Default,
-        )
-    }
+    private fun formalAbort(store: AuthoritativeStateStore): AbortGameUseCase = AbortGameUseCase(
+        store = store,
+        presentation = FakeGamePresentationPublisher(),
+        winHandoff = WinPresentationHandoff(),
+        effects = GameAbortEffects.NONE,
+        moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
+        diagnostics = GameFailureDiagnosticsReporter.NONE,
+        failurePolicy = ExtensionFailurePolicy.Default,
+    )
 
     /**
      * 把 [games] 各自放進一份權威狀態，再讀回讀取點。各場分開放，同一場的不同版本也能並列。

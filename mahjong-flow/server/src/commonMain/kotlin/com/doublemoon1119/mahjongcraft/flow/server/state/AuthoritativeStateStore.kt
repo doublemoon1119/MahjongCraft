@@ -205,6 +205,9 @@ class AuthoritativeStateStore(
      */
     val published: StateFlow<PublishedAuthoritativeState> = ProjectedStateFlow(publication) { it.publishedState() }
 
+    /** 離開場地的場次的接收者，見 [setDepartedMatchListener]。 */
+    @Volatile private var departedMatchListener: DepartedMatchListener = DepartedMatchListener.NONE
+
     /** 已提交事實的接收者。同一交易的提交與釋放通知使用同一個接收者快照。 */
     @Volatile private var committedFactsListener: CommittedFactsListener = CommittedFactsListener.NONE
 
@@ -543,6 +546,15 @@ class AuthoritativeStateStore(
     }
 
     /**
+     * 登記離開場地的場次的接收者，取代先前登記的接收者。不補發先前的交易。
+     *
+     * @param listener 接收者。傳入 [DepartedMatchListener.NONE] 即可停止接收。
+     */
+    fun setDepartedMatchListener(listener: DepartedMatchListener) {
+        departedMatchListener = listener
+    }
+
+    /**
      * 設定終局事實的接收者，取代先前設定的接收者。
      *
      * 設定了接收者（不是 [MatchResultFactSink.NONE]）時，一場對局第一次以帶有終局結果的狀態提交，就登記一筆
@@ -804,10 +816,11 @@ class AuthoritativeStateStore(
      * 1. 擷取終局事實的資料。
      * 2. 準備存檔內容，見 [prepareSave]。
      * 3. 在發布許可內把存檔交給存檔目標、採用新狀態，見 [publishInPermit]。
-     * 4. 登記終局事實。
-     * 5. 交給 [receiptSink] 每個對局改變的場地的回執。
-     * 6. 標記待保存。
-     * 7. 執行 [afterAdopted]。
+     * 4. 把離開場地的場次交給 [DepartedMatchListener]。
+     * 5. 登記終局事實。
+     * 6. 交給 [receiptSink] 每個對局改變的場地的回執。
+     * 7. 標記待保存。
+     * 8. 執行 [afterAdopted]。
      *
      * 每個通知的失敗依 [notifyCommitCallback] 處理，不會讓之後的通知被跳過。
      *
@@ -849,6 +862,12 @@ class AuthoritativeStateStore(
         }
         val departed = departedMatchIds(previous, nextState)
         retiredMatchIds += departed
+        if (departed.isNotEmpty()) {
+            val departures = previous.games.values.filter { it.matchId in departed }.map { old ->
+                DepartedMatch(venueId = old.id, matchId = old.matchId, venueHasGame = nextState.games[old.id] != null)
+            }
+            notifyCommitCallback(failures, CommitCallback.DEPARTED_MATCHES) { departedMatchListener.onDeparted(departures) }
+        }
         matchResultsSeen -= departed
         nextState.games.values.filter { it.matchResult != null }.mapTo(matchResultsSeen) { it.matchId }
         val facts = captures.map { (game, attachment) ->
