@@ -308,7 +308,7 @@ class RandomAiStrategyTest {
     /** 驗證策略會使用明確注入的 registry 將第三方動作轉成命令。 */
     @Test
     fun `test own turn uses explicitly injected extension action handler`() = runTest {
-        val registry = ExtensionGameActionAiRegistry(MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }).apply {
+        val registry = ExtensionGameActionAiRegistry(MahjongModuleRegistryImpl().also(::registerBundledRuleModules)).apply {
             register(ExtensionGameActionAiDefinition(TestExtensionAction::class) { _, _, _ -> listOf(ExtensionCommandCandidate(GameCommand.Extension(TestExtensionCommand))) })
             freeze()
         }

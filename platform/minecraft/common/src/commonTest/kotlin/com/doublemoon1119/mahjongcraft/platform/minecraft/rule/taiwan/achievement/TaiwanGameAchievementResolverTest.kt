@@ -115,7 +115,7 @@ class TaiwanGameAchievementResolverTest {
      * @return 玩家 UUID 對應的成果 ID 集合。
      */
     private fun resolve(game: Game, fact: HistoryFact): Map<Uuid, Set<String>> {
-        val modules = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val modules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val committedFacts = CommittedGameFacts(
             venueId = game.id,
             previousGame = game,

@@ -21,4 +21,4 @@ fun matchRanks(state: TableState, module: MahjongRuleModule<*>): Map<Uuid, Int> 
  * @param state 終局桌況，必須使用內建規則的配置。
  * @return 以玩家 UUID 索引的名次。
  */
-fun bundledMatchRanks(state: TableState): Map<Uuid, Int> = matchRanks(state, MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }.getModule(state.config))
+fun bundledMatchRanks(state: TableState): Map<Uuid, Int> = matchRanks(state, MahjongModuleRegistryImpl().also(::registerBundledRuleModules).getModule(state.config))

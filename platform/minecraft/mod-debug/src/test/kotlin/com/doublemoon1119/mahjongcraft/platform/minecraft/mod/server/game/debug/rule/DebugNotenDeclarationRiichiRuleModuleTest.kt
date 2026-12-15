@@ -52,7 +52,7 @@ class DebugNotenDeclarationRiichiRuleModuleTest {
         val config = DebugNotenDeclarationRiichiRuleConfig(RiichiRuleConfig(redDoraCount = 0))
         val debugExtension = DebugMahjongExtension()
         val networkRegistries = DefaultNetworkDtoRegistries().apply {
-            registerBundledNetworkDtos()
+            registerBundledNetworkDtos(this)
             debugExtension.registerNetworkDtos(this)
             freeze()
         }

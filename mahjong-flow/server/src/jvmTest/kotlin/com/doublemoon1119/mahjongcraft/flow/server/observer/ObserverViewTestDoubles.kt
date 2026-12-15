@@ -248,7 +248,7 @@ internal class CountingProjector(private val delegate: ObserverViewProjector) : 
 
 /** 以內建規則建立的預設投影。降級時直接拋出，測試不應出現降級。 */
 internal fun defaultProjector(): DefaultObserverViewProjector {
-    val registry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+    val registry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
     val visibility = GameVisibilityPolicyImpl(registry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
     return DefaultObserverViewProjector(
         visibilityPolicy = visibility,

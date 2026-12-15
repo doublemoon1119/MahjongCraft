@@ -62,7 +62,7 @@ class DeclareExhaustiveDrawUseCaseTest {
      */
     private class Fixtures {
         val gameRepo = FakeGameRepository()
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val aborts = mutableListOf<Pair<Game, String>>()
         var abortAdopted = true
         val useCase = DeclareExhaustiveDrawUseCase(

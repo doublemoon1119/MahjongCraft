@@ -23,7 +23,7 @@ It depends on [mahjong-logic](../../mahjong-logic/README.md),
 [mahjong-flow-server](../../mahjong-flow/server/README.md),
 [mahjong-ai](../../mahjong-ai/README.md), the protocol and persistence formats in
 [mahjong-format](../../mahjong-format/README.md),
-[mahjong-bundled-extensions](../../mahjong-bundled-extensions/README.md),
+[mahjong-extension-api](../../mahjong-extension-api/README.md), the [built-in rules](../../mahjong-rules/README.md),
 coroutines, coroutine test utilities, and Kotlin Serialization JSON.
 
 ## Testing

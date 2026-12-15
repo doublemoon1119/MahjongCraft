@@ -27,7 +27,7 @@ class RiichiIppatsuDebugGameScenariosTest {
     /** 使用內建規則檢查情境結果的驗證器。 */
     private val scenarioValidator = DebugGameScenarioValidator(
         moduleRegistry = MahjongModuleRegistryImpl().apply {
-            registerBundledRuleModules()
+            registerBundledRuleModules(this)
             freeze()
         },
     )

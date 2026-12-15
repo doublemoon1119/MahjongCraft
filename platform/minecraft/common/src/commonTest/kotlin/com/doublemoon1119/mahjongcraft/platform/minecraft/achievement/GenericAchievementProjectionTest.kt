@@ -30,7 +30,7 @@ import kotlin.uuid.Uuid
 /** 逐案驗證公開事件中的通用成果與七種統計，不使用其他判定實作產生答案。 */
 class GenericAchievementProjectionTest {
     /** 供事件投影使用的規則登記表。 */
-    private val modules = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+    private val modules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
 
     /** 驗證各種和牌來源、責任分組、流局與終局的成果及統計集合。 */
     @Test

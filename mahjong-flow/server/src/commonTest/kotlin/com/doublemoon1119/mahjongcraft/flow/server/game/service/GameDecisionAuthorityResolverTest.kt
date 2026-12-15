@@ -234,7 +234,7 @@ class GameDecisionAuthorityResolverTest {
     /** 驗證能由本局自動控制立即完成的決策不會建立思考計時。 */
     @Test
     fun `test immediate automatic decision is excluded from authority`() {
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val contextResolver = PlayerActionContextResolver()
         val automaticResolver = GameDecisionAuthorityResolver(
             actionContextResolver = contextResolver,

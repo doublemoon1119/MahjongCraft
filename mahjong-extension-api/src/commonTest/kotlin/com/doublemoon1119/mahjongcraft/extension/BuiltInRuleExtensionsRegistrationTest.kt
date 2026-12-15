@@ -1,12 +1,11 @@
-package com.doublemoon1119.mahjongcraft.bundled
+package com.doublemoon1119.mahjongcraft.extension
 
+import com.doublemoon1119.mahjongcraft.ai.BuiltInAiStrategyKeys
 import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
 import com.doublemoon1119.mahjongcraft.ai.RandomAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.RegisteredAiStrategyServices
 import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
-import com.doublemoon1119.mahjongcraft.extension.ExtensionRegistrationSource
-import com.doublemoon1119.mahjongcraft.extension.MahjongExtensionBootstrap
 import com.doublemoon1119.mahjongcraft.extension.platform.CoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventPublicMarkerResolverRegistry
@@ -41,17 +40,20 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-/** 驗證內建規則 extension 經由正式啟動流程登記各自的平台無關整合。 */
-class BundledMahjongExtensionsTest {
+/** 驗證隨 MahjongCraft 發布的規則 extension 經由正式啟動流程登記各自的平台無關整合。 */
+class BuiltInRuleExtensionsRegistrationTest {
+    /** 隨 MahjongCraft 發布的規則 extension，依登記順序排列。 */
+    private val ruleExtensions = listOf(RiichiMahjongExtension, TaiwanMahjongExtension)
+
     /** 日麻與台麻依序登記，各自的規則模組與牌種歸在自己名下，空的 registry 不會預先帶有任何規則。 */
     @Test
-    fun `bundled extensions register each rule under its own source`() {
+    fun `each built-in rule registers under its own source`() {
         val registries = registries()
 
-        val sources = MahjongExtensionBootstrap.registerAndFreeze(BundledMahjongExtensions.all, registries, builtIn = BuiltInMahjongExtension(), failurePolicy = ExtensionFailurePolicy.Default)
+        val sources = MahjongExtensionBootstrap.registerAndFreeze(ruleExtensions, registries, failurePolicy = ExtensionFailurePolicy.Default)
 
         assertEquals(listOf(null, RiichiMahjongExtension.id, TaiwanMahjongExtension.id), sources.map { it.extensionId })
-        assertTrue(sources.first().ids("mahjongcraft:rule_module").isEmpty(), "Core registrations must not carry any bundled rule")
+        assertTrue(sources.first().ids("mahjongcraft:rule_module").isEmpty(), "Core registrations must not carry any built-in rule")
         assertEquals(listOf(RiichiRuleModuleIds.RIICHI, RiichiRuleModuleIds.THREE_PLAYER), sources[1].ids("mahjongcraft:rule_module"))
         assertEquals(listOf(TaiwanRuleModuleIds.TAIWAN), sources[2].ids("mahjongcraft:rule_module"))
         assertTrue(sources[1].ids("mahjongcraft:tile_type").isEmpty(), "Riichi red fives are ordinary fives with a tile feature")
@@ -61,11 +63,24 @@ class BundledMahjongExtensionsTest {
         assertIs<TaiwanRuleModule>(registries.moduleRegistry.getModule(TaiwanRuleConfig()))
     }
 
+    /** 公開的啟動流程一律先登記規則中立的內建整合，例如內建 AI 策略，並把它們列為內建來源。 */
+    @Test
+    fun `rule neutral built-ins register first as the built-in source`() {
+        val sources = MahjongExtensionBootstrap.registerAndFreeze(ruleExtensions, registries(), failurePolicy = ExtensionFailurePolicy.Default)
+
+        assertEquals(null, sources.first().extensionId)
+        assertEquals(
+            expected = setOf(BuiltInAiStrategyKeys.BEGINNER, BuiltInAiStrategyKeys.INTERMEDIATE, BuiltInAiStrategyKeys.ADVANCED, RandomAiStrategy.KEY),
+            actual = sources.first().ids(CoreExtensionRegistrationCategoryIds.AI_STRATEGY).toSet(),
+        )
+        assertTrue(sources.drop(1).all { it.ids(CoreExtensionRegistrationCategoryIds.AI_STRATEGY).isEmpty() })
+    }
+
     /** 日麻的規則狀態、擴充動作、對手模型與結算整合都登記在日麻名下，台麻只登記自己的規則設定與牌河。 */
     @Test
     fun `riichi integrations stay with riichi and taiwan registers only its own formats`() {
         val registries = registries()
-        val sources = MahjongExtensionBootstrap.registerAndFreeze(BundledMahjongExtensions.all, registries, builtIn = BuiltInMahjongExtension(), failurePolicy = ExtensionFailurePolicy.Default)
+        val sources = MahjongExtensionBootstrap.registerAndFreeze(ruleExtensions, registries, failurePolicy = ExtensionFailurePolicy.Default)
         val riichi = sources[1]
         val taiwan = sources[2]
 
@@ -99,7 +114,7 @@ class BundledMahjongExtensionsTest {
     /** 日麻與台麻都有一局、東風戰、半莊與一般流局；兩者的封包格式以各自的命名空間名稱登記，同時載入不衝突。 */
     @Test
     fun `same-named riichi and taiwan formats register under their own namespaces`() {
-        val sources = MahjongExtensionBootstrap.registerAndFreeze(BundledMahjongExtensions.all, registries(), builtIn = BuiltInMahjongExtension(), failurePolicy = ExtensionFailurePolicy.Default)
+        val sources = MahjongExtensionBootstrap.registerAndFreeze(ruleExtensions, registries(), failurePolicy = ExtensionFailurePolicy.Default)
 
         listOf(sources[1] to "riichi", sources[2] to "taiwan").forEach { (source, rule) ->
             val expected = listOf("one_game", "east", "two_winds").map { "game_length:mahjongcraft:$rule/game_length/$it" } +

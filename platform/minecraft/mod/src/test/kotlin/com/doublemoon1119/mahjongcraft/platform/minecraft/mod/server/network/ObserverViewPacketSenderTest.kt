@@ -126,7 +126,7 @@ class ObserverViewPacketSenderTest {
         playerIdentities = PlayerIdentitySender(ServerPlayerIdentityStore(serverHolder), serverHolder, ImmediateDispatchers, bundledNetworkJson()),
         characterSnapshots = characters,
         json = bundledNetworkJson(),
-        networkRegistries = DefaultNetworkDtoRegistries().apply { registerBundledNetworkDtos() },
+        networkRegistries = DefaultNetworkDtoRegistries().also(::registerBundledNetworkDtos),
         handOrders = handOrders,
         simulationTicks = simulationTicks,
     )

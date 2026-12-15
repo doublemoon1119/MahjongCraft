@@ -40,7 +40,6 @@ abstract class VerifyProjectVersionPolicyTask : DefaultTask() {
                 path == ":mahjong-logic" -> versions.getValue("logic-version")
                 path == ":mahjong-ai" -> versions.getValue("ai-version")
                 path == ":mahjong-extension-api" -> versions.getValue("extension-api-version")
-                path == ":mahjong-bundled-extensions" -> versions.getValue("bundled-extensions-version")
                 path == ":mahjong-rules" || path.startsWith(":mahjong-rules:") -> versions.getValue("rules-version")
                 path == ":mahjong-flow" || path.startsWith(":mahjong-flow:") -> versions.getValue("flow-version")
                 path == ":mahjong-format" || path.startsWith(":mahjong-format:") -> versions.getValue("format-version")

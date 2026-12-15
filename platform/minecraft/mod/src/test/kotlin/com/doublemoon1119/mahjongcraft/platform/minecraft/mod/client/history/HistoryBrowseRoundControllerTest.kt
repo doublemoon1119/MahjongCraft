@@ -958,7 +958,7 @@ class HistoryBrowseRoundControllerTest {
 
         /** 回覆最後一筆規則設定要求。 */
         fun respondRuleSettings() {
-            val config = GameConfig(RiichiRuleConfig()).toDto(registries = DefaultNetworkDtoRegistries().apply { registerBundledNetworkDtos() })
+            val config = GameConfig(RiichiRuleConfig()).toDto(registries = DefaultNetworkDtoRegistries().also(::registerBundledNetworkDtos))
             mutableState.value = ClientHistoryQueryState.RuleSettingsResult(HistoryRuleSettingsResponseDto(ruleSettingsRequests.last(), config, errorCode = null))
         }
 

@@ -86,7 +86,7 @@ class RespondToRobbingUseCaseTest {
         val gameRepo = FakeGameRepository()
 
         /** 已註冊內建規則的模組註冊中心。 */
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
 
         /** 記錄呈現要求的發布替身。 */
         val presentationPublisher = FakeGamePresentationPublisher()

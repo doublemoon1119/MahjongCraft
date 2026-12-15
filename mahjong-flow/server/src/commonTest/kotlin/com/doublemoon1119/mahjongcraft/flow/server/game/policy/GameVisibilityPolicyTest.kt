@@ -96,7 +96,7 @@ class GameVisibilityPolicyTest {
     }
 
     /** 使用內建規則建立快照的受測政策。 */
-    private val policy = GameVisibilityPolicyImpl(MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
+    private val policy = GameVisibilityPolicyImpl(MahjongModuleRegistryImpl().also(::registerBundledRuleModules), componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
 
     /** 副露的私人值僅本人取得。旁觀者與未獲准觀察者不能藉由快照讀取。 */
     @Test
@@ -161,7 +161,7 @@ class GameVisibilityPolicyTest {
             )
         }
         val subject = GameVisibilityPolicyImpl(
-            moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
+            moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
             componentRegistry = components,
         )
         val ownerSnapshot = subject.snapshotFor(game, ownerId).players.single { it.id == ownerId }.hand.melds.single()

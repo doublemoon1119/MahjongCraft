@@ -53,7 +53,7 @@ import kotlin.uuid.Uuid
 /** [ConcludeRoundUseCase] 補上本局結算摘要與和牌後續局判定的測試。 */
 class ConcludeRoundUseCaseTest {
     /** 已註冊內建規則的模組註冊中心。 */
-    private val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+    private val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
 
     /** 測試規則模組的識別碼。 */
     private val ruleModuleId = moduleRegistry.getModule(RiichiRuleConfig()).id

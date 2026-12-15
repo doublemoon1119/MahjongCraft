@@ -30,7 +30,7 @@ import kotlin.uuid.Uuid
  * 情境測試共用的規則模組登錄表，包含內建規則與開發用的自動拔北三人日麻。建立後即凍結，供合法動作查詢使用。
  */
 internal val scenarioModuleRegistry: MahjongModuleRegistry = MahjongModuleRegistryImpl().apply {
-    registerBundledRuleModules()
+    registerBundledRuleModules(this)
     DebugMahjongExtension().registerRuleModules(this)
     freeze()
 }

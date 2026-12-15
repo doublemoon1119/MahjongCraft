@@ -881,7 +881,7 @@ class HistoryBrowseControllerTest {
      * @return 可用於驗證規則設定快取的 DTO。
      */
     private fun ruleSettingsConfig(): GameConfigDto = GameConfig(RiichiRuleConfig()).toDto(
-        registries = DefaultNetworkDtoRegistries().apply { registerBundledNetworkDtos() },
+        registries = DefaultNetworkDtoRegistries().also(::registerBundledNetworkDtos),
     )
 
     /**

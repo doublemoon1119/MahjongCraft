@@ -122,7 +122,7 @@ class DebugAutoNorthRiichiRuleModuleTest {
         val debugExtension = DebugMahjongExtension()
 
         val networkRegistries = DefaultNetworkDtoRegistries().apply {
-            registerBundledNetworkDtos()
+            registerBundledNetworkDtos(this)
             debugExtension.registerNetworkDtos(this)
             freeze()
         }

@@ -1,13 +1,7 @@
-package com.doublemoon1119.mahjongcraft.bundled
+package com.doublemoon1119.mahjongcraft.extension
 
-import com.doublemoon1119.mahjongcraft.ai.BuiltInAiStrategyKeys
-import com.doublemoon1119.mahjongcraft.ai.RandomAiStrategy
-import com.doublemoon1119.mahjongcraft.ai.api.expectation.ExpectedValueAiStrategy
-import com.doublemoon1119.mahjongcraft.ai.api.expectation.InformationLevel
-import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinition
 import com.doublemoon1119.mahjongcraft.ai.api.registration.MahjongAiStrategyRegistrar
-import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
-import com.doublemoon1119.mahjongcraft.extension.MahjongExtensionBootstrap
+import com.doublemoon1119.mahjongcraft.ai.registerBuiltInAiStrategies
 import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.PersistenceRegistrars
 import com.doublemoon1119.mahjongcraft.format.persistence.component.registerBuiltInComponentPersistence
 import com.doublemoon1119.mahjongcraft.format.persistence.component.registerBuiltInComponentViewPersistence
@@ -22,11 +16,10 @@ import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 /**
  * MahjongCraft 不屬於任何規則的內建整合，所有規則中立的內建登記都寫在這裡。
  *
- * - 平台把它交給 [MahjongExtensionBootstrap.registerAndFreeze] 的 `builtIn`，啟動報告將它的登記列為內建來源。
+ * - [MahjongExtensionBootstrap.registerAndFreeze] 一律先登記它，啟動報告將它的登記列為內建來源。
  * - 登記方式與其他 extension 相同，不能覆寫，也不能繞過重複 key 的驗證。
- *
  */
-class BuiltInMahjongExtension : MahjongExtension {
+internal class BuiltInMahjongExtension : MahjongExtension {
     override val id: String = MahjongCraftMetadata.id("builtin")
 
     override fun registerRuleModules(registry: MahjongModuleRegistrar) = Unit
@@ -45,17 +38,7 @@ class BuiltInMahjongExtension : MahjongExtension {
         registerBuiltInTileComponents(registry)
     }
 
-    /** 依初級、中級、高級、隨機出牌的順序登記。列出策略時依此順序呈現。 */
     override fun registerAiStrategies(registry: MahjongAiStrategyRegistrar) {
-        mapOf(
-            BuiltInAiStrategyKeys.BEGINNER to InformationLevel.BEGINNER,
-            BuiltInAiStrategyKeys.INTERMEDIATE to InformationLevel.INTERMEDIATE,
-            BuiltInAiStrategyKeys.ADVANCED to InformationLevel.ADVANCED,
-        ).forEach { (key, level) ->
-            registry.register(
-                definition = MahjongAiStrategyDefinition(key) { services -> ExpectedValueAiStrategy(level = level, services = services) },
-            )
-        }
-        registry.register(MahjongAiStrategyDefinition(RandomAiStrategy.KEY) { services -> RandomAiStrategy(services = services) })
+        registerBuiltInAiStrategies(registry)
     }
 }

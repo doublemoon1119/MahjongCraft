@@ -143,7 +143,7 @@ class GameActionCandidateResolverTest {
      * @return 解析器。
      */
     private fun candidateResolver(repository: GameRepository, membership: PlayerMembershipRepositoryImpl): GameActionCandidateResolver {
-        val registry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val registry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val policy = GameVisibilityPolicyImpl(registry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
         return GameActionCandidateResolver(
             gameRepository = repository,

@@ -385,7 +385,7 @@ class WorldParticipantPresenceMonitorTest {
         presentation = FakeGamePresentationPublisher(),
         winHandoff = WinPresentationHandoff(),
         effects = effects,
-        moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
+        moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
         diagnostics = GameFailureDiagnosticsReporter.NONE,
         failurePolicy = ExtensionFailurePolicy.Default,
     )

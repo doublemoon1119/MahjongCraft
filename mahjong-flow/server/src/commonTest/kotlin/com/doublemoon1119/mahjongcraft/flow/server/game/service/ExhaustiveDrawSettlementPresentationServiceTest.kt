@@ -26,7 +26,7 @@ class ExhaustiveDrawSettlementPresentationServiceTest {
     private val publisher = FakeGamePresentationPublisher().apply { holdsExhaustiveDrawPreparations = true }
 
     /** 記下查詢規則模組次數的內建規則註冊中心。 */
-    private val modules = CountingModuleRegistry(MahjongModuleRegistryImpl().apply { registerBundledRuleModules() })
+    private val modules = CountingModuleRegistry(MahjongModuleRegistryImpl().also(::registerBundledRuleModules))
 
     /** 受測服務。 */
     private val service = ExhaustiveDrawSettlementPresentationService(publisher, modules)

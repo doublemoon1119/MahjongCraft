@@ -52,7 +52,7 @@ class AdvanceAutomaticRuleDecisionUseCaseTest {
     @Test
     fun `automatic rule decision publishes only the final hand changes`() = runTest {
         val repository = FakeGameRepository()
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val presentationPublisher = FakeGamePresentationPublisher()
         val resolverRegistry = RuleDecisionResolverRegistry()
         val firstTile = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Character, 1))
@@ -134,7 +134,7 @@ class AdvanceAutomaticRuleDecisionUseCaseTest {
     @Test
     fun `no automatic rule decision step reports no change`() = runTest {
         val repository = FakeGameRepository()
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val presentationPublisher = FakeGamePresentationPublisher()
         val resolverRegistry = RuleDecisionResolverRegistry().apply { register(NoStepResolver) }
         val table = FakeTableStateFactory.create(config = RiichiRuleConfig())
@@ -161,7 +161,7 @@ class AdvanceAutomaticRuleDecisionUseCaseTest {
     @Test
     fun `automatic step leading to player input requires timing configuration`() = runTest {
         val repository = FakeGameRepository()
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val table = FakeTableStateFactory.create(config = RiichiRuleConfig())
         val game = Game(
             tableState = table,

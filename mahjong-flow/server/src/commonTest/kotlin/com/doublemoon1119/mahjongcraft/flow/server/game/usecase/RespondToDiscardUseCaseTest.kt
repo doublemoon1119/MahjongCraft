@@ -109,7 +109,7 @@ class RespondToDiscardUseCaseTest {
         val gameRepo = FakeGameRepository()
 
         /** 已註冊內建規則的模組註冊中心。 */
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
 
         /** 保存手牌排序偏好的元件。 */
         val handSortPreferenceStore = HandSortPreferenceStore()

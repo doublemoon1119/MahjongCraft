@@ -374,7 +374,7 @@ class GameDecisionTimeoutServiceTest {
         val failing = object : GameVisibilityPolicy by GameVisibilityPolicyImpl(MahjongModuleRegistryImpl(), componentRegistry = bundledCoreExtensionRegistries().componentRegistry) {
             override fun snapshotFor(game: Game, observerId: Uuid): TableStateSnapshot = throw IllegalStateException("evaluation failed")
         }
-        val modules = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val modules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val resolver = GameDecisionAuthorityResolver(automaticDecisionEvaluator = AutomaticDecisionEvaluator(modules, failing))
         val timers = GameDecisionTimerManager(repository, resolver, PlayerDecisionTimerFactory(clock), clock)
         val requested = mutableListOf<Uuid>()

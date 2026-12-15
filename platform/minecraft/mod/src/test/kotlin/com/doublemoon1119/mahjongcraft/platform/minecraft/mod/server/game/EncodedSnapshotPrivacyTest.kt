@@ -48,7 +48,7 @@ class EncodedSnapshotPrivacyTest {
             ),
             flowConfig = GameFlowConfig(),
         )
-        val policy = GameVisibilityPolicyImpl(MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }, componentRegistry = registries.componentRegistry)
+        val policy = GameVisibilityPolicyImpl(MahjongModuleRegistryImpl().also(::registerBundledRuleModules), componentRegistry = registries.componentRegistry)
         val json = NetworkJson(registries.networkRegistries)
 
         fun encodedFor(readerId: Uuid): String = json.encodeToString(TableStateSnapshotDto.serializer(), policy.snapshotFor(game, readerId).toDto(registries.networkRegistries))

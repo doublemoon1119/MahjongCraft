@@ -79,7 +79,7 @@ class AutomaticControlResyncReplySenderTest {
     private val delivery = TableStateDelivery(ImmediateDispatchers, environment, connections)
 
     /** 規則模組。 */
-    private val bundledModules = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+    private val bundledModules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
 
     /** 下一次查詢規則模組時執行一次的動作。快照在最後來源確認之後、記錄送出之前查詢規則模組。 */
     private var onNextModuleLookup: (() -> Unit)? = null

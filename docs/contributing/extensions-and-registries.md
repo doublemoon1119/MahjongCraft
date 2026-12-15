@@ -433,8 +433,8 @@ is a promise to extensions. Everything else may change without notice.
     such as rooms, game initialization, history recording contracts and the network and save codecs.
     Every public declaration there carries `@MahjongCraftPlatformApi`, an error-level opt-in marker, and
     the reference signatures leave marked declarations out, so they may change without notice.
-    MahjongCraft's own modules opt in for the whole module through the build logic. The bundled
-    extensions, the built-in rules and the examples opt in only for their tests, so their production
+    MahjongCraft's own modules opt in for the whole module through the build logic. The built-in
+    rules and the examples opt in only for their tests, so their production
     code cannot use the platform API. The marker does not cover other public declarations outside the
     protected packages; for the built-in rules and the examples, `verifyPublicApiUsage` below checks
     that.

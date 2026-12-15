@@ -500,7 +500,7 @@ class DebugGameScenarioTest {
             aiPlayerStrategyKeys = playerIds.drop(1).associateWith { "mahjongcraft:random" },
         )
         val moduleRegistry = MahjongModuleRegistryImpl().apply {
-            registerBundledRuleModules()
+            registerBundledRuleModules(this)
             freeze()
         }
         val context = DebugGameScenarioContext(game, playerIds.first(), bundledCoreExtensionRegistries().componentRegistry)

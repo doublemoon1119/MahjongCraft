@@ -39,7 +39,7 @@ import kotlin.uuid.Uuid
 class RuleDecisionWindowsTest {
     private val winner = FakeMahjongPlayerFactory.create()
     private val payer = FakeMahjongPlayerFactory.create()
-    private val module = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }.getModule(RiichiRuleConfig())
+    private val module = MahjongModuleRegistryImpl().also(::registerBundledRuleModules).getModule(RiichiRuleConfig())
     private val game = Game(
         tableState = FakeTableStateFactory.create(players = listOf(winner, payer), config = RiichiRuleConfig()),
         flowConfig = GameFlowConfig(ruleDecision = RuleDecisionConfig(30.seconds)),

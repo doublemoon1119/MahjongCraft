@@ -19,7 +19,7 @@ class RoomSnapshotIdentityTest {
     /** 保留成員編號與來源 UUID 的不同語意，並在解碼後拒絕未授權的身分對照。 */
     @Test
     fun `excluded identities survive serialization and reject invalid ownership`() {
-        val registries = DefaultNetworkDtoRegistries().apply { registerBundledNetworkDtos() }
+        val registries = DefaultNetworkDtoRegistries().also(::registerBundledNetworkDtos)
         val json = NetworkJson(registries)
         val host = Uuid.random()
         // 含英文字母，轉大寫後必定是另一種寫法。

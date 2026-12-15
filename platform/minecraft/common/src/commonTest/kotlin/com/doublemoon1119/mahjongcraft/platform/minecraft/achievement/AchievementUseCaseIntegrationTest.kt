@@ -62,7 +62,7 @@ class AchievementUseCaseIntegrationTest {
     private suspend fun assertRealTsumoAchievements(config: MahjongRuleConfig) {
         val gameId = Uuid.random()
         val winnerId = Uuid.random()
-        val modules = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val modules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val store = AuthoritativeStateStore(historyRecordingEnabled = true)
         val repository = componentValidatedGameRepository(store)
         val detailResolvers = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply {

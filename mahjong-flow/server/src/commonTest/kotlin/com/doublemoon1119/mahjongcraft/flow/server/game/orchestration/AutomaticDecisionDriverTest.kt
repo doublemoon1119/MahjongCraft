@@ -50,7 +50,7 @@ class AutomaticDecisionDriverTest {
     /** 啟用不吃碰槓且只剩鳴牌或放過時，立即經共用 mapper 提交放過。 */
     @Test
     fun `test decline calls maps automatic pass through reaction context`() = runTest {
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val contextResolver = PlayerActionContextResolver()
         val evaluator = AutomaticDecisionEvaluator(moduleRegistry, GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry), contextResolver)
         val driver = AutomaticDecisionDriver(
@@ -242,7 +242,7 @@ class AutomaticDecisionDriverTest {
         state: TableState,
         enabledControlIds: Map<Uuid, Set<String>>,
     ): DriverForGame {
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val contextResolver = PlayerActionContextResolver()
         return DriverForGame(
             driver = AutomaticDecisionDriver(

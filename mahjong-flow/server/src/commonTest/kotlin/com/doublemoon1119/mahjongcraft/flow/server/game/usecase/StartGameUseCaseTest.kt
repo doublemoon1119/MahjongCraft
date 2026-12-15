@@ -110,7 +110,7 @@ class StartGameUseCaseTest {
      * @param seatFailure 排入入座呈現時丟出的失敗。null 時照常排入。
      */
     private class Fixtures(
-        val moduleRegistry: MahjongModuleRegistryImpl = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
+        val moduleRegistry: MahjongModuleRegistryImpl = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
         historyRecordingEnabled: Boolean = false,
         resolverRegistry: RuleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
         componentRegistry: ComponentRegistry = bundledCoreExtensionRegistries().componentRegistry,

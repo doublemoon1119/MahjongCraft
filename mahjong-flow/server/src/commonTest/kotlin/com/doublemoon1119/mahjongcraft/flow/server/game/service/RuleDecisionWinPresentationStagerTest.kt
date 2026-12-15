@@ -62,7 +62,7 @@ class RuleDecisionWinPresentationStagerTest {
             },
         )
         val winningFlowerId = robbedFlower.id
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val detailResolvers = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply {
             TaiwanMahjongExtension.registerWinSettlementDetailResolvers(this)
             freeze()

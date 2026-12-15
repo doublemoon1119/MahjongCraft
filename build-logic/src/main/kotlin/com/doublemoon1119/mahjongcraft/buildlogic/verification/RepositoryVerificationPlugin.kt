@@ -157,7 +157,6 @@ private val JSON_FREE_PROJECT_PATHS: Set<String> = setOf(
     ":mahjong-flow:mahjong-flow-server-api",
     ":mahjong-flow:mahjong-flow-client",
     ":mahjong-extension-api",
-    ":mahjong-bundled-extensions",
     ":mahjong-rules:riichi:mahjong-rules-riichi",
     ":mahjong-rules:taiwan:mahjong-rules-taiwan",
     ":example:example-mahjong-extension",
@@ -179,7 +178,6 @@ private val RELEASE_TRAIN_VERSION_NAMES: List<String> = listOf(
     "format-version",
     "ai-version",
     "extension-api-version",
-    "bundled-extensions-version",
     "rules-version",
 )
 

@@ -67,7 +67,7 @@ class ForceEndRoundUseCaseTest {
      * @property resolverRegistry 規則選擇流程。
      */
     private class Fixtures(
-        registerModules: MahjongModuleRegistryImpl.() -> Unit = { registerBundledRuleModules() },
+        registerModules: MahjongModuleRegistryImpl.() -> Unit = { registerBundledRuleModules(this) },
         val resolverRegistry: RuleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
     ) {
         val gameId = Uuid.random()

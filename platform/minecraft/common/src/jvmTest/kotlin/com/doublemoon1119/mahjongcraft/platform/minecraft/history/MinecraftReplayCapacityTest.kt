@@ -32,13 +32,13 @@ class MinecraftReplayCapacityTest {
     private val registries = bundledPersistenceRegistries()
 
     /** 內建規則模組。 */
-    private val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+    private val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
 
     /** 內建日麻的本局資訊內容。 */
     private val roundInfoLines = RoundInfoLineDisplayRegistryImpl().apply { BundledRiichiMinecraftExtension.registerRoundInfoPresentations(this) }
 
     /** 讀寫牌面所用的網路資料登記。 */
-    private val networkRegistries = DefaultNetworkDtoRegistries().apply { registerBundledNetworkDtos() }
+    private val networkRegistries = DefaultNetworkDtoRegistries().also(::registerBundledNetworkDtos)
 
     /** 內建日麻的桌上物件描述。 */
     private val tablePropDescribers = TablePropDescriberRegistryImpl().apply { BundledRiichiMinecraftExtension.registerTablePropDescribers(this) }

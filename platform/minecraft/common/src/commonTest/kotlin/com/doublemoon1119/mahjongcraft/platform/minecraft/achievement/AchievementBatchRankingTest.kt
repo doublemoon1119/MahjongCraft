@@ -24,7 +24,7 @@ import kotlin.uuid.Uuid
 /** 驗證事件批次的終局排名與真人成果篩選。 */
 class AchievementBatchRankingTest {
     /** 內建規則 registry，供事件投影使用。 */
-    private val modules = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+    private val modules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
 
     /** AI 排名第一、最後或同時存在時，AI 仍參與排名但不取得成果。 */
     @Test

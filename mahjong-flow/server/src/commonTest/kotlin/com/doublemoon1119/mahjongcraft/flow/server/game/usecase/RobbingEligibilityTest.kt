@@ -27,7 +27,7 @@ class RobbingEligibilityTest {
     private val singleWaitPlayerId = Uuid.random()
 
     /** 已註冊日麻規則的模組，用於計算榮和資格。 */
-    private val module = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }.getModule(RiichiRuleConfig())
+    private val module = MahjongModuleRegistryImpl().also(::registerBundledRuleModules).getModule(RiichiRuleConfig())
 
     /** 此測試宣告為槓牌的白板實體牌。 */
     private val declaredWhite = FakeIdentifiedTileFactory.create(Tile.Honor.White)

@@ -82,6 +82,7 @@ class MahjongExtensionBootstrapTest {
 
         val sources = MahjongExtensionBootstrap.registerAndFreeze(
             extensions = listOf(extension),
+            builtIn = null,
             registries = testCoreRegistries(
                 moduleRegistry = moduleRegistry,
                 tileTypeRegistry = tileTypeRegistry,
@@ -141,6 +142,7 @@ class MahjongExtensionBootstrapTest {
                 StrategyExtension("example:strategy_only"),
                 EmptyExtension("example:empty"),
             ),
+            builtIn = null,
             registries = testCoreRegistries(opponentModelRegistry = opponentModelRegistry),
             failurePolicy = ExtensionFailurePolicy.Default,
         )
@@ -179,6 +181,7 @@ class MahjongExtensionBootstrapTest {
         val error = assertFailsWith<MahjongExtensionRegistrationException> {
             MahjongExtensionBootstrap.registerAndFreeze(
                 extensions = listOf(extension),
+                builtIn = null,
                 registries = testCoreRegistries(),
                 failurePolicy = ExtensionFailurePolicy.Default,
             )
@@ -204,6 +207,7 @@ class MahjongExtensionBootstrapTest {
         val wrapped = assertFailsWith<MahjongExtensionRegistrationException> {
             MahjongExtensionBootstrap.registerAndFreeze(
                 extensions = listOf(failing(IsolatableTestError())),
+                builtIn = null,
                 registries = testCoreRegistries(),
                 failurePolicy = policy,
             )
@@ -212,6 +216,7 @@ class MahjongExtensionBootstrapTest {
         assertFailsWith<FatalTestError> {
             MahjongExtensionBootstrap.registerAndFreeze(
                 extensions = listOf(failing(FatalTestError())),
+                builtIn = null,
                 registries = testCoreRegistries(),
                 failurePolicy = policy,
             )
@@ -249,7 +254,7 @@ class MahjongExtensionBootstrapTest {
         }
 
         assertFailsWith<MahjongExtensionRegistrationException> {
-            MahjongExtensionBootstrap.registerAndFreeze(listOf(extension), registries, failurePolicy = ExtensionFailurePolicy.Default)
+            MahjongExtensionBootstrap.registerAndFreeze(listOf(extension), registries, builtIn = null, failurePolicy = ExtensionFailurePolicy.Default)
         }
 
         assertTrue(moduleRegistry.getModule(RiichiRuleConfig()) is RiichiRuleModule)
@@ -277,6 +282,7 @@ class MahjongExtensionBootstrapTest {
         val error = assertFailsWith<MahjongExtensionRegistrationException> {
             MahjongExtensionBootstrap.registerAndFreeze(
                 extensions = listOf(extension, extension),
+                builtIn = null,
                 registries = testCoreRegistries(),
                 failurePolicy = ExtensionFailurePolicy.Default,
             )
@@ -310,6 +316,7 @@ class MahjongExtensionBootstrapTest {
             val error = assertFailsWith<MahjongExtensionRegistrationException> {
                 MahjongExtensionBootstrap.registerAndFreeze(
                     extensions = listOf(EmptyExtension(invalidId)),
+                    builtIn = null,
                     registries = testCoreRegistries(),
                     failurePolicy = ExtensionFailurePolicy.Default,
                 )
@@ -337,6 +344,7 @@ class MahjongExtensionBootstrapTest {
         val error = assertFailsWith<MahjongExtensionRegistrationException> {
             MahjongExtensionBootstrap.registerAndFreeze(
                 extensions = listOf(StrategyExtension("example:first"), StrategyExtension("example:second")),
+                builtIn = null,
                 registries = registries,
                 failurePolicy = ExtensionFailurePolicy.Default,
             )

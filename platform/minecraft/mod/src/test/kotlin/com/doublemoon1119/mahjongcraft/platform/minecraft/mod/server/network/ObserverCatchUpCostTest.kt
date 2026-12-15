@@ -125,7 +125,7 @@ class ObserverCatchUpCostTest {
     private val handOrders = HandOrderDelivery(logs, store, delivery, connections, serverHolder, networkJson).also(connections::addListener)
 
     /** 內建規則。 */
-    private val modules = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+    private val modules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
 
     /** 內建規則的觀看政策。 */
     private val visibility = GameVisibilityPolicyImpl(modules, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
@@ -166,7 +166,7 @@ class ObserverCatchUpCostTest {
             playerIdentities = PlayerIdentitySender(ServerPlayerIdentityStore(serverHolder), serverHolder, ImmediateDispatchers, networkJson),
             characterSnapshots = AuthorizedCharacters,
             json = networkJson,
-            networkRegistries = DefaultNetworkDtoRegistries().apply { registerBundledNetworkDtos() },
+            networkRegistries = DefaultNetworkDtoRegistries().also(::registerBundledNetworkDtos),
             handOrders = handOrders,
             simulationTicks = WorldSimulationTicks(),
         ),

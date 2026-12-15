@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
 import com.doublemoon1119.mahjongcraft.ai.RandomAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.RegisteredAiStrategyServices
 import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
+import com.doublemoon1119.mahjongcraft.ai.registerBuiltInAiStrategies
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
@@ -65,7 +66,6 @@ import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegist
 import com.doublemoon1119.mahjongcraft.rules.riichi.extension.RiichiMahjongExtension
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledWinCelebrationCueResolverRegistry
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBuiltInAiStrategies
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
@@ -91,7 +91,7 @@ internal open class GameFlowTestServices(
 ) {
     val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true, startsInitializing = startsInitializing)
     val gameRepo = componentValidatedGameRepository(store)
-    val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+    val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
     val handSortPreferenceStore = HandSortPreferenceStore()
     val postActionExhaustiveDrawResolverRegistry = PostActionExhaustiveDrawResolverRegistry().apply {
         RiichiMahjongExtension.registerPostActionExhaustiveDrawResolvers(this)
@@ -137,7 +137,7 @@ internal open class GameFlowTestServices(
         opponentModelRegistry = OpponentModelRegistry().apply { RiichiMahjongExtension.registerOpponentModels(this) },
     )
     val aiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = RandomAiStrategy.KEY, services = aiStrategyServices).apply {
-        registerBuiltInAiStrategies()
+        registerBuiltInAiStrategies(this)
     }
     val ruleDecisions = RuleDecisionTestUseCases(
         gameRepository = gameRepo,

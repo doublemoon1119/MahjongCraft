@@ -3,8 +3,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
-import com.doublemoon1119.mahjongcraft.bundled.BuiltInMahjongExtension
-import com.doublemoon1119.mahjongcraft.bundled.BundledMahjongExtensions
 import com.doublemoon1119.mahjongcraft.extension.ExtensionRegistrationSource
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtensionBootstrap
 import com.doublemoon1119.mahjongcraft.extension.platform.CoreExtensionRegistries
@@ -26,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap.WorldRun
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.MahjongCraftDevelopmentEntrypoint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableEndListeners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinCelebrationRequestAdjusters
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.BundledMahjongExtensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.LinkageIsolatingExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDirection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
@@ -496,7 +495,6 @@ abstract class DebugDevelopmentAssemblyContract {
         val sources = MahjongExtensionBootstrap.registerAndFreeze(
             extensions = BundledMahjongExtensions.all + extension,
             registries = core,
-            builtIn = BuiltInMahjongExtension(),
             failurePolicy = LinkageIsolatingExtensionFailurePolicy(),
         )
         MinecraftMahjongExtensionBootstrap.registerAndFreeze(

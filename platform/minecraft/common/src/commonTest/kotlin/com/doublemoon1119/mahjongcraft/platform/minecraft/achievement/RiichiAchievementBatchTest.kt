@@ -39,7 +39,7 @@ import kotlin.uuid.Uuid
 
 /** 驗證日麻公開批次在四人、三人與終局案例中授予完整成果與統計。 */
 class RiichiAchievementBatchTest {
-    private val modules = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+    private val modules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
     private val resolvers = GameAchievementResolverRegistryImpl().apply {
         BundledRiichiMinecraftExtension.registerGameAchievementResolvers(this)
     }

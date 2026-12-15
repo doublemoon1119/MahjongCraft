@@ -25,7 +25,7 @@ import kotlin.uuid.Uuid
  */
 class DebugWinRoundContinuationResolverTest {
     /** 提供測試所需的內建規則模組。 */
-    private val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+    private val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
 
     /** 用於續局判定的日麻規則模組。 */
     private val ruleModule = moduleRegistry.getModule(RiichiRuleConfig())

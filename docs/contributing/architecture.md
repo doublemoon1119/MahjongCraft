@@ -91,16 +91,6 @@ The rules that ship with MahjongCraft.
   Platform presentation for these rules is registered by the platform's own extension surface under the
   same extension IDs.
 
-### `:mahjong-bundled-extensions`
-
-The list of extensions that ship with MahjongCraft.
-
-- **Purpose**: Lists the extension of each built-in rule and registers rule-neutral built-ins through
-  `BuiltInMahjongExtension`. Bundled extensions are always enabled.
-- **Package**: `com.doublemoon1119.mahjongcraft.bundled.*`
-- **Dependencies**: `:mahjong-extension-api` and the `:mahjong-rules` rule modules.
-- **Boundary**: Contains no platform code.
-
 ### `:testing`
 
 Shared test utility module.
@@ -170,13 +160,14 @@ All modules must strictly follow the rules below to form a one-way dependency ch
     typed public facade.
   - The `:mahjong-rules` rule modules depend only on `:mahjong-extension-api`. Core modules may use them in
     tests, never in production code.
-  - `:mahjong-bundled-extensions` depends on `:mahjong-extension-api` and the rule modules; platform
-    composition registers its extensions ahead of third-party ones.
+  - Platform composition lists the built-in rules and registers them ahead of third-party extensions.
+    `:mahjong-extension-api` registers the rule-neutral built-ins, such as the built-in AI strategies,
+    before both.
   - The protocol and persistence format modules depend inward on logic and Flow common, and are used only at
     their explicit serialization boundaries.
   - JSON belongs to the protocol and persistence format modules and to platform adapter code. Logic, AI, Flow common,
-    server and client must not depend on `kotlinx.serialization.json`, and the extension API, the built-in
-    rules and bundled extensions must not use it; `verifyJsonFormatBoundary` checks their production sources.
+    server and client must not depend on `kotlinx.serialization.json`, and the extension API and the built-in
+    rules must not use it; `verifyJsonFormatBoundary` checks their production sources.
   - `:testing:*` modules are test-only fixture providers and may only appear in test source-set dependencies.
 - **No reverse dependencies**: `:mahjong-logic` must not depend on any outer layer. `:mahjong-flow` must not
   depend on `platform`.

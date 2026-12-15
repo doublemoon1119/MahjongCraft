@@ -55,7 +55,7 @@ class DefaultExtensionGameCommandContextTest {
         repository.updateGame(table.id) { Game(table, GameFlowConfig(), matchSeed = testMatchSeed(0)) to Unit }
         val context = DefaultExtensionGameCommandContext(
             gameRepository = repository,
-            moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
+            moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
             handSortPreferenceStore = HandSortPreferenceStore(),
             postActionExhaustiveDrawResolverRegistry = PostActionExhaustiveDrawResolverRegistry(),
             presentationPublisher = FakeGamePresentationPublisher(),
@@ -163,7 +163,7 @@ class DefaultExtensionGameCommandContextTest {
 
         /** 受測的對局操作。 */
         val context: DefaultExtensionGameCommandContext = run {
-            val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+            val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
             val componentRegistry = bundledCoreExtensionRegistries().componentRegistry
             DefaultExtensionGameCommandContext(
                 gameRepository = repository,

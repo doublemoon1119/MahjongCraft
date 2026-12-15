@@ -15,7 +15,7 @@ import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleM
  * 這個 helper 只存在測試 source set，production 不保留從事實直接判定通用成果的入口。
  */
 internal fun GameAchievementDetector.detect(facts: CommittedGameFacts): List<PlayerAchievements> {
-    val modules = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+    val modules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
     val markers = GameEventPublicMarkerResolverRegistry().apply {
         register(GameEventPublicMarkerResolverDefinition(RiichiRuleModuleIds.RIICHI, RiichiGameEventPublicMarkerResolver))
         register(GameEventPublicMarkerResolverDefinition(RiichiRuleModuleIds.THREE_PLAYER, RiichiGameEventPublicMarkerResolver))

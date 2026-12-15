@@ -73,7 +73,7 @@ class DiscardTileUseCaseTest {
      * @property moduleRegistry 測試使用的規則模組註冊表。
      */
     private class Fixtures(
-        val moduleRegistry: MahjongModuleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
+        val moduleRegistry: MahjongModuleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
     ) {
         val gameRepo = FakeGameRepository()
         val handSortPreferenceStore = HandSortPreferenceStore()

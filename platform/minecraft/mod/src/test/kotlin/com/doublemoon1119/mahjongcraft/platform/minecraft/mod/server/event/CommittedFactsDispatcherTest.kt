@@ -73,7 +73,7 @@ class CommittedFactsDispatcherTest {
         val dispatcher = CommittedFactsDispatcher(
             store = store,
             achievementService = achievementService(RecordingGateway()),
-            moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
+            moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
             locations = SnapshotGameEventLocationSource(TableLocationRegistry()),
             reporter = RecordingReporter(),
             exclusions = GameEventExclusions(),
@@ -108,7 +108,7 @@ class CommittedFactsDispatcherTest {
         val activeLocation = TableLocation("minecraft:overworld", 4, 8, 12)
         locations.put(activeGame.id, activeLocation)
         val changedGame = activeGame.copy(tableState = activeGame.tableState.copy(currentPlayerIndex = 1))
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val exclusions = GameEventExclusions()
         val reporter = RecordingReporter()
         val serverProvider: () -> MinecraftServer = {

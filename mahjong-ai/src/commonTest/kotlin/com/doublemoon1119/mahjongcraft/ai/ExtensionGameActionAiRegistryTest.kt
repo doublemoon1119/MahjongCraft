@@ -21,7 +21,7 @@ import kotlin.test.assertNull
 import kotlin.uuid.Uuid
 /** 驗證擴充動作 AI handler 收到的規則模組與這一局的設定一致。 */
 class ExtensionGameActionAiRegistryTest {
-    private val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+    private val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
 
     /** handler 收到的規則模組依決策情境的對局設定解析，不同規則的對局各自拿到自己的模組。 */
     @Test

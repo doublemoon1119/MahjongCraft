@@ -41,7 +41,7 @@ class DefaultObserverViewProjectorTest {
     private val secondId = Uuid.random()
 
     /** 內建規則的觀看政策。 */
-    private val real: GameVisibilityPolicy = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }.let { registry ->
+    private val real: GameVisibilityPolicy = MahjongModuleRegistryImpl().also(::registerBundledRuleModules).let { registry ->
         GameVisibilityPolicyImpl(registry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
     }
 
@@ -55,7 +55,7 @@ class DefaultObserverViewProjectorTest {
     private var analysisFailure: Throwable? = null
 
     /** 內建規則，建立手牌分析器時可插入失敗。 */
-    private val analysisModules: MahjongModuleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }.let { registry ->
+    private val analysisModules: MahjongModuleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules).let { registry ->
         object : MahjongModuleRegistry by registry {
             override fun <T : MahjongRuleConfig> getModule(config: T): MahjongRuleModule<T> {
                 val module = registry.getModule(config)

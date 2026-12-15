@@ -79,7 +79,7 @@ class HistoryReplayArrangementTest {
             register(MahjongModuleDefinition(RiichiRuleConfig::class, RULE_MODULE_ID) { config, id -> RiichiRuleModule(id, config) })
         }
         val profiles = TableTileLayoutProfileRegistryImpl().apply { register(TableTileLayoutProfileDefinition(RULE_MODULE_ID, profile)) }
-        val networkRegistries = DefaultNetworkDtoRegistries().apply { registerBundledNetworkDtos() }
+        val networkRegistries = DefaultNetworkDtoRegistries().also(::registerBundledNetworkDtos)
         val recorder = ReplayTableNotesRecorder(modules, profiles, TablePropDescriberRegistryImpl(), RoundInfoLineDisplayRegistryImpl(), ComponentRegistryImpl(), networkRegistries)
         val table = GameInitializer.initialize(Uuid.random(), List(PLAYERS) { Uuid.random() }, module, randomness = testRoundRandomness()).tableState
         val discarder = table.currentPlayer

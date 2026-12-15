@@ -122,7 +122,7 @@ class DecisionCountdownDeliveryTest {
     private val store = AuthoritativeStateStore()
 
     /** 內建規則。 */
-    private val modules = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+    private val modules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
 
     /** 內建規則的觀看政策。 */
     private val visibility = GameVisibilityPolicyImpl(modules, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
@@ -178,7 +178,7 @@ class DecisionCountdownDeliveryTest {
             playerIdentities = PlayerIdentitySender(ServerPlayerIdentityStore(serverHolder), serverHolder, ImmediateDispatchers, networkJson),
             characterSnapshots = AuthorizedCharacters,
             json = networkJson,
-            networkRegistries = DefaultNetworkDtoRegistries().apply { registerBundledNetworkDtos() },
+            networkRegistries = DefaultNetworkDtoRegistries().also(::registerBundledNetworkDtos),
             handOrders = HandOrderDelivery(HandOrderLogs(), store, delivery, connections, serverHolder, networkJson),
             simulationTicks = ticks,
         ),
@@ -350,7 +350,7 @@ class DecisionCountdownDeliveryTest {
     /** 用戶端的同步輪次與決策倒數，照正式的接收方式套用封包。 */
     private inner class ClientModel {
         /** 同步輪次。 */
-        private val state = ClientMahjongStateStore(DefaultNetworkDtoRegistries().apply { registerBundledNetworkDtos() })
+        private val state = ClientMahjongStateStore(DefaultNetworkDtoRegistries().also(::registerBundledNetworkDtos))
 
         /** 決策倒數。 */
         private val timers = ClientDecisionTimerStateStore(

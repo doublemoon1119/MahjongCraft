@@ -161,7 +161,7 @@ class HistoryArchiveServiceTest {
         )
         val registries = bundledPersistenceRegistries()
         val mapper = HistoryRecordingPersistenceMapper(registries)
-        val modules = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val modules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val service = HistoryArchiveService(mapper, registries, modules, TableLocationRegistry(), ReplayPresentationNotes.NONE)
         val path = createTempDirectory("mahjongcraft-history-repeated-round-").resolve("history.sqlite")
         val database = SqliteHistoryDatabase.open(path)
@@ -212,7 +212,7 @@ class HistoryArchiveServiceTest {
         )
         val registries = bundledPersistenceRegistries()
         val mapper = HistoryRecordingPersistenceMapper(registries)
-        val modules = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val modules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val service = HistoryArchiveService(mapper, registries, modules, TableLocationRegistry(), ReplayPresentationNotes.NONE)
         val path = createTempDirectory("mahjongcraft-history-archive-").resolve("history.sqlite")
         val database = SqliteHistoryDatabase.open(path)
@@ -331,7 +331,7 @@ class HistoryArchiveServiceTest {
 
         val registries = bundledPersistenceRegistries()
         val mapper = HistoryRecordingPersistenceMapper(registries)
-        val modules = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val modules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val service = HistoryArchiveService(mapper, registries, modules, TableLocationRegistry(), ReplayPresentationNotes.NONE)
         val path = createTempDirectory("mahjongcraft-history-generated-table-change-").resolve("history.sqlite")
         val database = SqliteHistoryDatabase.open(path)
@@ -545,7 +545,7 @@ class HistoryArchiveServiceTest {
         val service = HistoryArchiveService(
             mapper = mapper,
             registries = registries,
-            moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
+            moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
             locations = TableLocationRegistry(),
             presentationNotes = ReplayPresentationNotes.NONE,
             appearanceFor = appearanceFor,

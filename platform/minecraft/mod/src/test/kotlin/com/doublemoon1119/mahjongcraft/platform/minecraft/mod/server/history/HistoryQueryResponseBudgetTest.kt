@@ -30,7 +30,7 @@ class HistoryQueryResponseBudgetTest {
     /** 規則設定回應通過正式 registry，大小超限時移除整份設定而不截斷欄位。 */
     @Test
     fun `rule settings budget keeps complete config or returns safe error`() {
-        val registries = DefaultNetworkDtoRegistries().apply { registerBundledNetworkDtos() }
+        val registries = DefaultNetworkDtoRegistries().also(::registerBundledNetworkDtos)
         val json = NetworkJson(registries)
         val config = GameConfig(RiichiRuleConfig())
         val response = boundedHistoryRuleSettings("rules", HistoryRuleSettings(config), registries, json, ::failOnConversion)

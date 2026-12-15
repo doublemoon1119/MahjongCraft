@@ -46,7 +46,7 @@ class GetPlayerDecisionOptionsUseCaseTest {
         val gameRepository = FakeGameRepository()
 
         /** 已註冊內建規則的 module registry。 */
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
 
         /** 待測的完整決策查詢 use case。 */
         val useCase = GetPlayerDecisionOptionsUseCase(

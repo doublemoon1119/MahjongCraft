@@ -30,7 +30,7 @@ import kotlin.uuid.Uuid
 /** [ForcedAutoPlayDriver] 的固定自動命令測試。 */
 class ForcedAutoPlayDriverTest {
     /** 讓測試經過正式日麻的合法動作查詢。 */
-    private val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+    private val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
 
     /** 建立與正式代操作共用合法命令解析器的驅動器。 */
     private val driver = ForcedAutoPlayDriver(

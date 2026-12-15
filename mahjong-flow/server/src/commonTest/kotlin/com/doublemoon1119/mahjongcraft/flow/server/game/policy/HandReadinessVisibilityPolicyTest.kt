@@ -29,7 +29,7 @@ import kotlin.uuid.Uuid
 /** 驗證手牌分析只向本人提供，且剩餘張數會扣除他家公開的拔北牌。 */
 class HandReadinessVisibilityPolicyTest {
     /** 提供測試所需的內建規則。 */
-    private val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+    private val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
 
     /** 依觀察者身分決定手牌分析可見性的政策。 */
     private val policy = HandReadinessVisibilityPolicy(

@@ -495,7 +495,7 @@ class RiichiGameAchievementResolverTest {
 
     /** 以同一交易的多筆事實建立事件批次並交給日麻成果判定。 */
     private fun resolveFacts(game: Game, vararg fact: HistoryFact, markerResolver: GameEventPublicMarkerResolver = RiichiGameEventPublicMarkerResolver): Map<Uuid, Set<String>> {
-        val modules = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val modules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val markerResolvers = GameEventPublicMarkerResolverRegistry().apply {
             register(GameEventPublicMarkerResolverDefinition(RiichiRuleModuleIds.RIICHI, markerResolver))
             register(GameEventPublicMarkerResolverDefinition(RiichiRuleModuleIds.THREE_PLAYER, markerResolver))

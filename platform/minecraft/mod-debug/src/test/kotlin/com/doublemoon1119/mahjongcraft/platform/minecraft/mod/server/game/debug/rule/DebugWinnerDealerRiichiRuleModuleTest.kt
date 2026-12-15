@@ -99,7 +99,7 @@ class DebugWinnerDealerRiichiRuleModuleTest {
         val config = DebugWinnerDealerRiichiRuleConfig(RiichiRuleConfig(redDoraCount = 0, useLocalYaku = true))
         val debugExtension = DebugMahjongExtension()
         val networkRegistries = DefaultNetworkDtoRegistries().apply {
-            registerBundledNetworkDtos()
+            registerBundledNetworkDtos(this)
             debugExtension.registerNetworkDtos(this)
             freeze()
         }

@@ -120,7 +120,7 @@ class DtoRoundTripTest {
     @BeforeTest
     fun setUp() {
         registries = DefaultNetworkDtoRegistries().apply {
-            registerBundledNetworkDtos()
+            registerBundledNetworkDtos(this)
         }
         json = NetworkJson(registries)
     }
@@ -129,7 +129,7 @@ class DtoRoundTripTest {
     fun `test Json created before DTO registration observes later registrations`() {
         val lateRegistries = DefaultNetworkDtoRegistries()
         val earlyJson = NetworkJson(lateRegistries)
-        lateRegistries.registerBundledNetworkDtos()
+        registerBundledNetworkDtos(lateRegistries)
         lateRegistries.freeze()
 
         val config = GameConfig(RiichiRuleConfig())

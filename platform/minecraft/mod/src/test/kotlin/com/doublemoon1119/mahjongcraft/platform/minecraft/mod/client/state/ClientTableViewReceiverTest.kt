@@ -68,7 +68,7 @@ class ClientTableViewReceiverTest {
     /** 牌組外觀。 */
     private val tileAppearances = ClientTileAppearanceResolver(
         stateStore = stateStore,
-        moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
+        moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
         tileAssetRegistry = MinecraftTileAssetRegistryImpl().apply {
             register(MinecraftTileSetAppearanceDefinition(id = RIICHI_APPEARANCE, coverTextureId = "example:tile/cover", unknownFaceTextureId = "example:tile/hidden"))
             register(MinecraftRuleTileAppearanceDefinition(RiichiRuleModuleIds.RIICHI, RIICHI_APPEARANCE))

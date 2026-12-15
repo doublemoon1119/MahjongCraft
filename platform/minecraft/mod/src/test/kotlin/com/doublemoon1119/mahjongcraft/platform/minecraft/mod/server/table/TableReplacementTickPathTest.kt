@@ -320,7 +320,7 @@ class TableReplacementTickPathTest {
                 playerIdentities = PlayerIdentitySender(ServerPlayerIdentityStore(serverHolder), serverHolder, dispatchers, json),
                 characterSnapshots = NoCharacters,
                 json = json,
-                networkRegistries = DefaultNetworkDtoRegistries().apply { registerBundledNetworkDtos() },
+                networkRegistries = DefaultNetworkDtoRegistries().also(::registerBundledNetworkDtos),
                 handOrders = handOrders,
                 simulationTicks = WorldSimulationTicks(),
             ),

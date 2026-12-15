@@ -115,7 +115,7 @@ class HistoryGenerationRetentionStressTest {
             maxMatches = maxMatches ?: MinecraftHistoryConfig.DEFAULT_MAX_MATCHES,
             maxDiskMiB = maxDiskMiB ?: MinecraftHistoryConfig.DEFAULT_MAX_DISK_MIB,
         )
-        val modules = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val modules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         return HistoryOutboxWriter(
             store = store,
             registries = bundledPersistenceRegistries(),

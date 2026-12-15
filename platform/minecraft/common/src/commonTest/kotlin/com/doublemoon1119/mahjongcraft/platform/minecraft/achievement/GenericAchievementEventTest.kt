@@ -23,7 +23,7 @@ class GenericAchievementEventTest {
     /** 相同責任玩家的兩筆結算須合併後才判定雙響。 */
     @Test
     fun `same discarder groups merge winners before counting multi deal`() {
-        val modules = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val modules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val game = game()
         val players = game.tableState.players
         val facts = CommittedGameFacts(

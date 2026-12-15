@@ -1114,7 +1114,7 @@ class AbortGameUseCaseTest {
         val gameRepo = componentValidatedGameRepository(store)
         val diagnostics = RecordingGameFailureDiagnosticsReporter()
         val presentation = FakeGamePresentationPublisher()
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
 
         val useCase = AbortGameUseCase(
             store = store,

@@ -311,7 +311,7 @@ class AchievementServiceTest {
 
     /** 將測試交易投影成成果服務使用的公開事件批次。 */
     private fun project(facts: CommittedGameFacts): CommittedMatchEventBatch? = GameEventProjector(
-        moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
+        moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
     ).projectBatch(facts)
 
     /**

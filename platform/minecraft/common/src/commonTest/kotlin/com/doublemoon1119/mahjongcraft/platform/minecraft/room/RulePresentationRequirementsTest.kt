@@ -138,7 +138,7 @@ class RulePresentationRequirementsTest {
      * @return 已凍結的規則模組 registry。
      */
     private fun bundledModules(): MahjongModuleRegistry = MahjongModuleRegistryImpl().apply {
-        registerBundledRuleModules()
+        registerBundledRuleModules(this)
         freeze()
     }
 

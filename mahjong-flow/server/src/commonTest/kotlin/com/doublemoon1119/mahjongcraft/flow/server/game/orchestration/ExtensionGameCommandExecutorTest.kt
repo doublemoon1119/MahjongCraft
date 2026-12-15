@@ -106,7 +106,7 @@ class ExtensionGameCommandExecutorTest {
     /** 建立一個獨立執行環境的流程服務。 */
     private fun context(): ExtensionGameCommandContext {
         val gameRepository = FakeGameRepository()
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val handSortPreferenceStore = HandSortPreferenceStore()
         val resolverRegistry = PostActionExhaustiveDrawResolverRegistry()
         val presentationPublisher = FakeGamePresentationPublisher()

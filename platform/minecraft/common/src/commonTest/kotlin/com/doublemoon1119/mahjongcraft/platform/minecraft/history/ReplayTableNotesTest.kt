@@ -40,7 +40,7 @@ import kotlin.uuid.Uuid
 /** 驗證牌譜保存的呈現附註。 */
 class ReplayTableNotesTest {
     /** 讀寫桌上物件牌面所用的網路資料登記。 */
-    private val registries = DefaultNetworkDtoRegistries().apply { registerBundledNetworkDtos() }
+    private val registries = DefaultNetworkDtoRegistries().also(::registerBundledNetworkDtos)
 
     /** 附註寫成 JSON 後讀回內容相同。寬度為 0 的座位與沒有標記的座位不寫。 */
     @Test

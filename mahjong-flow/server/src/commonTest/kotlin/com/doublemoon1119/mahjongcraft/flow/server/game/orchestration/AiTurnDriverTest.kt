@@ -113,7 +113,7 @@ class AiTurnDriverTest {
         observer: AiDecisionObserver? = null,
     ) {
         val gameRepo = FakeGameRepository()
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val strategy = FakeMahjongAiStrategy(strategyCommand, strategyHangs, strategyGate)
         val strategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = STRATEGY_KEY, services = emptyAiStrategyServices()).apply {
             register(MahjongAiStrategyDefinition(STRATEGY_KEY) { strategy })

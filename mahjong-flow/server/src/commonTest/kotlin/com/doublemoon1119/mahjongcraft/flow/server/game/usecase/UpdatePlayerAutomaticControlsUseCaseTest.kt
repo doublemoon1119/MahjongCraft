@@ -29,7 +29,7 @@ class UpdatePlayerAutomaticControlsUseCaseTest {
         val gameRepository = FakeGameRepository()
 
         /** 包含內建規則的 module registry。 */
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
 
         /** 本次受測 use case。 */
         val useCase = UpdatePlayerAutomaticControlsUseCase(gameRepository, moduleRegistry)

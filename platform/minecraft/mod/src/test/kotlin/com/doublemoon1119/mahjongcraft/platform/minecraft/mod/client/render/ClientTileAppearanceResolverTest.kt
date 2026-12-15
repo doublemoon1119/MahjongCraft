@@ -135,7 +135,7 @@ class ClientTileAppearanceResolverTest {
     /** 建立不依賴 Minecraft client 的 resolver 測試 fixture。 */
     private fun fixture(): Pair<ClientTileAppearanceResolver, ClientMahjongStateStore> {
         val store = ClientMahjongStateStore(registries)
-        val modules = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val modules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val assets = MinecraftTileAssetRegistryImpl().apply {
             register(riichiAppearance())
             register(taiwanAppearance())

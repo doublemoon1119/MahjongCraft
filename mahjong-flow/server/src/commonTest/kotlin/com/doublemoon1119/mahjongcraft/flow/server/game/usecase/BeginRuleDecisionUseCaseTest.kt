@@ -216,7 +216,7 @@ class BeginRuleDecisionUseCaseTest {
         timing: RuleDecisionTiming = RuleDecisionTiming.ROUND_START,
         expectedBasis: RoundDecisionBasis? = null,
     ): Outcome<Boolean, GameError> {
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         return BeginRuleDecisionUseCase(
             gameRepository = repository,
             moduleRegistry = moduleRegistry,

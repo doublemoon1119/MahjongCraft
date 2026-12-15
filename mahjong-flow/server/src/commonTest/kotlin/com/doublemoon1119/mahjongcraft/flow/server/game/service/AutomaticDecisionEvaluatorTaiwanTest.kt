@@ -27,7 +27,7 @@ import kotlin.uuid.Uuid
 
 /** 驗證台灣麻將對局的本局自動操作只在玩家可以行動時觸發。 */
 class AutomaticDecisionEvaluatorTaiwanTest {
-    private val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+    private val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
     private val evaluator = AutomaticDecisionEvaluator(
         moduleRegistry = moduleRegistry,
         visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),

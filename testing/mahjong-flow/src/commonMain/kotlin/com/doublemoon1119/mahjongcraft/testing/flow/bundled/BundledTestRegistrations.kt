@@ -2,13 +2,10 @@ package com.doublemoon1119.mahjongcraft.testing.flow.bundled
 
 import com.doublemoon1119.mahjongcraft.ai.BuiltInAiStrategyKeys
 import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
-import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
 import com.doublemoon1119.mahjongcraft.ai.RegisteredAiStrategyServices
 import com.doublemoon1119.mahjongcraft.ai.api.extension.AiStrategyServices
 import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
-import com.doublemoon1119.mahjongcraft.bundled.BuiltInMahjongExtension
-import com.doublemoon1119.mahjongcraft.bundled.BundledMahjongExtensions
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtensionBootstrap
 import com.doublemoon1119.mahjongcraft.extension.platform.CoreExtensionRegistries
@@ -36,29 +33,42 @@ import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.tile.platform.TileTypeRegistryImpl
+import com.doublemoon1119.mahjongcraft.rules.riichi.extension.RiichiMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.taiwan.extension.TaiwanMahjongExtension
 
-/** 測試用：在單一 registry 登記所有隨 MahjongCraft 發布之規則 extension 的規則模組。 */
-fun MahjongModuleRegistry.registerBundledRuleModules() {
-    BundledMahjongExtensions.all.forEach { it.registerRuleModules(this) }
+/** 隨 MahjongCraft 發布的規則 extension，依正式登記順序排列。 */
+private val bundledRuleExtensions: List<MahjongExtension> = listOf(RiichiMahjongExtension, TaiwanMahjongExtension)
+
+/**
+ * 測試用：在單一 registry 登記所有隨 MahjongCraft 發布之規則 extension 的規則模組。
+ *
+ * @param registry 接收規則模組的登記表。
+ */
+fun registerBundledRuleModules(registry: MahjongModuleRegistry) {
+    bundledRuleExtensions.forEach { it.registerRuleModules(registry) }
 }
 
-/** 測試用：登記所有隨 MahjongCraft 發布之規則 extension 的網路 DTO。 */
-fun NetworkDtoRegistries.registerBundledNetworkDtos() {
-    BundledMahjongExtensions.all.forEach { it.registerNetworkDtos(this) }
+/**
+ * 測試用：登記所有隨 MahjongCraft 發布之規則 extension 的網路 DTO。
+ *
+ * @param registries 接收網路 DTO 的登記表。
+ */
+fun registerBundledNetworkDtos(registries: NetworkDtoRegistries) {
+    bundledRuleExtensions.forEach { it.registerNetworkDtos(registries) }
 }
 
 /** 測試用：建立已登記所有隨 MahjongCraft 發布之規則 extension 網路 DTO 的網路格式。 */
-fun bundledNetworkJson(): NetworkJson = NetworkJson(DefaultNetworkDtoRegistries().apply { registerBundledNetworkDtos() })
+fun bundledNetworkJson(): NetworkJson = NetworkJson(DefaultNetworkDtoRegistries().also(::registerBundledNetworkDtos))
 
 /** 測試用：建立已登記所有隨 MahjongCraft 發布之規則 extension 存檔 mapper、尚未凍結的 persistence registries。 */
 fun bundledPersistenceRegistries(): PersistenceRegistries = emptyPersistenceRegistries().apply {
     registerBuiltInComponentPersistence(components)
-    BundledMahjongExtensions.all.forEach { it.registerPersistenceDtos(this) }
+    bundledRuleExtensions.forEach { it.registerPersistenceDtos(this) }
 }
 
 /** 測試用：建立已登記所有隨 MahjongCraft 發布之規則 extension 胡牌演出提示、並已凍結的 registry。 */
 fun bundledWinCelebrationCueResolverRegistry(): WinCelebrationCueResolverRegistry = WinCelebrationCueResolverRegistryImpl(ExtensionFailurePolicy.Default, WinCelebrationCueFailureReporter.NONE).apply {
-    BundledMahjongExtensions.all.forEach { it.registerWinCelebrationCueResolvers(this) }
+    bundledRuleExtensions.forEach { it.registerWinCelebrationCueResolvers(this) }
     freeze()
 }
 
@@ -88,13 +98,8 @@ fun emptyAiStrategyServices(): AiStrategyServices {
     )
 }
 
-/** 測試用：以 [BuiltInMahjongExtension] 登記內建 AI 策略。 */
-fun MahjongAiStrategyRegistry.registerBuiltInAiStrategies() {
-    BuiltInMahjongExtension().registerAiStrategies(this)
-}
-
 /**
- * 測試用：以 [BuiltInMahjongExtension] 與所有隨 MahjongCraft 發布之規則 extension 完成登記並凍結的完整 registry。
+ * 測試用：以規則中立的內建整合與所有隨 MahjongCraft 發布之規則 extension 完成登記並凍結的完整 registry。
  *
  * @param additionalExtensions 額外參與同一次公開 bootstrap 的測試或第三方 extension。
  */
@@ -130,9 +135,8 @@ fun bundledCoreExtensionRegistries(additionalExtensions: List<MahjongExtension> 
         gameEventPublicMarkerResolverRegistry = GameEventPublicMarkerResolverRegistry(),
     )
     MahjongExtensionBootstrap.registerAndFreeze(
-        extensions = BundledMahjongExtensions.all + additionalExtensions,
+        extensions = bundledRuleExtensions + additionalExtensions,
         registries = registries,
-        builtIn = BuiltInMahjongExtension(),
         failurePolicy = ExtensionFailurePolicy.Default,
     )
     return registries

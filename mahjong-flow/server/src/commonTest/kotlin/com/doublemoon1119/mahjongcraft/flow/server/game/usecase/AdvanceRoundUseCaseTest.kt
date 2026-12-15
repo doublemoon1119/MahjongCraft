@@ -107,7 +107,7 @@ class AdvanceRoundUseCaseTest {
         componentRegistry: ComponentRegistry = bundledCoreExtensionRegistries().componentRegistry,
     ) {
         val gameRepo = FakeGameRepository()
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val handSortPreferenceStore = HandSortPreferenceStore()
         val presentationPublisher = FakeGamePresentationPublisher()
         val useCase = AdvanceRoundUseCase(

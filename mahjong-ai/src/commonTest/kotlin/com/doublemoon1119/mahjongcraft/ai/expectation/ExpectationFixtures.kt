@@ -41,7 +41,7 @@ internal object ExpectationFixtures {
 
     /** 登記內建規則的模組 registry。 */
     val moduleRegistry: MahjongModuleRegistryImpl = MahjongModuleRegistryImpl().apply {
-        registerBundledRuleModules()
+        registerBundledRuleModules(this)
         freeze()
     }
 

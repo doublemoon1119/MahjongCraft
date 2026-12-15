@@ -52,7 +52,7 @@ class SetHandSortPreferenceUseCaseTest {
         val gameRepo = FakeGameRepository()
 
         /** 已註冊內建規則的模組註冊中心。 */
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
 
         /** 保存玩家手牌排序偏好的測試儲存。 */
         val preferenceStore = HandSortPreferenceStore()
@@ -400,7 +400,7 @@ class SetHandSortPreferenceUseCaseTest {
         val memberships = PlayerMembershipRepositoryImpl()
         val useCase = SetHandSortPreferenceUseCase(
             gameRepository = repository,
-            moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
+            moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
             preferenceStore = preferences,
             presentationPublisher = publisher,
             store = store,

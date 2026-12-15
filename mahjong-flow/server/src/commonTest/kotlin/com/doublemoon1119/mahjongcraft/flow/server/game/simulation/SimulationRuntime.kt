@@ -107,7 +107,7 @@ internal class SimulationRuntime(
     } ?: AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default)
 
     /** 登記內建規則的模組 registry。 */
-    val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+    val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
 
     /** 記錄每一局開局與最終桌況的對局倉庫。 */
     val gameRepository = RoundRecordingGameRepository(onGameWritten = onGameWritten)

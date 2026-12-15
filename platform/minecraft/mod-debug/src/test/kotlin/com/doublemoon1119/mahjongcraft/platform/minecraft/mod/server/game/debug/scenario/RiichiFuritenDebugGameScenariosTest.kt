@@ -26,7 +26,7 @@ class RiichiFuritenDebugGameScenariosTest {
 
     /** 已凍結的內建規則登錄表，供情境驗證使用。 */
     private val moduleRegistry = MahjongModuleRegistryImpl().apply {
-        registerBundledRuleModules()
+        registerBundledRuleModules(this)
         freeze()
     }
 

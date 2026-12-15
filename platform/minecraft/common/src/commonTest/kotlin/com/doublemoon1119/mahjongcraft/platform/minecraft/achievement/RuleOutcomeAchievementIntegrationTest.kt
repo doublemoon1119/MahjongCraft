@@ -59,7 +59,7 @@ class RuleOutcomeAchievementIntegrationTest {
     /** 只有未捨中張的東家取得流局滿貫與一般和牌成果，不計為自摸或榮和。 */
     @Test
     fun `real nagashi mangan awards only its achiever and increments wins once`() = runTest {
-        val modules = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val modules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val store = AuthoritativeStateStore(historyRecordingEnabled = true)
         val repository = componentValidatedGameRepository(store)
         val outcomeResolvers = PostReactionRoundOutcomeResolverRegistry().apply {
@@ -102,7 +102,7 @@ class RuleOutcomeAchievementIntegrationTest {
     /** 真正的局末推進因負分結束對局，授予完成、排名及東一局的大差距擊飛成果。 */
     @Test
     fun `busted match completion awards exact completion ranking and bust outcomes`() = runTest {
-        val modules = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val modules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val initial = nagashiGame()
         val state = initial.tableState.copy(
             players = initial.tableState.players.mapIndexed { index, player -> player.copy(score = if (index == 0) -30_000 else 45_000) },

@@ -68,7 +68,7 @@ class SubmitRuleDecisionUseCaseTest {
     @Test
     fun `the last confirmation resolves the step`() = runTest {
         val repository = FakeGameRepository()
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val resolvers = RuleDecisionResolverRegistry().apply { register(ConfirmationResolver) }
         val presentationPublisher = FakeGamePresentationPublisher()
         val useCase = SubmitRuleDecisionUseCase(
@@ -113,7 +113,7 @@ class SubmitRuleDecisionUseCaseTest {
     @Test
     fun `an incomplete submission changes only the pending decision`() = runTest {
         val repository = FakeGameRepository()
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val otherId = Uuid.random()
         val useCase = SubmitRuleDecisionUseCase(
             gameRepository = repository,
@@ -159,7 +159,7 @@ class SubmitRuleDecisionUseCaseTest {
     fun `the game revision stays until the collected decision changes the table`() = runTest {
         val store = AuthoritativeStateStore()
         val repository = componentValidatedGameRepository(store)
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val otherId = Uuid.random()
         val useCase = SubmitRuleDecisionUseCase(
             gameRepository = repository,
@@ -204,7 +204,7 @@ class SubmitRuleDecisionUseCaseTest {
     fun `reopening the same step after the last answer advances the decision revision`() = runTest {
         val store = AuthoritativeStateStore()
         val repository = componentValidatedGameRepository(store)
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val useCase = SubmitRuleDecisionUseCase(
             gameRepository = repository,
             moduleRegistry = moduleRegistry,
@@ -238,7 +238,7 @@ class SubmitRuleDecisionUseCaseTest {
     @Test
     fun `completed tile exchange publishes updated hands only after all submissions`() = runTest {
         val repository = FakeGameRepository()
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val presentationPublisher = FakeGamePresentationPublisher()
         val resolvers = RuleDecisionResolverRegistry().apply { register(TileExchangeResolver) }
         val firstTile = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Character, 1))
@@ -336,7 +336,7 @@ class SubmitRuleDecisionUseCaseTest {
     @Test
     fun `incomplete tile exchange does not publish hand updates`() = runTest {
         val repository = FakeGameRepository()
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val presentationPublisher = FakeGamePresentationPublisher()
         val resolver = RuleDecisionResolverRegistry().apply { register(TileExchangeResolver) }
         val firstTile = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Character, 1))
@@ -387,7 +387,7 @@ class SubmitRuleDecisionUseCaseTest {
     @Test
     fun `invalid tile exchange submission has no side effects`() = runTest {
         val repository = FakeGameRepository()
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val presentationPublisher = FakeGamePresentationPublisher()
         val firstPlayerId = Uuid.random()
         val firstTile = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Character, 1))
@@ -442,7 +442,7 @@ class SubmitRuleDecisionUseCaseTest {
     @Test
     fun `a submission without timing configuration aborts before writing`() = runTest {
         val repository = FakeGameRepository()
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val table = FakeTableStateFactory.create(
             players = listOf(FakeMahjongPlayerFactory.create(id = playerId)),
             config = RiichiRuleConfig(),
@@ -479,7 +479,7 @@ class SubmitRuleDecisionUseCaseTest {
     @Test
     fun `an action-timed submission does not require separate rule timing`() = runTest {
         val repository = FakeGameRepository()
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val table = FakeTableStateFactory.create(
             players = listOf(FakeMahjongPlayerFactory.create(id = playerId)),
             config = RiichiRuleConfig(),
@@ -520,7 +520,7 @@ class SubmitRuleDecisionUseCaseTest {
     @Test
     fun `pending player rule decision with disabled policy aborts despite stale timing`() = runTest {
         val repository = FakeGameRepository()
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val table = FakeTableStateFactory.create(
             players = listOf(FakeMahjongPlayerFactory.create(id = playerId)),
             config = RiichiRuleConfig(redDoraCount = 0),
@@ -558,7 +558,7 @@ class SubmitRuleDecisionUseCaseTest {
     @Test
     fun `submission for an earlier window with the same step is rejected`() = runTest {
         val repository = FakeGameRepository()
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val table = FakeTableStateFactory.create(
             players = listOf(FakeMahjongPlayerFactory.create(id = playerId)),
             config = RiichiRuleConfig(),
@@ -640,7 +640,7 @@ class SubmitRuleDecisionUseCaseTest {
         inputSpec: RuleDecisionInputSpec = RuleDecisionInputSpec.Confirmation,
     ): Triple<FakeGameRepository, SubmitRuleDecisionUseCase, Game> {
         val repository = FakeGameRepository()
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val table = FakeTableStateFactory.create(
             players = listOf(FakeMahjongPlayerFactory.create(id = playerId)),
             config = RiichiRuleConfig(),

@@ -360,7 +360,7 @@ class RoomConfigSubmissionTest {
 
         /** 內建規則模組。 */
         val modules: MahjongModuleRegistry = MahjongModuleRegistryImpl().apply {
-            registerBundledRuleModules()
+            registerBundledRuleModules(this)
             freeze()
         }
 

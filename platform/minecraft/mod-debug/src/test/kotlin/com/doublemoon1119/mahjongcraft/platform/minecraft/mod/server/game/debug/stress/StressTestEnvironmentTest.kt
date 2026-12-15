@@ -278,7 +278,7 @@ class StressTestEnvironmentTest {
 
         /** @return 使用內建規則、測試排程器與獨立位置索引的環境工廠。 */
         internal fun factory(): StressTestEnvironmentFactory {
-            val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+            val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
             return StressTestEnvironmentFactory(
                 registries = bundledPersistenceRegistries(),
                 dispatchers = TestDispatchers,

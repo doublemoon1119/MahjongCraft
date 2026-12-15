@@ -10,9 +10,6 @@ internal const val PLATFORM_API_MARKER: String = "com.doublemoon1119.mahjongcraf
 /** 略過「opt-in 標記找不到」警告的編譯參數，給看不到標記所在模組的編譯（例如建置邏輯測試的範例專案）使用。 */
 private const val SUPPRESS_UNRESOLVED_MARKER_ARG: String = "-Xwarning-level=OPT_IN_REQUIREMENT_MARKER_IS_UNRESOLVED:disabled"
 
-/** 扮演第三方擴充的專案：它們的正式程式碼只能使用擴充 API。 */
-private const val BUNDLED_EXTENSIONS_PROJECT_PATH: String = ":mahjong-bundled-extensions"
-
 /** 內建規則的專案路徑前綴。內建規則和第三方擴充一樣，正式程式碼只能使用擴充 API。 */
 private const val RULES_PROJECT_PATH_PREFIX: String = ":mahjong-rules:"
 
@@ -22,12 +19,11 @@ private const val EXAMPLE_DIRECTORY: String = "example"
 /**
  * 讓 MahjongCraft 自己的編譯同意使用平台 API（[PLATFORM_API_MARKER]）。
  *
- * 扮演第三方擴充的正式程式碼（內建擴充、內建規則與範例）不同意，證明擴充只用擴充 API 就做得到；它們的測試可以組裝平台元件，
+ * 扮演第三方擴充的正式程式碼（內建規則與範例）不同意，證明擴充只用擴充 API 就做得到；它們的測試可以組裝平台元件，
  * 所以同意。
  */
 internal fun Project.configurePlatformApiOptIn() {
-    val extensionSide = path == BUNDLED_EXTENSIONS_PROJECT_PATH ||
-        path.startsWith(RULES_PROJECT_PATH_PREFIX) ||
+    val extensionSide = path.startsWith(RULES_PROJECT_PATH_PREFIX) ||
         projectDir.toPath().startsWith(rootProject.rootDir.toPath().resolve(EXAMPLE_DIRECTORY))
     tasks.withType<KotlinCompilationTask<*>>().configureEach {
         if (platformApiOptInAllowed(extensionSide, name)) {

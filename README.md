@@ -24,7 +24,6 @@ does not promise future rules, platforms, interfaces, or release schedules.
 | [Mahjong AI](mahjong-ai/README.md) | Pluggable AI strategies for gameplay and rule decision. |
 | [Extension API](mahjong-extension-api/README.md) | Public registration surface for third-party MahjongCraft extensions. |
 | [Built-in rules](mahjong-rules/README.md) | The rules that ship with MahjongCraft, built only on the extension API. |
-| [Bundled extensions](mahjong-bundled-extensions/README.md) | The list of built-in extensions that are always enabled. |
 | [Platforms](platform/README.md) | Runtime adapters, currently including Minecraft. |
 | [Examples](example/README.md) | Opt-in extension examples and their platform adapters. |
 | [Testing](testing/README.md) | Shared test fixtures for logic and flow modules. |

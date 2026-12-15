@@ -255,7 +255,7 @@ class HistoryGenerationControllerTest {
         store = store,
         registries = bundledPersistenceRegistries(),
         dispatchers = TestDispatchers,
-        moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
+        moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
         locations = TableLocationRegistry(),
         presentationNotes = ReplayPresentationNotes.NONE,
         configState = configState,

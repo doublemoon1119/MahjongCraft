@@ -49,7 +49,7 @@ class DebugRoundCommandTest {
      *
      * @param registerModules 註冊這個測試使用的規則模組。
      */
-    private class Fixtures(registerModules: MahjongModuleRegistryImpl.() -> Unit = { registerBundledRuleModules() }) {
+    private class Fixtures(registerModules: MahjongModuleRegistryImpl.() -> Unit = { registerBundledRuleModules(this) }) {
         val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true)
         val repository = componentValidatedGameRepository(store)
         val moduleRegistry = MahjongModuleRegistryImpl().apply(registerModules)

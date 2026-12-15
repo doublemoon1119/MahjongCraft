@@ -18,7 +18,7 @@ class C2SRateLimitsTest {
     /** 每個內建規則的完整房間設定都在房間操作的大小上限內，並保留一半以上的餘裕。 */
     @Test
     fun `room settings for every bundled rule fit the room action limit`() {
-        val registries = DefaultNetworkDtoRegistries().apply { registerBundledNetworkDtos() }
+        val registries = DefaultNetworkDtoRegistries().also(::registerBundledNetworkDtos)
         val json = NetworkJson(registries)
 
         listOf(RiichiRuleConfig(), ThreePlayerRiichiRuleConfig(), TaiwanRuleConfig()).forEach { ruleConfig ->

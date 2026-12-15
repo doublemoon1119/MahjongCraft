@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinition
 import com.doublemoon1119.mahjongcraft.ai.api.extension.RuleDecisionAiContext
 import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
+import com.doublemoon1119.mahjongcraft.ai.registerBuiltInAiStrategies
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundCompletedEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundCompletionKind
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettledEvent
@@ -166,7 +167,6 @@ import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtension
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledWinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.failOnSkippedHistoryEvent
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBuiltInAiStrategies
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
@@ -313,7 +313,7 @@ class GameFlowCoordinatorTest {
         val gameRepo = FakeGameRepository()
         val moduleRegistry = MahjongModuleRegistryImpl().apply {
             if (ruleModuleDecorator == null) {
-                registerBundledRuleModules()
+                registerBundledRuleModules(this)
             } else {
                 register(
                     definition = MahjongModuleDefinition(RiichiRuleConfig::class, "test:coordinator-rule") { config, id ->
@@ -407,7 +407,7 @@ class GameFlowCoordinatorTest {
             opponentModelRegistry = OpponentModelRegistry().apply { RiichiMahjongExtension.registerOpponentModels(this) },
         )
         val aiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = RandomAiStrategy.KEY, services = aiStrategyServices).apply {
-            registerBuiltInAiStrategies()
+            registerBuiltInAiStrategies(this)
             extraStrategies.forEach { (key, strategy) ->
                 register(MahjongAiStrategyDefinition(key) { strategy })
             }
@@ -2811,7 +2811,7 @@ class GameFlowCoordinatorTest {
      */
     private fun continuingWinRegistry(
         settlementDetail: ContinuingWinSettlementDetail,
-        ruleModuleId: String = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }.getModule(RiichiRuleConfig()).id,
+        ruleModuleId: String = MahjongModuleRegistryImpl().also(::registerBundledRuleModules).getModule(RiichiRuleConfig()).id,
     ): WinRoundContinuationResolverRegistry {
         return WinRoundContinuationResolverRegistry().apply {
             register(

@@ -43,7 +43,7 @@ import kotlin.uuid.Uuid
 
 /** [ScheduleRoundConclusionStepUseCase] 的本局收尾排定測試。 */
 class ScheduleRoundConclusionStepUseCaseTest {
-    private val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+    private val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
 
     /** 規則需要選擇時，每一步都在同一筆寫入開啟該時間點的視窗、排定步驟並記錄開啟事實。 */
     @Test

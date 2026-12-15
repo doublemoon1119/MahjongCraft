@@ -326,7 +326,7 @@ class ResolvePostReactionRoundOutcomeUseCaseTest {
         settle: (TableState, Uuid) -> Pair<TableState, Map<Uuid, Int>> = { table, _ -> table to table.players.associate { it.id to 0 } },
         classification: RoundOutcomePresentationClassification = RoundOutcomePresentationClassification.WIN_EQUIVALENT,
         abortAdopted: Boolean = true,
-        moduleRegistry: MahjongModuleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
+        moduleRegistry: MahjongModuleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
         val repository: GameRepository = FakeGameRepository(),
     ) {
         /** 規則被詢問的次數。 */

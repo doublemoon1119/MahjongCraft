@@ -22,7 +22,7 @@ internal const val TEST_EPOCH: Long = 1L
 internal val TEST_MATCH_ID: Uuid = Uuid.parse("00000000-0000-0000-0000-0000000000a1")
 
 /** 登記內建規則的網路轉換集合。 */
-internal fun bundledClientRegistries(): NetworkDtoRegistries = DefaultNetworkDtoRegistries().apply { registerBundledNetworkDtos() }
+internal fun bundledClientRegistries(): NetworkDtoRegistries = DefaultNetworkDtoRegistries().also(::registerBundledNetworkDtos)
 
 /**
  * 送出一份視圖。還沒有同步輪次時先開始 [TEST_EPOCH]。

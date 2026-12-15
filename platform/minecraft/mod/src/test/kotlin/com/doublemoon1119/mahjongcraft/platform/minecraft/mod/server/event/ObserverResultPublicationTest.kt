@@ -236,7 +236,7 @@ class ObserverResultPublicationTest {
             delivery = delivery,
             names = names,
             tableStateDelivery = tables,
-            moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
+            moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
             serverHolder = ServerHolder(),
             failurePolicy = ExtensionFailurePolicy.Default,
         )

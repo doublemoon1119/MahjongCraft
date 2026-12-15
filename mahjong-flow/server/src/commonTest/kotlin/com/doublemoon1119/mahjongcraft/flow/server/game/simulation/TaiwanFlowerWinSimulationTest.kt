@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.ai.BuiltInAiStrategyKeys
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
 import com.doublemoon1119.mahjongcraft.ai.RandomAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinition
+import com.doublemoon1119.mahjongcraft.ai.registerBuiltInAiStrategies
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.component.platform.initializeRuleComponents
@@ -13,7 +14,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.platform.GameInitializer
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBuiltInAiStrategies
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.logic.table.testRoundRandomness
 import kotlinx.coroutines.test.runTest
@@ -69,7 +69,7 @@ class TaiwanFlowerWinSimulationTest {
     private fun setUp(key: String): Pair<SimulationRuntime, TableState> {
         val runtime = SimulationRuntime(defaultStrategyKey = key)
         val source = MahjongAiStrategyRegistryImpl(defaultKey = key, services = runtime.aiStrategyServices).apply {
-            registerBuiltInAiStrategies()
+            registerBuiltInAiStrategies(this)
         }
         // 隨機出牌策略改用固定種子，讓整場結果每次相同。
         val seededRandom = RandomAiStrategy(runtime.aiStrategyServices, Random(RANDOM_MOVE_SEED))

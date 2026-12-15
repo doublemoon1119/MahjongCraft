@@ -18,7 +18,7 @@ The adapter code shared by every Minecraft version is described in the [shared F
 ## Dependencies
 
 It composes the Minecraft common layers, all required logic and flow modules, the extension API
-and bundled extensions, Fabric Loader/API, Fabric Language Kotlin, Loom, Koin, and KToml.
+and the built-in rules, Fabric Loader/API, Fabric Language Kotlin, Loom, Koin, and KToml.
 History storage uses Exposed's SQL APIs and SQLite JDBC;
 this backend is not a dependency of the platform-neutral Flow modules.
 
