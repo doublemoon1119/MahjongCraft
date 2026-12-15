@@ -24,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallPr
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.TestCoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.createTestAppCoroutineScope
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
+import com.doublemoon1119.mahjongcraft.testing.flow.server.session.testServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import kotlinx.coroutines.test.runTest
 import net.minecraft.core.BlockPos
@@ -146,8 +147,7 @@ class TableLocationValidationServiceTest {
             val service = TableLocationValidationService(
                 locations = locations,
                 cleanupService = OrphanedTableCleanupService(
-                    store = store,
-                    memberships = PlayerMembershipRepositoryImpl(),
+                    authority = testServerSessionAuthority(store, PlayerMembershipRepositoryImpl()),
                     locations = locations,
                     configState = configState,
                     removalNotifier = RecordingTableRemovalNotifier(locations),

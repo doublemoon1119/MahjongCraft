@@ -16,7 +16,7 @@ import kotlin.uuid.Uuid
  * @property decisionTimerManager 對局決策計時器管理器。
  * @property decisionAvailabilityService 對局決策可用性同步服務。
  */
-class ServerSessionStateRestorer(
+internal class ServerSessionStateRestorer(
     private val stateStore: AuthoritativeStateStore,
     private val memberships: PlayerMembershipRepository,
     private val decisionTimerManager: GameDecisionTimerManager,

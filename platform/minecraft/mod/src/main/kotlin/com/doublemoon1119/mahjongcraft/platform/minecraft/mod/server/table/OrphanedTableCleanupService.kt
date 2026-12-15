@@ -1,12 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
-import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
-import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.session.ServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.flow.server.state.OrphanedVenueRemoval
 import com.doublemoon1119.mahjongcraft.flow.server.state.OrphanedVenueRemovalScope
 import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
-import com.doublemoon1119.mahjongcraft.flow.server.state.releaseRemovedVenueMemberships
 import com.doublemoon1119.mahjongcraft.flow.server.state.removeOrphanedVenue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MinecraftMatchAbortReasonIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
@@ -20,8 +18,7 @@ import kotlin.uuid.Uuid
 /**
  * 依伺服器政策清除缺失桌子的權威狀態、衍生狀態與位置索引。
  *
- * @property store Room、Game 與歷史事實的權威交易儲存。
- * @property memberships 玩家與桌子之間的佔用關係儲存。
+ * @property authority 這個世界 session 的權威狀態與玩家佔用關係；移除場地與釋放佔用用同一個 session。
  * @property locations 桌子位置與 revision 的索引。
  * @property configState 提供目前缺失桌子清理政策的伺服器設定狀態。
  * @property removalNotifier 清理前捕捉接收者，清理後安排桌級失效通知。
@@ -29,8 +26,7 @@ import kotlin.uuid.Uuid
  * @property presentation 移除對局後清除被移除的那一場留下的呈現資源。
  */
 class OrphanedTableCleanupService(
-    private val store: AuthoritativeStateStore,
-    private val memberships: PlayerMembershipRepository,
+    private val authority: ServerSessionAuthority,
     private val locations: TableLocationRegistry,
     private val configState: MinecraftServerConfigState,
     private val removalNotifier: TableRemovalNotifier,
@@ -39,6 +35,9 @@ class OrphanedTableCleanupService(
 ) {
     /** 用於記錄缺失桌子與實際採取的清理政策。 */
     private val logger = mahjongCraftLogger(OrphanedTableCleanupService::class)
+
+    /** [authority] 的權威狀態儲存。 */
+    private val store = authority.store
 
     /**
      * 依目前有效設定的 orphan policy 處理已確認缺失的桌子。
@@ -129,7 +128,7 @@ class OrphanedTableCleanupService(
         }
         var notificationScheduled = false
         try {
-            if (!memberships.releaseRemovedVenueMemberships(store, tableId, decision.playerIds, isSourceCurrent)) return OrphanedTableCleanupResult.STALE_REQUEST
+            if (!authority.releaseRemovedVenueMemberships(tableId, decision.playerIds, isSourceCurrent)) return OrphanedTableCleanupResult.STALE_REQUEST
             val current = store.state.value
             val isStillValid = tableId !in current.rooms && tableId !in current.games && isSourceCurrent()
             // 刪除位置與確定移除在同一次主執行緒執行內完成；位置沒有實際刪除時不確定移除。

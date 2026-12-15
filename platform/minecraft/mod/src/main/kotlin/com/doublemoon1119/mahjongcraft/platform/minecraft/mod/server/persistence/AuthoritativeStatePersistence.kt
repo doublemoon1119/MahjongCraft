@@ -1,10 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence
 
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
-import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateCleaner
-import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateRestorer
+import com.doublemoon1119.mahjongcraft.flow.server.session.ServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeRuntimeEndedException
-import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.tryRefreshWaitingParticipant
 import com.doublemoon1119.mahjongcraft.format.persistence.state.AuthoritativeStatePersistenceCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterParticipantCapture
@@ -30,23 +28,22 @@ import kotlin.uuid.Uuid
  * 不安裝存檔目標。啟動失敗與停止都以 [retire] 結束這個執行階段的權威寫入。
  *
  * @property codec 編碼與解碼權威狀態的持久化 codec。
- * @property store 目前的權威狀態儲存庫。
- * @property stateRestorer 將持久化快照還原到領域儲存庫。
- * @property stateCleaner 初始化失敗時清除本次 session 的衍生記憶體，不寫回存檔。
+ * @property authority 這個世界 session 的權威狀態：讀入存檔、儲存，以及初始化失敗時清除衍生記憶體（不寫回存檔）。
  * @property characterRegistry 已凍結的角色描述登記表。
  * @property dataStatus 回報牌局或角色區段的讀取失敗。
  * @property presentationAdmission 這個世界執行期的呈現佇列是否曾經開放收件。
  */
 class AuthoritativeStatePersistence(
     private val codec: AuthoritativeStatePersistenceCodec,
-    private val store: AuthoritativeStateStore,
-    private val stateRestorer: ServerSessionStateRestorer,
-    private val stateCleaner: ServerSessionStateCleaner,
+    internal val authority: ServerSessionAuthority,
     private val characterRegistry: AiCharacterRegistry,
     private val dataStatus: MahjongDataStatus,
     private val presentationAdmission: PresentationAdmissionHistory,
 ) {
     private val logger = mahjongCraftLogger(AuthoritativeStatePersistence::class)
+
+    /** [authority] 的權威狀態儲存。 */
+    private val store = authority.store
 
     /** 目前的生命週期。以參照比較交換，接上與拆下誰先由它決定。 */
     private val lifecycle = AtomicReference<PersistenceLifecycle>(PersistenceLifecycle.Unstarted)
@@ -94,7 +91,7 @@ class AuthoritativeStatePersistence(
                     }
                 },
                 initialize = { state ->
-                    val restoreResult = stateRestorer.installLoadedState(state.snapshot)
+                    val restoreResult = authority.installLoadedState(state.snapshot)
                     restoreResult.membershipConflicts.forEach { conflict ->
                         logger.warn(
                             "Skipped restoring membership for player {} because saved state references multiple tables: {}",
@@ -122,7 +119,7 @@ class AuthoritativeStatePersistence(
                         if (!retire(revokeTimeout)) logger.error("Publish permits were still in flight when a failed attach ended the authoritative runtime; a save may be lost")
                         // 拆下之前就讀到、還沒登記到生命週期的容器也凍結。
                         loaded?.close()
-                        stateCleaner.clearIfDrained()
+                        authority.clearDerivedStateIfDrained()
                     }
                 },
             )

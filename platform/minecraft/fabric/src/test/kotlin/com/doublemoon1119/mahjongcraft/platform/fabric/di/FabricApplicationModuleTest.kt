@@ -36,10 +36,10 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositor
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSampleSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.GetPlayerDecisionOptionsUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateCleaner
-import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateRestorer
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverDecisionProjector
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverResultDelivery
+import com.doublemoon1119.mahjongcraft.flow.server.session.ServerSession
+import com.doublemoon1119.mahjongcraft.flow.server.session.ServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.PersistenceRegistrars
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRegistries
@@ -391,8 +391,8 @@ class FabricApplicationModuleTest {
         world.get<AutomaticControlResyncReplySender>()
         assertTrue(world.get<DefaultGameConfigProvider>() is BuiltInDefaultGameConfigProvider)
         world.get<MahjongTableRoomService>()
-        world.get<ServerSessionStateCleaner>()
-        world.get<ServerSessionStateRestorer>()
+        assertSame(world.get<ServerSession>().authority, world.get<ServerSessionAuthority>())
+        assertSame(world.get<ServerSessionAuthority>().store, world.get<AuthoritativeStateStore>())
         world.get<AuthoritativeStatePersistenceCodec>()
         world.get<AuthoritativeStatePersistence>()
         world.get<TableLocationRegistry>()

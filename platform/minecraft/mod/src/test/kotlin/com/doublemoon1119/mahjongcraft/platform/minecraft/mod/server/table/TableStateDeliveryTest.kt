@@ -35,6 +35,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrderEntry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledNetworkJson
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
+import com.doublemoon1119.mahjongcraft.testing.flow.server.session.testServerSessionAuthority
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -621,8 +622,7 @@ class TableStateDeliveryTest {
             handOrders = HandOrderDelivery(HandOrderLogs(), AuthoritativeStateStore(), delivery, connections, ServerHolder(), bundledNetworkJson()),
         )
         val service = OrphanedTableCleanupService(
-            store = store,
-            memberships = PlayerMembershipRepositoryImpl(),
+            authority = testServerSessionAuthority(store, PlayerMembershipRepositoryImpl()),
             locations = environment.locations,
             configState = MinecraftServerConfigState(
                 initialConfig = MinecraftServerConfig(orphanedTablePolicy = OrphanedTablePolicy.REMOVE_ALL),

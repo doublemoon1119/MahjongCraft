@@ -80,7 +80,7 @@ suspend fun AuthoritativeStateStore.removeOrphanedVenue(
  * @param isSourceCurrent 清理針對的來源是否仍在；只讀取已發布資料，不阻塞也不寫入。
  * @return 全部釋放時為 true；條件在某位玩家釋放前不再成立時為 false，之後的玩家不釋放。
  */
-suspend fun PlayerMembershipRepository.releaseRemovedVenueMemberships(
+internal suspend fun PlayerMembershipRepository.releaseRemovedVenueMemberships(
     store: AuthoritativeStateStore,
     venueId: Uuid,
     playerIds: Set<Uuid>,

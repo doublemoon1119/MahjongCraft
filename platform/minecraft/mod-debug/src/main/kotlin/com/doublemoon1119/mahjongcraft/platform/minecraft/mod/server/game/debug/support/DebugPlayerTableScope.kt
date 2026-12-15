@@ -6,8 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameplayAd
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.checkGameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.guarding
-import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
-import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.session.ServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.GameEventExclusions
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -33,23 +32,27 @@ import kotlin.uuid.toKotlinUuid
  *
  * 經過這裡的 debug 指令會讓該桌執行前後的場次不再產生進度、統計、事件掛勾與歷史紀錄。
  *
- * @property membershipRepository 查詢玩家目前入座的牌桌。
+ * @param authority 這個世界 session 的權威狀態與玩家佔用關係；兩者一定屬於同一個 session。
  * @property gameRepository 取得牌桌目前的場次。
  * @property exclusions 排除使用過 debug 指令的場次，不再產生成就與事件掛勾。
- * @property stateStore 停止使用過 debug 指令的場次的歷史紀錄。
  * @property scope 執行查詢與動作的協程 scope。
  * @property dispatchers 取得回到 main thread 送出回饋的 dispatcher。
  * @property gameplayAdmission 是否准許遊戲推進，見 [runGameplay]。
  */
 class DebugPlayerTableScope(
-    private val membershipRepository: PlayerMembershipRepository,
+    authority: ServerSessionAuthority,
     private val gameRepository: GameRepository,
     private val exclusions: GameEventExclusions,
-    private val stateStore: AuthoritativeStateStore,
     private val scope: AppCoroutineScope,
     private val dispatchers: CoroutineDispatchers,
     private val gameplayAdmission: GameplayAdmission,
 ) {
+    /** [authority] 的權威狀態儲存。 */
+    private val stateStore = authority.store
+
+    /** [authority] 的玩家佔用關係。 */
+    private val membershipRepository = authority.memberships
+
     /**
      * 解析呼叫者的牌桌後，在 main thread 執行 [action] 並送出它回傳的訊息。
      *

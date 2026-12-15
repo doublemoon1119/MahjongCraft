@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.GameE
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.TestCoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.createTestAppCoroutineScope
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
+import com.doublemoon1119.mahjongcraft.testing.flow.server.session.testServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -38,10 +39,9 @@ class DebugPlayerTableScopeTest {
             )
         }
         val playerTableScope = DebugPlayerTableScope(
-            membershipRepository = PlayerMembershipRepositoryImpl(),
+            authority = testServerSessionAuthority(store, PlayerMembershipRepositoryImpl()),
             gameRepository = componentValidatedGameRepository(store),
             exclusions = GameEventExclusions(),
-            stateStore = store,
             scope = createTestAppCoroutineScope(TestCoroutineDispatchers()),
             dispatchers = TestCoroutineDispatchers(),
             gameplayAdmission = GameplayAdmission.ALWAYS,
@@ -97,10 +97,9 @@ class DebugPlayerTableScopeTest {
         }
         var open = false
         val playerTableScope = DebugPlayerTableScope(
-            membershipRepository = PlayerMembershipRepositoryImpl(),
+            authority = testServerSessionAuthority(store, PlayerMembershipRepositoryImpl()),
             gameRepository = componentValidatedGameRepository(store),
             exclusions = GameEventExclusions(),
-            stateStore = store,
             scope = createTestAppCoroutineScope(TestCoroutineDispatchers()),
             dispatchers = TestCoroutineDispatchers(),
             gameplayAdmission = object : GameplayAdmission {

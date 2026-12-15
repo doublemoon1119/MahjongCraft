@@ -24,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationReg
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
+import com.doublemoon1119.mahjongcraft.testing.flow.server.session.testServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -179,12 +180,15 @@ class MahjongTableRoomServiceInteractTest {
             persistence = allocate(),
             roomRepository = RoomRepositoryImpl(store),
             gameRepository = componentValidatedGameRepository(store),
-            membershipRepository = object : PlayerMembershipRepository by memberships {
-                override suspend fun claimIf(playerId: Uuid, venueId: Uuid, isStillValid: () -> Boolean): MembershipClaimResult {
-                    beforeClaim()
-                    return memberships.claimIf(playerId, venueId, isStillValid)
-                }
-            },
+            authority = testServerSessionAuthority(
+                store = store,
+                memberships = object : PlayerMembershipRepository by memberships {
+                    override suspend fun claimIf(playerId: Uuid, venueId: Uuid, isStillValid: () -> Boolean): MembershipClaimResult {
+                        beforeClaim()
+                        return memberships.claimIf(playerId, venueId, isStillValid)
+                    }
+                },
+            ),
             defaultGameConfigProvider = { error("A seated player does not create a room") },
             createRoom = allocate(),
             joinRoom = allocate(),
@@ -206,7 +210,6 @@ class MahjongTableRoomServiceInteractTest {
             advanceManager = allocate(),
             serverHolder = ServerHolder(),
             tableStateDelivery = allocate(),
-            authoritativeStateStore = store,
             dispatchers = unused(),
             json = allocate(),
             networkRegistries = unused(),

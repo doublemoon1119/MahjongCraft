@@ -348,7 +348,7 @@ class WorldRuntimeLifecycle(
                     historyWriter.detach()
                     tableLocationPersistence.detach()
                     services.tableAdoptionPersistence.detach()
-                    services.stateCleaner.clearIfDrained()
+                    services.statePersistence.authority.clearDerivedStateIfDrained()
                 }
             },
         )
@@ -642,7 +642,7 @@ class WorldRuntimeLifecycle(
      * @param services 這次開啟的世界服務。
      */
     private suspend fun clearSessionStateIfDrained(services: WorldEntryServices) {
-        services.stateCleaner.clearIfDrained()
+        services.statePersistence.authority.clearDerivedStateIfDrained()
     }
 
     /**

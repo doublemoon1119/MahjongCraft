@@ -49,6 +49,7 @@ import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.compo
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
+import com.doublemoon1119.mahjongcraft.testing.flow.server.session.testServerSessionAuthority
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -1077,13 +1078,12 @@ class DebugGameScenarioLoaderTest {
                     },
                     registry = DebugGameScenarioRegistry(),
                     validator = DebugGameScenarioValidator(scenarioModuleRegistry),
-                    membershipRepository = membership,
+                    authority = testServerSessionAuthority(store, membership),
                     gameRepository = observedRepository,
                     busyTracker = busyTracker,
                     presentationSynchronizer = presenter,
                     decisionAvailabilityService = availability,
                     exclusions = exclusions,
-                    stateStore = store,
                     moduleRegistry = scenarioModuleRegistry,
                     gameConfigPresentationRegistry = GameConfigPresentationRegistryImpl(resolverRegistry),
                     beginRuleDecisionUseCase = BeginRuleDecisionUseCase(
@@ -1099,8 +1099,7 @@ class DebugGameScenarioLoaderTest {
                 recovery = DebugScenarioRecovery(
                     loader = loader,
                     registry = DebugGameScenarioRegistry(),
-                    stateStore = store,
-                    membershipRepository = membership,
+                    authority = testServerSessionAuthority(store, membership),
                     gameRepository = gameRepository,
                     roomRepository = roomRepository,
                     exclusions = exclusions,

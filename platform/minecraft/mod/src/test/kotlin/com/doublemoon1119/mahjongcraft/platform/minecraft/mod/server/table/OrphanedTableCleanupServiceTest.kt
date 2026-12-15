@@ -23,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationEnt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
+import com.doublemoon1119.mahjongcraft.testing.flow.server.session.testServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -504,8 +505,7 @@ class OrphanedTableCleanupServiceTest {
 
         /** 受測清理服務。 */
         val service = OrphanedTableCleanupService(
-            store = store,
-            memberships = memberships,
+            authority = testServerSessionAuthority(store, memberships),
             locations = locations,
             configState = configState,
             removalNotifier = removalNotifier,

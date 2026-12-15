@@ -31,6 +31,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.Table
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledNetworkJson
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
+import com.doublemoon1119.mahjongcraft.testing.flow.server.session.testServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CoroutineDispatcher
@@ -96,8 +97,7 @@ class AutomaticControlResyncReplySenderTest {
 
     /** 受測的回覆送出器。 */
     private val sender = AutomaticControlResyncReplySender(
-        stateStore = store,
-        memberships = memberships,
+        authority = testServerSessionAuthority(store, memberships),
         tableStateDelivery = delivery,
         connections = connections,
         moduleRegistry = modules,

@@ -32,7 +32,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.KickPlayerUseCas
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.LeaveRoomUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.ToggleReadyUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.UpdateConfigUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.session.ServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
 import com.doublemoon1119.mahjongcraft.format.protocol.config.toDomain
 import com.doublemoon1119.mahjongcraft.format.protocol.config.toDto
@@ -81,7 +81,7 @@ import kotlin.uuid.toKotlinUuid
  * @property persistence 讓已預檢角色與開局共用保存交易。
  * @property roomRepository 查詢等待室狀態。
  * @property gameRepository 查詢對局狀態。
- * @property membershipRepository 查詢玩家桌子歸屬。
+ * @param authority 這個世界 session 的權威狀態與玩家佔用關係；兩者一定屬於同一個 session。
  * @property defaultGameConfigProvider 建立新房間預設設定。
  * @property createRoom 建立房間的權威操作。
  * @property joinRoom 加入房間的權威操作。
@@ -99,7 +99,6 @@ import kotlin.uuid.toKotlinUuid
  * @property advanceManager 請求自動推進對局。
  * @property serverHolder 查詢目前伺服器與線上玩家。
  * @property tableStateDelivery 桌況回覆的共同來源檢查及主執行緒交付序列。
- * @property authoritativeStateStore 用於回覆當下的已發布房間與對局狀態。
  * @property dispatchers 提供伺服器主執行緒調度器。
  * @property json 編碼網路訊息的 JSON 設定。
  * @property networkRegistries 轉換網路 DTO 所需的規則註冊表。
@@ -117,7 +116,7 @@ class MahjongTableRoomService internal constructor(
     private val persistence: AuthoritativeStatePersistence,
     private val roomRepository: RoomRepository,
     private val gameRepository: GameRepository,
-    private val membershipRepository: PlayerMembershipRepository,
+    authority: ServerSessionAuthority,
     private val defaultGameConfigProvider: DefaultGameConfigProvider,
     private val createRoom: CreateRoomUseCase,
     private val joinRoom: JoinRoomUseCase,
@@ -135,7 +134,6 @@ class MahjongTableRoomService internal constructor(
     private val advanceManager: AutomatedAdvanceManager,
     private val serverHolder: ServerHolder,
     private val tableStateDelivery: TableStateDelivery,
-    private val authoritativeStateStore: AuthoritativeStateStore,
     private val dispatchers: CoroutineDispatchers,
     private val json: NetworkJson,
     private val networkRegistries: NetworkDtoRegistries,
@@ -148,6 +146,12 @@ class MahjongTableRoomService internal constructor(
     private val occupancyReplies: TableOccupancyReplies,
     private val gameplayAdmission: GameplayAdmission,
 ) {
+    /** [authority] 的權威狀態儲存。 */
+    private val authoritativeStateStore = authority.store
+
+    /** [authority] 的玩家佔用關係。 */
+    private val membershipRepository = authority.memberships
+
     /**
      * 將 RoomScreen 的強型別操作路由到既有權威 use case。封包中的玩家身分一律忽略。
      *

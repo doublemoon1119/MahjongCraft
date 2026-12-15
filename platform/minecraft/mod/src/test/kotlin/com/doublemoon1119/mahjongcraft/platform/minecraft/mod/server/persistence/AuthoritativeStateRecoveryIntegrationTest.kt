@@ -46,13 +46,12 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DrawTileUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.GetLegalActionsUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RespondToDiscardUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RespondToRobbingUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateCleaner
-import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateRestorer
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.observer.DefaultObserverViewProjector
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverRole
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.JoinRoomUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.session.ServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeRuntimeEndedException
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
@@ -822,9 +821,9 @@ class AuthoritativeStateRecoveryIntegrationTest {
         /** 重新排定決策後同步場地的出口，測試可在同步時觀察還原到一半的狀態。 */
         val venueSync = RecordingObserverVenueSynchronizer()
 
-        /** 衍生 session 狀態恢復服務。 */
-        private val restorer = ServerSessionStateRestorer(
-            stateStore = store,
+        /** 這個 session 的權威狀態入口，以正式的恢復與清除元件讀入存檔與清除衍生狀態。 */
+        private val authority = ServerSessionAuthority(
+            store = store,
             memberships = memberships,
             decisionTimerManager = timerManager,
             decisionAvailabilityService = GameDecisionAvailabilityService(
@@ -832,6 +831,7 @@ class AuthoritativeStateRecoveryIntegrationTest {
                 timerManager = timerManager,
                 synchronizer = venueSync,
             ),
+            offlineMatchPause = OfflineMatchPause(gameRepository, PlayerPresence.ALWAYS_ONLINE, clock),
         )
 
         /** 讀不到資料時回報的麻將資料狀態。 */
@@ -840,14 +840,7 @@ class AuthoritativeStateRecoveryIntegrationTest {
         /** 以正式還原與清除流程接上保存容器的持久化。 */
         val persistence = AuthoritativeStatePersistence(
             codec = codec,
-            store = store,
-            stateRestorer = restorer,
-            stateCleaner = ServerSessionStateCleaner(
-                stateStore = store,
-                membershipRepository = memberships,
-                decisionTimerManager = timerManager,
-                offlineMatchPause = OfflineMatchPause(gameRepository, PlayerPresence.ALWAYS_ONLINE, clock),
-            ),
+            authority = authority,
             characterRegistry = testCharacterRegistry(),
             dataStatus = dataStatus,
             presentationAdmission = presentationAdmission,
@@ -923,8 +916,7 @@ class AuthoritativeStateRecoveryIntegrationTest {
             val savedState = MahjongAuthoritativeSavedData.create(codec, testCharacterRegistry()).apply { update(source) }
             val nbt = savedState.writeData(CompoundTag())
             val restored = MahjongAuthoritativeSavedData.fromNbt(nbt, codec, testCharacterRegistry()).snapshot
-            store.load(restored)
-            restorer.restore(restored)
+            authority.installLoadedState(restored)
         }
 
         /**

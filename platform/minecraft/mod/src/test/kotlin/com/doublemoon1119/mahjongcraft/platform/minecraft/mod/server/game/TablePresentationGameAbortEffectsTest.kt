@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.notification.ImmediatePlayerFeedback
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.MainOnlyDispatchers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.QueuedDispatcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
@@ -20,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Wor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
+import com.doublemoon1119.mahjongcraft.testing.flow.server.session.testServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -251,7 +253,9 @@ class TablePresentationGameAbortEffectsTest {
          * @return 執行期。
          */
         private fun runtimeOf(server: MinecraftServer, store: AuthoritativeStateStore): WorldRuntime = WorldRuntimeTestSupport.runtime(server).also {
-            WorldRuntimeTestSupport.put(it.services, WorldEntryServices::class.java, "authoritativeStore", store)
+            val persistence = WorldRuntimeTestSupport.allocate(AuthoritativeStatePersistence::class.java)
+            WorldRuntimeTestSupport.put(persistence, AuthoritativeStatePersistence::class.java, "authority", testServerSessionAuthority(store))
+            WorldRuntimeTestSupport.put(it.services, WorldEntryServices::class.java, "statePersistence", persistence)
         }
     }
 

@@ -29,9 +29,18 @@ It depends on [mahjong-logic](../../mahjong-logic/README.md),
 
 ## Dependency injection
 
-The module does not depend on a DI framework; platform composition registers its services, see
-[Minecraft common](../../platform/minecraft/common/README.md). Use cases remain factories; registries remain singles shared with
-extension bootstrap.
+The module does not depend on a DI framework. `ServerSession` builds the services of one world
+session from `ServerSessionPorts`, the interfaces and frozen registries the platform provides:
+
+- Each service is created on first use and shared for the rest of the session. Every dependency that
+  has a platform implementation is passed explicitly, so no constructor default silently replaces it.
+  The AI decision executor's time source and the store's history clock keep their built-in defaults.
+- `ServerSessionAuthority` is the only way to load saved state, clear derived state and release
+  memberships. It builds its restore and cleanup parts from its own store and memberships. Its
+  constructor still takes the decision timers, availability and offline pause separately, so platform
+  code takes the authority from `ServerSession.authority` instead of building one.
+- The platform's DI hands the session's services to platform code; see
+  [Minecraft common](../../platform/minecraft/common/README.md).
 
 ## Testing
 
