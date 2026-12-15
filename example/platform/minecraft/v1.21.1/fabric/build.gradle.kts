@@ -95,9 +95,9 @@ dependencies {
     runtimeOnly(project(path = ":minecraft_v1.21.1_fabric", configuration = "namedRuntimeElements"))
     implementation(project(":mahjong-extension-api"))
     implementation(project(":minecraft_common"))
-    implementation(project(":example:example-mahjong-extension"))
+    implementation(project(":example:example-rule"))
     implementation(project(":example-minecraft_common"))
-    exampleLibraries(project(":example:example-mahjong-extension"))
+    exampleLibraries(project(":example:example-rule"))
     exampleLibraries(project(":example-minecraft_common"))
     mainModArtifact(project(path = ":minecraft_v1.21.1_fabric", configuration = "runtimeElements"))
     // 開發專用的 debug 模組只在開發執行時載入，讓範例也能使用 debug 指令與自動測試；不進入測試、不打包。

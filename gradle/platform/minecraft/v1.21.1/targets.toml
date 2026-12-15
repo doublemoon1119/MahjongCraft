@@ -14,7 +14,7 @@ modules = [
     "platform/minecraft/v1.21.1/fabric-debug",
 ]
 example-modules = [
-    "example/mahjong-extension",
+    "example/rule",
     "example/platform/minecraft/common",
     "example/platform/minecraft/v1.21.1/mod",
     "example/platform/minecraft/v1.21.1/fabric",
@@ -44,7 +44,7 @@ modules = [
     "platform/minecraft/v1.21.1/neoforge-debug",
 ]
 example-modules = [
-    "example/mahjong-extension",
+    "example/rule",
     "example/platform/minecraft/common",
     "example/platform/minecraft/v1.21.1/mod",
     "example/platform/minecraft/v1.21.1/neoforge",

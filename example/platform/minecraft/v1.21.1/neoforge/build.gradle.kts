@@ -64,9 +64,9 @@ dependencies {
     compileOnly(project(":minecraft_v1.21.1_neoforge"))
     compileOnly(project(":mahjong-extension-api"))
     compileOnly(project(":minecraft_common"))
-    compileOnly(project(":example:example-mahjong-extension"))
+    compileOnly(project(":example:example-rule"))
     compileOnly(project(":example-minecraft_common"))
-    exampleLibraries(project(":example:example-mahjong-extension"))
+    exampleLibraries(project(":example:example-rule"))
     exampleLibraries(project(":example-minecraft_common"))
 
     testImplementation(kotlin("test"))

@@ -1,6 +1,6 @@
 # Platform Example Adapters
 
-These adapters connect the [platform-independent extension](../mahjong-extension/README.md)
+These adapters connect the [platform-independent extension](../rule/README.md)
 to each platform. Rules and AI stay in that shared library; platform presentation,
 resources and native entrypoints stay here.
 

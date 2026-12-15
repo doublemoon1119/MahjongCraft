@@ -75,9 +75,9 @@ dependencies {
     compileOnly(project(":minecraft_v1.20.1_forge"))
     compileOnly(project(":mahjong-extension-api"))
     compileOnly(project(":minecraft_common"))
-    compileOnly(project(":example:example-mahjong-extension"))
+    compileOnly(project(":example:example-rule"))
     compileOnly(project(":example-minecraft_common"))
-    exampleLibraries(project(":example:example-mahjong-extension"))
+    exampleLibraries(project(":example:example-rule"))
     exampleLibraries(project(":example-minecraft_common"))
     // 本體的 mixin 使用 MixinExtras；正式環境由本體的 JAR 附帶，開發執行由這個依賴提供。
     runtimeOnly(mc1201.mixinextras.forge)

@@ -5,7 +5,7 @@ It uses the same compiler, Java and Minecraft version policies as the main proje
 
 ## Structure
 
-- [Platform-independent extension](../../mahjong-extension/README.md): common Kotlin code.
+- [Platform-independent extension](../../rule/README.md): common Kotlin code.
 - Shared by every Minecraft version:
   - [Minecraft common](common/README.md): shared presentation and resources, with a
     [registration map](common/README.md#registration-map) for extension authors.

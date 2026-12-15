@@ -9,7 +9,7 @@ do not load them.
 The example is split into layers, from the most general to the most specific. Read them in this
 order and stop once you have what you need:
 
-1. [Platform-independent extension](mahjong-extension/README.md): the rule, AI strategy and settings,
+1. [Platform-independent extension](rule/README.md): the rule, AI strategy and settings,
    with no platform code.
 2. A platform adapter. Minecraft is currently the only platform; its
    [example guide](platform/minecraft/README.md) describes the layers in more detail:
@@ -39,14 +39,14 @@ those parts of the build scripts are not meant to be copied.
 
 | Capability | Example | Where to look |
 | --- | --- | --- |
-| Rule, tile wall and tile interpretation | Pairing Mahjong and inverted 1-man | [pairing tests](mahjong-extension/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/pairing) |
+| Rule, tile wall and tile interpretation | Pairing Mahjong and inverted 1-man | [pairing tests](rule/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/pairing) |
 | Multi-choice room setting | Selected ranks build the actual wall | [submission and save test](platform/minecraft/common/src/jvmTest/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/ExamplePairingMultiChoiceSubmissionTest.kt) |
-| Multi-roll opening | Temporary dealer, final dealer and wall opening | [opening tests](mahjong-extension/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/pairing/ExamplePairingRoundOpeningProcedureTest.kt) |
-| Optional rule decision | Two-tile exchange | [rule decision tests](mahjong-extension/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/decision) |
-| Extension action and command | Once-per-round hand reveal | [action tests](mahjong-extension/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/action) |
-| Tile component and style body | Optional public tile faces | [pairing tests](mahjong-extension/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/pairing/ExamplePairingRuleCoreTest.kt) |
-| AI strategy | Tsumogiri strategy and a tuned built-in expected-value strategy | [AI tests](mahjong-extension/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/ai) |
-| Network and persistence registration | Example-owned DTOs and mappings | [round-trip test](mahjong-extension/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/ExampleFormatRoundTripTest.kt) |
+| Multi-roll opening | Temporary dealer, final dealer and wall opening | [opening tests](rule/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/pairing/ExamplePairingRoundOpeningProcedureTest.kt) |
+| Optional rule decision | Two-tile exchange | [rule decision tests](rule/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/decision) |
+| Extension action and command | Once-per-round hand reveal | [action tests](rule/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/action) |
+| Tile component and style body | Optional public tile faces | [pairing tests](rule/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/pairing/ExamplePairingRuleCoreTest.kt) |
+| AI strategy | Tsumogiri strategy and a tuned built-in expected-value strategy | [AI tests](rule/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/ai) |
+| Network and persistence registration | Example-owned DTOs and mappings | [round-trip test](rule/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/ExampleFormatRoundTripTest.kt) |
 | Minecraft presentation | Names, settings, history text and tile assets | [common adapter](platform/minecraft/common/README.md) |
 | Public table props | Saved bonus tiles and custom hand-reveal tokens | [table prop guide](platform/minecraft/README.md#bonus-tiles-and-table-props) |
 | Native seating | Block chair and persistent cushion | [shared mod code](platform/minecraft/mod/README.md) |

@@ -159,7 +159,7 @@ private val JSON_FREE_PROJECT_PATHS: Set<String> = setOf(
     ":mahjong-extension-api",
     ":mahjong-rules:riichi:mahjong-rules-riichi",
     ":mahjong-rules:taiwan:mahjong-rules-taiwan",
-    ":example:example-mahjong-extension",
+    ":example:example-rule",
 )
 
 /** 資料格式模組；其中每個 `@Serializable` 宣告都要有明確的 `@SerialName`。 */
