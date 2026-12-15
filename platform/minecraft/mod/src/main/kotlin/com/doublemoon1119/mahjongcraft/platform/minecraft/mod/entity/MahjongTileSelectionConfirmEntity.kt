@@ -66,6 +66,15 @@ class MahjongTileSelectionConfirmEntity(
         get() = entityData[MANAGED_MATCH_ID].takeIf(String::isNotBlank)?.let { encoded -> parseCanonicalUuidOrNull(encoded) }
         private set(value) = entityData.set(MANAGED_MATCH_ID, value?.toString().orEmpty())
 
+    /**
+     * 面板所屬決策的提示決策鍵。同步給客戶端：客戶端只在它與目前提示的鍵相同時用這個面板確認選擇。
+     *
+     * 不寫進存檔，理由同 [managedMatchId]。
+     */
+    var decisionKey: String?
+        get() = entityData[DECISION_KEY].takeIf(String::isNotEmpty)
+        private set(value) = entityData.set(DECISION_KEY, value.orEmpty())
+
     /** 這一組拼湊面板中唯一負責實際畫出文字／背景的 instance。其餘只提供碰撞箱，見類別 KDoc。 */
     var isPrimary: Boolean
         get() = entityData[IS_PRIMARY]
@@ -111,14 +120,16 @@ class MahjongTileSelectionConfirmEntity(
      * @param tableId 所屬麻將桌 UUID。
      * @param matchId 所屬場次 UUID。
      * @param playerId 可互動確認面板的玩家 UUID。
+     * @param decisionKey 面板所屬決策的提示決策鍵。
      * @param segmentIndex 此面板片段在排列中的索引。
      * @param isPrimary 是否為負責繪製面板的主要片段。
      */
-    fun assignToHolder(tableId: Uuid, matchId: Uuid, playerId: Uuid, segmentIndex: Int, isPrimary: Boolean) {
+    fun assignToHolder(tableId: Uuid, matchId: Uuid, playerId: Uuid, decisionKey: String, segmentIndex: Int, isPrimary: Boolean) {
         check(!level().isClientSide) { "Confirm panel holder must be assigned by the server" }
         managedTableId = tableId
         managedMatchId = matchId
         holderId = playerId
+        this.decisionKey = decisionKey
         this.segmentIndex = segmentIndex
         this.isPrimary = isPrimary
     }
@@ -157,6 +168,7 @@ class MahjongTileSelectionConfirmEntity(
         data.define(HOLDER_ID, "")
         data.define(MANAGED_TABLE_ID, "")
         data.define(MANAGED_MATCH_ID, "")
+        data.define(DECISION_KEY, "")
         data.define(IS_PRIMARY, true)
         data.define(SEGMENT_INDEX, 0)
     }
@@ -222,6 +234,10 @@ class MahjongTileSelectionConfirmEntity(
 
         /** 同步所屬場次 UUID。空字串表示未指派。 */
         private val MANAGED_MATCH_ID: EntityDataAccessor<String> =
+            SynchedEntityData.defineId(MahjongTileSelectionConfirmEntity::class.java, EntityDataSerializers.STRING)
+
+        /** 同步所屬決策的提示決策鍵。空字串表示未指派。 */
+        private val DECISION_KEY: EntityDataAccessor<String> =
             SynchedEntityData.defineId(MahjongTileSelectionConfirmEntity::class.java, EntityDataSerializers.STRING)
 
         /** 同步這個 instance 在整組拼湊面板中的位置索引。見 [segmentIndex]。 */

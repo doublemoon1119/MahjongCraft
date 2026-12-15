@@ -69,4 +69,50 @@ class TableLocationRegistryTest {
         assertTrue(registry.remove(tableId, currentEntry.revision))
         assertNull(registry.get(tableId))
     }
+
+    /** 消失後放回原位時換新的項目，消失之前取得的項目不再是目前的。 */
+    @Test
+    fun `a table returning to the same place after a loss gets a new entry`() {
+        val registry = TableLocationRegistry()
+        val tableId = Uuid.random()
+        val location = TableLocation("minecraft:overworld", 1, 64, 1)
+        val lost = registry.put(tableId, location)
+        assertTrue(registry.markLost(lost))
+        assertTrue(registry.isLost(lost))
+
+        val returned = registry.put(tableId, location)
+
+        assertTrue(returned !== lost)
+        assertEquals(lost.revision + 1, returned.revision)
+        assertFalse(registry.isLost(returned))
+        assertTrue(registry.put(tableId, location) === returned)
+    }
+
+    /** 已不是目前項目的消失紀錄不記下。 */
+    @Test
+    fun `a stale entry cannot be marked lost`() {
+        val registry = TableLocationRegistry()
+        val tableId = Uuid.random()
+        val first = registry.put(tableId, TableLocation("minecraft:overworld", 1, 64, 1))
+        val moved = registry.put(tableId, TableLocation("minecraft:overworld", 40, 64, 1))
+
+        assertFalse(registry.markLost(first))
+        assertFalse(registry.isLost(moved))
+    }
+
+    /** 移除位置時一併忘記消失紀錄。 */
+    @Test
+    fun `removing a location forgets its loss`() {
+        val registry = TableLocationRegistry()
+        val tableId = Uuid.random()
+        val location = TableLocation("minecraft:overworld", 1, 64, 1)
+        val lost = registry.put(tableId, location)
+        registry.markLost(lost)
+        assertTrue(registry.remove(tableId))
+
+        val fresh = registry.put(tableId, location)
+
+        assertFalse(registry.isLost(fresh))
+        assertNull(registry.get(Uuid.random()))
+    }
 }

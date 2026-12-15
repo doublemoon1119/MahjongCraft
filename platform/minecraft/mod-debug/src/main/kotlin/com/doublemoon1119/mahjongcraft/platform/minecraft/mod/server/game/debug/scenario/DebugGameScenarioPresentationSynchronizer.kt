@@ -3,8 +3,10 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationBatch
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationMatchLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationOwnership
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableSnapshotPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.MinecraftPresentationServerThread
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePresentationCleaner
+import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioPresentationPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
@@ -18,7 +20,8 @@ import net.minecraft.resources.ResourceLocation
  *
  * @property tableLocationRegistry 牌桌位置索引。
  * @property presentationCleaner 使表演識別碼失效並移除已載入的呈現實體。
- * @property presentationPublisher 提交新情境桌面的服務。
+ * @property presentationPublisher 提交開局情境的服務。
+ * @property snapshotPresenter 直接擺好可操作情境的桌面。
  * @property matchLookup 查詢場地目前的對局。
  * @property ownership 提交移除實體的佇列項目。
  */
@@ -26,6 +29,7 @@ class DebugGameScenarioPresentationSynchronizer(
     private val tableLocationRegistry: TableLocationRegistry,
     private val presentationCleaner: TablePresentationCleaner,
     private val presentationPublisher: DebugGameScenarioPresentationPublisher,
+    private val snapshotPresenter: TableSnapshotPresenter,
     private val matchLookup: PresentationMatchLookup,
     private val ownership: TablePresentationOwnership<MinecraftPresentationServerThread>,
 ) : DebugGameScenarioPresenter {
@@ -34,6 +38,8 @@ class DebugGameScenarioPresentationSynchronizer(
      *
      * - 表演識別碼在提交之前同步失效，之後提交的項目取得新的識別碼。
      * - 移除實體是第一個佇列項目，在伺服器執行緒解析世界；場地已不是這個開局時略過，牌桌位置或世界不可用時這個項目失敗。
+     * - 可操作情境（[DebugGameScenarioPresentation.StaticWall]）的桌面以 [snapshotPresenter] 一次擺好，擺放失敗時這個項目失敗；
+     *   開局情境經正式呈現介面播放開局。
      */
     override fun admit(result: DebugGameScenarioResult): DebugGameScenarioAdmission {
         val game = result.game
@@ -51,7 +57,14 @@ class DebugGameScenarioPresentationSynchronizer(
                     presentationCleaner.removeLoaded(level, game.id, BlockPos(location.x, location.y, location.z))
                 }
             }
-            presentationPublisher.publish(result, steps::step)
+            when (val presentation = result.presentation) {
+                DebugGameScenarioPresentation.StaticWall -> steps.step {
+                    ownership.launch(game.id, game.matchId, game.openingGeneration, "presentScenarioSnapshot", blocksTable = true) { world, current ->
+                        check(snapshotPresenter.present(world.server, current)) { "The scenario table could not be laid out" }
+                    }
+                }
+                is DebugGameScenarioPresentation.InitialRound -> presentationPublisher.publishOpening(result, presentation, steps::step)
+            }
         }
         return DebugGameScenarioAdmission.Admitted(batch::await)
     }

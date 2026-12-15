@@ -619,10 +619,37 @@ class StartGameUseCaseTest {
             },
         )
 
-        assertFailsWith<StartFatalError> { fixtures.useCase(roomId, hostId) }
+        val adopted = mutableListOf<Pair<Uuid, Uuid>>()
+        val matchId = Uuid.random()
+
+        assertFailsWith<StartFatalError> {
+            fixtures.useCase(roomId, hostId, matchId = matchId, onAdopted = { gameId, adoptedMatch -> adopted += gameId to adoptedMatch })
+        }
 
         assertNotNull(fixtures.presentationPublisher.getPublishedInitialDeal(roomId))
         assertNotNull(fixtures.presentationPublisher.getPublishedGameStartedSeating(roomId))
+        assertEquals(listOf(roomId to matchId), adopted, "The adoption is reported before the error leaves")
+    }
+
+    /** 開局被採用時以這一場的場次通知一次，通知時開局呈現已排入；被拒時不通知。 */
+    @Test
+    fun `only an adopted start notifies with its match`() = runTest {
+        val fixtures = Fixtures()
+        fixtures.roomRepo.setRoom(readyRoom())
+        val adopted = mutableListOf<Pair<Uuid, Uuid>>()
+        val matchId = Uuid.random()
+        var dealQueuedAtAdoption = false
+        val record: (Uuid, Uuid) -> Unit = { gameId, adoptedMatch ->
+            adopted += gameId to adoptedMatch
+            dealQueuedAtAdoption = fixtures.presentationPublisher.getPublishedInitialDeal(roomId) != null
+        }
+
+        assertIs<Outcome.Error<RoomError>>(fixtures.useCase(roomId, Uuid.random(), onAdopted = record))
+        assertEquals(emptyList(), adopted)
+
+        assertIs<Outcome.Success<Uuid>>(fixtures.useCase(roomId, hostId, matchId = matchId, onAdopted = record))
+        assertEquals(listOf(roomId to matchId), adopted)
+        assertTrue(dealQueuedAtAdoption, "the opening presentation is queued before the adoption is reported")
     }
 
     /** 測試用的嚴重錯誤，不屬於可隔離的失敗。 */
@@ -946,6 +973,37 @@ class StartGameUseCaseTest {
         assertNull(fixtures.gameRepo.getGame(roomId))
         assertIs<Outcome.Success<Uuid>>(fixtures.useCase(roomId, hostId, room, preparedStart = prepared))
         assertSame(prepared.initializationResult.tableState, fixtures.gameRepo.getTableState(roomId))
+    }
+
+    /** 準備之後才切換的理牌偏好在提交時生效（啟用與停用兩個方向）；發牌順序與座位維持準備時的。 */
+    @Test
+    fun `prepared start organizes hands by the preference at commit`() = runTest {
+        listOf(true, false).forEach { enabledAtCommit ->
+            val fixtures = Fixtures()
+            val room = readyRoom()
+            fixtures.roomRepo.setRoom(room)
+            room.playerIds.forEach { fixtures.handSortPreferenceStore.set(it, !enabledAtCommit) }
+            val prepared = assertIs<Outcome.Success<PreparedGameStart>>(fixtures.useCase.prepare(room, hostId)).value
+            room.playerIds.forEach { fixtures.handSortPreferenceStore.set(it, enabledAtCommit) }
+
+            assertIs<Outcome.Success<Uuid>>(fixtures.useCase(roomId, hostId, room, preparedStart = prepared))
+
+            val adopted = assertNotNull(fixtures.gameRepo.getTableState(roomId))
+            val tileOrder = fixtures.moduleRegistry.getModule(adopted.config).tileOrder
+            val dealt = prepared.initializationResult.tableState
+            assertEquals(dealt.players.map { it.id }, adopted.players.map { it.id }, "seats stay as prepared")
+            adopted.players.zip(dealt.players).forEach { (player, dealtPlayer) ->
+                val expected = if (enabledAtCommit) dealtPlayer.hand.organize(tileOrder).tiles else dealtPlayer.hand.tiles
+                assertEquals(expected.map { it.id }, player.hand.tiles.map { it.id }, "enabledAtCommit=$enabledAtCommit")
+            }
+            val deal = assertNotNull(fixtures.presentationPublisher.getPublishedInitialDeal(roomId))
+            assertEquals(prepared.dealOrderHandTileIdsBySeatIndex, deal.handTileIdsBySeatIndex, "the deal order stays as prepared")
+            assertEquals(
+                expected = adopted.players.withIndex().associate { (seat, player) -> seat to player.hand.tiles.map { it.id } },
+                actual = deal.postFlipHandTileIdsBySeatIndex,
+                message = "the deal ends in the adopted order",
+            )
+        }
     }
 
     /** 入座預檢後房間變動或操作者不是房主，都不能使用舊的正式排位。 */

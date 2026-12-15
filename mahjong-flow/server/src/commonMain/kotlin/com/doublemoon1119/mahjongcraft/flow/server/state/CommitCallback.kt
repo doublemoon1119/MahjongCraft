@@ -8,6 +8,9 @@ enum class CommitCallback {
     /** 採用之前準備存檔內容，或存檔發布可能趕不上最後一次存檔，見 [AuthoritativeStateSaveTarget]。 */
     SAVE_HAND_OFF,
 
+    /** 把離開場地的場次交給 [DepartedMatchListener]。 */
+    DEPARTED_MATCHES,
+
     /** 告訴這次交易的呼叫端哪些場地的對局改變了。 */
     RECEIPT,
 

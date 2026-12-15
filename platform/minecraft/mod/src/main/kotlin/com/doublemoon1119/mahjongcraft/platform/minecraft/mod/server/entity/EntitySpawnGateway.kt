@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.EntitySpawnRefusals
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableActivations
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
 import java.util.concurrent.atomic.AtomicReference
@@ -11,9 +12,15 @@ import kotlin.uuid.Uuid
  * Minecraft entity 正式生成的單一入口。在觸碰 world 的 entity index 前確認目前位於 server thread，
  * 並在失敗時保留桌面、entity、執行緒與既有 mutation 的診斷上下文。
  *
+ * - 受管理的實體在加入世界之前蓋上所屬場地的重建標記（[TableActivations.spawnStamp]），見 [LoadedManagedEntities]。
+ *
  * @property refusals 開發工具登記的生成失敗條件。被拒絕的生成回報失敗，不加入世界。
+ * @property activations 場地的重建標記。
  */
-class EntitySpawnGateway(private val refusals: EntitySpawnRefusals) {
+class EntitySpawnGateway(
+    private val refusals: EntitySpawnRefusals,
+    private val activations: TableActivations,
+) {
     /** 記錄生成失敗與識別碼衝突的診斷。 */
     private val logger = mahjongCraftLogger(EntitySpawnGateway::class)
 
@@ -51,6 +58,7 @@ class EntitySpawnGateway(private val refusals: EntitySpawnRefusals) {
                 if (collision != null) {
                     logger.warn("Entity UUID collision before spawn: {} existing={} existingId={}", context, collision.javaClass.name, collision.id)
                 }
+                managedVenueOf(entity)?.let(activations::spawnStamp)?.let(entity::addTag)
                 val added = world.addFreshEntity(entity)
                 if (!added) logger.warn("Entity spawn returned false: {}", context)
                 added

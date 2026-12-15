@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.room.repository
 
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.server.state.RawAuthoritativeWrite
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
 import kotlin.uuid.Uuid
 
@@ -41,6 +42,7 @@ interface RoomRepository {
      * @param room 要存入的房間實例。
      * @param held 呼叫端已持有這個場地的寫入時交出的證明，見 [VenueWriteProof]。null 時倉庫自己取得場地的寫入。
      */
+    @RawAuthoritativeWrite
     suspend fun setRoom(room: Room, held: VenueWriteProof? = null)
 
     /**
@@ -49,6 +51,7 @@ interface RoomRepository {
      * @param id 要移除的房間 Uuid。
      * @param held 呼叫端已持有這個場地的寫入時交出的證明，見 [VenueWriteProof]。null 時倉庫自己取得場地的寫入。
      */
+    @RawAuthoritativeWrite
     suspend fun removeRoom(id: Uuid, held: VenueWriteProof? = null)
 
     /**
@@ -64,5 +67,6 @@ interface RoomRepository {
      *              回傳的房間為 null 時代表該房間應被移除。若無需變更，回傳原本傳入的房間即可（等同無操作）。
      * @return [block] 計算出的結果。
      */
+    @RawAuthoritativeWrite
     suspend fun <T> update(id: Uuid, held: VenueWriteProof? = null, block: suspend (Room?) -> Pair<Room?, T>): T
 }

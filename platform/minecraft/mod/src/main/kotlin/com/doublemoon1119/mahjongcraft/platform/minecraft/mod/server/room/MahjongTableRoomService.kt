@@ -26,6 +26,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionCont
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.StartGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.MembershipClaimResult
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
+import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.claimPublishedParticipant
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.AddAiPlayerUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.AllowRoomParticipantUseCase
@@ -371,7 +372,7 @@ class MahjongTableRoomService internal constructor(
      * @param tableId 玩家所在的桌子。
      */
     private suspend fun reclaim(playerId: Uuid, tableId: Uuid) {
-        val result = membershipRepository.claimIf(playerId, tableId) { roomRepository.getPublishedVenue(tableId).isParticipant(playerId) }
+        val result = membershipRepository.claimPublishedParticipant(roomRepository, playerId, tableId)
         if (result == MembershipClaimResult.HELD_ELSEWHERE) feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.PlayerAlreadyInGame)
     }
 
@@ -561,13 +562,12 @@ class MahjongTableRoomService internal constructor(
             feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.SeatedParticipantUnavailable)
             return null
         }
-        return startThenRequestAdvance(
+        return startAndReport(
             start = {
                 gameplayAdmission.guarding {
                     startPreparedGame(tableId, playerId, room, participants, matchSeed, seatOrder, matchId, initialAutomaticControls)
                 }
             },
-            requestAdvance = advanceManager::request,
             reportFailure = { error -> feedbackPublisher.publish(playerId, MinecraftRoomFeedbackResolver.startError(error)) },
             reportHeld = { feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.WorldPaused) },
         )
@@ -634,6 +634,7 @@ class MahjongTableRoomService internal constructor(
                     seatOrder = seatOrder.takeIf { prepared == null },
                     matchId = matchId,
                     initialAutomaticControls = initialAutomaticControls,
+                    onAdopted = advanceManager::request,
                 )
             } finally {
                 // 已提交的對局不能因後續通知失敗而按舊房間恢復位置。
@@ -734,7 +735,8 @@ class MahjongTableRoomService internal constructor(
             }
             val ticket = tableStateDelivery.capture(tableId) ?: return@launch
             val roomInstanceId = roomRepository.getRoom(tableId)?.admission?.instanceId
-            when (val result = kickPlayer(tableId, playerId, targetPlayerId)) {
+            // 離開回覆帶著讀到的房間實例，所以只從同一個房間實例踢除。
+            when (val result = kickPlayer(tableId, playerId, targetPlayerId, expectedInstanceId = roomInstanceId)) {
                 is Outcome.Success -> {
                     feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.PlayerKicked)
                     feedbackPublisher.publish(targetPlayerId, MinecraftPlayerFeedback.KickedFromGame)
@@ -855,7 +857,8 @@ class MahjongTableRoomService internal constructor(
                 }
             }
             val oldConfig = room.gameConfig
-            when (val result = updateConfig(tableId, playerId, reviewedConfig)) {
+            // 審查以讀到的房間為基礎，只套用到同一個房間實例。
+            when (val result = updateConfig(tableId, playerId, reviewedConfig, expectedInstanceId = room.admission.instanceId)) {
                 is Outcome.Success -> {
                     val newConfigJson = json.encodeToString(result.value.toDto(networkRegistries))
                     if (oldConfig == result.value) {
@@ -890,26 +893,23 @@ class MahjongTableRoomService internal constructor(
 }
 
 /**
- * 執行已預檢的開局 [start]，成功時以 [requestAdvance] 登記推進，失敗時以 [reportFailure] 回覆開局者。
+ * 執行已預檢的開局 [start]，失敗或沒有提交時回覆開局者。這一場的推進由開局在採用時自行登記。
  *
- * 開局與成功後的推進登記在同一個提交後錯誤延後範圍內：提交通知丟出嚴重錯誤時，先完成入座收尾與推進登記再往外丟，
- * 見 [deferringCommitFailures]。
+ * 開局在提交後錯誤的延後範圍內：提交通知丟出嚴重錯誤時，先完成入座收尾再往外丟，見 [deferringCommitFailures]。
  *
  * @param start 提交開局並完成入座收尾，回傳開局結果。開局因不准許遊戲推進而沒有提交時為 null。
- * @param requestAdvance 開局成功後登記對局推進。
  * @param reportFailure 開局失敗時回覆開局者。
  * @param reportHeld 開局因不准許遊戲推進而沒有提交時回覆開局者。
  * @return [start] 的結果。
  */
-internal suspend fun startThenRequestAdvance(
+internal suspend fun startAndReport(
     start: suspend () -> Outcome<Uuid, RoomError>?,
-    requestAdvance: (Uuid) -> Unit,
     reportFailure: (RoomError) -> Unit,
     reportHeld: () -> Unit,
 ): Outcome<Uuid, RoomError>? = deferringCommitFailures {
     start().also { result ->
         when (result) {
-            is Outcome.Success -> requestAdvance(result.value)
+            is Outcome.Success -> Unit
             is Outcome.Error -> reportFailure(result.error)
             null -> reportHeld()
         }

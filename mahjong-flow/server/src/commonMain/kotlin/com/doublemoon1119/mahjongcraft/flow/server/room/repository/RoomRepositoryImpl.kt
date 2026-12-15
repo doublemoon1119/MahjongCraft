@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.room.repository
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
+import com.doublemoon1119.mahjongcraft.flow.server.state.RawAuthoritativeWrite
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
 import kotlin.uuid.Uuid
 
@@ -23,18 +24,21 @@ class RoomRepositoryImpl(
 
     override fun getPublishedVenue(venueId: Uuid): PublishedVenue = store.state.value.publishedVenue(venueId)
 
+    @RawAuthoritativeWrite
     override suspend fun setRoom(room: Room, held: VenueWriteProof?) = access.write(room.id, held) { proof ->
         store.update { state ->
             AuthoritativeStateUpdate(state.copy(rooms = state.rooms + (room.id to room)), Unit, writeProof = proof)
         }
     }
 
+    @RawAuthoritativeWrite
     override suspend fun removeRoom(id: Uuid, held: VenueWriteProof?) = access.write(id, held) { proof ->
         store.update { state ->
             AuthoritativeStateUpdate(state.copy(rooms = state.rooms - id), Unit, writeProof = proof)
         }
     }
 
+    @RawAuthoritativeWrite
     override suspend fun <T> update(id: Uuid, held: VenueWriteProof?, block: suspend (Room?) -> Pair<Room?, T>): T = access.write(id, held) { proof ->
         store.update { state ->
             val (next, result) = block(state.rooms[id])

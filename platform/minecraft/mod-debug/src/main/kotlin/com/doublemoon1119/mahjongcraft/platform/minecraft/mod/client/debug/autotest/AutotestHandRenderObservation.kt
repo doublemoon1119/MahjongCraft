@@ -41,11 +41,13 @@ internal class AutotestHandRenderObservation(
      * 綁定要觀察的牌、換上的開局、目前的世界與鏡頭，見 [AutotestHandRenderRecorder.bind]。
      *
      * @param entityIds 要觀察的牌實體的 UUID。
+     * @param matchId 換上的場次。
      * @param openingGeneration 換上的開局世代。
      */
-    fun bind(entityIds: Set<UUID>, openingGeneration: Long) {
+    fun bind(entityIds: Set<UUID>, matchId: Uuid, openingGeneration: Long) {
         recorder.bind(
             expected = entityIds,
+            matchId = matchId,
             openingGeneration = openingGeneration,
             world = checkNotNull(client.level) { "No client level to observe" },
             camera = checkNotNull(client.cameraEntity) { "No camera entity to observe from" },

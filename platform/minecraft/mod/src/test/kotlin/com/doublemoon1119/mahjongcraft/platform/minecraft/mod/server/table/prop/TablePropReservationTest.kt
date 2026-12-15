@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.EntitySpawnRefusals
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableActivations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.CenterReservation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
@@ -114,7 +115,7 @@ class TablePropReservationTest {
      */
     private fun presenter(): EntityTablePropPresenter = EntityTablePropPresenter(
         server = WorldRuntimeTestSupport.server().also { WorldRuntimeTestSupport.put(it, MinecraftServer::class.java, "levels", emptyMap<Any, Any>()) },
-        spawnGateway = EntitySpawnGateway(EntitySpawnRefusals()),
+        spawnGateway = EntitySpawnGateway(EntitySpawnRefusals(), TableActivations.UNTRACKED),
         kindRegistry = TablePropKindRegistryImpl(),
     )
 }

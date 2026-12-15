@@ -2,14 +2,18 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
+import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTileEntityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldCommands
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioLoadResult
 import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
 import com.mojang.brigadier.suggestion.Suggestions
 import com.mojang.brigadier.suggestion.SuggestionsBuilder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.launch
@@ -29,11 +33,15 @@ import kotlin.uuid.toKotlinUuid
  * `/mahjongcraft debug scenario` 在一個存檔中的處理。指令子樹由 [build] 建立，由開發環境的指令入口掛載。
  *
  * @property loader 載入情境與重建演出內容的執行器。
+ * @property recovery 對局已結束時先重開再載入，見 [DebugScenarioRecovery]。
+ * @property roomService 恢復載入重開對局。
  * @property scope 執行情境載入工作的協程作用域。
  * @property dispatchers 將指令結果切回伺服器主執行緒的分派器。
  */
 class DebugScenarioCommand(
     private val loader: DebugGameScenarioLoader,
+    private val recovery: DebugScenarioRecovery,
+    private val roomService: MahjongTableRoomService,
     private val scope: AppCoroutineScope,
     private val dispatchers: CoroutineDispatchers,
 ) {
@@ -44,6 +52,60 @@ class DebugScenarioCommand(
      * @return 成功排程時為成功值。來源不是玩家時為失敗值，不代表情境已載入成功。
      */
     private fun loadScenario(context: CommandContext<CommandSourceStack>): Int = runScenarioCommand(context) { playerId, scenarioId -> loader.load(playerId, scenarioId) }
+
+    /**
+     * 非同步載入指定情境；對局已結束時先以指定座位重開一場，見 [DebugScenarioRecovery]。完成後回到伺服器主執行緒輸出結果。
+     *
+     * @param context 指令來源、情境 ID 與重開時的座位。
+     * @return 已受理時為成功值，不代表情境已載入成功。來源不是玩家或不受理時為失敗值。
+     */
+    @Suppress("TooGenericExceptionCaught")
+    private fun recoverScenario(context: CommandContext<CommandSourceStack>): Int {
+        val source = context.source
+        val player = runCatching { source.playerOrException }.getOrElse {
+            source.sendFailure(Component.literal("This debug scenario requires a player"))
+            return FAILURE
+        }
+        val scenarioId = ResourceLocationArgument.getId(context, SCENARIO_ID_ARGUMENT).toString()
+        val start = DebugScenarioRecovery.MatchStart { seatOrder, matchId, expectedRoom ->
+            val outcome = CompletableDeferred<Outcome<Uuid, RoomError>?>()
+            withContext(dispatchers.main) {
+                roomService.start(player = player, seatOrder = seatOrder, matchId = matchId, expectedRoom = expectedRoom, outcome = outcome)
+            }
+            outcome.await()
+        }
+        val seat = IntegerArgumentType.getInteger(context, SEAT_ARGUMENT)
+        val request = when (val accepted = recovery.accept(player.uuid.toKotlinUuid(), scenarioId, seat, start)) {
+            is DebugScenarioRecovery.Accepted.Request -> accepted.request
+            is DebugScenarioRecovery.Accepted.Rejected -> {
+                source.sendFailure(Component.literal(accepted.reason))
+                return FAILURE
+            }
+        }
+        scope.launch {
+            val result = try {
+                recovery.load(request)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                DebugScenarioRecoveryResult.Rejected("The scenario load failed, and the table may have changed: ${failure.message}")
+            }
+            withContext(dispatchers.main) {
+                when (result) {
+                    is DebugScenarioRecoveryResult.Loaded -> source.sendSuccess(
+                        {
+                            val suffix = result.restartedMatchId?.let { " after starting match $it" }.orEmpty()
+                            Component.literal("Loaded debug scenario: ${result.scenarioId}$suffix")
+                        },
+                        false,
+                    )
+
+                    is DebugScenarioRecoveryResult.Rejected -> source.sendFailure(Component.literal(result.reason))
+                }
+            }
+        }
+        return SUCCESS
+    }
 
     /**
      * 非同步重建指定情境的演出內容，檢查實體生成與開局時序。
@@ -156,7 +218,13 @@ class DebugScenarioCommand(
                 literal(LOAD_SUBCOMMAND).then(
                     argument(SCENARIO_ID_ARGUMENT, ResourceLocationArgument.id())
                         .suggests { _, builder -> suggestScenarioIds(builder, registry) }
-                        .executes { context -> commands.execute(context.source) { it.scenario.loadScenario(context) } },
+                        .executes { context -> commands.execute(context.source) { it.scenario.loadScenario(context) } }
+                        .then(
+                            literal(RECOVER_SUBCOMMAND).then(
+                                argument(SEAT_ARGUMENT, IntegerArgumentType.integer(0, MAX_SEAT))
+                                    .executes { context -> commands.execute(context.source) { it.scenario.recoverScenario(context) } },
+                            ),
+                        ),
                 ),
             )
             .then(
@@ -209,6 +277,15 @@ class DebugScenarioCommand(
 
         /** 載入情境的子指令名稱。 */
         const val LOAD_SUBCOMMAND: String = "load"
+
+        /** 對局已結束時先重開再載入的選項名稱。 */
+        const val RECOVER_SUBCOMMAND: String = "recover"
+
+        /** 重開時呼叫者座位的引數名稱。 */
+        const val SEAT_ARGUMENT: String = "seat"
+
+        /** 座位引數的上限；實際上限是房間人數減一，受理時檢查。 */
+        const val MAX_SEAT: Int = 3
 
         /** 重複重建情境 presentation 的子指令名稱。 */
         const val STRESS_SUBCOMMAND: String = "stress"

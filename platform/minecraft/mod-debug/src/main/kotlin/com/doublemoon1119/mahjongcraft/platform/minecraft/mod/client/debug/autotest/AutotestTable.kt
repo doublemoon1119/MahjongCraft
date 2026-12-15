@@ -26,6 +26,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.BuiltInRegistries
@@ -412,11 +413,20 @@ private fun AutotestContext.requestNextMatchAtAnotherSeat(room: Room, captured: 
  * @param sameRoundAs 要等的那一局的對局；null 時不限哪一局。
  * @return 時限內輪到本機玩家動作時為 true。
  */
-internal suspend fun AutotestContext.waitForLocalTurn(sameRoundAs: Game? = null): Boolean {
-    val tableId = AutotestTable.tableId ?: return false
+internal suspend fun AutotestContext.waitForLocalTurn(sameRoundAs: Game? = null): Boolean = awaitLocalTurn(sameRoundAs) != null
+
+/**
+ * 與 [waitForLocalTurn] 相同，回傳判斷成立時讀到的對局。
+ *
+ * @param sameRoundAs 要等的那一局的對局；null 時不限哪一局。
+ * @return 輪到本機玩家動作時讀到的對局。等不到時已記錄失敗並回傳 null。
+ */
+private suspend fun AutotestContext.awaitLocalTurn(sameRoundAs: Game? = null): Game? {
+    val tableId = AutotestTable.tableId ?: return null
     val playerId = checkNotNull(client.player) { "No player to wait for" }.uuid.toKotlinUuid()
     var detail = "No game at the table"
     var reached = false
+    var sample: Game? = null
     val settled = waitUntil {
         val game = AutotestWorldServices.services().gameRepository.getGame(tableId)
         val state = game?.tableState
@@ -430,9 +440,45 @@ internal suspend fun AutotestContext.waitForLocalTurn(sameRoundAs: Game? = null)
         val otherRound = sameRoundAs != null &&
             (game?.matchId != sameRoundAs.matchId || game.tableState.roundSerial != sameRoundAs.tableState.roundSerial)
         reached = reached && !otherRound
+        sample = game
         reached || game == null || game.isMatchOver || otherRound
     }
-    return check("The local player is to act in a quiet hand", settled && reached, detail)
+    return sample.takeIf { check("The local player is to act in a quiet hand", settled && reached, detail) }
+}
+
+/**
+ * 等到輪到本機玩家動作（見 [waitForLocalTurn]），停住牌桌的決策計時，讓對局停在這一輪直到交出的持有關掉。
+ *
+ * - 這一輪只等本機玩家，計時停住之後對局不會自己前進，例如之後的步驟要強制結束本局或存檔離開。
+ * - 停住之前計時可能剛好用完：停住並校正之後再確認仍是等待成立時讀到的那個決策（同一場、同一個決策修訂）；
+ *   不是時放開，等下一次輪到本機玩家。
+ * - 每一次重試都要對局前進過；這一場結束、離開牌桌或換成別場時失敗而結束。
+ *
+ * @return 持有，關掉時計時恢復。等不到本機玩家這一輪時已記錄失敗並回傳 null。
+ */
+internal suspend fun AutotestContext.holdLocalTurn(): AutoCloseable? {
+    val tableId = AutotestTable.tableId ?: return null
+    val services = AutotestWorldServices.services()
+    val debug = AutotestWorldServices.debug()
+    var expectedMatch: Uuid? = null
+    while (true) {
+        val turn = awaitLocalTurn() ?: return null
+        if (expectedMatch != null && turn.matchId != expectedMatch) {
+            return null.also { check("The local player's turn stays in match $expectedMatch", passed = false, detail = "now match ${turn.matchId}") }
+        }
+        expectedMatch = turn.matchId
+        val hold = debug.decisionTimerHold.open(tableId)
+        var kept = false
+        try {
+            // 停住之後校正一次：之前讀到「沒有停住」的校正都已結束，它們建立的計時在這次校正暫停。
+            withContext(services.dispatchers.main) { debug.decisionAvailability.reconcile(tableId) }
+            val held = services.gameRepository.getGame(tableId)
+            kept = held != null && held.matchId == turn.matchId && held.decisionRevision == turn.decisionRevision
+        } finally {
+            if (!kept) hold.close()
+        }
+        if (kept) return hold
+    }
 }
 
 /**

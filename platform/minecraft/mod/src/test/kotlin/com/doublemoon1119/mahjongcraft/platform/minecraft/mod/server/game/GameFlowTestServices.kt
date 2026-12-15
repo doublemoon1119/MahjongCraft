@@ -281,7 +281,6 @@ internal open class GameFlowTestServices(
         abortGameUseCase = AbortGameUseCase(
             store = store,
             presentation = presentationPublisher,
-            availability = decisionAvailabilityService,
             winHandoff = winPresentationHandoff,
             effects = GameAbortEffects.NONE,
             moduleRegistry = moduleRegistry,

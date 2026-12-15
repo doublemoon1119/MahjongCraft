@@ -76,6 +76,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.Mahj
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.CommittedFactsDispatcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.GameEventExclusions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.LoggingGameEventDeliveryReporter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.MatchSettlementReplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ObserverResultPublication
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationMatchLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentedTables
@@ -84,12 +85,15 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.Resul
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ServerThreadGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.SnapshotGameEventLocationSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.StorePresentationMatchLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableActivations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableBusySourceEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableContextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePropRestoration
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePropRestoreDebts
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableSnapshotAdopter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableSnapshotPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableTileArranger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TrackerGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningControls
@@ -144,6 +148,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.Ob
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.TableInteractionHolders
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataStatus
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.TableAdoptionPersistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.TableLocationPersistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.PlayerConnectionLifecycleService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerAiPlayerDisplayNameResolver
@@ -178,6 +183,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.Entit
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.EntityMahjongRoundInfoPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.EntityMahjongTileSelectionConfirmPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.LocatedTablePresentationClearer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.MatchSettlementReplays
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.OrphanedTableCleanupService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.PersistentTableOverlayCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ReplacedTableWorldCleanup
@@ -190,6 +196,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.Table
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePropRefreshQueue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePropRefreshScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableRemovalNotifier
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSourceEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSourceRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSourceService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSpaceCellScanner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSpaceObstructionScanner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSpaceObstructionService
@@ -199,6 +208,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.Table
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.WorldLocatedTablePresentationClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.WorldTableBlockLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoption
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoptionCandidates
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoptionCapture
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.EntityTablePropPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropKindRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropKindRegistryImpl
@@ -297,9 +309,10 @@ val modServerModule = module {
         scoped<CommittedFactsDispatcher>()
         scoped<LoggingGameEventDeliveryReporter>() bind GameEventDeliveryReporter::class
         scoped<SnapshotGameEventLocationSource>() bind GameEventLocationSource::class
+        scoped<TableSourceRegistry>() bind TableActivations::class
         scoped<TrackerGamePresentationBusyGate>() bind GamePresentationBusyGate::class
         scoped<RemovedMatchCleanup>()
-        scoped<ServerThreadGamePresentationPublisher>() bind GamePresentationPublisher::class
+        scoped<ServerThreadGamePresentationPublisher>() binds arrayOf(GamePresentationPublisher::class, TableSnapshotPresenter::class, TableSnapshotAdopter::class, MatchSettlementReplay::class)
         scoped<GameEventExclusions>()
         scoped<ObserverResultPublication>()
         scoped<ResultRetentionListener>() bind ObserverResultDeliveryListener::class
@@ -319,6 +332,7 @@ val modServerModule = module {
                 busyTracker = get(),
                 holds = get(),
                 settlementListeners = get(),
+                activations = get(),
             )
         }
         scoped<MinecraftTablePresentationSessionState>() bind TablePresentationSessionState::class
@@ -410,6 +424,23 @@ val modServerModule = module {
         scoped<AuthoritativeStatePersistence>()
         scoped<MahjongDataStatus>()
         scoped<TableLocationPersistence>()
+        scoped<TableAdoptionCandidates>()
+        scoped { get<TablePresentationOwnership<MinecraftPresentationServerThread>>().outstanding }
+        scoped {
+            TableAdoptionCapture(
+                sources = get(),
+                candidates = get(),
+                outstanding = get(),
+                matchLookup = get(),
+                presentedTables = get(),
+                presentations = get(),
+                contextResolver = get(),
+                tableStateCodec = get(),
+                propRestoreDebts = get(),
+            )
+        }
+        scoped<TableAdoptionPersistence>()
+        scoped<TableAdoption>()
 
         scoped<PlayerConnectionLifecycleService>()
         scoped<ServerPlayerPresence>() bind PlayerPresence::class
@@ -439,6 +470,8 @@ val modServerModule = module {
         scoped<EntityMahjongTileSelectionConfirmPresenter>() bind MahjongTileSelectionConfirmPresenter::class
         scoped<TableLifecycleService>()
         scoped<TableLocationValidationService>()
+        scoped<MatchSettlementReplays>()
+        scoped<TableSourceService>() bind TableSourceEvents::class
         scoped<TablePropRefreshScheduler>()
         scoped<TableSpaceCellScanner> { TableSpaceObstructionScanner }
         scoped<TableBlockLookup> { WorldTableBlockLookup }

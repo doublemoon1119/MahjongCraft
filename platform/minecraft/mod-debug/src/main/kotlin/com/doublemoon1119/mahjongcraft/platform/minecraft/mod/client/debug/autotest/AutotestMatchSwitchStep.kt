@@ -77,11 +77,14 @@ internal object AutotestMatchSwitchStep : AutotestStep {
      * @return 新場開局完成時為 true。
      */
     private suspend fun AutotestContext.switchMatch(tableId: Uuid, gate: DebugTablePresentationGate, rememberSettings: (GameConfig) -> Unit): Boolean {
-        if (!waitForLocalTurn()) return false
-        val old = checkNotNull(AutotestWorldServices.services().gameRepository.getGame(tableId))
-        // 只停下結算，強制結束之前的其他呈現照常進行，桌子不會因此忙碌而拒絕強制結束。
-        gate.close(tableId, operations = setOf(DRAW_OPERATION))
-        if (!endRoundByCommand(options = "[combo=1]")) return false
+        // 停在本機玩家這一輪，對局在強制結束之前不會自己前進。
+        val old = (holdLocalTurn() ?: return false).use {
+            val old = checkNotNull(AutotestWorldServices.services().gameRepository.getGame(tableId))
+            // 只停下結算，強制結束之前的其他呈現照常進行，桌子不會因此忙碌而拒絕強制結束。
+            gate.close(tableId, operations = setOf(DRAW_OPERATION))
+            if (!endRoundByCommand(options = "[combo=1]")) return false
+            old
+        }
         val oldHeld = awaitWhileMatchAt("A presentation of the old match waits before its check", tableId, old.matchId) {
             gate.held(tableId).any { it.matchId == old.matchId && it.operation == DRAW_OPERATION }
         }

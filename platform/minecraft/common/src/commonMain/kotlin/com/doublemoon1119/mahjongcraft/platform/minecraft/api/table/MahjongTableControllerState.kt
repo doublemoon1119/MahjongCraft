@@ -106,6 +106,20 @@ class MahjongTableControllerState(
     }
 
     /**
+     * 收回兩條呈現時間軸：桌上的演出已被清除時呼叫，例如重建桌面之後。期限已過時不改變。
+     *
+     * @param currentGameTime 目前的絕對遊戲時間。
+     */
+    @MahjongCraftInternalApi
+    fun endPresentations(currentGameTime: Long) {
+        if (presentationBusyUntilGameTime <= currentGameTime && continuingWinPresentationBusyUntilGameTime <= currentGameTime) return
+        presentationBusyUntilGameTime = minOf(presentationBusyUntilGameTime, currentGameTime)
+        continuingWinPresentationBusyUntilGameTime = minOf(continuingWinPresentationBusyUntilGameTime, currentGameTime)
+        markDirty()
+        busyObserver?.invoke()
+    }
+
+    /**
      * 以存檔內容還原狀態，不通知方塊實體存檔，但會呼叫 [busyObserver]。
      *
      * @param tableId 存檔中的桌子 ID。null 表示存檔沒有可用的 ID，保留目前的 ID。

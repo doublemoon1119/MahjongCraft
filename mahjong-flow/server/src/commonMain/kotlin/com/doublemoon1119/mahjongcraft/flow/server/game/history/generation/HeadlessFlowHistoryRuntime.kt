@@ -76,6 +76,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositor
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.AddAiPlayerUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.CreateRoomUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.RawAuthoritativeWrite
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.flow.server.time.MonotonicClockImpl
 import com.doublemoon1119.mahjongcraft.logic.component.internal.AuthoritativeComponentValidatorImpl
@@ -198,7 +199,6 @@ class HeadlessFlowHistoryRuntime private constructor(
             val abort = AbortGameUseCase(
                 store = store,
                 presentation = presentation,
-                availability = availability,
                 winHandoff = winHandoff,
                 effects = GameAbortEffects.NONE,
                 moduleRegistry = moduleRegistry,
@@ -335,7 +335,7 @@ class HeadlessFlowHistoryRuntime private constructor(
             val advances = AutomatedAdvanceManager(
                 scope = CoroutineScope(SupervisorJob()),
                 dispatcher = Dispatchers.Unconfined,
-                advanceOnce = { false },
+                advanceOnce = { _, _ -> null },
                 failureReporter = { _, error -> throw error },
             )
             return HeadlessFlowHistoryRuntime(scenario, store, venueId, gameRepository, coordinator, advances, id, game.matchId)
@@ -437,6 +437,7 @@ private class StaleCountingGameRepository(
 
     override suspend fun <T> withExpectedDecision(reading: GameReading, command: suspend () -> T): ExpectedGameResult<T> = delegate.withExpectedDecision(reading, command)
 
+    @RawAuthoritativeWrite
     override suspend fun <T> withExpectedGame(gameId: Uuid, expectedGame: Game, command: suspend () -> T): ExpectedGameResult<T> = delegate.withExpectedGame(gameId, expectedGame, command).also { result ->
         if (result == ExpectedGameResult.Stale) timer.addStaleDecision()
     }

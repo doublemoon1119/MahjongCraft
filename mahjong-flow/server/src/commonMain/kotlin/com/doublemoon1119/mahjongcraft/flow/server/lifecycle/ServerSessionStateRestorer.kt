@@ -4,20 +4,36 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvai
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.RawAuthoritativeWrite
 import kotlin.uuid.Uuid
 
 /**
  * 從已載入的權威狀態重建單次伺服器工作階段使用的衍生索引與決策排程。
  *
+ * @property stateStore 這個工作階段的權威儲存，讀檔時安裝權威狀態。
  * @property memberships 玩家唯一場地歸屬倉庫。
  * @property decisionTimerManager 對局決策計時器管理器。
  * @property decisionAvailabilityService 對局決策可用性同步服務。
  */
 class ServerSessionStateRestorer(
+    private val stateStore: AuthoritativeStateStore,
     private val memberships: PlayerMembershipRepository,
     private val decisionTimerManager: GameDecisionTimerManager,
     private val decisionAvailabilityService: GameDecisionAvailabilityService,
 ) {
+    /**
+     * 讀檔時安裝權威狀態並重建衍生狀態：先以 [AuthoritativeStateStore.load] 安裝到 [stateStore]（沿用它的階段限制，
+     * 安裝失敗時不重建），再 [restore]。
+     *
+     * @param state 讀到的權威狀態快照。
+     * @return 跨場地玩家歸屬衝突，見 [restore]。
+     */
+    suspend fun installLoadedState(state: AuthoritativeStateSnapshot): ServerSessionStateRestoreResult {
+        stateStore.load(state)
+        return restore(state)
+    }
+
     /**
      * 依 [state] 完整取代目前的衍生狀態。
      *
@@ -27,6 +43,7 @@ class ServerSessionStateRestorer(
      * @param state 已載入的權威狀態快照。
      * @return 跨場地玩家歸屬衝突。
      */
+    @RawAuthoritativeWrite
     suspend fun restore(state: AuthoritativeStateSnapshot): ServerSessionStateRestoreResult {
         val (venueIdsByPlayerId, conflicts) = buildMemberships(state)
 

@@ -16,39 +16,40 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolution
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionWriteSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ControlledGameplayAdmission
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ConcludingWrite
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ExpectedGameResult
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameReading
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VersionedGameReader
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersioned
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.guarding
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedDecision
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.holdingVenue
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withProgressionChain
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.AbortNotAdoptedReason
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.AvailabilityOutcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.OfflineMatchPause
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.OfflinePauseExpiryService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionTimerFactory
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerPresence
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
 import com.doublemoon1119.mahjongcraft.flow.server.state.MatchOrigin
+import com.doublemoon1119.mahjongcraft.flow.server.state.UnavailableVenueWrite
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueCommitReceipt
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteKind
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.flow.server.state.updateVenue
-import com.doublemoon1119.mahjongcraft.flow.server.time.MonotonicClockImpl
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
@@ -91,34 +92,6 @@ import kotlin.uuid.Uuid
 /** 驗證對局中止的原子移除、回房後的收尾、歷史事實與過期保護。 */
 class AbortGameUseCaseTest {
     /** 中止未完成對局後，保留房間資料、清除舊對局呈現，並只寫入一筆提前終止事實。 */
-    /** 離線暫停逾時的中止在不准許遊戲推進時被擋下，對局保留；之後准許的那一輪再判斷並中止。 */
-    @Test
-    fun `an offline expiry held by gameplay admission aborts on a later admitted pass`() = runTest {
-        val fixtures = Fixtures()
-        val game = fixtures.openGame()
-        fixtures.store.updateVenue(game.id) { state ->
-            AuthoritativeStateUpdate(state.copy(games = state.games + (game.id to game.copy(offlinePauseElapsed = 10.minutes))), Unit)
-        }
-        val expiry = OfflinePauseExpiryService(
-            gameRepository = fixtures.gameRepo,
-            settings = object : MatchAbsenceSettings {
-                override val inactiveRoundLimit: Int = 0
-                override val offlinePauseLimit: Duration = 10.minutes
-            },
-            abortHandler = fixtures.useCase,
-        )
-        val admission = ControlledGameplayAdmission(initiallyOpen = false)
-
-        assertNull(admission.guarding { expiry.abortExpired(game.id) })
-        assertNotNull(fixtures.store.getGame(game.id))
-        assertNull(fixtures.store.getRoom(game.id))
-
-        admission.open()
-        assertEquals(true, admission.guarding { expiry.abortExpired(game.id) })
-        assertNull(fixtures.store.getGame(game.id))
-        assertNotNull(fixtures.store.getRoom(game.id))
-    }
-
     @Test
     fun `abort atomically restores room and records one aborted fact`() = runTest {
         val fixtures = Fixtures(historyRecordingEnabled = true)
@@ -405,19 +378,13 @@ class AbortGameUseCaseTest {
         assertEquals(1, fixtures.abortedFacts(game).size)
     }
 
-    /** 被移除的場次在交易採用時、仍持有場地時交出，早於計時退休與診斷；計時退休時場地已放開，可以再取得。 */
+    /** 被移除的場次在交易採用時、仍持有場地時交出，早於診斷。 */
     @Test
-    fun `the removed match is handed over before timer retirement and the diagnostic`() = runTest {
+    fun `the removed match is handed over before the diagnostic`() = runTest {
         val fixtures = Fixtures()
         val game = fixtures.openGame()
         var venuesHeldAtClear: Int? = null
         fixtures.presentation.onRemovedMatchCleared = { venuesHeldAtClear = fixtures.store.venueWrites.registeredVenueCount }
-        var clearsAtRetirement: List<Uuid>? = null
-        var venuesHeldAtRetirement: Int? = null
-        fixtures.venueSync.onSynchronize = { venueId ->
-            clearsAtRetirement = fixtures.presentation.getRemovedMatchClears(venueId)
-            venuesHeldAtRetirement = fixtures.store.venueWrites.registeredVenueCount
-        }
 
         var clearsAtDiagnostic: List<Uuid>? = null
         val failure = object : RuntimeException() {
@@ -431,9 +398,7 @@ class AbortGameUseCaseTest {
         assertTrue(fixtures.useCase.abortAfterFailure(game, "test:broken", failure))
 
         assertEquals(listOf(game.matchId), clearsAtDiagnostic)
-        assertEquals(listOf(game.matchId), clearsAtRetirement)
         assertEquals(1, venuesHeldAtClear)
-        assertEquals(0, venuesHeldAtRetirement)
         assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
     }
 
@@ -501,23 +466,6 @@ class AbortGameUseCaseTest {
         assertTrue(fixtures.useCase.abort(game, "test:broken", "test diagnostic"))
 
         assertEquals(emptyList(), fixtures.diagnostics.cleanupFailures)
-        assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
-    }
-
-    /** 提交後、額外收尾前房間被修改但沒有開新場時，額外收尾與清桌照常執行。 */
-    @Test
-    fun `a room changed after the commit still runs the venue cleanup`() = runTest {
-        var effectCalls = 0
-        lateinit var fixtures: Fixtures
-        fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _, _ -> effectCalls++ })
-        fixtures.venueSync.onSynchronize = { venueId ->
-            fixtures.store.updateVenue(venueId) { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms.mapValues { it.value.copy(hostId = Uuid.random()) }), Unit) }
-        }
-        val game = fixtures.openGame()
-
-        assertTrue(fixtures.useCase.abort(game, "test:broken", "test diagnostic"))
-
-        assertEquals(1, effectCalls)
         assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
     }
 
@@ -898,62 +846,106 @@ class AbortGameUseCaseTest {
         assertEquals("stale", fixtures.diagnostics.notAdoptedAborts.single().diagnostic)
     }
 
-    /** 離線暫停逾時讀到對局之後有寫入（即使改回原本的內容）時不中止，沒有寫入的對局照常中止。 */
+    /** 離線暫停逾時的中止在不准許遊戲推進時不採用，對局保留；之後准許的那一次再判斷並中止。 */
     @Test
-    fun `an offline pause expiry follows the version it read`() = runTest {
+    fun `an offline expiry is not adopted while gameplay is held and aborts once admitted`() = runTest {
         val fixtures = Fixtures()
-        val interrupted = fixtures.openPausedGame()
-        val untouched = fixtures.openPausedGame()
-        val repository = WritingAfterReadRepository(fixtures.gameRepo) { gameId ->
-            if (gameId == interrupted.id) {
-                fixtures.gameRepo.updateGame(gameId) { current -> current!!.copy(automaticControlRevision = 1L) to Unit }
-                fixtures.gameRepo.updateGame(gameId) { current -> current!!.copy(automaticControlRevision = interrupted.automaticControlRevision) to Unit }
-            }
-        }
-        val service = OfflinePauseExpiryService(
-            gameRepository = repository,
-            settings = object : MatchAbsenceSettings {
-                override val inactiveRoundLimit: Int = 0
-                override val offlinePauseLimit: Duration = 1.minutes
-            },
-            abortHandler = fixtures.useCase,
+        val game = fixtures.openPausedGame()
+        val admission = ControlledGameplayAdmission(initiallyOpen = false)
+
+        assertEquals(false, fixtures.expireOffline(game, admission = admission))
+        assertNotNull(fixtures.store.getGame(game.id))
+        assertNull(fixtures.store.getRoom(game.id))
+
+        admission.open()
+        assertEquals(true, fixtures.expireOffline(game, admission = admission))
+        assertNull(fixtures.store.getGame(game.id))
+        assertNotNull(fixtures.store.getRoom(game.id))
+        assertEquals(GameAbortReasonIds.PLAYERS_OFFLINE, fixtures.diagnostics.abortedMatches.single().reasonId)
+    }
+
+    /** 中止的交易內有真人在線時不中止，回報為過期，對局保留。 */
+    @Test
+    fun `an offline expiry is not adopted once a human is online inside the transaction`() = runTest {
+        val fixtures = Fixtures()
+        val game = fixtures.openPausedGame()
+        val human = game.humanPlayerIds.first()
+        var online = emptySet<Uuid>()
+        val pause = OfflineMatchPause(fixtures.gameRepo, { playerId -> playerId in online }, FixedClock)
+        val expiry = OfflinePauseExpiryService(
+            gameRepository = fixtures.gameRepo,
+            settings = offlineLimit(10.minutes),
+            offlinePause = pause,
+            admission = GameplayAdmission.ALWAYS,
+            abortGame = fixtures.useCase,
         )
 
-        service.abortExpired()
-
-        assertEquals(interrupted, fixtures.store.getGame(interrupted.id))
-        assertNull(fixtures.store.getGame(untouched.id))
-        val notAdopted = fixtures.diagnostics.notAdoptedAborts.single()
-        assertEquals(interrupted.id, notAdopted.gameId)
-        assertEquals(AbortNotAdoptedReason.SUPERSEDED, notAdopted.notAdoptedReason)
-        assertEquals(GameAbortReasonIds.PLAYERS_OFFLINE, notAdopted.reasonId)
-        assertEquals(listOf(untouched.id), fixtures.diagnostics.abortedMatches.map { it.gameId })
-    }
-
-    /** 提交後、額外收尾前場地已開始新場次時，額外收尾與清除照常呼叫，清除只交出中止的那一場，新場次不受影響。 */
-    @Test
-    fun `a new match after the commit still clears only the aborted match`() = runTest {
-        var effectCalls = 0
-        var reopened: Game? = null
-        lateinit var fixtures: Fixtures
-        fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _, _ -> effectCalls++ })
-        fixtures.venueSync.onSynchronize = { venueId ->
-            if (reopened == null) {
-                fixtures.store.updateVenue(venueId) { state -> AuthoritativeStateUpdate(state.copy(rooms = state.rooms - venueId), Unit) }
-                reopened = fixtures.openGame(tableId = venueId, matchId = Uuid.random())
-            }
+        val held = fixtures.gameRepo.holdingVenue(game.id) { held ->
+            // 判斷之後、中止的交易之前有人重新上線。
+            fixtures.gameRepo.getGame(game.id)
+            online = setOf(human)
+            expiry.abortHeld(held)
         }
-        val game = fixtures.openGame()
 
-        assertTrue(fixtures.useCase.abort(game, "test:broken", "test diagnostic"))
-
-        assertEquals(1, effectCalls)
-        assertEquals(reopened, fixtures.store.getGame(game.id))
-        assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
-        assertEquals(1, fixtures.diagnostics.abortedMatches.size)
+        assertEquals(false, checkNotNull(held).finish())
+        assertEquals(game, fixtures.store.getGame(game.id))
+        assertEquals(AbortNotAdoptedReason.SUPERSEDED, fixtures.diagnostics.notAdoptedAborts.single().notAdoptedReason)
     }
 
-    /** 額外收尾期間場地已開始新場次時，清除仍只交出中止的那一場，新場次留著。 */
+    /** 定期校正在同一次持有的寫入內判斷離線、中止逾時的對局並回報已中止；有真人在線時結束暫停，不中止。 */
+    @Test
+    fun `the periodic reconcile aborts an overdue offline match and spares one with a human online`() = runTest {
+        val fixtures = Fixtures()
+        val overdue = fixtures.openPausedGame()
+        val attended = fixtures.openPausedGame()
+        val online = attended.humanPlayerIds.first()
+        val reconciler = fixtures.periodicReconciler { playerId -> playerId == online }
+
+        // 第一次判斷只記下暫停，累計時間已達時限，同一次持有內中止。
+        assertEquals(AvailabilityOutcome.ABORTED, reconciler.reconcile(overdue.id))
+        assertNull(fixtures.store.getGame(overdue.id))
+        assertFalse(reconciler.pause.isPaused(overdue.id))
+
+        assertEquals(AvailabilityOutcome.AVAILABLE, reconciler.reconcile(attended.id))
+        assertNotNull(fixtures.store.getGame(attended.id))
+        assertFalse(reconciler.pause.isPaused(attended.id))
+    }
+
+    /** 定期校正採用的離線中止，提交通知丟出嚴重錯誤時仍完成收尾，錯誤在收尾後才往外丟。 */
+    @Test
+    fun `a fatal commit notification after a periodic offline abort is rethrown after cleanup`() = runTest {
+        var effectCalls = 0
+        val fixtures = Fixtures(effects = GameAbortEffects { _, _, _, _, _ -> effectCalls++ })
+        val game = fixtures.openPausedGame()
+        val reconciler = fixtures.periodicReconciler { false }
+        fixtures.store.setCommittedFactsListener(
+            listener = object : CommittedFactsListener {
+                override fun onCommitted(sequence: Long, facts: CommittedGameFacts) = throw AbortFatalError()
+
+                override fun onReleased(sequence: Long) = Unit
+            },
+        )
+
+        assertFailsWith<AbortFatalError> { reconciler.reconcile(game.id) }
+
+        assertNull(fixtures.store.getGame(game.id))
+        assertEquals(listOf(game.matchId), fixtures.presentation.getRemovedMatchClears(game.id))
+        assertEquals(1, effectCalls)
+    }
+
+    /** 沒有達到時限、時限為 0，或對局已結束時不中止。 */
+    @Test
+    fun `an offline expiry skips matches below the limit, a zero limit and finished matches`() = runTest {
+        val fixtures = Fixtures()
+        val waiting = fixtures.openPausedGame()
+
+        assertNull(fixtures.expireOffline(waiting, limit = 11.minutes))
+        assertNull(fixtures.expireOffline(waiting, limit = Duration.ZERO))
+        fixtures.gameRepo.updateGame(waiting.id) { current -> current!!.copy(isMatchOver = true, matchEndReasonId = "test:ended") to Unit }
+        assertNull(fixtures.expireOffline(waiting, limit = 1.minutes))
+        assertNotNull(fixtures.store.getGame(waiting.id))
+    }
+
     @Test
     fun `a new match during the abort effects still clears only the aborted match`() = runTest {
         var reopened: Game? = null
@@ -1124,12 +1116,9 @@ class AbortGameUseCaseTest {
         val presentation = FakeGamePresentationPublisher()
         val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
 
-        /** 退役決策時收到場地同步請求的觀察者同步，可在提交後、額外收尾前寫入。 */
-        val venueSync = RecordingObserverVenueSynchronizer()
         val useCase = AbortGameUseCase(
             store = store,
             presentation = FailingClearPresentation(presentation, clearFailure),
-            availability = availabilityService(),
             winHandoff = WinPresentationHandoff(),
             effects = effects,
             moduleRegistry = if (resolvesRuleModules) moduleRegistry else MahjongModuleRegistryImpl(),
@@ -1195,34 +1184,90 @@ class AbortGameUseCaseTest {
                 },
             )
         }
-
-        private fun availabilityService(): GameDecisionAvailabilityService {
-            val repository = componentValidatedGameRepository(store)
-            val clock = MonotonicClockImpl()
-            val manager = GameDecisionTimerManager(repository, GameDecisionAuthorityResolver(), PlayerDecisionTimerFactory(clock), clock)
-            return GameDecisionAvailabilityService(
-                busyGate = FakeGamePresentationBusyGate(),
-                timerManager = manager,
-                synchronizer = venueSync,
-            )
-        }
     }
 }
 
 /**
- * 讀到對局與版本之後先執行 [afterRead]，再回傳讀到的結果，其餘照 [delegate] 處理。
+ * 排程器每一輪的定期校正：可用性校正加上離線逾時中止。
  *
- * @property delegate 實際保存對局的倉庫。
- * @property afterRead 讀取之後執行的動作，可在讀取與使用之間寫入。
+ * @property pause 離線暫停。
+ * @property availability 可用性校正。
+ * @property expiry 離線逾時中止，時限 10 分鐘。
  */
-private class WritingAfterReadRepository(
-    private val delegate: GameRepository,
-    private val afterRead: suspend (Uuid) -> Unit,
-) : GameRepository by delegate,
-    VersionedGameReader {
-    override suspend fun getGameVersioned(gameId: Uuid): VersionedGame = delegate.getGameVersioned(gameId).also { afterRead(gameId) }
+private class PeriodicReconciler(val pause: OfflineMatchPause, val availability: GameDecisionAvailabilityService, val expiry: OfflinePauseExpiryService) {
+    /**
+     * 校正一個場地一次。
+     *
+     * @param gameId 場地。
+     * @return 校正的結果。
+     */
+    suspend fun reconcile(gameId: Uuid): AvailabilityOutcome = availability.reconcileOrExpire(gameId, expiry)
+}
 
-    override suspend fun <T> withExpectedDecision(reading: GameReading, command: suspend () -> T): ExpectedGameResult<T> = delegate.withExpectedDecision(reading, command)
+/**
+ * 建立接在測試倉庫上的定期校正。
+ *
+ * @receiver 測試依賴。
+ * @param presence 玩家在線狀態。
+ * @return 定期校正。
+ */
+private fun AbortGameUseCaseTest.Fixtures.periodicReconciler(presence: PlayerPresence): PeriodicReconciler {
+    val pause = OfflineMatchPause(gameRepo, presence, FixedClock)
+    val timerManager = GameDecisionTimerManager(gameRepo, GameDecisionAuthorityResolver(), PlayerDecisionTimerFactory(FixedClock), FixedClock)
+    val availability = GameDecisionAvailabilityService(
+        busyGate = FakeGamePresentationBusyGate(),
+        timerManager = timerManager,
+        synchronizer = RecordingObserverVenueSynchronizer(),
+        offlinePause = pause,
+    )
+    val expiry = OfflinePauseExpiryService(
+        gameRepository = gameRepo,
+        settings = offlineLimit(10.minutes),
+        offlinePause = pause,
+        admission = GameplayAdmission.ALWAYS,
+        abortGame = useCase,
+    )
+    return PeriodicReconciler(pause, availability, expiry)
+}
+
+/** 永遠回報同一個時刻的時鐘。 */
+private object FixedClock : MonotonicClock {
+    override fun now(): Duration = Duration.ZERO
+}
+
+/**
+ * 建立只設定離線暫停時限的設定。
+ *
+ * @param limit 暫停累計時間上限。
+ * @return 測試用設定。
+ */
+private fun offlineLimit(limit: Duration): MatchAbsenceSettings = object : MatchAbsenceSettings {
+    override val inactiveRoundLimit: Int = 0
+    override val offlinePauseLimit: Duration = limit
+}
+
+/**
+ * 在持有 [game] 場地寫入的一次作業內，以所有真人都離線判斷並中止離線逾時，放開之後完成收尾。
+ *
+ * @receiver 測試依賴。
+ * @param game 對局。
+ * @param limit 暫停累計時間上限。
+ * @param admission 遊戲推進的准許狀態。
+ * @return 中止的結果。沒有超過時限時為 null。
+ */
+private suspend fun AbortGameUseCaseTest.Fixtures.expireOffline(
+    game: Game,
+    limit: Duration = 10.minutes,
+    admission: GameplayAdmission = GameplayAdmission.ALWAYS,
+): Boolean? {
+    val expiry = OfflinePauseExpiryService(
+        gameRepository = gameRepo,
+        settings = offlineLimit(limit),
+        offlinePause = OfflineMatchPause(gameRepo, { false }, FixedClock),
+        admission = admission,
+        abortGame = useCase,
+    )
+    return gameRepo.holdingVenue(game.id) { held -> expiry.abortHeld(held) }?.finish()
 }
 
 /** 本局收尾排定測試等待中的換局待完成流程。 */
@@ -1318,6 +1363,7 @@ private class PausingConcludingRepository(
         afterUnchanged: (Game?, T) -> (() -> Unit)?,
         exhaustedWall: (T) -> GameError.WallExhausted?,
         held: VenueWriteProof?,
+        unavailableWrite: UnavailableVenueWrite?,
         block: suspend (Game?) -> Pair<Game?, T>,
     ): ConcludingWrite<T> {
         check(held == null) { "The paused write acquires the venue itself" }
@@ -1331,6 +1377,7 @@ private class PausingConcludingRepository(
                 afterUnchanged = afterUnchanged,
                 exhaustedWall = exhaustedWall,
                 held = proof,
+                unavailableWrite = unavailableWrite,
                 block = block,
             )
         }

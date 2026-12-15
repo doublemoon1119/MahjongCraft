@@ -5,7 +5,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.LocatedMahjongTable
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableBlock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
@@ -36,6 +35,7 @@ import net.minecraft.server.level.ServerLevel
  * @property tablePropPresenter 清理桌面規則物件。
  * @property tablePropRefreshQueue 桌子載入後排入重新建立桌面規則物件的請求。
  * @property presentationClearer 清理暫時呈現與演出，並讓桌子的表演識別碼無效。
+ * @property tableSources 登記與確認消失後更新桌子的來源狀態，登記後重建桌面。
  */
 class TableLocationValidationService(
     private val locations: TableLocationRegistry,
@@ -47,6 +47,7 @@ class TableLocationValidationService(
     private val tablePropPresenter: TablePropPresenter,
     private val tablePropRefreshQueue: TablePropRefreshQueue,
     private val presentationClearer: LocatedTablePresentationClearer,
+    private val tableSources: TableSourceEvents,
 ) {
     /** 回報相同 UUID 移動與位置驗證結果。 */
     private val logger = mahjongCraftLogger(TableLocationValidationService::class)
@@ -144,7 +145,7 @@ class TableLocationValidationService(
     /**
      * 確保被右鍵的桌子已以目前位置登記，不等延後的登記。
      *
-     * - 已以相同位置登記時不做任何事。
+     * - 已以相同位置登記、沒有記為消失，而且桌子來源仍追蹤這個位置項目時不做任何事。
      * - 不屬於目前 server session 時不登記，與延後登記相同。
      *
      * @param world 桌子所在世界。
@@ -152,7 +153,8 @@ class TableLocationValidationService(
      */
     internal fun ensureRegistered(world: ServerLevel, table: LocatedMahjongTable) {
         if (world.server !== activeServer) return
-        if (locations.get(table.tableId)?.location == world.toTableLocation(table.pos)) return
+        val current = locations.get(table.tableId)
+        if (current?.location == world.toTableLocation(table.pos) && !locations.isLost(current) && tableSources.tracks(current)) return
         register(world, table)
     }
 
@@ -174,7 +176,10 @@ class TableLocationValidationService(
                 current.location,
             )
         }
-        activeServer?.let { tablePropRefreshQueue.enqueue(it, table.tableId) }
+        activeServer?.let { server ->
+            tableSources.onRegistered(server, current)
+            tablePropRefreshQueue.enqueue(server, table.tableId)
+        }
     }
 
     /**
@@ -209,6 +214,8 @@ class TableLocationValidationService(
             entry.tableId,
             entry.location,
         )
+        locations.markLost(entry)
+        tableSources.onLost(entry)
         val removedDiceCount = diceRollPresenter.clear(entry.tableId, entry.location)
         val removedWallTileCount = tileWallPresenter.clearTable(entry.tableId, entry.location)
         val removedPlayerAreaTileCount = playerAreaPresenter.clearTable(entry.tableId, entry.location)
@@ -247,11 +254,10 @@ class TableLocationValidationService(
      */
     private fun matchesExpectedTable(world: ServerLevel, entry: TableLocationEntry): Boolean {
         val location: TableLocation = entry.location
-        val table = MahjongTableLookup.find(world, BlockPos(location.x, location.y, location.z), entry.tableId) ?: return false
-        val controllerState = table.blockEntity.blockState
-        val builtInBlock = controllerState.block as? MahjongTableBlock ?: return true
-        val complete = builtInBlock.isComplete(world, table.pos, controllerState)
-        if (!complete) logger.warn("Found incomplete Mahjong table {} at {}", table.tableId, entry.location)
+        val pos = BlockPos(location.x, location.y, location.z)
+        if (MahjongTableLookup.find(world, pos, entry.tableId) == null) return false
+        val complete = MahjongTableLookup.findComplete(world, pos, entry.tableId) != null
+        if (!complete) logger.warn("Found incomplete Mahjong table {} at {}", entry.tableId, entry.location)
         return complete
     }
 

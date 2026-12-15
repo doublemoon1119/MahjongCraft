@@ -34,6 +34,8 @@ internal object AutotestStopTimeoutStep : AutotestStep {
         val release = CompletableDeferred<Unit>()
         // 不屬於伺服器 session 的協程，關服時不會被取消，鎖一直佔到這個步驟放開為止。
         val holderScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        // 停在本機玩家這一輪直到離開世界，對局不會在離開前自己回房。
+        val turn = context.holdLocalTurn() ?: return
         try {
             holderScope.launch {
                 coordinator.apply(policy) {
@@ -46,6 +48,7 @@ internal object AutotestStopTimeoutStep : AutotestStep {
             AutotestWorld.saveAndQuit(client)
             if (!context.waitToLeaveWorld("Left the world after the stop cleanup timed out")) return
         } finally {
+            turn.close()
             release.complete(Unit)
             holderScope.cancel()
         }

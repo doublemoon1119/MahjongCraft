@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftIntern
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterClientStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncPayload
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.OrphanedTablePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.MahjongTables
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.ClientAutomaticControlUpdateCoordinator
@@ -23,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.Clien
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.ClientTableSpaceObstructionStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSpaceObstructionPayloadDto
@@ -68,6 +70,8 @@ import kotlin.uuid.toKotlinUuid
  * - 第二輪的舊桌是本機玩家與三位 AI 的對局，決策時限拉長：擋住期間客戶端仍有舊局的視圖，操作提示、計時與自動操作都跟換桌前
  *   相同；放行後全部清掉。
  * - 清掉阻擋、讓第二輪的新桌開局，確認本機玩家收到第一個操作提示與計時。
+ * - 保留政策下以非玩家的方式拆掉對局中的桌子：對局留著、場地不可用、桌上的牌清掉、決策計時暫停寫回。放回同一個 ID 的桌子後
+ *   場地重建：同一局、同一個桌況，牌的數量與拆掉前相同，計時恢復，本機玩家仍收到同一個操作提示。
  * - 最後中止這一局，在東邊兩格（兩張桌子的搜尋範圍重疊）複製一張同 ID 的桌子；複製的桌子登記後開局，確認有些牌也在舊桌附近，
  *   再以非玩家的方式拆掉原位置的舊桌：複製的桌子仍是同一個位置登記項目、同一局還在、它的牌一張都沒被移除。之後中止對局並移除
  *   複製的桌子。
@@ -89,8 +93,73 @@ internal object AutotestTableReplacementStep : AutotestStep {
         if (!replace(context, tableId, match, secondObstruction)) return
         if (!clearObstruction(context, tableId, secondObstruction)) return
         if (!startMatch(context, tableId)) return
+        if (!pauseAndRebuildRetainedTable(context, tableId)) return
         if (!removeStaleCopy(context, tableId)) return
         cleanUp(context, tableId)
+    }
+
+    /**
+     * 保留政策下拆掉 [TABLE] 的對局中桌子，確認暫停；放回同一個 ID 的桌子，確認重建後同一局繼續。結束時還原伺服器設定。
+     *
+     * @param context 自動測試的環境。
+     * @param tableId 桌子 ID。
+     * @return 每一項都成立時為 true。
+     */
+    private suspend fun pauseAndRebuildRetainedTable(context: AutotestContext, tableId: Uuid): Boolean {
+        val playerId = checkNotNull(context.client.player).uuid.toKotlinUuid()
+        val configState = context.onServer { server -> AutotestWorldServices.services(server).configState }
+        val original = configState.current
+        context.onServer { configState.replace(original.copy(orphanedTablePolicy = OrphanedTablePolicy.KEEP_AND_WARN)) }
+        try {
+            val promptKey = context.currentPrompt?.decisionKey
+            val before = context.onServer { server ->
+                Triple(server.overworld().getBlockState(TABLE), AutotestWorldServices.services(server).authoritativeStore.state.value.games[tableId], managedTiles(server, tableId).size)
+            }
+            val (placedState, game, tileCount) = before
+            if (!context.check("The retained match lays out its tiles", game != null && tileCount > 0 && promptKey != null, "game ${game != null}, tiles $tileCount, prompt $promptKey")) return false
+            val match = checkNotNull(game)
+            context.onServer { server -> server.overworld().setBlock(TABLE, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL) }
+            val paused = context.waitUntil {
+                context.onServer { server ->
+                    val services = AutotestWorldServices.services(server)
+                    val current = services.authoritativeStore.state.value.games[tableId]
+                    services.tableSourceRegistry.get(tableId) is TableSource.Missing &&
+                        current?.tableState == match.tableState &&
+                        playerId in current.interruptedBaseByPlayerId &&
+                        services.decisionTimerManager.getStatuses(tableId).isEmpty() &&
+                        managedTiles(server, tableId).isEmpty()
+                }
+            }
+            if (!context.check("Removing the retained table keeps the match, clears its tiles and pauses its timers", paused, describeSource(context, tableId))) return false
+            context.onServer { server -> placeReplacement(server, tableId, placedState) }
+            val rebuilt = context.waitUntil {
+                context.onServer { server ->
+                    val services = AutotestWorldServices.services(server)
+                    services.tableSourceRegistry.get(tableId) is TableSource.Ready &&
+                        services.authoritativeStore.state.value.games[tableId]?.let { it.matchId == match.matchId && it.tableState == match.tableState } == true &&
+                        services.decisionTimerManager.getStatuses(tableId)[playerId] != null &&
+                        managedTiles(server, tableId).size == tileCount
+                }
+            }
+            if (!context.check("The returned table is rebuilt with the same match and tiles and its timers resume", rebuilt, describeSource(context, tableId))) return false
+            return context.check("The player still has the same decision after the rebuild", awaitDecision(context, tableId) && context.currentPrompt?.decisionKey == promptKey, "prompt ${context.currentPrompt?.decisionKey} (was $promptKey)")
+        } finally {
+            withContext(NonCancellable) { context.onServer { configState.replace(original) } }
+        }
+    }
+
+    /**
+     * 桌子來源、對局與計時的診斷文字。
+     *
+     * @param context 自動測試的環境。
+     * @param tableId 桌子 ID。
+     * @return 診斷文字。
+     */
+    private suspend fun describeSource(context: AutotestContext, tableId: Uuid): String = context.onServer { server ->
+        val services = AutotestWorldServices.services(server)
+        val game = services.authoritativeStore.state.value.games[tableId]
+        "source ${services.tableSourceRegistry.get(tableId)}, game ${game?.matchId}, interrupted ${game?.interruptedBaseByPlayerId?.keys}, " +
+            "timers ${services.decisionTimerManager.getStatuses(tableId).keys}, tiles ${managedTiles(server, tableId).size}"
     }
 
     /**
@@ -352,7 +421,7 @@ internal object AutotestTableReplacementStep : AutotestStep {
      *   關掉，這樣舊畫面只會因為移除而關閉。
      * - 舊桌是對局時，拆掉後等伺服器清掉舊的房間與對局，再放回新桌。
      * - 加入 AI 的指令在右鍵之後經同一條連線送出，伺服器處理它時已處理過右鍵。
-     * - 擋住期間客戶端仍持有舊桌的內容：新桌的內容排在移除之後。
+     * - 擋住期間客戶端仍持有舊桌的內容：新桌的內容排在移除之後。舊桌是對局時，提示與倒數在桌子消失時已因暫停收起。
      *
      * @param context 自動測試的環境。
      * @param tableId 舊桌與新桌共用的 ID。
@@ -398,18 +467,15 @@ internal object AutotestTableReplacementStep : AutotestStep {
                 context.check("While the removal is held the client keeps the old room and its screen", stillOld, "screen ${client.screen}, room ${states.roomSnapshot(tableId)?.aiPlayerIds}")
             }
             is OldTable.Match -> {
-                val stillOld = states.gameSnapshot(tableId) != null &&
-                    old.promptKey != null &&
-                    prompts().gameId == tableId &&
-                    prompts().prompt?.decisionKey == old.promptKey &&
+                // 桌子消失時先暫停計時並收起提示與倒數，之後才排入移除；擋住期間沒有其他東西會收起它們。
+                val withdrawn = old.promptKey != null &&
                     old.timer?.gameId == tableId &&
-                    // 同一個決策的計時可能重新同步，只比對局與階段。
-                    timers().state?.let { it.gameId to it.phase } == old.timer.let { it.gameId to it.phase } &&
-                    old.control?.gameId == tableId.toString() &&
-                    automaticControl().snapshot() == old.control
-                val detail = "game ${states.gameSnapshot(tableId) != null}, prompt ${prompts().prompt?.decisionKey} (was ${old.promptKey}), " +
-                    "timer ${timers().state} (was ${old.timer}), automatic control ${automaticControl().snapshot()} (was ${old.control})"
-                context.check("While the removal is held the client keeps the old match, prompt, timer and automatic control", stillOld, detail)
+                    context.waitUntil { prompts().prompt == null && timers().state == null }
+                val withdrawnDetail = "prompt ${prompts().prompt?.decisionKey} (was ${old.promptKey}), timer ${timers().state} (was ${old.timer})"
+                if (!context.check("The disappearing table withdraws the old prompt and timer before its removal", withdrawn, withdrawnDetail)) return false
+                val stillOld = states.gameSnapshot(tableId) != null && old.control?.gameId == tableId.toString() && automaticControl().snapshot() == old.control
+                val detail = "game ${states.gameSnapshot(tableId) != null}, automatic control ${automaticControl().snapshot()} (was ${old.control})"
+                context.check("While the removal is held the client keeps the old match and automatic control", stillOld, detail)
             }
         }
     }

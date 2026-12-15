@@ -16,11 +16,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.Table
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableBusySource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableBusySourceEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.MahjongTableGameActionService
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.EntityMahjongTileWallPresenter
-import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileDimensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistry
@@ -32,7 +28,6 @@ import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
 import net.minecraft.network.syncher.SynchedEntityData
 import net.minecraft.server.level.ServerLevel
-import net.minecraft.server.level.ServerPlayer
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
@@ -46,7 +41,6 @@ import net.minecraft.world.level.Level
 import org.koin.core.context.GlobalContext
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
-import kotlin.uuid.toKotlinUuid
 
 /**
  * 可自由放置的麻將牌 entity。
@@ -474,32 +468,18 @@ class MahjongTileEntity(
     }
 
     /**
-     * 牌局管理中的牌右鍵直接捨牌。
+     * 牌局管理中的牌右鍵。
      *
-     * 這裡先做一次廉價過濾：這張牌是否確實是互動玩家目前的手牌，過濾不過直接發布拒絕回饋、不送出
-     * 指令，避免點別人的手牌、牌牆或牌河都各送一趟權威流程。[MahjongTableGameActionService.discard]
-     * 內部仍會經過 `DiscardTileUseCase` 完整驗證（是否輪到這位玩家、振聽等規則限制），這裡的過濾
-     * 只是提早擋掉明顯不合理的點擊，不是唯一防線。
+     * - 客戶端：操作介面沒有先處理的點擊（例如自己回合直接點手牌捨牌）交給 [ManagedTileClientClicks]，送出帶著決策鍵的點牌封包；
+     *   伺服器依封包核對牌與決策，見 `MahjongTableGameActionService.clickManagedTile`。
+     * - 伺服器：原版的實體互動封包不派送、不回饋，只回傳已處理。各載入器可能另外送出原版互動封包，因此不能在這裡捨牌。
      *
      * @param player 嘗試操作這張受牌局管理麻將牌的玩家。
      */
     private fun interactManaged(player: Player): InteractionResult {
-        if (level().isClientSide) return InteractionResult.SUCCESS
-        val serverPlayer = player as? ServerPlayer ?: return InteractionResult.PASS
-        val tableId = managedTableId ?: return InteractionResult.PASS
-
-        val playerId = player.uuid.toKotlinUuid()
-        val tileId = logicalTileId ?: return InteractionResult.PASS
-        val services = GlobalContext.get().get<WorldRuntimeHolder>().find((level() as ServerLevel).server, WorldEntryKind.BUSINESS)?.services ?: return InteractionResult.PASS
-        val matchId = managedMatchId ?: return InteractionResult.PASS
-        val game = services.authoritativeStore.state.value.games[tableId]
-        when (val decision = ManagedTileInteraction.decide(game, matchId, playerId, tileId)) {
-            // 牌屬於已經結束的那一場：與派送時才發現換場一樣回報桌況已改變。
-            ManagedTileInteraction.TableChanged -> services.feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.TableChanged)
-            ManagedTileInteraction.NotOwnHandTile -> services.feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.IllegalGameAction)
-            is ManagedTileInteraction.Dispatch -> services.gameActionService.interactWithHandTile(serverPlayer, decision.tileId, decision.matchId)
-        }
-        return InteractionResult.CONSUME
+        if (!level().isClientSide) return InteractionResult.CONSUME
+        if (player.isLocalPlayer) ManagedTileClientClicks.handler?.invoke(this)
+        return InteractionResult.SUCCESS
     }
 
     /**

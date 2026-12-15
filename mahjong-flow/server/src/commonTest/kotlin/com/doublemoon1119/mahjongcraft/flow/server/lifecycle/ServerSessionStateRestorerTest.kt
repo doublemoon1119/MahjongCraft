@@ -28,14 +28,14 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
-import kotlin.test.assertSame
+import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 /** [ServerSessionStateRestorer] 的 membership 與決策排程恢復測試，以及重新排定失敗時的還原失敗。 */
 class ServerSessionStateRestorerTest {
-    /** 已載入的 Room／Game 應完整重建玩家歸屬與決策排程。 */
+    /** 讀檔安裝 Room／Game 後應完整重建玩家歸屬與決策排程。 */
     @Test
-    fun `test restore rebuilds memberships and decision timers`() = runTest {
+    fun `test installing loaded state rebuilds memberships and decision timers`() = runTest {
         val memberships = PlayerMembershipRepositoryImpl()
         val store = AuthoritativeStateStore()
         val gameRepository = componentValidatedGameRepository(store)
@@ -47,6 +47,7 @@ class ServerSessionStateRestorerTest {
             clock = clock,
         )
         val restorer = ServerSessionStateRestorer(
+            stateStore = store,
             memberships = memberships,
             decisionTimerManager = decisionTimerManager,
             decisionAvailabilityService = GameDecisionAvailabilityService(
@@ -82,10 +83,9 @@ class ServerSessionStateRestorerTest {
             rooms = mapOf(room.id to room),
             games = mapOf(game.id to Game(game, GameFlowConfig())),
         )
-        store.load(state)
+        restorer.installLoadedState(state)
 
-        restorer.restore(state)
-
+        assertEquals(room, store.state.value.rooms[room.id])
         assertEquals(room.id, memberships.getVenueId(roomPlayerId))
         assertEquals(game.id, memberships.getVenueId(gamePlayerId))
         assertEquals(game.id, memberships.getVenueId(otherGamePlayerId))
@@ -106,6 +106,7 @@ class ServerSessionStateRestorerTest {
             clock = clock,
         )
         val restorer = ServerSessionStateRestorer(
+            stateStore = store,
             memberships = memberships,
             decisionTimerManager = decisionTimerManager,
             decisionAvailabilityService = GameDecisionAvailabilityService(
@@ -155,6 +156,7 @@ class ServerSessionStateRestorerTest {
                 flowConfig = GameFlowConfig(),
             )
             val restorer = ServerSessionStateRestorer(
+                stateStore = store,
                 memberships = PlayerMembershipRepositoryImpl(),
                 decisionTimerManager = decisionTimerManager,
                 decisionAvailabilityService = GameDecisionAvailabilityService(
@@ -170,7 +172,8 @@ class ServerSessionStateRestorerTest {
 
             val actual = assertFailsWith<Throwable> { restorer.restore(state) }
 
-            assertSame(failure, actual)
+            // 跨協程丟出的錯誤可能被複製以補上堆疊，原本的錯誤在原因鏈上。
+            assertTrue(generateSequence(actual) { it.cause }.any { it === failure }, "$actual")
         }
     }
 }

@@ -31,17 +31,22 @@ class KickPlayerUseCase(
      * @param roomId 房間 Uuid。
      * @param operatorId 發起剔除請求的玩家 Uuid。
      * @param targetPlayerId 被剔除的目標玩家 Uuid。
+     * @param expectedInstanceId 只從這個房間實例（[RoomAdmissionState.instanceId]）剔除。房間已換成另一個實例時以
+     *   [RoomError.RoomLayoutConflict] 拒絕。null 時不檢查。
      * @return 剔除結果，成功時為 [Unit]，失敗時為 [RoomError]。
      */
     suspend operator fun invoke(
         roomId: Uuid,
         operatorId: Uuid,
         targetPlayerId: Uuid,
+        expectedInstanceId: Uuid? = null,
     ): Outcome<Unit, RoomError> {
         // 1. 以原子方式讀取房間、驗證業務規則並寫回，避免與其他房間操作（如玩家自行離開）產生競態
         val outcome = roomRepository.update(roomId) { room ->
             when {
                 room == null -> room to Outcome.Error(RoomError.RoomNotFound(roomId))
+                expectedInstanceId != null && room.admission.instanceId != expectedInstanceId ->
+                    room to Outcome.Error(RoomError.RoomLayoutConflict(roomId))
                 operatorId != room.hostId -> room to Outcome.Error(RoomError.NotHost(operatorId))
                 !room.playerIds.contains(targetPlayerId) -> room to Outcome.Error(RoomError.PlayerNotInRoom(targetPlayerId, roomId))
                 targetPlayerId == room.hostId -> room to Outcome.Error(RoomError.HostCannotKickSelf(targetPlayerId))

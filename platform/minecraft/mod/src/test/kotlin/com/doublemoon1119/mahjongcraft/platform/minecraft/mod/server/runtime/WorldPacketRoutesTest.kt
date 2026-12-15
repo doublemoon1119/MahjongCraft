@@ -20,6 +20,7 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.message.RoomActionDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.HandSortPreferenceUpdateMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ManagedTileClickDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionKindDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDirection
@@ -247,6 +248,17 @@ class WorldPacketRoutesTest {
                     tileIds = listOf("tile-1"),
                     submissionId = "submission",
                     panelMatchId = null,
+                ),
+            ),
+            Sample(
+                channel = MahjongChannels.managedTileClick,
+                serializer = ManagedTileClickDto.serializer(),
+                value = ManagedTileClickDto(
+                    entityId = Uuid.random().toString(),
+                    tableId = Uuid.random().toString(),
+                    matchId = Uuid.random().toString(),
+                    tileId = Uuid.random().toString(),
+                    decisionKey = "decision",
                 ),
             ),
             Sample(channel = MahjongChannels.requestSnapshot, serializer = Unit.serializer(), value = Unit),

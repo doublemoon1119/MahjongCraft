@@ -60,7 +60,7 @@ class TablePresentationBusyTrackerTest {
     @Test
     fun `excluding a lease ignores only that lease`() {
         val tracker = tracker()
-        val gate = TrackerGamePresentationBusyGate(tracker)
+        val gate = TrackerGamePresentationBusyGate(tracker, TableActivations.UNTRACKED)
         val tableId = Uuid.random()
         val matchId = lookup.matchOf(tableId)
         val owned = PendingLeaseReservation(tracker.beginPending(tableId, matchId, "round conclusion reservation"))

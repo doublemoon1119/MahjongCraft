@@ -124,7 +124,31 @@ class AuthoritativeStateStore(
      * @param block 持有寫入時執行的動作。
      * @return [block] 的結果。
      */
+    @RawAuthoritativeWrite
     suspend fun <T> writeVenue(venueId: Uuid, block: suspend (VenueWriteProof) -> T): T = venueWrites.write(venueId, block)
+
+    /**
+     * 不等待地持有 [venueId] 的寫入執行 [block]，例如在伺服器主執行緒上重建場地的呈現：持有期間沒有其他寫入，也沒有其他寫入
+     * 排入的呈現。
+     *
+     * @param T 結果型別。
+     * @param venueId 場地。
+     * @param block 持有寫入時執行的動作。
+     * @return [block] 的結果。場地正被持有、已有登記的等待者、仍在初始化或寫入入口已關閉時為 null，不執行 [block]。
+     */
+    @RawAuthoritativeWrite
+    suspend fun <T : Any> tryWriteVenue(venueId: Uuid, block: suspend (VenueWriteProof) -> T): T? = (venueWrites.tryWrite(venueId, block) as? ImmediateVenueWrite.Acquired)?.value
+
+    /**
+     * 不等待地持有 [venueId] 的寫入執行 [block]，例如在伺服器主執行緒上重建場地的呈現：持有期間沒有其他寫入，也沒有其他寫入
+     * 排入的呈現。[block] 拿不到寫入證明，不能在持有內寫入權威狀態，見 [tryWriteVenue]。
+     *
+     * @param T 結果型別。
+     * @param venueId 場地。
+     * @param block 持有寫入時執行的動作。
+     * @return [block] 的結果。場地正被持有、已有登記的等待者、仍在初始化或寫入入口已關閉時為 null，不執行 [block]。
+     */
+    suspend fun <T : Any> tryHoldVenue(venueId: Uuid, block: suspend () -> T): T? = tryWriteVenue(venueId) { block() }
 
     /**
      * 同 [writeVenue]；[immediate] 為 true 時不等待：場地正被持有或已有登記的等待者時立即拒絕，不執行 [block]。
@@ -193,6 +217,9 @@ class AuthoritativeStateStore(
      * 與 [state] 在同一個寫入點替換，讀一次就得到一致的配對。依權威狀態對外送出內容、需要判斷計算後是否發生過載入替換的一方使用這個值。
      */
     val published: StateFlow<PublishedAuthoritativeState> = ProjectedStateFlow(publication) { it.publishedState() }
+
+    /** 離開場地的場次的接收者，依登記順序，見 [addDepartedMatchListener]。整份以原子方式替換。 */
+    private val departedMatchListeners = AtomicReference(emptyList<DepartedMatchListener>())
 
     /** 已提交事實的接收者。同一交易的提交與釋放通知使用同一個接收者快照。 */
     @Volatile private var committedFactsListener: CommittedFactsListener = CommittedFactsListener.NONE
@@ -532,6 +559,18 @@ class AuthoritativeStateStore(
     }
 
     /**
+     * 加入離開場地的場次的接收者，排在先前登記的接收者之後。不補發先前的交易。
+     *
+     * @param listener 接收者。
+     */
+    fun addDepartedMatchListener(listener: DepartedMatchListener) {
+        while (true) {
+            val current = departedMatchListeners.load()
+            if (departedMatchListeners.compareAndSet(current, current + listener)) return
+        }
+    }
+
+    /**
      * 設定終局事實的接收者，取代先前設定的接收者。
      *
      * 設定了接收者（不是 [MatchResultFactSink.NONE]）時，一場對局第一次以帶有終局結果的狀態提交，就登記一筆
@@ -548,6 +587,21 @@ class AuthoritativeStateStore(
      */
     fun setMatchResultFactSink(sink: MatchResultFactSink) {
         matchResultFactSink = sink
+    }
+
+    /** 場地能不能接受寫入，見 [setVenueAvailability]。 */
+    @Volatile private var venueAvailability: VenueAvailability = VenueAvailability.ALWAYS
+
+    /**
+     * 設定判斷場地可不可用的來源，取代先前設定的來源。
+     *
+     * 交易改變了某個場地的房間或對局，而那個場地不可用時，除非交易標明 [AuthoritativeStateUpdate.unavailableVenueWrite]，
+     * 或在 [allowingUnavailableVenue] 之內，整筆交易以 [VenueUnavailableException] 拒絕，不寫入任何變更，也不執行任何提交後通知。
+     *
+     * @param availability 來源。傳入 [VenueAvailability.ALWAYS] 即不再拒絕。
+     */
+    fun setVenueAvailability(availability: VenueAvailability) {
+        venueAvailability = availability
     }
 
     /**
@@ -778,10 +832,11 @@ class AuthoritativeStateStore(
      * 1. 擷取終局事實的資料。
      * 2. 準備存檔內容，見 [prepareSave]。
      * 3. 在發布許可內把存檔交給存檔目標、採用新狀態，見 [publishInPermit]。
-     * 4. 登記終局事實。
-     * 5. 交給 [receiptSink] 每個對局改變的場地的回執。
-     * 6. 標記待保存。
-     * 7. 執行 [afterAdopted]。
+     * 4. 把離開場地的場次交給 [DepartedMatchListener]。
+     * 5. 登記終局事實。
+     * 6. 交給 [receiptSink] 每個對局改變的場地的回執。
+     * 7. 標記待保存。
+     * 8. 執行 [afterAdopted]。
      *
      * 每個通知的失敗依 [notifyCommitCallback] 處理，不會讓之後的通知被跳過。
      *
@@ -823,6 +878,12 @@ class AuthoritativeStateStore(
         }
         val departed = departedMatchIds(previous, nextState)
         retiredMatchIds += departed
+        if (departed.isNotEmpty()) {
+            val departures = previous.games.values.filter { it.matchId in departed }.map { old ->
+                DepartedMatch(venueId = old.id, matchId = old.matchId, venueHasGame = nextState.games[old.id] != null)
+            }
+            departedMatchListeners.load().forEach { listener -> notifyCommitCallback(failures, CommitCallback.DEPARTED_MATCHES) { listener.onDeparted(departures) } }
+        }
         matchResultsSeen -= departed
         nextState.games.values.filter { it.matchResult != null }.mapTo(matchResultsSeen) { it.matchId }
         val facts = captures.map { (game, attachment) ->
@@ -972,6 +1033,7 @@ class AuthoritativeStateStore(
      * @throws IllegalStateException 要求寫入證明，而場地寫入既不在初始化階段，也不是已關閉並排空。
      * @throws AuthoritativeRuntimeEndedException 租約已撤銷或已退休；不改任何東西。
      */
+    @RawAuthoritativeWrite
     suspend fun load(state: AuthoritativeStateSnapshot) = mutex.withLock {
         if (enforcesVenueWriteProofs) {
             check(venueWrites.phase == VenueWritePhase.INITIALIZING || venueWrites.isClosedAndDrained) { "Authoritative state may only be loaded while initializing or after a drained close" }
@@ -1197,9 +1259,11 @@ class AuthoritativeStateStore(
      * @return [block] 產生的交易結果。
      * @throws AuthoritativeStateBusyException 不允許等待且已有其他交易時拋出，尚未執行本次修改。
      * @throws AuthoritativeRuntimeEndedException 租約已撤銷、已退休或存檔容器已凍結時拋出，不寫入任何變更。
+     * @throws VenueUnavailableException 改變了不可用的場地，而且交易沒有標明可在不可用時寫入，見 [setVenueAvailability]。不寫入任何變更。
      * @throws IllegalStateException 任一對局的開局世代不符規則、決策修訂需要加一卻已是 [Long] 的最大值，或重用了這一代用過的場次時拋出，
      *   不寫入任何變更。
      */
+    @RawAuthoritativeWrite
     suspend fun <T> update(
         waitForLock: Boolean = true,
         held: VenueWriteProof? = null,
@@ -1224,6 +1288,7 @@ class AuthoritativeStateStore(
         var adoption: Adoption? = null
         var afterReleased: (() -> Unit)? = null
         val receiptSink = currentCoroutineContext()[CommitReceiptSink]
+        val unavailableWriteScope = currentCoroutineContext()[UnavailableVenueWriteScope]?.write
         try {
             withWriteLock(waitForLock) {
                 checkWritable()
@@ -1235,6 +1300,7 @@ class AuthoritativeStateStore(
                 )
                 checkMatchArrivals(previous = currentState, next = update.state, retiredMatchIds = retiredMatchIds)
                 if (enforcesVenueWriteProofs) checkWriteProof(update, previous = currentState)
+                if ((update.unavailableVenueWrite ?: unavailableWriteScope) == null) checkVenuesAvailable(previous = currentState, next = update.state)
                 var recording = restoreDecisions(update.state)
                 update.state.games.values.forEach { game ->
                     if (currentState.games[game.id]?.matchId != game.matchId) {
@@ -1403,6 +1469,20 @@ class AuthoritativeStateStore(
         val proof = checkNotNull(update.writeProof) { "Venue write without proof: $changed" }
         check(proof.lease === writeLease) { "Venue write proof belongs to another runtime" }
         changed.forEach { venueId -> proof.checkUsable(venueId) }
+    }
+
+    /**
+     * 確認交易改變的每個場地（房間或對局）都可用，見 [setVenueAvailability]。
+     *
+     * @param previous 交易前的狀態。
+     * @param next 交易要採用的狀態。
+     * @throws VenueUnavailableException 有改變的場地不可用。
+     */
+    private fun checkVenuesAvailable(previous: AuthoritativeStateSnapshot, next: AuthoritativeStateSnapshot) {
+        val availability = venueAvailability
+        if (availability === VenueAvailability.ALWAYS) return
+        val changedRooms = (previous.rooms.keys + next.rooms.keys).filterTo(mutableSetOf()) { venueId -> previous.rooms[venueId] != next.rooms[venueId] }
+        (changedVenues(previous, next) + changedRooms).firstOrNull { venueId -> !availability.isAvailable(venueId) }?.let { throw VenueUnavailableException(it) }
     }
 
     /**

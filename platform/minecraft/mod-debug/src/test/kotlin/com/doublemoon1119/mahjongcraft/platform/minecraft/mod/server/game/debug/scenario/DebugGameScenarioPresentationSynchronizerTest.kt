@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableP
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationBatchResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationMatchLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableActivations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.MinecraftPresentationServerThread
@@ -62,7 +63,7 @@ class DebugGameScenarioPresentationSynchronizerTest {
         }
     }
 
-    /** 場地目前就是載入的開局：提交整批，發布器收到清牌；佇列沒有在執行時這一批被拒。 */
+    /** 場地目前就是載入的開局：提交整批；可操作情境由平台直接擺桌，不經正式呈現介面；佇列沒有在執行時這一批被拒。 */
     @Test
     fun `a scenario of the current opening is admitted as one batch`() = runBlocking {
         val loaded = game(matchId = Uuid.random(), openingGeneration = 3L)
@@ -72,7 +73,7 @@ class DebugGameScenarioPresentationSynchronizerTest {
 
         val admitted = assertIs<DebugGameScenarioAdmission.Admitted>(admission)
         assertEquals(PresentationBatchResult.REJECTED, admitted.result())
-        assertEquals(listOf("clearPlayerTiles"), fixture.publisher.getPresentedOpenings(loaded.id).map { it.operation }.take(1))
+        assertTrue(fixture.publisher.getPresentedOpenings(loaded.id).isEmpty())
     }
 
     /**
@@ -107,7 +108,7 @@ class DebugGameScenarioPresentationSynchronizerTest {
         val synchronizer = DebugGameScenarioPresentationSynchronizer(
             tableLocationRegistry = TableLocationRegistry(),
             presentationCleaner = TablePresentationCleaner(
-                winCelebrationEffectScheduler = WinCelebrationEffectScheduler(EntitySpawnGateway(EntitySpawnRefusals()), ActiveTablePresentations { null }),
+                winCelebrationEffectScheduler = WinCelebrationEffectScheduler(EntitySpawnGateway(EntitySpawnRefusals(), TableActivations.UNTRACKED), ActiveTablePresentations { null }),
                 activeTablePresentations = ActiveTablePresentations { null },
             ),
             presentationPublisher = DebugGameScenarioPresentationPublisher(
@@ -115,6 +116,7 @@ class DebugGameScenarioPresentationSynchronizerTest {
                 moduleRegistry = MahjongModuleRegistryImpl(),
                 componentRegistry = ComponentRegistryImpl(),
             ),
+            snapshotPresenter = { _, _ -> true },
             matchLookup = matchLookup,
             ownership = TablePresentationOwnership(
                 queue = TablePresentationQueue(tickScheduler = { _, _ -> DisposableHandle {} }, sessionState = NoSessionState),
@@ -122,6 +124,7 @@ class DebugGameScenarioPresentationSynchronizerTest {
                 busyTracker = TablePresentationBusyTracker(matchLookup, TableLocationRegistry()).apply { markSeeded() },
                 holds = TablePresentationHolds(),
                 settlementListeners = TablePresentationSettlementListeners(),
+                activations = TableActivations.UNTRACKED,
             ),
         )
     }

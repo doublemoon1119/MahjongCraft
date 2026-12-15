@@ -9,7 +9,7 @@ import kotlin.uuid.Uuid
  * 各桌最後一次呈現的場次、桌況與擺放。之後同一場的步驟與它比較。
  *
  * - 一個伺服器 session 一份，由發布器、session 狀態與中止效果共用。
- * - 回房只移除擷取當下的那一份（[removeIfSame]），中止只移除那一場的（[removeMatch]），所以之後才寫入的新呈現不受影響。
+ * - 回房與中止只移除那一場的（[removeMatch]），所以之後才寫入的新一場呈現不受影響。
  */
 class PresentedTables {
     /** 各桌的呈現結果。 */
@@ -60,16 +60,6 @@ class PresentedTables {
      */
     internal fun remove(venueId: Uuid) {
         byVenue.remove(venueId)
-    }
-
-    /**
-     * 只在桌子目前的呈現結果就是 [expected] 這一份（同一個物件）時移除。內容相等的另一份不算。
-     *
-     * @param venueId 桌子識別碼。
-     * @param expected 擷取的呈現結果。
-     */
-    internal fun removeIfSame(venueId: Uuid, expected: PresentedTable) {
-        update(venueId) { presented -> presented.takeUnless { it === expected } }
     }
 
     /**

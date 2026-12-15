@@ -54,10 +54,10 @@ class GameDecisionTimeoutServiceTest {
         val advances = AutomatedAdvanceManager(
             scope = backgroundScope,
             dispatcher = StandardTestDispatcher(testScheduler),
-            advanceOnce = { gameId ->
+            advanceOnce = { gameId, _ ->
                 advanced += gameId
                 gate.await()
-                false
+                null
             },
             failureReporter = { _, error -> throw error },
         )
@@ -93,7 +93,7 @@ class GameDecisionTimeoutServiceTest {
         val advances = AutomatedAdvanceManager(
             scope = backgroundScope,
             dispatcher = StandardTestDispatcher(testScheduler),
-            advanceOnce = { false },
+            advanceOnce = { _, _ -> null },
             failureReporter = { _, error -> throw error },
         )
         val game = reactionGame()
@@ -109,6 +109,64 @@ class GameDecisionTimeoutServiceTest {
         assertEquals(false, advances.isAdvancing(game.id))
     }
 
+    /** 計時在認領交易寫入之前才停住時不認領：對局不進入強制自動操作，也不請求推進。 */
+    @Test
+    fun `a timer hold that starts right before the claim keeps the decision`() = runTest {
+        val repository = FakeGameRepository()
+        val clock = ManualClock()
+        val timers = GameDecisionTimerManager(repository, GameDecisionAuthorityResolver(), PlayerDecisionTimerFactory(clock), clock)
+        val advances = AutomatedAdvanceManager(
+            scope = backgroundScope,
+            dispatcher = StandardTestDispatcher(testScheduler),
+            advanceOnce = { _, _ -> null },
+            failureReporter = { _, error -> throw error },
+        )
+        val game = reactionGame()
+        repository.setGame(game)
+        timers.reconcile(game.id)
+        clock.now = 25_000.milliseconds
+        var held = false
+        repository.beforeWrite = { held = true }
+        val service = GameDecisionTimeoutService(
+            timerManager = timers,
+            advanceManager = advances,
+            busyGate = FakeGamePresentationBusyGate(),
+            gameplayAdmission = GameplayAdmission.ALWAYS,
+            timerHold = DecisionTimerHold { venueId -> held && venueId == game.id },
+        )
+
+        assertEquals(false, service.processExpiredDecisions(game.id))
+        assertEquals(emptySet(), repository.getGame(game.id)!!.forcedAutoPlayPlayerIds)
+        assertEquals(false, advances.isAdvancing(game.id))
+    }
+
+    /** 認領採用後請求的推進只接受認領的那一場，場地之後換成另一場時不推進那一場。 */
+    @Test
+    fun `a claim requests the advance of the claimed match only`() = runTest {
+        val repository = FakeGameRepository()
+        val clock = ManualClock()
+        val timers = GameDecisionTimerManager(repository, GameDecisionAuthorityResolver(), PlayerDecisionTimerFactory(clock), clock)
+        val accepted = mutableListOf<Set<Uuid>?>()
+        val advances = AutomatedAdvanceManager(
+            scope = backgroundScope,
+            dispatcher = StandardTestDispatcher(testScheduler),
+            advanceOnce = { _, acceptedMatches ->
+                accepted += acceptedMatches
+                null
+            },
+            failureReporter = { _, error -> throw error },
+        )
+        val game = reactionGame()
+        repository.setGame(game)
+        timers.reconcile(game.id)
+        clock.now = 25_000.milliseconds
+
+        assertEquals(true, GameDecisionTimeoutService(timers, advances, FakeGamePresentationBusyGate(), gameplayAdmission = GameplayAdmission.ALWAYS).processExpiredDecisions(game.id))
+        testScheduler.runCurrent()
+
+        assertEquals(listOf<Set<Uuid>?>(setOf(game.matchId)), accepted)
+    }
+
     /** 不准許遊戲推進時不認領：對局不進入強制自動操作，也不請求推進；准許之後認領一次。 */
     @Test
     fun `a held gameplay keeps the expired decision until admitted`() = runTest {
@@ -119,7 +177,7 @@ class GameDecisionTimeoutServiceTest {
         val advances = AutomatedAdvanceManager(
             scope = backgroundScope,
             dispatcher = StandardTestDispatcher(testScheduler),
-            advanceOnce = { false },
+            advanceOnce = { _, _ -> null },
             failureReporter = { _, error -> throw error },
         )
         val game = reactionGame()
@@ -147,7 +205,7 @@ class GameDecisionTimeoutServiceTest {
         val advances = AutomatedAdvanceManager(
             scope = backgroundScope,
             dispatcher = StandardTestDispatcher(testScheduler),
-            advanceOnce = { false },
+            advanceOnce = { _, _ -> null },
             failureReporter = { _, error -> throw error },
         )
         val game = reactionGame()
@@ -176,9 +234,9 @@ class GameDecisionTimeoutServiceTest {
         val advances = AutomatedAdvanceManager(
             scope = backgroundScope,
             dispatcher = StandardTestDispatcher(testScheduler),
-            advanceOnce = { gameId ->
+            advanceOnce = { gameId, _ ->
                 requested += gameId
-                false
+                null
             },
             failureReporter = { _, error -> throw error },
         )
@@ -222,9 +280,9 @@ class GameDecisionTimeoutServiceTest {
         val advances = AutomatedAdvanceManager(
             scope = backgroundScope,
             dispatcher = StandardTestDispatcher(testScheduler),
-            advanceOnce = { gameId ->
+            advanceOnce = { gameId, _ ->
                 requested += gameId
-                false
+                null
             },
             failureReporter = { _, error -> throw error },
         )
@@ -274,9 +332,9 @@ class GameDecisionTimeoutServiceTest {
         val advances = AutomatedAdvanceManager(
             scope = backgroundScope,
             dispatcher = StandardTestDispatcher(testScheduler),
-            advanceOnce = { gameId ->
+            advanceOnce = { gameId, _ ->
                 requested += gameId
-                false
+                null
             },
             failureReporter = { _, error -> throw error },
         )
@@ -323,9 +381,9 @@ class GameDecisionTimeoutServiceTest {
         val advances = AutomatedAdvanceManager(
             scope = backgroundScope,
             dispatcher = StandardTestDispatcher(testScheduler),
-            advanceOnce = { gameId ->
+            advanceOnce = { gameId, _ ->
                 requested += gameId
-                false
+                null
             },
             failureReporter = { _, error -> throw error },
         )

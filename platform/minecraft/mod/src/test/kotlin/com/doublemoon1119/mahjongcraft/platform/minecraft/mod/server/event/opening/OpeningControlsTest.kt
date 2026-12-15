@@ -198,6 +198,35 @@ class OpeningControlsTest {
         assertEquals(emptyList(), controls.obligations(next))
     }
 
+    /**
+     * 同一場的下一個開局在重設之前結束時，它繼承的清理在牌牆結算當下履行，不等再下一個開局；
+     * 已被取代的控制沒有東西可履行，控制自己發布的資源也不在其中，所以清理不會碰到之後開局自己的資源。
+     */
+    @Test
+    fun `a wall that settles before its reset fulfils what it inherited`() {
+        val controls = OpeningControls()
+        val log = mutableListOf<String>()
+        val first = controls.install(venueId, matchId, 0L)
+        val inherited = recording("first reservation", log)
+        controls.publishResource(first, inherited)
+        val second = controls.install(venueId, matchId, 1L)
+
+        controls.settleWithoutReset(second)
+
+        assertEquals(listOf("first reservation"), log)
+        assertEquals(emptyList(), controls.obligations(second))
+
+        val third = controls.install(venueId, matchId, 2L)
+        val own = recording("third reservation", log)
+        controls.publishResource(third, own)
+        controls.settleWithoutReset(second)
+        controls.settleWithoutReset(third)
+
+        assertEquals(listOf("first reservation"), log, "The newer opening's own reservation stays with it")
+        val fourth = controls.install(venueId, matchId, 3L)
+        assertEquals(listOf(own), controls.obligations(fourth))
+    }
+
     /** 退休履行期間安裝的新控制收到沒有完成的步驟。 */
     @Test
     fun `a control installed during retirement inherits the unfinished steps`() {
@@ -377,6 +406,26 @@ class OpeningControlsTest {
         val late = controls.install(venueId, matchId, 1L)
         assertNull(controls.closeReservation(late))
         assertFalse(controls.fillReservation(late, obligation("after close")))
+    }
+
+    /** 沒有擲骰或發牌項目接手時才關閉預約槽：有項目被接受時由它結算，這裡不動。 */
+    @Test
+    fun `an unclaimed reservation closes only without a dice or deal item`() {
+        val controls = OpeningControls()
+        val unclaimed = controls.install(venueId, matchId, 0L)
+        val kept = obligation("unclaimed")
+        assertTrue(controls.fillReservation(unclaimed, kept))
+        assertSame(kept, controls.closeUnclaimedReservation(unclaimed))
+        assertFalse(controls.fillReservation(unclaimed, obligation("after close")))
+
+        listOf<OpeningControl.() -> Unit>({ diceAdmitted = true }, { dealAdmitted = true }).forEachIndexed { index, claim ->
+            val claimed = controls.install(venueId, matchId, index + 1L)
+            val reservation = obligation("claimed $index")
+            assertTrue(controls.fillReservation(claimed, reservation))
+            controls.admit(claimed, claim)
+            assertNull(controls.closeUnclaimedReservation(claimed))
+            assertSame(reservation, controls.closeReservation(claimed))
+        }
     }
 
     /** 發牌屏障只交給確切的開局。 */

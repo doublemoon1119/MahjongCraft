@@ -117,6 +117,20 @@ class ActiveTablePresentationsTest {
         assertFalse(active.isActive(tableId, key))
     }
 
+    /** 只有預覽尚未結束的展示桌算是預覽；有對局的桌子不算。 */
+    @Test
+    fun `only a table with an ongoing preview is a preview`() {
+        matches[otherTableId] = Uuid.random()
+        assertNotNull(active.current(otherTableId))
+        assertFalse(active.isPreview(tableId))
+
+        active.previewKey(tableId)
+        assertTrue(active.isPreview(tableId))
+        assertFalse(active.isPreview(otherTableId))
+        active.endPreview(tableId)
+        assertFalse(active.isPreview(tableId))
+    }
+
     /** 明確作廢、移除桌子或結束預覽時記下桌子，取出一次後清空；修剪與沒有紀錄的作廢不記。 */
     @Test
     fun `explicit retirements are drained once`() {
@@ -145,5 +159,42 @@ class ActiveTablePresentationsTest {
         matches[tableId] = Uuid.random()
 
         assertFalse(active.isActive(tableId, Uuid.random()))
+    }
+
+    /** 讀檔得到的識別碼在接手判斷之前只是候選：等待，不算有效；接手且仍是同一場時生效。 */
+    @Test
+    fun `an imported key waits and becomes active once adopted`() {
+        val match = Uuid.random().also { matches[tableId] = it }
+        val key = Uuid.random()
+
+        active.importCandidate(tableId, match, key)
+
+        assertTrue(active.isCandidate(tableId, key))
+        assertFalse(active.isActive(tableId, key))
+        assertTrue(active.adoptCandidate(tableId))
+        assertFalse(active.isCandidate(tableId, key))
+        assertTrue(active.isActive(tableId, key))
+        assertEquals(key, active.existing(tableId, match))
+        assertEquals(key, active.admit(tableId, match))
+    }
+
+    /** 改為重建時捨棄候選；接手時已換場也不生效。兩者都排入場地的重新判斷。 */
+    @Test
+    fun `a dropped or outdated candidate never becomes active`() {
+        val match = Uuid.random().also { matches[tableId] = it }
+        val dropped = Uuid.random()
+        active.importCandidate(tableId, match, dropped)
+
+        active.dropCandidate(tableId)
+
+        assertFalse(active.isCandidate(tableId, dropped))
+        assertFalse(active.isActive(tableId, dropped))
+        assertEquals(setOf(tableId), active.drainRetiredVenues())
+
+        val outdated = Uuid.random()
+        active.importCandidate(tableId, Uuid.random(), outdated)
+        assertFalse(active.adoptCandidate(tableId))
+        assertFalse(active.isActive(tableId, outdated))
+        assertEquals(setOf(tableId), active.drainRetiredVenues())
     }
 }

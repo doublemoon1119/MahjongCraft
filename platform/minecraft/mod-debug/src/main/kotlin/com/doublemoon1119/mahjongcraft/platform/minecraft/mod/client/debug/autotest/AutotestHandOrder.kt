@@ -147,13 +147,20 @@ private fun AutotestContext.tileEntities(): Map<Uuid, MahjongTileEntity> = curre
  * @param tableId 桌子。
  * @return 以邏輯牌識別碼為鍵的牌。
  */
-internal fun currentMatchTiles(client: Minecraft, tableId: Uuid): Map<Uuid, MahjongTileEntity> {
-    val matchId = GlobalContext.get().get<ClientMahjongStateStore>().matchId(tableId)
-    return client.level?.entitiesForRendering()?.filterIsInstance<MahjongTileEntity>().orEmpty()
-        .filter { tile -> !tile.isRemoved && tile.managedTableId == tableId }
-        .mapNotNull { tile -> tile.snapshotTileId(matchId)?.let { it to tile } }
-        .toMap()
-}
+internal fun currentMatchTiles(client: Minecraft, tableId: Uuid): Map<Uuid, MahjongTileEntity> = matchTiles(client, tableId, GlobalContext.get().get<ClientMahjongStateStore>().matchId(tableId))
+
+/**
+ * 客戶端載入的牌中，屬於 [tableId] 這張桌子 [matchId] 那一場的牌，例如對局狀態還沒送到用戶端的新一場。
+ *
+ * @param client 客戶端。
+ * @param tableId 桌子。
+ * @param matchId 場次；為 null 時沒有牌。
+ * @return 以邏輯牌識別碼為鍵的牌。
+ */
+internal fun matchTiles(client: Minecraft, tableId: Uuid, matchId: Uuid?): Map<Uuid, MahjongTileEntity> = client.level?.entitiesForRendering()?.filterIsInstance<MahjongTileEntity>().orEmpty()
+    .filter { tile -> !tile.isRemoved && tile.managedTableId == tableId }
+    .mapNotNull { tile -> tile.snapshotTileId(matchId)?.let { it to tile } }
+    .toMap()
 
 /**
  * 讀取本人在這張桌子的手牌排列。

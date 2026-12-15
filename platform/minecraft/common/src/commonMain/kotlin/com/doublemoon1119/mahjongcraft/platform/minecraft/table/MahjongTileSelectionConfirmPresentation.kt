@@ -15,6 +15,8 @@ import kotlin.uuid.Uuid
  * 上方。
  * @property holderId 這個面板屬於哪位玩家。只有這位玩家的 client 會實際畫出來，見
  * `MahjongTileSelectionConfirmEntity` KDoc 的取捨說明。
+ * @property decisionKey 面板所屬決策的提示決策鍵。面板記下它：同一決策重複的開始不重裝，結束只清這個決策的面板，客戶端也只讓
+ * 它確認同一個決策的選擇。
  */
 data class MahjongTileSelectionConfirmPresentation(
     val tableId: Uuid,
@@ -24,4 +26,5 @@ data class MahjongTileSelectionConfirmPresentation(
     val seatLayout: MahjongTableSeatLayout,
     val seatIndex: Int,
     val holderId: Uuid,
+    val decisionKey: String,
 )

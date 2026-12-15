@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSett
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchSettlementPresentationRequest
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
@@ -17,6 +18,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.service.OpeningWallStruc
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.PresentationReservation
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.toPresentation
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContextResolver
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.playerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
@@ -201,6 +204,7 @@ import kotlin.uuid.Uuid
  * @property tableStateDelivery 在呈現排定時捕捉桌子來源，手牌排列以這個來源寫入。
  * @property worldTickWaiter 等待指定世界時間的工具。
  * @property visibilityPolicy 以公共讀取者裁切全桌共用演出的牌面與外觀。
+ * @property actionContextResolver 選牌面板生效前重算玩家目前的決策。
  */
 class ServerThreadGamePresentationPublisher(
     private val characters: AiCharacterManager,
@@ -246,7 +250,11 @@ class ServerThreadGamePresentationPublisher(
     private val tableStateDelivery: TableStateDelivery,
     private val worldTickWaiter: WorldTickWaiter,
     private val visibilityPolicy: GameVisibilityPolicy,
-) : GamePresentationPublisher {
+    private val actionContextResolver: PlayerActionContextResolver,
+) : GamePresentationPublisher,
+    TableSnapshotPresenter,
+    TableSnapshotAdopter,
+    MatchSettlementReplay {
     /** 呈現略過、生成失敗與排程狀態的診斷記錄。 */
     private val logger = mahjongCraftLogger(ServerThreadGamePresentationPublisher::class)
 
@@ -479,18 +487,37 @@ class ServerThreadGamePresentationPublisher(
             },
         )
         if (serverHolder.current() == null) return
+        // 對局結束：通知只屬於這桌的暫存設定清掉，不跨到下一場；gameId 就是該桌的 tableId（整個呈現層都以它查桌）。
+        // 在發布時通知，不放在呈現工作內：呈現因換場、桌子不見或重建而略過時，通知仍要送出。
+        tableEndListeners.notifyTableEnded(gameId)
+        launchMatchSettlement(gameId, matchId, request, operation = "publishMatchSettlement")
+    }
+
+    override fun replay(game: Game) {
+        if (serverHolder.current() == null) return
+        val request = MatchSettlementPresentationRequest.of(game, moduleRegistry.getModule(game.tableState.config).id)
+        launchMatchSettlement(game.id, game.matchId, request, operation = "replayMatchSettlement")
+    }
+
+    /**
+     * 加入排出整場結算面板的呈現工作，加入當下讓整桌忙碌，面板生成後把整桌呈現期限延長到面板結束。
+     *
+     * @param gameId 桌子識別碼。
+     * @param matchId 已結束的場次。
+     * @param request 面板顯示的資料。
+     * @param operation 診斷記錄與忙碌標記使用的名稱。
+     */
+    private fun launchMatchSettlement(gameId: Uuid, matchId: Uuid, request: MatchSettlementPresentationRequest, operation: String) {
         ownership.launch(
             venueId = gameId,
             matchId = matchId,
-            operation = "publishMatchSettlement",
+            operation = operation,
             blocksTable = true,
             capture = { activeTablePresentations.admit(gameId, matchId) },
         ) { world, presentationKey, _ ->
-            // 對局結束：通知只屬於這桌的暫存設定清掉，不跨到下一場；gameId 就是該桌的 tableId（整個呈現層都以它查桌）。
-            tableEndListeners.notifyTableEnded(gameId)
-            if (presentationKey == null || !presentationStillActive(gameId, presentationKey, "publishMatchSettlement")) return@launch
+            if (presentationKey == null || !presentationStillActive(gameId, presentationKey, operation)) return@launch
             try {
-                val resolved = tableContexts.resolve(world.server, gameId, "publishMatchSettlement") ?: return@launch
+                val resolved = tableContexts.resolve(world.server, gameId, operation) ?: return@launch
                 val end = matchSettlementScheduler.schedule(
                     world = resolved.world,
                     tableId = gameId,
@@ -503,7 +530,7 @@ class ServerThreadGamePresentationPublisher(
                 )
                 if (end != null) resolved.tableState.extendPresentationUntil(end)
             } catch (cause: Exception) {
-                logger.warn("Failed to publish match settlement for gameId={}", gameId, cause)
+                logger.warn("Failed to present the match settlement for gameId={} ({})", gameId, operation, cause)
             }
         }
     }
@@ -738,7 +765,8 @@ class ServerThreadGamePresentationPublisher(
         val controlId = control.controlId
         val center = centerReservationOf(control)
         val step = CenterReservationRelease(
-            release = { tablePropPresenter.releaseCenter(center) },
+            // 釋放的是這一場最後一份生效中的預約時先標成待重擺，下面的重擺被中斷時由之後的 tick 補畫。
+            release = { tablePropPresenter.releaseCenter(center).also { last -> if (last) restoreDebts.markRepaintDue(gameId, control.matchId) } },
             repaint = { tableProps.repaintOwned(server, gameId, control.matchId, "centerReservation", scheduleRetry = true) },
         )
         return RetirementObligation(
@@ -862,6 +890,10 @@ class ServerThreadGamePresentationPublisher(
      * - 實體牌牆：呈現前讓預約生效（移除桌中央的物件）；呈現成功時記錄開門資料並把預約交給擲骰。
      * - 沒有實體牌牆：清除桌上的牌牆。
      * - 結算時牌牆結果尚未設定就記為失敗，釋放沒有交出的預約。
+     * - 結算時還沒有做重設（例如在重設之前被取消，或解析不到桌子）就當場履行繼承的清理：只有牌牆項目會做重設，
+     *   不等之後的開局。
+     * - 在一批呈現（[PresentationBatch]）中被接受時，這一批結束還沒有擲骰或發牌項目被接受（例如之後的一步被拒或丟出例外），
+     *   就排入一份工作關閉預約槽並釋放槽中的預約，不讓桌中央一直空著等下一次開局。
      *
      * @param gameId 桌子識別碼。
      * @param matchId 開局所屬場次。
@@ -871,12 +903,14 @@ class ServerThreadGamePresentationPublisher(
      */
     private fun publishOpeningWall(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, content: WallContent?) {
         val reservation = AtomicReference<RetirementObligation?>()
-        ownership.submitOpening(gameId, matchId, "publishWallStructure", blocksTable = true) {
+        var admitted: OpeningControl? = null
+        val accepted = ownership.submitOpening(gameId, matchId, "publishWallStructure", blocksTable = true) {
             val control = installOpening(gameId, matchId, openingGeneration, roundSerial) ?: return@submitOpening null
             if (control.wallAdmitted) {
                 logger.warn("Skipped a second opening wall of the same opening: gameId={} generation={}", gameId, openingGeneration)
                 return@submitOpening null
             }
+            admitted = control
             OpeningAdmission(
                 body = { context, awaitHolds -> runOpeningWall(context, control, content, reservation, awaitHolds) },
                 settlement = listOf(
@@ -886,9 +920,31 @@ class ServerThreadGamePresentationPublisher(
                     PresentationSettlementAction("release the center reservation kept by the wall", worldAffine = true) {
                         reservation.getAndSet(null)?.let { kept -> openingControls.fulfil(control, kept) }
                     },
+                    PresentationSettlementAction("settle the inherited cleanup the wall did not reset", worldAffine = true) {
+                        openingControls.settleWithoutReset(control)
+                    },
                 ),
                 publish = { openingControls.admit(control) { wallAdmitted = true } },
             )
+        }
+        val control = admitted
+        if (accepted && control != null && content?.openingDiceCounts?.isNotEmpty() == true) {
+            PresentationBatch.current()?.onSealed { releaseUnclaimedReservation(control) }
+        }
+    }
+
+    /**
+     * 一批開局項目結束時，牌牆之後沒有擲骰或發牌項目被接受，就排入一份工作關閉預約槽並釋放槽中的預約，見 [publishOpeningWall]。
+     *
+     * - 工作排在牌牆項目之後；牌牆還沒放入預約時關閉的槽讓牌牆在結算時自己釋放。
+     * - 佇列不接受時由退休清理預約。
+     *
+     * @param control 牌牆項目的開局控制。
+     */
+    private fun releaseUnclaimedReservation(control: OpeningControl) {
+        if (control.diceAdmitted || control.dealAdmitted) return
+        ownership.launchForVenue(control.venueId, "releaseUnclaimedCenterReservation") { _ ->
+            openingControls.closeUnclaimedReservation(control)?.let { kept -> openingControls.fulfil(control, kept) }
         }
     }
 
@@ -1345,12 +1401,15 @@ class ServerThreadGamePresentationPublisher(
      * 委派給 [tileSelectionConfirmPresenter]，採「建 Presentation、丟給專屬 presenter」的分工——桌子被移除時的清除走 [TableLifecycleService.onBlockReplaced] 直接呼叫
      * 同一個 presenter 的 `clear()`，不經過這裡。
      */
-    override fun publishTileSelectionStarted(gameId: Uuid, matchId: Uuid, playerId: Uuid) {
+    override fun publishTileSelectionStarted(gameId: Uuid, playerId: Uuid, decision: PlayerDecisionIdentity, decisionKey: String) {
         if (serverHolder.current() == null) {
             logger.debug("Skipped a table presentation for game {} because the server is not running (step: publishTileSelectionStarted)", gameId)
             return
         }
+        val matchId = decision.matchId
         ownership.launch(gameId, matchId, "publishTileSelectionStarted", blocksTable = false) { world, game ->
+            // 收到開始之後決策已改變（例如逾時代打），不替舊決策裝上面板。
+            if (game.playerDecisionIdentity(playerId, actionContextResolver) != decision) return@launch
             val resolved = tableContexts.resolve(world.server, gameId, "publishTileSelectionStarted") ?: return@launch
             val tableState = game.tableState
             val seatIndex = tableState.players.indexOfFirst { it.id == playerId }
@@ -1365,17 +1424,22 @@ class ServerThreadGamePresentationPublisher(
                     seatLayout = MahjongTableSeatLayout.forPlayerCount(tableState.players.size),
                     seatIndex = seatIndex,
                     holderId = playerId,
+                    decisionKey = decisionKey,
                 ),
             )
         }
     }
 
-    /** 找不到既有面板時視為 no-op，不記警告——選牌提前結束、面板已被 fallback 逾時清除都是正常情境。 */
-    override fun publishTileSelectionEnded(gameId: Uuid, matchId: Uuid, playerId: Uuid) {
+    /**
+     * 只清 [decisionKey] 這個決策的面板，不看對局現在在等哪個決策：提交被採用後決策已前進，仍要清掉自己的面板。
+     * 找不到面板時視為 no-op，不記警告——面板沒有裝上（例如決策在開始生效前已改變）是正常情境。
+     */
+    override fun publishTileSelectionEnded(gameId: Uuid, playerId: Uuid, decision: PlayerDecisionIdentity, decisionKey: String) {
         if (serverHolder.current() == null) return
+        val matchId = decision.matchId
         ownership.launch(gameId, matchId, "publishTileSelectionEnded", blocksTable = false) { world, _ ->
             val resolved = tableContexts.resolve(world.server, gameId, "publishTileSelectionEnded") ?: return@launch
-            tileSelectionConfirmPresenter.clearForPlayer(gameId, matchId, resolved.location, playerId)
+            tileSelectionConfirmPresenter.clearForPlayer(gameId, matchId, resolved.location, playerId, decisionKey)
         }
     }
 
@@ -1459,6 +1523,7 @@ class ServerThreadGamePresentationPublisher(
                         if (!control.diceAdmitted) openingControls.closeReservation(control)?.let { reservation -> openingControls.fulfil(control, reservation) }
                     },
                 ),
+                publish = { openingControls.admit(control) { dealAdmitted = true } },
                 onClaim = { openingControls.publishDealBarrier(control, completion) },
             )
         }
@@ -1611,10 +1676,13 @@ class ServerThreadGamePresentationPublisher(
             matchId = control.matchId,
             controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
         )
+        // 發牌清掉重擺整桌：從這裡到局況擺完都沒有新的中斷時，先前中斷的呈現已不影響桌面。
+        val incompleteMark = ownership.outstanding.incompleteMark(gameId)
         presentAt(resolved.world, openingEndGameTime, gameId, matchId, openingGeneration, "publishInitialDeal") { childServer, game ->
             if (!openingControls.isCurrent(control)) return@presentAt
             val current = tableContexts.resolve(childServer, gameId, "publishInitialDeal") ?: return@presentAt
             presentRoundAndPlayerInfo(gameId, game, current, tableState)
+            ownership.outstanding.repairedSince(gameId, incompleteMark)
         }
     }
 
@@ -1656,6 +1724,89 @@ class ServerThreadGamePresentationPublisher(
             roundInfoPresenter.clear(gameId, matchId, location)
             playerInfoPresenter.clear(gameId, matchId, location)
         }
+    }
+
+    /**
+     * 見 [TableSnapshotPresenter.present]。
+     *
+     * - 牌的擺放與 [publishTableSteps] 使用同一份計算，寫入桌子最後一次呈現的結果與手牌排列，之後的步驟以它為基準。
+     * - 每張牌在目前位置生成後直接顯示，不落下、不翻動。
+     * - 桌子的呈現時間軸不延長。
+     */
+    override fun present(server: MinecraftServer, game: Game): Boolean {
+        val gameId = game.id
+        val matchId = game.matchId
+        val state = game.tableState
+        val resolved = tableContexts.resolve(server, gameId, "presentSnapshot") ?: return false
+        if (resolved.tableState.presentedMatchId != matchId) resolved.tableState.beginMatch(matchId)
+        tileWallPresenter.clear(gameId, matchId, resolved.location)
+        playerAreaPresenter.clear(gameId, matchId, resolved.location)
+        presentedTables.remove(gameId)
+        val arrangement = arranger.arrange(resolved.location, resolved.facing, state, emptyList(), arranger.roundWallReach(state))
+        val spawned = mutableListOf<MahjongTileEntity>()
+        arrangement.values.forEach { arranged ->
+            val tile = spawnTableTile(spawnGateway, resolved.world, gameId, matchId, arranged.tileId, arranged.placement)
+            if (tile == null) {
+                logger.warn("Snapshot presentation gameId={} failed to spawn tile {}", gameId, arranged.tileId)
+                spawned.forEach(MahjongTileEntity::discard)
+                return false
+            }
+            spawned += tile
+            tile.assignToTable(gameId, matchId, arranged.tileId)
+            val placement = arranged.placement
+            TileAnimationSteps.schedule(
+                tile = tile,
+                steps = listOf(
+                    AnimationStep.Teleport(placement.x, placement.y, placement.z, placement.yaw),
+                    AnimationStep.Custom(arranged.pose),
+                    AnimationStep.SetInvisible(false),
+                ),
+            )
+        }
+        presentedTables[gameId] = PresentedTable(matchId, game.openingGeneration, state, arrangement)
+        writeHandOrderBaseline(game, resolved, arrangement)
+        tableProps.present(server, gameId, matchId, state)
+        presentRoundAndPlayerInfo(gameId, game, resolved, state)
+        return true
+    }
+
+    /**
+     * 見 [TableSnapshotAdopter.adopt]。
+     *
+     * - 呈現紀錄與手牌排列的基準同 [present]，擺放用存檔時記下的那一份。
+     * - 局況、玩家資訊與桌上物件的實體保留原狀，包括它們的隱藏期限；桌上物件由重建完成後的重新整理接手。
+     * - 呈現時間軸保留控制方塊存檔中的期限，讓接著播的演出照原本的時間讓桌子忙碌。
+     */
+    override fun adopt(server: MinecraftServer, game: Game, arrangement: Map<Uuid, ArrangedTile>): Boolean {
+        val resolved = tableContexts.resolve(server, game.id, "adoptSnapshot") ?: return false
+        presentedTables[game.id] = PresentedTable(game.matchId, game.openingGeneration, game.tableState, arrangement)
+        writeHandOrderBaseline(game, resolved, arrangement)
+        return true
+    }
+
+    /**
+     * 以 [arrangement] 寫入每位玩家立即生效的私人手牌排列，之後的步驟以它為基準。
+     *
+     * @param game 桌上呈現的對局。
+     * @param resolved 桌子目前的位置與世界。
+     * @param arrangement 桌上的擺放。
+     */
+    private fun writeHandOrderBaseline(game: Game, resolved: ResolvedTableContext, arrangement: Map<Uuid, ArrangedTile>) {
+        val state = game.tableState
+        val source = handOrders.capture(tableStateDelivery.capture(game.id), game.matchId, game.openingGeneration) ?: return
+        val now = resolved.world.gameTime
+        handOrders.write(
+            source = source,
+            roundSerial = state.roundSerial,
+            entriesByPlayer = state.players.associate { player ->
+                player.id to PrivateHandOrderSteps.of(
+                    before = null,
+                    after = PrivateHandOrderSteps.orderOf(player.id, player.hand, arrangement),
+                    departAt = now,
+                    makeRoomAt = now,
+                )
+            },
+        )
     }
 
     /**

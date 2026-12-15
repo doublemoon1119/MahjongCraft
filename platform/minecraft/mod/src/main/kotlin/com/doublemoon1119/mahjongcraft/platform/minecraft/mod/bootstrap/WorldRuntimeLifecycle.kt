@@ -228,6 +228,7 @@ class WorldRuntimeLifecycle(
         services.aiSeatPlacement.registerEvents(worldEvents)
         services.tableLifecycle.registerEvents(worldEvents)
         services.tableLocationValidation.registerEvents(worldEvents)
+        services.tableSources.registerEvents(worldEvents)
         services.tablePropRefresh.registerEvents(worldEvents)
         services.tableSpaceObstruction.registerEvents(worldEvents)
         services.lobbyInfoLifecycle.registerEvents(worldEvents)
@@ -273,7 +274,12 @@ class WorldRuntimeLifecycle(
                 store.initializeVenueWrites {
                     statePersistence.attachOrDisable(server, timings.permitRevoke) && attachSessionStorage(services, server, timings.permitRevoke)
                 }
-            }.also { available -> if (available) store.openVenueWrites() }
+            }.also { available ->
+                if (available) {
+                    store.openVenueWrites()
+                    store.setVenueAvailability(services.tableSourceRegistry)
+                }
+            }
         } catch (failure: Throwable) {
             // 接上路徑失敗時已經結束權威寫入；這裡也涵蓋設定載入、取消與接上之後的失敗，重複結束沒有作用。結束本身的失敗附在原始例外上。
             runCatching { withWaitThread { waits -> retireAuthority(services, waitDispatcher = waits, permitRevoke = timings.permitRevoke) } }.exceptionOrNull()?.let(failure::addSuppressed)
@@ -281,6 +287,7 @@ class WorldRuntimeLifecycle(
         }
         if (!mahjongAvailable) withWaitThread { waits -> retireAuthority(services, waitDispatcher = waits, permitRevoke = timings.permitRevoke) }
         if (mahjongAvailable) runtime.markAuthorityLoaded()
+        if (mahjongAvailable) services.tableSources.startSession(server)
         if (mahjongAvailable) services.tableLocationValidation.startSession(server)
         if (mahjongAvailable) services.tablePropRefresh.startSession(server)
         if (mahjongAvailable) services.tableSpaceObstruction.startSession(server)
@@ -322,6 +329,7 @@ class WorldRuntimeLifecycle(
             initialize = {
                 services.authoritativeStore.applyHistoryRecordingPolicy(services.configManager.current.historyRecordingPolicy())
                 tableLocationPersistence.attach(server)
+                services.tableAdoptionPersistence.attach(server)
                 if (!historyWriter.attach(server)) {
                     dataStatus.report(
                         problem = MahjongDataProblem(
@@ -339,7 +347,8 @@ class WorldRuntimeLifecycle(
                     if (!services.statePersistence.retire(permitRevoke)) reportUnrevokedPermits(permitRevoke)
                     historyWriter.detach()
                     tableLocationPersistence.detach()
-                    services.stateCleaner.clear()
+                    services.tableAdoptionPersistence.detach()
+                    services.stateCleaner.clearIfDrained()
                 }
             },
         )
@@ -425,6 +434,8 @@ class WorldRuntimeLifecycle(
                 )
             }
         }
+        // 呈現佇列排空之後、任何清除之前，固定存檔時的桌面紀錄；之後的最後存檔寫出這份內容。
+        if (serverBound) failures.attempt { services.serverHolder.current()?.let(services.tableAdoptionPersistence::freeze) }
         failures.attempt { services.characterSnapshots.clear() }
         failures.attempt { services.seatedParticipants.stopSession() }
         failures.attempt { services.participantPresence.stopSession() }
@@ -457,7 +468,10 @@ class WorldRuntimeLifecycle(
                     StopStep("stop observer replication") { services.observerReplication.stopSession() },
                     StopStep("stop committed facts dispatch") { services.committedFactsDispatcher.stopSession() },
                     // 已開始的權威工作結束並停止事件接收後，才清除事件投影使用的位置索引。
-                    StopStep("detach table locations") { services.tableLocationPersistence.detach() },
+                    StopStep("detach table locations") {
+                        services.tableLocationPersistence.detach()
+                        services.tableAdoptionPersistence.detach()
+                    },
                     StopStep("stop lobby info") { services.lobbyInfoLifecycle.stopSession() },
                     // 每一場的結算在 I/O 執行緒上，不在停止流程所在的主執行緒。
                     StopStep("settle decision timers") {
@@ -472,6 +486,8 @@ class WorldRuntimeLifecycle(
                 ),
             )
         }
+        // 桌子來源在計時結算之後才清除：結算寫回仍以桌子在場判斷是否可寫。
+        failures.attempt { services.tableSources.stopSession() }
         // 沒有確認應用工作全部結束時，不讓之後的步驟繼續寫入場地：立刻關閉並中止，不等排空。
         val applicationWorkQuiescent = stopProgress.isApplicationWorkQuiescent
         if (!applicationWorkQuiescent) failures.attempt { abortVenueWrites(store) }
@@ -626,7 +642,7 @@ class WorldRuntimeLifecycle(
      * @param services 這次開啟的世界服務。
      */
     private suspend fun clearSessionStateIfDrained(services: WorldEntryServices) {
-        if (services.authoritativeStore.venueWritesClosedAndDrained) services.stateCleaner.clear()
+        services.stateCleaner.clearIfDrained()
     }
 
     /**
@@ -642,6 +658,8 @@ class WorldRuntimeLifecycle(
         packets.on(MahjongChannels.roomAction) { _, player, action -> services.roomService.handleRoomAction(player, action) }
         // 操作 HUD 的候選選擇，實際合法性仍由伺服器目前 prompt 與正式流程驗證。
         packets.on(MahjongChannels.decisionSelection) { _, player, selection -> services.gameActionService.select(player, selection) }
+        // 右鍵受牌局管理的牌，例如自己回合直接點手牌捨牌。
+        packets.on(MahjongChannels.managedTileClick) { _, player, click -> services.gameActionService.clickManagedTile(player, click) }
         // 客戶端加入世界後主動送出的快照補送請求；麻將停用時直接略過、不提示玩家。
         packets.on(MahjongChannels.requestSnapshot) { _, player, _ ->
             if (services.dataStatus.isMahjongAvailable) services.playerConnections.onSnapshotRequested(services.replyGate.replyTo(player))

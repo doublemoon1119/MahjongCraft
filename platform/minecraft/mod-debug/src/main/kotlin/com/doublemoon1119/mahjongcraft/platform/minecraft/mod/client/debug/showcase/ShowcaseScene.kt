@@ -84,6 +84,9 @@ internal class ShowcaseScene(private val context: AutotestContext) {
     var site: BlockPos? = null
         private set
 
+    /** 本機玩家在開場座位順序中的位置，第一次以固定座位開局時算出，見 [startWithFixedSeat]。 */
+    private var fixedSeat: Int? = null
+
     /** 已拍的截圖，依拍攝順序。後製產生的檔案由執行器之後補上。 */
     val shots = mutableListOf<ShowcaseShot>()
 
@@ -482,6 +485,7 @@ internal class ShowcaseScene(private val context: AutotestContext) {
             } ?: -1
         }
         if (!context.check("A seat on the ${PLAYER_SIDE.serializedName} side of the table exists", seatIndex >= 0, "seat index $seatIndex")) return null
+        fixedSeat = seatIndex
         val others = members - me
         val seatOrder = others.take(seatIndex) + me + others.drop(seatIndex)
         val matchId = Uuid.random()
@@ -558,7 +562,9 @@ internal class ShowcaseScene(private val context: AutotestContext) {
      */
     private suspend fun loadScenario(name: String): Boolean {
         if (!context.check("A game is ready before scenario $name", context.ensureGameRunning { tableId, room -> restartWithFixedSeat(tableId, room) })) return false
-        val feedback = context.runCommand("mahjongcraft debug scenario load mahjongcraft:riichi/debug/$name")
+        val seat = fixedSeat ?: return context.check("Scenario $name has a fixed seat", passed = false)
+        // 對局在載入前結束時由伺服器以同一個座位重開再載入。
+        val feedback = context.runCommand("mahjongcraft debug scenario load mahjongcraft:riichi/debug/$name recover $seat")
         // 指令只排程載入，結果之後才以回饋送回。
         val answered = context.waitUntil { feedback.answered }
         val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result" }

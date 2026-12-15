@@ -17,7 +17,10 @@ import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.AutotestClientRunner.Companion.withStepTickLease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTilePose
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TablePresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugCueResolverFault
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugOverlayKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugOverlaySample
@@ -30,13 +33,19 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTileSample
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugWinSettledSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.findManagedTile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePresentationCleaner
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandRevealSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.rotationDegrees
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import net.minecraft.server.MinecraftServer
+import net.minecraft.world.phys.AABB
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.uuid.Uuid
+import kotlin.uuid.toJavaUuid
 import kotlin.uuid.toKotlinUuid
 
 /**
@@ -46,8 +55,11 @@ import kotlin.uuid.toKotlinUuid
  * - 停住時和牌演出的忙碌標記有一筆，本體走到收尾的案例在本體結束時的快照仍有一筆，結算通知到達時已不在。自摸之後排在它後面的其他呈現工作
  *   也可能持有忙碌標記，不影響判斷。
  * - 期望的期限由實際生成的實體推得：慶祝特效、展示舞台與結算面板各自結束時間中最晚者，稱為實際最晚結束。
+ * - 加速的一輪中，其他案例在執行器的刻速租約下執行；存檔離開再進入的案例會換掉整合伺服器，在租約之外、其他案例之後執行。
  */
 internal object AutotestWinPresentationStep : AutotestStep {
+    override val tickLease: AutotestStepTickLease = AutotestStepTickLease.SELF
+
     override val id: String = "win-presentations"
 
     override suspend fun run(context: AutotestContext) {
@@ -57,7 +69,19 @@ internal object AutotestWinPresentationStep : AutotestStep {
         if (!context.check("The table is a room before the step", context.endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest frees the table"))) return
         val original = AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig
         if (!context.check("The room has settings", original != null)) return
-        for (case in WIN_CASES) {
+        // 存檔離開再進入的案例會換掉整合伺服器，不能在刻速租約下執行；其他案例在租約下執行。
+        val (reloading, leased) = WIN_CASES.partition { it.reloadsWorld }
+        var passed = true
+        context.withStepTickLease(context.client.singleplayerServer) {
+            for (case in leased) {
+                if (!context.runCase(tableId, case, checkNotNull(original))) {
+                    passed = false
+                    return@withStepTickLease
+                }
+            }
+        }
+        if (!passed) return
+        for (case in reloading) {
             if (!context.runCase(tableId, case, checkNotNull(original))) return
         }
     }
@@ -159,9 +183,10 @@ internal object AutotestWinPresentationStep : AutotestStep {
      * 一個案例。
      *
      * @property name 報告中的案例名稱。
+     * @property reloadsWorld 案例是否存檔離開再進入世界。這樣的案例不在刻速租約下執行，排在其他案例之後。
      * @property run 案例內容。
      */
-    private class WinCase(val name: String, val run: suspend AutotestContext.(Uuid) -> Unit)
+    private class WinCase(val name: String, val reloadsWorld: Boolean = false, val run: suspend AutotestContext.(Uuid) -> Unit)
 
     /** 所有案例，依執行順序。 */
     private val WIN_CASES: List<WinCase> = listOf(
@@ -180,6 +205,8 @@ internal object AutotestWinPresentationStep : AutotestStep {
         WinCase("cue list throws") { tableId -> checkCueFault(tableId, DebugCueResolverFault.Mode.FAILING_LIST) },
         WinCase("round serial advance") { tableId -> checkRoundAdvance(tableId, AutotestRoundAdvance.ROUND_SERIAL) },
         WinCase("opening generation advance") { tableId -> checkRoundAdvance(tableId, AutotestRoundAdvance.OPENING_GENERATION) },
+        // 離開並重新進入世界，之後的閘門、故障與紀錄都是新世界的；放在最後。
+        WinCase("reopen mid-presentation", reloadsWorld = true) { tableId -> checkReopenMidPresentation(tableId) },
     )
 
     /**
@@ -225,8 +252,9 @@ internal object AutotestWinPresentationStep : AutotestStep {
      * @property celebrations 慶祝特效。
      * @property showcases 展示舞台。
      * @property panels 結算面板。
+     * @property endsById 每個紀錄到的演出實體的結束時間，以實體 UUID 索引。
      */
-    private class WinEntities(val celebrations: List<Long>, val showcases: List<Long>, val panels: List<Long>) {
+    private class WinEntities(val celebrations: List<Long>, val showcases: List<Long>, val panels: List<Long>, val endsById: Map<Uuid, Long>) {
         /** 實際最晚結束。沒有任何實體時為 null。 */
         val latestEnd: Long? get() = (celebrations + showcases + panels).maxOrNull()
     }
@@ -365,6 +393,95 @@ internal object AutotestWinPresentationStep : AutotestStep {
             detail = "timeline=${snapshot.presentationBusyUntilGameTime} latest=${settled.entities.latestEnd}",
         )
     }
+
+    /**
+     * 讀檔接手演出：和牌演出開始播之後存檔離開再進入。
+     *
+     * - 存檔前等到桌子會寫入桌面紀錄，而且演出還沒播完。
+     * - 重新進入、桌子可用時，桌上的演出實體都是存檔前的；伺服器紀錄到的和牌演出實體在那一刻還沒到結束時間的，全部都在。
+     * - 之後這些實體在結束之前都重新確認；控制方塊的整桌期限不變，不是清掉重擺時收回的期限。
+     *
+     * @param tableId 牌桌。
+     */
+    private suspend fun AutotestContext.checkReopenMidPresentation(tableId: Uuid) {
+        val name = "reopen mid-presentation"
+        val held = holdTsumo(name, tableId) ?: return
+        val settled = release(held) ?: return
+        val latestEnd = settled.entities.latestEnd
+        if (!check("[$name] The presentation spawns entities", latestEnd != null) || latestEnd == null) return
+        val ends = settled.entities.endsById
+        stopWatchingTableTicks(tableId)
+        waitUntil {
+            onServer { server ->
+                server.overworld().gameTime >= latestEnd ||
+                    AutotestWorldServices.services(server).tableAdoptionCapture.capture(server).any { it.entry.tableId == tableId && it.presented != null }
+            }
+        }
+        val before = onServer { server -> ReopenSnapshot(server.overworld().gameTime, presentationEntities(server, tableId).map { it.uuid }.toSet(), busyUntil(server, tableId)) }
+        val recordedWhilePlaying = before.gameTime < latestEnd && before.presentations.isNotEmpty()
+        if (!check("[$name] The table is recorded while the presentation still plays", recordedWhilePlaying, "now=${before.gameTime} end=$latestEnd entities=${before.presentations.size}")) return
+        AutotestWorld.saveAndQuit(client)
+        if (!waitToLeaveWorld("[$name] Saved and left the world")) return
+        if (!waitToEnterWorld("[$name] Entered the world again", AutotestWorld.reenter(client))) return
+        // 桌子可用的那一刻記下桌上演出，之後演出照常播完、下一局可能開始。
+        var after: ReopenSnapshot? = null
+        waitUntil {
+            onServer { server ->
+                val ready = AutotestWorldServices.services(server).tableSourceRegistry.get(tableId) is TableSource.Ready
+                if (ready) after = ReopenSnapshot(server.overworld().gameTime, presentationEntities(server, tableId).map { it.uuid }.toSet(), busyUntil(server, tableId))
+                ready
+            }
+        }
+        val readySnapshot = after
+        if (!check("[$name] The table is available again", readySnapshot != null) || readySnapshot == null) return
+        val live = ends.filterValues { it > readySnapshot.gameTime }.keys.mapTo(HashSet()) { it.toJavaUuid() }
+        val kept = readySnapshot.presentations
+        check(
+            name = "[$name] The saved presentation entities are taken over, with none spawned again or lost",
+            passed = live.isNotEmpty() && kept.containsAll(live) && before.presentations.containsAll(kept),
+            detail = "before=${before.presentations.size} live=${live.size} after=${kept.size} lost=${live.count { it !in kept }}",
+        )
+        // 每個還沒結束的實體都要在而且已確認；有一個在結束前消失就一直不成立。
+        val confirmed = waitUntil {
+            onServer { server ->
+                val now = server.overworld().gameTime
+                val present = presentationEntities(server, tableId).associateBy { it.uuid }
+                ends.filter { (id, end) -> end > now + 1 && id.toJavaUuid() in live }.keys.all { present[it.toJavaUuid()]?.displayConfirmed == true }
+            }
+        }
+        check("[$name] The taken-over presentation entities are confirmed again until they end", confirmed)
+        check("[$name] The table keeps its presentation timeline", readySnapshot.busyUntil == before.busyUntil, "before=${before.busyUntil} after=${readySnapshot.busyUntil}")
+    }
+
+    /**
+     * 存檔前或重新進入後的桌上演出。
+     *
+     * @property gameTime 當時的世界時間。
+     * @property presentations 桌上演出實體的 UUID。
+     * @property busyUntil 控制方塊的整桌期限。找不到控制方塊時為 null。
+     */
+    private class ReopenSnapshot(val gameTime: Long, val presentations: Set<UUID>, val busyUntil: Long?)
+
+    /**
+     * 桌子搜尋範圍內屬於 [tableId] 的演出實體。
+     *
+     * @param server 整合伺服器。
+     * @param tableId 牌桌。
+     * @return 演出實體。
+     */
+    private fun presentationEntities(server: MinecraftServer, tableId: Uuid): List<TablePresentationEntity> = server.overworld().getEntitiesOfClass(
+        TablePresentationEntity::class.java,
+        AABB(AutotestTable.POSITION).inflate(TablePresentationCleaner.SEARCH_RADIUS),
+    ) { !it.isRemoved && it.managedTableId == tableId }
+
+    /**
+     * 控制方塊存下的整桌期限。
+     *
+     * @param server 整合伺服器。
+     * @param tableId 牌桌。
+     * @return 期限。找不到控制方塊時為 null。
+     */
+    private fun busyUntil(server: MinecraftServer, tableId: Uuid): Long? = (server.overworld().getBlockEntity(AutotestTable.POSITION) as? MahjongTableController)?.mahjongTableState?.takeIf { it.tableId == tableId }?.presentationBusyUntilGameTime
 
     /**
      * 案例 2，略過：停住期間讓桌子的表演識別碼失效，放行後不呼叫調整器，也不生成慶祝與結算面板。
@@ -937,6 +1054,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
             celebrations = ends(DebugPresentationEntityKind.CELEBRATION),
             showcases = ends(DebugPresentationEntityKind.SHOWCASE),
             panels = ends(DebugPresentationEntityKind.WIN_PANEL),
+            endsById = recording.entities.filter { record -> record.spawns.any { it.inserted } }.associate { it.id to it.endGameTime },
         )
     }
 

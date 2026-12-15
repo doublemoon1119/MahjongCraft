@@ -13,7 +13,7 @@ class AutotestHandRenderRecorderTest {
     /** 桌子。 */
     private val table = Uuid.random()
 
-    /** 舊場次，換上的開局也屬於它。 */
+    /** 舊場次。 */
     private val match = Uuid.random()
 
     /** 要觀察的兩張牌。 */
@@ -21,6 +21,9 @@ class AutotestHandRenderRecorderTest {
 
     /** 要觀察的兩張牌。 */
     private val tileB = UUID.randomUUID()
+
+    /** 換上的場次：情境換上的是新的一場。 */
+    private val adoptedMatch = Uuid.random()
 
     /** 綁定的世界。 */
     private val world = Any()
@@ -40,8 +43,8 @@ class AutotestHandRenderRecorderTest {
      * @return 記錄。
      */
     private fun bound() = AutotestHandRenderRecorder(table, match, OLD).apply {
-        resetApplied(RESET_FRAME, table, match, ADOPTED)
-        bind(setOf(tileA, tileB), ADOPTED, world, camera)
+        resetApplied(RESET_FRAME, table, adoptedMatch, ADOPTED)
+        bind(setOf(tileA, tileB), adoptedMatch, ADOPTED, world, camera)
     }
 
     /**
@@ -91,18 +94,18 @@ class AutotestHandRenderRecorderTest {
     @Test
     fun `only the reset of the adopted opening counts`() {
         val recorder = AutotestHandRenderRecorder(table, match, OLD)
-        recorder.bind(setOf(tileA, tileB), ADOPTED, world, camera)
+        recorder.bind(setOf(tileA, tileB), adoptedMatch, ADOPTED, world, camera)
         recorder.resetApplied(2, table, match, OLD + 1)
         recorder.pass(3)
-        recorder.resetApplied(4, Uuid.random(), match, ADOPTED)
+        recorder.resetApplied(4, Uuid.random(), adoptedMatch, ADOPTED)
         recorder.pass(5)
         recorder.resetApplied(6, table, Uuid.random(), ADOPTED)
         recorder.pass(7)
         assertIs<AutotestWaitOutcome.Pending>(recorder.outcome)
-        recorder.resetApplied(RESET_FRAME, table, match, ADOPTED)
+        recorder.resetApplied(RESET_FRAME, table, adoptedMatch, ADOPTED)
         recorder.pass(RESET_FRAME)
         assertIs<AutotestWaitOutcome.Pending>(recorder.outcome)
-        recorder.resetApplied(RESET_FRAME + 1, table, match, ADOPTED)
+        recorder.resetApplied(RESET_FRAME + 1, table, adoptedMatch, ADOPTED)
         recorder.pass(RESET_FRAME + 1)
         assertEquals(AutotestWaitOutcome.Ready(RESET_FRAME + 1), recorder.outcome)
     }
@@ -111,8 +114,8 @@ class AutotestHandRenderRecorderTest {
     @Test
     fun `a reset received before binding is kept`() {
         val recorder = AutotestHandRenderRecorder(table, match, OLD)
-        recorder.resetApplied(RESET_FRAME, table, match, ADOPTED)
-        recorder.bind(setOf(tileA, tileB), ADOPTED, world, camera)
+        recorder.resetApplied(RESET_FRAME, table, adoptedMatch, ADOPTED)
+        recorder.bind(setOf(tileA, tileB), adoptedMatch, ADOPTED, world, camera)
         recorder.pass(RESET_FRAME + 1)
         assertEquals(AutotestWaitOutcome.Ready(RESET_FRAME + 1), recorder.outcome)
     }
@@ -120,7 +123,7 @@ class AutotestHandRenderRecorderTest {
     /** 換上的開局還沒生效時不判斷。 */
     @Test
     fun `passes before the reset stay pending`() {
-        val recorder = AutotestHandRenderRecorder(table, match, OLD).apply { bind(setOf(tileA), ADOPTED, world, camera) }
+        val recorder = AutotestHandRenderRecorder(table, match, OLD).apply { bind(setOf(tileA), adoptedMatch, ADOPTED, world, camera) }
         recorder.pass(RESET_FRAME + 1, tiles = mapOf(tileA to still)) { drawn(RESET_FRAME + 1, tileA) }
         assertIs<AutotestWaitOutcome.Pending>(recorder.outcome)
     }
@@ -128,7 +131,7 @@ class AutotestHandRenderRecorderTest {
     /** 沒有要觀察的牌時不能綁定。 */
     @Test
     fun `binding an empty hand is rejected`() {
-        assertFailsWith<IllegalArgumentException> { AutotestHandRenderRecorder(table, match, OLD).bind(emptySet(), ADOPTED, world, camera) }
+        assertFailsWith<IllegalArgumentException> { AutotestHandRenderRecorder(table, match, OLD).bind(emptySet(), adoptedMatch, ADOPTED, world, camera) }
     }
 
     /** 開始時不是綁定的世界或鏡頭的完整繪製不算；結束時換了世界、鏡頭或擺放幀號的也不算。每種情況單獨檢查。 */

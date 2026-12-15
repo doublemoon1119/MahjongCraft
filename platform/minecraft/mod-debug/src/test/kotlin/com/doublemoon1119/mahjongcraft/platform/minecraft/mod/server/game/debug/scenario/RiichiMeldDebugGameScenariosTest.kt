@@ -28,7 +28,7 @@ class RiichiMeldDebugGameScenariosTest {
             val context = createRiichiScenarioContext(config = RiichiRuleConfig(redDoraCount = redDoraCount))
             val result = registry.get(MELD_SHOWCASE_ID)!!.build(context)
 
-            scenarioValidator.validate(context, result.withNextOpeningGeneration(context.currentGame))
+            scenarioValidator.validate(context, result.asNewMatch())
             assertEquals(context.invokingPlayerId, result.game.tableState.currentPlayer.id)
         }
     }

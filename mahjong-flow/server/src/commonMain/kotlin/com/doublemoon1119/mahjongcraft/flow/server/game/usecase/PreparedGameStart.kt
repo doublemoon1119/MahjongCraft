@@ -9,7 +9,7 @@ import kotlin.uuid.Uuid
  * 本次開局已計算的正式排位與桌況。提交時必須仍是同一個房間。
  *
  * @property room 產生本次資料的完整房間。
- * @property initializationResult 只計算一次的開局桌況。
+ * @property initializationResult 只計算一次的開局桌況。手牌是發牌順序，提交時才依玩家當下的偏好整理。
  * @property dealOrderHandTileIdsBySeatIndex 各正式席位的發牌順序。
  * @property matchSeed 產生本次開局並延續到整場對局的不公開種子。
  */

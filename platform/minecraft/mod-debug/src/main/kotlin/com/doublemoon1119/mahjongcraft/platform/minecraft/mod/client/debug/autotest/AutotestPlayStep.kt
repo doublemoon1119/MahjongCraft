@@ -47,7 +47,7 @@ import kotlin.uuid.toKotlinUuid
  * 見 [playMatch]），再把房間還原，
  * 讀出這一場的牌譜寫進報告並檢查發生了什麼。
  *
- * - 需要 `table` 步驟建立的牌桌，牌桌上有進行中的一場。`active` 情境在這一步開始時結束那一場；`idle` 情境先結束那一場、
+ * - 需要 `table` 步驟建立的牌桌。那一場已自己打完時先照 [ensureGameRunning] 再開一場。`active` 情境在這一步開始時結束那一場；`idle` 情境先結束那一場、
  *   確認牌桌已是它回來的閒置房間，再開始同樣的流程，見 [AutotestPlayScenario]。
  * - 只有走完全部流程而且每一項檢查都通過時才算完成。其他情況（檢查失敗、例外或取消）停止之後所有步驟：房間可能還留著
  *   這一步改過的設定或進行中的一場，不做中途還原。
@@ -107,6 +107,8 @@ internal object AutotestPlayStep : AutotestStep {
         val debug = AutotestWorldServices.debug(server)
         val playerId = checkNotNull(client.player).uuid.toKotlinUuid()
 
+        // 牌桌上的那一場可能在之前的步驟之後自己打完；先確保有一場在進行，之後的入口都從那一場開始。
+        if (!check("A match is in progress at the table before the play step", ensureGameRunning())) return false
         val tableMatch = readVenue(captured, tableId)?.game?.matchId ?: return check("The table step left a match in progress", false)
         if (scenario.idleEntry) {
             // 準備：結束 table 步驟留下的那一場，之後的入口必須看到它回來的閒置房間。

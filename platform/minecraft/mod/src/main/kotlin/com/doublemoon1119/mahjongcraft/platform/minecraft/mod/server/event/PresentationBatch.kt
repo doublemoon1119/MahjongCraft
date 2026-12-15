@@ -35,6 +35,20 @@ class PresentationBatch private constructor() {
     /** 選定的結果。 */
     private val result = CompletableDeferred<PresentationBatchResult>()
 
+    /** 封閉時依登記順序執行的動作，見 [onSealed]。只在提交的執行緒讀寫。 */
+    private val sealActions = mutableListOf<() -> Unit>()
+
+    /**
+     * 登記封閉時執行的動作，例如牌牆檢查之後的步驟有沒有接手它的資源。在提交期間呼叫；動作在封閉時、提交的執行緒上執行，
+     * 那時這一批已不在提交中。
+     *
+     * @param action 動作。丟出的例外記錄後忽略，不影響其他動作與結果。
+     */
+    internal fun onSealed(action: () -> Unit) {
+        synchronized(lock) { check(!sealed) { "The presentation batch is sealed" } }
+        sealActions += action
+    }
+
     /**
      * 等這一批的結果。
      *
@@ -101,8 +115,17 @@ class PresentationBatch private constructor() {
         synchronized(lock) { if (outcome < worst) worst = outcome }
     }
 
-    /** 封閉這一批；所有成員都已結算時選定結果。 */
+    /** 封閉這一批並執行 [onSealed] 登記的動作；所有成員都已結算時選定結果。 */
+    @Suppress("TooGenericExceptionCaught")
     private fun seal() {
+        synchronized(lock) { sealed = true }
+        sealActions.forEach { action ->
+            try {
+                action()
+            } catch (failure: Exception) {
+                logger.error("A presentation batch seal action failed", failure)
+            }
+        }
         val chosen = synchronized(lock) {
             sealed = true
             worst.takeIf { unsettled == 0 }

@@ -57,8 +57,8 @@ internal class AutotestHandRenderRecorder(
     private val oldMatchId: Uuid,
     private val oldOpeningGeneration: Long,
 ) {
-    /** 收到的較新開局的排列紀錄開頭：開局世代 → 收到時的擺放幀號。 */
-    private val resets = mutableMapOf<Long, Long>()
+    /** 收到的其他開局的排列紀錄開頭：（場次, 開局世代）→ 收到時的擺放幀號。 */
+    private val resets = mutableMapOf<Pair<Uuid, Long>, Long>()
 
     /** 最近一次建立布局的擺放幀號與擺放依據。 */
     private var lastSample: Pair<Long, AutotestSeatedProvenance?>? = null
@@ -74,7 +74,7 @@ internal class AutotestHandRenderRecorder(
         private set
 
     /**
-     * 記下一份排列紀錄開頭。只留這張桌子、舊場次、比舊開局新的開局，同一開局只留第一次。
+     * 記下一份排列紀錄開頭。只留這張桌子、舊開局以外的開局，同一開局只留第一次。
      *
      * @param layoutFrame 收到時最近一次建立布局的擺放幀號。
      * @param tableId 桌子。
@@ -82,7 +82,8 @@ internal class AutotestHandRenderRecorder(
      * @param openingGeneration 開局世代。
      */
     fun resetApplied(layoutFrame: Long, tableId: Uuid, matchId: Uuid, openingGeneration: Long) {
-        if (tableId == this.tableId && matchId == oldMatchId && openingGeneration > oldOpeningGeneration) resets.putIfAbsent(openingGeneration, layoutFrame)
+        val opening = matchId to openingGeneration
+        if (tableId == this.tableId && opening != oldMatchId to oldOpeningGeneration) resets.putIfAbsent(opening, layoutFrame)
     }
 
     /**
@@ -99,14 +100,15 @@ internal class AutotestHandRenderRecorder(
      * 綁定要觀察的牌、換上的開局、世界與鏡頭，之後的繪製開始判斷。
      *
      * @param expected 要觀察的牌實體的 UUID，不得為空。
+     * @param matchId 換上的場次。
      * @param openingGeneration 換上的開局世代。
      * @param world 世界。
      * @param camera 頂視的鏡頭實體。
      * @throws IllegalArgumentException 沒有要觀察的牌時拋出。
      */
-    fun bind(expected: Set<UUID>, openingGeneration: Long, world: Any, camera: Any) {
+    fun bind(expected: Set<UUID>, matchId: Uuid, openingGeneration: Long, world: Any, camera: Any) {
         require(expected.isNotEmpty()) { "The hand to observe is empty" }
-        binding = Binding(expected, openingGeneration, world, camera)
+        binding = Binding(expected, matchId, openingGeneration, world, camera)
         if (outcome is AutotestWaitOutcome.Pending) outcome = AutotestWaitOutcome.Pending("Bound; waiting for a world pass")
     }
 
@@ -162,9 +164,10 @@ internal class AutotestHandRenderRecorder(
             outcome = AutotestWaitOutcome.Pending("Pass at layout frame ${finished.layoutFrame} ended with another world, camera or layout frame")
             return
         }
-        val resetFrame = resets[bound.openingGeneration]
+        val resetFrame = resets[bound.matchId to bound.openingGeneration]
         if (resetFrame == null || finished.layoutFrame <= resetFrame) {
-            outcome = AutotestWaitOutcome.Pending("Layout frame ${finished.layoutFrame} is not after the reset of opening ${bound.openingGeneration} (${resetFrame ?: "not applied"})")
+            val opening = "${bound.matchId}/${bound.openingGeneration}"
+            outcome = AutotestWaitOutcome.Pending("Layout frame ${finished.layoutFrame} is not after the reset of opening $opening (${resetFrame ?: "not applied"})")
             return
         }
         val sample = lastSample
@@ -210,11 +213,12 @@ internal class AutotestHandRenderRecorder(
      * 綁定的觀察對象。
      *
      * @property expected 要觀察的牌。
+     * @property matchId 換上的場次。
      * @property openingGeneration 換上的開局世代。
      * @property world 世界。
      * @property camera 頂視的鏡頭實體。
      */
-    private class Binding(val expected: Set<UUID>, val openingGeneration: Long, val world: Any, val camera: Any)
+    private class Binding(val expected: Set<UUID>, val matchId: Uuid, val openingGeneration: Long, val world: Any, val camera: Any)
 
     /**
      * 進行中的一次世界繪製。

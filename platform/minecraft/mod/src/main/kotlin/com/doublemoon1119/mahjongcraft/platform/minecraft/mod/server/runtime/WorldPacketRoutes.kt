@@ -29,6 +29,7 @@ internal object WorldPacketRoutes {
     val serverChannels: List<C2SChannel<*>> = listOf(
         MahjongChannels.roomAction,
         MahjongChannels.decisionSelection,
+        MahjongChannels.managedTileClick,
         MahjongChannels.requestSnapshot,
         MahjongChannels.restoreAutoSortHand,
         MahjongChannels.setAutoSortHand,

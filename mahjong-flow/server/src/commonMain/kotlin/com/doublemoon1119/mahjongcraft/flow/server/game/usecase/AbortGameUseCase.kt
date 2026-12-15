@@ -18,7 +18,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.CleanupStepRunne
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.CleanupSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
@@ -26,9 +25,13 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.MatchOrigin
 import com.doublemoon1119.mahjongcraft.flow.server.state.TransactionVersions
+import com.doublemoon1119.mahjongcraft.flow.server.state.UnavailableVenueWrite
+import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlin.uuid.Uuid
 
 /**
@@ -48,7 +51,6 @@ import kotlin.uuid.Uuid
  *
  * @property store 房間與對局共用的權威交易來源。
  * @property presentation 清除舊牌張與呈現。
- * @property availability 清除已不存在對局的決策計時。
  * @property winHandoff 丟棄尚未交付的和牌呈現。
  * @property effects 執行環境的額外清理與通知。
  * @property moduleRegistry 解析中止對局的規則模組，供診斷使用。
@@ -58,7 +60,6 @@ import kotlin.uuid.Uuid
 class AbortGameUseCase(
     private val store: AuthoritativeStateStore,
     private val presentation: GamePresentationPublisher,
-    private val availability: GameDecisionAvailabilityService,
     private val winHandoff: WinPresentationHandoff,
     private val effects: GameAbortEffects,
     private val moduleRegistry: MahjongModuleRegistry,
@@ -205,49 +206,146 @@ class AbortGameUseCase(
         failure: Throwable?,
         isBasis: (current: Game, versions: TransactionVersions) -> Boolean,
     ): Boolean {
-        val gameId = basis.id
-        val chain = progressionChainFor(gameId)
-        var clear: RemovedMatchClear? = null
-        val adoption = store.writeVenue(gameId) { proof ->
-            store.updateVersioned(held = proof) { state, versions ->
-                // 推進對局的流程因失敗、步數上限或離線暫停逾時中止時，同樣要在准許遊戲推進時寫入。
-                checkGameplayAdmission()
-                val current = state.games[gameId]
-                val notAdopted = when {
-                    current == null -> AbortNotAdoptedReason.REMOVED
-                    !current.isSameRoundAs(basis) -> AbortNotAdoptedReason.REPLACED
-                    current.isMatchOver -> AbortNotAdoptedReason.MATCH_OVER
-                    // 開鏈的推進已結束、已斷或已知過期時，不能以鏈內較早核對過的依據中止。
-                    chain != null && !chain.isIntact -> AbortNotAdoptedReason.SUPERSEDED
-                    !isBasis(current, versions) -> AbortNotAdoptedReason.SUPERSEDED
-                    else -> null
-                }
-                if (current == null || notAdopted != null) {
-                    return@updateVersioned AuthoritativeStateUpdate(state, AbortAdoption.NotAdopted(notAdopted ?: AbortNotAdoptedReason.REMOVED))
-                }
-                adoptionUpdate<AbortAdoption>(state = state, current = current, reasonId = reasonId, onClear = { clear = it }, result = { it })
-            }
-        }
-        when (adoption) {
-            is AbortAdoption.NotAdopted -> {
-                chain?.markStale()
-                reportNotAdopted(
-                    gameId = gameId,
-                    basis = basis,
-                    reasonId = reasonId,
-                    diagnostic = diagnostic,
-                    failure = failure,
-                    notAdoptedReason = adoption.reason,
-                )
-                return false
-            }
+        val chain = progressionChainFor(basis.id)
+        val adopted = store.writeVenue(basis.id) { proof -> adoptWithin(proof, basis, reasonId, chain, isBasis) }
+        return finishAdoption(adopted, basis, reasonId, diagnostic, failure, chain)
+    }
 
-            is AbortAdoption.Adopted -> {
-                cleanUpAdopted(adoption = adoption, clear = checkNotNull(clear), reasonId = reasonId, diagnostic = diagnostic)
-                return true
+    /**
+     * 持有 [gameId] 的寫入一次，對局仍符合 [eligible] 時中止，例如世界上的 AI 參與者已不在。
+     *
+     * - 持有期間讀對局：沒有對局、已結束或不符合 [eligible] 時不中止。符合時在同一次持有內提交中止，交易內以交易讀到的對局
+     *   再判斷一次（見 [abortHeld]）。判斷與中止之間同一個場地沒有其他寫入；不比對版本，同桌無關的寫入不會擋下中止。
+     * - [eligible] 在持有期間與權威交易內呼叫：須快、不可掛起，與呼叫端在同一個執行緒上執行。
+     * - 中止的收尾在放開寫入之後進行；提交之後的通知失敗延到收尾完成之後才丟出，見 [deferringCommitFailures]。
+     * - 不經推進鏈。
+     *
+     * @param gameId 場地。
+     * @param reasonId 終止原因識別碼。
+     * @param diagnostic 由持有期間讀到的對局產生僅提供給管理診斷的說明。
+     * @param eligible 仍要中止的條件。
+     * @return 本次確實提交中止時為 true。
+     */
+    suspend fun abortWhile(gameId: Uuid, reasonId: String, diagnostic: (Game) -> String, eligible: (Game) -> Boolean): Boolean = deferringCommitFailures {
+        var pending: HeldAbort? = null
+        try {
+            store.writeVenue(gameId) { proof ->
+                val game = store.getGame(gameId)?.takeUnless { it.isMatchOver || !eligible(it) } ?: return@writeVenue
+                pending = abortHeld(held = proof, basis = game, reasonId = reasonId, diagnostic = diagnostic(game), eligible = eligible)
             }
+        } finally {
+            // 已判定的中止，即使之後失敗或取消也要完成收尾。
+            pending?.let { held -> withContext(NonCancellable) { held.finish() } }
+        }
+        pending?.adopted == true
+    }
+
+    /**
+     * 在呼叫端已持有的場地寫入內，只在交易讀到的對局與 [basis] 同一局、未結束而且符合 [eligible] 時中止，例如離線暫停逾時。
+     *
+     * - [eligible] 在權威交易內以交易讀到的對局呼叫：須快、不可掛起、不得丟錯，只讀已發布的狀態。
+     * - 不經推進鏈，也不檢查遊戲推進的守門；需要時由 [eligible] 判斷。
+     * - 中止的收尾（回報或清理）由回傳的 [HeldAbort.finish] 執行，須在放開場地寫入之後呼叫。
+     *
+     * @param held 呼叫端持有的這個場地的寫入證明。
+     * @param basis 判斷時讀到的對局。
+     * @param reasonId 終止原因識別碼。
+     * @param diagnostic 僅提供給管理診斷的說明。
+     * @param eligible 交易內最後一次確認可以中止。
+     * @return 待放開寫入之後完成的中止。
+     */
+    internal suspend fun abortHeld(held: VenueWriteProof, basis: Game, reasonId: String, diagnostic: String, eligible: (Game) -> Boolean): HeldAbort {
+        val adopted = adoptWithin(proof = held, basis = basis, reasonId = reasonId, chain = null, isBasis = { current, _ -> eligible(current) })
+        return HeldAbort(adopted.adoption is AbortAdoption.Adopted) {
+            finishAdoption(adopted, basis, reasonId, { diagnostic }, failure = null, chain = null)
         }
     }
+
+    /**
+     * 在持有的場地寫入內判定是否採用中止，見 [abortWithin]。
+     *
+     * @param proof 持有的寫入證明。
+     * @param basis 中止依據的對局。
+     * @param reasonId 終止原因識別碼。
+     * @param chain 目前協程在這個場地的推進鏈。沒有時為 null。
+     * @param isBasis 在交易內判斷同一局、未結束的目前對局是否仍是中止依據的狀態。
+     * @return 判定的結果與採用時的清除。
+     */
+    private suspend fun adoptWithin(
+        proof: VenueWriteProof,
+        basis: Game,
+        reasonId: String,
+        chain: ProgressionChain?,
+        isBasis: (current: Game, versions: TransactionVersions) -> Boolean,
+    ): AdoptionWithClear {
+        val gameId = basis.id
+        var clear: RemovedMatchClear? = null
+        val adoption = store.updateVersioned(held = proof) { state, versions ->
+            // 推進對局的流程因失敗、步數上限或離線暫停逾時中止時，同樣要在准許遊戲推進時寫入。
+            checkGameplayAdmission()
+            val current = state.games[gameId]
+            val notAdopted = when {
+                current == null -> AbortNotAdoptedReason.REMOVED
+                !current.isSameRoundAs(basis) -> AbortNotAdoptedReason.REPLACED
+                current.isMatchOver -> AbortNotAdoptedReason.MATCH_OVER
+                // 開鏈的推進已結束、已斷或已知過期時，不能以鏈內較早核對過的依據中止。
+                chain != null && !chain.isIntact -> AbortNotAdoptedReason.SUPERSEDED
+                !isBasis(current, versions) -> AbortNotAdoptedReason.SUPERSEDED
+                else -> null
+            }
+            if (current == null || notAdopted != null) {
+                return@updateVersioned AuthoritativeStateUpdate(state, AbortAdoption.NotAdopted(notAdopted ?: AbortNotAdoptedReason.REMOVED))
+            }
+            adoptionUpdate<AbortAdoption>(state = state, current = current, reasonId = reasonId, onClear = { clear = it }, result = { it })
+        }
+        return AdoptionWithClear(adoption, clear)
+    }
+
+    /**
+     * 放開場地寫入之後完成中止：沒有採用時回報診斷，採用時完成本場的收尾。
+     *
+     * @param adopted 判定的結果。
+     * @param basis 中止依據的對局。
+     * @param reasonId 終止原因識別碼。
+     * @param diagnostic 產生管理診斷。
+     * @param failure 造成中止的失敗。沒有時為 null。
+     * @param chain 目前協程在這個場地的推進鏈。沒有時為 null。
+     * @return 本次確實提交中止時為 true。
+     */
+    private suspend fun finishAdoption(
+        adopted: AdoptionWithClear,
+        basis: Game,
+        reasonId: String,
+        diagnostic: (CleanupStepRunner) -> String,
+        failure: Throwable?,
+        chain: ProgressionChain?,
+    ): Boolean = when (val adoption = adopted.adoption) {
+        is AbortAdoption.NotAdopted -> {
+            chain?.markStale()
+            reportNotAdopted(
+                gameId = basis.id,
+                basis = basis,
+                reasonId = reasonId,
+                diagnostic = diagnostic,
+                failure = failure,
+                notAdoptedReason = adoption.reason,
+            )
+            false
+        }
+
+        is AbortAdoption.Adopted -> {
+            cleanUpAdopted(adoption = adoption, clear = checkNotNull(adopted.clear), reasonId = reasonId, diagnostic = diagnostic)
+            true
+        }
+    }
+
+    /**
+     * [adoptWithin] 的結果。
+     *
+     * @property adoption 判定的結果。
+     * @property clear 採用時的清除。沒有採用時為 null。
+     */
+    private class AdoptionWithClear(val adoption: AbortAdoption, val clear: RemovedMatchClear?)
 
     /**
      * 中止場地上的 [matchId] 這一場，不論目前是哪一局，在場地的寫入交易內對照目前的對局判定。給開發工具使用。
@@ -320,6 +418,7 @@ class AbortGameUseCase(
                 pair = gameId to listOf(HistoryEventDraft(actorPlayerId = null, fact = HistoryFact.MatchAborted(reasonId))),
             ),
             afterReleased = removedMatchClear.afterReleased(),
+            unavailableVenueWrite = UnavailableVenueWrite.ABORT,
         )
     }
 
@@ -401,7 +500,6 @@ class AbortGameUseCase(
             )
         }
         steps.step("discard-win-handoff") { winHandoff.discard(gameId, game.matchId) }
-        steps.step("retire-decisions") { availability.retireRemovedMatch(gameId, game.matchId) }
         clear.replay(steps)
         steps.step("abort-effects") {
             effects.apply(

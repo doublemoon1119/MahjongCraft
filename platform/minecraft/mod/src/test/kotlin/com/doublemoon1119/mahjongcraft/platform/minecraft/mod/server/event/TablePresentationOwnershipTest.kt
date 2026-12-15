@@ -16,6 +16,7 @@ import kotlinx.coroutines.async
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -54,6 +55,84 @@ class TablePresentationOwnershipTest {
         assertFalse(ran)
         fixture.lookup.host(fixture.venueId, old.matchId)
         assertFalse(fixture.busyTracker.isBusy(fixture.venueId))
+    }
+
+    /** 加入之後桌子重建過，或加入時桌子不可用：工作略過並釋放忙碌標記；同一次重建期間加入的工作照常執行。 */
+    @Test
+    fun `work enqueued before a rebuild or while unavailable is skipped`() {
+        var activation: Long? = 1L
+        val fixture = PresentationOwnershipFixture(activations = { activation })
+        val game = fixture.lookup.host(fixture.venueId)
+        val ran = mutableListOf<String>()
+        fixture.ownership.launch(fixture.venueId, game.matchId, "before rebuild", blocksTable = true) { _, _ -> ran += "before rebuild" }
+        activation = null
+        fixture.ownership.launch(fixture.venueId, game.matchId, "while missing", blocksTable = true) { _, _ -> ran += "while missing" }
+        activation = 2L
+        fixture.ownership.launch(fixture.venueId, game.matchId, "after rebuild", blocksTable = true) { _, _ -> ran += "after rebuild" }
+
+        fixture.drain()
+
+        assertEquals(listOf("after rebuild"), ran)
+        assertFalse(fixture.busyTracker.isBusy(fixture.venueId))
+    }
+
+    /** 加入的工作在結算之前都算作場地未完成的工作，包括場地範圍的工作；被拒絕的加入不算。 */
+    @Test
+    fun `accepted work stays outstanding until it settles`() {
+        val fixture = PresentationOwnershipFixture()
+        val game = fixture.lookup.host(fixture.venueId)
+
+        fixture.ownership.launch(fixture.venueId, game.matchId, "deal", blocksTable = false) { _, _ -> }
+        fixture.ownership.launchForVenue(fixture.venueId, "clear", capture = { }) { _, _ -> }
+
+        assertTrue(fixture.ownership.outstanding.has(fixture.venueId))
+        fixture.drain()
+        assertFalse(fixture.ownership.outstanding.has(fixture.venueId))
+
+        val refused = PresentationOwnershipFixture(start = false)
+        refused.ownership.launchForVenue(refused.venueId, "clear", capture = { }) { _, _ -> }
+        assertFalse(refused.ownership.outstanding.has(refused.venueId))
+    }
+
+    /** 本體丟錯的工作結算後，場地記為有中斷的呈現，直到桌子重建；正常走完的工作不記。 */
+    @Test
+    fun `work that fails marks the venue incomplete until it is repaired`() {
+        val fixture = PresentationOwnershipFixture()
+        val game = fixture.lookup.host(fixture.venueId)
+        val outstanding = fixture.ownership.outstanding
+
+        fixture.ownership.launch(fixture.venueId, game.matchId, "deal", blocksTable = false) { _, _ -> }
+        fixture.drain()
+        assertFalse(outstanding.isIncomplete(fixture.venueId))
+
+        fixture.ownership.launchForVenue(fixture.venueId, "clear", capture = { }) { _, _ -> error("injected failure") }
+        fixture.drain()
+        assertFalse(outstanding.has(fixture.venueId))
+        assertTrue(outstanding.isIncomplete(fixture.venueId))
+
+        outstanding.repaired(fixture.venueId)
+        assertFalse(outstanding.isIncomplete(fixture.venueId))
+    }
+
+    /** 整桌擺完時，只有從開始擺放之後沒有新的中斷，才忘記先前中斷的呈現。 */
+    @Test
+    fun `a full layout clears the incomplete mark only without a newer interruption`() {
+        val fixture = PresentationOwnershipFixture()
+        val outstanding = fixture.ownership.outstanding
+        fun fail() {
+            fixture.ownership.launchForVenue(fixture.venueId, "clear", capture = { }) { _, _ -> error("injected failure") }
+            fixture.drain()
+        }
+
+        assertNull(outstanding.incompleteMark(fixture.venueId))
+        fail()
+        val interrupted = outstanding.incompleteMark(fixture.venueId)
+        fail()
+        outstanding.repairedSince(fixture.venueId, interrupted)
+        assertTrue(outstanding.isIncomplete(fixture.venueId))
+
+        outstanding.repairedSince(fixture.venueId, outstanding.incompleteMark(fixture.venueId))
+        assertFalse(outstanding.isIncomplete(fixture.venueId))
     }
 
     /** 帶擷取的加入在加入當下擷取，執行時收到擷取的內容，不是執行當下的狀態。 */
@@ -714,6 +793,34 @@ class TablePresentationOwnershipTest {
         assertFalse(result.isCompleted)
         fixture.drain()
         assertEquals(PresentationBatchResult.COMPLETED, result.getCompleted())
+    }
+
+    /** 封閉時的動作在所有步驟提交之後、依登記順序執行，例外中斷提交時也執行；動作內加入的工作不算這一批的成員。 */
+    @Test
+    fun `seal actions run after every step, also when a step throws`() {
+        val fixture = PresentationOwnershipFixture()
+        val game = fixture.lookup.host(fixture.venueId)
+        val order = mutableListOf<String>()
+
+        val batch = PresentationBatch.admit { steps ->
+            steps.step {
+                fixture.opening(game.matchId, "wall") { awaitHolds -> awaitHolds() }
+                PresentationBatch.current()?.onSealed {
+                    order += "first"
+                    fixture.ownership.launchForVenue(fixture.venueId, "cleanup") { _ -> order += "cleanup ran" }
+                }
+            }
+            steps.step { PresentationBatch.current()?.onSealed { order += "second" } }
+            order += "steps done"
+            error("A later step failed")
+        }
+        val result = batch.result()
+
+        assertEquals(listOf("steps done", "first", "second"), order)
+        assertFailsWith<IllegalStateException> { batch.onSealed {} }
+        fixture.drain()
+        assertEquals(PresentationBatchResult.ADMISSION_FAILED, result.getCompleted())
+        assertEquals("cleanup ran", order.last())
     }
 
     /** 准入還沒結束時前面的項目已結算：結果等准入結束、之後的項目也結算才選定，並且算進之後項目的失敗。 */

@@ -172,6 +172,25 @@ class TableLifecycleServiceTest {
         assertEquals(fixture.tableId, fixture.memberships.getVenueId(fixture.playerId))
     }
 
+    /** 清理仍在排隊時同一張桌子放回原位重新登記：換了新的位置項目，排隊中的清理過期，不移除放回的桌子。 */
+    @Test
+    fun `queued player-broken cleanup keeps a table returned to the same place`() = runTest {
+        val fixture = Fixture()
+        fixture.initialize()
+        val gate = CompletableDeferred<Unit>()
+        fixture.cleanupQueue.submit(tableId = fixture.tableId, description = "test gate") { gate.await() }
+
+        fixture.lifecycleService.onPlayerBroken(fixture.tableId, fixture.entry.location)
+        val returned = fixture.locations.put(fixture.tableId, fixture.entry.location)
+        gate.complete(Unit)
+        fixture.drainCleanupQueue()
+
+        assertTrue(returned !== fixture.entry)
+        assertSame(returned, fixture.locations.get(fixture.tableId))
+        assertNotNull(fixture.store.snapshot().rooms[fixture.tableId])
+        assertEquals(fixture.tableId, fixture.memberships.getVenueId(fixture.playerId))
+    }
+
     /** 過期副本的控制點被非玩家來源替換：只搜尋舊桌與目前那張桌子附近的實體，索引、權威狀態與通知都不動。 */
     @Test
     fun `replacing a stale copy only clears its world entities`() = runTest {
@@ -472,6 +491,7 @@ class TableLifecycleServiceTest {
             worldEntities = TableWorldEntities(listOf(clearer)),
             dataStatus = dataStatus,
             tableBlocks = tableBlocks,
+            tableSources = TableSourceEvents.NONE,
         )
 
         init {

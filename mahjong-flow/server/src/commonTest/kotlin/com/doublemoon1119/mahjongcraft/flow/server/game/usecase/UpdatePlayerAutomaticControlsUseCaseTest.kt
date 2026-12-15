@@ -94,6 +94,31 @@ class UpdatePlayerAutomaticControlsUseCaseTest {
         assertEquals(enabledIds, saved?.enabledAutomaticControlIdsByPlayerId?.get(playerId))
     }
 
+    /** 集合實際改變時以這一場的場次通知一次；未改變、過期、別場與被拒的更新都不通知。 */
+    @Test
+    fun `only an adopted change notifies with its match`() = runTest {
+        val fixtures = Fixtures()
+        val (game, playerId) = fixtures.createGame(automaticControlRevision = 2L, enabledControlIds = setOf(BuiltInAutomaticControlIds.AUTO_WIN))
+        val notified = mutableListOf<Pair<Uuid, Uuid>>()
+        suspend fun update(expectedMatchId: Uuid = game.matchId, expectedRevision: Long = 2L, enabledControlIds: Set<String>) = fixtures.useCase(
+            gameId = game.id,
+            playerId = playerId,
+            expectedMatchId = expectedMatchId,
+            expectedRevision = expectedRevision,
+            enabledControlIds = enabledControlIds,
+            onChanged = { gameId, matchId -> notified += gameId to matchId },
+        )
+
+        assertIs<UpdatePlayerAutomaticControlsResult.Accepted>(update(enabledControlIds = setOf(BuiltInAutomaticControlIds.AUTO_WIN)))
+        assertIs<UpdatePlayerAutomaticControlsResult.Stale>(update(expectedRevision = 1L, enabledControlIds = emptySet()))
+        assertIs<UpdatePlayerAutomaticControlsResult.Stale>(update(expectedMatchId = Uuid.random(), enabledControlIds = emptySet()))
+        assertIs<UpdatePlayerAutomaticControlsResult.Rejected>(update(enabledControlIds = setOf("example:unknown")))
+        assertEquals(emptyList(), notified)
+
+        assertIs<UpdatePlayerAutomaticControlsResult.Accepted>(update(enabledControlIds = emptySet()))
+        assertEquals(listOf(game.id to game.matchId), notified)
+    }
+
     /** 權威儲存要求寫入證明時，合法變更經場地寫入提交並保存。 */
     @Test
     fun `an accepted change commits under enforced venue write proofs`() = runTest {

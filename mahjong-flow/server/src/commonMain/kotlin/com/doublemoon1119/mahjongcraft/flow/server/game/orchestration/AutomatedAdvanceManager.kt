@@ -17,6 +17,13 @@ import kotlin.uuid.Uuid
  * - [runExclusive]：在呼叫端協程中執行一段推進（例如逐步推進的離線對局）。這一局已在推進時略過。執行期間收到的 [request]
  *   在它結束後才推進。
  *
+ * 場次：
+ *
+ * - 請求可以指定場次（[request] 的 `matchId`），例如開局或控制變更採用的那一場；這次請求帶動的推進只推進那一場，場地已換成
+ *   另一場時不推進。沒有指定時推進場地目前的那一場。
+ * - 推進期間收到的請求合併成下一輪：任一請求沒有指定場次時不限場次，否則只推進其中一場。
+ * - 一輪推進要求立即再推進時，下一輪只推進這一輪選定的那一場。
+ *
  * 登記：
  *
  * - 登記在啟動協程之前完成，避免協程尚未開始時重複排入。
@@ -26,7 +33,7 @@ import kotlin.uuid.Uuid
  *
  * 失敗與 session：
  *
- * - 一局推進失敗時交給 [failureReporter] 並停止這次推進，不影響其他局。取消會照常往外傳。
+ * - 一局推進失敗時交給 [failureReporter]，不再追加這一輪選定的場次，不影響其他局；推進期間收到的請求照常補跑。取消會照常往外傳。
  * - [startSession] 只清空登記、不取消舊 session 的工作。舊工作仍可能繼續推進，並與新 session 對同一局的推進重疊。
  *   若不允許重疊，呼叫端須先取消或等待舊工作結束，再開始新 session。
  * - 舊 session 的協程結束時因識別碼不同，不會清掉新 session 的登記。
@@ -36,14 +43,15 @@ import kotlin.uuid.Uuid
  *
  * @property scope 啟動推進協程的作用域，由呼叫端配合目前執行階段管理生命週期。
  * @property dispatcher 執行權威流程的調度器。
- * @property advanceOnce 推進一局一輪的內容。回傳是否需要立即再推進一輪。
+ * @property advanceOnce 推進一局一輪的內容。第二個參數是這一輪接受的場次（null 表示不限）；回傳需要立即再推進一輪時
+ *   那一輪選定的場次，不需要時為 null。
  * @property failureReporter 接收推進失敗的情況。
  */
 @OptIn(ExperimentalAtomicApi::class)
 class AutomatedAdvanceManager(
     private val scope: CoroutineScope,
     private val dispatcher: CoroutineDispatcher,
-    private val advanceOnce: suspend (Uuid) -> Boolean,
+    private val advanceOnce: suspend (Uuid, Set<Uuid>?) -> Uuid?,
     private val failureReporter: AutomatedAdvanceFailureReporter,
 ) {
     /** 每局目前的推進。 */
@@ -60,10 +68,21 @@ class AutomatedAdvanceManager(
      * 請求推進 [gameId]，不等待推進完成。
      *
      * @param gameId 要推進的遊戲。
+     * @param matchId 只推進這一場。null 時推進場地目前的那一場。
      */
-    fun request(gameId: Uuid) {
+    fun request(gameId: Uuid, matchId: Uuid? = null) {
+        requestAccepting(gameId, matchId?.let(::setOf))
+    }
+
+    /**
+     * 請求推進 [gameId]，下一輪只接受 [accepted] 中的場次。
+     *
+     * @param gameId 要推進的遊戲。
+     * @param accepted 接受的場次。null 表示不限。
+     */
+    private fun requestAccepting(gameId: Uuid, accepted: Set<Uuid>?) {
         if (!accepting) return
-        val registration = Advance()
+        val registration = Advance(accepted = Accepted(accepted))
         if (!claimOrMarkRerun(gameId, registration)) return
         val job = scope.launch(dispatcher) { runRequested(gameId, registration) }
         job.invokeOnCompletion { release(gameId, registration) }
@@ -79,12 +98,13 @@ class AutomatedAdvanceManager(
      */
     suspend fun <T> runExclusive(gameId: Uuid, block: suspend () -> T): T? {
         if (!accepting) return null
-        val registration = Advance()
+        // 執行期間收到的請求才決定之後補跑的場次。
+        val registration = Advance(accepted = Accepted.NONE)
         if (!claim(gameId, registration)) return null
         try {
             return block()
         } finally {
-            if (releaseAndTakeRerun(gameId, registration)) request(gameId)
+            releaseAndTakeRerun(gameId, registration)?.let { accepted -> requestAccepting(gameId, accepted.matches) }
         }
     }
 
@@ -140,18 +160,29 @@ class AutomatedAdvanceManager(
      * @param registration 本次推進持有的登記。
      */
     private suspend fun runRequested(gameId: Uuid, registration: Advance) {
+        // 上一輪要求再推進時選定的場次。
+        var followUp: Accepted = Accepted.NONE
         do {
             if (!accepting) return
-            if (!update(gameId, registration) { it.copy(rerun = false) }) return
+            var accepted = Accepted.NONE
+            if (!update(gameId, registration) { taken ->
+                    accepted = taken.accepted + followUp
+                    taken.copy(rerun = false, accepted = Accepted.NONE)
+                }
+            ) {
+                return
+            }
             val again = try {
-                advanceOnce(gameId)
+                advanceOnce(gameId, accepted.matches)
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (error: Exception) {
                 failureReporter.onAdvanceFailed(gameId, error)
-                return
+                // 失敗的這一輪不再追加，但期間收到的請求（例如取代這一場的新場次）仍要補跑。
+                null
             }
-        } while (again || !releaseIfIdle(gameId, registration))
+            followUp = again?.let { Accepted(setOf(it)) } ?: Accepted.NONE
+        } while (again != null || !releaseIfIdle(gameId, registration))
     }
 
     /**
@@ -165,7 +196,11 @@ class AutomatedAdvanceManager(
         while (true) {
             val current = advances.load()
             val existing = current[gameId]
-            val next = if (existing == null) current + (gameId to advance) else current + (gameId to existing.copy(rerun = true))
+            val next = if (existing == null) {
+                current + (gameId to advance)
+            } else {
+                current + (gameId to existing.copy(rerun = true, accepted = existing.accepted + advance.accepted))
+            }
             if (advances.compareAndSet(current, next)) return existing == null
         }
     }
@@ -207,14 +242,14 @@ class AutomatedAdvanceManager(
      *
      * @param gameId 要釋放的遊戲。
      * @param advance 預期持有的登記。
-     * @return 是否有補跑請求。登記已不屬於本次推進時為 false。
+     * @return 補跑請求接受的場次。沒有補跑請求，或登記已不屬於本次推進時為 null。
      */
-    private fun releaseAndTakeRerun(gameId: Uuid, advance: Advance): Boolean {
+    private fun releaseAndTakeRerun(gameId: Uuid, advance: Advance): Accepted? {
         while (true) {
             val current = advances.load()
             val existing = current[gameId]
-            if (existing == null || existing.id !== advance.id) return false
-            if (advances.compareAndSet(current, current - gameId)) return existing.rerun
+            if (existing == null || existing.id !== advance.id) return null
+            if (advances.compareAndSet(current, current - gameId)) return existing.accepted.takeIf { existing.rerun }
         }
     }
 
@@ -276,10 +311,10 @@ class AutomatedAdvanceManager(
         ): AutomatedAdvanceManager = AutomatedAdvanceManager(
             scope = scope,
             dispatcher = dispatcher,
-            advanceOnce = { gameId ->
-                when (val round = coordinator.advanceRound(gameId)) {
-                    is AutomatedRoundOutcome.Completed -> coordinator.whileAdmitted { followUp.afterAdvance(gameId, round.matchId) }
-                    AutomatedRoundOutcome.Idle, AutomatedRoundOutcome.Resumed, AutomatedRoundOutcome.Superseded -> false
+            advanceOnce = { gameId, accepted ->
+                when (val round = coordinator.advanceRound(gameId, accepted)) {
+                    is AutomatedRoundOutcome.Completed -> round.matchId.takeIf { coordinator.whileAdmitted { followUp.afterAdvance(gameId, round.matchId) } }
+                    AutomatedRoundOutcome.Idle, AutomatedRoundOutcome.Resumed, AutomatedRoundOutcome.Superseded -> null
                 }
             },
             failureReporter = failureReporter,
@@ -291,9 +326,34 @@ class AutomatedAdvanceManager(
      *
      * @property id 登記的識別。以參考相等比較。
      * @property rerun 推進期間是否收到新的請求。
+     * @property accepted 下一輪接受的場次。
      */
     private data class Advance(
         val id: Any = Any(),
         val rerun: Boolean = false,
+        val accepted: Accepted = Accepted.ANY,
     )
+
+    /**
+     * 一輪推進接受的場次。
+     *
+     * @property matches 接受的場次。null 表示不限場次。
+     */
+    private data class Accepted(val matches: Set<Uuid>?) {
+        /**
+         * 合併兩組請求：任一組不限場次時不限，否則接受兩組的場次。
+         *
+         * @param other 另一組。
+         * @return 合併後的場次。
+         */
+        operator fun plus(other: Accepted): Accepted = if (matches == null || other.matches == null) ANY else Accepted(matches + other.matches)
+
+        companion object {
+            /** 不限場次。 */
+            val ANY = Accepted(null)
+
+            /** 沒有請求。 */
+            val NONE = Accepted(emptySet())
+        }
+    }
 }

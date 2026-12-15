@@ -454,12 +454,15 @@ class GameFlowCoordinator(
      *   [AutomatedRoundOutcome.Superseded]。
      * - AI 算出結果之後、提交之前也先等到准許，等待期間不持有任何鎖。
      *
+     * 只推進 [accepted] 中的場次：場地目前的一場不在其中時為 [AutomatedRoundOutcome.Superseded]，不讀寫那一場。
+     *
      * @param gameId 欲推進的場地。
+     * @param accepted 接受的場次。null 表示不限。
      * @return 這一輪的結果。場地沒有對局時為 [AutomatedRoundOutcome.Idle]。
      */
-    internal suspend fun advanceRound(gameId: Uuid): AutomatedRoundOutcome {
+    internal suspend fun advanceRound(gameId: Uuid, accepted: Set<Uuid>? = null): AutomatedRoundOutcome {
         var selected: SelectedMatch? = null
-        return whileAdmitted { advanceRoundOnce(gameId, selected) { selected = it } }
+        return whileAdmitted { advanceRoundOnce(gameId, accepted, selected) { selected = it } }
     }
 
     /**
@@ -475,12 +478,14 @@ class GameFlowCoordinator(
      * [advanceRound] 的一輪，在遊戲推進的守門下執行。
      *
      * @param gameId 欲推進的場地。
+     * @param accepted 接受的場次。null 表示不限。
      * @param selected 之前被擋下的那一輪選定的場次。第一次為 null。
      * @param onSelected 收到這一輪選定的場次。
      * @return 這一輪的結果。
      */
     private suspend fun advanceRoundOnce(
         gameId: Uuid,
+        accepted: Set<Uuid>?,
         selected: SelectedMatch?,
         onSelected: (SelectedMatch) -> Unit,
     ): AutomatedRoundOutcome = deferringCommitFailures {
@@ -489,11 +494,12 @@ class GameFlowCoordinator(
         when {
             selected != null && current != selected -> return@deferringCommitFailures AutomatedRoundOutcome.Superseded
             current == null -> return@deferringCommitFailures AutomatedRoundOutcome.Idle
+            accepted != null && current.matchId !in accepted -> return@deferringCommitFailures AutomatedRoundOutcome.Superseded
         }
         onSelected(current)
         val matchId = current.matchId
         stoppingWhenSuperseded(onSuperseded = { AutomatedRoundOutcome.Superseded }) {
-            withProgressionChain(start, matchId) { chain ->
+            withProgressionChain(start, matchId, stopsWhen = decisionAvailabilityService::isOfflinePaused) { chain ->
                 val resumed = resumePending(gameId, matchId) != ResumeResult.NONE
                 if (!resumed) driveAutomatedPlayersWithin(chain, MAX_ITERATIONS)
                 roundOutcome(chain, resumed)
@@ -527,7 +533,7 @@ class GameFlowCoordinator(
      */
     private suspend fun <T> progressing(gameId: Uuid, matchId: Uuid, firstRead: VersionedGame? = null, block: suspend (ProgressionChain) -> T): T? {
         val start = progressionChainFor(gameId)?.tip ?: firstRead ?: gameRepository.getGameVersioned(gameId)
-        return withProgressionChain(start, matchId, block)
+        return withProgressionChain(start, matchId, stopsWhen = decisionAvailabilityService::isOfflinePaused, block = block)
     }
 
     /**
@@ -590,7 +596,7 @@ class GameFlowCoordinator(
         val start = gameRepository.getGameVersioned(gameId)
         val matchId = start.game?.matchId ?: return@deferringCommitFailures false
         stoppingWhenSuperseded(onSuperseded = { false }) {
-            withProgressionChain(start, matchId) { chain -> advanceStep(chain).let { it.committed && !it.stopped } } ?: false
+            withProgressionChain(start, matchId, stopsWhen = decisionAvailabilityService::isOfflinePaused) { chain -> advanceStep(chain).let { it.committed && !it.stopped } } ?: false
         }
     }
 
@@ -1547,8 +1553,11 @@ class GameFlowCoordinator(
             }
             return@withScope Chained.Completed(Outcome.Error(GameError.UnsupportedAction(gameId, playerId)), applied = false)
         }
-        // 命令的寫入要在呈現閒置時發生：平台最後一次檢查之後才開始的呈現，在交易內以交易讀到的那一場擋下。寫入自己的預備不算。
-        val isBusy = { current: Game, owned: PresentationReservation? -> presentationBusyGate.isBusyFor(gameId, current.matchId, owned) }
+        // 命令的寫入要在呈現閒置、也沒有因所有真人離線而暫停時發生：平台最後一次檢查之後才開始的呈現或暫停，在交易內以交易讀到的
+        // 那一場擋下。寫入自己的預備不算。
+        val isBusy = { current: Game, owned: PresentationReservation? ->
+            presentationBusyGate.isBusyFor(gameId, current.matchId, owned) || decisionAvailabilityService.isOfflinePaused(current)
+        }
         var commandAfter: Game? = null
         var exhaustedWall: VenueCommitReceipt? = null
         var reported = false

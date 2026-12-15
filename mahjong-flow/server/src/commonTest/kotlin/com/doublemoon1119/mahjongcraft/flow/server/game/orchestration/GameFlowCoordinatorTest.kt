@@ -70,6 +70,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.CommandWriteG
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.CommandWriteRejection
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ExpectedGameScope
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VenueUnavailableHeldException
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VenueWorkSupersededException
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.expectedMatchScopeFor
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersioned
@@ -431,11 +432,14 @@ class GameFlowCoordinatorTest {
             clock = clock,
         )
         val venueSynchronizer = RecordingObserverVenueSynchronizer()
+
+        /** 離線暫停。未提供玩家在線狀態時為 null。 */
+        val offlinePause = playerPresence?.let { OfflineMatchPause(gameRepo, it, clock) }
         val decisionAvailabilityService = GameDecisionAvailabilityService(
             busyGate = busyGate ?: presentationBusyGate,
             timerManager = decisionTimerManager,
             synchronizer = venueSynchronizer,
-            offlinePause = playerPresence?.let { OfflineMatchPause(gameRepo, it, clock) },
+            offlinePause = offlinePause,
         )
         var abortReason: String? = null
         var abortDiagnostic: String? = null
@@ -829,6 +833,25 @@ class GameFlowCoordinatorTest {
 
         admission.open()
         round.join()
+        val updated = fixtures.gameRepo.getGame(gameId)!!
+        assertTrue(forcedPlayerId !in updated.forcedAutoPlayPlayerIds)
+        assertEquals(1, updated.tableState.players.first { it.id == forcedPlayerId }.discardPile.entries.size, "The forced discard happens once")
+    }
+
+    /** 寫入因場地不可用被拒時，這一輪停下、不中止對局也不改送後備命令；之後再推進時照常寫入一次。 */
+    @Test
+    fun `a write rejected for an unavailable venue stops the round without aborting`() = runTest {
+        val fixtures = Fixtures()
+        val forcedPlayerId = setUpForcedDiscard(fixtures)
+        val before = fixtures.gameRepo.getGame(gameId)
+        var unavailable = true
+        fixtures.gameRepo.beforeWrite = { if (unavailable) throw VenueUnavailableHeldException(gameId) }
+
+        fixtures.coordinator.advanceRound(gameId)
+        assertEquals(before, fixtures.gameRepo.getGame(gameId), "The rejected write did not happen and the match was not aborted")
+
+        unavailable = false
+        fixtures.coordinator.advanceRound(gameId)
         val updated = fixtures.gameRepo.getGame(gameId)!!
         assertTrue(forcedPlayerId !in updated.forcedAutoPlayPlayerIds)
         assertEquals(1, updated.tableState.players.first { it.id == forcedPlayerId }.discardPile.entries.size, "The forced discard happens once")
@@ -5433,6 +5456,20 @@ class GameFlowCoordinatorTest {
         assertFalse(manager.isAdvancing(gameId))
     }
 
+    /** 只接受其他場次的一輪不推進場地目前的那一場，也不寫入；接受目前那一場時照常推進。 */
+    @Test
+    fun `a round bound to another match leaves the current match alone`() = runTest {
+        val fixtures = Fixtures()
+        seedSingleAiDiscard(fixtures)
+        val before = assertNotNull(fixtures.gameRepo.peekGame(gameId))
+
+        assertEquals(AutomatedRoundOutcome.Superseded, fixtures.coordinator.advanceRound(gameId, accepted = setOf(Uuid.random())))
+        assertEquals(before, fixtures.gameRepo.peekGame(gameId))
+
+        assertIs<AutomatedRoundOutcome.Completed>(fixtures.coordinator.advanceRound(gameId, accepted = setOf(before.matchId)))
+        assertTrue(assertNotNull(fixtures.gameRepo.peekGame(gameId)).tableState.players.first().discardPile.entries.isNotEmpty())
+    }
+
     /**
      * 一輪在最後一次呈現查詢轉為忙碌而提早結束、之後沒有其他讀取或寫入核對時，同一刻的外部寫入仍由最後一次核對發現而使這一輪過期；最後一次讀取之後的寫入留給後續檢查
      * 自行讀取，這一輪仍算完成。
@@ -6598,18 +6635,21 @@ class GameFlowCoordinatorTest {
     @Test
     fun `an ai turn stops when a continuation wait starts at any presentation check`() = runTest {
         val checksBeforeCommit = run {
-            val gate = CountingBusyGate()
-            val fixtures = Fixtures(extraStrategies = mapOf(GATED_STRATEGY_KEY to GatedStrategy().also { it.release.complete(Unit) }), busyGate = gate)
+            val outside = mutableListOf<Int>()
+            lateinit var fixtures: Fixtures
+            val gate = CountingBusyGate(onCheck = { check -> if (!fixtures.gameRepo.isWriting) outside += check })
+            fixtures = Fixtures(extraStrategies = mapOf(GATED_STRATEGY_KEY to GatedStrategy().also { it.release.complete(Unit) }), busyGate = gate)
             val seeded = fixtures.seedAiTurn(aiId = Uuid.random(), strategyKey = GATED_STRATEGY_KEY)
             var atWriteStart = 0
             var atCommit: Int? = null
-            // 只計提交那筆寫入開始之前的查詢；交易內的查詢不能插入其他寫入。
             fixtures.gameRepo.beforeWrite = { atWriteStart = gate.busyChecks }
             fixtures.gameRepo.afterUpdateGame = { if (atCommit == null && fixtures.gameRepo.getGame(gameId) != seeded) atCommit = atWriteStart }
             assertTrue(fixtures.coordinator.advanceAutomatedPlayerStep(gameId))
-            checkNotNull(atCommit)
+            // 只取提交那筆寫入開始之前、寫入之外的查詢；交易內的查詢不能插入其他寫入。
+            outside.filter { it <= checkNotNull(atCommit) }
         }
-        for (startAt in 1..checksBeforeCommit) {
+        assertTrue(checksBeforeCommit.isNotEmpty())
+        for (startAt in checksBeforeCommit) {
             lateinit var fixtures: Fixtures
             var waiting: Game? = null
             val gate = CountingBusyGate(
@@ -6881,6 +6921,39 @@ class GameFlowCoordinatorTest {
         val reread = assertNotNull(fixtures.coordinator.readGame(gameId))
         assertEquals(Outcome.Success(Unit), fixtures.coordinator.dispatchOnBehalf(gameId, playerId, GameCommand.Draw, expected = reread)?.outcome)
         assertNotNull(fixtures.gameRepo.getGame(gameId)?.tableState?.players?.single()?.hand?.lastDrawn)
+    }
+
+    /** 代送的命令在校正之後、自己的交易之前進入離線暫停時，交易內被擋下，不寫入。 */
+    @Test
+    fun `a command sent on behalf is stopped inside its write once the offline pause begins`() = runTest {
+        var online = true
+        val fixtures = Fixtures(playerPresence = PlayerPresence { online })
+        val playerId = Uuid.random()
+        fixtures.gameRepo.setTableState(
+            state = FakeTableStateFactory.create(
+                id = gameId,
+                players = listOf(FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST)),
+                config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
+                tileWall = TileWall(listOf(FakeIdentifiedTileFactory.create(Tile.Honor.East))),
+                currentPlayerIndex = 0,
+            ),
+        )
+        val decidedOn = assertNotNull(fixtures.coordinator.readGame(gameId))
+        val pause = checkNotNull(fixtures.offlinePause)
+        fixtures.gameRepo.beforeWrite = {
+            if (currentCoroutineContext()[CommandWriteGuard] != null) {
+                fixtures.gameRepo.beforeWrite = null
+                // 命令的交易之前所有真人離線，另一個流程記下暫停。
+                online = false
+                withTimeout(5.seconds) { check(pause.update(gameId)) }
+            }
+        }
+
+        val outcome = fixtures.coordinator.dispatchOnBehalf(gameId, playerId, GameCommand.Draw, expected = decidedOn)?.outcome
+
+        assertNotEquals<Outcome<Unit, GameError>?>(Outcome.Success(Unit), outcome)
+        assertTrue(pause.isPaused(gameId))
+        assertNull(fixtures.gameRepo.getGame(gameId)?.tableState?.players?.single()?.hand?.lastDrawn)
     }
 
     /** 代送前的計時校正自己寫入（移除已不是目前決策的保存）時，決策沒有改變，命令照常送出。 */
@@ -8383,7 +8456,7 @@ class GameFlowCoordinatorTest {
         assertEquals(0, settlementCalls)
         assertEquals(0, fixtures.abortCount)
         assertFalse(fixtures.presentationPublisher.isRoundConclusionReserved(gameId))
-        assertEquals(checksAtChange + 1, gate.busyChecks, "One timer reconcile should follow.")
+        assertEquals(checksAtChange + RECONCILE_CHECKS, gate.busyChecks, "One timer reconcile should follow.")
     }
 
     /**
@@ -8447,7 +8520,7 @@ class GameFlowCoordinatorTest {
         assertEquals(1, fixtures.abortCount)
         assertNull(fixtures.abortReason)
         assertFalse(fixtures.presentationPublisher.isRoundConclusionReserved(gameId))
-        assertEquals(checksAtChange + 1, gate.busyChecks, "One timer reconcile should follow.")
+        assertEquals(checksAtChange + RECONCILE_CHECKS, gate.busyChecks, "One timer reconcile should follow.")
     }
 
     /** 驗證 AI 摸完牌山並立即結算後，本局結算後的規則選擇開窗失敗、而中止之前同場已提交新版本時，這一步視為過期。 */
@@ -10907,6 +10980,9 @@ class GameFlowCoordinatorTest {
 
     /** 測試使用的策略識別碼與固定訊息。 */
     private companion object {
+        /** 一次計時校正的呈現查詢次數：取得寫入之前一次，交易內再確認一次。 */
+        const val RECONCILE_CHECKS = 2
+
         /** 一步開始到恢復流程讀到待完成流程為止的讀取次數：場次、步驟開始、校正後與恢復流程各一次。 */
         const val READS_BEFORE_RESUME = 4
 

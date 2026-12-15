@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentation
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.guarding
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.AvailabilityOutcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimeoutService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
@@ -29,11 +30,11 @@ import kotlin.uuid.Uuid
  *   （見 [DecisionTickProcessor]）。世界停住時不處理。
  *   一張桌卡住（例如等待場地寫入）時，其他桌照常處理。
  * - 每張桌的工作依序：
- *   1. 依呈現與真人在線狀態暫停或恢復計時，之後同步決策提示與倒數。
+ *   1. 依呈現與真人在線狀態暫停或恢復計時，所有真人離線太久時中止對局，之後同步決策提示與倒數
+ *      （見 [GameDecisionAvailabilityService.reconcileOrExpire]）。對局因此中止時這一輪到此為止。
  *   之後的步驟在准許遊戲推進時才寫入（見 [GameplayAdmission.guarding]）；途中不准許時這一輪到此為止，下一次輪到時再處理。
- *   2. 所有真人離線太久時中止對局；超過時限時這一輪到此為止，不認領逾時。
- *   3. 認領這張桌已逾時的決策並請求推進，再同步決策提示。
- *   4. 沒有逾時、呈現閒置而且沒有在推進時，請求推進一次。推進本身由 [AutomatedAdvanceManager] 在各局自己的協程中進行，
+ *   2. 認領這張桌已逾時的決策並請求推進，再同步決策提示。
+ *   3. 沒有逾時、呈現閒置而且沒有在推進時，請求推進一次。推進本身由 [AutomatedAdvanceManager] 在各局自己的協程中進行，
  *      這裡只請求、不等待。
  *
  * 每秒（伺服器 tick）一次的全域處理在它自己的工作中進行：丟掉對局已不存在的場地的計時紀錄，再以伺服器時間校正所有倒數。
@@ -112,17 +113,16 @@ class DecisionTimerScheduler(
      * @param gameId 對局。
      */
     private suspend fun processTable(gameId: Uuid) {
-        availabilityService.reconcile(gameId)
+        if (availabilityService.reconcileOrExpire(gameId, offlinePauseExpiryService) == AvailabilityOutcome.ABORTED) return
         gameplayAdmission.guarding { processGameplay(gameId) }
     }
 
     /**
-     * 一張桌一輪處理中推進對局的部分：因離線中止、認領逾時與請求推進，步驟見類別說明。
+     * 一張桌一輪處理中推進對局的部分：認領逾時與請求推進，步驟見類別說明。
      *
      * @param gameId 對局。
      */
     private suspend fun processGameplay(gameId: Uuid) {
-        if (offlinePauseExpiryService.abortExpired(gameId)) return
         if (timeoutService.processExpiredDecisions(gameId)) {
             synchronizer.synchronize(gameId, correctDecision = false)
             return

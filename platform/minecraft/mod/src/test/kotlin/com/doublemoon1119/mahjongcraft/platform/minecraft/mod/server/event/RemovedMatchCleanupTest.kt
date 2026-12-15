@@ -6,11 +6,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.Remove
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.ActiveDiceRolls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.LoadedManagedEntities
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableActivations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningControls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.RetirementObligation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinCelebrationEffectScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePresentationCleaner
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoptionCandidates
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresentation
@@ -131,15 +133,15 @@ class RemovedMatchCleanupTest {
         /** 受測的清除。 */
         val cleanup = RemovedMatchCleanup(
             presentationCleaner = TablePresentationCleaner(
-                winCelebrationEffectScheduler = WinCelebrationEffectScheduler(EntitySpawnGateway(EntitySpawnRefusals()), presentations),
+                winCelebrationEffectScheduler = WinCelebrationEffectScheduler(EntitySpawnGateway(EntitySpawnRefusals(), TableActivations.UNTRACKED), presentations),
                 activeTablePresentations = presentations,
             ),
-            effectScheduler = WinCelebrationEffectScheduler(EntitySpawnGateway(EntitySpawnRefusals()), presentations),
+            effectScheduler = WinCelebrationEffectScheduler(EntitySpawnGateway(EntitySpawnRefusals(), TableActivations.UNTRACKED), presentations),
             busyTracker = busyTracker,
             openingControls = openingControls,
             presentedTables = presentedTables,
             tablePropPresenter = tableProps,
-            loadedManagedEntities = LoadedManagedEntities(store, presentations, ActiveDiceRolls { currentMatch }),
+            loadedManagedEntities = LoadedManagedEntities(store, presentations, ActiveDiceRolls { currentMatch }, TableActivations.UNTRACKED, TableAdoptionCandidates()),
             clearListeners = RemovedMatchClearListeners().apply { register { venueId, matchId -> cleared += venueId to matchId } },
         )
 

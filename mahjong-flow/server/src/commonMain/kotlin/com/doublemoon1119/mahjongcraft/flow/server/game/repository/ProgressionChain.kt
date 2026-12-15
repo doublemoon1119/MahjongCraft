@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.repository
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueCommitReceipt
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.flow.server.state.collectingCommitReceipts
@@ -18,12 +19,19 @@ import kotlin.uuid.Uuid
  *   推進停止。
  * - 只服務開鏈的那一個依序執行的工作，以及它以 `withContext` 進入的巢狀區塊。不支援在鏈內平行啟動、寫入權威狀態的子工作。
  * - 開鏈的區塊結束時關閉。關閉後收到的回執忽略，經過它的檢查一律拒絕，逸出的工作因此不能以這條鏈寫入。
+ * - 讀到的對局符合 [stopsWhen] 時（例如所有真人離線而暫停）同樣記下過期並拒絕，推進停止。
  *
  * @property gameId 場地。
  * @property matchId 推進所屬的場次。
  * @param start 推進開始時讀到的對局與版本。
+ * @property stopsWhen 讀到的對局不能再推進的條件。在交易內呼叫：須快、不可掛起、不得丟錯，只讀已發布的狀態。
  */
-internal class ProgressionChain(val gameId: Uuid, val matchId: Uuid, start: VersionedGame) : AbstractCoroutineContextElement(Key) {
+internal class ProgressionChain(
+    val gameId: Uuid,
+    val matchId: Uuid,
+    start: VersionedGame,
+    private val stopsWhen: (Game) -> Boolean = { false },
+) : AbstractCoroutineContextElement(Key) {
     /** 推進認定屬於自己的最新對局與版本。只在交易鎖內的回執回呼中改變。 */
     @Volatile
     var tip: VersionedGame = start
@@ -71,14 +79,14 @@ internal class ProgressionChain(val gameId: Uuid, val matchId: Uuid, start: Vers
     val isIntact: Boolean get() = !closed && !broken && !stale
 
     /**
-     * 在交易內（或讀到對局之後）確認 [current] 仍是鏈尾。不是時記下過期並拒絕。
+     * 在交易內（或讀到對局之後）確認 [current] 仍是鏈尾、而且可以推進。不是時記下過期並拒絕。
      *
      * @param current 讀到的場地對局與版本。
-     * @throws ProgressionChainBrokenException 鏈已關閉、已斷、已知過期，或 [current] 不是鏈尾。
+     * @throws ProgressionChainBrokenException 鏈已關閉、已斷、已知過期，[current] 不是鏈尾，或符合 [stopsWhen]。
      */
     fun check(current: VersionedGame) {
         if (!isIntact) throw ProgressionChainBrokenException(gameId)
-        if (current.version != tip.version) {
+        if (current.version != tip.version || current.game?.let(stopsWhen) == true) {
             stale = true
             throw ProgressionChainBrokenException(gameId)
         }
@@ -159,11 +167,17 @@ internal suspend fun progressionChainFor(gameId: Uuid): ProgressionChain? = curr
  * @param T 結果型別。
  * @param start 推進開始時讀到的對局與版本。已在同場次的鏈內時不使用。
  * @param matchId 推進所屬的場次。
+ * @param stopsWhen 新開的鏈的停止條件，見 [ProgressionChain.stopsWhen]。沿用外層的鏈時不使用。
  * @param block 鏈內的推進。
  * @return [block] 的結果。[start] 不是這一場時為 null。
  * @throws ProgressionChainBrokenException 已在同場地另一場的鏈內。
  */
-internal suspend fun <T> withProgressionChain(start: VersionedGame, matchId: Uuid, block: suspend (ProgressionChain) -> T): T? {
+internal suspend fun <T> withProgressionChain(
+    start: VersionedGame,
+    matchId: Uuid,
+    stopsWhen: (Game) -> Boolean = { false },
+    block: suspend (ProgressionChain) -> T,
+): T? {
     val outer = currentCoroutineContext()[ProgressionChain]
     if (outer != null) {
         require(outer.gameId == start.venueId) { "A progression chain cannot open inside another venue's chain" }
@@ -174,7 +188,7 @@ internal suspend fun <T> withProgressionChain(start: VersionedGame, matchId: Uui
         return block(outer)
     }
     if (start.game?.matchId != matchId) return null
-    val chain = ProgressionChain(start.venueId, matchId, start)
+    val chain = ProgressionChain(start.venueId, matchId, start, stopsWhen)
     return try {
         withContext(chain) { collectingCommitReceipts(onReceipt = chain::onCommitted) { block(chain) } }
     } finally {

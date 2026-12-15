@@ -67,6 +67,14 @@ abstract class TablePresentationEntity(
         entityData.set(DISPLAY_CONFIRMED, true)
     }
 
+    /**
+     * 是否屬於 [key] 這個表演。只在伺服器使用。
+     *
+     * @param key 表演識別碼。
+     * @return 綁定的表演識別碼等於 [key] 時為 true。
+     */
+    fun isBoundTo(key: Uuid): Boolean = presentationKey == key
+
     override fun resetDisplayConfirmation() {
         entityData.set(DISPLAY_CONFIRMED, false)
     }
@@ -159,7 +167,9 @@ abstract class TablePresentationEntity(
  * 一次性桌上表演的確認規則、執行期間查詢與存檔欄位。
  *
  * - 確認的依據是 [ActiveTablePresentations]，透過與 [ManagedEntityOwnership] 相同的世界執行期間查詢取得。
- * - 截止時間先於有效性判斷：到了截止時間一律移除，世界服務無法取得時也一樣。
+ * - 識別碼是讀檔後等待接手判斷的候選（[ActiveTablePresentations.isCandidate]）時，先於截止時間判斷而等待，不確認也不移除：
+ *   截止時間在等待期間到了也留著，否則桌子的保存名單少了它而改為重建。判斷之後才照截止時間移除。
+ * - 其餘情況截止時間先於有效性判斷：到了截止時間一律移除，世界服務無法取得時也一樣。
  */
 internal object TablePresentationDisplay {
     /** 表演識別碼的存檔鍵。 */
@@ -176,7 +186,9 @@ internal object TablePresentationDisplay {
      * @return 處理方式。
      */
     fun verdict(tableId: Uuid?, key: Uuid?, deadlineGameTime: Long?, gameTime: Long, active: ActiveTablePresentations?): DisplayVerdict = when {
-        tableId == null || key == null || deadlineGameTime == null || gameTime >= deadlineGameTime -> DisplayVerdict.Discard
+        tableId == null || key == null || deadlineGameTime == null -> DisplayVerdict.Discard
+        active?.isCandidate(tableId, key) == true -> DisplayVerdict.Wait
+        gameTime >= deadlineGameTime -> DisplayVerdict.Discard
         active == null -> DisplayVerdict.Wait
         active.isActive(tableId, key) -> DisplayVerdict.Confirm
         else -> DisplayVerdict.Discard

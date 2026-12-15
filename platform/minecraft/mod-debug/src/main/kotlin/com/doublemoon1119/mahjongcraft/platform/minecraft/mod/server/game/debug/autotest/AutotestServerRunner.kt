@@ -1221,6 +1221,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
                         tableId = tableId,
                         matchId = ownerMatchId,
                         playerId = AutotestBotPlayer.playerIdOf(table.botName),
+                        decisionKey = "autotest:ownership",
                         segmentIndex = 0,
                         isPrimary = true,
                     )

@@ -27,6 +27,20 @@ class TablePropRestoreDebtsTest {
         assertFalse(debts.record(tableId, matchId, TablePropRestoreOutcome.Failed))
     }
 
+    /** 桌子欠任何一場重擺時才算欠債，還清之後不算；別張桌子的債務不影響。 */
+    @Test
+    fun `a table owes a repaint until every debt of it is settled`() {
+        val debts = TablePropRestoreDebts()
+        val otherTable = Uuid.random()
+        debts.owe(tableId, matchId)
+        debts.owe(otherTable, Uuid.random())
+
+        assertTrue(debts.owes(tableId))
+        debts.record(tableId, matchId, TablePropRestoreOutcome.Settled)
+        assertFalse(debts.owes(tableId))
+        assertTrue(debts.owes(otherTable))
+    }
+
     /** 等待範圍載入時保留債務、不要求重試也不計入失敗次數。 */
     @Test
     fun `waiting for the area keeps the debt without spending retries`() {
@@ -66,6 +80,41 @@ class TablePropRestoreDebtsTest {
         assertEquals(List(10) { false }, reserved)
         assertEquals(listOf(true, true, true, true, false), released)
         assertFalse(debts.hasDebt())
+    }
+
+    /**
+     * 最後一份預約釋放後的債務待重擺，直到還清、退休或桌中央又被預約；等待範圍載入與還要重試的失敗都保留待重擺。
+     * 沒有欠這一場重擺時標記不做事。
+     */
+    @Test
+    fun `a released debt stays due until it is settled or reserved again`() {
+        val debts = TablePropRestoreDebts()
+        val due = listOf(TablePropRestoreDebt(tableId, matchId))
+        debts.markRepaintDue(tableId, matchId)
+        assertEquals(emptyList(), debts.dueRepaints())
+
+        debts.owe(tableId, matchId)
+        assertEquals(emptyList(), debts.dueRepaints(), "An active reservation is not due")
+        debts.markRepaintDue(tableId, matchId)
+        debts.record(tableId, matchId, TablePropRestoreOutcome.WaitingForArea)
+        debts.record(tableId, matchId, TablePropRestoreOutcome.Failed)
+        assertEquals(due, debts.dueRepaints())
+
+        debts.owe(tableId, matchId)
+        assertEquals(emptyList(), debts.dueRepaints(), "Reserving the center again waits for its release")
+        debts.markRepaintDue(tableId, matchId)
+        debts.record(tableId, matchId, TablePropRestoreOutcome.Pending)
+        assertEquals(emptyList(), debts.dueRepaints(), "A restore that finds the center reserved waits for that release")
+
+        debts.markRepaintDue(tableId, matchId)
+        debts.record(tableId, matchId, TablePropRestoreOutcome.Settled)
+        assertEquals(emptyList(), debts.dueRepaints())
+        assertFalse(debts.hasDebt())
+
+        debts.owe(tableId, matchId)
+        debts.markRepaintDue(tableId, matchId)
+        debts.retireStale(tableId, currentMatchId = Uuid.random())
+        assertEquals(emptyList(), debts.dueRepaints())
     }
 
     /** 已欠的桌子再欠一次不重設失敗次數；清空後沒有債務。 */

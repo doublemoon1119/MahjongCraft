@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhas
 import com.doublemoon1119.mahjongcraft.flow.network.dto.model.toDomain
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionTileOrientationDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ManagedTileClickDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionActionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionDto
@@ -22,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.Matchi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.time.PauseAwareClientMonotonicClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileSelectionConfirmEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTileClientClicks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftHudKeys
@@ -96,6 +98,7 @@ class PlayerDecisionHudController(
      */
     fun registerEvents(events: ClientEvents) {
         activeController = this
+        ManagedTileClientClicks.handler = ::sendManagedTileClick
         events.onClientTickEnd(::tick)
         events.onHudRenderBeforeChat(::renderBeforeChat)
         events.onClientUseEntity { _, _, _, entity ->
@@ -268,8 +271,8 @@ class PlayerDecisionHudController(
         val prompt = promptStore.prompt ?: return false
         val localPlayerId = Minecraft.getInstance().player?.uuid?.toKotlinUuid() ?: return false
         if (entity.holderId != localPlayerId) return false
-        // 別場留下的面板不送出，也不讓它的點擊落到其他處理。
-        if (entity.managedMatchId?.toString() != prompt.matchId) return true
+        // 別場或較早決策留下的面板不送出，也不讓它的點擊落到其他處理。
+        if (entity.managedMatchId?.toString() != prompt.matchId || entity.decisionKey != prompt.decisionKey) return true
         return applyOutcome(prompt, tileSelection.confirm(prompt, promptStore.isTileSelectionActive()), panelMatchId = entity.managedMatchId)
     }
 
@@ -291,6 +294,29 @@ class PlayerDecisionHudController(
             outcome.selection?.let { sendFinalSelection(prompt, it.kind, it.token, it.tileIds, panelMatchId) }
             true
         }
+    }
+
+    /**
+     * 送出操作介面沒有先處理的受管理牌右鍵，例如自己回合直接點手牌捨牌。帶著點擊當下這一桌的提示決策鍵，伺服器只在它仍是
+     * 目前的決策時捨牌。沒有這一桌的提示時送空字串。
+     *
+     * @param entity 被點的牌。
+     */
+    private fun sendManagedTileClick(entity: MahjongTileEntity) {
+        val tableId = entity.managedTableId ?: return
+        val matchId = entity.managedMatchId ?: return
+        val tileId = entity.logicalTileId ?: return
+        val decisionKey = promptStore.prompt?.takeIf { promptStore.gameId == tableId }?.decisionKey.orEmpty()
+        MahjongChannels.managedTileClick.sendToServer(
+            json = json,
+            value = ManagedTileClickDto(
+                entityId = entity.uuid.toString(),
+                tableId = tableId.toString(),
+                matchId = matchId.toString(),
+                tileId = tileId.toString(),
+                decisionKey = decisionKey,
+            ),
+        )
     }
 
     /**
