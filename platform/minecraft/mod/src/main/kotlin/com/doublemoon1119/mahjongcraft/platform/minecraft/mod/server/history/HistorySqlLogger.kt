@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import org.jetbrains.exposed.v1.core.SqlLogger
 import org.jetbrains.exposed.v1.core.Transaction
 import org.jetbrains.exposed.v1.core.statements.StatementContext
@@ -13,7 +12,7 @@ import org.jetbrains.exposed.v1.core.statements.expandArgs
  */
 internal object HistorySqlLogger : SqlLogger {
     /** 記錄 SQL 的記錄器。 */
-    private val logger = mahjongCraftLogger(HistorySqlLogger::class)
+    private val logger = historyLogger(HistorySqlLogger::class)
 
     override fun log(context: StatementContext, transaction: Transaction) {
         if (logger.isTraceEnabled) logger.trace(context.expandArgs(transaction))

@@ -13,7 +13,6 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.Compact
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRegistries
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import kotlinx.serialization.json.JsonObject
 import kotlin.uuid.Uuid
 
@@ -36,7 +35,7 @@ internal class HistoryArchiveService(
     private val appearanceFor: (Uuid, Uuid) -> String? = { _, _ -> null },
 ) {
     /** 記錄封存與對帳診斷的 logger。 */
-    private val logger = mahjongCraftLogger(HistoryArchiveService::class)
+    private val logger = historyLogger(HistoryArchiveService::class)
 
     /** 最近一次逐場封存失敗的安全摘要，不包含隱藏牌或 payload。 */
     @Volatile var lastArchiveError: String? = null

@@ -8,7 +8,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQue
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
-import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryArchiveStatusDto
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistoryConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.ManualTimeSource
@@ -183,8 +182,8 @@ class HistoryManagementTest {
             val participantStatus = writer.archiveStatus(HistoryQueryAccess(participant, isAdministrator = false), matchId, session)
             val strangerStatus = writer.archiveStatus(HistoryQueryAccess(Uuid.random(), isAdministrator = false), matchId, session)
 
-            assertEquals(HistoryArchiveStatusDto.EXCLUDED, assertIs<HistoryManagementResult.Success<HistoryArchiveStatusDto>>(participantStatus).value)
-            assertEquals(HistoryArchiveStatusDto.DENIED, assertIs<HistoryManagementResult.Success<HistoryArchiveStatusDto>>(strangerStatus).value)
+            assertEquals(HistoryArchiveStatus.EXCLUDED, assertIs<HistoryManagementResult.Success<HistoryArchiveStatus>>(participantStatus).value)
+            assertEquals(HistoryArchiveStatus.DENIED, assertIs<HistoryManagementResult.Success<HistoryArchiveStatus>>(strangerStatus).value)
         } finally {
             writer.detach()
         }

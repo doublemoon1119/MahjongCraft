@@ -22,7 +22,7 @@ internal class HistoryStorageQueryService(
      * @param policy 此次固定的保留政策。
      * @return 完整快照。讀取失敗時拋出例外，不假造零用量。
      */
-    suspend fun read(database: SqliteHistoryDatabase, policy: HistoryRetentionPolicy): HistoryStorageSnapshot {
+    suspend fun read(database: HistoryStore, policy: HistoryRetentionPolicy): HistoryStorageSnapshot {
         val statistics = database.readStatistics()
         val authoritative = store.snapshot()
         val evidence = recordingEvidence(authoritative) + statistics.matchStates.keys

@@ -339,7 +339,7 @@ class HistoryQueryService(
                 try {
                     val matchId = parseCanonicalUuid(request.matchId)
                     when (val result = writer.archiveStatus(access, matchId, sessionId)) {
-                        is HistoryManagementResult.Success -> HistoryArchiveStatusResponseDto(request.requestId, result.value, errorCode = null)
+                        is HistoryManagementResult.Success -> HistoryArchiveStatusResponseDto(request.requestId, result.value.toDto(), errorCode = null)
                         else -> HistoryArchiveStatusResponseDto(request.requestId, HistoryArchiveStatusDto.MISSING, result.queryErrorCode())
                     }
                 } catch (_: IllegalArgumentException) {

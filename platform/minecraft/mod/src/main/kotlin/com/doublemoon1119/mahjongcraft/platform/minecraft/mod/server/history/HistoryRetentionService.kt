@@ -51,7 +51,7 @@ internal class HistoryRetentionService(
      * @param policy 有效政策快照。
      * @return 以當前保護名單評估的清理計畫。
      */
-    suspend fun preview(database: SqliteHistoryDatabase, policy: HistoryRetentionPolicy): HistoryCleanupPlan = evaluateHistoryCleanup(
+    suspend fun preview(database: HistoryStore, policy: HistoryRetentionPolicy): HistoryCleanupPlan = evaluateHistoryCleanup(
         candidates = database.readRetentionCandidates(),
         protectedMatchIds = protectedMatchIds(),
         policy = policy,
@@ -75,7 +75,7 @@ internal class HistoryRetentionService(
      * @return 實際刪除與磁碟回收結果。
      */
     suspend fun run(
-        database: SqliteHistoryDatabase,
+        database: HistoryStore,
         policy: HistoryRetentionPolicy,
         onCommitted: (Int) -> Unit = {},
         isCurrentSession: () -> Boolean = { true },
@@ -116,7 +116,7 @@ internal class HistoryRetentionService(
      * @return 停止原因與用量。用量是停止時的量測；連線失效而停止時，是同一工作最近一次成功量測的用量。
      */
     private suspend fun reclaim(
-        database: SqliteHistoryDatabase,
+        database: HistoryStore,
         policy: HistoryRetentionPolicy,
         budget: RecoveryBudget,
         lastUsage: HistoryDiskUsage,
@@ -160,7 +160,7 @@ internal class HistoryRetentionService(
      * @return SQL 實際移除的場數。
      */
     private suspend fun prune(
-        database: SqliteHistoryDatabase,
+        database: HistoryStore,
         removals: Map<String, HistoryCleanupReason>,
         onCommitted: (Int) -> Unit,
         isCurrentSession: () -> Boolean,

@@ -1,7 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingDecision
-import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryArchiveStatusDto
 
 /**
  * SQLite 與權威 outbox 合併後的單場保存證據。
@@ -28,28 +27,28 @@ internal data class HistoryArchiveStatusEvidence(
  * @param queryEnabled 目前伺服器是否允許歷史查詢。
  * @param authorized 呼叫者是否有權查詢該場。
  * @param active 是否仍存在權威 Game，或該場尚在權威轉移流程中而不可公開。
- * @return 可安全傳輸的保存狀態。
+ * @return 可安全對外公開的保存狀態。
  */
-internal fun HistoryArchiveStatusEvidence.toDto(
+internal fun HistoryArchiveStatusEvidence.toStatus(
     decision: HistoryRecordingDecision?,
     pendingOutbox: Boolean,
     queryEnabled: Boolean,
     authorized: Boolean,
     active: Boolean,
-): HistoryArchiveStatusDto = when {
-    !queryEnabled -> HistoryArchiveStatusDto.DISABLED
-    !authorized -> HistoryArchiveStatusDto.DENIED
+): HistoryArchiveStatus = when {
+    !queryEnabled -> HistoryArchiveStatus.DISABLED
+    !authorized -> HistoryArchiveStatus.DENIED
     decision == HistoryRecordingDecision.EXCLUDED_CONFIG_DISABLED ||
-        decision == HistoryRecordingDecision.STOPPED_CONFIG_DISABLED -> HistoryArchiveStatusDto.DISABLED
+        decision == HistoryRecordingDecision.STOPPED_CONFIG_DISABLED -> HistoryArchiveStatus.DISABLED
     decision == HistoryRecordingDecision.EXCLUDED_AI ||
         decision == HistoryRecordingDecision.EXCLUDED_NO_OPENING ||
-        decision == HistoryRecordingDecision.STOPPED_EXTERNALLY_MODIFIED -> HistoryArchiveStatusDto.EXCLUDED
+        decision == HistoryRecordingDecision.STOPPED_EXTERNALLY_MODIFIED -> HistoryArchiveStatus.EXCLUDED
     decision == HistoryRecordingDecision.STOPPED_STORAGE_UNAVAILABLE ||
         decision == HistoryRecordingDecision.STOPPED_TRANSFER_INTERRUPTED ||
-        failed -> HistoryArchiveStatusDto.FAILED
-    active -> HistoryArchiveStatusDto.PENDING
-    saved -> HistoryArchiveStatusDto.SAVED
-    pruned -> HistoryArchiveStatusDto.MISSING
-    pendingOutbox || pendingSqlEvents -> HistoryArchiveStatusDto.PENDING
-    else -> HistoryArchiveStatusDto.MISSING
+        failed -> HistoryArchiveStatus.FAILED
+    active -> HistoryArchiveStatus.PENDING
+    saved -> HistoryArchiveStatus.SAVED
+    pruned -> HistoryArchiveStatus.MISSING
+    pendingOutbox || pendingSqlEvents -> HistoryArchiveStatus.PENDING
+    else -> HistoryArchiveStatus.MISSING
 }

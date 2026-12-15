@@ -11,8 +11,8 @@ class HistoryArchiveStatusTest {
     @Test
     fun `saved evidence reports saved`() {
         assertEquals(
-            expected = HistoryArchiveStatusDto.SAVED,
-            actual = evidence(saved = true).toDto(HistoryRecordingDecision.RECORDING, pendingOutbox = false, queryEnabled = true, authorized = true, active = false),
+            expected = HistoryArchiveStatus.SAVED,
+            actual = evidence(saved = true).toStatus(HistoryRecordingDecision.RECORDING, pendingOutbox = false, queryEnabled = true, authorized = true, active = false),
         )
     }
 
@@ -20,8 +20,8 @@ class HistoryArchiveStatusTest {
     @Test
     fun `pending outbox reports pending`() {
         assertEquals(
-            expected = HistoryArchiveStatusDto.PENDING,
-            actual = evidence().toDto(HistoryRecordingDecision.RECORDING, pendingOutbox = true, queryEnabled = true, authorized = true, active = false),
+            expected = HistoryArchiveStatus.PENDING,
+            actual = evidence().toStatus(HistoryRecordingDecision.RECORDING, pendingOutbox = true, queryEnabled = true, authorized = true, active = false),
         )
     }
 
@@ -29,8 +29,8 @@ class HistoryArchiveStatusTest {
     @Test
     fun `pruned evidence reports missing`() {
         assertEquals(
-            expected = HistoryArchiveStatusDto.MISSING,
-            actual = evidence(pruned = true).toDto(HistoryRecordingDecision.STOPPED_PRUNED, pendingOutbox = false, queryEnabled = true, authorized = true, active = false),
+            expected = HistoryArchiveStatus.MISSING,
+            actual = evidence(pruned = true).toStatus(HistoryRecordingDecision.STOPPED_PRUNED, pendingOutbox = false, queryEnabled = true, authorized = true, active = false),
         )
     }
 
@@ -38,8 +38,8 @@ class HistoryArchiveStatusTest {
     @Test
     fun `unauthorized status reports denied`() {
         assertEquals(
-            expected = HistoryArchiveStatusDto.DENIED,
-            actual = evidence(saved = true).toDto(HistoryRecordingDecision.RECORDING, pendingOutbox = false, queryEnabled = true, authorized = false, active = false),
+            expected = HistoryArchiveStatus.DENIED,
+            actual = evidence(saved = true).toStatus(HistoryRecordingDecision.RECORDING, pendingOutbox = false, queryEnabled = true, authorized = false, active = false),
         )
     }
 
@@ -47,8 +47,8 @@ class HistoryArchiveStatusTest {
     @Test
     fun `recording failure reports failed`() {
         assertEquals(
-            expected = HistoryArchiveStatusDto.FAILED,
-            actual = evidence(failed = true).toDto(HistoryRecordingDecision.STOPPED_TRANSFER_INTERRUPTED, pendingOutbox = false, queryEnabled = true, authorized = true, active = false),
+            expected = HistoryArchiveStatus.FAILED,
+            actual = evidence(failed = true).toStatus(HistoryRecordingDecision.STOPPED_TRANSFER_INTERRUPTED, pendingOutbox = false, queryEnabled = true, authorized = true, active = false),
         )
     }
 
@@ -56,8 +56,8 @@ class HistoryArchiveStatusTest {
     @Test
     fun `externally modified match reports excluded`() {
         assertEquals(
-            expected = HistoryArchiveStatusDto.EXCLUDED,
-            actual = evidence(failed = true).toDto(HistoryRecordingDecision.STOPPED_EXTERNALLY_MODIFIED, pendingOutbox = true, queryEnabled = true, authorized = true, active = false),
+            expected = HistoryArchiveStatus.EXCLUDED,
+            actual = evidence(failed = true).toStatus(HistoryRecordingDecision.STOPPED_EXTERNALLY_MODIFIED, pendingOutbox = true, queryEnabled = true, authorized = true, active = false),
         )
     }
 
@@ -65,8 +65,8 @@ class HistoryArchiveStatusTest {
     @Test
     fun `active match reports pending`() {
         assertEquals(
-            expected = HistoryArchiveStatusDto.PENDING,
-            actual = evidence(saved = true).toDto(HistoryRecordingDecision.RECORDING, pendingOutbox = false, queryEnabled = true, authorized = true, active = true),
+            expected = HistoryArchiveStatus.PENDING,
+            actual = evidence(saved = true).toStatus(HistoryRecordingDecision.RECORDING, pendingOutbox = false, queryEnabled = true, authorized = true, active = true),
         )
     }
 
@@ -74,9 +74,16 @@ class HistoryArchiveStatusTest {
     @Test
     fun `excluded active match is not pending`() {
         assertEquals(
-            expected = HistoryArchiveStatusDto.EXCLUDED,
-            actual = evidence().toDto(HistoryRecordingDecision.EXCLUDED_AI, pendingOutbox = false, queryEnabled = true, authorized = true, active = true),
+            expected = HistoryArchiveStatus.EXCLUDED,
+            actual = evidence().toStatus(HistoryRecordingDecision.EXCLUDED_AI, pendingOutbox = false, queryEnabled = true, authorized = true, active = true),
         )
+    }
+
+    /** 每個保存狀態都轉成同名的網路值。 */
+    @Test
+    fun `every status maps to the transfer value of the same name`() {
+        HistoryArchiveStatus.entries.forEach { status -> assertEquals(HistoryArchiveStatusDto.valueOf(status.name), status.toDto()) }
+        assertEquals(HistoryArchiveStatusDto.entries.size, HistoryArchiveStatus.entries.size)
     }
 
     /**

@@ -28,10 +28,8 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayP
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadResult
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.parseBoundedReplayJson
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRegistries
-import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryArchiveStatusDto
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -92,7 +90,7 @@ class HistoryOutboxWriter(
     private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
     /** 記錄歷史寫入與對帳錯誤的 logger。 */
-    private val logger = mahjongCraftLogger(HistoryOutboxWriter::class)
+    private val logger = historyLogger(HistoryOutboxWriter::class)
 
     /** 將權威事件映射成歷史持久化 DTO。 */
     private val mapper = HistoryRecordingPersistenceMapper(registries)
@@ -698,7 +696,7 @@ class HistoryOutboxWriter(
         access: HistoryQueryAccess,
         matchId: Uuid,
         sessionId: Uuid?,
-    ): HistoryManagementResult<HistoryArchiveStatusDto> = manage(sessionId) { activeDatabase, _ ->
+    ): HistoryManagementResult<HistoryArchiveStatus> = manage(sessionId) { activeDatabase, _ ->
         val id = matchId.toString()
         val snapshot = store.snapshot()
         val recording = snapshot.historyRecordingState
@@ -717,7 +715,7 @@ class HistoryOutboxWriter(
             matchId in recording.transfersByMatchId ||
             activeGame != null &&
             recording.decisionsByMatchId[matchId] == HistoryRecordingDecision.RECORDING
-        evidence.toDto(
+        evidence.toStatus(
             decision = recording.decisionsByMatchId[matchId] ?: ended?.decision,
             pendingOutbox = pendingOutbox,
             queryEnabled = queryPolicy.queryEnabled,

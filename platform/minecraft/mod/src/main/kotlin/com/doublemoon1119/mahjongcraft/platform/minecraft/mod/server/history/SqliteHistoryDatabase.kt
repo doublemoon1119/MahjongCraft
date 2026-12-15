@@ -2,7 +2,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryPruningConfirmation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
@@ -199,9 +198,9 @@ internal class SqliteHistoryDatabase private constructor(
     private val database: Database,
     private val dataSource: DataSource,
     private val measurementDataSource: DataSource,
-) {
+) : HistoryStore {
     /** 記錄無法還原的 Replay 等讀取診斷的 logger。 */
-    private val logger = mahjongCraftLogger(SqliteHistoryDatabase::class)
+    private val logger = historyLogger(SqliteHistoryDatabase::class)
 
     /** 保護使用權計數與關閉狀態。 */
     private val lease = Any()
@@ -764,7 +763,7 @@ internal class SqliteHistoryDatabase private constructor(
      *
      * @return 單一交易內取得的資料庫統計。
      */
-    fun readStatistics(): HistoryDatabaseStatistics = leasedTransaction {
+    override fun readStatistics(): HistoryDatabaseStatistics = leasedTransaction {
         val tombstones = HistoryTombstoneTable.select(HistoryTombstoneTable.matchId)
             .mapTo(mutableSetOf()) { it[HistoryTombstoneTable.matchId] }
         val ids = mutableSetOf<String>().apply {
@@ -1221,7 +1220,7 @@ internal class SqliteHistoryDatabase private constructor(
      *
      * @return 已提交的清理確認清單。
      */
-    fun readPruningConfirmations(): List<HistoryPruningConfirmation> = leasedTransaction {
+    override fun readPruningConfirmations(): List<HistoryPruningConfirmation> = leasedTransaction {
         HistoryTombstoneTable.selectAll().map { row ->
             val matchId = row[HistoryTombstoneTable.matchId]
             HistoryPruningConfirmation(
@@ -1258,7 +1257,7 @@ internal class SqliteHistoryDatabase private constructor(
      *
      * @return 依終局時間排序的保留候選。
      */
-    fun readRetentionCandidates(): List<HistoryRetentionCandidate> = leasedTransaction { retentionCandidatesInTransaction() }
+    override fun readRetentionCandidates(): List<HistoryRetentionCandidate> = leasedTransaction { retentionCandidatesInTransaction() }
 
     /**
      * 在目前 SQLite 交易中建立可供保留政策評估的場次候選。
@@ -1348,7 +1347,7 @@ internal class SqliteHistoryDatabase private constructor(
      * @param prunedAtEpochMillis 清理交易的 UTC 毫秒時間。
      * @return 實際寫入清理墓碑的場次數量。
      */
-    fun pruneMatches(reasons: Map<String, String>, prunedAtEpochMillis: Long): Int = leasedTransaction {
+    override fun pruneMatches(reasons: Map<String, String>, prunedAtEpochMillis: Long): Int = leasedTransaction {
         require(prunedAtEpochMillis >= 0L) { "History prune timestamp must not be negative" }
         val eligible = retentionCandidatesInTransaction().mapTo(mutableSetOf()) { it.matchId }
         var count = 0
@@ -1391,7 +1390,7 @@ internal class SqliteHistoryDatabase private constructor(
      *   原因保留讀取時的原始例外。
      * @throws SQLException 量測連線無法開啟或讀取資料庫時拋出，例如主檔已被移除。
      */
-    fun measureDiskUsage(): HistoryDiskUsage = measureDiskUsage(Files::size)
+    override fun measureDiskUsage(): HistoryDiskUsage = measureDiskUsage(Files::size)
 
     /**
      * 以指定的讀取方式量測三個檔案的大小，其餘行為同 [measureDiskUsage]。
@@ -1419,7 +1418,7 @@ internal class SqliteHistoryDatabase private constructor(
      *
      * @return 回收是否因資料庫忙碌而延後、是否支援 incremental vacuum，以及這次回收前後的空頁數。
      */
-    fun recoverDiskSpace(): HistoryDiskRecovery = withLease { recoverDiskSpaceInLease() }
+    override fun recoverDiskSpace(): HistoryDiskRecovery = withLease { recoverDiskSpaceInLease() }
 
     /**
      * 在使用權內回收空間，見 [recoverDiskSpace]。
