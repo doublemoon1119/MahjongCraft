@@ -192,6 +192,10 @@ All modules must strictly follow the rules below to form a one-way dependency ch
   - `:mahjong-storage` modules depend inward on Flow and the persistence format; only platform composition
     chooses and uses them.
   - `:testing:*` modules are test-only fixture providers and may only appear in test source-set dependencies.
+    The same holds for the rules' test fixture modules (`mahjong-rules/testing`, `mahjong-rules/<rule>/testing`).
+  - Core modules' production code does not depend on the built-in rules; their tests may run with them. The
+    shared `:testing:*` modules do not depend on the built-in rules at all. `verifyModuleDependencies` checks
+    these dependency rules on every module's declared Gradle dependencies.
 - **No reverse dependencies**: `:mahjong-logic` must not depend on any outer layer. `:mahjong-flow` must not
   depend on `platform`.
 - **Platform access to domain types**: `platform` modules may directly depend on `:mahjong-logic` for
@@ -199,7 +203,9 @@ All modules must strictly follow the rules below to form a one-way dependency ch
   still a one-way outer-to-inner dependency; it does not authorize the platform to own business rules.
 - **Platform API**: besides the extension API and the Flow server's application services, `platform` modules
   use the core's `platform` subpackages, whose declarations carry the `@MahjongCraftPlatformApi` opt-in marker.
-  They do not import the core's `internal` subpackages. See
+  They do not use the core's `internal` subpackages, which only core modules share; neither do the built-in
+  rules or the examples. `verifyInternalPackageUsage` checks the compiled production classes of every module
+  outside the core and the test fixtures, which also catches inferred types that never appear in an import. See
   [Public API Compatibility](extensions-and-registries.md#public-api-compatibility) for the three layers.
 - **Authoritative state changes**: Production platform code must route every authoritative game-state change
   through a `:mahjong-flow` use case or coordinator. It must not copy or mutate `TableState`, hands, tile

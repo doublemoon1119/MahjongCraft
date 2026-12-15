@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.buildlogic
 
 import com.doublemoon1119.mahjongcraft.buildlogic.publicapi.registerExtensionSidePublicApiUsageCheck
+import com.doublemoon1119.mahjongcraft.buildlogic.verification.registerInternalPackageUsageCheck
 import dev.detekt.gradle.Detekt
 import dev.detekt.gradle.extensions.DetektExtension
 import org.gradle.api.Plugin
@@ -24,6 +25,9 @@ class MahjongCraftKotlinMultiplatformPlugin : Plugin<Project> {
         registerExtensionSidePublicApiUsageCheck {
             extensions.getByType<KotlinMultiplatformExtension>().targets.getByName("jvm").compilations.getByName("main").output.classesDirs
         }
+        registerInternalPackageUsageCheck {
+            extensions.getByType<KotlinMultiplatformExtension>().targets.getByName("jvm").compilations.getByName("main").output.classesDirs
+        }
         configureKtlint()
         configureDetekt()
         configureCoverage()
@@ -43,6 +47,9 @@ class MahjongCraftKotlinJvmPlugin : Plugin<Project> {
         pluginManager.apply("org.jetbrains.kotlin.jvm")
         pluginManager.apply("org.jlleitschuh.gradle.ktlint")
         registerExtensionSidePublicApiUsageCheck {
+            extensions.getByType<KotlinJvmProjectExtension>().target.compilations.getByName("main").output.classesDirs
+        }
+        registerInternalPackageUsageCheck {
             extensions.getByType<KotlinJvmProjectExtension>().target.compilations.getByName("main").output.classesDirs
         }
         configureKtlint()

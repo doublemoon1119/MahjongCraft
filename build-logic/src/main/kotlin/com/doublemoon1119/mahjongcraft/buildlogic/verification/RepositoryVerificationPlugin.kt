@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.buildlogic.verification
 
 import com.doublemoon1119.mahjongcraft.buildlogic.KOTLIN_API_VERSION_ALIAS
 import com.doublemoon1119.mahjongcraft.buildlogic.catalogVersion
+import com.doublemoon1119.mahjongcraft.buildlogic.isRuleTestFixturesModule
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTarget
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTargetCatalog
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.VerifyProvidedVersionsTask
@@ -71,6 +72,22 @@ class RepositoryVerificationPlugin : Plugin<Project> {
             projectDirectories.set(project.provider { project.rootProject.allprojects.associate { it.path to it.projectDir } })
             releaseTrainVersions.set(project.provider { releaseTrainVersions(project) })
         }
+        val verifyModuleDependencies = project.tasks.register(
+            "verifyModuleDependencies",
+            VerifyModuleDependenciesTask::class.java,
+        ) {
+            group = "verification"
+            description = "Fails if a module depends on a built-in rule or a test fixture module against the architecture rules."
+            productionDependencies.set(project.provider { project.declaredProjectDependencies(production = true) })
+            allDependencies.set(project.provider { project.declaredProjectDependencies(production = false) })
+            testFixtureProjects.set(
+                project.provider {
+                    project.rootProject.allprojects
+                        .filter { it.path.startsWith(":testing:") || it.isRuleTestFixturesModule() }
+                        .mapTo(sortedSetOf()) { it.path }
+                },
+            )
+        }
         val verifyModuleReadmes = project.tasks.register("verifyModuleReadmes", VerifyModuleReadmesTask::class.java) {
             group = "verification"
             description = "Verifies that every module and platform index has an exact README.md file."
@@ -122,6 +139,7 @@ class RepositoryVerificationPlugin : Plugin<Project> {
                 verifyJsonFormatBoundary,
                 verifySerialNames,
                 verifyProjectVersionPolicy,
+                verifyModuleDependencies,
                 verifyModuleReadmes,
                 verifyMarkdownLinks,
                 verifyProvidedVersions,

@@ -230,6 +230,7 @@ class RepositoryTasksConfigurationCacheTest {
             ":verifyNoDocsTempReferences",
             ":verifyJsonFormatBoundary",
             ":verifyProjectVersionPolicy",
+            ":verifyModuleDependencies",
             ":verifyModuleReadmes",
             ":verifyMarkdownLinks",
             ":verifyMinecraftLangFileKeyOrder",
