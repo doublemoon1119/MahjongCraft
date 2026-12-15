@@ -3,12 +3,12 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.internal.NetworkJson
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.TableStateSnapshotDto
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.toDto
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPlayerComponentViews
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPlayerComponents

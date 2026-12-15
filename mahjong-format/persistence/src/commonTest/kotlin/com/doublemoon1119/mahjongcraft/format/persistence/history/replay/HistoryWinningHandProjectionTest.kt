@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.history.replay
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryFactTypeKeys
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryFactTypeKeys
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryReplayFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryReplayIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryReplayPlayerIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundTileCatalog
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryTileReference
-import com.doublemoon1119.mahjongcraft.format.persistence.component.internal.ComponentViewPersistenceRegistry
+import com.doublemoon1119.mahjongcraft.format.persistence.component.platform.ComponentViewPersistenceRegistry
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import kotlinx.serialization.json.JsonArray

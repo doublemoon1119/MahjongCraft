@@ -1,13 +1,13 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.state
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingState
+import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingState
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.requireConsistentForcedEnd
-import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
-import com.doublemoon1119.mahjongcraft.format.persistence.component.internal.ComponentPersistenceRegistry
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
+import com.doublemoon1119.mahjongcraft.format.persistence.component.platform.ComponentPersistenceRegistry
 import com.doublemoon1119.mahjongcraft.format.persistence.config.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.config.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.core.PersistenceDtoRegistry

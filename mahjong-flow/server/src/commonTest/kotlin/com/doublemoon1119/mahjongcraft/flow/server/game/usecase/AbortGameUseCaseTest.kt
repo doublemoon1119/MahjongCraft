@@ -2,11 +2,11 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.api.event.MatchEndedEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettledEvent
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventProjector
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
@@ -14,8 +14,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransit
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolution
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
@@ -52,7 +52,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.flow.server.state.updateVenue
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules

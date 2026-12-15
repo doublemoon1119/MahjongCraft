@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.room
 
-import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomAdmissionState
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomParticipantIdentity
 

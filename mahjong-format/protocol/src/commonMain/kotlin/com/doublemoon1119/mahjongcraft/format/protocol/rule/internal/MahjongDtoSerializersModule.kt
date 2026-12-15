@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.rule.ExtensionGameCommand
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.GameLengthDto
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.MahjongRuleConfigDto
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.ScoreConfigDto
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkDtoRegistries
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.SerializersModuleBuilder
 import kotlin.reflect.KClass

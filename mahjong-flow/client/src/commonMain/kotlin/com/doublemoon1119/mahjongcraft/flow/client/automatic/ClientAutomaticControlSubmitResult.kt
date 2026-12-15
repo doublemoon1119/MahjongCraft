@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.client.automatic
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.AutomaticControlUpdateRequest
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.AutomaticControlUpdateRequest
 
 /** 送出本局自動操作更新時，在用戶端即可判定的結果。 */
 sealed interface ClientAutomaticControlSubmitResult {

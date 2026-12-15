@@ -2,11 +2,11 @@
 
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore

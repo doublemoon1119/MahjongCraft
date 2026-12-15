@@ -20,7 +20,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuant
 import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.NetworkDtoConverter
 import com.doublemoon1119.mahjongcraft.format.protocol.model.RuleDecisionTimingDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.toDto
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.internal.NetworkJson
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.toDto
 
 /**

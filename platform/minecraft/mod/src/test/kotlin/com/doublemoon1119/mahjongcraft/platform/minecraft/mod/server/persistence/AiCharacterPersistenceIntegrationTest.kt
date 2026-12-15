@@ -2,19 +2,19 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistenc
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
 import com.doublemoon1119.mahjongcraft.format.persistence.state.AuthoritativeStatePersistenceCodec
-import com.doublemoon1119.mahjongcraft.logic.component.internal.initializeRuleComponents
+import com.doublemoon1119.mahjongcraft.logic.component.platform.initializeRuleComponents
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializer
+import com.doublemoon1119.mahjongcraft.logic.table.platform.GameInitializer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterFace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSelectionResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.BuiltInAiCharacters

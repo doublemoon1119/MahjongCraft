@@ -6,8 +6,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableResu
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTileAudience
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTilePresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinDetails
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryFactTypeKeys
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryOutboxEvent
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryFactTypeKeys
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryOutboxEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryActionTypeKeys
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryReplayFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundEvents
@@ -59,7 +59,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializer
+import com.doublemoon1119.mahjongcraft.logic.table.platform.GameInitializer
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory

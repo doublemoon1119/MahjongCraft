@@ -4,10 +4,10 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network
 
 import com.doublemoon1119.mahjongcraft.flow.client.game.ClientDecisionTimerStateStore
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionTimer
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.PlayerDecisionTimer
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverAudienceSource
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverConnection
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
@@ -22,10 +22,10 @@ import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewReplicat
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.format.protocol.message.BeginEpochPayloadDto
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.internal.DefaultNetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi

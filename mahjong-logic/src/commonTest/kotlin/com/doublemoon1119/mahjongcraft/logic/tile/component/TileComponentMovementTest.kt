@@ -20,7 +20,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.PlayerTileAreas
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.TileComponentChange
 import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.applyTileComponentChange
-import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.resolveTileAreas
+import com.doublemoon1119.mahjongcraft.logic.tile.component.platform.resolveTileAreas
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory

@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
-import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
+import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.toDomain
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTarget

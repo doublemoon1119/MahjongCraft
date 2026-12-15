@@ -5,10 +5,10 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 import com.doublemoon1119.mahjongcraft.flow.api.event.MatchCompletion
 import com.doublemoon1119.mahjongcraft.flow.api.event.MatchEndedEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryOutboxEvent
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryOutboxEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ActionTimeControl
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionOutcome
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength

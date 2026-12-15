@@ -32,7 +32,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortFieldD
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySummaryRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySummaryResponseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.WindDto
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.internal.DefaultNetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.MatchRoundPhaseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.MatchRoundPositionDto
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig

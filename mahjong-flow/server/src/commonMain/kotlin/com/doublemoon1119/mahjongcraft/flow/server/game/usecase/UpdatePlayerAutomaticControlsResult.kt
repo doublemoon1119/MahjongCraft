@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerAutomaticControlSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.PlayerAutomaticControlSnapshot
 
 /** 更新玩家本局自動操作集合的權威結果。 */
 sealed interface UpdatePlayerAutomaticControlsResult {

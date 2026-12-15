@@ -3,8 +3,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.toDomain
 import com.doublemoon1119.mahjongcraft.format.protocol.model.toDto
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.internal.NetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.internal.NetworkJson
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
 import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicatorValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropContent

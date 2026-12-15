@@ -5,8 +5,8 @@ import com.doublemoon1119.mahjongcraft.flow.api.event.ActionsPerformedEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.PerformedActionKind
 import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
 import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventProjector
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
@@ -71,7 +71,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.WallRevealPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.internal.NoOpWallRevealPolicy
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
-import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.resolveTileAreas
+import com.doublemoon1119.mahjongcraft.logic.tile.component.platform.resolveTileAreas
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledWinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher

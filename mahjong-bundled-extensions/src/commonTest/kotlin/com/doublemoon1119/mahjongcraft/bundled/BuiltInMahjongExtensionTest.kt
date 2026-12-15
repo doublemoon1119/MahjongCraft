@@ -8,7 +8,7 @@ import com.doublemoon1119.mahjongcraft.ai.RegisteredAiStrategyServices
 import com.doublemoon1119.mahjongcraft.ai.api.expectation.ExpectedValueAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.api.expectation.InformationLevel
 import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs

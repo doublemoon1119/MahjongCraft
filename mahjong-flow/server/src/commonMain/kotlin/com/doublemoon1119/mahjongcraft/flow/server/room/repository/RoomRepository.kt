@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.room.repository
 
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.server.state.RawAuthoritativeWrite
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
 import kotlin.uuid.Uuid

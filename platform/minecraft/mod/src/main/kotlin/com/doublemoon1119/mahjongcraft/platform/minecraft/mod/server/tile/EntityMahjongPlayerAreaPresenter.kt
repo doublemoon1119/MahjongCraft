@@ -2,8 +2,8 @@
 
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile
 
-import com.doublemoon1119.mahjongcraft.logic.base.internal.PublicHandOrder
-import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializer
+import com.doublemoon1119.mahjongcraft.logic.base.platform.PublicHandOrder
+import com.doublemoon1119.mahjongcraft.logic.table.platform.GameInitializer
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePoseState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi

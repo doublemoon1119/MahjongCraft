@@ -16,7 +16,7 @@ import com.doublemoon1119.mahjongcraft.logic.tile.component.TileFaceAccess
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileReadContext
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
-import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.ResolvedTileComponents
+import com.doublemoon1119.mahjongcraft.logic.tile.component.platform.ResolvedTileComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test

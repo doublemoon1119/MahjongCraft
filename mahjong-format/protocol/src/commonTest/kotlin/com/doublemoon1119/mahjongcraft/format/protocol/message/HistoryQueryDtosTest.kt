@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.message
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryFactTypeKeys
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryFactTypeKeys
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryReplayFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryReplayIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryReplayTransaction
@@ -16,7 +16,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.model.SuitDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.WindDto
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.internal.DefaultNetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.MatchRoundPhaseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.MatchRoundPositionDto
 import com.doublemoon1119.mahjongcraft.logic.base.Tile

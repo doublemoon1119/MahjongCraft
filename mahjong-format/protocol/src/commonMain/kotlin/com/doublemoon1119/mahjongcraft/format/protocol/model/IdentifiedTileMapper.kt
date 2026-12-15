@@ -1,5 +1,5 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.model
-import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.NetworkDtoConverter
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTileSnapshot

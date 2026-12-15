@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.history
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryFactTypeKeys
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryFactTypeKeys
 import com.doublemoon1119.mahjongcraft.format.persistence.config.GameFlowConfigPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.GameActionPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.OpeningDiceRollPersistenceDto

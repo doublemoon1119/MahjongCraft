@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.component
 
-import com.doublemoon1119.mahjongcraft.format.protocol.component.internal.ComponentViewNetworkRegistry
+import com.doublemoon1119.mahjongcraft.format.protocol.component.platform.ComponentViewNetworkRegistry
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.toDomain
 import com.doublemoon1119.mahjongcraft.format.protocol.model.toDto
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.internal.DefaultNetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.internal.NetworkJson
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.DefaultNetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.MeldSnapshotDto
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.toDomain
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.toDto

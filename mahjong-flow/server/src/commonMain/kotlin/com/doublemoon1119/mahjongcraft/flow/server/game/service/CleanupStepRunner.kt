@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.service
 
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.isIsolatableInSynchronousCall
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.isIsolatableInSynchronousCall
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommitFailureDeferral
 import com.doublemoon1119.mahjongcraft.flow.server.state.attachSuppressedOnce
 import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures

@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.logic.base
 
-import com.doublemoon1119.mahjongcraft.logic.base.internal.PublicHandOrder
+import com.doublemoon1119.mahjongcraft.logic.base.platform.PublicHandOrder
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.uuid.Uuid

@@ -2,7 +2,7 @@
 
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.internal.NetworkJson
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap.WorldRuntimeLifecycle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.C2SChannel

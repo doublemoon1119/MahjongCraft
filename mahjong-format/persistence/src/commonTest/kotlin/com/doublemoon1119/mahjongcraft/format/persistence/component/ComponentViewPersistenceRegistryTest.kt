@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.component
 
-import com.doublemoon1119.mahjongcraft.format.persistence.component.internal.ComponentViewPersistenceRegistry
+import com.doublemoon1119.mahjongcraft.format.persistence.component.platform.ComponentViewPersistenceRegistry
 import com.doublemoon1119.mahjongcraft.format.persistence.core.UnregisteredPersistenceTypeException
 import com.doublemoon1119.mahjongcraft.format.persistence.core.persistenceJson
 import com.doublemoon1119.mahjongcraft.format.persistence.game.TileFaceViewPersistenceDto

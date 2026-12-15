@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.common.observer.model
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionTimer
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.PlayerDecisionTimer
 
 /**
  * 一位觀察者在一個場地目前應看到的決策提示與倒數。只有對局的在場真人、而且對局正在計時等他做決策時才是 [Active]。

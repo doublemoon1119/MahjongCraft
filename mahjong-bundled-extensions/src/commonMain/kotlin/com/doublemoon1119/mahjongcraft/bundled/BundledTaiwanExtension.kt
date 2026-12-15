@@ -7,9 +7,9 @@ import com.doublemoon1119.mahjongcraft.ai.api.registration.OpponentModelRegistra
 import com.doublemoon1119.mahjongcraft.ai.taiwan.TaiwanOpponentModel
 import com.doublemoon1119.mahjongcraft.ai.taiwan.TaiwanReadyDeclarationAiHandler
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
+import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.TaiwanDeclareReadyCommand
-import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameActionCommandFactoryDefinition
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandHandler

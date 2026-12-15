@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.internal.NetworkJson
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.development.ClientResultObserver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.development.ClientResultObservers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientModPackets

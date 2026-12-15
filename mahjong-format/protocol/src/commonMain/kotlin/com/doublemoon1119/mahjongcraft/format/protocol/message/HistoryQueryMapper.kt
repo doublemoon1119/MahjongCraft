@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.message
 
+import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryAiFilter
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryIntegrityFilter
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryListRequest
@@ -20,11 +21,10 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryRul
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistorySortDirection
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistorySortField
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistorySortValue
-import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.NetworkDtoConverter
 import com.doublemoon1119.mahjongcraft.format.protocol.config.GameConfigDto
 import com.doublemoon1119.mahjongcraft.format.protocol.config.toDto
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.internal.NetworkJson
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
 import kotlin.uuid.Uuid
 
 /**

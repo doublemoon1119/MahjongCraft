@@ -13,8 +13,8 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryError
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRuleSettingsResponseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySummaryResponseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.toDto
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.internal.NetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.internal.NetworkJson
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.HistoryQueryLimits
 import kotlin.uuid.Uuid
 

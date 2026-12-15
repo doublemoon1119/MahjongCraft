@@ -2,7 +2,7 @@
 
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryFactTypeKeys
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryFactTypeKeys
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryActionTypeKeys
 import com.doublemoon1119.mahjongcraft.format.persistence.game.RoundCompletionClassificationPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayCodec

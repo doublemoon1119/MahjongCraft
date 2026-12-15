@@ -4,11 +4,11 @@ import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticCont
 import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlResultKind
 import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlStateStore
 import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlUpdateCoordinator
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.AutomaticControlResyncRequest
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.AutomaticControlUpdateRequest
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.AutomaticControlUpdateResult
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.AutomaticControlUpdateResultKind
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerAutomaticControlSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.AutomaticControlResyncRequest
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.AutomaticControlUpdateRequest
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.AutomaticControlUpdateResult
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.AutomaticControlUpdateResultKind
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.PlayerAutomaticControlSnapshot
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.automatic.BuiltInMinecraftAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore

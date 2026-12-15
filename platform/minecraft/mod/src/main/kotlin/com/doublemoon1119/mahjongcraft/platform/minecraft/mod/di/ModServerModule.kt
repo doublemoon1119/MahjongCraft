@@ -2,7 +2,7 @@
 
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.di
 
-import com.doublemoon1119.mahjongcraft.extension.CoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.extension.platform.CoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.DefaultGameConfigProvider

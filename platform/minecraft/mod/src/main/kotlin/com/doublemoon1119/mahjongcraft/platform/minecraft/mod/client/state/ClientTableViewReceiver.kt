@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state
 
+import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlUpdateCoordinator
 import com.doublemoon1119.mahjongcraft.flow.client.game.ClientDecisionTimerStateStore
-import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
-import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverAutomaticControlDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverBaseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverViewPayloadDto

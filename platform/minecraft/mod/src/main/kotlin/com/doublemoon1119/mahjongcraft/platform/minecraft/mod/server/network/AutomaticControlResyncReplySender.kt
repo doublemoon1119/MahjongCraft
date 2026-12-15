@@ -2,8 +2,8 @@
 
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network
 
+import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
-import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.automaticControlSnapshotFor
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverDecisionProjector
@@ -12,7 +12,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlR
 import com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlResyncRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlSnapshotDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.toDto
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.internal.NetworkJson
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.ClientRequestIds

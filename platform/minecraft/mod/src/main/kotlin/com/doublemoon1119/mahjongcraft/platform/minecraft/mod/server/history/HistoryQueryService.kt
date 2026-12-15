@@ -2,14 +2,14 @@
 
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
+import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryAccess
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryPolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryScope
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistorySummaryRequest
-import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
-import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.GetHistoryRoundEventsUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.GetHistoryRoundStatesUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.GetHistoryRuleSettingsUseCase
@@ -35,8 +35,8 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.decodeHistoryCurs
 import com.doublemoon1119.mahjongcraft.format.protocol.message.encode
 import com.doublemoon1119.mahjongcraft.format.protocol.message.toDomain
 import com.doublemoon1119.mahjongcraft.format.protocol.message.toDto
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.internal.NetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.internal.NetworkJson
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterHistoryPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot

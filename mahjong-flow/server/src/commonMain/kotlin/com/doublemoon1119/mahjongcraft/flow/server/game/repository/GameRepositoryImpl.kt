@@ -4,7 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraf
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.ExhaustedWallRecording
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionCredential
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionRegistration
@@ -19,7 +19,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.RawAuthoritativeWrite
 import com.doublemoon1119.mahjongcraft.flow.server.state.UnavailableVenueWrite
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
-import com.doublemoon1119.mahjongcraft.logic.component.internal.AuthoritativeComponentValidator
+import com.doublemoon1119.mahjongcraft.logic.component.platform.AuthoritativeComponentValidator
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid
 

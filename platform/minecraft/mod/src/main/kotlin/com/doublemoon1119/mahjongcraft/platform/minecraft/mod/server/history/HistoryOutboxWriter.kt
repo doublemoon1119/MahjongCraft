@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryOutboxEvent
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingDecision
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingPolicy
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingState
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingTerminal
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryTransferResult
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryOutboxEvent
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingDecision
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingPolicy
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingState
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingTerminal
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryTransferResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryListRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryAccess
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryPolicy

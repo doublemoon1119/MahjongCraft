@@ -2,7 +2,7 @@
 
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table
 
-import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
+import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableControllerState
 import net.minecraft.nbt.CompoundTag

@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.client.observer
 
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomSnapshot
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTileSnapshot
 import kotlin.uuid.Uuid
 

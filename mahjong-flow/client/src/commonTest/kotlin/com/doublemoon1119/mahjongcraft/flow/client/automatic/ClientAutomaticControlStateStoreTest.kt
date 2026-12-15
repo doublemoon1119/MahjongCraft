@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.flow.client.automatic
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.AutomaticControlUpdateRequest
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.AutomaticControlUpdateResult
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.AutomaticControlUpdateResultKind
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerAutomaticControlSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.AutomaticControlUpdateRequest
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.AutomaticControlUpdateResult
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.AutomaticControlUpdateResultKind
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.PlayerAutomaticControlSnapshot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

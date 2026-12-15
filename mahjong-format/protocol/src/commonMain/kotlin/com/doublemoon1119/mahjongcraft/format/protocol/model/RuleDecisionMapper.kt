@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.model
+import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
-import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import kotlin.uuid.Uuid
 
 /**

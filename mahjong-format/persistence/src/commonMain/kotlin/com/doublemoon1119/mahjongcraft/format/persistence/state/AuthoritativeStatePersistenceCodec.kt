@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.state
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingState
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingState
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.format.persistence.core.PersistenceEnvelopeDto
 import com.doublemoon1119.mahjongcraft.format.persistence.core.persistenceJson
 import com.doublemoon1119.mahjongcraft.format.persistence.core.requireNoDuplicateJsonKeys
@@ -11,7 +11,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.SkippedHistory
 import com.doublemoon1119.mahjongcraft.format.persistence.migration.PersistenceMigrationRegistry
 import com.doublemoon1119.mahjongcraft.format.persistence.migration.buildBuiltInPersistenceMigrationRegistry
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRegistries
-import com.doublemoon1119.mahjongcraft.logic.component.internal.AuthoritativeComponentValidator
+import com.doublemoon1119.mahjongcraft.logic.component.platform.AuthoritativeComponentValidator
 
 /**
  * 權威狀態的 JSON 編解碼、版本遷移與 DTO 對應，不依賴平台 API。

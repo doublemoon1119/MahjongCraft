@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.logic.table.layout
 
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
-import com.doublemoon1119.mahjongcraft.logic.table.layout.internal.requirePhysicalWallReasonId
+import com.doublemoon1119.mahjongcraft.logic.table.layout.platform.requirePhysicalWallReasonId
 /**
  * 規則提供的抽象實體牌牆布局能力。
  *

@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.model
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.DecisionTimeStatus
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionTimer
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.startDecisionTimer
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.DecisionTimeStatus
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.PlayerDecisionTimer
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.startDecisionTimer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

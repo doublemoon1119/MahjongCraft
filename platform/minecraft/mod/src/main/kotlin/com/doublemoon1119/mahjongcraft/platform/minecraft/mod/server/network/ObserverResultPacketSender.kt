@@ -2,8 +2,8 @@
 
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network
 
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.isIsolatableInSynchronousCall
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.isIsolatableInSynchronousCall
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundResultKind
@@ -11,7 +11,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverResult
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverConnection
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverResultSender
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverVenueSource
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.internal.NetworkJson
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport

@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.client.automatic
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.AutomaticControlUpdateResultKind
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.AutomaticControlUpdateResultKind
 
 /** 一筆自動操作更新請求最後的結果。包含伺服器回覆的結果，以及等不到回覆時由重新同步判斷的結果。 */
 enum class ClientAutomaticControlResultKind {

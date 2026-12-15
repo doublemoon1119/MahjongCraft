@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.buildlogic.publicapi
 
+import com.doublemoon1119.mahjongcraft.buildlogic.PLATFORM_API_MARKER
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTargetCatalog
 import org.gradle.api.Plugin
 import org.gradle.api.Project
@@ -140,6 +141,8 @@ private fun Project.configurePublicApiAbi(extension: PublicApiAbiExtension) {
                             names.toSet() + INTERNAL_PACKAGES
                         },
                     )
+                    // 平台 API 不承諾相容；以標記排除，不以套件名稱排除（Minecraft 端的套件本來就以 `platform` 開頭）。
+                    annotatedWith.add(PLATFORM_API_MARKER)
                 }
             }
         }

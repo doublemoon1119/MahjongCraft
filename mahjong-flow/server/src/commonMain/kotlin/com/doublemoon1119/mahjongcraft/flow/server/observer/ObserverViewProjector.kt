@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.observer
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverView
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import kotlin.uuid.Uuid
 
 /**

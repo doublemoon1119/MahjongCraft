@@ -18,7 +18,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortDirect
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortFieldDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySummaryRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.RoomActionDto
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.internal.NetworkJson
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ManagedTileClickDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionDto

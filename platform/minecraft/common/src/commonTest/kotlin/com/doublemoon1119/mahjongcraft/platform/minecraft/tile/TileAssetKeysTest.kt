@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentViewSet
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.tile.RiichiTileValues
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tile.TaiwanTileTypes
-import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.BuiltInTileComponentViews
+import com.doublemoon1119.mahjongcraft.logic.tile.component.platform.BuiltInTileComponentViews
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTileAssetDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTileResources
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.standardAssetKey

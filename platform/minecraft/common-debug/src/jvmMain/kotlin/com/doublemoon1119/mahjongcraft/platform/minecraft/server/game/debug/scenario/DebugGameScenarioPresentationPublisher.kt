@@ -6,7 +6,7 @@ import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.config.dealBatchSizes
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.opening.OpeningDiceRoll
-import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.publicFaceUpWallTileIds
+import com.doublemoon1119.mahjongcraft.logic.tile.component.platform.publicFaceUpWallTileIds
 
 /**
  * 將開局情境轉交給正式 [GamePresentationPublisher] 的發布器。可操作情境的桌面由平台直接擺好，不經過這裡。

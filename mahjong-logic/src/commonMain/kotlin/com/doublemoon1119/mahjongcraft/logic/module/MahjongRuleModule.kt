@@ -40,7 +40,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.internal.NoOpWallRevealPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.internal.UnsupportedSupplementalDrawPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.layout.PhysicalWallLayoutPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallLayout
-import com.doublemoon1119.mahjongcraft.logic.table.layout.internal.ContinuousPhysicalWallLayoutPolicy
+import com.doublemoon1119.mahjongcraft.logic.table.layout.platform.ContinuousPhysicalWallLayoutPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.opening.RoundOpeningProcedure
 import com.doublemoon1119.mahjongcraft.logic.table.opening.WallOpeningPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.opening.internal.SingleRollOpeningProcedure

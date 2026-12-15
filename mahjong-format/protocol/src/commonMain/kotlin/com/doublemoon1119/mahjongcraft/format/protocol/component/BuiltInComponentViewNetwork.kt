@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.component
 
 import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.ComponentViewNetworkRegistrar
-import com.doublemoon1119.mahjongcraft.format.protocol.component.internal.TransparentTileViewDto
-import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.BuiltInTileComponentViews
+import com.doublemoon1119.mahjongcraft.format.protocol.component.platform.TransparentTileViewDto
+import com.doublemoon1119.mahjongcraft.logic.tile.component.platform.BuiltInTileComponentViews
 /**
  * 登記規則中立內建組件對外值的網路格式。
  *

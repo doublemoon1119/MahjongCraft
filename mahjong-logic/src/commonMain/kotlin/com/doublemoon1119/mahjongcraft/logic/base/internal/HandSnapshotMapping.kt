@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.logic.base.internal
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.HandSnapshot
 import com.doublemoon1119.mahjongcraft.logic.base.Meld
+import com.doublemoon1119.mahjongcraft.logic.base.platform.PublicHandOrder
 
 /**
  * 產生一個 [Hand] 的快照。

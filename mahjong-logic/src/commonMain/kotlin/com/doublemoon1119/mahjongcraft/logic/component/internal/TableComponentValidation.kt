@@ -6,7 +6,7 @@ import com.doublemoon1119.mahjongcraft.logic.component.ComponentOwnerType
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
-import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.resolveTileAreas
+import com.doublemoon1119.mahjongcraft.logic.tile.component.platform.resolveTileAreas
 /**
  * 在權威寫入前檢查各對象的完整組件，不執行效果、初始化或任何遊戲動作。
  *

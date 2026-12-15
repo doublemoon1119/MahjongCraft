@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.rule.riichi
 
-import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDeclaration
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDeclarationKind
 

@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.message
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.AutomaticControlResyncReply
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.AutomaticControlResyncRequest
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.AutomaticControlUpdateRequest
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.AutomaticControlUpdateResult
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.AutomaticControlUpdateResultKind
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerAutomaticControlSnapshot
-import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.AutomaticControlResyncReply
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.AutomaticControlResyncRequest
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.AutomaticControlUpdateRequest
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.AutomaticControlUpdateResult
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.AutomaticControlUpdateResultKind
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.PlayerAutomaticControlSnapshot
 
 /**
  * 將領域資料轉換為網路 DTO。

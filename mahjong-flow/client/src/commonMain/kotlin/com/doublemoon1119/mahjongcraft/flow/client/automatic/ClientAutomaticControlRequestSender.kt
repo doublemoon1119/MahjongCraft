@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.client.automatic
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.AutomaticControlResyncRequest
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.AutomaticControlUpdateRequest
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.AutomaticControlResyncRequest
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.AutomaticControlUpdateRequest
 
 /** 將本局自動操作的請求送往目前連線的伺服器。 */
 interface ClientAutomaticControlRequestSender {

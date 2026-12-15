@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.logic.tile
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
-import com.doublemoon1119.mahjongcraft.logic.tile.internal.TileTypeRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.tile.platform.TileTypeRegistryImpl
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

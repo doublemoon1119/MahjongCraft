@@ -27,9 +27,6 @@ internal const val VERIFY_RAW_AUTHORITATIVE_WRITE_OPT_IN_TASK_NAME: String = "ve
 /** 擁有原始寫入的 flow server 專案路徑。 */
 private const val FLOW_SERVER_PROJECT_PATH: String = ":mahjong-flow:mahjong-flow-server"
 
-/** 略過「opt-in 標記找不到」警告的編譯參數，給可能不依賴 flow server 的允許編譯使用。 */
-private const val SUPPRESS_UNRESOLVED_MARKER_ARG: String = "-Xwarning-level=OPT_IN_REQUIREMENT_MARKER_IS_UNRESOLVED:disabled"
-
 /** 檢查原始碼自行取得 opt-in 的 detekt 規則名稱。 */
 internal const val RAW_WRITE_RULE_NAME: String = "RawAuthoritativeWriteOptIn"
 
@@ -49,7 +46,7 @@ internal fun Project.configureRawAuthoritativeWriteOptIn() {
         if (rawWriteOptInAllowed(project.path, project.name, name)) {
             compilerOptions.optIn.add(RAW_AUTHORITATIVE_WRITE_MARKER)
             // 不依賴 flow server 的測試編譯看不到標記，只略過這一個警告。
-            if (project.path != FLOW_SERVER_PROJECT_PATH) compilerOptions.freeCompilerArgs.add(SUPPRESS_UNRESOLVED_MARKER_ARG)
+            if (project.path != FLOW_SERVER_PROJECT_PATH) suppressUnresolvedOptInMarker()
         }
     }
     val verify = tasks.register<VerifyRawAuthoritativeWriteOptInTask>(VERIFY_RAW_AUTHORITATIVE_WRITE_OPT_IN_TASK_NAME) {

@@ -2,11 +2,11 @@ package com.doublemoon1119.mahjongcraft.flow.server.state
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryOutboxEvent
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryPruningConfirmation
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingDecision
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingState
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingTerminal
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryOutboxEvent
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryPruningConfirmation
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingDecision
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingState
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingTerminal
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory

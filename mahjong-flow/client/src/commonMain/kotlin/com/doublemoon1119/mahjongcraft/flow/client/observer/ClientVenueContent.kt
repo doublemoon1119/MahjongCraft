@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.client.observer
 
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomSnapshot
 
 /** 用戶端收到的一張桌子的內容，整份取代先前收到的內容。 */
 sealed interface ClientVenueContent {

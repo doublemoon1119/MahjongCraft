@@ -27,9 +27,10 @@ what the compatibility promise covers and how it is checked.
 
 ## Finding the API
 
-Extensions may use public types in the packages below. Anything else, including every `internal`
-subpackage, is MahjongCraft's own code and may change without notice. Package names are relative to
-`com.doublemoon1119.mahjongcraft`.
+Extensions may use public types in the packages below. Anything else, including every `internal` and
+`platform` subpackage, is MahjongCraft's own code and may change without notice. Declarations in
+`platform` subpackages carry `@MahjongCraftPlatformApi`, so using them is a compile error unless the
+module opts in. Package names are relative to `com.doublemoon1119.mahjongcraft`.
 
 - To add a rule, start from `MahjongExtension` in this module. Each callback receives a registrar from
   the owning module's `api.registration` package.

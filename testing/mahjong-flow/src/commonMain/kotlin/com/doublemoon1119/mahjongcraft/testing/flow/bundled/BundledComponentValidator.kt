@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.testing.flow.bundled
 
-import com.doublemoon1119.mahjongcraft.logic.component.internal.AuthoritativeComponentValidator
-import com.doublemoon1119.mahjongcraft.logic.component.internal.AuthoritativeComponentValidatorImpl
+import com.doublemoon1119.mahjongcraft.logic.component.platform.AuthoritativeComponentValidator
+import com.doublemoon1119.mahjongcraft.logic.component.platform.AuthoritativeComponentValidatorImpl
 
 /**
  * 使用完整內建登記驗證測試保存的對局，與正式讀寫套用相同規格。

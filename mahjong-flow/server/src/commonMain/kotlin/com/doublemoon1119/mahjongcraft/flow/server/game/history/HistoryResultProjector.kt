@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryOutboxEvent
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryOutboxEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryResultSummary
 
 /** 將已保存的終局事實投影為查詢可用的分數與名次，不重新排名。 */

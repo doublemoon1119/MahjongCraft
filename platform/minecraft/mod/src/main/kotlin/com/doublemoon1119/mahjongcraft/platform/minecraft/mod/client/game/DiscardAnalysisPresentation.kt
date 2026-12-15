@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.HandReadinessSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.HandReadinessSnapshot
 import com.doublemoon1119.mahjongcraft.format.protocol.message.DiscardReadinessAnalysisDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.WaitingTileAvailabilityDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileDto

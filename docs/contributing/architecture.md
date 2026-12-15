@@ -169,6 +169,10 @@ All modules must strictly follow the rules below to form a one-way dependency ch
 - **Platform access to domain types**: `platform` modules may directly depend on `:mahjong-logic` for
   immutable domain models, value objects, rule-neutral contracts, and identifiers needed by adapters. This is
   still a one-way outer-to-inner dependency; it does not authorize the platform to own business rules.
+- **Platform API**: `platform` modules use the core through the extension API and the core's `platform`
+  subpackages, whose declarations carry the `@MahjongCraftPlatformApi` opt-in marker. They do not import the
+  core's `internal` subpackages. See
+  [Public API Compatibility](extensions-and-registries.md#public-api-compatibility) for the three layers.
 - **Authoritative state changes**: Production platform code must route every authoritative game-state change
   through a `:mahjong-flow` use case or coordinator. It must not copy or mutate `TableState`, hands, tile
   walls, pending reactions, round progression, or equivalent state and write the result directly to
@@ -186,10 +190,11 @@ All modules must strictly follow the rules below to form a one-way dependency ch
 - **Stable serial names**: Every `@Serializable` class, object and interface in the format modules declares its
   own `@SerialName`, so moving or renaming a class does not change the type names written into the data;
   `verifySerialNames` checks their production sources. Property names are still written as declared, so
-  renaming a property still changes the data unless it has its own `@SerialName`. Enums are exempt because their entry names are what gets written. Sealed subtypes use the
-  class name in snake case (`discard`). Types registered through an open registry, such as rule configurations
-  and game lengths, use a namespaced name such as `mahjongcraft:riichi/game_length/east`, because several rules
-  register types with the same class name.
+  renaming a property still changes the data unless it has its own `@SerialName`. Enums are exempt because
+  their entry names are what gets written. Sealed subtypes use the class name in snake case (`discard`).
+  Types registered through an open registry, such as rule configurations and game lengths, use a namespaced
+  name such as `mahjongcraft:riichi/game_length/east`, because several rules register types with the same
+  class name.
 - **No duplicate boundary models**: Do not create a second set of Flow DTOs solely to prevent renderers or
   presenters from reading immutable domain data. Introduce a dedicated DTO only when the network, persistence,
   privacy, compatibility, or lifecycle boundary requires one.

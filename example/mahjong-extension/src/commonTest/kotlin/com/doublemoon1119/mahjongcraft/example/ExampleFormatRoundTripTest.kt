@@ -16,8 +16,8 @@ import com.doublemoon1119.mahjongcraft.format.persistence.registry.emptyPersiste
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.ExtensionGameActionDto
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.ExtensionGameCommandDto
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.MahjongRuleConfigDto
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.internal.DefaultNetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.internal.NetworkJson
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.DefaultNetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.DiscardPileSnapshotDto
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.toDomain
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.toDto

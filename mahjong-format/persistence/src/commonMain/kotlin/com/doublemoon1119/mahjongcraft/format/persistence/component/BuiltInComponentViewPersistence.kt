@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.component
 
 import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.ComponentViewPersistenceRegistrar
-import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.BuiltInTileComponentViews
+import com.doublemoon1119.mahjongcraft.logic.tile.component.platform.BuiltInTileComponentViews
 
 /**
  * 登記規則中立內建組件對外值的保存格式。

@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.format.protocol.registry
 
 import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.DtoDefinition
 import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.NetworkDtoConverter
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.internal.DefaultNetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.DefaultNetworkDtoRegistries
 import kotlinx.serialization.Serializable
 import kotlin.test.Test
 import kotlin.test.assertEquals

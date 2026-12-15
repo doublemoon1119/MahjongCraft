@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.snapshot
 
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomSnapshot
 import com.doublemoon1119.mahjongcraft.format.protocol.config.GameConfigDto
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
