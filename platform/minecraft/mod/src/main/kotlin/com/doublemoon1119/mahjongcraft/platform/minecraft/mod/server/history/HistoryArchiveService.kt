@@ -13,10 +13,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.Compact
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRegistries
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
-import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshotCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import kotlinx.serialization.json.JsonObject
 import kotlin.uuid.Uuid
 
@@ -26,17 +23,17 @@ import kotlin.uuid.Uuid
  * @property mapper 權威事件與版本化 DTO 的轉換器。
  * @property registries 規則擴充的持久化登記表。
  * @property moduleRegistry 從開局規則設定解析規則 ID。
- * @property locations 可讀取不可變位置快照的牌桌位置登記表。
+ * @property venueDimension 取得牌桌所在維度的 ID。沒有位置資料時為 null。
  * @property presentationNotes 為牌譜每份桌況附上擺放附註的來源。
- * @property appearanceFor 從當場保存快照取得外觀，不查詢目前世界實體。
+ * @property appearanceFor 從當場保存快照取得已編碼的角色外觀，不查詢目前世界實體。
  */
 internal class HistoryArchiveService(
     private val mapper: HistoryRecordingPersistenceMapper,
     private val registries: PersistenceRegistries,
     private val moduleRegistry: MahjongModuleRegistry,
-    private val locations: TableLocationRegistry,
+    private val venueDimension: (Uuid) -> String?,
     private val presentationNotes: ReplayPresentationNotes,
-    private val appearanceFor: (Uuid, Uuid) -> AiCharacterSnapshot? = { _, _ -> null },
+    private val appearanceFor: (Uuid, Uuid) -> String? = { _, _ -> null },
 ) {
     /** 記錄封存與對帳診斷的 logger。 */
     private val logger = mahjongCraftLogger(HistoryArchiveService::class)
@@ -348,7 +345,7 @@ internal class HistoryArchiveService(
                 seatIndex = it.initialSeatIndex,
                 playerId = it.id.toString(),
                 aiStrategyId = opening.aiPlayerStrategyKeys[it.id],
-                characterAppearance = appearanceFor(start.matchId, it.id)?.let(AiCharacterSnapshotCodec()::encode),
+                characterAppearance = appearanceFor(start.matchId, it.id),
             )
         }
         val projectedResults = HistoryResultProjector.project(events).associateBy { it.playerId.toString() }
@@ -364,7 +361,7 @@ internal class HistoryArchiveService(
             matchId = start.matchId.toString(),
             tableId = start.venueId.toString(),
             ruleId = moduleRegistry.getModule(opening.tableState.config).id,
-            dimensionId = locations.get(start.venueId)?.location?.dimensionId,
+            dimensionId = venueDimension(start.venueId),
             startedAtEpochMillis = start.occurredAtEpochMillis,
             endedAtEpochMillis = completion.occurredAtEpochMillis,
             participants = players,

@@ -16,10 +16,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.Compact
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistoryConfig
-import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
-import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.ManualTimeSource
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
@@ -72,10 +69,10 @@ class HistoryRoundQueryIntegrationTest {
             registries = registries,
             dispatchers = QueryTestDispatchers,
             moduleRegistry = MahjongModuleRegistryImpl(),
-            locations = TableLocationRegistry(),
+            venueDimension = { null },
             presentationNotes = ReplayPresentationNotes.NONE,
-            configState = MinecraftServerConfigState(MinecraftServerConfig(history = MinecraftHistoryConfig(retention = Duration.ZERO, includeAiMatches = true))),
-            retentionCoordinator = HistoryRetentionCoordinator(),
+            settings = { MinecraftHistoryConfig(retention = Duration.ZERO, includeAiMatches = true).storageSettings() },
+            retentionCoordinator = HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy()),
             shutdownFlushTimeout = Duration.INFINITE,
             timeSource = ManualTimeSource(),
         )

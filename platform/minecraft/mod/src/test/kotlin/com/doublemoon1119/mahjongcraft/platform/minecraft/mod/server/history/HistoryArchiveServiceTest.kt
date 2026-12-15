@@ -20,7 +20,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshotCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.BuiltInAiCharacters
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
@@ -52,7 +51,7 @@ class HistoryArchiveServiceTest {
     @Test
     fun `archive stores the exact match appearance before its source is released`() {
         val captured = mutableMapOf<Pair<Uuid, Uuid>, AiCharacterSnapshot>()
-        val fixture = ArchiveFixture("mahjongcraft-history-role-", appearanceFor = { match, player -> captured[match to player] })
+        val fixture = ArchiveFixture("mahjongcraft-history-role-", appearanceFor = { match, player -> captured[match to player]?.let(AiCharacterSnapshotCodec()::encode) })
         val events = fixture.matchEvents()
         val opening = events.first().fact as HistoryFact.MatchStarted
         val actor = opening.tableState.players.first().id
@@ -163,7 +162,7 @@ class HistoryArchiveServiceTest {
         val registries = bundledPersistenceRegistries()
         val mapper = HistoryRecordingPersistenceMapper(registries)
         val modules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
-        val service = HistoryArchiveService(mapper, registries, modules, TableLocationRegistry(), ReplayPresentationNotes.NONE)
+        val service = HistoryArchiveService(mapper, registries, modules, { null }, ReplayPresentationNotes.NONE)
         val path = createTempDirectory("mahjongcraft-history-repeated-round-").resolve("history.sqlite")
         val database = SqliteHistoryDatabase.open(path)
         database.appendPendingBatch(
@@ -214,7 +213,7 @@ class HistoryArchiveServiceTest {
         val registries = bundledPersistenceRegistries()
         val mapper = HistoryRecordingPersistenceMapper(registries)
         val modules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
-        val service = HistoryArchiveService(mapper, registries, modules, TableLocationRegistry(), ReplayPresentationNotes.NONE)
+        val service = HistoryArchiveService(mapper, registries, modules, { null }, ReplayPresentationNotes.NONE)
         val path = createTempDirectory("mahjongcraft-history-archive-").resolve("history.sqlite")
         val database = SqliteHistoryDatabase.open(path)
         database.appendPendingBatch(
@@ -333,7 +332,7 @@ class HistoryArchiveServiceTest {
         val registries = bundledPersistenceRegistries()
         val mapper = HistoryRecordingPersistenceMapper(registries)
         val modules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
-        val service = HistoryArchiveService(mapper, registries, modules, TableLocationRegistry(), ReplayPresentationNotes.NONE)
+        val service = HistoryArchiveService(mapper, registries, modules, { null }, ReplayPresentationNotes.NONE)
         val path = createTempDirectory("mahjongcraft-history-generated-table-change-").resolve("history.sqlite")
         val database = SqliteHistoryDatabase.open(path)
         database.appendPendingBatch(
@@ -536,7 +535,7 @@ class HistoryArchiveServiceTest {
      * @param prefix 暫存資料夾名稱前綴。
      * @param appearanceFor 已保存場次的角色來源，不讀取現場實體。
      */
-    private class ArchiveFixture(prefix: String, appearanceFor: (Uuid, Uuid) -> AiCharacterSnapshot? = { _, _ -> null }) {
+    private class ArchiveFixture(prefix: String, appearanceFor: (Uuid, Uuid) -> String? = { _, _ -> null }) {
         val tableId: Uuid = Uuid.random()
         val matchId: Uuid = Uuid.random()
         val path: Path = createTempDirectory(prefix).resolve("history.sqlite")
@@ -547,7 +546,7 @@ class HistoryArchiveServiceTest {
             mapper = mapper,
             registries = registries,
             moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
-            locations = TableLocationRegistry(),
+            venueDimension = { null },
             presentationNotes = ReplayPresentationNotes.NONE,
             appearanceFor = appearanceFor,
         )

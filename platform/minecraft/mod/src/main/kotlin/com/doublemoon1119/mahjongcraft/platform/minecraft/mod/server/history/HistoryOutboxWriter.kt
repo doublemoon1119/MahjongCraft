@@ -3,7 +3,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryOutboxEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingDecision
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingPolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingState
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingTerminal
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryTransferResult
@@ -32,11 +31,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRe
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryArchiveStatusDto
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
-import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
-import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshotCodec
-import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -53,7 +48,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
-import net.minecraft.server.MinecraftServer
 import java.nio.file.Path
 import java.sql.SQLException
 import java.util.concurrent.atomic.AtomicReference
@@ -72,12 +66,12 @@ import kotlin.uuid.Uuid
  * @param registries 歷史事件與 Replay 設定的擴充型別轉換表。
  * @property dispatchers 平台提供的 I/O dispatcher。
  * @param moduleRegistry 解析開局使用的規則模組。只交給封存服務。
- * @param locations 取得牌桌位置摘要。只交給封存服務。
+ * @param venueDimension 取得牌桌所在維度的 ID。只交給封存服務。
  * @param presentationNotes 為牌譜每份桌況附上擺放附註的來源。只交給封存服務。
- * @property configState 目前有效的不可變設定，供 session 初始化使用。
+ * @property settings 取得目前有效的牌譜儲存設定。
  * @property retentionCoordinator 將清理與有效政策更新排序的協調邊界。
  * @property observer 接收背景工作各環節耗時與寫入事件數。null 時不量測。
- * @param characterAppearance 從同場保存快照讀取角色描述。未提供的平台沒有角色外觀資料。
+ * @param characterAppearance 從同場保存快照讀取已編碼的角色描述。未提供的平台沒有角色外觀資料。
  * @property shutdownFlushTimeout [detach] 最後寫入的上限。
  * @property clock 紀錄結束時間與清理判斷使用的時鐘。
  * @property timeSource 判斷維護與儲存統計是否到期、量測各環節耗時使用的時間來源。
@@ -87,12 +81,12 @@ class HistoryOutboxWriter(
     registries: PersistenceRegistries,
     private val dispatchers: CoroutineDispatchers,
     moduleRegistry: MahjongModuleRegistry,
-    locations: TableLocationRegistry,
+    venueDimension: (Uuid) -> String?,
     presentationNotes: ReplayPresentationNotes,
-    private val configState: MinecraftServerConfigState,
+    private val settings: () -> HistoryStorageSettings,
     private val retentionCoordinator: HistoryRetentionCoordinator,
     private val observer: HistoryWriterObserver? = null,
-    characterAppearance: (Uuid, Uuid) -> AiCharacterSnapshot? = { _, _ -> null },
+    characterAppearance: (Uuid, Uuid) -> String? = { _, _ -> null },
     private val shutdownFlushTimeout: Duration = HISTORY_SHUTDOWN_FLUSH_TIMEOUT,
     private val clock: Clock = Clock.System,
     private val timeSource: TimeSource = TimeSource.Monotonic,
@@ -107,7 +101,7 @@ class HistoryOutboxWriter(
     private val replayRegistries: PersistenceRegistries = registries
 
     /** 對帳待寫事件並建立完整 Replay 的服務。 */
-    private val archiveService = HistoryArchiveService(mapper, registries, moduleRegistry, locations, presentationNotes, characterAppearance)
+    private val archiveService = HistoryArchiveService(mapper, registries, moduleRegistry, venueDimension, presentationNotes, characterAppearance)
 
     /** 共用唯讀 preview 與清理政策的 I/O 維護服務。 */
     private val retentionService = HistoryRetentionService(store, clock = clock)
@@ -133,8 +127,8 @@ class HistoryOutboxWriter(
     @Volatile var currentSessionId: Uuid? = null
         private set
 
-    /** 正式 session 所屬 server。無平台實例的測試為 null。 */
-    private var attachedServer: MinecraftServer? = null
+    /** 正式 session 所屬世界的平台憑證，只做同一性比對。沒有平台實例的測試為 null。 */
+    private var attachedWorld: Any? = null
 
     /**
      * 此 session 最後一份成功統計。失敗回覆須明示舊快照。
@@ -207,14 +201,6 @@ class HistoryOutboxWriter(
      * 開庫或對帳失敗時保留。只在持有 [publication] 時讀寫，並與 session 身分一起核對。
      */
     private var sessionStateResetPending = false
-
-    /**
-     * 開啟目前世界的資料庫。連線狀態不改變資格政策，失敗時待寫事件仍由有界佇列保留。
-     *
-     * @param server 目前執行中的 Minecraft 伺服器。
-     * @return 成功開啟並完成對帳時為 true。失敗時暫停記錄，原因見 [lastError]。
-     */
-    suspend fun attach(server: MinecraftServer): Boolean = attachSession(HistoryDatabasePath.resolve(server), server)
 
     /**
      * 驗證管理要求仍屬於同一存檔。null 只代表目前未綁定 session。
@@ -333,9 +319,7 @@ class HistoryOutboxWriter(
      * @return 是否通過記錄資格與容量檢查。
      */
     suspend fun beginGeneration(game: Game, sessionId: Uuid): HistoryManagementResult<Boolean> = manage(sessionId) { _, _ ->
-        val config = configState.current.history
-        val eligibility = HistoryRecordingPolicy(config.enabled, config.includeAiMatches)
-        eligibility.decide(game) == HistoryRecordingDecision.RECORDING && store.beginHistoryTransfer(game) { owns(sessionId, finalWrite = false) }
+        settings().recording.decide(game) == HistoryRecordingDecision.RECORDING && store.beginHistoryTransfer(game) { owns(sessionId, finalWrite = false) }
     }
 
     /**
@@ -548,30 +532,21 @@ class HistoryOutboxWriter(
     }
 
     /**
-     * 用同一歷史查詢條件重驗場次，取得平台自己的固定角色描述。
+     * 用同一歷史查詢條件重驗場次，取得平台自己編碼的固定角色描述，不解碼。
      *
      * @param access 可信連線身分。
      * @param request 已驗證摘要要求。
      * @param sessionId 收到要求時的保存 session。
-     * @return 未授權、未公開或外觀缺失時為空，不影響正常歷史內容。
+     * @return 依玩家 ID 排列的已編碼外觀。未授權、未公開或外觀缺失時為空，不影響正常歷史內容。
      */
-    internal suspend fun characterAppearances(
+    internal suspend fun encodedCharacterAppearances(
         access: HistoryQueryAccess,
         request: HistorySummaryRequest,
         sessionId: Uuid?,
-    ): HistoryManagementResult<Map<String, AiCharacterSnapshot>> = manage(sessionId) { activeDatabase, _ ->
+    ): HistoryManagementResult<Map<String, String>> = manage(sessionId) { activeDatabase, _ ->
         val query = HistoryListRequest(scope = request.scope, pageSize = 1).toSqliteQuery(access, excludedHistoryMatches()).copy(matchId = request.matchId.toString())
         if (activeDatabase.readHistoryQueryPage(query).entries.none { it.matchId == request.matchId.toString() }) return@manage emptyMap()
-        activeDatabase.readCharacterAppearances(request.matchId.toString()).mapNotNull { (player, encoded) ->
-            try {
-                player to AiCharacterSnapshotCodec().decode(encoded)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (cause: Exception) {
-                logger.warn("Historical character appearance is unavailable matchId={} playerId={}", request.matchId, player, cause)
-                null
-            }
-        }.toMap()
+        activeDatabase.readCharacterAppearances(request.matchId.toString())
     }
 
     /**
@@ -709,7 +684,7 @@ class HistoryOutboxWriter(
      *
      * @return 記錄政策以外的獨立查詢政策。
      */
-    private fun historyQueryPolicy(): HistoryQueryPolicy = configState.current.history.let { HistoryQueryPolicy(it.queryEnabled, it.allowAdminQuery) }
+    private fun historyQueryPolicy(): HistoryQueryPolicy = settings().query
 
     /**
      * 依權威記錄狀態與 SQLite 證據判定單場歷史保存狀態。
@@ -728,13 +703,13 @@ class HistoryOutboxWriter(
         val snapshot = store.snapshot()
         val recording = snapshot.historyRecordingState
         val evidence = activeDatabase.readArchiveStatusEvidence(id)
-        val queryPolicy = configState.current.history
+        val queryPolicy = settings().query
         val activeGame = snapshot.games.values.firstOrNull { it.matchId == matchId }
         val ended = recording.endedMatches[matchId]
         val activeParticipant = activeGame?.tableState?.players?.any { it.id == access.principalId } == true
         val endedParticipant = access.principalId in (ended?.participantIds ?: emptySet())
         val authorized = access.isAdministrator &&
-            queryPolicy.allowAdminQuery ||
+            queryPolicy.allowAdministratorQuery ||
             access.principalId.toString() in evidence.participantIds ||
             activeParticipant ||
             endedParticipant
@@ -878,35 +853,25 @@ class HistoryOutboxWriter(
     /**
      * 僅在斷線時重新開啟目前存檔的固定資料庫，不建立第二個 worker。
      *
-     * @param server 目前執行中的 Minecraft 伺服器。
-     * @param expectedSessionId 指令建立時的 session。等待鎖期間切換存檔時拒絕操作。
-     * @return 重新連線、已連線或失敗結果。
-     */
-    suspend fun retry(server: MinecraftServer, expectedSessionId: Uuid? = currentSessionId): HistoryRetryResult = retrySession(server, expectedSessionId) {
-        HistoryDatabasePath.resolve(server)
-    }
-
-    /**
-     * 路徑版本供無 Minecraft server 的整合測試使用，只適用於以路徑接上的 session。
-     *
      * @param path 歷史資料庫檔案位置。
-     * @param expectedSessionId 要求建立時的 session。
+     * @param expectedSessionId 指令建立時的 session。等待鎖期間切換存檔時拒絕操作。
+     * @param world 要求來自的世界的平台憑證，必須與接上時相同。以路徑接上的 session 為 null。
      * @return 重新連線、已連線或失敗結果。
      */
-    internal suspend fun retry(path: Path, expectedSessionId: Uuid? = currentSessionId): HistoryRetryResult = retrySession(null, expectedSessionId) { path }
+    suspend fun retry(path: Path, expectedSessionId: Uuid? = currentSessionId, world: Any? = null): HistoryRetryResult = retrySession(world, expectedSessionId) { path }
 
     /**
      * 斷線時重新開啟同一 session 的資料庫。
      *
-     * @param server 要求來自的 Minecraft 伺服器。以路徑接上的 session 為 null。
+     * @param world 要求來自的世界的平台憑證。以路徑接上的 session 為 null。
      * @param expectedSessionId 要求建立時的 session。
      * @param path 取得資料庫位置。
      * @return 重新連線、已連線或失敗結果。
      */
-    private suspend fun retrySession(server: MinecraftServer?, expectedSessionId: Uuid?, path: () -> Path): HistoryRetryResult = sessionMutex.withLock {
+    private suspend fun retrySession(world: Any?, expectedSessionId: Uuid?, path: () -> Path): HistoryRetryResult = sessionMutex.withLock {
         if (!isCurrentSession(expectedSessionId)) return@withLock HistoryRetryResult.Failed
         val sessionId = expectedSessionId ?: return@withLock HistoryRetryResult.Failed
-        if (attachedServer != null && attachedServer !== server) return@withLock HistoryRetryResult.Failed
+        if (attachedWorld != null && attachedWorld !== world) return@withLock HistoryRetryResult.Failed
         if (connected) return@withLock HistoryRetryResult.AlreadyConnected
         // 只收回這個 session 自己的工作與資料庫；等待期間 session 被結束時，欄位已由結束的一方收走。
         val (oldWorker, oldManagement, oldDatabase) = synchronized(publication) {
@@ -939,19 +904,21 @@ class HistoryOutboxWriter(
     }
 
     /**
-     * 路徑版本供無 Minecraft server 的整合測試使用。
+     * 開啟目前世界的資料庫。連線狀態不改變資格政策，失敗時待寫事件仍由有界佇列保留。
      *
-     * @param path 歷史資料庫檔案位置。
+     * @param path 目前存檔的固定資料庫位置。
+     * @param world 目前世界的平台憑證，[retry] 用它確認要求來自同一個世界。沒有平台實例的測試為 null。
+     * @return 成功開啟並完成對帳時為 true。失敗時暫停記錄，原因見 [lastError]。
      */
-    suspend fun attach(path: Path) = attachSession(path, null)
+    suspend fun attach(path: Path, world: Any? = null): Boolean = attachSession(path, world)
 
     /**
      * 初始化固定路徑與 session 身分，不沿用前一存檔的用量或工作。
      *
      * @param path 目前存檔的固定資料庫位置。
-     * @param server 正式 session 的平台實例。測試可為 null。
+     * @param world 正式 session 的世界平台憑證。測試可為 null。
      */
-    private suspend fun attachSession(path: Path, server: MinecraftServer?) = sessionMutex.withLock {
+    private suspend fun attachSession(path: Path, world: Any?): Boolean = sessionMutex.withLock {
         check(currentSessionId == null) { "History writer is already attached" }
         // 接上新 session 前清掉前一個 session 留下的欄位。
         revokeSession(retire = false)
@@ -968,9 +935,9 @@ class HistoryOutboxWriter(
             }
         }
         if (!started) return@withLock false
-        attachedServer = server
+        attachedWorld = world
         store.applyHistoryStorageAvailability(true) { currentSessionId == sessionId }
-        retentionCoordinator.apply(configState.current.history.retentionPolicy())
+        retentionCoordinator.apply(settings().retention)
         open(path, sessionId)
     }
 
@@ -1193,7 +1160,7 @@ class HistoryOutboxWriter(
                 clearStatistics()
                 Triple(id, worker, managementJob)
             }
-            attachedServer = null
+            attachedWorld = null
             oldWorker?.cancelAndJoin()
             oldManagement?.cancelAndJoin()
             synchronized(publication) { if (worker === oldWorker) worker = null }
@@ -1256,7 +1223,7 @@ class HistoryOutboxWriter(
             connected = false
             currentSessionId = null
             detachingSessionId = null
-            attachedServer = null
+            attachedWorld = null
             clearStatistics()
             Triple(worker, managementJob, database).also {
                 worker = null

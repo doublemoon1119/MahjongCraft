@@ -40,6 +40,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterHistoryPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshotCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.toNetworkDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
@@ -58,6 +59,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Wor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldPacketHandlers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldReplyGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.hasNoOtherLiveConnection
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
@@ -98,6 +100,24 @@ class HistoryQueryService(
 ) {
     /** 不向玩家傳送原始查詢例外的診斷 logger。 */
     private val logger = mahjongCraftLogger(HistoryQueryService::class)
+
+    /**
+     * 解碼一場牌譜保存的角色外觀。單一玩家的外觀無法解碼時略過該玩家並記錄警告，不影響其他玩家與牌譜內容。
+     *
+     * @param matchId 外觀所屬的場次。
+     * @param encoded 依玩家 ID 排列的已編碼外觀。
+     * @return 成功解碼的外觀。
+     */
+    private fun decodeCharacterAppearances(matchId: Uuid, encoded: Map<String, String>): Map<String, AiCharacterSnapshot> = encoded.mapNotNull { (player, text) ->
+        try {
+            player to AiCharacterSnapshotCodec().decode(text)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (cause: Exception) {
+            logger.warn("Historical character appearance is unavailable matchId={} playerId={}", matchId, player, cause)
+            null
+        }
+    }.toMap()
 
     /** 每連線最多一份待執行工作，不累積查詢佇列。測試讀取它，確認玩家離線時清除紀錄。 */
     internal val admission = HistoryQueryAdmission(limits = {
@@ -407,9 +427,9 @@ class HistoryQueryService(
                 var remainingBytes = AiCharacterSyncPayload.MAX_BYTES
                 for (entry in response.entries) {
                     val domain = HistorySummaryRequest(parseCanonicalUuid(entry.matchId), request.scope.toDomain())
-                    val result = source.writer.characterAppearances(access, domain, sessionId)
+                    val result = source.writer.encodedCharacterAppearances(access, domain, sessionId)
                     val snapshots = when (result) {
-                        is HistoryManagementResult.Success -> result.value
+                        is HistoryManagementResult.Success -> decodeCharacterAppearances(domain.matchId, result.value)
                         else -> emptyMap()
                     }
                     val allowed = entry.participants.map { it.playerId }.toSet()
@@ -527,8 +547,8 @@ class HistoryQueryService(
                 }
                 val appearances = if (response.detail != null) {
                     val domain = HistorySummaryRequest(parseCanonicalUuid(request.matchId), request.scope.toDomain())
-                    when (val appearanceResult = source.writer.characterAppearances(access, domain, sessionId)) {
-                        is HistoryManagementResult.Success -> appearanceResult.value
+                    when (val appearanceResult = source.writer.encodedCharacterAppearances(access, domain, sessionId)) {
+                        is HistoryManagementResult.Success -> decodeCharacterAppearances(domain.matchId, appearanceResult.value)
                         else -> emptyMap()
                     }
                 } else {

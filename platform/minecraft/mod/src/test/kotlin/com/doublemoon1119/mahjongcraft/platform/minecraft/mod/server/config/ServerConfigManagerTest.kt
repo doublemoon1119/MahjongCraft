@@ -7,11 +7,13 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.History
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.DisconnectedPlayerPolicy
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistoryConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigTomlCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigUpdateResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryRetentionCoordinator
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.retentionPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldOpenCheck
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -352,7 +354,7 @@ class ServerConfigManagerTest {
             val firstOpenCheck = CompletableDeferred<Unit>()
             val stopAfterCheck = AtomicInteger(0)
             val checkHook = AtomicReference<(Int) -> Unit> {}
-            val retention = HistoryRetentionCoordinator()
+            val retention = HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy())
             // 測試啟動的子協程都結束之後才刪除暫存目錄。
             coroutineScope {
                 block(

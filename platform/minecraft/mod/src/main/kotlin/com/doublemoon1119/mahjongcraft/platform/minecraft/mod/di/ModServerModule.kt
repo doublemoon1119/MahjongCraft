@@ -32,6 +32,9 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateFailu
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatProvider
+import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshotCodec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistoryConfig
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.WorldScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.flowServerModule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.minecraftServerModule
@@ -130,6 +133,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.His
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryRetentionCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.LoggingAuthoritativeStateFailureReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.StressTestHistorySource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.retentionPolicy
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.storageSettings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AiCharacterSnapshotDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AiCharacterSnapshotSender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AutomaticControlResyncReplySender
@@ -224,6 +229,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeating
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongPlayerInfoPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongRoundInfoPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTileSelectionConfirmPresenter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongPlayerAreaPresenter
@@ -381,21 +387,23 @@ val modServerModule = module {
         // 量測用 observer 只在壓力測試另建的實例傳入，正式組裝不提供。最後寫入的上限取自這次存檔的停止時限。
         scoped {
             val persistence = get<AuthoritativeStatePersistence>()
+            val configState = get<MinecraftServerConfigState>()
+            val locations = get<TableLocationRegistry>()
             HistoryOutboxWriter(
                 store = get(),
                 registries = get(),
                 dispatchers = get(),
                 moduleRegistry = get(),
-                locations = get(),
+                venueDimension = { venueId -> locations.get(venueId)?.location?.dimensionId },
                 presentationNotes = get(),
-                configState = get(),
+                settings = { configState.current.history.storageSettings() },
                 retentionCoordinator = get(),
-                characterAppearance = { matchId, playerId -> persistence.characterSnapshot()?.characters?.matchPlayers(matchId)?.get(playerId) },
+                characterAppearance = { matchId, playerId -> persistence.characterSnapshot()?.characters?.matchPlayers(matchId)?.get(playerId)?.let(AiCharacterSnapshotCodec()::encode) },
                 shutdownFlushTimeout = checkNotNull(getSource<WorldScopeSource>()).prepared(WorldStopTimings::class).historyFinalWrite,
             )
         }
         scoped<HistoryQueryService>()
-        scoped<HistoryRetentionCoordinator>()
+        scoped { HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy()) }
         scoped<StressTestHistorySource>()
 
         scoped<AutomaticControlResyncReplySender>()

@@ -7,10 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistoryConfig
-import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
-import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.ManualTimeSource
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -121,10 +118,10 @@ class HistoryGenerationRetentionStressTest {
             registries = bundledPersistenceRegistries(),
             dispatchers = TestDispatchers,
             moduleRegistry = modules,
-            locations = TableLocationRegistry(),
+            venueDimension = { null },
             presentationNotes = ReplayPresentationNotes.NONE,
-            configState = MinecraftServerConfigState(MinecraftServerConfig(history = history)),
-            retentionCoordinator = HistoryRetentionCoordinator(),
+            settings = { history.storageSettings() },
+            retentionCoordinator = HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy()),
             shutdownFlushTimeout = Duration.INFINITE,
             timeSource = ManualTimeSource(),
         )

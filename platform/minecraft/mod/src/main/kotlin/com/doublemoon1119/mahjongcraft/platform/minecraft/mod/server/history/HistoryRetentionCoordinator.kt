@@ -1,16 +1,19 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistoryConfig
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** 排序保留政策發布與清理工作，避免較舊政策在 reload 成功後繼續刪除資料。 */
-class HistoryRetentionCoordinator {
+/**
+ * 排序保留政策發布與清理工作，避免較舊政策在 reload 成功後繼續刪除資料。
+ *
+ * @param initialPolicy 第一次發布之前使用的政策，通常是設定檔的預設值。
+ */
+class HistoryRetentionCoordinator(initialPolicy: HistoryRetentionPolicy) {
     /** 保護政策與清理工作。不與權威 store 共用鎖，也不在 store callback 內等待。 */
     private val mutex = Mutex()
 
     /** 目前已完成發布的不可變政策。 */
-    private var policy = MinecraftHistoryConfig().retentionPolicy()
+    private var policy = initialPolicy
 
     /**
      * 在這個協調器的鎖內執行外部設定交易，交易提交時發布 [next]。

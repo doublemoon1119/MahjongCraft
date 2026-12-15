@@ -19,7 +19,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.ManualTimeSource
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
@@ -249,7 +248,7 @@ class HistoryOutboxWriterTest {
     /** 解除接線時在等待保留政策鎖期間被取消，writer 仍回到未接上的狀態，可以重新接上。 */
     @Test
     fun `a detach cancelled while waiting for the retention lock still allows reattaching`() = runBlocking<Unit> {
-        val coordinator = HistoryRetentionCoordinator()
+        val coordinator = HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy())
         val writer = writer(AuthoritativeStateStore(), retentionCoordinator = coordinator)
         val path = createTempDirectory("mahjongcraft-history-writer-").resolve("history.sqlite")
         writer.attach(path)
@@ -284,7 +283,7 @@ class HistoryOutboxWriterTest {
      */
     @Test
     fun `releasing a session does not wait for work stuck while attaching`() = runBlocking<Unit> {
-        val coordinator = HistoryRetentionCoordinator()
+        val coordinator = HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy())
         val writer = writer(AuthoritativeStateStore(), retentionCoordinator = coordinator)
         val path = createTempDirectory("mahjongcraft-history-writer-").resolve("history.sqlite")
         val holding = CompletableDeferred<Unit>()
@@ -322,7 +321,7 @@ class HistoryOutboxWriterTest {
      */
     @Test
     fun `retiring during an attach never publishes the connection`() = runBlocking<Unit> {
-        val coordinator = HistoryRetentionCoordinator()
+        val coordinator = HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy())
         val writer = writer(AuthoritativeStateStore(), retentionCoordinator = coordinator)
         val path = createTempDirectory("mahjongcraft-history-writer-").resolve("history.sqlite")
         val holding = CompletableDeferred<Unit>()
@@ -746,7 +745,7 @@ class HistoryOutboxWriterTest {
 
             override fun onEventsWritten(count: Int) = Unit
         }
-        val coordinator = HistoryRetentionCoordinator()
+        val coordinator = HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy())
         val writer = writer(store, observer = observer, retentionCoordinator = coordinator)
         val path = createTempDirectory("mahjongcraft-history-writer-").resolve("history.sqlite")
         val holding = CompletableDeferred<Unit>()
@@ -898,7 +897,7 @@ class HistoryOutboxWriterTest {
      */
     private suspend fun assertLastWriteResynchronizes(cancelWhileWaitingForStore: Boolean) = coroutineScope {
         val store = AuthoritativeStateStore()
-        val coordinator = HistoryRetentionCoordinator()
+        val coordinator = HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy())
         val io = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
         val writer = writer(store, retentionCoordinator = coordinator, io = io)
         val synchronizations = CopyOnWriteArrayList<Uuid?>()
@@ -1167,7 +1166,7 @@ class HistoryOutboxWriterTest {
      */
     @Test
     fun `status hides the previous session's diagnostics until the next session finishes its first reconciliation`() = runBlocking<Unit> {
-        val coordinator = HistoryRetentionCoordinator()
+        val coordinator = HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy())
         val store = AuthoritativeStateStore()
         val writer = writer(store, retentionCoordinator = coordinator)
         val directory = createTempDirectory("history-status-handover-")
@@ -1275,7 +1274,7 @@ class HistoryOutboxWriterTest {
     /** 結束 session 只取消進行中的那一次管理操作，發起操作的呼叫端仍在執行，可以繼續做其他事。 */
     @Test
     fun `releasing a session cancels only the running management operation`() = runBlocking<Unit> {
-        val coordinator = HistoryRetentionCoordinator()
+        val coordinator = HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy())
         val writer = writer(AuthoritativeStateStore(), retentionCoordinator = coordinator)
         val path = createTempDirectory("history-management-cancel-").resolve("history.sqlite")
         assertTrue(writer.attach(path))
@@ -1441,7 +1440,7 @@ class HistoryOutboxWriterTest {
      */
     @Test
     fun `a cleanup result of a released session leaves the disk limit state alone`() = runBlocking<Unit> {
-        val coordinator = HistoryRetentionCoordinator()
+        val coordinator = HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy())
         val writer = writer(AuthoritativeStateStore(), retentionCoordinator = coordinator)
         val directory = createTempDirectory("history-disk-limit-")
         val tracker = writerField("diskLimitTracker").get(writer)
@@ -1483,7 +1482,7 @@ class HistoryOutboxWriterTest {
     /** detach 接管後、最後寫入還在等保留政策的鎖時，沒有 session 的管理要求回覆未連線，不帶已接管 session 的統計快取。 */
     @Test
     fun `management requests after detach takes over carry no statistics`() = runBlocking<Unit> {
-        val coordinator = HistoryRetentionCoordinator()
+        val coordinator = HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy())
         val writer = writer(AuthoritativeStateStore(), retentionCoordinator = coordinator)
         assertTrue(writer.attach(createTempDirectory("history-detach-statistics-").resolve("history.sqlite")))
         assertNotNull(writerField("cachedStorageSnapshot").get(writer))
@@ -1601,7 +1600,7 @@ class HistoryOutboxWriterTest {
     @Test
     fun `the last write while detaching acknowledges its batch`() = runBlocking<Unit> {
         val store = AuthoritativeStateStore()
-        val coordinator = HistoryRetentionCoordinator()
+        val coordinator = HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy())
         val writer = writer(store, retentionCoordinator = coordinator)
         val acknowledgedBy = CopyOnWriteArrayList<Uuid>()
         writer.beforeEventAcknowledgement = { sessionId -> acknowledgedBy += sessionId }
@@ -1628,7 +1627,7 @@ class HistoryOutboxWriterTest {
     @Test
     fun `releasing during the last write revokes its acknowledgement`() = runBlocking<Unit> {
         val store = AuthoritativeStateStore()
-        val coordinator = HistoryRetentionCoordinator()
+        val coordinator = HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy())
         val writer = writer(store, retentionCoordinator = coordinator)
         val acknowledgedBy = CopyOnWriteArrayList<Uuid>()
         writer.beforeEventAcknowledgement = { sessionId ->
@@ -1927,15 +1926,15 @@ class HistoryOutboxWriterTest {
         store: AuthoritativeStateStore,
         configState: MinecraftServerConfigState = MinecraftServerConfigState(),
         observer: HistoryWriterObserver? = null,
-        retentionCoordinator: HistoryRetentionCoordinator = HistoryRetentionCoordinator(),
+        retentionCoordinator: HistoryRetentionCoordinator = HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy()),
         io: CoroutineDispatcher = Dispatchers.IO,
     ): HistoryOutboxWriter = HistoryOutboxWriter(
         store = store,
         registries = bundledPersistenceRegistries(),
         moduleRegistry = MahjongModuleRegistryImpl(),
-        locations = TableLocationRegistry(),
+        venueDimension = { null },
         presentationNotes = ReplayPresentationNotes.NONE,
-        configState = configState,
+        settings = { configState.current.history.storageSettings() },
         retentionCoordinator = retentionCoordinator,
         dispatchers = object : CoroutineDispatchers {
             override val default: CoroutineDispatcher = Dispatchers.Default

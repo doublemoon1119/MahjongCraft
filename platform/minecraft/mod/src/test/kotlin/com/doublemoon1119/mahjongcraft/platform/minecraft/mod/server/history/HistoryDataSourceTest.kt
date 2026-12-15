@@ -5,10 +5,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryScopeDto
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
-import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistoryConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.ManualTimeSource
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import kotlinx.coroutines.CoroutineDispatcher
@@ -63,10 +61,10 @@ class HistoryDataSourceTest {
                 registries = bundledPersistenceRegistries(),
                 dispatchers = TestDispatchers,
                 moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
-                locations = TableLocationRegistry(),
+                venueDimension = { null },
                 presentationNotes = ReplayPresentationNotes.NONE,
-                configState = MinecraftServerConfigState(MinecraftServerConfig()),
-                retentionCoordinator = HistoryRetentionCoordinator(),
+                settings = { MinecraftHistoryConfig().storageSettings() },
+                retentionCoordinator = HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy()),
                 shutdownFlushTimeout = Duration.INFINITE,
                 timeSource = ManualTimeSource(),
             ),

@@ -14,10 +14,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryOutboxWriter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryRetentionCoordinator
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.retentionPolicy
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.storageSettings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HistoryGenerationRuntimeFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HistoryGenerationStartResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixtureRuntimeFactory
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledHeadlessHistoryRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
@@ -256,10 +257,10 @@ class HistoryGenerationControllerTest {
         registries = bundledPersistenceRegistries(),
         dispatchers = TestDispatchers,
         moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
-        locations = TableLocationRegistry(),
+        venueDimension = { null },
         presentationNotes = ReplayPresentationNotes.NONE,
-        configState = configState,
-        retentionCoordinator = HistoryRetentionCoordinator(),
+        settings = { configState.current.history.storageSettings() },
+        retentionCoordinator = HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy()),
         shutdownFlushTimeout = Duration.INFINITE,
         timeSource = TestTimeSource(),
     )

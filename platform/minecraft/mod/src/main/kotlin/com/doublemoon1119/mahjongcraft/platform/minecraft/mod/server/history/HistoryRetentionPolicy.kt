@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistoryConfig
 import kotlin.time.Duration
 import kotlin.time.Instant
 
@@ -70,18 +69,6 @@ internal data class HistoryCleanupPlan(
     val policy: HistoryRetentionPolicy,
     val removals: Map<String, HistoryCleanupReason>,
     val remaining: List<HistoryRetentionCandidate>,
-)
-
-/**
- * 從有效設定建立不包含平台執行物件的保留政策。
- *
- * @return 設定值的不可變政策快照。
- */
-fun MinecraftHistoryConfig.retentionPolicy(): HistoryRetentionPolicy = HistoryRetentionPolicy(
-    includeInterruptedMatches = includeInterruptedMatches,
-    maxMatches = maxMatches,
-    retentionDuration = retention,
-    maxDiskBytes = maxDiskBytes,
 )
 
 /**

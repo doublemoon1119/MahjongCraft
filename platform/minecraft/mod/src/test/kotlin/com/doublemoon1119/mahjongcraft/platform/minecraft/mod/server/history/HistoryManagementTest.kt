@@ -11,10 +11,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayP
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryArchiveStatusDto
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistoryConfig
-import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
-import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.ManualTimeSource
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -46,7 +43,7 @@ class HistoryManagementTest {
     @Test
     fun `preview is read only and cleanup reports committed removals`() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
-        val coordinator = HistoryRetentionCoordinator()
+        val coordinator = HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy())
         val writer = writer(dispatcher, coordinator)
         val path = createTempDirectory("history-management-").resolve("history.sqlite")
         try {
@@ -81,7 +78,7 @@ class HistoryManagementTest {
     @Test
     fun `failure after SQL commit preserves actual removal count`() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
-        val coordinator = HistoryRetentionCoordinator()
+        val coordinator = HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy())
         val writer = writer(dispatcher, coordinator)
         val path = createTempDirectory("history-management-partial-").resolve("history.sqlite")
         try {
@@ -112,7 +109,7 @@ class HistoryManagementTest {
     @Test
     fun `busy cancellation and session replacement do not reuse old results`() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
-        val coordinator = HistoryRetentionCoordinator()
+        val coordinator = HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy())
         val writer = writer(dispatcher, coordinator)
         try {
             writer.attach(createTempDirectory("history-management-session-").resolve("history.sqlite"))
@@ -168,7 +165,7 @@ class HistoryManagementTest {
     fun `ended match evidence authorizes its participants`() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val store = AuthoritativeStateStore()
-        val writer = writer(dispatcher, HistoryRetentionCoordinator(), store)
+        val writer = writer(dispatcher, HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy()), store)
         val matchId = Uuid.random()
         val participant = Uuid.random()
         store.load(
@@ -209,9 +206,9 @@ class HistoryManagementTest {
         store = store,
         registries = bundledPersistenceRegistries(),
         moduleRegistry = MahjongModuleRegistryImpl(),
-        locations = TableLocationRegistry(),
+        venueDimension = { null },
         presentationNotes = ReplayPresentationNotes.NONE,
-        configState = MinecraftServerConfigState(MinecraftServerConfig(history = MinecraftHistoryConfig(includeInterruptedMatches = true, retention = Duration.ZERO))),
+        settings = { MinecraftHistoryConfig(includeInterruptedMatches = true, retention = Duration.ZERO).storageSettings() },
         retentionCoordinator = coordinator,
         dispatchers = object : CoroutineDispatchers {
             override val default = dispatcher

@@ -330,7 +330,7 @@ class WorldRuntimeLifecycle(
                 services.authoritativeStore.applyHistoryRecordingPolicy(services.configManager.current.historyRecordingPolicy())
                 tableLocationPersistence.attach(server)
                 services.tableAdoptionPersistence.attach(server)
-                if (!historyWriter.attach(server)) {
+                if (!historyWriter.attach(HistoryDatabasePath.resolve(server), world = server)) {
                     dataStatus.report(
                         problem = MahjongDataProblem(
                             source = MahjongDataSource.HISTORY_DATABASE,

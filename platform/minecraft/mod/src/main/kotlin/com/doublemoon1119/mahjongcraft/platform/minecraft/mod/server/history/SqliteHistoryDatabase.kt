@@ -2,7 +2,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryPruningConfirmation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshotCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -1174,7 +1173,7 @@ internal class SqliteHistoryDatabase private constructor(
         TransactionManager.current().exec(
             stmt = "SELECT player_id, CASE WHEN length(CAST(character_appearance AS BLOB)) <= ? THEN character_appearance ELSE NULL END " +
                 "FROM history_participant WHERE match_id = ? AND character_appearance IS NOT NULL LIMIT 4",
-            args = listOf(IntegerColumnType() to (AiCharacterSnapshotCodec.MAX_CHARACTERS * 3), VarCharColumnType() to matchId),
+            args = listOf(IntegerColumnType() to MAX_CHARACTER_APPEARANCE_BYTES, VarCharColumnType() to matchId),
         ) { rows ->
             buildMap {
                 while (rows.next()) {
@@ -1660,3 +1659,11 @@ private fun ResultRow.toPendingRecord(): PendingHistoryRecord = PendingHistoryRe
     payloadVersion = this[HistoryPendingEventTable.payloadVersion],
     payload = this[HistoryPendingEventTable.payload],
 )
+
+/**
+ * 讀取時接受的單一角色外觀最大位元組數；超過時視為沒有外觀，不載入。
+ *
+ * 外觀文字由承載平台編碼，這個上限必須容納平台允許的最長外觀，例如 Minecraft 的角色快照最多 131,072 個字元，
+ * 以 UTF-8 計最多 393,216 位元組。
+ */
+internal const val MAX_CHARACTER_APPEARANCE_BYTES: Int = 393_216
