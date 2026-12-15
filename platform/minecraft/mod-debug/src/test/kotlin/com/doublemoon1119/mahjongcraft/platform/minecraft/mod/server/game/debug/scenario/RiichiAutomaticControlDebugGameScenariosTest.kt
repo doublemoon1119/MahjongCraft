@@ -38,7 +38,7 @@ class RiichiAutomaticControlDebugGameScenariosTest {
                 val scenario = registry.get(id) ?: error("$id is not registered")
                 val result = scenario.build(context)
 
-                scenarioValidator.validate(context, result.withNextOpeningGeneration(context.currentGame))
+                scenarioValidator.validate(context, result.asNewMatch())
                 assertEquals(context.invokingPlayerId, result.game.tableState.currentPlayer.id, id)
                 assertTrue(
                     actual = result.game.enabledAutomaticControlIdsByPlayerId.isEmpty(),

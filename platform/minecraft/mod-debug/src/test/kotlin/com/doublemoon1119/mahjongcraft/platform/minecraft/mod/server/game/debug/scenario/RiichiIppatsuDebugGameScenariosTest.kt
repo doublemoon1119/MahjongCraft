@@ -39,7 +39,7 @@ class RiichiIppatsuDebugGameScenariosTest {
             RED_DORA_COUNTS.forEach { redDoraCount ->
                 val context = createRiichiScenarioContext(config = RiichiRuleConfig(redDoraCount = redDoraCount))
                 val result = scenario.build(context)
-                scenarioValidator.validate(context, result.withNextOpeningGeneration(context.currentGame))
+                scenarioValidator.validate(context, result.asNewMatch())
                 val state = result.game.tableState
                 val drawnTile = assertNotNull(state.currentPlayer.hand.lastDrawn, scenario.id)
 

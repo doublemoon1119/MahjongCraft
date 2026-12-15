@@ -111,7 +111,7 @@ class DebugGameScenarioTest {
         assertEquals(0, riichi.riichiPotPoints())
     }
 
-    /** 所有內建情境都應沿用目前場次，讓場次層級的進度排除與歷史停止作用在同一場。 */
+    /** 內建情境以目前的對局建立、沿用它的場次；換上時的新場次由 [asNewMatch] 指定。 */
     @Test
     fun `test built in scenarios preserve the current match id`() {
         val registry = DebugGameScenarioRegistry()
@@ -140,19 +140,19 @@ class DebugGameScenarioTest {
         val result = DebugGameScenarioRegistry().get("mahjongcraft:riichi/debug/before_pao_pon")!!.build(fixture.context)
         val changed = result.copy(game = result.game.copy(roomAdmission = RoomAdmissionState()))
 
-        val error = assertFailsWith<IllegalArgumentException> { fixture.validator.validate(fixture.context, changed.withNextOpeningGeneration(fixture.context.currentGame)) }
+        val error = assertFailsWith<IllegalArgumentException> { fixture.validator.validate(fixture.context, changed.asNewMatch()) }
         assertEquals("Debug scenario must preserve the room admission", error.message)
     }
 
-    /** Validator 應拒絕換掉場次身分的情境結果。 */
+    /** Validator 應拒絕沿用目前場次的情境結果。 */
     @Test
-    fun `test validator rejects a changed match id`() {
+    fun `test validator rejects a scenario that keeps the match id`() {
         val fixture = createFixture()
-        val result = DebugGameScenarioRegistry().get("mahjongcraft:riichi/debug/before_pao_pon")!!.build(fixture.context)
-        val changed = result.copy(game = result.game.copy(matchId = Uuid.random()))
+        val result = DebugGameScenarioRegistry().get("mahjongcraft:riichi/debug/before_pao_pon")!!.build(fixture.context).asNewMatch()
+        val kept = result.copy(game = result.game.copy(matchId = fixture.context.currentGame.matchId))
 
-        val error = assertFailsWith<IllegalArgumentException> { fixture.validator.validate(fixture.context, changed.withNextOpeningGeneration(fixture.context.currentGame)) }
-        assertEquals("Debug scenario must preserve the match ID", error.message)
+        val error = assertFailsWith<IllegalArgumentException> { fixture.validator.validate(fixture.context, kept) }
+        assertEquals("Debug scenario must start a new match", error.message)
     }
 
     /** 開門情境的牌牆、骰子與發牌資料應全部來自同一份正式初始化結果。 */
@@ -161,7 +161,7 @@ class DebugGameScenarioTest {
         val fixture = createFixture()
         val result = DebugGameScenarioRegistry().get("mahjongcraft:riichi/debug/wall_opening")!!.build(fixture.context)
 
-        fixture.validator.validate(fixture.context, result.withNextOpeningGeneration(fixture.context.currentGame))
+        fixture.validator.validate(fixture.context, result.asNewMatch())
         val state = result.game.tableState
         val presentation = assertIs<DebugGameScenarioPresentation.InitialRound>(result.presentation)
         val allTileIds = allTileIds(result)
@@ -212,8 +212,8 @@ class DebugGameScenarioTest {
         val first = scenario.build(fixture.context)
         val second = scenario.build(fixture.context)
 
-        fixture.validator.validate(fixture.context, first.withNextOpeningGeneration(fixture.context.currentGame))
-        fixture.validator.validate(fixture.context, second.withNextOpeningGeneration(fixture.context.currentGame))
+        fixture.validator.validate(fixture.context, first.asNewMatch())
+        fixture.validator.validate(fixture.context, second.asNewMatch())
         assertEquals(first.game.tableState.players.map { it.id }, second.game.tableState.players.map { it.id })
         assertEquals(3, first.game.tableState.riichiWallProgress().completedSupplementalDrawCount)
         assertEquals(
@@ -234,7 +234,7 @@ class DebugGameScenarioTest {
         ANKAN_SCENARIO_IDS.forEachIndexed { index, id ->
             val number = index + 1
             val result = registry.get(id)!!.build(fixture.context)
-            fixture.validator.validate(fixture.context, result.withNextOpeningGeneration(fixture.context.currentGame))
+            fixture.validator.validate(fixture.context, result.asNewMatch())
             val state = result.game.tableState
             val module = fixture.moduleRegistry.getModule(state.config)
             val legalActions = module.createLegalActionValidator()
@@ -374,7 +374,7 @@ class DebugGameScenarioTest {
         val fixture = createFixture()
         val result = DebugGameScenarioRegistry().get("mahjongcraft:riichi/debug/before_minkan_1")!!.build(fixture.context)
 
-        fixture.validator.validate(fixture.context, result.withNextOpeningGeneration(fixture.context.currentGame))
+        fixture.validator.validate(fixture.context, result.asNewMatch())
         val state = result.game.tableState
         val pending = assertNotNull(state.pendingReaction)
         val claimant = state.players.single { it.id == fixture.context.invokingPlayerId }
@@ -407,7 +407,7 @@ class DebugGameScenarioTest {
         val fixture = createFixture()
         val result = DebugGameScenarioRegistry().get("mahjongcraft:riichi/debug/before_suucha_riichi")!!.build(fixture.context)
 
-        fixture.validator.validate(fixture.context, result.withNextOpeningGeneration(fixture.context.currentGame))
+        fixture.validator.validate(fixture.context, result.asNewMatch())
         val state = result.game.tableState
         val actor = state.currentPlayer
         val module = fixture.moduleRegistry.getModule(state.config)
@@ -538,26 +538,27 @@ class DebugGameScenarioTest {
         val fixture = createFixture()
         val result = DebugGameScenarioRegistry().get("mahjongcraft:riichi/debug/before_pao_pon")!!.build(fixture.context)
 
-        fixture.validator.validate(fixture.context, result.withNextOpeningGeneration(fixture.context.currentGame))
+        fixture.validator.validate(fixture.context, result.asNewMatch())
     }
 
-    /** 未遞增開局世代的情境結果不能通過驗證。 */
+    /** 新的一場不從開局世代 0 開始的情境結果不能通過驗證。 */
     @Test
-    fun `validator rejects a scenario that keeps the opening generation`() {
+    fun `validator rejects a new match that does not start at opening generation 0`() {
         val fixture = createFixture()
-        val result = DebugGameScenarioRegistry().get("mahjongcraft:riichi/debug/before_pao_pon")!!.build(fixture.context)
+        val result = DebugGameScenarioRegistry().get("mahjongcraft:riichi/debug/before_pao_pon")!!.build(fixture.context).asNewMatch()
+        val later = result.copy(game = result.game.copy(openingGeneration = 1L))
 
-        val error = assertFailsWith<IllegalArgumentException> { fixture.validator.validate(fixture.context, result) }
-        assertEquals("Debug scenario must start the next opening generation", error.message)
+        val error = assertFailsWith<IllegalArgumentException> { fixture.validator.validate(fixture.context, later) }
+        assertEquals("Debug scenario must start at opening generation 0", error.message)
     }
 
     /**
-     * 情境內容與目前對局完全相同時，換上情境仍開始新的開局世代，決策修訂也跟著加一。
+     * 情境內容與目前對局完全相同時，換上情境仍是新的一場：新的場次，開局世代與決策修訂從 0 開始。
      *
-     * 整理結果的步驟把開局世代改掉時，最後交給驗證與提交的仍是目前世代加一。
+     * 整理結果的步驟把場次或開局世代改掉時，最後交給驗證與提交的仍是新的一場。
      */
     @Test
-    fun `replacing with an identical scenario starts a new opening generation`() = runTest {
+    fun `replacing with an identical scenario starts a new match`() = runTest {
         val fixture = createFixture()
         val built = DebugGameScenarioRegistry().get("mahjongcraft:riichi/debug/before_pao_pon")!!.build(fixture.context)
         val current = built.game.copy(openingGeneration = 1L, decisionRevision = 4L)
@@ -575,14 +576,18 @@ class DebugGameScenarioTest {
             identical.buildReplacement(
                 context = DebugGameScenarioContext(requireNotNull(game), fixture.context.invokingPlayerId, bundledCoreExtensionRegistries().componentRegistry),
                 validator = fixture.validator,
-                configure = { result -> result.copy(game = result.game.copy(openingGeneration = 0L)) },
+                configure = { result -> result.copy(game = result.game.copy(matchId = current.matchId, openingGeneration = 3L)) },
             ).game to Unit
         }
 
         val committed = assertNotNull(store.getGame(current.id))
-        assertEquals(2L, committed.openingGeneration)
-        assertEquals(5L, committed.decisionRevision)
-        assertEquals(current.copy(openingGeneration = 2L, decisionRevision = 5L, automaticControlRevision = committed.automaticControlRevision), committed)
+        assertNotEquals(current.matchId, committed.matchId)
+        assertEquals(0L, committed.openingGeneration)
+        assertEquals(0L, committed.decisionRevision)
+        assertEquals(
+            expected = current.copy(matchId = committed.matchId, openingGeneration = 0L, decisionRevision = 0L, automaticControlRevision = committed.automaticControlRevision),
+            actual = committed,
+        )
     }
 
     /** 內容相同的情境換上之後，每位玩家的決策都換成新的，執行中的計時器結算，重新取得完整基本思考時間。 */

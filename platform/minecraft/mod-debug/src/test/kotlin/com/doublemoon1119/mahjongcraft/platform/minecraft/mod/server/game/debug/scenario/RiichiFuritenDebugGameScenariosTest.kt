@@ -54,7 +54,7 @@ class RiichiFuritenDebugGameScenariosTest {
         context: DebugGameScenarioContext,
     ) {
         val result = scenario.build(context)
-        scenarioValidator.validate(context, result.withNextOpeningGeneration(context.currentGame))
+        scenarioValidator.validate(context, result.asNewMatch())
         val state = result.game.tableState
 
         assertEquals(context.invokingPlayerId, state.currentPlayer.id, scenario.id)

@@ -47,6 +47,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationReg
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
@@ -82,7 +83,9 @@ class DebugGameScenarioLoaderTest {
 
         assertEquals(DebugGameScenarioLoadResult.Success(DEALER_FLOWER), result)
         val admitted = fixture.presenter.admitted.single()
-        assertEquals(before.openingGeneration + 1L, admitted.openingGeneration)
+        assertNotEquals(before.matchId, admitted.matchId)
+        assertEquals(listOf(before.matchId), fixture.publisher.getRemovedMatchClears(fixture.tableId))
+        assertEquals(0L, admitted.openingGeneration)
         val decision = assertNotNull(fixture.storedGame().pendingRuleDecision)
         assertEquals(RuleDecisionTiming.ROUND_START, decision.timing)
         assertEquals(listOf(RecordingObserverVenueSynchronizer.Synchronization(fixture.tableId, correctDecision = false)), fixture.venueSynchronizer.synchronizations)
@@ -111,25 +114,22 @@ class DebugGameScenarioLoaderTest {
         assertEquals(listOf("admitted", "writer"), order)
     }
 
-    /** 換上的那一次場地寫入持有內就停止那一場的歷史記錄：持有期間排隊的同桌寫入取得場地時，記錄已經停止。 */
+    /** 換上的同一次提交讓被換掉的那一場以未完成結束，情境的新場次沒有開場事實而不記錄。 */
     @Test
-    fun `history recording stops before the next write at the table`() = runBlocking {
+    fun `the replaced match ends unfinished and the scenario match is not recorded`() = runBlocking {
         val fixture = Fixture(recordsHistory = true)
         val matchId = fixture.storedGame().matchId
         assertEquals(HistoryRecordingDecision.RECORDING, fixture.recordingDecision(matchId))
-        var seen: HistoryRecordingDecision? = null
-        var writer: Job? = null
-        fixture.presenter.onAdmit = {
-            writer = launch(start = CoroutineStart.UNDISPATCHED) {
-                fixture.store.writeVenue(fixture.tableId) { seen = fixture.recordingDecision(matchId) }
-            }
-        }
 
         val result = fixture.loader.load(fixture.invokerId, DEALER_FLOWER)
-        checkNotNull(writer).join()
 
         assertEquals(DebugGameScenarioLoadResult.Success(DEALER_FLOWER), result)
-        assertEquals(HistoryRecordingDecision.STOPPED_EXTERNALLY_MODIFIED, seen)
+        val scenarioMatchId = fixture.storedGame().matchId
+        assertNotEquals(matchId, scenarioMatchId)
+        val recording = fixture.store.snapshot().historyRecordingState
+        assertEquals(false, assertNotNull(recording.terminalByMatchId[matchId]).completed)
+        assertEquals(HistoryRecordingDecision.EXCLUDED_NO_OPENING, recording.decisionsByMatchId[scenarioMatchId])
+        assertTrue(fixture.exclusions.contains(matchId) && fixture.exclusions.contains(scenarioMatchId))
     }
 
     /** 對局進行中時恢復載入直接換上，不重開。 */
@@ -160,8 +160,9 @@ class DebugGameScenarioLoaderTest {
         val result = assertIs<DebugScenarioRecoveryResult.Loaded>(fixture.recovery.load(request))
 
         val restarted = assertNotNull(result.restartedMatchId)
-        assertEquals(restarted, fixture.storedGame().matchId)
-        assertTrue(fixture.exclusions.contains(restarted))
+        val scenarioMatchId = fixture.storedGame().matchId
+        assertNotEquals(restarted, scenarioMatchId)
+        assertTrue(fixture.exclusions.contains(restarted) && fixture.exclusions.contains(scenarioMatchId))
     }
 
     /** 受理時已在房間：重開再換上。 */
@@ -180,7 +181,8 @@ class DebugGameScenarioLoaderTest {
         val result = assertIs<DebugScenarioRecoveryResult.Loaded>(fixture.recovery.load(request))
 
         assertEquals(1, starts)
-        assertEquals(result.restartedMatchId, fixture.storedGame().matchId)
+        assertNotNull(result.restartedMatchId)
+        assertNotEquals(result.restartedMatchId, fixture.storedGame().matchId)
     }
 
     /** 重開的一場在換上前又結束時再重開一次。 */
@@ -327,7 +329,7 @@ class DebugGameScenarioLoaderTest {
         )
 
         assertIs<DebugGameScenarioLoadResult.Rejected>(assertIs<ExpectedLoadResult.Loaded>(result).result)
-        assertEquals(before.openingGeneration + 1L, fixture.storedGame().openingGeneration)
+        assertNotEquals(before.matchId, fixture.storedGame().matchId)
     }
 
     /** 重開並換上之後呈現失敗：回報註明情境已換上與重開的場次。 */
@@ -337,17 +339,18 @@ class DebugGameScenarioLoaderTest {
         val original = fixture.storedGame()
         fixture.returnToRoom()
         fixture.presenter.outcome = { PresentationBatchResult.FAILED }
+        var restarted: Uuid? = null
         val request = fixture.accept(DEALER_FLOWER) { seatOrder, matchId, _ ->
+            restarted = matchId
             fixture.startMatch(original, matchId, seatOrder)
             Outcome.Success(fixture.tableId)
         }
 
         val result = assertIs<DebugScenarioRecoveryResult.Rejected>(fixture.recovery.load(request))
 
-        val restarted = fixture.storedGame()
-        assertTrue("installed" in result.reason && restarted.matchId.toString() in result.reason, result.reason)
+        assertTrue("installed" in result.reason && checkNotNull(restarted).toString() in result.reason, result.reason)
         assertFalse("not loaded" in result.reason, result.reason)
-        assertEquals(original.openingGeneration + 1L, restarted.openingGeneration)
+        assertNotEquals(restarted, fixture.storedGame().matchId)
     }
 
     /** 開局的結果不明（開局工作丟出例外）：回報可能已開出的場次，保留預先的排除。 */
@@ -378,24 +381,35 @@ class DebugGameScenarioLoaderTest {
         assertNotNull(seat.command)
     }
 
-    /** 壓力重播的每一次重複都把開局世代加一，以那一次實際採用的對局提交呈現。 */
+    /**
+     * 壓力重播的每一次重複都換上新的一場，以那一次實際採用的對局提交呈現。
+     *
+     * 每次提交呈現時，牌桌的忙碌標記屬於那一次的場次，且只有一個；重播結束後放開。
+     */
     @Test
-    fun `each stress replay presents its own next opening`() = runBlocking {
+    fun `each stress replay presents its own new match`() = runBlocking {
         val fixture = Fixture()
         val before = fixture.storedGame()
+        val pendingAtAdmission = mutableListOf<Int>()
+        fixture.presenter.onAdmit = { pendingAtAdmission += fixture.busyTracker.pendingOperations(fixture.tableId).size }
 
         val result = fixture.loader.stress(fixture.invokerId, DEALER_FLOWER, presentationCount = 3)
 
         assertEquals(DebugGameScenarioLoadResult.Success(DEALER_FLOWER, 3), result)
-        assertEquals(listOf(1L, 2L, 3L).map { before.openingGeneration + it }, fixture.presenter.admitted.map(Game::openingGeneration))
-        assertEquals(fixture.presenter.admitted.last().openingGeneration, fixture.storedGame().openingGeneration)
+        val matchIds = fixture.presenter.admitted.map(Game::matchId)
+        assertEquals(3, (matchIds + before.matchId).distinct().size - 1)
+        assertEquals(listOf(0L, 0L, 0L), fixture.presenter.admitted.map(Game::openingGeneration))
+        assertEquals(matchIds.last(), fixture.storedGame().matchId)
+        assertEquals(listOf(1, 1, 1), pendingAtAdmission)
+        assertEquals(listOf(before.matchId) + matchIds.dropLast(1), fixture.publisher.getRemovedMatchClears(fixture.tableId))
+        assertTrue(fixture.busyTracker.pendingOperations(fixture.tableId).isEmpty())
     }
 
-    /** 重播之間別的情境換上新開局，或對局有公開或不公開的其他寫入：不再重播、不開局首選擇、不同步，對局維持別人寫入的那一個。 */
+    /** 重播之間別的情境換上新的一場，或對局有公開或不公開的其他寫入：不再重播、不開局首選擇、不同步，對局維持別人寫入的那一個。 */
     @Test
     fun `a stress replay stops when another write changed the game`() = runBlocking {
         val writes = listOf<Pair<String, (Game) -> Game>>(
-            "openingGeneration" to { current -> current.copy(openingGeneration = current.openingGeneration + 1L) },
+            "matchId" to { current -> current.copy(matchId = Uuid.random()) },
             "tableState" to { current -> current.copy(tableState = current.tableState.copy(comboCount = current.tableState.comboCount + 1)) },
             "inactiveRoundStreak" to { current -> current.copy(inactiveRoundStreak = current.inactiveRoundStreak + 1) },
         )
@@ -597,12 +611,12 @@ class DebugGameScenarioLoaderTest {
         assertTrue(fixture.venueSynchronizer.synchronizations.isEmpty())
     }
 
-    /** 呈現後重讀到這一局、開窗前別的情境換上新開局：交易拒絕舊依據，新開局不開局首選擇，指令不同步。 */
+    /** 呈現後重讀到這一局、開窗前別的情境換上新的一場：交易拒絕舊依據，新開局不開局首選擇，指令不同步。 */
     @Test
     fun `a load replaced between the re-read and the window stops`() = runBlocking {
         val fixture = Fixture()
         var replacement: Game? = null
-        fixture.afterReRead = { replacement = fixture.replaceWithNextOpening() }
+        fixture.afterReRead = { replacement = fixture.replaceWithNewMatch() }
 
         val result = fixture.loader.load(fixture.invokerId, DEALER_FLOWER)
 
@@ -648,8 +662,10 @@ class DebugGameScenarioLoaderTest {
             ),
             actual = held,
         )
-        assertEquals(before.openingGeneration + 1, stored.openingGeneration)
-        assertTrue(fixture.exclusions.contains(before.matchId))
+        assertNotEquals(before.matchId, stored.matchId)
+        assertEquals(0L, stored.openingGeneration)
+        assertEquals(listOf(before.matchId), fixture.publisher.getRemovedMatchClears(fixture.tableId))
+        assertTrue(fixture.exclusions.contains(before.matchId) && fixture.exclusions.contains(stored.matchId))
         assertEquals(1, fixture.busyTracker.pendingOperations(fixture.tableId).size)
         hold.close()
         assertTrue(fixture.busyTracker.pendingOperations(fixture.tableId).isEmpty())
@@ -733,7 +749,7 @@ class DebugGameScenarioLoaderTest {
 
         fixture.loader.loadHeld(fixture.invokerId, BEFORE_PAO_PON, hold, DebugHeldScenarioShape.DISCARD_REACTION)
 
-        assertEquals(before.openingGeneration + 1, fixture.storedGame().openingGeneration)
+        assertNotEquals(before.matchId, fixture.storedGame().matchId)
         assertEquals(1, fixture.presenter.admitted.size)
         assertEquals(1, pendingAtAdmission.single().size)
         assertTrue(fixture.busyTracker.pendingOperations(fixture.tableId).isEmpty())
@@ -993,6 +1009,9 @@ class DebugGameScenarioLoaderTest {
         /** 呈現器。 */
         val presenter = RecordingPresenter()
 
+        /** 記下清除被換掉的場次的發布出口。 */
+        val publisher = FakeGamePresentationPublisher()
+
         /** 載入器查詢與標記牌桌忙碌的追蹤器。 */
         val busyTracker = TablePresentationBusyTracker(StorePresentationMatchLookup(store), TableLocationRegistry()).apply { markSeeded() }
 
@@ -1075,6 +1094,7 @@ class DebugGameScenarioLoaderTest {
                     ),
                     componentRegistry = componentRegistry,
                     clock = deadlineClock,
+                    presentationPublisher = publisher,
                 )
                 recovery = DebugScenarioRecovery(
                     loader = loader,
@@ -1161,14 +1181,13 @@ class DebugGameScenarioLoaderTest {
         }
 
         /**
-         * 模擬別的情境換上：同一場的下一個開局。
+         * 模擬別的情境換上：新的一場。
          *
          * @return 換上後的權威對局。
          */
-        suspend fun replaceWithNextOpening(): Game {
+        suspend fun replaceWithNewMatch(): Game {
             gameRepository.updateGame(tableId) { game ->
-                val current = assertNotNull(game)
-                current.copy(openingGeneration = current.openingGeneration + 1L) to Unit
+                assertNotNull(game).copy(matchId = Uuid.random(), openingGeneration = 0L) to Unit
             }
             return storedGame()
         }

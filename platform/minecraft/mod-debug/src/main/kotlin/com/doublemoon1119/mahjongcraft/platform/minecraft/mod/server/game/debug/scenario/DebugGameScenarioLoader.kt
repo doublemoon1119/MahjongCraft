@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
@@ -24,11 +25,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.continueAutomaticControls
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -44,8 +43,8 @@ import kotlin.uuid.Uuid
  * - 牌桌正在播演出，或對局在換局途中時，等到可以換上情境再載入，等待有上限。
  * - 以完整開局呈現的情境（[DebugGameScenarioPresentation.InitialRound]）與正式開局相同：發牌呈現後開啟局首的規則選擇，例如
  *   台灣麻將的補花。
- * - 換上情境、停止那一場的歷史記錄與提交整批桌面呈現在同一次場地寫入持有內完成，之後同場地的寫入不再寫入歷史，
- *   產生的呈現都排在整批之後；
+ * - 情境換上的是新的一場：被換掉的那一場以未完成結束、留下的資源由一般的移除對局清除排出，新的場次沒有開場事實、
+ *   不寫入歷史。換上、清除排入與提交整批桌面呈現在同一次場地寫入持有內完成，產生的呈現都排在整批之後；
  *   指令等整批呈現結束才回覆，結果不成功時提示重新載入。
  * - 載入情境是測試的佈置，不經遊戲推進的准許：世界暫停時也會換上；換上之後的推進照常等到准許。
  * - 使用限制：牌桌空閒時載入。載入後的呈現期間同場地有其他呈現（例如玩家選牌、未經場地寫入的刷新）時，
@@ -66,6 +65,7 @@ import kotlin.uuid.Uuid
  * @property beginRuleDecisionUseCase 完整開局情境呈現後開啟局首的規則選擇。
  * @property componentRegistry 交給情境初始化規則組件。
  * @property clock 計算等牌桌可以換上的期限，以遊戲時間計，世界暫停時不前進。
+ * @property presentationPublisher 換上之後清除被換掉的那一場留下的資源，和一般的移除對局相同。
  */
 class DebugGameScenarioLoader(
     private val minecraftEnvironment: MinecraftEnvironment,
@@ -83,6 +83,7 @@ class DebugGameScenarioLoader(
     private val beginRuleDecisionUseCase: BeginRuleDecisionUseCase,
     private val componentRegistry: ComponentRegistry,
     private val clock: MonotonicClock,
+    private val presentationPublisher: GamePresentationPublisher,
 ) {
     /** 情境載入失敗的專用 logger。 */
     private val logger = mahjongCraftLogger(DebugGameScenarioLoader::class)
@@ -290,12 +291,13 @@ class DebugGameScenarioLoader(
             val replacement = stateStore.writeVenue(tableId) { proof ->
                 try {
                     var adopted: Game? = null
+                    var replaced: Uuid? = null
                     val loaded = try {
                         gameRepository.updateGame(
                             gameId = tableId,
                             afterReleased = { game, _ ->
                                 adopted = game
-                                null
+                                clearReplaced(tableId, replaced)
                             },
                             held = proof,
                         ) { currentGame ->
@@ -315,11 +317,12 @@ class DebugGameScenarioLoader(
                             }
                             reserved = true
                             onReserved()
-                            exclusions.exclude(currentGame.matchId)
+                            excludeSwap(currentGame, result)
+                            replaced = currentGame.matchId
                             result.game to (result to fixture)
                         }
                     } finally {
-                        adopted?.let { game -> withContext(NonCancellable) { settleAdoption(tableId, game.matchId) } }
+                        adopted?.let { recordLoad(tableId) }
                     }
                     loaded?.let { (result, fixture) ->
                         val matchId = checkNotNull(adopted) { "The scenario replacement was not adopted" }.matchId
@@ -423,12 +426,11 @@ class DebugGameScenarioLoader(
     ): DebugGameScenarioLoadResult {
         var replacement = loaded
         try {
-            val hold = stressHold?.lease
             try {
                 for (iteration in 0 until presentationCount) {
                     if (iteration > 0) {
-                        if (!awaitPresentationAvailable(tableId, hold)) return DebugGameScenarioLoadResult.Rejected(PRESENTATION_BUSY)
-                        replacement = when (val next = presentAgain(tableId, replacement)) {
+                        if (!awaitPresentationAvailable(tableId, stressHold?.lease)) return DebugGameScenarioLoadResult.Rejected(PRESENTATION_BUSY)
+                        replacement = when (val next = presentAgain(tableId, replacement, stressHold)) {
                             is PresentAgainOutcome.Presented -> next.replacement
                             is PresentAgainOutcome.Changed -> return DebugGameScenarioLoadResult.Rejected(
                                 reason = "The game moved on before the scenario was presented again; changed: ${next.changedParts.joinToString()}",
@@ -437,7 +439,7 @@ class DebugGameScenarioLoader(
                     }
                     rejectionOf(replacement.admission)?.let { reason -> return DebugGameScenarioLoadResult.Rejected(reason) }
                 }
-                if (hold != null && !awaitPresentationAvailable(tableId, hold)) return DebugGameScenarioLoadResult.Rejected(PRESENTATION_BUSY)
+                if (stressHold != null && !awaitPresentationAvailable(tableId, stressHold.lease)) return DebugGameScenarioLoadResult.Rejected(PRESENTATION_BUSY)
             } finally {
                 stressHold?.release()
             }
@@ -494,12 +496,13 @@ class DebugGameScenarioLoader(
             var stopped: ReplaceAttempt? = null
             val replacement = stateStore.writeVenue(tableId) { proof ->
                 var adopted: Game? = null
+                var replaced: Uuid? = null
                 val loaded = try {
                     gameRepository.updateGame(
                         gameId = tableId,
                         afterReleased = { game, _ ->
                             adopted = game
-                            null
+                            clearReplaced(tableId, replaced)
                         },
                         held = proof,
                     ) { currentGame ->
@@ -519,11 +522,12 @@ class DebugGameScenarioLoader(
                             stopped = ReplaceAttempt.Expired
                             return@updateGame currentGame to null
                         }
-                        exclusions.exclude(currentGame.matchId)
+                        excludeSwap(currentGame, result)
+                        replaced = currentGame.matchId
                         result.game to result
                     }
                 } finally {
-                    adopted?.let { game -> withContext(NonCancellable) { settleAdoption(tableId, game.matchId) } }
+                    adopted?.let { recordLoad(tableId) }
                 }
                 loaded?.let {
                     val matchId = checkNotNull(adopted) { "The scenario replacement was not adopted" }.matchId
@@ -556,20 +560,29 @@ class DebugGameScenarioLoader(
     }
 
     /**
-     * 換上被採用之後、放開場地寫入之前的收尾：記下換上次數並停錄。交易回報提交後通知的失敗而丟出例外時也執行。
+     * 換上之前把被換掉的場次與換上的新場次都排除在成就與事件之外。在換上的交易內呼叫。
      *
-     * - 停錄在同一次持有內：換上之後同桌的下一筆寫入已不寫入歷史。呼叫端以 [NonCancellable] 執行，取消也完成。
+     * 牌譜不需另外停錄：被換掉的場次在換上的同一次提交以未完成結束，新的場次沒有開場事實，不會被記錄。
      *
-     * @param tableId 牌桌。
-     * @param matchId 換上的場次。
+     * @param currentGame 被換掉的對局。
+     * @param result 要換上的情境。
      */
-    private suspend fun settleAdoption(tableId: Uuid, matchId: Uuid) {
-        recordLoad(tableId)
-        stateStore.stopHistoryRecording(matchId)
+    private fun excludeSwap(currentGame: Game, result: DebugGameScenarioResult) {
+        exclusions.exclude(currentGame.matchId)
+        exclusions.exclude(result.game.matchId)
     }
 
     /**
-     * 記下牌桌採用了一次情境換上。在場地寫入持有內呼叫。
+     * 換上被採用時，取得放開場地寫入之前清除被換掉的那一場留下的資源的動作，見 [GamePresentationPublisher.clearRemovedMatch]。
+     *
+     * @param tableId 牌桌。
+     * @param replacedMatchId 被換掉的場次；沒有換上時為 null。
+     * @return 清除的動作；沒有換上時為 null。
+     */
+    private fun clearReplaced(tableId: Uuid, replacedMatchId: Uuid?): (() -> Unit)? = replacedMatchId?.let { matchId -> { presentationPublisher.clearRemovedMatch(tableId, matchId) } }
+
+    /**
+     * 記下牌桌採用了一次情境換上。在場地寫入持有內呼叫，交易回報提交後通知的失敗而丟出例外時也呼叫。
      *
      * @param tableId 牌桌。
      */
@@ -578,7 +591,7 @@ class DebugGameScenarioLoader(
     }
 
     /**
-     * 壓力重播的下一次重複：場地目前的對局除了計時狀態之外仍與上一次採用的相同時，以目前的對局把開局世代加一寫入，
+     * 壓力重播的下一次重複：場地目前的對局除了計時狀態之外仍與上一次採用的相同時，以目前的對局作為新的一場寫入，
      * 並在同一次持有內提交整批桌面呈現。
      *
      * - 計時狀態（剩餘思考時間、中斷時的計時基準、離線暫停時間與決策修訂）在重播之間會因計時暫停而寫入，不影響要重擺的桌面，所以不比較，
@@ -587,29 +600,38 @@ class DebugGameScenarioLoader(
      *
      * @param tableId 牌桌識別碼。
      * @param previous 上一次採用的情境結果。
+     * @param stressHold 壓力重播的忙碌標記，換上之後改為這一場的標記。
      * @return 這一次採用的情境結果與它的呈現提交；對局已改變或已移除時停止重播，並回報改變的部分。
      */
-    private suspend fun presentAgain(tableId: Uuid, previous: ScenarioReplacement): PresentAgainOutcome = stateStore.writeVenue(tableId) { proof ->
+    private suspend fun presentAgain(tableId: Uuid, previous: ScenarioReplacement, stressHold: StressHold?): PresentAgainOutcome = stateStore.writeVenue(tableId) { proof ->
         var adopted: Game? = null
         var changedParts: List<String> = emptyList()
-        val next = gameRepository.updateGame(
-            gameId = tableId,
-            afterReleased = { game, _ ->
-                adopted = game
-                null
-            },
-            held = proof,
-        ) { currentGame ->
-            if (currentGame == null) {
-                changedParts = listOf(REMOVED_GAME_PART)
-                return@updateGame null to null
+        val next = try {
+            gameRepository.updateGame(
+                gameId = tableId,
+                afterReleased = { game, _ ->
+                    adopted = game
+                    clearReplaced(tableId, previous.result.game.matchId)
+                },
+                held = proof,
+            ) { currentGame ->
+                if (currentGame == null) {
+                    changedParts = listOf(REMOVED_GAME_PART)
+                    return@updateGame null to null
+                }
+                changedParts = currentGame.changedPartsExceptTimerState(previous.result.game)
+                if (changedParts.isNotEmpty()) return@updateGame currentGame to null
+                val result = previous.result.copy(game = currentGame).asNewMatch()
+                excludeSwap(currentGame, result)
+                result.game to result
             }
-            changedParts = currentGame.changedPartsExceptTimerState(previous.result.game)
-            if (changedParts.isNotEmpty()) return@updateGame currentGame to null
-            val result = previous.result.copy(game = currentGame).withNextOpeningGeneration(currentGame)
-            result.game to result
+        } finally {
+            adopted?.let { recordLoad(tableId) }
         }
-        next?.let { PresentAgainOutcome.Presented(admit(it, adopted)) } ?: PresentAgainOutcome.Changed(changedParts)
+        next?.let {
+            stressHold?.take(checkNotNull(adopted) { "The scenario replacement was not adopted" }.matchId)
+            PresentAgainOutcome.Presented(admit(it, adopted))
+        } ?: PresentAgainOutcome.Changed(changedParts)
     }
 
     /**
@@ -671,12 +693,14 @@ class DebugGameScenarioLoader(
             private set
 
         /**
-         * 為 [matchId] 這一場取得忙碌標記。
+         * 為 [matchId] 這一場取得忙碌標記。每次重播換上新的場次，新的標記取得之後才釋放上一場的。
          *
          * @param matchId 換上情境的場次。
          */
         fun take(matchId: Uuid) {
+            val previous = lease
             lease = busyTracker.beginPending(tableId, matchId, STRESS_HOLD_OPERATION)
+            previous?.complete()
         }
 
         /** 釋放忙碌標記。沒有取得或已釋放時不做任何事。 */
@@ -719,23 +743,21 @@ class DebugGameScenarioLoader(
 }
 
 /**
- * 情境換上的是同一場對局的另一個開局，開局世代取自換上前的權威對局再加一。
+ * 情境換上的是新的一場：新的場次識別碼，開局世代從 `0` 開始。
+ *
+ * 換上之後，舊場次的牌、骰子、桌中央物件與排隊中的呈現工作都屬於已離開牌桌的場次，由換場時的清理移除，
+ * 包括之後才載入的；新牌的實體 UUID 由新的場次導出，不會與舊牌相撞。
  *
  * @receiver 情境建立的結果。
- * @param currentGame 換上前的權威對局。
- * @return 開局世代已指定的結果。
- * @throws IllegalStateException 開局世代已是 [Long] 的最大值時。
+ * @return 場次與開局世代已指定的結果。
  */
-internal fun DebugGameScenarioResult.withNextOpeningGeneration(currentGame: Game): DebugGameScenarioResult {
-    check(currentGame.openingGeneration < Long.MAX_VALUE) { "Opening generation is exhausted" }
-    return copy(game = game.copy(openingGeneration = currentGame.openingGeneration + 1L))
-}
+internal fun DebugGameScenarioResult.asNewMatch(): DebugGameScenarioResult = copy(game = game.copy(matchId = Uuid.random(), openingGeneration = 0L))
 
 /**
  * 建立要換上的情境結果並驗證。
  *
  * - 沿用目前對局的自動控制設定，再交給 [configure] 整理。
- * - 開局世代取自 [DebugGameScenarioContext.currentGame] 再加一，見 [withNextOpeningGeneration]。
+ * - 換上的是新的一場，見 [asNewMatch]。
  * - 以上都完成後才交給 [validator]。
  *
  * @receiver 要換上的情境。
@@ -750,7 +772,7 @@ internal fun DebugGameScenario.buildReplacement(
     validator: DebugGameScenarioValidator,
     configure: (DebugGameScenarioResult) -> DebugGameScenarioResult,
 ): DebugGameScenarioResult {
-    val result = configure(build(context).continueAutomaticControls(context.currentGame)).withNextOpeningGeneration(context.currentGame)
+    val result = configure(build(context).continueAutomaticControls(context.currentGame)).asNewMatch()
     validator.validate(context, result)
     return result
 }
