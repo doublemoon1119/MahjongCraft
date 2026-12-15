@@ -101,4 +101,17 @@ class VenueAvailabilityTest {
             assertNull(other.await())
         }
     }
+
+    /** 不帶證明的不等待持有與 [AuthoritativeStateStore.tryWriteVenue] 一樣：沒有人持有時執行，正被持有時不執行。 */
+    @Test
+    fun `a hold without a proof runs only when the venue is free`() = runTest {
+        val store = AuthoritativeStateStore()
+        val venueId = Uuid.random()
+
+        assertEquals(1, store.tryHoldVenue(venueId) { 1 })
+        store.writeVenue(venueId) {
+            val other = backgroundScope.async { store.tryHoldVenue(venueId) { error("must not run") } }
+            assertNull(other.await())
+        }
+    }
 }

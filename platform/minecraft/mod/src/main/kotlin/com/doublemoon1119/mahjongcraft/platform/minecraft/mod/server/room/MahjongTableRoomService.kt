@@ -26,6 +26,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionCont
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.StartGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.MembershipClaimResult
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
+import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.claimPublishedParticipant
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.AddAiPlayerUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.AllowRoomParticipantUseCase
@@ -371,7 +372,7 @@ class MahjongTableRoomService internal constructor(
      * @param tableId 玩家所在的桌子。
      */
     private suspend fun reclaim(playerId: Uuid, tableId: Uuid) {
-        val result = membershipRepository.claimIf(playerId, tableId) { roomRepository.getPublishedVenue(tableId).isParticipant(playerId) }
+        val result = membershipRepository.claimPublishedParticipant(roomRepository, playerId, tableId)
         if (result == MembershipClaimResult.HELD_ELSEWHERE) feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.PlayerAlreadyInGame)
     }
 

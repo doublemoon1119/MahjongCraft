@@ -824,6 +824,7 @@ class AuthoritativeStateRecoveryIntegrationTest {
 
         /** 衍生 session 狀態恢復服務。 */
         private val restorer = ServerSessionStateRestorer(
+            stateStore = store,
             memberships = memberships,
             decisionTimerManager = timerManager,
             decisionAvailabilityService = GameDecisionAvailabilityService(
@@ -842,6 +843,7 @@ class AuthoritativeStateRecoveryIntegrationTest {
             store = store,
             stateRestorer = restorer,
             stateCleaner = ServerSessionStateCleaner(
+                stateStore = store,
                 membershipRepository = memberships,
                 decisionTimerManager = timerManager,
                 offlineMatchPause = OfflineMatchPause(gameRepository, PlayerPresence.ALWAYS_ONLINE, clock),

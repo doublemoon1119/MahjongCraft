@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ruleStep
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.DepartedMatchListener
+import com.doublemoon1119.mahjongcraft.flow.server.state.RawAuthoritativeWrite
 import com.doublemoon1119.mahjongcraft.flow.server.state.UnavailableVenueWrite
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
@@ -35,6 +36,7 @@ class GameRepositoryImpl(
     /** 取得場地的寫入。每筆場地寫入在持有中提交，並把證明交給 [store]。 */
     private val access = store.venueWrites
 
+    @RawAuthoritativeWrite
     override suspend fun <T> writeVenue(venueId: Uuid, block: suspend (VenueWriteProof) -> T): T = access.write(venueId, block)
 
     override fun addDepartedMatchListener(listener: DepartedMatchListener) = store.addDepartedMatchListener(listener)
@@ -63,6 +65,7 @@ class GameRepositoryImpl(
 
     override suspend fun getTableState(gameId: Uuid): TableState? = store.getGame(gameId)?.tableState
 
+    @RawAuthoritativeWrite
     override suspend fun setTableState(state: TableState, held: VenueWriteProof?) = access.write(state.id, held) { proof ->
         expectedWrite(expectedGameScopeFor(state.id)) {
             holdingWhenUnavailable { setTableStateWithin(state, proof) }
@@ -99,6 +102,7 @@ class GameRepositoryImpl(
         }
     }
 
+    @RawAuthoritativeWrite
     override suspend fun removeTableState(gameId: Uuid, held: VenueWriteProof?) = access.write(gameId, held) { proof ->
         expectedWrite(expectedGameScopeFor(gameId)) {
             holdingWhenUnavailable { removeTableStateWithin(gameId, proof) }
@@ -132,6 +136,7 @@ class GameRepositoryImpl(
      */
     private inline fun <T> expectedWrite(scope: ExpectedGameScope?, write: () -> T): T = write().also { scope?.onWriteCompleted() }
 
+    @RawAuthoritativeWrite
     override suspend fun <T> updateGameConcluding(
         gameId: Uuid,
         history: (Game?, Game?, T) -> List<HistoryEventDraft>,
@@ -278,6 +283,7 @@ class GameRepositoryImpl(
         )
     }
 
+    @RawAuthoritativeWrite
     override suspend fun <T> updateConcluding(
         gameId: Uuid,
         history: (TableState?, TableState?, T) -> List<HistoryEventDraft>,
@@ -318,6 +324,7 @@ class GameRepositoryImpl(
         }
     }
 
+    @RawAuthoritativeWrite
     override suspend fun <T> withExpectedGame(gameId: Uuid, expectedGame: Game, command: suspend () -> T): ExpectedGameResult<T> = runWithExpectation(
         gameId = gameId,
         expectation = GameExpectation.SameGame(expectedGame),

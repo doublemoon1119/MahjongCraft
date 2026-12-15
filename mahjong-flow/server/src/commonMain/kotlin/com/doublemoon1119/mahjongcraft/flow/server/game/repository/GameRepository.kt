@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContra
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleFailureLedger
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.DepartedMatchListener
+import com.doublemoon1119.mahjongcraft.flow.server.state.RawAuthoritativeWrite
 import com.doublemoon1119.mahjongcraft.flow.server.state.UnavailableVenueWrite
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteKind
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
@@ -34,6 +35,7 @@ interface GameRepository {
      * @return [block] 的結果。
      * @throws IllegalStateException 目前的協程已持有任何場地的寫入時。
      */
+    @RawAuthoritativeWrite
     suspend fun <T> writeVenue(venueId: Uuid, block: suspend (VenueWriteProof) -> T): T
 
     /**
@@ -79,6 +81,7 @@ interface GameRepository {
      * @param state 要管理的狀態物件。
      * @param held 呼叫端已持有這個場地的寫入時交出的證明，見 [VenueWriteProof]。null 時倉庫自己取得場地的寫入。
      */
+    @RawAuthoritativeWrite
     suspend fun setTableState(state: TableState, held: VenueWriteProof? = null)
 
     /**
@@ -88,6 +91,7 @@ interface GameRepository {
      * @param gameId 遊戲的唯一識別碼。
      * @param held 呼叫端已持有這個場地的寫入時交出的證明，見 [VenueWriteProof]。null 時倉庫自己取得場地的寫入。
      */
+    @RawAuthoritativeWrite
     suspend fun removeTableState(gameId: Uuid, held: VenueWriteProof? = null)
 
     /**
@@ -108,6 +112,7 @@ interface GameRepository {
      * @return [block] 計算出的結果。
      * @throws RuleContractViolationException 候選的本局收尾待完成流程不合法時，見 [updateGameConcluding]。
      */
+    @RawAuthoritativeWrite
     suspend fun <T> updateGame(
         gameId: Uuid,
         history: (Game?, Game?, T) -> List<HistoryEventDraft> = { _, _, _ -> emptyList() },
@@ -151,6 +156,7 @@ interface GameRepository {
      * @return [block] 的結果與憑據。
      * @throws RuleContractViolationException 候選的本局收尾待完成流程不合法時，整筆不寫入。
      */
+    @RawAuthoritativeWrite
     suspend fun <T> updateGameConcluding(
         gameId: Uuid,
         history: (Game?, Game?, T) -> List<HistoryEventDraft> = { _, _, _ -> emptyList() },
@@ -179,6 +185,7 @@ interface GameRepository {
      * @return [block] 計算出的結果。
      * @throws RuleContractViolationException 候選的本局收尾待完成流程不合法時，見 [updateGameConcluding]。
      */
+    @RawAuthoritativeWrite
     suspend fun <T> update(
         gameId: Uuid,
         history: (TableState?, TableState?, T) -> List<HistoryEventDraft> = { _, _, _ -> emptyList() },
@@ -198,6 +205,7 @@ interface GameRepository {
      * @param block 同 [update]。
      * @return [block] 的結果與憑據。
      */
+    @RawAuthoritativeWrite
     suspend fun <T> updateConcluding(
         gameId: Uuid,
         history: (TableState?, TableState?, T) -> List<HistoryEventDraft> = { _, _, _ -> emptyList() },
@@ -225,5 +233,6 @@ interface GameRepository {
      * @param command 至多寫入這一局一次的命令。
      * @return [command] 的結果，或過期。
      */
+    @RawAuthoritativeWrite
     suspend fun <T> withExpectedGame(gameId: Uuid, expectedGame: Game, command: suspend () -> T): ExpectedGameResult<T>
 }

@@ -20,7 +20,9 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.uuid.Uuid
 
@@ -41,6 +43,7 @@ class ServerSessionStateCleanerTest {
             clock = clock,
         )
         val cleaner = ServerSessionStateCleaner(
+            stateStore = store,
             membershipRepository = memberships,
             decisionTimerManager = decisionTimerManager,
             offlineMatchPause = OfflineMatchPause(gameRepository, PlayerPresence.ALWAYS_ONLINE, clock),
@@ -63,12 +66,39 @@ class ServerSessionStateCleanerTest {
         memberships.claim(playerId, room.id)
 
         store.retire()
-        cleaner.clear()
+        store.closeVenueWrites()
+        assertTrue(cleaner.clearIfDrained())
 
         assertNull(roomRepository.getRoom(room.id))
         assertNull(gameRepository.getTableState(game.id))
         assertNull(memberships.getVenueId(playerId))
         assertFalse(store.isDirty())
+    }
+
+    /** 場地寫入還沒關閉並排空時不清除，衍生狀態隨世界作用域丟棄。 */
+    @Test
+    fun `memberships stay while venue writes are open`() = runTest {
+        val store = AuthoritativeStateStore()
+        val gameRepository = componentValidatedGameRepository(store)
+        val memberships = PlayerMembershipRepositoryImpl()
+        val clock = FixedMonotonicClock()
+        val cleaner = ServerSessionStateCleaner(
+            stateStore = store,
+            membershipRepository = memberships,
+            decisionTimerManager = GameDecisionTimerManager(
+                gameRepository = gameRepository,
+                authorityResolver = GameDecisionAuthorityResolver(),
+                timerFactory = PlayerDecisionTimerFactory(clock),
+                clock = clock,
+            ),
+            offlineMatchPause = OfflineMatchPause(gameRepository, PlayerPresence.ALWAYS_ONLINE, clock),
+        )
+        val playerId = Uuid.random()
+        memberships.claim(playerId, Uuid.random())
+
+        assertFalse(cleaner.clearIfDrained())
+
+        assertNotNull(memberships.getVenueId(playerId))
     }
 }
 

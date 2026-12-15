@@ -5,9 +5,8 @@ import com.doublemoon1119.mahjongcraft.flow.persistence.format.state.Authoritati
 import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateCleaner
 import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateRestorer
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeRuntimeEndedException
-import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateBusyException
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
+import com.doublemoon1119.mahjongcraft.flow.server.state.tryRefreshWaitingParticipant
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterParticipantCapture
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterStateSnapshot
@@ -95,8 +94,7 @@ class AuthoritativeStatePersistence(
                     }
                 },
                 initialize = { state ->
-                    store.load(state.snapshot)
-                    val restoreResult = stateRestorer.restore(state.snapshot)
+                    val restoreResult = stateRestorer.installLoadedState(state.snapshot)
                     restoreResult.membershipConflicts.forEach { conflict ->
                         logger.warn(
                             "Skipped restoring membership for player {} because saved state references multiple tables: {}",
@@ -124,7 +122,7 @@ class AuthoritativeStatePersistence(
                         if (!retire(revokeTimeout)) logger.error("Publish permits were still in flight when a failed attach ended the authoritative runtime; a save may be lost")
                         // 拆下之前就讀到、還沒登記到生命週期的容器也凍結。
                         loaded?.close()
-                        stateCleaner.clear()
+                        stateCleaner.clearIfDrained()
                     }
                 },
             )
@@ -190,24 +188,18 @@ class AuthoritativeStatePersistence(
      * @param capture 已脫離原生物件的外觀。
      * @return 完成更新或本來即相同時為 true。
      */
-    internal suspend fun refreshParticipant(expected: Room, sessionId: Uuid, capture: AiCharacterParticipantCapture): Boolean = try {
-        store.update(waitForLock = false) { current ->
-            val saved = savedData
-            val metadata = saved?.characterSnapshot()
-            val accepted = current.rooms[expected.id] == expected &&
-                metadata?.sessionId == sessionId &&
-                expected.admission.instanceId == capture.roomInstanceId &&
-                (expected.admission.memberIdentities[capture.playerId] == capture.identity || expected.admission.excludedParticipants[capture.identity] == capture.playerId) &&
-                metadata.characters != null
-            if (!accepted) return@update AuthoritativeStateUpdate(current, false)
-            val refreshed = metadata.characters?.participant(capture.playerId) == capture.appearance ||
-                saved.refreshParticipant(current, capture) { publish -> store.withinPublishPermit(publish) }
-            AuthoritativeStateUpdate(current, refreshed)
-        }
-    } catch (_: AuthoritativeStateBusyException) {
-        false
-    } catch (_: AuthoritativeRuntimeEndedException) {
-        false
+    internal suspend fun refreshParticipant(expected: Room, sessionId: Uuid, capture: AiCharacterParticipantCapture): Boolean = store.tryRefreshWaitingParticipant(expected) { current ->
+        val saved = savedData
+        val metadata = saved?.characterSnapshot()
+        val accepted = metadata?.sessionId == sessionId &&
+            expected.admission.instanceId == capture.roomInstanceId &&
+            (expected.admission.memberIdentities[capture.playerId] == capture.identity || expected.admission.excludedParticipants[capture.identity] == capture.playerId) &&
+            metadata.characters != null
+        accepted &&
+            (
+                metadata.characters?.participant(capture.playerId) == capture.appearance ||
+                    saved.refreshParticipant(current, capture) { publish -> store.withinPublishPermit(publish) }
+                )
     }
 
     /**

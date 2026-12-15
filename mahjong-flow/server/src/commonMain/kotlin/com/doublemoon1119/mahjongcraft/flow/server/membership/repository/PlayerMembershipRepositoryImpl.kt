@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.membership.repository
 
+import com.doublemoon1119.mahjongcraft.flow.server.state.RawAuthoritativeWrite
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -14,8 +15,10 @@ class PlayerMembershipRepositoryImpl : PlayerMembershipRepository {
     private val attemptCounts = mutableMapOf<Pair<Uuid, Uuid>, Int>()
     private val mutex = Mutex()
 
+    @RawAuthoritativeWrite
     override suspend fun claim(playerId: Uuid, venueId: Uuid): Boolean = mutex.withLock { claimLocked(playerId, venueId) }
 
+    @RawAuthoritativeWrite
     override suspend fun <T> attemptWithClaim(
         playerId: Uuid,
         venueId: Uuid,
@@ -49,6 +52,7 @@ class PlayerMembershipRepositoryImpl : PlayerMembershipRepository {
         }
     }
 
+    @RawAuthoritativeWrite
     override suspend fun claimIf(
         playerId: Uuid,
         venueId: Uuid,
@@ -63,11 +67,13 @@ class PlayerMembershipRepositoryImpl : PlayerMembershipRepository {
 
     override suspend fun getVenueId(playerId: Uuid): Uuid? = mutex.withLock { venueIdsByPlayerId[playerId] }
 
+    @RawAuthoritativeWrite
     override suspend fun release(playerId: Uuid, venueId: Uuid) = mutex.withLock {
         if (venueIdsByPlayerId[playerId] == venueId) venueIdsByPlayerId.remove(playerId)
         Unit
     }
 
+    @RawAuthoritativeWrite
     override suspend fun releaseIf(
         playerId: Uuid,
         venueId: Uuid,
@@ -78,11 +84,13 @@ class PlayerMembershipRepositoryImpl : PlayerMembershipRepository {
         true
     }
 
+    @RawAuthoritativeWrite
     override suspend fun replaceAll(venueIdsByPlayerId: Map<Uuid, Uuid>) = mutex.withLock {
         this.venueIdsByPlayerId.clear()
         this.venueIdsByPlayerId.putAll(venueIdsByPlayerId)
     }
 
+    @RawAuthoritativeWrite
     override suspend fun clearAll() = mutex.withLock { venueIdsByPlayerId.clear() }
 
     /** 在已持有互斥鎖時讓玩家占用場地。已占用其他場地時回傳 false 且不修改資料。 */

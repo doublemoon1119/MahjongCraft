@@ -162,7 +162,7 @@ class TableSourceService(
     private fun rebuild(server: MinecraftServer, pending: TableSource.Pending) {
         val entry = pending.entry
         val activated = try {
-            runWithoutSuspending { store.tryWriteVenue(entry.tableId) { rebuildHolding(server, pending) } } == true
+            runWithoutSuspending { store.tryHoldVenue(entry.tableId) { rebuildHolding(server, pending) } } == true
         } catch (failure: IllegalStateException) {
             logger.warn("Failed to rebuild Mahjong table {} at {}; retrying on the next tick", entry.tableId, entry.location, failure)
             false
