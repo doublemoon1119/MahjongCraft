@@ -37,21 +37,58 @@ internal object AutotestSaveStep : AutotestStep {
     override suspend fun run(context: AutotestContext) {
         val client = context.client
         if (!context.check("A game is running at the table", context.ensureGameRunning())) return
-        if (context.checkHandOrderAtRest("before saving", requireTimeline = true) == null) return
+        // 停在本機玩家這一輪直到離開世界：對局不會在存檔前自己回房，桌上的實體也不在計數與離開之間增減。
+        val turn = context.holdLocalTurn() ?: return
+        val saved = turn.use { context.saveAtRest(client) } ?: return
+        context.checkAfterReentry(client, saved)
+    }
+
+    /**
+     * 存檔前記下的狀態，供重新進入後比對。
+     *
+     * @property before 存檔前本 mod 各種實體的數量，不含兩支牌尺。
+     * @property tableId 牌桌。
+     * @property marked 加上接手標記的牌數。
+     * @property preview 登記為 debug 預覽的牌尺。
+     * @property kept 沒登記的牌尺。
+     */
+    private data class Saved(val before: Map<String, Int>, val tableId: Uuid, val marked: Int, val preview: UUID, val kept: UUID)
+
+    /**
+     * 桌面靜止時記下狀態、放兩支牌尺並存檔離開。
+     *
+     * @param client 目前客戶端。
+     * @return 已離開世界時為存檔前記下的狀態。失敗時已記錄並回傳 null。
+     */
+    private suspend fun AutotestContext.saveAtRest(client: Minecraft): Saved? {
+        val context = this
+        if (context.checkHandOrderAtRest("before saving", requireTimeline = true) == null) return null
         val before = modEntityCounts(client)
         context.tableScreenshots("before")
         val tableId = checkNotNull(AutotestTable.tableId)
         val recorded = context.waitUntil {
             context.onServer { server -> AutotestWorldServices.services(server).tableAdoptionCapture.capture(server).any { it.entry.tableId == tableId && it.presented != null } }
         }
-        if (!context.check("The settled table is recorded for taking over after a reload", recorded)) return
+        if (!context.check("The settled table is recorded for taking over after a reload", recorded)) return null
         val marked = context.onServer { server -> tiles(server, tableId).onEach { it.addTag(TAKEOVER_MARKER) }.size }
-        if (!context.check("The table has tiles to take over", marked > 0)) return
+        if (!context.check("The table has tiles to take over", marked > 0)) return null
         val rulers = context.onServer { server -> spawnRulers(server, checkNotNull(server.playerList.players.firstOrNull())) }
-        if (!context.check("Both rulers are added to the world", rulers != null)) return
+        if (!context.check("Both rulers are added to the world", rulers != null)) return null
         val (preview, kept) = checkNotNull(rulers)
         AutotestWorld.saveAndQuit(client)
-        if (!context.waitToLeaveWorld("Saved and left the world")) return
+        if (!context.waitToLeaveWorld("Saved and left the world")) return null
+        return Saved(before = before, tableId = tableId, marked = marked, preview = preview, kept = kept)
+    }
+
+    /**
+     * 重新進入世界，確認牌桌、牌與牌尺照存檔前的狀態接手。
+     *
+     * @param client 目前客戶端。
+     * @param saved 存檔前記下的狀態。
+     */
+    private suspend fun AutotestContext.checkAfterReentry(client: Minecraft, saved: Saved) {
+        val context = this
+        val (before, tableId, marked, preview, kept) = saved
         if (!context.waitToEnterWorld("Entered the world again", AutotestWorld.reenter(client))) return
         val inGame = context.waitUntil { AutotestTable.isSeated(client) }
         if (!context.check("Still seated at the table in a game", inGame)) return
