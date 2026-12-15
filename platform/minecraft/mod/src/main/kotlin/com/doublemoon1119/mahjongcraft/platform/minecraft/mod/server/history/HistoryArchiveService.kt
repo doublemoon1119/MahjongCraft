@@ -428,3 +428,24 @@ internal fun firstMissingSequence(
     val highest = maxOf(summary?.last ?: 0L, stagedSequences.maxOrNull() ?: 0L, nextSequence - 1)
     return expected.takeIf { it <= highest }
 }
+
+/** 待寫事件 payload 的持久化版本。 */
+private const val PENDING_PAYLOAD_VERSION = 1
+
+/**
+ * 把一筆待寫事件編碼成寫進資料庫的紀錄。
+ *
+ * @param event 權威待寫佇列中的事件。
+ * @return 帶有持久化 payload 的紀錄。
+ */
+fun HistoryRecordingPersistenceMapper.encodePendingRecord(event: HistoryOutboxEvent): PendingHistoryRecord {
+    val dto = encodePendingEvent(event)
+    return PendingHistoryRecord(
+        matchId = dto.matchId,
+        sequence = dto.sequence,
+        roundNumber = dto.roundNumber,
+        occurredAtEpochMillis = dto.occurredAtEpochMillis,
+        payloadVersion = PENDING_PAYLOAD_VERSION,
+        payload = persistenceJson.encodeToString(HistoryOutboxEventPersistenceDto.serializer(), dto),
+    )
+}
