@@ -33,11 +33,6 @@ import com.doublemoon1119.mahjongcraft.logic.module.DeclarationDiscardPolicy
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiTableComponents
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiPotPoints
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.WallRevealCheckpoint
@@ -47,6 +42,11 @@ import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponent
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileComponentDescription
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileFaceAccess
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiPotPoints
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory

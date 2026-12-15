@@ -1,8 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config
 
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPlayerRelationDto
@@ -10,6 +7,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisio
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.DecisionCard
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.DecisionCardLayout
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameAction
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -165,7 +165,7 @@ internal fun previewPrompt(
     triggerTileAssetKey: String,
     fromLeftPlayer: Boolean,
     actions: List<PlayerDecisionActionDto>,
-    ruleModuleId: String? = BuiltInRuleModuleIds.RIICHI,
+    ruleModuleId: String? = RiichiRuleModuleIds.RIICHI,
     triggerPlayerName: String = PREVIEW_TRIGGER_PLAYER_NAME,
 ): PlayerDecisionPromptDto = PlayerDecisionPromptDto(
     matchId = null,

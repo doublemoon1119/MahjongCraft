@@ -2,10 +2,10 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailEntry
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuantity
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiWinSettlementIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.yaku.RiichiYakuType
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.EntryEmphasis
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationValue
+import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinSettlementIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

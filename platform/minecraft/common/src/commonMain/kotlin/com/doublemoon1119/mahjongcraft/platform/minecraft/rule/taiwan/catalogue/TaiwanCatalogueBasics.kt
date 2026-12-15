@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan.catalogue
 
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.BuiltInRuleCatalogueCategoryIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueEntry
@@ -10,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.MinecraftRuleCatalogueScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.catalogueTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan.TaiwanGameConfigTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
 
 /**
  * 台灣麻將「基本玩法」分類的條目：牌與手牌、和牌條件、花牌與補花、鳴牌與食替、過水、聽牌宣告、台數與付款、賽程與連莊、

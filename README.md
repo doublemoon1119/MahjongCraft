@@ -7,7 +7,7 @@
 
 MahjongCraft is a Kotlin Multiplatform mahjong library and an in-development Minecraft mod built on
 it. Each mahjong rule is a rule module registered through the extension API. The
-[bundled extensions](mahjong-bundled-extensions/README.md) list the rules that ship with the project,
+[built-in rules](mahjong-rules/README.md) are the rules that ship with the project,
 and the [Minecraft guide](platform/minecraft/README.md) lists the supported Minecraft versions and
 loaders.
 
@@ -23,7 +23,8 @@ does not promise future rules, platforms, interfaces, or release schedules.
 | [Mahjong format](mahjong-format/README.md) | Data exchanged between client and server, and saved data. |
 | [Mahjong AI](mahjong-ai/README.md) | Pluggable AI strategies for gameplay and rule decision. |
 | [Extension API](mahjong-extension-api/README.md) | Public registration surface for third-party MahjongCraft extensions. |
-| [Bundled extensions](mahjong-bundled-extensions/README.md) | Built-in rule integrations registered through the extension API. |
+| [Built-in rules](mahjong-rules/README.md) | The rules that ship with MahjongCraft, built only on the extension API. |
+| [Bundled extensions](mahjong-bundled-extensions/README.md) | The list of built-in extensions that are always enabled. |
 | [Platforms](platform/README.md) | Runtime adapters, currently including Minecraft. |
 | [Examples](example/README.md) | Opt-in extension examples and their platform adapters. |
 | [Testing](testing/README.md) | Shared test fixtures for logic and flow modules. |

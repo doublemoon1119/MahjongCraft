@@ -3,9 +3,9 @@ package com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileValue
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiHandValueContext
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPaoLiability
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiHandValueContext
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPaoLiability
 
 /**
  * 用於單元測試的立直麻將番數計算上下文工廠。

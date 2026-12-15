@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi
 
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.tile.RiichiTileValues
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
 
 /**
  * 將立牌中指定花色的前 [count] 張普通五換成赤五，保留 UUID 與順序。

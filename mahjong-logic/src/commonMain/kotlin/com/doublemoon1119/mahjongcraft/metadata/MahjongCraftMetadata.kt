@@ -5,8 +5,9 @@ import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
 /**
  * MahjongCraft 跨平台共用的專案識別資訊。
  *
- * 實際值由 root Gradle project metadata 單一來源產生。規則、flow 與各平台應引用此物件，不應自行
- * 寫入 MahjongCraft 的 namespace。
+ * - 實際值由 root Gradle project metadata 單一來源產生。MahjongCraft 自己的模組與內建規則應引用此物件，
+ *   不應自行寫入 MahjongCraft 的 namespace。
+ * - 這個 namespace 只屬於 MahjongCraft。第三方擴充用自己的 namespace 建立 ID，不使用 [id]。
  */
 object MahjongCraftMetadata {
     /** MahjongCraft 的穩定專案 ID，同時作為內建資料的 namespace。 */

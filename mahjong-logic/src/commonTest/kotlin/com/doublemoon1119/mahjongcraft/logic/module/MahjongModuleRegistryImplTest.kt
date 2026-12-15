@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.logic.module
 
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
  *
  * 驗證建構時是空的對照表，且只能透過 [MahjongModuleRegistry.register] 加入規則——
  * 連日麻/台麻這兩個內建規則都不是這個類別自己塞進去的，而是外部呼叫 [MahjongModuleRegistry.register] 註冊的
- * （實際的呼叫端是各規則的 extension，例如日麻的 `BundledRiichiExtension`）。
+ * （實際的呼叫端是各規則的 extension，例如日麻的 `RiichiMahjongExtension`）。
  */
 class MahjongModuleRegistryImplTest {
 

@@ -1,13 +1,14 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.action
 
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionVocabulary
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionVocabularyDefaultDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionVocabularyDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameAction
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -29,7 +30,7 @@ class GameActionVocabularyRegistryTest {
     fun `a rule without its own wording falls back to the default`() {
         val registry = GameActionVocabularyRegistryImpl().apply { BuiltInMinecraftMahjongExtension.registerGameActionVocabulary(this) }
 
-        val chi = registry.find(BuiltInRuleModuleIds.TAIWAN, BuiltInGameActionIds.CHI)
+        val chi = registry.find(TaiwanRuleModuleIds.TAIWAN, BuiltInGameActionIds.CHI)
 
         assertEquals("mahjongcraft.hud.action.chi", chi?.labelKey)
         assertEquals("mahjongcraft.message.game_action_chi", chi?.messageKey)
@@ -44,12 +45,12 @@ class GameActionVocabularyRegistryTest {
             BundledRiichiMinecraftExtension.registerGameActionVocabulary(this)
         }
 
-        assertEquals("mahjongcraft.riichi.action.riichi.description", registry.find(BuiltInRuleModuleIds.RIICHI, RiichiGameAction.Riichi.id)?.descriptionKey)
+        assertEquals("mahjongcraft.riichi.action.riichi.description", registry.find(RiichiRuleModuleIds.RIICHI, RiichiGameAction.Riichi.id)?.descriptionKey)
         assertEquals(
             expected = "mahjongcraft.riichi.action.kyuushu_kyuuhai.description",
-            actual = registry.find(BuiltInRuleModuleIds.RIICHI, RiichiExhaustiveDrawReason.KyuushuKyuuhai.id)?.descriptionKey,
+            actual = registry.find(RiichiRuleModuleIds.RIICHI, RiichiExhaustiveDrawReason.KyuushuKyuuhai.id)?.descriptionKey,
         )
-        assertNull(registry.find(BuiltInRuleModuleIds.RIICHI, BuiltInGameActionIds.CHI)?.descriptionKey)
+        assertNull(registry.find(RiichiRuleModuleIds.RIICHI, BuiltInGameActionIds.CHI)?.descriptionKey)
     }
 
     /** 說明 key 不能是空字串。 */
@@ -63,14 +64,14 @@ class GameActionVocabularyRegistryTest {
     fun `a rule overrides the default wording of the same action`() {
         val registry = GameActionVocabularyRegistryImpl().apply {
             BuiltInMinecraftMahjongExtension.registerGameActionVocabulary(this)
-            register(GameActionVocabularyDefinition(BuiltInRuleModuleIds.TAIWAN, BuiltInGameActionIds.RON, GameActionVocabulary("example.hud.win", order = 9)))
+            register(GameActionVocabularyDefinition(TaiwanRuleModuleIds.TAIWAN, BuiltInGameActionIds.RON, GameActionVocabulary("example.hud.win", order = 9)))
         }
 
-        val taiwanRon = registry.find(BuiltInRuleModuleIds.TAIWAN, BuiltInGameActionIds.RON)
+        val taiwanRon = registry.find(TaiwanRuleModuleIds.TAIWAN, BuiltInGameActionIds.RON)
 
         assertEquals("example.hud.win", taiwanRon?.labelKey)
         assertEquals(9, taiwanRon?.order)
-        assertEquals("mahjongcraft.hud.action.ron", registry.find(BuiltInRuleModuleIds.RIICHI, BuiltInGameActionIds.RON)?.labelKey)
+        assertEquals("mahjongcraft.hud.action.ron", registry.find(RiichiRuleModuleIds.RIICHI, BuiltInGameActionIds.RON)?.labelKey)
     }
 
     /** 日麻登記自己的立直，排在核心動作之後。別的規則查不到它。 */
@@ -81,14 +82,14 @@ class GameActionVocabularyRegistryTest {
             BundledRiichiMinecraftExtension.registerGameActionVocabulary(this)
         }
 
-        val riichi = registry.find(BuiltInRuleModuleIds.RIICHI, RiichiGameAction.Riichi.id)
-        val tsumoOrder = registry.find(BuiltInRuleModuleIds.RIICHI, BuiltInGameActionIds.TSUMO)?.order
+        val riichi = registry.find(RiichiRuleModuleIds.RIICHI, RiichiGameAction.Riichi.id)
+        val tsumoOrder = registry.find(RiichiRuleModuleIds.RIICHI, BuiltInGameActionIds.TSUMO)?.order
 
         assertEquals("mahjongcraft.riichi.action.riichi", riichi?.labelKey)
         assertEquals(riichi?.labelKey, riichi?.messageKey)
         assertTrue((riichi?.order ?: 0) > (tsumoOrder ?: 0), "Expected riichi to come after the built-in actions.")
-        assertNull(registry.find(BuiltInRuleModuleIds.TAIWAN, RiichiGameAction.Riichi.id))
-        assertNull(registry.find(BuiltInRuleModuleIds.RIICHI, "example:unregistered"))
+        assertNull(registry.find(TaiwanRuleModuleIds.TAIWAN, RiichiGameAction.Riichi.id))
+        assertNull(registry.find(RiichiRuleModuleIds.RIICHI, "example:unregistered"))
     }
 
     /** 同一個中立預設或同一個規則的同一個動作重複登記會被拒絕。 */
@@ -99,9 +100,9 @@ class GameActionVocabularyRegistryTest {
         assertFailsWith<IllegalArgumentException> {
             registry.register(GameActionVocabularyDefaultDefinition(BuiltInGameActionIds.CHI, GameActionVocabulary("example.hud.chi")))
         }
-        registry.register(GameActionVocabularyDefinition(BuiltInRuleModuleIds.TAIWAN, BuiltInGameActionIds.CHI, GameActionVocabulary("example.hud.chi")))
+        registry.register(GameActionVocabularyDefinition(TaiwanRuleModuleIds.TAIWAN, BuiltInGameActionIds.CHI, GameActionVocabulary("example.hud.chi")))
         assertFailsWith<IllegalArgumentException> {
-            registry.register(GameActionVocabularyDefinition(BuiltInRuleModuleIds.TAIWAN, BuiltInGameActionIds.CHI, GameActionVocabulary("example.hud.chi2")))
+            registry.register(GameActionVocabularyDefinition(TaiwanRuleModuleIds.TAIWAN, BuiltInGameActionIds.CHI, GameActionVocabulary("example.hud.chi2")))
         }
     }
 
@@ -123,7 +124,7 @@ class GameActionVocabularyRegistryTest {
 
         assertFailsWith<IllegalStateException> { registry.register(GameActionVocabularyDefaultDefinition("example:late", GameActionVocabulary("example.hud.late"))) }
         assertFailsWith<IllegalStateException> {
-            registry.register(GameActionVocabularyDefinition(BuiltInRuleModuleIds.RIICHI, "example:late", GameActionVocabulary("example.hud.late")))
+            registry.register(GameActionVocabularyDefinition(RiichiRuleModuleIds.RIICHI, "example:late", GameActionVocabulary("example.hud.late")))
         }
     }
 }

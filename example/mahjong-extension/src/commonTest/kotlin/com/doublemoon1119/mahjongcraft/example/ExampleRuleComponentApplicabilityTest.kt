@@ -5,17 +5,18 @@ import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRuleConfig
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRuleModule
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.component.platform.initializeRuleComponents
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.RoundAdvancementResult
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.platform.GameInitializer
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModule
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.logic.table.testRoundRandomness
 import kotlin.test.Test
@@ -32,9 +33,9 @@ class ExampleRuleComponentApplicabilityTest {
     @Test
     fun `each rule creates only its own components at opening and round change`() {
         val cases = listOf(
-            Case(RiichiRuleModule(BuiltInRuleModuleIds.RIICHI, RiichiRuleConfig()), 4, RIICHI_NAMESPACE),
-            Case(ThreePlayerRiichiRuleModule(BuiltInRuleModuleIds.RIICHI_THREE_PLAYER, ThreePlayerRiichiRuleConfig()), 3, RIICHI_NAMESPACE),
-            Case(TaiwanRuleModule(BuiltInRuleModuleIds.TAIWAN, TaiwanRuleConfig()), 4, null),
+            Case(RiichiRuleModule(RiichiRuleModuleIds.RIICHI, RiichiRuleConfig()), 4, RIICHI_NAMESPACE),
+            Case(ThreePlayerRiichiRuleModule(RiichiRuleModuleIds.THREE_PLAYER, ThreePlayerRiichiRuleConfig()), 3, RIICHI_NAMESPACE),
+            Case(TaiwanRuleModule(TaiwanRuleModuleIds.TAIWAN, TaiwanRuleConfig()), 4, null),
             Case(ExamplePairingRuleModule(ExamplePairingIds.RULE_MODULE, ExamplePairingRuleConfig()), 2, EXAMPLE_NAMESPACE),
         )
         cases.forEach { case ->

@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.model.SuitDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.WindDto
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiTileOrder
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiTileOrder
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

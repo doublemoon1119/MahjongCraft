@@ -1,24 +1,25 @@
 package com.doublemoon1119.mahjongcraft.ai.expectation
 
 import com.doublemoon1119.mahjongcraft.ai.api.extension.ReadingDepth
-import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Meld
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.PositionView
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardComponents
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile.DiscardEntry
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
+import com.doublemoon1119.mahjongcraft.rules.riichi.extension.RiichiMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModule
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeMeldFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
@@ -32,8 +33,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 /** 驗證進階深度時套在規則模型外面的共用讀牌。 */
 class ReadingOpponentModelTest {
-    private val riichi = RiichiRuleModule(BuiltInRuleModuleIds.RIICHI, RiichiRuleConfig())
-    private val registry = OpponentModelRegistry().apply { BundledRiichiExtension.registerOpponentModels(this) }
+    private val riichi = RiichiRuleModule(RiichiRuleModuleIds.RIICHI, RiichiRuleConfig())
+    private val registry = OpponentModelRegistry().apply { RiichiMahjongExtension.registerOpponentModels(this) }
     private val advanced = registry.create(riichi, ReadingDepth.ADVANCED)
     private val basic = registry.create(riichi, ReadingDepth.BASIC)
 
@@ -67,7 +68,7 @@ class ReadingOpponentModelTest {
     /** 沒有登記專屬模型的規則，讀牌倍率限制在溫和的範圍內。 */
     @Test
     fun `unregistered rules keep reading factors within mild bounds`() {
-        val taiwan = TaiwanRuleModule(BuiltInRuleModuleIds.TAIWAN, TaiwanRuleConfig())
+        val taiwan = TaiwanRuleModule(TaiwanRuleModuleIds.TAIWAN, TaiwanRuleConfig())
         val model = registry.create(taiwan, ReadingDepth.ADVANCED)
         val self = FakeMahjongPlayerFactory.create(Wind.SOUTH)
         val active = FakeMahjongPlayerFactory.create(

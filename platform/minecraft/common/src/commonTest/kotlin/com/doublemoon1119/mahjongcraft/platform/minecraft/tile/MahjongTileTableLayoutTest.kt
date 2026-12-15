@@ -1,12 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile
 
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacementOffset
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacementOrientation
@@ -20,6 +13,14 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TableSeatAnc
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TableSeatOffset
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableWallStagger
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModule
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.test.Test
@@ -32,21 +33,21 @@ class MahjongTileTableLayoutTest {
     /** 牌牆大小直接向規則查詢，不需要開局時排出的牌牆結構。台麻依是否使用花牌決定。 */
     @Test
     fun `wall size comes from the rule without an opening record`() {
-        assertEquals(17, MahjongTileTableLayout.wallStacksPerSide(RiichiRuleModule(BuiltInRuleModuleIds.RIICHI, RiichiRuleConfig()), 4))
+        assertEquals(17, MahjongTileTableLayout.wallStacksPerSide(RiichiRuleModule(RiichiRuleModuleIds.RIICHI, RiichiRuleConfig()), 4))
         assertEquals(
             expected = 18,
             actual = MahjongTileTableLayout.wallStacksPerSide(
-                module = ThreePlayerRiichiRuleModule(BuiltInRuleModuleIds.RIICHI_THREE_PLAYER, ThreePlayerRiichiRuleConfig()),
+                module = ThreePlayerRiichiRuleModule(RiichiRuleModuleIds.THREE_PLAYER, ThreePlayerRiichiRuleConfig()),
                 playerCount = 3,
             ),
         )
         assertEquals(
             expected = 18,
-            actual = MahjongTileTableLayout.wallStacksPerSide(TaiwanRuleModule(BuiltInRuleModuleIds.TAIWAN, TaiwanRuleConfig(useFlowerTiles = true)), 4),
+            actual = MahjongTileTableLayout.wallStacksPerSide(TaiwanRuleModule(TaiwanRuleModuleIds.TAIWAN, TaiwanRuleConfig(useFlowerTiles = true)), 4),
         )
         assertEquals(
             expected = 17,
-            actual = MahjongTileTableLayout.wallStacksPerSide(TaiwanRuleModule(BuiltInRuleModuleIds.TAIWAN, TaiwanRuleConfig(useFlowerTiles = false)), 4),
+            actual = MahjongTileTableLayout.wallStacksPerSide(TaiwanRuleModule(TaiwanRuleModuleIds.TAIWAN, TaiwanRuleConfig(useFlowerTiles = false)), 4),
         )
     }
 

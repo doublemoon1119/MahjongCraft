@@ -7,14 +7,6 @@ import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.TileValue
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiHandValueCalculator
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.tile.RiichiTileValues
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.yaku.RiichiYakuType
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.BuiltInRuleCatalogueCategoryIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueExample
@@ -32,6 +24,15 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAsse
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.UNKNOWN_TILE_ASSET_KEY
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.allTileAssetKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.toAssetKey
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiHandValueCalculator
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.FakeRiichiHandValueContextFactory
 import kotlin.random.Random
@@ -114,7 +115,7 @@ class RiichiCatalogueProviderTest {
     @Test
     fun `three player catalogue lists nuki dora and omits four player abortive draws`() {
         val provider = RiichiCatalogueProvider(
-            ruleModuleId = BuiltInRuleModuleIds.RIICHI_THREE_PLAYER,
+            ruleModuleId = RiichiRuleModuleIds.THREE_PLAYER,
             configClass = ThreePlayerRiichiRuleConfig::class,
             defaultConfig = ::ThreePlayerRiichiRuleConfig,
         )
@@ -195,9 +196,9 @@ class RiichiCatalogueProviderTest {
         val registry = RuleCatalogueRegistryImpl()
         BundledRiichiMinecraftExtension.registerRuleCatalogues(registry)
         registry.freeze()
-        assertTrue(assertIs<RuleCatalogueResolution.Available>(registry.resolve(BuiltInRuleModuleIds.RIICHI)).usesDefaultConfig)
-        assertEquals(RuleCatalogueResolution.MissingProvider, registry.resolve(BuiltInRuleModuleIds.TAIWAN))
-        assertEquals(RuleCatalogueResolution.UnsupportedConfig, registry.resolve(BuiltInRuleModuleIds.RIICHI, TaiwanRuleConfig()))
+        assertTrue(assertIs<RuleCatalogueResolution.Available>(registry.resolve(RiichiRuleModuleIds.RIICHI)).usesDefaultConfig)
+        assertEquals(RuleCatalogueResolution.MissingProvider, registry.resolve(TaiwanRuleModuleIds.TAIWAN))
+        assertEquals(RuleCatalogueResolution.UnsupportedConfig, registry.resolve(RiichiRuleModuleIds.RIICHI, TaiwanRuleConfig()))
         assertTrue(registry.isFrozen)
     }
 
@@ -236,12 +237,12 @@ class RiichiCatalogueProviderTest {
     @Test
     fun `three player examples only use three player tiles and no chi`() {
         val provider = RiichiCatalogueProvider(
-            ruleModuleId = BuiltInRuleModuleIds.RIICHI_THREE_PLAYER,
+            ruleModuleId = RiichiRuleModuleIds.THREE_PLAYER,
             configClass = ThreePlayerRiichiRuleConfig::class,
             defaultConfig = ::ThreePlayerRiichiRuleConfig,
         )
         val config = ThreePlayerRiichiRuleConfig()
-        val wallTiles = ThreePlayerRiichiRuleModule(BuiltInRuleModuleIds.RIICHI_THREE_PLAYER, config)
+        val wallTiles = ThreePlayerRiichiRuleModule(RiichiRuleModuleIds.THREE_PLAYER, config)
             .createWallFactory(3)
             .create(Random(0))
             .getAllTiles()
@@ -365,7 +366,7 @@ private fun exampleMeld(group: RuleCatalogueTileGroup): Meld {
  * @return 三人日麻目錄來源。
  */
 private fun threePlayerProvider(): RiichiCatalogueProvider = RiichiCatalogueProvider(
-    ruleModuleId = BuiltInRuleModuleIds.RIICHI_THREE_PLAYER,
+    ruleModuleId = RiichiRuleModuleIds.THREE_PLAYER,
     configClass = ThreePlayerRiichiRuleConfig::class,
     defaultConfig = ::ThreePlayerRiichiRuleConfig,
 )

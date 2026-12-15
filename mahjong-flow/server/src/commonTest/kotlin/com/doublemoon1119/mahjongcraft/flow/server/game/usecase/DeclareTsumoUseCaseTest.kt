@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
-import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
 import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
@@ -27,23 +26,24 @@ import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.TileValue
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.judgment.HandValueResult
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_STICK_POINTS
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPaoLiability
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPaoYaku
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPendingKanDoraReveal
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPlayerComponents
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiWallProgress
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiPotPoints
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiWallProgress
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.rules.riichi.extension.RiichiMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RIICHI_STICK_POINTS
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPaoLiability
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPaoYaku
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPendingKanDoraReveal
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPlayerComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiWallProgress
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiPotPoints
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiWallProgress
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledWinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
@@ -92,7 +92,7 @@ class DeclareTsumoUseCaseTest {
             if (failsDetails) {
                 register(
                     definition = WinSettlementDetailResolverDefinition(
-                        ruleModuleId = BuiltInRuleModuleIds.RIICHI,
+                        ruleModuleId = RiichiRuleModuleIds.RIICHI,
                         resolver = object : WinSettlementDetailResolver {
                             override fun resolve(
                                 state: TableState,
@@ -105,7 +105,7 @@ class DeclareTsumoUseCaseTest {
                     ),
                 )
             } else {
-                BundledRiichiExtension.registerWinSettlementDetailResolvers(this)
+                RiichiMahjongExtension.registerWinSettlementDetailResolvers(this)
             }
             freeze()
         }
@@ -446,7 +446,7 @@ class DeclareTsumoUseCaseTest {
     fun `test declare tsumo uses explicitly injected celebration resolver`() = runTest {
         val expectedCues = listOf("test:custom_tsumo")
         val registry = WinCelebrationCueResolverRegistryImpl(ExtensionFailurePolicy.Default, WinCelebrationCueFailureReporter.NONE).apply {
-            register(WinCelebrationCueResolverDefinition(ruleModuleId = BuiltInRuleModuleIds.RIICHI, resolver = { expectedCues }))
+            register(WinCelebrationCueResolverDefinition(ruleModuleId = RiichiRuleModuleIds.RIICHI, resolver = { expectedCues }))
             freeze()
         }
         val fixtures = Fixtures(registry)
@@ -478,7 +478,7 @@ class DeclareTsumoUseCaseTest {
     @Test
     fun `a failing celebration resolver still stages the win without cues`() = runTest {
         val registry = WinCelebrationCueResolverRegistryImpl(ExtensionFailurePolicy.Default, WinCelebrationCueFailureReporter.NONE).apply {
-            register(WinCelebrationCueResolverDefinition(ruleModuleId = BuiltInRuleModuleIds.RIICHI, resolver = { error("resolver failed") }))
+            register(WinCelebrationCueResolverDefinition(ruleModuleId = RiichiRuleModuleIds.RIICHI, resolver = { error("resolver failed") }))
             freeze()
         }
         val fixtures = Fixtures(registry)

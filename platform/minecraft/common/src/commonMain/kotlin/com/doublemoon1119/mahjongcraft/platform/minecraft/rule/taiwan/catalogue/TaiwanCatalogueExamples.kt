@@ -2,11 +2,11 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan.catalogue
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tai.TaiwanTaiType
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueExample
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueTileGroup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueTileGroupRole
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 
 /** 台灣麻將圖鑑使用的範例情境說明鍵。 */
 internal object TaiwanCatalogueExampleKeys {

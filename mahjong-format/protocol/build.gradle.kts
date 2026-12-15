@@ -10,11 +10,6 @@ publicApiAbi {
         "com.doublemoon1119.mahjongcraft.format.protocol.rule.**",
         "com.doublemoon1119.mahjongcraft.format.protocol.component.**",
     )
-    // 規則專屬的資料與牌譜查詢、重播不屬於擴充使用的牌局資料。
-    excludedNames.addAll(
-        "com.doublemoon1119.mahjongcraft.format.protocol.rule.riichi.**",
-        "com.doublemoon1119.mahjongcraft.format.protocol.rule.taiwan.**",
-    )
 }
 
 version = libs.versions.format.version.get()
@@ -30,6 +25,9 @@ kotlin {
         }
 
         commonTest.dependencies {
+            // 用內建規則跑完整對局的測試。
+            implementation(project(":mahjong-rules:riichi:mahjong-rules-riichi"))
+            implementation(project(":mahjong-rules:taiwan:mahjong-rules-taiwan"))
             implementation(kotlin("test"))
             implementation(project(":testing:testing-mahjong-logic"))
             implementation(project(":testing:testing-mahjong-flow"))

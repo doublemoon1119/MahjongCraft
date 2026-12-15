@@ -1,9 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan.catalogue
 
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tai.TaiwanTaiType
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.BuiltInRuleCatalogueCategoryIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueCategory
@@ -13,10 +10,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.MinecraftRuleCatalogueScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan.TaiwanGameConfigTranslationKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan.TaiwanTaiTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
 
 /** 台灣麻將預設台表、特殊花胡與流局說明的圖鑑來源。 */
 class TaiwanCatalogueProvider : RuleCatalogueProvider {
-    override val ruleModuleId: String = BuiltInRuleModuleIds.TAIWAN
+    override val ruleModuleId: String = TaiwanRuleModuleIds.TAIWAN
 
     /** 建立一般說明使用的台灣麻將預設設定。 */
     override fun defaultRuleConfig(): MahjongRuleConfig = TaiwanRuleConfig()

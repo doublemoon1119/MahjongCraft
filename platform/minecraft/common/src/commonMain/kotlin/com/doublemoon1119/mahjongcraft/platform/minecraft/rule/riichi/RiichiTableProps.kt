@@ -1,9 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi
 
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_STICK_POINTS
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiFamilyRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiDeclaration
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiPotPoints
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropContent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropDescriber
@@ -17,6 +13,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.BuiltInTableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileDimensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RIICHI_STICK_POINTS
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiFamilyRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiDeclaration
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiPotPoints
 
 /**
  * 日麻桌上的點棒。

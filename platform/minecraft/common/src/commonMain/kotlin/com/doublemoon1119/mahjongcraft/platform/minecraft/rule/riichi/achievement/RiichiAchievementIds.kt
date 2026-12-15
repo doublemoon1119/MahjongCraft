@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.achievement
 
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.yaku.RiichiYakuType
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
 
 /** 內建日麻專屬的成果 ID。 */
 object RiichiAchievementIds {

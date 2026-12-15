@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.orchestration
 
-import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExtensionGameCommand
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiGameCommand
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameActionCommandFactoryDefinition
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameAction
+import com.doublemoon1119.mahjongcraft.rules.riichi.extension.RiichiMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiGameCommand
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameAction
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -60,7 +60,7 @@ class ExtensionGameActionCommandFactoryRegistryTest {
     @Test
     fun `riichi factory requires exactly one selected tile`() {
         val registry = ExtensionGameActionCommandFactoryRegistry().apply {
-            BundledRiichiExtension.registerGameActionCommandFactories(this)
+            RiichiMahjongExtension.registerGameActionCommandFactories(this)
         }
         val tileId = Uuid.random()
 

@@ -16,20 +16,10 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetai
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailValue
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuantity
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRoundOutcomeIds
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiRoundOutcomeIds
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiWinSettlementIds
-import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.RiichiGameEventPublicMarkerIds
-import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.RiichiGameEventPublicMarkerResolver
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiScoreConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.yaku.RiichiYakuType
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInMatchEndReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
@@ -40,6 +30,16 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.GameAchiev
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.GameAchievementResolverRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.detect
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiRoundOutcomeIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinSettlementIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.flow.server.RiichiGameEventPublicMarkerIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.flow.server.RiichiGameEventPublicMarkerResolver
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiScoreConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.history.bundledMatchRanks
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
@@ -497,8 +497,8 @@ class RiichiGameAchievementResolverTest {
     private fun resolveFacts(game: Game, vararg fact: HistoryFact, markerResolver: GameEventPublicMarkerResolver = RiichiGameEventPublicMarkerResolver): Map<Uuid, Set<String>> {
         val modules = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
         val markerResolvers = GameEventPublicMarkerResolverRegistry().apply {
-            register(GameEventPublicMarkerResolverDefinition(BuiltInRuleModuleIds.RIICHI, markerResolver))
-            register(GameEventPublicMarkerResolverDefinition(BuiltInRuleModuleIds.RIICHI_THREE_PLAYER, markerResolver))
+            register(GameEventPublicMarkerResolverDefinition(RiichiRuleModuleIds.RIICHI, markerResolver))
+            register(GameEventPublicMarkerResolverDefinition(RiichiRuleModuleIds.THREE_PLAYER, markerResolver))
         }
         val committedFacts = CommittedGameFacts(
             venueId = game.id,

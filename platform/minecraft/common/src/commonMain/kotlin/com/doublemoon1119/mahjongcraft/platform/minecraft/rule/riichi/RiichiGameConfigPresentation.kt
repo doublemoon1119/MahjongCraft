@@ -2,10 +2,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.logic.config.RonResolution
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiScoreConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigLockedField
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationValue
@@ -17,10 +13,14 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.room.BuiltInGameConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.BuiltInGameConfigFields.choiceField
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.BuiltInGameConfigFields.intField
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.BuiltInGameConfigOption
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameLength
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiScoreConfig
 
 /** 日麻設定畫面的 schema：規則與分數欄位可編輯。共用流程欄位由 registry 登記時附加。 */
 internal fun riichiGameConfigPresentation(): GameConfigPresentationDefinition = GameConfigPresentationDefinition(
-    ruleModuleId = BuiltInRuleModuleIds.RIICHI,
+    ruleModuleId = RiichiRuleModuleIds.RIICHI,
     descriptionTranslationKey = RiichiGameConfigTranslationKeys.DESCRIPTION,
     selectable = true,
     defaultRuleConfig = ::RiichiRuleConfig,

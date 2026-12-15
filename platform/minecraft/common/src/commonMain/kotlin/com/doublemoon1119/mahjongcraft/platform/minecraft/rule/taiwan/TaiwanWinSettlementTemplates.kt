@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.TaiwanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.BuiltInWinSettlementFieldIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationFieldId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementPresentationTemplate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.StandardWinSettlementLayout
+import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinSettlementIds
 
 /** 台灣麻將的胡牌結算版面：台灣麻將模板與台灣麻將專屬欄位。 */
 internal object TaiwanWinSettlementTemplates {

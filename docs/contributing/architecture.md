@@ -78,18 +78,28 @@ Public extension registration layer.
 - **Boundary**: Registration does not grant direct access to authoritative mutation or platform render
   callbacks. Platform-specific extension surfaces belong to their platform module.
 
+### `:mahjong-rules`
+
+The rules that ship with MahjongCraft.
+
+- **Purpose**: Each rule, for example Riichi, has a `rule` module with its logic, Flow additions, network
+  and save formats, AI handlers, and the `MahjongExtension` that registers them.
+- **Package**: `com.doublemoon1119.mahjongcraft.rules.<rule>.*`
+- **Dependencies**: Only `:mahjong-extension-api`. A built-in rule uses the same public API as a
+  third-party extension; platform API and core internals are not available to it.
+- **Boundary**: Contains no platform code. Every registration of a rule lives in that rule's extension.
+  Platform presentation for these rules is registered by the platform's own extension surface under the
+  same extension IDs.
+
 ### `:mahjong-bundled-extensions`
 
-Rule extensions that ship with MahjongCraft.
+The list of extensions that ship with MahjongCraft.
 
-- **Purpose**: Registers each rule bundled with MahjongCraft (for example, Riichi) through the same
-  `MahjongExtension` callbacks that third-party extensions use, and registers rule-neutral built-ins through
+- **Purpose**: Lists the extension of each built-in rule and registers rule-neutral built-ins through
   `BuiltInMahjongExtension`. Bundled extensions are always enabled.
 - **Package**: `com.doublemoon1119.mahjongcraft.bundled.*`
-- **Dependencies**: Only `:mahjong-extension-api`.
-- **Boundary**: Contains no platform code. Every registration of a bundled rule lives in that rule's
-  extension; other modules only provide the things being registered. Platform presentation for these rules is
-  registered by the platform's own extension surface under the same extension IDs.
+- **Dependencies**: `:mahjong-extension-api` and the `:mahjong-rules` rule modules.
+- **Boundary**: Contains no platform code.
 
 ### `:testing`
 
@@ -158,13 +168,15 @@ All modules must strictly follow the rules below to form a one-way dependency ch
     its strategies.
   - `:mahjong-extension-api` intentionally exposes selected logic, AI, and Flow registration contracts as a
     typed public facade.
-  - `:mahjong-bundled-extensions` depends only on `:mahjong-extension-api`; platform composition registers its
-    extensions ahead of third-party ones.
+  - The `:mahjong-rules` rule modules depend only on `:mahjong-extension-api`. Core modules may use them in
+    tests, never in production code.
+  - `:mahjong-bundled-extensions` depends on `:mahjong-extension-api` and the rule modules; platform
+    composition registers its extensions ahead of third-party ones.
   - The protocol and persistence format modules depend inward on logic and Flow common, and are used only at
     their explicit serialization boundaries.
   - JSON belongs to the protocol and persistence format modules and to platform adapter code. Logic, AI, Flow common,
-    server and client must not depend on `kotlinx.serialization.json`, and the extension API and bundled
-    extensions must not use it; `verifyJsonFormatBoundary` checks their production sources.
+    server and client must not depend on `kotlinx.serialization.json`, and the extension API, the built-in
+    rules and bundled extensions must not use it; `verifyJsonFormatBoundary` checks their production sources.
   - `:testing:*` modules are test-only fixture providers and may only appear in test source-set dependencies.
 - **No reverse dependencies**: `:mahjong-logic` must not depend on any outer layer. `:mahjong-flow` must not
   depend on `platform`.

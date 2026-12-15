@@ -21,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.NetworkDtoC
 import com.doublemoon1119.mahjongcraft.format.protocol.model.RuleDecisionTimingDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.toDto
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.toDto
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.toDto
 
 /**

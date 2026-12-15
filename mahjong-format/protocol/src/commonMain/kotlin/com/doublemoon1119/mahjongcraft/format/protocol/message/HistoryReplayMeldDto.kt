@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.message
 
 import com.doublemoon1119.mahjongcraft.format.protocol.model.MeldTypeDto
-import com.doublemoon1119.mahjongcraft.format.protocol.model.RelativeDirectionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.RelativeDirectionDto
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

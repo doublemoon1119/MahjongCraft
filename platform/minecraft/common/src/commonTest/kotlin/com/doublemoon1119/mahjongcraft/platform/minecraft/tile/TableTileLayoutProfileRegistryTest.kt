@@ -1,9 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile
 
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableTileLayoutProfileDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftMahjongExtensions
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -41,7 +42,7 @@ class TableTileLayoutProfileRegistryTest {
         BundledMinecraftMahjongExtensions.all.forEach { it.registerTableTileLayoutProfiles(registry) }
 
         assertEquals(
-            expected = setOf(BuiltInRuleModuleIds.RIICHI, BuiltInRuleModuleIds.RIICHI_THREE_PLAYER, BuiltInRuleModuleIds.TAIWAN),
+            expected = setOf(RiichiRuleModuleIds.RIICHI, RiichiRuleModuleIds.THREE_PLAYER, TaiwanRuleModuleIds.TAIWAN),
             actual = registry.registrationKeys,
         )
     }
@@ -53,7 +54,7 @@ class TableTileLayoutProfileRegistryTest {
         BundledMinecraftMahjongExtensions.all.forEach { it.registerTableTileLayoutProfiles(registry) }
 
         assertEquals(
-            expected = setOf(BuiltInRuleModuleIds.TAIWAN),
+            expected = setOf(TaiwanRuleModuleIds.TAIWAN),
             actual = registry.registrationKeys.filter { registry.profileFor(it).highlightsLatestDiscard }.toSet(),
         )
     }

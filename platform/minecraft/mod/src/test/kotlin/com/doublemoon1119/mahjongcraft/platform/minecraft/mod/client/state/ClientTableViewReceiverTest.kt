@@ -17,10 +17,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverBaseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverViewPayloadDto
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.toDto
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameAction
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftRuleTileAppearanceDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTileSetAppearanceDefinition
@@ -37,6 +34,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSpaceCellDt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSpaceObstructionPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.BuiltInMinecraftTileAppearances
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistryImpl
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameAction
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -71,7 +71,7 @@ class ClientTableViewReceiverTest {
         moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
         tileAssetRegistry = MinecraftTileAssetRegistryImpl().apply {
             register(MinecraftTileSetAppearanceDefinition(id = RIICHI_APPEARANCE, coverTextureId = "example:tile/cover", unknownFaceTextureId = "example:tile/hidden"))
-            register(MinecraftRuleTileAppearanceDefinition(BuiltInRuleModuleIds.RIICHI, RIICHI_APPEARANCE))
+            register(MinecraftRuleTileAppearanceDefinition(RiichiRuleModuleIds.RIICHI, RIICHI_APPEARANCE))
         },
     )
 

@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
 import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionPhase
 import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinition
-import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
@@ -42,7 +41,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionTi
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.taiwan.TaiwanFlowerRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AbortGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceRoundUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ConcludeRoundUseCase
@@ -75,19 +73,21 @@ import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanFlowerRuleDecisionIds
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.rules.riichi.extension.RiichiMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameLength
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.server.TaiwanFlowerRuleDecisionResolver
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanFlowerRuleDecisionIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledWinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.emptyAiStrategyServices
@@ -194,7 +194,7 @@ class RoomToRoomFullLifecycleIntegrationTest {
         }
         val addAiPlayerUseCase = AddAiPlayerUseCase(roomRepo, aiStrategyRegistry)
         val winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply {
-            BundledRiichiExtension.registerWinSettlementDetailResolvers(this)
+            RiichiMahjongExtension.registerWinSettlementDetailResolvers(this)
             freeze()
         }
         val ruleDecisions = RuleDecisionTestUseCases(
@@ -220,12 +220,12 @@ class RoomToRoomFullLifecycleIntegrationTest {
         )
 
         val postActionExhaustiveDrawResolverRegistry = PostActionExhaustiveDrawResolverRegistry().apply {
-            BundledRiichiExtension.registerPostActionExhaustiveDrawResolvers(this)
+            RiichiMahjongExtension.registerPostActionExhaustiveDrawResolvers(this)
             freeze()
         }
         val extensionCommandExecutor = ExtensionGameCommandExecutor(
             registry = ExtensionGameCommandExecutorRegistry().apply {
-                BundledRiichiExtension.registerGameCommandHandlers(this)
+                RiichiMahjongExtension.registerGameCommandHandlers(this)
                 freeze()
             },
             context = DefaultExtensionGameCommandContext(
@@ -723,7 +723,7 @@ class RoomToRoomFullLifecycleIntegrationTest {
      * @property fails 開選擇時是否丟出可隔離的失敗。
      */
     private class RoundEndConfirmationResolver(private val humanId: Uuid, private val fails: Boolean) : RuleDecisionResolver {
-        override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+        override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
 
         override fun ruleDecisionConfig(ruleConfig: MahjongRuleConfig): RuleDecisionConfig = RuleDecisionConfig(30.seconds)
 

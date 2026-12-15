@@ -80,3 +80,10 @@ include(":mahjong-flow:server")
 project(":mahjong-flow:server").name = "mahjong-flow-server"
 include(":mahjong-flow:client")
 project(":mahjong-flow:client").name = "mahjong-flow-client"
+include(":mahjong-rules")
+include(":mahjong-rules:riichi")
+include(":mahjong-rules:riichi:rule")
+project(":mahjong-rules:riichi:rule").name = "mahjong-rules-riichi"
+include(":mahjong-rules:taiwan")
+include(":mahjong-rules:taiwan:rule")
+project(":mahjong-rules:taiwan:rule").name = "mahjong-rules-taiwan"

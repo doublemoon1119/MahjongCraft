@@ -9,20 +9,20 @@ import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
 import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionPhase
 import com.doublemoon1119.mahjongcraft.ai.api.extension.AiStrategyServices
 import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModel
-import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Meld
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.rules.riichi.extension.RiichiMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
@@ -37,7 +37,7 @@ internal object ExpectationFixtures {
     val reactionId: Uuid = Uuid.random()
 
     /** 內建日麻規則模組。 */
-    val module: RiichiRuleModule = RiichiRuleModule(BuiltInRuleModuleIds.RIICHI, RiichiRuleConfig())
+    val module: RiichiRuleModule = RiichiRuleModule(RiichiRuleModuleIds.RIICHI, RiichiRuleConfig())
 
     /** 登記內建規則的模組 registry。 */
     val moduleRegistry: MahjongModuleRegistryImpl = MahjongModuleRegistryImpl().apply {
@@ -47,13 +47,13 @@ internal object ExpectationFixtures {
 
     /** 登記日麻立直 handler 的擴充動作 registry。 */
     val extensionRegistry: ExtensionGameActionAiRegistry = ExtensionGameActionAiRegistry(moduleRegistry).apply {
-        BundledRiichiExtension.registerGameActionAiHandlers(this)
+        RiichiMahjongExtension.registerGameActionAiHandlers(this)
         freeze()
     }
 
     /** 登記日麻對手模型的 registry。 */
     val opponentModelRegistry: OpponentModelRegistry = OpponentModelRegistry().apply {
-        BundledRiichiExtension.registerOpponentModels(this)
+        RiichiMahjongExtension.registerOpponentModels(this)
         freeze()
     }
 

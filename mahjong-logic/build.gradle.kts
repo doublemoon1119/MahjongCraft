@@ -13,6 +13,8 @@ publicApiAbi {
         "com.doublemoon1119.mahjongcraft.logic.module.**",
         "com.doublemoon1119.mahjongcraft.logic.table.**",
         "com.doublemoon1119.mahjongcraft.logic.tile.**",
+        "com.doublemoon1119.mahjongcraft.logic.util.**",
+        "com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata",
     )
 }
 
@@ -60,6 +62,9 @@ kotlin {
         }
 
         commonTest.dependencies {
+            // 用內建規則跑完整對局的測試。
+            implementation(project(":mahjong-rules:riichi:mahjong-rules-riichi"))
+            implementation(project(":mahjong-rules:taiwan:mahjong-rules-taiwan"))
             implementation(kotlin("test"))
             implementation(project(":testing:testing-mahjong-logic"))
         }

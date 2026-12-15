@@ -4,8 +4,6 @@ import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
 import com.doublemoon1119.mahjongcraft.ai.RegisteredAiStrategyServices
 import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
-import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
-import com.doublemoon1119.mahjongcraft.bundled.BundledTaiwanExtension
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
@@ -67,6 +65,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.time.MonotonicClockImpl
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.rules.riichi.extension.RiichiMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.taiwan.extension.TaiwanMahjongExtension
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledWinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
@@ -114,12 +114,12 @@ internal class SimulationRuntime(
 
     /** 登記日麻立直 handler 的擴充動作 AI registry。 */
     val extensionActionRegistry = ExtensionGameActionAiRegistry(moduleRegistry).apply {
-        BundledRiichiExtension.registerGameActionAiHandlers(this)
-        BundledTaiwanExtension.registerGameActionAiHandlers(this)
+        RiichiMahjongExtension.registerGameActionAiHandlers(this)
+        TaiwanMahjongExtension.registerGameActionAiHandlers(this)
     }
 
     /** 登記日麻對手模型的 registry。 */
-    val opponentModelRegistry = OpponentModelRegistry().apply { BundledRiichiExtension.registerOpponentModels(this) }
+    val opponentModelRegistry = OpponentModelRegistry().apply { RiichiMahjongExtension.registerOpponentModels(this) }
 
     /** 使用上面登記表的 AI 策略執行期服務。 */
     val aiStrategyServices = RegisteredAiStrategyServices(
@@ -137,22 +137,22 @@ internal class SimulationRuntime(
 
     /** 捨牌後的途中流局判定。 */
     private val postActionExhaustiveDrawResolverRegistry = PostActionExhaustiveDrawResolverRegistry().apply {
-        BundledRiichiExtension.registerPostActionExhaustiveDrawResolvers(this)
-        BundledTaiwanExtension.registerPostActionExhaustiveDrawResolvers(this)
+        RiichiMahjongExtension.registerPostActionExhaustiveDrawResolvers(this)
+        TaiwanMahjongExtension.registerPostActionExhaustiveDrawResolvers(this)
         freeze()
     }
 
     /** 胡牌詳情。 */
     private val winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply {
-        BundledRiichiExtension.registerWinSettlementDetailResolvers(this)
-        BundledTaiwanExtension.registerWinSettlementDetailResolvers(this)
+        RiichiMahjongExtension.registerWinSettlementDetailResolvers(this)
+        TaiwanMahjongExtension.registerWinSettlementDetailResolvers(this)
         freeze()
     }
 
     /** 規則選擇流程，例如台灣麻將的補花與花胡選擇。 */
     private val ruleDecisionResolverRegistry = RuleDecisionResolverRegistry().apply {
-        BundledRiichiExtension.registerRuleDecisionResolvers(this)
-        BundledTaiwanExtension.registerRuleDecisionResolvers(this)
+        RiichiMahjongExtension.registerRuleDecisionResolvers(this)
+        TaiwanMahjongExtension.registerRuleDecisionResolvers(this)
         freeze()
     }
 
@@ -169,7 +169,7 @@ internal class SimulationRuntime(
 
     /** 最終捨牌後的特殊結果，例如流局滿貫。 */
     private val postReactionRoundOutcomeResolverRegistry = PostReactionRoundOutcomeResolverRegistry().apply {
-        BundledRiichiExtension.registerPostReactionRoundOutcomeResolvers(this)
+        RiichiMahjongExtension.registerPostReactionRoundOutcomeResolvers(this)
         freeze()
     }
 
@@ -188,8 +188,8 @@ internal class SimulationRuntime(
     /** 以這個 runtime 的流程服務執行日麻立直命令。 */
     private val extensionCommandExecutor = ExtensionGameCommandExecutor(
         registry = ExtensionGameCommandExecutorRegistry().apply {
-            BundledRiichiExtension.registerGameCommandHandlers(this)
-            BundledTaiwanExtension.registerGameCommandHandlers(this)
+            RiichiMahjongExtension.registerGameCommandHandlers(this)
+            TaiwanMahjongExtension.registerGameCommandHandlers(this)
             freeze()
         },
         context = DefaultExtensionGameCommandContext(

@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.text
 
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.catalogue.RiichiCatalogueProvider
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -18,7 +18,7 @@ class RiichiCatalogueLanguageTest {
     fun `all four locales cover every referenced catalogue key`() {
         val fourPlayer = RiichiCatalogueProvider()
         val threePlayer = RiichiCatalogueProvider(
-            ruleModuleId = BuiltInRuleModuleIds.RIICHI_THREE_PLAYER,
+            ruleModuleId = RiichiRuleModuleIds.THREE_PLAYER,
             configClass = ThreePlayerRiichiRuleConfig::class,
             defaultConfig = ::ThreePlayerRiichiRuleConfig,
         )

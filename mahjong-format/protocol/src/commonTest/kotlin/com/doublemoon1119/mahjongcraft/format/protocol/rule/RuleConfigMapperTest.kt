@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.rule
 
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.DefaultNetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.riichi.toDomain
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.riichi.toRiichiDto
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.taiwan.toDomain
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.taiwan.toTaiwanDto
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.format.protocol.toDomain
+import com.doublemoon1119.mahjongcraft.rules.riichi.format.protocol.toRiichiDto
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.format.protocol.toDomain
+import com.doublemoon1119.mahjongcraft.rules.taiwan.format.protocol.toTaiwanDto
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledNetworkDtos
 import kotlin.test.Test
 import kotlin.test.assertFailsWith

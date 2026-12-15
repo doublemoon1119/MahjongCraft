@@ -1,10 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.catalogue
 
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiFamilyRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.yaku.RiichiYakuType
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.BuiltInRuleCatalogueCategoryIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueCategory
@@ -13,6 +9,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueProvider
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.MinecraftRuleCatalogueScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiYakuTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiFamilyRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
 import kotlin.reflect.KClass
 
 /**
@@ -25,7 +25,7 @@ import kotlin.reflect.KClass
  * @property defaultConfig 一般說明用的規則配置。
  */
 class RiichiCatalogueProvider(
-    override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI,
+    override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI,
     private val configClass: KClass<out RiichiFamilyRuleConfig> = RiichiRuleConfig::class,
     private val defaultConfig: () -> RiichiFamilyRuleConfig = ::RiichiRuleConfig,
 ) : RuleCatalogueProvider {

@@ -158,6 +158,8 @@ private val JSON_FREE_PROJECT_PATHS: Set<String> = setOf(
     ":mahjong-flow:mahjong-flow-client",
     ":mahjong-extension-api",
     ":mahjong-bundled-extensions",
+    ":mahjong-rules:riichi:mahjong-rules-riichi",
+    ":mahjong-rules:taiwan:mahjong-rules-taiwan",
     ":example:example-mahjong-extension",
 )
 
@@ -165,6 +167,8 @@ private val JSON_FREE_PROJECT_PATHS: Set<String> = setOf(
 private val FORMAT_PROJECT_PATHS: Set<String> = setOf(
     ":mahjong-format:mahjong-format-protocol",
     ":mahjong-format:mahjong-format-persistence",
+    ":mahjong-rules:riichi:mahjong-rules-riichi",
+    ":mahjong-rules:taiwan:mahjong-rules-taiwan",
 )
 
 /** version policy 使用的 release train 版本名稱。 */
@@ -176,6 +180,7 @@ private val RELEASE_TRAIN_VERSION_NAMES: List<String> = listOf(
     "ai-version",
     "extension-api-version",
     "bundled-extensions-version",
+    "rules-version",
 )
 
 /**

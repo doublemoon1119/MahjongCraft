@@ -1,3 +1,50 @@
+public final class com/doublemoon1119/mahjongcraft/format/persistence/api/config/MultiRonPolicyPersistenceDto {
+	public static final field Companion Lcom/doublemoon1119/mahjongcraft/format/persistence/api/config/MultiRonPolicyPersistenceDto$Companion;
+	public fun <init> (Lcom/doublemoon1119/mahjongcraft/format/persistence/api/config/RonResolutionPersistenceDto;Lcom/doublemoon1119/mahjongcraft/format/persistence/api/config/RonResolutionPersistenceDto;)V
+	public final fun component1 ()Lcom/doublemoon1119/mahjongcraft/format/persistence/api/config/RonResolutionPersistenceDto;
+	public final fun component2 ()Lcom/doublemoon1119/mahjongcraft/format/persistence/api/config/RonResolutionPersistenceDto;
+	public final fun copy (Lcom/doublemoon1119/mahjongcraft/format/persistence/api/config/RonResolutionPersistenceDto;Lcom/doublemoon1119/mahjongcraft/format/persistence/api/config/RonResolutionPersistenceDto;)Lcom/doublemoon1119/mahjongcraft/format/persistence/api/config/MultiRonPolicyPersistenceDto;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/format/persistence/api/config/MultiRonPolicyPersistenceDto;Lcom/doublemoon1119/mahjongcraft/format/persistence/api/config/RonResolutionPersistenceDto;Lcom/doublemoon1119/mahjongcraft/format/persistence/api/config/RonResolutionPersistenceDto;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/format/persistence/api/config/MultiRonPolicyPersistenceDto;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDoubleRonResolution ()Lcom/doublemoon1119/mahjongcraft/format/persistence/api/config/RonResolutionPersistenceDto;
+	public final fun getTripleRonResolution ()Lcom/doublemoon1119/mahjongcraft/format/persistence/api/config/RonResolutionPersistenceDto;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/doublemoon1119/mahjongcraft/format/persistence/api/config/MultiRonPolicyPersistenceDto$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/format/persistence/api/config/MultiRonPolicyPersistenceDto$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/doublemoon1119/mahjongcraft/format/persistence/api/config/MultiRonPolicyPersistenceDto;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/doublemoon1119/mahjongcraft/format/persistence/api/config/MultiRonPolicyPersistenceDto;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+}
+
+public final class com/doublemoon1119/mahjongcraft/format/persistence/api/config/MultiRonPolicyPersistenceDto$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/doublemoon1119/mahjongcraft/format/persistence/api/config/MultiRonPolicyPersistenceMapperKt {
+	public static final fun toDomain (Lcom/doublemoon1119/mahjongcraft/format/persistence/api/config/MultiRonPolicyPersistenceDto;)Lcom/doublemoon1119/mahjongcraft/logic/config/MultiRonPolicy;
+	public static final fun toPersistenceDto (Lcom/doublemoon1119/mahjongcraft/logic/config/MultiRonPolicy;)Lcom/doublemoon1119/mahjongcraft/format/persistence/api/config/MultiRonPolicyPersistenceDto;
+}
+
+public final class com/doublemoon1119/mahjongcraft/format/persistence/api/config/RonResolutionPersistenceDto : java/lang/Enum {
+	public static final field ABORTIVE_DRAW Lcom/doublemoon1119/mahjongcraft/format/persistence/api/config/RonResolutionPersistenceDto;
+	public static final field ALL_WINNERS Lcom/doublemoon1119/mahjongcraft/format/persistence/api/config/RonResolutionPersistenceDto;
+	public static final field Companion Lcom/doublemoon1119/mahjongcraft/format/persistence/api/config/RonResolutionPersistenceDto$Companion;
+	public static final field NEAREST_WINNER Lcom/doublemoon1119/mahjongcraft/format/persistence/api/config/RonResolutionPersistenceDto;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/format/persistence/api/config/RonResolutionPersistenceDto;
+	public static fun values ()[Lcom/doublemoon1119/mahjongcraft/format/persistence/api/config/RonResolutionPersistenceDto;
+}
+
+public final class com/doublemoon1119/mahjongcraft/format/persistence/api/config/RonResolutionPersistenceDto$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
 public final class com/doublemoon1119/mahjongcraft/format/persistence/api/extension/DiscardEntryPersistenceDto {
 	public static final field Companion Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/DiscardEntryPersistenceDto$Companion;
 	public fun <init> (Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/IdentifiedTilePersistenceDto;ZLjava/util/List;)V
@@ -117,6 +164,26 @@ public final class com/doublemoon1119/mahjongcraft/format/persistence/api/extens
 	public final fun getTypeKey ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/format/persistence/api/extension/RelativeDirectionPersistenceDto : java/lang/Enum {
+	public static final field ACROSS Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/RelativeDirectionPersistenceDto;
+	public static final field Companion Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/RelativeDirectionPersistenceDto$Companion;
+	public static final field LEFT Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/RelativeDirectionPersistenceDto;
+	public static final field RIGHT Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/RelativeDirectionPersistenceDto;
+	public static final field SELF Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/RelativeDirectionPersistenceDto;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/RelativeDirectionPersistenceDto;
+	public static fun values ()[Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/RelativeDirectionPersistenceDto;
+}
+
+public final class com/doublemoon1119/mahjongcraft/format/persistence/api/extension/RelativeDirectionPersistenceDto$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/doublemoon1119/mahjongcraft/format/persistence/api/extension/RelativeDirectionPersistenceMapperKt {
+	public static final fun toDomain (Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/RelativeDirectionPersistenceDto;)Lcom/doublemoon1119/mahjongcraft/logic/base/RelativeDirection;
+	public static final fun toPersistenceDto (Lcom/doublemoon1119/mahjongcraft/logic/base/RelativeDirection;)Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/RelativeDirectionPersistenceDto;
 }
 
 public final class com/doublemoon1119/mahjongcraft/format/persistence/api/extension/SuitPersistenceDto : java/lang/Enum {

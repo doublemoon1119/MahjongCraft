@@ -3,9 +3,9 @@ package com.doublemoon1119.mahjongcraft.flow.common.game.service
 import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResolver
 import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiHandValueResult
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPointResult
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiHandValueResult
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPointResult
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -36,7 +36,7 @@ class WinCelebrationCueResolverRegistryImplTest {
         failurePolicy = ExtensionFailurePolicy.Default,
         failureReporter = { ruleModuleId, cause -> reported += ruleModuleId to cause },
     ).apply {
-        register(WinCelebrationCueResolverDefinition(ruleModuleId = BuiltInRuleModuleIds.RIICHI, resolver = resolver))
+        register(WinCelebrationCueResolverDefinition(ruleModuleId = RiichiRuleModuleIds.RIICHI, resolver = resolver))
         freeze()
     }
 
@@ -46,8 +46,8 @@ class WinCelebrationCueResolverRegistryImplTest {
         val failure = IllegalStateException("resolver failed")
         val registry = registryWith { throw failure }
 
-        assertTrue(registry.resolve(BuiltInRuleModuleIds.RIICHI, result).isEmpty())
-        assertEquals(listOf(BuiltInRuleModuleIds.RIICHI to failure), reported.map { (id, cause) -> id to cause })
+        assertTrue(registry.resolve(RiichiRuleModuleIds.RIICHI, result).isEmpty())
+        assertEquals(listOf(RiichiRuleModuleIds.RIICHI to failure), reported.map { (id, cause) -> id to cause })
     }
 
     /** 解析器丟出的取消例外原樣往外丟，不回報。 */
@@ -56,7 +56,7 @@ class WinCelebrationCueResolverRegistryImplTest {
         val cancellation = CancellationException("resolver cancelled")
         val registry = registryWith { throw cancellation }
 
-        assertSame(cancellation, assertFailsWith<CancellationException> { registry.resolve(BuiltInRuleModuleIds.RIICHI, result) })
+        assertSame(cancellation, assertFailsWith<CancellationException> { registry.resolve(RiichiRuleModuleIds.RIICHI, result) })
         assertTrue(reported.isEmpty())
     }
 
@@ -71,7 +71,7 @@ class WinCelebrationCueResolverRegistryImplTest {
         }
         val registry = registryWith { failingList }
 
-        assertTrue(registry.resolve(BuiltInRuleModuleIds.RIICHI, result).isEmpty())
+        assertTrue(registry.resolve(RiichiRuleModuleIds.RIICHI, result).isEmpty())
         assertSame(failure, reported.single().second)
     }
 
@@ -81,7 +81,7 @@ class WinCelebrationCueResolverRegistryImplTest {
         val cues = mutableListOf("test:first")
         val registry = registryWith { cues }
 
-        val resolved = registry.resolve(BuiltInRuleModuleIds.RIICHI, result)
+        val resolved = registry.resolve(RiichiRuleModuleIds.RIICHI, result)
         cues += "test:second"
 
         assertEquals(listOf("test:first"), resolved)
@@ -92,7 +92,7 @@ class WinCelebrationCueResolverRegistryImplTest {
     fun `an error the policy does not isolate is rethrown`() {
         val registry = registryWith { throw AssertionError("fatal") }
 
-        assertFailsWith<AssertionError> { registry.resolve(BuiltInRuleModuleIds.RIICHI, result) }
+        assertFailsWith<AssertionError> { registry.resolve(RiichiRuleModuleIds.RIICHI, result) }
         assertTrue(reported.isEmpty())
     }
 
@@ -103,10 +103,10 @@ class WinCelebrationCueResolverRegistryImplTest {
             failurePolicy = ExtensionFailurePolicy.Default,
             failureReporter = { _, _ -> throw IllegalStateException("reporter failed") },
         ).apply {
-            register(WinCelebrationCueResolverDefinition(ruleModuleId = BuiltInRuleModuleIds.RIICHI, resolver = { throw IllegalStateException("resolver failed") }))
+            register(WinCelebrationCueResolverDefinition(ruleModuleId = RiichiRuleModuleIds.RIICHI, resolver = { throw IllegalStateException("resolver failed") }))
             freeze()
         }
 
-        assertTrue(registry.resolve(BuiltInRuleModuleIds.RIICHI, result).isEmpty())
+        assertTrue(registry.resolve(RiichiRuleModuleIds.RIICHI, result).isEmpty())
     }
 }

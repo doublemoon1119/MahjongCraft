@@ -2,7 +2,6 @@
 
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 
-import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScopeImpl
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
@@ -30,9 +29,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.GetPlayerDecisio
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.component.platform.initializeRuleComponents
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.platform.GameInitializer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
@@ -59,6 +56,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationReg
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistryImpl
+import com.doublemoon1119.mahjongcraft.rules.riichi.extension.RiichiMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledNetworkJson
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
@@ -574,7 +574,7 @@ class MahjongTableGameActionServiceTest {
                 }
             },
             actionContextResolver = PlayerActionContextResolver(),
-            actionCommandMapper = GameActionCommandMapper(ExtensionGameActionCommandFactoryRegistry().apply { BundledRiichiExtension.registerGameActionCommandFactories(this) }),
+            actionCommandMapper = GameActionCommandMapper(ExtensionGameActionCommandFactoryRegistry().apply { RiichiMahjongExtension.registerGameActionCommandFactories(this) }),
             moduleRegistry = moduleRegistry,
             json = bundledNetworkJson(),
             failurePolicy = ExtensionFailurePolicy.Default,
@@ -884,7 +884,7 @@ class MahjongTableGameActionServiceTest {
 
     /** 收到提交就關閉視窗、不改桌況的規則選擇，本身不開視窗。 */
     private object ClosingResolver : RuleDecisionResolver {
-        override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+        override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
 
         override fun begin(timing: RuleDecisionTiming, tableState: TableState, ruleModule: MahjongRuleModule<*>): RuleDecisionStep? = null
 

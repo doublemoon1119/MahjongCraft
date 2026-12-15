@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.format.protocol.snapshot
 import com.doublemoon1119.mahjongcraft.format.protocol.component.ComponentViewDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.IdentifiedTileSnapshotDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.MeldTypeDto
-import com.doublemoon1119.mahjongcraft.format.protocol.model.RelativeDirectionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.RelativeDirectionDto
 import com.doublemoon1119.mahjongcraft.logic.base.MeldSnapshot
 import kotlinx.serialization.Polymorphic
 import kotlinx.serialization.SerialName

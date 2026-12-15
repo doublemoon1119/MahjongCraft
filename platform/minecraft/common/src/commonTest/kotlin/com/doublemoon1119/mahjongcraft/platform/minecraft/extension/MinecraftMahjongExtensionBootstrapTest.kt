@@ -4,17 +4,10 @@ import com.doublemoon1119.mahjongcraft.ai.BuiltInAiStrategyKeys
 import com.doublemoon1119.mahjongcraft.ai.RandomAiStrategy
 import com.doublemoon1119.mahjongcraft.flow.api.event.CommittedMatchEventBatch
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.TaiwanRoundOutcomeIds
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.TaiwanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.tile.RiichiTileValues
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanGameAction
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.GameAchievementResolverRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistry
@@ -89,6 +82,14 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileEmojiRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileEmojiRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileLabelRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileLabelRegistryImpl
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
+import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanRoundOutcomeIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinSettlementIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanGameAction
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -400,30 +401,30 @@ class MinecraftMahjongExtensionBootstrapTest {
         assertNull(tileLabelRegistry.find("example_unregistered"))
         assertTrue(ruleCatalogueRegistry.isFrozen)
         assertEquals(
-            expected = setOf(BuiltInRuleModuleIds.RIICHI, BuiltInRuleModuleIds.RIICHI_THREE_PLAYER, BuiltInRuleModuleIds.TAIWAN),
+            expected = setOf(RiichiRuleModuleIds.RIICHI, RiichiRuleModuleIds.THREE_PLAYER, TaiwanRuleModuleIds.TAIWAN),
             actual = ruleCatalogueRegistry.registrationKeys,
         )
         assertEquals(
             expected = TaiwanTranslationKeys.ACTION_REVEAL_FLOWER,
-            actual = gameActionVocabularyRegistry.find(BuiltInRuleModuleIds.TAIWAN, TaiwanGameAction.RevealFlower.id)?.labelKey,
+            actual = gameActionVocabularyRegistry.find(TaiwanRuleModuleIds.TAIWAN, TaiwanGameAction.RevealFlower.id)?.labelKey,
         )
         // 共用預設是中立用語；台灣麻將把和說成胡牌，日本麻將登記榮和與自己的吃碰槓說法，三人日麻相同。
-        assertEquals(TaiwanTranslationKeys.ACTION_HU_MESSAGE, gameActionVocabularyRegistry.find(BuiltInRuleModuleIds.TAIWAN, BuiltInGameActionIds.RON)?.messageKey)
-        assertEquals(MinecraftMessageKeys.GAME_ACTION_CHI, gameActionVocabularyRegistry.find(BuiltInRuleModuleIds.TAIWAN, BuiltInGameActionIds.CHI)?.messageKey)
-        assertEquals(RiichiTranslationKeys.ACTION_RON_MESSAGE, gameActionVocabularyRegistry.find(BuiltInRuleModuleIds.RIICHI, BuiltInGameActionIds.RON)?.messageKey)
-        assertEquals(RiichiTranslationKeys.ACTION_KAN, gameActionVocabularyRegistry.find(BuiltInRuleModuleIds.RIICHI_THREE_PLAYER, BuiltInGameActionIds.KAN_CLOSED)?.labelKey)
+        assertEquals(TaiwanTranslationKeys.ACTION_HU_MESSAGE, gameActionVocabularyRegistry.find(TaiwanRuleModuleIds.TAIWAN, BuiltInGameActionIds.RON)?.messageKey)
+        assertEquals(MinecraftMessageKeys.GAME_ACTION_CHI, gameActionVocabularyRegistry.find(TaiwanRuleModuleIds.TAIWAN, BuiltInGameActionIds.CHI)?.messageKey)
+        assertEquals(RiichiTranslationKeys.ACTION_RON_MESSAGE, gameActionVocabularyRegistry.find(RiichiRuleModuleIds.RIICHI, BuiltInGameActionIds.RON)?.messageKey)
+        assertEquals(RiichiTranslationKeys.ACTION_KAN, gameActionVocabularyRegistry.find(RiichiRuleModuleIds.THREE_PLAYER, BuiltInGameActionIds.KAN_CLOSED)?.labelKey)
         assertEquals(MinecraftMessageKeys.GAME_ACTION_RON, gameActionVocabularyRegistry.find("example:rule", BuiltInGameActionIds.RON)?.messageKey)
         assertTrue(ruleDecisionDisplayNameRegistry.registrationKeys.isEmpty(), "Built-in rules show rule decision choices with action names.")
         assertTrue(TaiwanRoundOutcomeIds.EIGHT_FLOWERS.let(roundOutcomeDisplayNameRegistry::find) != null)
         assertTrue(TaiwanRoundOutcomeIds.SEVEN_FLOWERS.let(roundOutcomeDisplayNameRegistry::find) != null)
         assertEquals(
             expected = TaiwanWinSettlementTemplates.TEMPLATE_KEY,
-            actual = winSettlementTemplateRegistry.findTemplateForRule(BuiltInRuleModuleIds.TAIWAN)?.key,
+            actual = winSettlementTemplateRegistry.findTemplateForRule(TaiwanRuleModuleIds.TAIWAN)?.key,
         )
         assertTrue(winSettlementTemplateRegistry.findDetailTextFormatter(TaiwanWinSettlementIds.TAI_FIELD) != null)
         assertEquals(listOf(null, BundledRiichiMinecraftExtension.id, BundledTaiwanMinecraftExtension.id), result.sources.map { it.extensionId })
         assertEquals(
-            expected = setOf(BuiltInRuleModuleIds.RIICHI, BuiltInRuleModuleIds.RIICHI_THREE_PLAYER),
+            expected = setOf(RiichiRuleModuleIds.RIICHI, RiichiRuleModuleIds.THREE_PLAYER),
             actual = result.sources[1].categories.single { it.id == "mahjongcraft:rule_catalogue" }.registrationIds.toSet(),
         )
     }
@@ -454,7 +455,7 @@ class MinecraftMahjongExtensionBootstrapTest {
         assertNull(tileEmojiRegistry.find("m5_red"))
         assertNull(tileLabelRegistry.find("flower_spring"))
         assertNull(tileAssetRegistry.findStyle(RiichiTileValues.RED_FIVE_APPEARANCE_ID, Tile.Numeric(Tile.Suit.Character, 5)))
-        assertNull(ruleModuleDisplayNameRegistry.find(BuiltInRuleModuleIds.RIICHI))
+        assertNull(ruleModuleDisplayNameRegistry.find(RiichiRuleModuleIds.RIICHI))
     }
 
     /** 驗證註冊失敗時的例外會指出第三方 extension ID。 */

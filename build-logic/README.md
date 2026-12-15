@@ -28,7 +28,8 @@ conventions that depend on `detekt-rules` itself.
 - Provide the opt-in `mahjongcraft.public-api-abi` convention for Kotlin's built-in public API signature checks.
   Each module lists the exact packages or types it promises to keep stable; the convention does not make every
   public class in the repository a compatibility guarantee. The convention also adds
-  `verifyPublicApiReferences` to `check`, and Kotlin modules under `example/` get `verifyPublicApiUsage`; see
+  `verifyPublicApiReferences` to `check`, and Kotlin modules under `example/` and `mahjong-rules/` get
+  `verifyPublicApiUsage`; see
   [Public API Compatibility](../docs/contributing/extensions-and-registries.md#checking-a-change).
 - Parse and validate the platform target catalog.
 - Select core-only or platform-specific project graphs.

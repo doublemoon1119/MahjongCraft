@@ -4,7 +4,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayPlay
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryWinnerDetailsDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.MeldTypeDto
-import com.doublemoon1119.mahjongcraft.format.protocol.model.RelativeDirectionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.RelativeDirectionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryDiscardMarkerDisplayRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import net.minecraft.network.chat.Component

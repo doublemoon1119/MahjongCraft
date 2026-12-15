@@ -1,18 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiRoundOutcomeIds
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiWinSettlementIds
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameAction
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiHistoryDiscardMarkerIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiMatchEndReasonIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPlayerTileAreaIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPublicIndicatorIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.tile.RiichiTileValues
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.AutomaticControlDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.AutomaticControlRuleDisplayDefinition
@@ -72,6 +61,17 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettleme
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.BuiltInRuleWordingIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.blackTextOnRedTile
+import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiRoundOutcomeIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinSettlementIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameAction
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiHistoryDiscardMarkerIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiMatchEndReasonIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPlayerTileAreaIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPublicIndicatorIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
 
 /**
  * 日麻（四人與三人）的 Minecraft 呈現整合，與平台無關的日麻 extension 使用同一個 extension ID。
@@ -133,8 +133,8 @@ object BundledRiichiMinecraftExtension : MinecraftMahjongExtension {
     }
 
     override fun registerRuleModuleDisplayNames(registry: RuleModuleDisplayNameRegistrar) {
-        registry.register(RuleModuleDisplayNameDefinition(BuiltInRuleModuleIds.RIICHI, RiichiTranslationKeys.RULE_NAME))
-        registry.register(RuleModuleDisplayNameDefinition(BuiltInRuleModuleIds.RIICHI_THREE_PLAYER, RiichiTranslationKeys.RULE_NAME_THREE_PLAYER))
+        registry.register(RuleModuleDisplayNameDefinition(RiichiRuleModuleIds.RIICHI, RiichiTranslationKeys.RULE_NAME))
+        registry.register(RuleModuleDisplayNameDefinition(RiichiRuleModuleIds.THREE_PLAYER, RiichiTranslationKeys.RULE_NAME_THREE_PLAYER))
     }
 
     override fun registerTileEmojis(registry: TileEmojiRegistrar) {
@@ -154,7 +154,7 @@ object BundledRiichiMinecraftExtension : MinecraftMahjongExtension {
         registry.register(RiichiCatalogueProvider())
         registry.register(
             provider = RiichiCatalogueProvider(
-                ruleModuleId = BuiltInRuleModuleIds.RIICHI_THREE_PLAYER,
+                ruleModuleId = RiichiRuleModuleIds.THREE_PLAYER,
                 configClass = ThreePlayerRiichiRuleConfig::class,
                 defaultConfig = ::ThreePlayerRiichiRuleConfig,
             ),
@@ -274,7 +274,7 @@ object BundledRiichiMinecraftExtension : MinecraftMahjongExtension {
         RIICHI_FAMILY_RULE_MODULE_IDS.forEach { ruleModuleId -> RiichiFamilyMinecraftPresentation.registerGameActionSounds(registry, ruleModuleId) }
         registry.register(
             definition = GameActionSoundDefinition(
-                ruleModuleId = BuiltInRuleModuleIds.RIICHI_THREE_PLAYER,
+                ruleModuleId = RiichiRuleModuleIds.THREE_PLAYER,
                 actionId = RiichiGameAction.PullNorth.id,
                 presentation = GameActionSoundPresentation(RiichiGameActionVoiceSoundIds.PULL_NORTH),
             ),
@@ -315,8 +315,8 @@ object BundledRiichiMinecraftExtension : MinecraftMahjongExtension {
 
     /** 立直與九種九牌接在核心動作（自摸為 4）之後。三人日麻另有拔北。 */
     override fun registerGameActionVocabulary(registry: GameActionVocabularyRegistrar) {
-        RiichiFamilyMinecraftPresentation.registerGameActionVocabulary(registry, BuiltInRuleModuleIds.RIICHI, includesPullNorth = false)
-        RiichiFamilyMinecraftPresentation.registerGameActionVocabulary(registry, BuiltInRuleModuleIds.RIICHI_THREE_PLAYER, includesPullNorth = true)
+        RiichiFamilyMinecraftPresentation.registerGameActionVocabulary(registry, RiichiRuleModuleIds.RIICHI, includesPullNorth = false)
+        RiichiFamilyMinecraftPresentation.registerGameActionVocabulary(registry, RiichiRuleModuleIds.THREE_PLAYER, includesPullNorth = true)
     }
 
     override fun registerDecisionStatusDisplayNames(registry: DecisionStatusDisplayNameRegistrar) {
@@ -335,4 +335,4 @@ object BundledRiichiMinecraftExtension : MinecraftMahjongExtension {
 }
 
 /** 共用日麻呈現登記的規則模組：四人與三人日麻。 */
-private val RIICHI_FAMILY_RULE_MODULE_IDS: List<String> = listOf(BuiltInRuleModuleIds.RIICHI, BuiltInRuleModuleIds.RIICHI_THREE_PLAYER)
+private val RIICHI_FAMILY_RULE_MODULE_IDS: List<String> = listOf(RiichiRuleModuleIds.RIICHI, RiichiRuleModuleIds.THREE_PLAYER)

@@ -7,7 +7,6 @@ import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinit
 import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModelDefinition
 import com.doublemoon1119.mahjongcraft.ai.expectation.NeutralOpponentModel
 import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
-import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
 import com.doublemoon1119.mahjongcraft.extension.platform.CoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventPublicMarkerResolver
@@ -29,10 +28,11 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDet
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.emptyPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.tile.platform.TileTypeRegistryImpl
+import com.doublemoon1119.mahjongcraft.rules.riichi.extension.RiichiMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.emptyAiStrategyServices
 import kotlin.test.Test
@@ -86,14 +86,14 @@ class CoreExtensionRegistriesTest {
     fun `registration snapshot tracks opponent models`() {
         val registries = registries()
         val before = registries.registrationSnapshot()
-        BundledRiichiExtension.registerOpponentModels(registries.opponentModelRegistry)
+        RiichiMahjongExtension.registerOpponentModels(registries.opponentModelRegistry)
 
         assertEquals(
             expected = listOf(
                 element = ExtensionRegistrationCategory(
                     id = "mahjongcraft:opponent_model",
                     displayName = "Opponent Model",
-                    registrationIds = listOf(BuiltInRuleModuleIds.RIICHI, BuiltInRuleModuleIds.RIICHI_THREE_PLAYER),
+                    registrationIds = listOf(RiichiRuleModuleIds.RIICHI, RiichiRuleModuleIds.THREE_PLAYER),
                 ),
             ),
             actual = before.additionsSince(registries.registrationSnapshot()),

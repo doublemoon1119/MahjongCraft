@@ -29,20 +29,20 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.TileValue
 import com.doublemoon1119.mahjongcraft.logic.judgment.HandValueResult
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.RankablePlayer
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
@@ -293,7 +293,7 @@ class ResolvePostReactionRoundOutcomeUseCaseTest {
             details = { emptyList() },
             moduleRegistry = MahjongModuleRegistryImpl().apply {
                 register(
-                    definition = MahjongModuleDefinition(RiichiRuleConfig::class, BuiltInRuleModuleIds.RIICHI) { config, id ->
+                    definition = MahjongModuleDefinition(RiichiRuleConfig::class, RiichiRuleModuleIds.RIICHI) { config, id ->
                         FailingRankingRuleModule(RiichiRuleModule(id, config))
                     },
                 )
@@ -358,7 +358,7 @@ class ResolvePostReactionRoundOutcomeUseCaseTest {
                 register(
                     resolver = object : PostReactionRoundOutcomeResolver {
                         override val id: String = "test:special_win"
-                        override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+                        override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
                         override val priority: Int = 0
 
                         override fun resolve(tableState: TableState, ruleModule: MahjongRuleModule<*>): ResolvedRoundOutcome {
@@ -384,7 +384,7 @@ class ResolvePostReactionRoundOutcomeUseCaseTest {
             ).apply {
                 register(
                     definition = WinSettlementDetailResolverDefinition(
-                        ruleModuleId = BuiltInRuleModuleIds.RIICHI,
+                        ruleModuleId = RiichiRuleModuleIds.RIICHI,
                         resolver = object : WinSettlementDetailResolver {
                             override fun resolve(
                                 state: TableState,

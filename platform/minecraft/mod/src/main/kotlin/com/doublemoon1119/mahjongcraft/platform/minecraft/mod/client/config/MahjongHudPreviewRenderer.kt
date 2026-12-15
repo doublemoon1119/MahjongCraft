@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.WaitingTileAvaila
 import com.doublemoon1119.mahjongcraft.format.protocol.model.SuitDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileDto
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlStatusHudRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlStatusHudText
@@ -26,6 +25,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.discar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.drawDecisionPanel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.drawDecisionTimer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import com.mojang.blaze3d.systems.RenderSystem
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
@@ -274,7 +274,7 @@ class MahjongHudPreviewRenderer(
      */
     private fun analysisContent() = discardAnalysisContent(
         texts = decisionHud.decisionTexts,
-        ruleModuleId = BuiltInRuleModuleIds.RIICHI,
+        ruleModuleId = RiichiRuleModuleIds.RIICHI,
         analysis = DiscardReadinessAnalysisDto(
             discardTileId = PREVIEW_DISCARD_TILE_ID,
             waitingTiles = listOf(2, 5, 8).mapIndexed { index, value ->

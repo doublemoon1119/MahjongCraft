@@ -2,11 +2,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan
 
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanGameAction
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanPublicIndicatorIds
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanReadyKind
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionStatusDisplayNameRegistryImpl
@@ -16,6 +11,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.sound.GameActionSoundP
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.BuiltInRoundInfoLineKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.RoundInfoLineDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanGameAction
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanPublicIndicatorIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanReadyKind
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -30,11 +30,11 @@ class TaiwanReadyPresentationTest {
         val sounds = GameActionSoundPresentationRegistryImpl().also(BundledTaiwanMinecraftExtension::registerGameActionSounds)
         val indicators = PublicPlayerIndicatorDisplayRegistryImpl().also(BundledTaiwanMinecraftExtension::registerPublicPlayerIndicatorDisplays)
 
-        val label = assertNotNull(vocabulary.find(BuiltInRuleModuleIds.TAIWAN, TaiwanGameAction.DeclareReady.id))
+        val label = assertNotNull(vocabulary.find(TaiwanRuleModuleIds.TAIWAN, TaiwanGameAction.DeclareReady.id))
         assertNotNull(label.descriptionKey)
         assertEquals(
             expected = TaiwanGameActionVoiceSoundIds.READY,
-            actual = sounds.find(BuiltInRuleModuleIds.TAIWAN, GameAction.Extension(TaiwanGameAction.DeclareReady))?.soundId,
+            actual = sounds.find(TaiwanRuleModuleIds.TAIWAN, GameAction.Extension(TaiwanGameAction.DeclareReady))?.soundId,
         )
         TaiwanReadyKind.entries.forEach { kind -> assertNotNull(indicators.find(kind.indicatorId), "$kind") }
         assertEquals("mahjongcraft.taiwan.indicator.dealer_streak", indicators.find(TaiwanPublicIndicatorIds.DEALER_STREAK)?.translationKey)
@@ -46,8 +46,8 @@ class TaiwanReadyPresentationTest {
         val registry = RoundInfoLineDisplayRegistryImpl().also(BuiltInMinecraftMahjongExtension::registerRoundInfoPresentations).also(BundledTaiwanMinecraftExtension::registerRoundInfoPresentations)
         val state = FakeTableStateFactory.create(config = TaiwanRuleConfig(), comboCount = 3)
 
-        val lines = registry.buildLines(BuiltInRuleModuleIds.TAIWAN, state)
-        val firstDealership = registry.buildLines(BuiltInRuleModuleIds.TAIWAN, state.copy(comboCount = 0))
+        val lines = registry.buildLines(TaiwanRuleModuleIds.TAIWAN, state)
+        val firstDealership = registry.buildLines(TaiwanRuleModuleIds.TAIWAN, state.copy(comboCount = 0))
 
         assertEquals(listOf(TAIWAN_ROUND_TITLE_LINE, TAIWAN_DEALER_STREAK_LINE, BuiltInRoundInfoLineKeys.WALL_REMAINING), lines.map { it.key })
         assertEquals(listOf(RoundInfoArgument.Number(3)), lines[1].args)
@@ -62,6 +62,6 @@ class TaiwanReadyPresentationTest {
         val statuses = DecisionStatusDisplayNameRegistryImpl().also(BundledTaiwanMinecraftExtension::registerDecisionStatusDisplayNames)
 
         assertEquals(MinecraftMessageKeys.ROUND_INFO_WALL_REMAINING, roundInfo.find(BuiltInRoundInfoLineKeys.WALL_REMAINING)?.translationKey)
-        assertEquals(TaiwanTranslationKeys.HUD_WIN_AVAILABLE, statuses.find(BuiltInRuleModuleIds.TAIWAN, WaitingTileAvailabilityIds.WIN_AVAILABLE))
+        assertEquals(TaiwanTranslationKeys.HUD_WIN_AVAILABLE, statuses.find(TaiwanRuleModuleIds.TAIWAN, WaitingTileAvailabilityIds.WIN_AVAILABLE))
     }
 }

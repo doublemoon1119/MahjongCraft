@@ -7,8 +7,6 @@ import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toPersis
 import com.doublemoon1119.mahjongcraft.format.persistence.component.ComponentPersistenceConverter
 import com.doublemoon1119.mahjongcraft.format.persistence.game.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.game.toPersistenceDto
-import com.doublemoon1119.mahjongcraft.format.persistence.rule.toDomain
-import com.doublemoon1119.mahjongcraft.format.persistence.rule.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.toDomain
 
 /**

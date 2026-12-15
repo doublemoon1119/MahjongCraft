@@ -26,6 +26,9 @@ kotlin {
         }
 
         commonTest.dependencies {
+            // 用內建規則跑完整對局的測試。
+            implementation(project(":mahjong-rules:riichi:mahjong-rules-riichi"))
+            implementation(project(":mahjong-rules:taiwan:mahjong-rules-taiwan"))
             implementation(kotlin("test"))
             implementation(project(":testing:testing-mahjong-flow"))
         }

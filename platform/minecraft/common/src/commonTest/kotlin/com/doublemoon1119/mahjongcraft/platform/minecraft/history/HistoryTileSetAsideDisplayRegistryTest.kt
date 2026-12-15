@@ -1,13 +1,14 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPlayerTileAreaIds
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.history.HistoryTileAreaDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.history.HistoryTileReplacementDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiTranslationKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan.BundledTaiwanMinecraftExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPlayerTileAreaIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanPlayerTileAreaIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -55,7 +56,7 @@ class HistoryTileSetAsideDisplayRegistryTest {
 
         assertEquals(RiichiTranslationKeys.HISTORY_TILE_AREA_NORTH, registry.findAreaName(RiichiPlayerTileAreaIds.NORTH))
         assertNotNull(registry.findAreaName(TaiwanPlayerTileAreaIds.FLOWERS))
-        assertNotNull(registry.findReplacementName(BuiltInRuleModuleIds.TAIWAN))
-        assertNull(registry.findReplacementName(BuiltInRuleModuleIds.RIICHI))
+        assertNotNull(registry.findReplacementName(TaiwanRuleModuleIds.TAIWAN))
+        assertNull(registry.findReplacementName(RiichiRuleModuleIds.RIICHI))
     }
 }

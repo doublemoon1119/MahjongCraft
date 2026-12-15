@@ -2,8 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.uuid.Uuid
@@ -23,8 +23,8 @@ class MinecraftGameFeedbackResolverTest {
         )
 
         assertEquals(
-            expected = MinecraftPlayerFeedback.WallExhausted(BuiltInRuleModuleIds.RIICHI),
-            actual = MinecraftGameFeedbackResolver.actionError(GameError.WallExhausted(gameId, basis), BuiltInRuleModuleIds.RIICHI),
+            expected = MinecraftPlayerFeedback.WallExhausted(RiichiRuleModuleIds.RIICHI),
+            actual = MinecraftGameFeedbackResolver.actionError(GameError.WallExhausted(gameId, basis), RiichiRuleModuleIds.RIICHI),
         )
     }
 }

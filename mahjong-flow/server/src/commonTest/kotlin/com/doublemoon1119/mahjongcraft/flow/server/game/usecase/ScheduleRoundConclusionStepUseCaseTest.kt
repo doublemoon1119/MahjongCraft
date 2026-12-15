@@ -18,16 +18,16 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepos
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ScheduleRoundConclusionStepUseCase.Result
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ScheduleRoundConclusionStepUseCase.Step
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CancellationException
@@ -435,7 +435,7 @@ class ScheduleRoundConclusionStepUseCaseTest {
 
         /** 在任何時間點都只建立自動步驟的測試解析器。 */
         object AutoResolver : RuleDecisionResolver {
-            override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+            override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
 
             override fun begin(timing: RuleDecisionTiming, tableState: TableState, ruleModule: MahjongRuleModule<*>) = RuleDecisionStep(
                 stepId = "test:auto_${timing.name.lowercase()}",
@@ -452,7 +452,7 @@ class ScheduleRoundConclusionStepUseCaseTest {
          * @property failure 開窗時丟出的失敗。
          */
         class ThrowingResolver(private val failure: Throwable) : RuleDecisionResolver {
-            override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+            override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
 
             override fun begin(timing: RuleDecisionTiming, tableState: TableState, ruleModule: MahjongRuleModule<*>): RuleDecisionStep = throw failure
 
@@ -461,7 +461,7 @@ class ScheduleRoundConclusionStepUseCaseTest {
 
         /** 建立需要玩家輸入、但規則沒有提供時間設定的測試解析器。 */
         object PlayerResolver : RuleDecisionResolver {
-            override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+            override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
 
             override fun begin(timing: RuleDecisionTiming, tableState: TableState, ruleModule: MahjongRuleModule<*>) = RuleDecisionStep(
                 stepId = "test:player",

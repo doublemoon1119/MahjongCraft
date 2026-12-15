@@ -6,8 +6,8 @@ import com.doublemoon1119.mahjongcraft.ai.api.expectation.ExpectationParameters
 import com.doublemoon1119.mahjongcraft.ai.api.expectation.ExpectedValueAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.api.expectation.InformationLevel
 import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinition
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameLength
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBuiltInAiStrategies
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async

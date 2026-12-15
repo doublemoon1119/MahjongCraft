@@ -10,9 +10,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionRes
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigCategoryDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigEditorSpec
@@ -24,6 +22,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiGame
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiGameConfigTranslationKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan.TaiwanGameConfigIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan.TaiwanGameConfigTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -222,9 +223,9 @@ class GameConfigPresentationRegistryTest {
     fun `built-in rule fields live under their rule path`() {
         val registry = builtInRegistry()
         val rulePaths = mapOf(
-            BuiltInRuleModuleIds.RIICHI to "riichi",
-            BuiltInRuleModuleIds.RIICHI_THREE_PLAYER to "riichi",
-            BuiltInRuleModuleIds.TAIWAN to "taiwan",
+            RiichiRuleModuleIds.RIICHI to "riichi",
+            RiichiRuleModuleIds.THREE_PLAYER to "riichi",
+            TaiwanRuleModuleIds.TAIWAN to "taiwan",
         )
 
         rulePaths.forEach { (ruleModuleId, rule) ->

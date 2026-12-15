@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
 import com.doublemoon1119.mahjongcraft.ai.RandomAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.RegisteredAiStrategyServices
 import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
-import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
@@ -63,6 +62,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RespondToRobbing
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ReturnToRoomUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.rules.riichi.extension.RiichiMahjongExtension
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledWinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBuiltInAiStrategies
@@ -94,11 +94,11 @@ internal open class GameFlowTestServices(
     val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
     val handSortPreferenceStore = HandSortPreferenceStore()
     val postActionExhaustiveDrawResolverRegistry = PostActionExhaustiveDrawResolverRegistry().apply {
-        BundledRiichiExtension.registerPostActionExhaustiveDrawResolvers(this)
+        RiichiMahjongExtension.registerPostActionExhaustiveDrawResolvers(this)
         freeze()
     }
     val winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply {
-        BundledRiichiExtension.registerWinSettlementDetailResolvers(this)
+        RiichiMahjongExtension.registerWinSettlementDetailResolvers(this)
         freeze()
     }
     val presentationPublisher = FakeGamePresentationPublisher()
@@ -119,7 +119,7 @@ internal open class GameFlowTestServices(
     }
     val extensionCommandExecutor = ExtensionGameCommandExecutor(
         registry = ExtensionGameCommandExecutorRegistry().apply {
-            BundledRiichiExtension.registerGameCommandHandlers(this)
+            RiichiMahjongExtension.registerGameCommandHandlers(this)
             freeze()
         },
         context = DefaultExtensionGameCommandContext(
@@ -134,7 +134,7 @@ internal open class GameFlowTestServices(
     val aiStrategyServices = RegisteredAiStrategyServices(
         moduleRegistry = moduleRegistry,
         extensionActionRegistry = ExtensionGameActionAiRegistry(moduleRegistry),
-        opponentModelRegistry = OpponentModelRegistry().apply { BundledRiichiExtension.registerOpponentModels(this) },
+        opponentModelRegistry = OpponentModelRegistry().apply { RiichiMahjongExtension.registerOpponentModels(this) },
     )
     val aiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = RandomAiStrategy.KEY, services = aiStrategyServices).apply {
         registerBuiltInAiStrategies()

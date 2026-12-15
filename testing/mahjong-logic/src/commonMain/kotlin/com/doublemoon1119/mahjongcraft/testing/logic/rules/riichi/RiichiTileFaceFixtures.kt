@@ -3,8 +3,8 @@ package com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentViewSet
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.tile.RiichiTileComponentViews
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.tile.RiichiTileValues
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileComponentViews
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
 
 /**
  * 建立帶有生效寶牌指示牌特徵的已知牌面。

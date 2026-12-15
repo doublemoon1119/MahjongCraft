@@ -63,21 +63,39 @@ private fun Project.registerPublicApiReferenceCheck(mainClasses: () -> FileColle
 }
 
 /**
- * 範例模組註冊公開 API 使用檢查並接到 `check`；其他模組不做任何事。
+ * 扮演第三方擴充的模組註冊公開 API 使用檢查並接到 `check`；其他模組不做任何事。
+ *
+ * - 範例模組只能另外使用範例自己的套件。
+ * - 內建規則模組只能另外使用該規則自己的套件。
  *
  * @param mainClasses 取得主要程式 class 檔目錄；在任務設定時才呼叫，build script 宣告的 Kotlin target 已經建立。
  */
-internal fun Project.registerExamplePublicApiUsageCheck(mainClasses: () -> FileCollection) {
-    if (!projectDir.toPath().startsWith(rootProject.rootDir.toPath().resolve(EXAMPLE_DIRECTORY))) return
+internal fun Project.registerExtensionSidePublicApiUsageCheck(mainClasses: () -> FileCollection) {
+    val allowedPackagePrefixes = extensionSideAllowedPackagePrefixes() ?: return
     val verify = tasks.register("verifyPublicApiUsage", VerifyPublicApiUsageTask::class.java) {
         group = "verification"
-        description = "Verifies that example code uses only MahjongCraft types protected as public API."
+        description = "Verifies that extension-side code uses only MahjongCraft types protected as public API."
         allAbiDumps.from(provider { abiDumpModuleDirectories().map { dir -> fileTree(dir.resolve(ABI_DUMP_DIRECTORY)) { include("*.api") } } })
         classesDirectories.from(provider { mainClasses() })
         referencePackagePrefix.set(PUBLIC_API_REFERENCE_PREFIX)
-        allowedPackagePrefixes.set(listOf(EXAMPLE_PACKAGE_PREFIX))
+        this.allowedPackagePrefixes.set(allowedPackagePrefixes)
     }
     tasks.named("check").configure { dependsOn(verify) }
+}
+
+/**
+ * 依模組目錄決定扮演第三方擴充的模組另外可以使用的套件。
+ *
+ * @return 不必受保護也可以使用的型別名稱前綴；不是擴充側模組時為 null。
+ */
+private fun Project.extensionSideAllowedPackagePrefixes(): List<String>? {
+    val root = rootProject.rootDir.toPath()
+    val directory = projectDir.toPath()
+    if (directory.startsWith(root.resolve(EXAMPLE_DIRECTORY))) return listOf(EXAMPLE_PACKAGE_PREFIX)
+    val rulesDirectory = root.resolve(RULES_DIRECTORY)
+    if (!directory.startsWith(rulesDirectory) || directory == rulesDirectory) return null
+    val rule = rulesDirectory.relativize(directory).getName(0).toString()
+    return listOf("$RULES_PACKAGE_PREFIX$rule/")
 }
 
 /**
@@ -105,6 +123,12 @@ private const val EXAMPLE_DIRECTORY = "example"
 
 /** 範例自己的套件，以 `/` 分隔。 */
 private const val EXAMPLE_PACKAGE_PREFIX = "com/doublemoon1119/mahjongcraft/example/"
+
+/** 內建規則所在的資料夾，相對於 root project；其下第一層資料夾是規則名稱。 */
+private const val RULES_DIRECTORY = "mahjong-rules"
+
+/** 內建規則的套件，以 `/` 分隔；後面接規則名稱。 */
+private const val RULES_PACKAGE_PREFIX = "com/doublemoon1119/mahjongcraft/rules/"
 
 /** 公開 API 引用檢查比對的型別名稱前綴。 */
 private const val PUBLIC_API_REFERENCE_PREFIX = "com/doublemoon1119/mahjongcraft/"

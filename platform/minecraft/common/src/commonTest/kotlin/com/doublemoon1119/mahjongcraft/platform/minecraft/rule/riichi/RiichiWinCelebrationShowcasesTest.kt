@@ -1,14 +1,14 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiWinCelebrationCueIds
-import com.doublemoon1119.mahjongcraft.flow.common.game.riichi.RiichiWinCelebrationCueResolver
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiHandValueResult
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPointResult
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.yaku.RiichiYakuResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.achievement.RiichiAchievementIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.catalogue.RiichiCatalogueCategory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.catalogue.RiichiCatalogueYaku
 import com.doublemoon1119.mahjongcraft.platform.minecraft.showcase.WinCelebrationShowcaseRegistryImpl
+import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinCelebrationCueIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinCelebrationCueResolver
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiHandValueResult
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPointResult
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull

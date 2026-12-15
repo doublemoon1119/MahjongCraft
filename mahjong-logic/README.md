@@ -8,10 +8,10 @@
 
 - Model tiles, hands, melds, walls, players, table state, and reactions.
 - Define rule-module contracts and registries.
-- Implement the Japanese and Taiwanese rule logic.
-- Calculate legal actions and shanten, and provide rule-specific hand-value,
-  scoring, and round-result contracts, including Taiwanese tai calculation
-  and settlement.
+- Provide the hand-value, scoring and round-result contracts that rules implement, and shared helpers
+  such as shanten calculation and wall layouts.
+
+The rules themselves live in [`mahjong-rules`](../mahjong-rules/README.md).
 
 ## Round Openings
 

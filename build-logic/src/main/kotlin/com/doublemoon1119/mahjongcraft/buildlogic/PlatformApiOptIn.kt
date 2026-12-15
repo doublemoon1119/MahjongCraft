@@ -13,17 +13,21 @@ private const val SUPPRESS_UNRESOLVED_MARKER_ARG: String = "-Xwarning-level=OPT_
 /** 扮演第三方擴充的專案：它們的正式程式碼只能使用擴充 API。 */
 private const val BUNDLED_EXTENSIONS_PROJECT_PATH: String = ":mahjong-bundled-extensions"
 
+/** 內建規則的專案路徑前綴。內建規則和第三方擴充一樣，正式程式碼只能使用擴充 API。 */
+private const val RULES_PROJECT_PATH_PREFIX: String = ":mahjong-rules:"
+
 /** 範例模組所在的資料夾，相對於 root project。 */
 private const val EXAMPLE_DIRECTORY: String = "example"
 
 /**
  * 讓 MahjongCraft 自己的編譯同意使用平台 API（[PLATFORM_API_MARKER]）。
  *
- * 扮演第三方擴充的正式程式碼（內建擴充與範例）不同意，證明擴充只用擴充 API 就做得到；它們的測試可以組裝平台元件，
+ * 扮演第三方擴充的正式程式碼（內建擴充、內建規則與範例）不同意，證明擴充只用擴充 API 就做得到；它們的測試可以組裝平台元件，
  * 所以同意。
  */
 internal fun Project.configurePlatformApiOptIn() {
     val extensionSide = path == BUNDLED_EXTENSIONS_PROJECT_PATH ||
+        path.startsWith(RULES_PROJECT_PATH_PREFIX) ||
         projectDir.toPath().startsWith(rootProject.rootDir.toPath().resolve(EXAMPLE_DIRECTORY))
     tasks.withType<KotlinCompilationTask<*>>().configureEach {
         if (platformApiOptInAllowed(extensionSide, name)) {

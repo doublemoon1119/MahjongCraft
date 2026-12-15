@@ -10,14 +10,15 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.achievement.GameAchievementResolver
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.history.bundledMatchRanks
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -353,8 +354,8 @@ class GameAchievementDetectorTest {
         val game = fourPlayerGame()
         val (winner) = game.tableState.players
         val registry = GameAchievementResolverRegistryImpl().apply {
-            register(resolver(BuiltInRuleModuleIds.RIICHI) { mapOf(winner.id to setOf("example:rule_win")) })
-            register(resolver(BuiltInRuleModuleIds.TAIWAN) { error("Only the game rule's resolver may run") })
+            register(resolver(RiichiRuleModuleIds.RIICHI) { mapOf(winner.id to setOf("example:rule_win")) })
+            register(resolver(TaiwanRuleModuleIds.TAIWAN) { error("Only the game rule's resolver may run") })
         }
 
         val result = detector(registry).detect(facts(game, HistoryFact.WinSettled(BuiltInRoundOutcomeIds.TSUMO, listOf(winDetails(winner.id)))))
@@ -363,7 +364,7 @@ class GameAchievementDetectorTest {
             expected = setOf(BuiltInAchievementIds.WIN, BuiltInAchievementIds.SELF_DRAW_WIN, "example:rule_win"),
             actual = result.single().achievementIds,
         )
-        assertEquals(BuiltInRuleModuleIds.RIICHI, result.single().ruleModuleId)
+        assertEquals(RiichiRuleModuleIds.RIICHI, result.single().ruleModuleId)
         assertEquals(game.matchId, result.single().matchId)
     }
 

@@ -1,14 +1,15 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.decision
 
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardReadinessAnalyzer
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanDiscardReadinessAnalyzer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.decision.DecisionStatusDisplayNameDefaultDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.decision.DecisionStatusDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan.BundledTaiwanMinecraftExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardReadinessAnalyzer
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanDiscardReadinessAnalyzer
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -33,13 +34,13 @@ class DecisionStatusDisplayNameRegistryTest {
 
         assertEquals(
             expected = "mahjongcraft.taiwan.hud.passed_win",
-            actual = registry.find(BuiltInRuleModuleIds.TAIWAN, TaiwanDiscardReadinessAnalyzer.StatusIds.PASSED_WIN),
+            actual = registry.find(TaiwanRuleModuleIds.TAIWAN, TaiwanDiscardReadinessAnalyzer.StatusIds.PASSED_WIN),
         )
         assertEquals(
             expected = "mahjongcraft.taiwan.hud.win_availability.below_minimum",
-            actual = registry.find(BuiltInRuleModuleIds.TAIWAN, TaiwanDiscardReadinessAnalyzer.StatusIds.WIN_BELOW_MINIMUM),
+            actual = registry.find(TaiwanRuleModuleIds.TAIWAN, TaiwanDiscardReadinessAnalyzer.StatusIds.WIN_BELOW_MINIMUM),
         )
-        assertNull(registry.find(BuiltInRuleModuleIds.RIICHI, TaiwanDiscardReadinessAnalyzer.StatusIds.PASSED_WIN))
+        assertNull(registry.find(RiichiRuleModuleIds.RIICHI, TaiwanDiscardReadinessAnalyzer.StatusIds.PASSED_WIN))
     }
 
     /** 日麻的振聽與和牌資格由日麻自己登記，別的規則查不到。 */
@@ -49,13 +50,13 @@ class DecisionStatusDisplayNameRegistryTest {
 
         assertEquals(
             expected = "mahjongcraft.riichi.hud.furiten.discard",
-            actual = registry.find(BuiltInRuleModuleIds.RIICHI, RiichiDiscardReadinessAnalyzer.StatusIds.DISCARD_FURITEN),
+            actual = registry.find(RiichiRuleModuleIds.RIICHI, RiichiDiscardReadinessAnalyzer.StatusIds.DISCARD_FURITEN),
         )
         assertEquals(
             expected = "mahjongcraft.riichi.hud.win_availability.no_yaku",
-            actual = registry.find(BuiltInRuleModuleIds.RIICHI, RiichiDiscardReadinessAnalyzer.StatusIds.WIN_NO_YAKU),
+            actual = registry.find(RiichiRuleModuleIds.RIICHI, RiichiDiscardReadinessAnalyzer.StatusIds.WIN_NO_YAKU),
         )
-        assertNull(registry.find(BuiltInRuleModuleIds.TAIWAN, RiichiDiscardReadinessAnalyzer.StatusIds.WIN_NO_YAKU))
+        assertNull(registry.find(TaiwanRuleModuleIds.TAIWAN, RiichiDiscardReadinessAnalyzer.StatusIds.WIN_NO_YAKU))
     }
 
     /** 中立預設「可和牌」對所有規則都查得到，也能被規則覆寫。 */
@@ -63,20 +64,20 @@ class DecisionStatusDisplayNameRegistryTest {
     fun `the neutral default applies to every rule until one overrides it`() {
         val registry = registry()
 
-        assertEquals("mahjongcraft.hud.win_availability.available", registry.find(BuiltInRuleModuleIds.RIICHI, WaitingTileAvailabilityIds.WIN_AVAILABLE))
+        assertEquals("mahjongcraft.hud.win_availability.available", registry.find(RiichiRuleModuleIds.RIICHI, WaitingTileAvailabilityIds.WIN_AVAILABLE))
         assertEquals("mahjongcraft.hud.win_availability.available", registry.find(EXAMPLE_RULE, WaitingTileAvailabilityIds.WIN_AVAILABLE))
-        assertEquals("mahjongcraft.taiwan.hud.win_availability.available", registry.find(BuiltInRuleModuleIds.TAIWAN, WaitingTileAvailabilityIds.WIN_AVAILABLE))
+        assertEquals("mahjongcraft.taiwan.hud.win_availability.available", registry.find(TaiwanRuleModuleIds.TAIWAN, WaitingTileAvailabilityIds.WIN_AVAILABLE))
 
         registry.register(DecisionStatusDisplayNameDefinition(EXAMPLE_RULE, WaitingTileAvailabilityIds.WIN_AVAILABLE, "example.hud.can_win"))
 
         assertEquals("example.hud.can_win", registry.find(EXAMPLE_RULE, WaitingTileAvailabilityIds.WIN_AVAILABLE))
-        assertEquals("mahjongcraft.hud.win_availability.available", registry.find(BuiltInRuleModuleIds.RIICHI, WaitingTileAvailabilityIds.WIN_AVAILABLE))
+        assertEquals("mahjongcraft.hud.win_availability.available", registry.find(RiichiRuleModuleIds.RIICHI, WaitingTileAvailabilityIds.WIN_AVAILABLE))
     }
 
     /** 未登記的狀態查不到，由呼叫端顯示原始 ID。 */
     @Test
     fun `an unregistered status resolves to nothing`() {
-        assertNull(registry().find(BuiltInRuleModuleIds.RIICHI, "example:unregistered"))
+        assertNull(registry().find(RiichiRuleModuleIds.RIICHI, "example:unregistered"))
     }
 
     /** 重複登記與凍結後登記皆拒絕。 */
@@ -85,7 +86,7 @@ class DecisionStatusDisplayNameRegistryTest {
         val registry = registry()
 
         assertFailsWith<IllegalArgumentException> {
-            registry.register(DecisionStatusDisplayNameDefinition(BuiltInRuleModuleIds.RIICHI, RiichiDiscardReadinessAnalyzer.StatusIds.DISCARD_FURITEN, "example.hud.duplicate"))
+            registry.register(DecisionStatusDisplayNameDefinition(RiichiRuleModuleIds.RIICHI, RiichiDiscardReadinessAnalyzer.StatusIds.DISCARD_FURITEN, "example.hud.duplicate"))
         }
         assertFailsWith<IllegalArgumentException> {
             registry.register(DecisionStatusDisplayNameDefaultDefinition(WaitingTileAvailabilityIds.WIN_AVAILABLE, "example.hud.duplicate"))
@@ -93,7 +94,7 @@ class DecisionStatusDisplayNameRegistryTest {
 
         registry.freeze()
 
-        assertFailsWith<IllegalStateException> { registry.register(DecisionStatusDisplayNameDefinition(BuiltInRuleModuleIds.TAIWAN, "example:late", "example.hud.late")) }
+        assertFailsWith<IllegalStateException> { registry.register(DecisionStatusDisplayNameDefinition(TaiwanRuleModuleIds.TAIWAN, "example:late", "example.hud.late")) }
         assertFailsWith<IllegalStateException> { registry.register(DecisionStatusDisplayNameDefaultDefinition("example:late", "example.hud.late")) }
     }
 }

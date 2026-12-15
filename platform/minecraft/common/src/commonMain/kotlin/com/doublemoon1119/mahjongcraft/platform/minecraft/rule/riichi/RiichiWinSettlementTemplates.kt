@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiWinSettlementIds
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationArrangement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationFieldId
@@ -10,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSett
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementPresentationTemplate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.BuiltInWinSettlementTileAssets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.StandardWinSettlementLayout
+import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinSettlementIds
 
 /** 日麻的胡牌結算版面：日麻完整模板與日麻專屬欄位。流局滿貫也使用完整模板。 */
 internal object RiichiWinSettlementTemplates {

@@ -2,15 +2,15 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game
 
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardReadinessAnalyzer
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.vocabularyActionId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionStatusDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardReadinessAnalyzer
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameAction
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlin.test.Test
@@ -46,7 +46,7 @@ class DecisionHudActionTranslationKeyTest {
 
         builtInActions().forEach { action ->
             val actionId = action.vocabularyActionId()
-            val entry = assertNotNull(vocabulary.find(BuiltInRuleModuleIds.RIICHI, actionId), "no vocabulary registered for $action")
+            val entry = assertNotNull(vocabulary.find(RiichiRuleModuleIds.RIICHI, actionId), "no vocabulary registered for $action")
             listOfNotNull(entry.labelKey, entry.messageKey, entry.descriptionKey).forEach { key ->
                 translationsByLocale.forEach { (locale, translations) ->
                     assertTrue(key in translations, "$locale is missing $key for $action (actionId=$actionId)")
@@ -70,7 +70,7 @@ class DecisionHudActionTranslationKeyTest {
         )
 
         statusIds.forEach { statusId ->
-            val key = assertNotNull(statusDisplayNames.find(BuiltInRuleModuleIds.RIICHI, statusId), "no display name registered for $statusId")
+            val key = assertNotNull(statusDisplayNames.find(RiichiRuleModuleIds.RIICHI, statusId), "no display name registered for $statusId")
             translationsByLocale.forEach { (locale, translations) ->
                 assertTrue(key in translations, "$locale is missing $key for $statusId")
             }

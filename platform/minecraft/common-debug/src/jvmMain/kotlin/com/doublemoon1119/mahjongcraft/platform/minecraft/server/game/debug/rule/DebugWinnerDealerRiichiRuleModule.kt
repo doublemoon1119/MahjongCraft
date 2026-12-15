@@ -1,7 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.rule
 
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiFamilyRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.MatchProgressionContext
 import com.doublemoon1119.mahjongcraft.logic.table.MatchProgressionDecision
 import com.doublemoon1119.mahjongcraft.logic.table.MatchProgressionPolicy
@@ -9,6 +7,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionContext
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiFamilyRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 
 /**
  * 只在開發環境登記的四人日麻變體：子家和牌時由和牌者坐莊，每局結束後所有玩家往下一個座位輪換一格，其餘規則與

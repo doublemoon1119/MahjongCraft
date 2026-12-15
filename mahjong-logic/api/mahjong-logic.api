@@ -1252,13 +1252,6 @@ public final class com/doublemoon1119/mahjongcraft/logic/module/BuiltInPaymentRe
 	public final fun getPAO ()Ljava/lang/String;
 }
 
-public final class com/doublemoon1119/mahjongcraft/logic/module/BuiltInRuleModuleIds {
-	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/logic/module/BuiltInRuleModuleIds;
-	public final fun getRIICHI ()Ljava/lang/String;
-	public final fun getRIICHI_THREE_PLAYER ()Ljava/lang/String;
-	public final fun getTAIWAN ()Ljava/lang/String;
-}
-
 public final class com/doublemoon1119/mahjongcraft/logic/module/DeclarationDiscardEffect {
 	public fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;I)V
 	public synthetic fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -3609,5 +3602,19 @@ public final class com/doublemoon1119/mahjongcraft/logic/tile/component/TileRegi
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/logic/tile/component/TileRegion;
 	public static fun values ()[Lcom/doublemoon1119/mahjongcraft/logic/tile/component/TileRegion;
+}
+
+public final class com/doublemoon1119/mahjongcraft/logic/util/TileExtensionsKt {
+	public static final fun getSuit (Lcom/doublemoon1119/mahjongcraft/logic/base/Tile;)Lcom/doublemoon1119/mahjongcraft/logic/base/Tile$Suit;
+	public static final fun isHonor (Lcom/doublemoon1119/mahjongcraft/logic/base/Tile;)Z
+	public static final fun isTerminal (Lcom/doublemoon1119/mahjongcraft/logic/base/Tile;)Z
+	public static final fun isWind (Lcom/doublemoon1119/mahjongcraft/logic/base/Tile;)Z
+}
+
+public final class com/doublemoon1119/mahjongcraft/metadata/MahjongCraftMetadata {
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/metadata/MahjongCraftMetadata;
+	public static final field PROJECT_DISPLAY_NAME Ljava/lang/String;
+	public static final field PROJECT_ID Ljava/lang/String;
+	public final fun id (Ljava/lang/String;)Ljava/lang/String;
 }
 

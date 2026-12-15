@@ -18,7 +18,6 @@ import com.doublemoon1119.mahjongcraft.flow.client.game.ClientDecisionTimerState
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventPublicMarkerResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundContinuationContext
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiGameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.DefaultGameConfigProvider
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
@@ -48,13 +47,8 @@ import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.NetworkD
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.logic.api.registration.MahjongModuleRegistrar
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardReadinessAnalyzer
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameAction
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.logic.tile.platform.TileTypeRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.GameAchievementResolverRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistry
@@ -139,6 +133,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileDisplayNameRe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileEmojiRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileLabelRegistry
+import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiGameCommand
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardReadinessAnalyzer
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameAction
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import net.minecraft.SharedConstants
@@ -339,14 +340,14 @@ class FabricApplicationModuleTest {
         assertTrue(tileLabelRegistry.isFrozen)
         assertTrue(gameActionAiRegistry.isRegistered(RiichiGameAction.Riichi::class))
         assertTrue(gameActionAiRegistry.isRegistered(RiichiGameAction.PullNorth::class))
-        assertEquals(setOf(BuiltInRuleModuleIds.RIICHI, BuiltInRuleModuleIds.RIICHI_THREE_PLAYER, BuiltInRuleModuleIds.TAIWAN), opponentModelRegistry.registrationKeys)
+        assertEquals(setOf(RiichiRuleModuleIds.RIICHI, RiichiRuleModuleIds.THREE_PLAYER, TaiwanRuleModuleIds.TAIWAN), opponentModelRegistry.registrationKeys)
         assertEquals(listOf(null, "mahjongcraft:riichi", "mahjongcraft:taiwan"), result.sources.map { it.extensionId })
         assertTrue(result.sources[0].categories.none { it.id == "mahjongcraft:rule_module" }, "Rule modules must come from their bundled extensions")
         assertTrue(result.sources[0].categories.any { it.id == "mahjongcraft:ai_strategy" })
         assertTrue(result.sources[0].categories.any { it.id == "mahjongcraft:table_prop_kind" })
-        assertTrue(result.sources[1].categories.any { it.id == "mahjongcraft:rule_module" && BuiltInRuleModuleIds.RIICHI in it.registrationIds })
-        assertTrue(result.sources[1].categories.any { it.id == "mahjongcraft:opponent_model" && BuiltInRuleModuleIds.RIICHI in it.registrationIds })
-        assertTrue(result.sources[2].categories.any { it.id == "mahjongcraft:rule_module" && BuiltInRuleModuleIds.TAIWAN in it.registrationIds })
+        assertTrue(result.sources[1].categories.any { it.id == "mahjongcraft:rule_module" && RiichiRuleModuleIds.RIICHI in it.registrationIds })
+        assertTrue(result.sources[1].categories.any { it.id == "mahjongcraft:opponent_model" && RiichiRuleModuleIds.RIICHI in it.registrationIds })
+        assertTrue(result.sources[2].categories.any { it.id == "mahjongcraft:rule_module" && TaiwanRuleModuleIds.TAIWAN in it.registrationIds })
         assertEquals(
             expected = listOf(BuiltInAiStrategyKeys.BEGINNER, BuiltInAiStrategyKeys.INTERMEDIATE, BuiltInAiStrategyKeys.ADVANCED, RandomAiStrategy.KEY),
             actual = aiStrategyRegistry.getAllStrategyKeys().toList(),
@@ -364,19 +365,19 @@ class FabricApplicationModuleTest {
         assertTrue(gameCommandRegistry.isRegistered(RiichiGameCommand::class))
         assertEquals(
             expected = RiichiTranslationKeys.ACTION_RIICHI,
-            actual = actionVocabularyRegistry.find(BuiltInRuleModuleIds.RIICHI, RiichiGameAction.Riichi.id)?.labelKey,
+            actual = actionVocabularyRegistry.find(RiichiRuleModuleIds.RIICHI, RiichiGameAction.Riichi.id)?.labelKey,
         )
         assertTrue(actionVocabularyRegistry.isFrozen)
         assertTrue(automaticControlDisplayRegistry.isFrozen)
-        assertTrue(decisionStatusDisplayNameRegistry.find(BuiltInRuleModuleIds.RIICHI, WaitingTileAvailabilityIds.WIN_AVAILABLE) != null)
+        assertTrue(decisionStatusDisplayNameRegistry.find(RiichiRuleModuleIds.RIICHI, WaitingTileAvailabilityIds.WIN_AVAILABLE) != null)
         assertTrue(
             actual = decisionStatusDisplayNameRegistry.find(
-                ruleModuleId = BuiltInRuleModuleIds.RIICHI,
+                ruleModuleId = RiichiRuleModuleIds.RIICHI,
                 statusId = RiichiDiscardReadinessAnalyzer.StatusIds.DISCARD_FURITEN,
             ) != null,
         )
         assertTrue(decisionStatusDisplayNameRegistry.isFrozen)
-        assertTrue(presentationRegistries.tablePropDescriberRegistry.find(BuiltInRuleModuleIds.RIICHI) != null)
+        assertTrue(presentationRegistries.tablePropDescriberRegistry.find(RiichiRuleModuleIds.RIICHI) != null)
         assertTrue(presentationRegistries.tablePropDescriberRegistry.isFrozen)
         val tablePropKindRegistry = koin.get<TablePropKindRegistry>()
         assertTrue(tablePropKindRegistry.find(BuiltInTablePropKinds.SCORING_STICK) != null)

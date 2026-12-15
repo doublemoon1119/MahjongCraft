@@ -4,26 +4,19 @@ import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinit
 import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModelDefinition
 import com.doublemoon1119.mahjongcraft.ai.api.registration.MahjongAiStrategyRegistrar
 import com.doublemoon1119.mahjongcraft.ai.api.registration.OpponentModelRegistrar
-import com.doublemoon1119.mahjongcraft.ai.riichi.RiichiOpponentModel
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
 import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.api.registration.GameEventPublicMarkerResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.api.registration.WinCelebrationCueResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventPublicMarkerResolverDefinition
-import com.doublemoon1119.mahjongcraft.flow.common.game.riichi.RiichiWinCelebrationCueResolver
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.WinSettlementDetailResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.PostActionExhaustiveDrawResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.PostReactionRoundOutcomeResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.RuleDecisionResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.WinSettlementDetailResolverRegistrar
-import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.RiichiGameEventPublicMarkerResolver
-import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.RiichiNagashiManganOutcomeResolver
-import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.RiichiSuukanNagareResolver
-import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.RiichiWinSettlementDetailResolver
 import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.PersistenceRegistrars
 import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.NetworkDtoRegistrars
 import com.doublemoon1119.mahjongcraft.logic.api.registration.MahjongModuleRegistrar
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionVocabulary
@@ -64,6 +57,14 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.rule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.rule.registerDebugWinnerDealerRiichiNetworkDtos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.rule.registerDebugWinnerDealerRiichiPersistenceDtos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugScriptedAiStrategy
+import com.doublemoon1119.mahjongcraft.rules.riichi.ai.RiichiOpponentModel
+import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinCelebrationCueResolver
+import com.doublemoon1119.mahjongcraft.rules.riichi.flow.server.RiichiGameEventPublicMarkerResolver
+import com.doublemoon1119.mahjongcraft.rules.riichi.flow.server.RiichiNagashiManganOutcomeResolver
+import com.doublemoon1119.mahjongcraft.rules.riichi.flow.server.RiichiSuukanNagareResolver
+import com.doublemoon1119.mahjongcraft.rules.riichi.flow.server.RiichiWinSettlementDetailResolver
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 
 /**
  * 只在開發環境登記的 debug 整合，讓 debug 指令與情境需要的流程能在遊戲內驗證。
@@ -258,9 +259,9 @@ internal class DebugMahjongExtension :
     companion object {
         /** 補上 debug 規則選擇與胡牌後本局繼續流程的規則模組。 */
         val DEBUG_RULE_MODULE_IDS: List<String> = listOf(
-            BuiltInRuleModuleIds.RIICHI,
-            BuiltInRuleModuleIds.RIICHI_THREE_PLAYER,
-            BuiltInRuleModuleIds.TAIWAN,
+            RiichiRuleModuleIds.RIICHI,
+            RiichiRuleModuleIds.THREE_PLAYER,
+            TaiwanRuleModuleIds.TAIWAN,
             DebugAutoNorthRiichiRuleModule.ID,
             DebugWinnerDealerRiichiRuleModule.ID,
             DebugNotenDeclarationRiichiRuleModule.ID,

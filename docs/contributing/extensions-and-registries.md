@@ -434,9 +434,10 @@ is a promise to extensions. Everything else may change without notice.
     Every public declaration there carries `@MahjongCraftPlatformApi`, an error-level opt-in marker, and
     the reference signatures leave marked declarations out, so they may change without notice.
     MahjongCraft's own modules opt in for the whole module through the build logic. The bundled
-    extensions and the examples opt in only for their tests, so their production code cannot use the
-    platform API. The marker does not cover other public declarations outside the protected packages;
-    for the examples, `verifyPublicApiUsage` below checks that.
+    extensions, the built-in rules and the examples opt in only for their tests, so their production
+    code cannot use the platform API. The marker does not cover other public declarations outside the
+    protected packages; for the built-in rules and the examples, `verifyPublicApiUsage` below checks
+    that.
   - **Internal**: `internal` subpackages, shared only between the core modules. They are never
     protected, even inside a protected package, and platform code does not import them.
 - A nested class or companion object of a platform API declaration needs its own marker; without one it
@@ -481,8 +482,9 @@ in its own guide rather than extending this shared policy with platform-specific
   only in type arguments:
   - `verifyPublicApiReferences`, in each protected module, fails when a protected signature uses a
     MahjongCraft type that no module's reference signatures list.
-  - `verifyPublicApiUsage`, in each example module, fails when example code uses a MahjongCraft type
-    outside the protected API. Examples show what third parties can do, so they follow the same limit.
+  - `verifyPublicApiUsage`, in each built-in rule module and each example module, fails when their
+    code uses a MahjongCraft type outside the protected API. Built-in rules are held to what third
+    parties can do, and examples show it, so both follow the same limit.
     It reads the compiled classes, including the annotations they keep, and checks types, not members.
     It cannot see what the compiler leaves out of the classes: an annotation with `SOURCE` retention,
     and code copied into the example without a reference to its owner, such as the value of a

@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.achievement
 
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -30,10 +31,10 @@ class AchievementConditionTest {
     /** 限定規則時，其他規則的同一個成果不成立。 */
     @Test
     fun `rule restriction only matches the named rule`() {
-        val condition = AchievementCondition(setOf(BuiltInAchievementIds.WIN), ruleModuleId = BuiltInRuleModuleIds.RIICHI)
+        val condition = AchievementCondition(setOf(BuiltInAchievementIds.WIN), ruleModuleId = RiichiRuleModuleIds.RIICHI)
 
-        assertTrue(condition.matches(achievements(BuiltInAchievementIds.WIN, rule = BuiltInRuleModuleIds.RIICHI)) { 0 })
-        assertFalse(condition.matches(achievements(BuiltInAchievementIds.WIN, rule = BuiltInRuleModuleIds.TAIWAN)) { 0 })
+        assertTrue(condition.matches(achievements(BuiltInAchievementIds.WIN, rule = RiichiRuleModuleIds.RIICHI)) { 0 })
+        assertFalse(condition.matches(achievements(BuiltInAchievementIds.WIN, rule = TaiwanRuleModuleIds.TAIWAN)) { 0 })
     }
 
     /** 統計門檻剛好達到時成立，差一點時不成立。 */
@@ -67,7 +68,7 @@ class AchievementConditionTest {
      * @param rule 對局規則模組 ID。
      * @return 可供條件比對的玩家成果資料。
      */
-    private fun achievements(vararg ids: String, rule: String = BuiltInRuleModuleIds.RIICHI) = PlayerAchievements(
+    private fun achievements(vararg ids: String, rule: String = RiichiRuleModuleIds.RIICHI) = PlayerAchievements(
         playerId = Uuid.random(),
         matchId = Uuid.random(),
         ruleModuleId = rule,

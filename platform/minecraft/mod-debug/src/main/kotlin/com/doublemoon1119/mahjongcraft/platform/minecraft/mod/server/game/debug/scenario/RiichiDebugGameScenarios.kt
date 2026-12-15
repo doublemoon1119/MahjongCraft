@@ -13,21 +13,6 @@ import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.config.MultiRonPolicy
 import com.doublemoon1119.mahjongcraft.logic.config.dealBatchSizes
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_GAME_ACTION
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_STICK_POINTS
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDeclaration
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDeclarationKind
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardComponents
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiFamilyRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPlayerComponents
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiTableComponents
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiWallProgress
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile.DiscardEntry
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.MatchRoundPosition
@@ -60,6 +45,21 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugScenarioRule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.formalFirstRoundKeepingSeats
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.scenarioDiscardOrder
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RIICHI_GAME_ACTION
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RIICHI_STICK_POINTS
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDeclaration
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDeclarationKind
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiFamilyRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPlayerComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiWallProgress
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleModule
 import kotlin.uuid.Uuid
 
 /** 內建的日麻權威情境。除了開局與三人日麻情境以外都只適用四人日麻。 */
@@ -120,7 +120,7 @@ private object RiichiBeforeSuuchaRiichiScenario : DebugGameScenario {
         require(invokingPlayerIndex >= 0) { "Invoking player does not belong to the game" }
 
         val config = scenarioConfig(currentGame)
-        val module = RiichiRuleModule(BuiltInRuleModuleIds.RIICHI, config)
+        val module = RiichiRuleModule(RiichiRuleModuleIds.RIICHI, config)
         val opening = DEFAULT_WALL_OPENING
         val inventory = module.createWallFactory(module.config.maxPlayers).create(MatchSeed.generate().roundRandomness(roundOrdinal = 0).wall).getAllTiles().sortedBy { it.tile.stableSortKey() }
         val availableTiles = inventory.toMutableList()
@@ -233,7 +233,7 @@ private object RiichiBeforePaoPonScenario : DebugGameScenario {
         val discarderIndex = (invokingPlayerIndex + PLAYER_COUNT - 1) % PLAYER_COUNT
 
         val config = scenarioConfig(currentGame)
-        val module = RiichiRuleModule(BuiltInRuleModuleIds.RIICHI, config)
+        val module = RiichiRuleModule(RiichiRuleModuleIds.RIICHI, config)
         val opening = DEFAULT_WALL_OPENING
         val inventory = module.createWallFactory(module.config.maxPlayers).create(MatchSeed.generate().roundRandomness(roundOrdinal = 0).wall).getAllTiles().sortedBy { it.tile.stableSortKey() }
         val availableTiles = inventory.toMutableList()
@@ -416,7 +416,7 @@ private class RiichiBeforeAnkanScenario(
         }
 
         val config = scenarioConfig(currentGame)
-        val module = RiichiRuleModule(BuiltInRuleModuleIds.RIICHI, config)
+        val module = RiichiRuleModule(RiichiRuleModuleIds.RIICHI, config)
         val inventory = module.createWallFactory(module.config.maxPlayers).create(MatchSeed.generate().roundRandomness(roundOrdinal = 0).wall).getAllTiles().sortedBy { it.tile.stableSortKey() }
         val availableTiles = inventory.toMutableList()
         val requestedKanCount = completedKanCount + 1
@@ -795,7 +795,7 @@ internal fun riichiFamilyScenarioModule(
                 id = DebugNotenDeclarationRiichiRuleModule.ID,
                 config = DebugNotenDeclarationRiichiRuleConfig(fourPlayerConfig),
             )
-            DebugScenarioRule.STANDARD, DebugScenarioRule.AUTO_NORTH -> RiichiRuleModule(id = BuiltInRuleModuleIds.RIICHI, config = fourPlayerConfig)
+            DebugScenarioRule.STANDARD, DebugScenarioRule.AUTO_NORTH -> RiichiRuleModule(id = RiichiRuleModuleIds.RIICHI, config = fourPlayerConfig)
         }
     }
     is ThreePlayerRiichiRuleConfig -> {
@@ -805,7 +805,7 @@ internal fun riichiFamilyScenarioModule(
         if (rule == DebugScenarioRule.AUTO_NORTH) {
             DebugAutoNorthRiichiRuleModule(id = DebugAutoNorthRiichiRuleModule.ID, config = DebugAutoNorthRiichiRuleConfig(threePlayerConfig))
         } else {
-            ThreePlayerRiichiRuleModule(id = BuiltInRuleModuleIds.RIICHI_THREE_PLAYER, config = threePlayerConfig)
+            ThreePlayerRiichiRuleModule(id = RiichiRuleModuleIds.THREE_PLAYER, config = threePlayerConfig)
         }
     }
     else -> error("Riichi debug scenarios require a Riichi game")

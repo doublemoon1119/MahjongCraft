@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.game
 
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.IdentifiedTilePersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.RelativeDirectionPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.TypedPersistenceDto
 import com.doublemoon1119.mahjongcraft.logic.base.Meld
 import kotlinx.serialization.SerialName

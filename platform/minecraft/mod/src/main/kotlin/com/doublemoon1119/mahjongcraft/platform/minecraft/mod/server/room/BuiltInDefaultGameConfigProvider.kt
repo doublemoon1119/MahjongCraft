@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.DefaultGameConfigProvider
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 
 /** MahjongCraft 內建的新房間預設設定提供者，目前使用四人日本麻將。 */
 class BuiltInDefaultGameConfigProvider : DefaultGameConfigProvider {

@@ -9,7 +9,6 @@ import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinition
 import com.doublemoon1119.mahjongcraft.ai.api.extension.RuleDecisionAiContext
 import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
-import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundCompletedEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundCompletionKind
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettledEvent
@@ -134,20 +133,12 @@ import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.ExhaustiveDrawSettlementResult
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.WinSettlementResult
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_PULL_NORTH_GAME_ACTION
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.ForcedRoundEndValue
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
@@ -161,6 +152,15 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.rules.riichi.extension.RiichiMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RIICHI_PULL_NORTH_GAME_ACTION
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameLength
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledComponentValidator
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
@@ -324,11 +324,11 @@ class GameFlowCoordinatorTest {
         }
         val handSortPreferenceStore = HandSortPreferenceStore()
         val postActionExhaustiveDrawResolverRegistry = PostActionExhaustiveDrawResolverRegistry().apply {
-            BundledRiichiExtension.registerPostActionExhaustiveDrawResolvers(this)
+            RiichiMahjongExtension.registerPostActionExhaustiveDrawResolvers(this)
             freeze()
         }
         val winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply {
-            BundledRiichiExtension.registerWinSettlementDetailResolvers(this)
+            RiichiMahjongExtension.registerWinSettlementDetailResolvers(this)
             freeze()
         }
         val presentationPublisher = FakeGamePresentationPublisher()
@@ -336,7 +336,7 @@ class GameFlowCoordinatorTest {
         val presentationBusyGate = FakeGamePresentationBusyGate()
         val extensionCommandExecutor = ExtensionGameCommandExecutor(
             registry = ExtensionGameCommandExecutorRegistry().apply {
-                BundledRiichiExtension.registerGameCommandHandlers(this)
+                RiichiMahjongExtension.registerGameCommandHandlers(this)
                 extraCommandHandlers(this)
                 freeze()
             },
@@ -404,7 +404,7 @@ class GameFlowCoordinatorTest {
         val aiStrategyServices = RegisteredAiStrategyServices(
             moduleRegistry = moduleRegistry,
             extensionActionRegistry = ExtensionGameActionAiRegistry(moduleRegistry),
-            opponentModelRegistry = OpponentModelRegistry().apply { BundledRiichiExtension.registerOpponentModels(this) },
+            opponentModelRegistry = OpponentModelRegistry().apply { RiichiMahjongExtension.registerOpponentModels(this) },
         )
         val aiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = RandomAiStrategy.KEY, services = aiStrategyServices).apply {
             registerBuiltInAiStrategies()
@@ -1704,7 +1704,7 @@ class GameFlowCoordinatorTest {
                 register(
                     resolver = object : WinRoundContinuationResolver {
                         override val id: String = "test:continue"
-                        override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+                        override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
                         override val priority: Int = 0
 
                         override fun resolve(context: WinRoundContinuationContext, ruleModule: MahjongRuleModule<*>): WinRoundDirective = WinRoundDirective.ContinueRound(
@@ -1971,7 +1971,7 @@ class GameFlowCoordinatorTest {
     private fun failingRoundEndWindow(beforeFailure: () -> Unit): RuleDecisionResolverRegistry = RuleDecisionResolverRegistry().apply {
         register(
             resolver = object : RuleDecisionResolver {
-                override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+                override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
 
                 override fun begin(timing: RuleDecisionTiming, tableState: TableState, ruleModule: MahjongRuleModule<*>): RuleDecisionStep? {
                     if (timing != RuleDecisionTiming.ROUND_END) return null
@@ -8146,7 +8146,7 @@ class GameFlowCoordinatorTest {
             resolverFailures = 0
             listFailures = 0
             val registry = WinCelebrationCueResolverRegistryImpl(ExtensionFailurePolicy.Default, WinCelebrationCueFailureReporter.NONE).apply {
-                register(WinCelebrationCueResolverDefinition(ruleModuleId = BuiltInRuleModuleIds.RIICHI, resolver = resolver))
+                register(WinCelebrationCueResolverDefinition(ruleModuleId = RiichiRuleModuleIds.RIICHI, resolver = resolver))
                 freeze()
             }
             val fixtures = Fixtures(winCelebrationCueResolverRegistry = registry)
@@ -8210,7 +8210,7 @@ class GameFlowCoordinatorTest {
         register(
             resolver = object : PostReactionRoundOutcomeResolver {
                 override val id: String = "test:win_equivalent_outcome"
-                override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+                override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
                 override val priority: Int = 0
 
                 override fun resolve(tableState: TableState, ruleModule: MahjongRuleModule<*>): ResolvedRoundOutcome = ResolvedRoundOutcome(
@@ -8374,7 +8374,7 @@ class GameFlowCoordinatorTest {
             register(
                 resolver = object : PostReactionRoundOutcomeResolver {
                     override val id: String = "test:failing_outcome"
-                    override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+                    override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
                     override val priority: Int = 0
 
                     override fun resolve(tableState: TableState, ruleModule: MahjongRuleModule<*>): ResolvedRoundOutcome = error("test special outcome failure")
@@ -10593,7 +10593,7 @@ class GameFlowCoordinatorTest {
 
     /** 不接受任何提交的規則選擇解析器，讓 AI 的提交與預設提交都不成立。 */
     private object RejectingResolver : RuleDecisionResolver {
-        override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+        override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
 
         override fun ruleDecisionConfig(ruleConfig: MahjongRuleConfig): RuleDecisionConfig = RuleDecisionConfig(30.seconds)
 
@@ -10620,7 +10620,7 @@ class GameFlowCoordinatorTest {
      * @property failure 要丟出的失敗。
      */
     private class ThrowingFallbackResolver(private val failure: Throwable) : RuleDecisionResolver {
-        override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+        override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
 
         override fun ruleDecisionConfig(ruleConfig: MahjongRuleConfig): RuleDecisionConfig = RuleDecisionConfig(30.seconds)
 
@@ -10834,7 +10834,7 @@ class GameFlowCoordinatorTest {
 
     /** 收齊確認後不改桌況、也沒有下一步的規則選擇解析器。 */
     private object ConfirmationResolver : RuleDecisionResolver {
-        override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+        override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
 
         override fun ruleDecisionConfig(ruleConfig: MahjongRuleConfig): RuleDecisionConfig = RuleDecisionConfig(30.seconds)
 
@@ -10855,7 +10855,7 @@ class GameFlowCoordinatorTest {
      */
     private class TimedConfirmationResolver(
         private val timings: Set<RuleDecisionTiming>,
-        override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI,
+        override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI,
     ) : RuleDecisionResolver {
 
         override fun ruleDecisionConfig(ruleConfig: MahjongRuleConfig): RuleDecisionConfig = RuleDecisionConfig(30.seconds)
@@ -10880,7 +10880,7 @@ class GameFlowCoordinatorTest {
      * @property opensOnce 只在第一次一般流局結算前開啟確認，之後的流局直接結算。
      */
     private class WinBeforeDrawResolver(
-        override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI,
+        override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI,
         private val opensOnce: Boolean = false,
     ) : RuleDecisionResolver {
         private var opened = false
@@ -10937,7 +10937,7 @@ class GameFlowCoordinatorTest {
      * @property timing 開啟確認的時間點。
      */
     private class UntimedConfirmationResolver(private val timing: RuleDecisionTiming) : RuleDecisionResolver {
-        override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+        override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
 
         override fun begin(timing: RuleDecisionTiming, tableState: TableState, ruleModule: MahjongRuleModule<*>): RuleDecisionStep? = RuleDecisionStep(
             stepId = "test:untimed_${timing.name.lowercase()}",

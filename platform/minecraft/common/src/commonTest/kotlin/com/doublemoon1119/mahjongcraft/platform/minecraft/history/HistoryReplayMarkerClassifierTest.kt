@@ -3,15 +3,16 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryActionTypeKeys
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayFactDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayTransactionDto
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameAction
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanGameAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.MinecraftKanActionTokenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionReplayMarker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan.BundledTaiwanMinecraftExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameAction
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanGameAction
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -31,36 +32,36 @@ class HistoryReplayMarkerClassifierTest {
     @Test
     fun `core actions are classified by their kind`() {
         listOf(HistoryActionTypeKeys.CHI, HistoryActionTypeKeys.PON, HistoryActionTypeKeys.KAN, MinecraftKanActionTokenKeys.CLOSED).forEach {
-            assertEquals(GameActionReplayMarker.MELD, classify(BuiltInRuleModuleIds.RIICHI, action(it)))
+            assertEquals(GameActionReplayMarker.MELD, classify(RiichiRuleModuleIds.RIICHI, action(it)))
         }
         listOf(HistoryActionTypeKeys.RON, HistoryActionTypeKeys.TSUMO).forEach {
-            assertEquals(GameActionReplayMarker.WIN, classify(BuiltInRuleModuleIds.TAIWAN, action(it)))
+            assertEquals(GameActionReplayMarker.WIN, classify(TaiwanRuleModuleIds.TAIWAN, action(it)))
         }
-        assertEquals(GameActionReplayMarker.DECLARATION, classify(BuiltInRuleModuleIds.RIICHI, action(HistoryActionTypeKeys.EXHAUSTIVE_DRAW)))
-        assertNull(classify(BuiltInRuleModuleIds.RIICHI, action(HistoryActionTypeKeys.DRAW), action(HistoryActionTypeKeys.DISCARD)))
+        assertEquals(GameActionReplayMarker.DECLARATION, classify(RiichiRuleModuleIds.RIICHI, action(HistoryActionTypeKeys.EXHAUSTIVE_DRAW)))
+        assertNull(classify(RiichiRuleModuleIds.RIICHI, action(HistoryActionTypeKeys.DRAW), action(HistoryActionTypeKeys.DISCARD)))
     }
 
     /** 立直與聽牌宣告是宣告。拔北與補花把牌亮到旁邊再補摸，算鳴牌。沒有登記的動作不標。 */
     @Test
     fun `rule actions use the marker their rule registered`() {
-        assertEquals(GameActionReplayMarker.DECLARATION, classify(BuiltInRuleModuleIds.RIICHI, extension(RiichiGameAction.Riichi.id)))
-        assertEquals(GameActionReplayMarker.DECLARATION, classify(BuiltInRuleModuleIds.TAIWAN, extension(TaiwanGameAction.DeclareReady.id)))
-        assertEquals(GameActionReplayMarker.MELD, classify(BuiltInRuleModuleIds.RIICHI_THREE_PLAYER, extension(RiichiGameAction.PullNorth.id)))
-        assertEquals(GameActionReplayMarker.MELD, classify(BuiltInRuleModuleIds.TAIWAN, extension(TaiwanGameAction.RevealFlower.id)))
-        assertNull(classify(BuiltInRuleModuleIds.TAIWAN, extension("example:unregistered")))
+        assertEquals(GameActionReplayMarker.DECLARATION, classify(RiichiRuleModuleIds.RIICHI, extension(RiichiGameAction.Riichi.id)))
+        assertEquals(GameActionReplayMarker.DECLARATION, classify(TaiwanRuleModuleIds.TAIWAN, extension(TaiwanGameAction.DeclareReady.id)))
+        assertEquals(GameActionReplayMarker.MELD, classify(RiichiRuleModuleIds.THREE_PLAYER, extension(RiichiGameAction.PullNorth.id)))
+        assertEquals(GameActionReplayMarker.MELD, classify(TaiwanRuleModuleIds.TAIWAN, extension(TaiwanGameAction.RevealFlower.id)))
+        assertNull(classify(TaiwanRuleModuleIds.TAIWAN, extension("example:unregistered")))
     }
 
     /** 同一筆交易有多個要標記的動作時取最重要的。 */
     @Test
     fun `the most important action of a transaction wins`() {
-        assertEquals(GameActionReplayMarker.WIN, classify(BuiltInRuleModuleIds.RIICHI, action(HistoryActionTypeKeys.KAN), action(HistoryActionTypeKeys.TSUMO)))
+        assertEquals(GameActionReplayMarker.WIN, classify(RiichiRuleModuleIds.RIICHI, action(HistoryActionTypeKeys.KAN), action(HistoryActionTypeKeys.TSUMO)))
     }
 
     /** 宣告榮和後，其他玩家跳過的那筆交易同時記下裁定結果，只有宣告榮和的那筆被標記。 */
     @Test
     fun `a pass that completes the wait is not marked by the resolution`() {
         val markers = classifier.markersOf(
-            ruleModuleId = BuiltInRuleModuleIds.RIICHI,
+            ruleModuleId = RiichiRuleModuleIds.RIICHI,
             transactions = transactions(
                 listOf(action(HistoryActionTypeKeys.DISCARD, seat = 0)),
                 listOf(action(HistoryActionTypeKeys.RON, seat = 1)),
@@ -75,7 +76,7 @@ class HistoryReplayMarkerClassifierTest {
     @Test
     fun `a declaration overridden by a higher priority one is not marked`() {
         val markers = classifier.markersOf(
-            ruleModuleId = BuiltInRuleModuleIds.RIICHI,
+            ruleModuleId = RiichiRuleModuleIds.RIICHI,
             transactions = transactions(
                 listOf(action(HistoryActionTypeKeys.DISCARD, seat = 0)),
                 listOf(action(HistoryActionTypeKeys.PON, seat = 2)),
@@ -90,7 +91,7 @@ class HistoryReplayMarkerClassifierTest {
     @Test
     fun `every winner of a multiple win is marked`() {
         val markers = classifier.markersOf(
-            ruleModuleId = BuiltInRuleModuleIds.RIICHI,
+            ruleModuleId = RiichiRuleModuleIds.RIICHI,
             transactions = transactions(
                 listOf(action(HistoryActionTypeKeys.DISCARD, seat = 0)),
                 listOf(action(HistoryActionTypeKeys.RON, seat = 1)),
@@ -105,14 +106,14 @@ class HistoryReplayMarkerClassifierTest {
     @Test
     fun `a robbable kan is marked only when it is not robbed`() {
         val kept = classifier.markersOf(
-            ruleModuleId = BuiltInRuleModuleIds.RIICHI,
+            ruleModuleId = RiichiRuleModuleIds.RIICHI,
             transactions = transactions(
                 listOf(action(HistoryActionTypeKeys.DRAW, seat = 0), action(MinecraftKanActionTokenKeys.ADDED, seat = 0)),
                 listOf(action(HistoryActionTypeKeys.PASS, seat = 1), resolution(MinecraftKanActionTokenKeys.ADDED, seat = 0)),
             ),
         )
         val robbed = classifier.markersOf(
-            ruleModuleId = BuiltInRuleModuleIds.RIICHI,
+            ruleModuleId = RiichiRuleModuleIds.RIICHI,
             transactions = transactions(
                 listOf(action(HistoryActionTypeKeys.DRAW, seat = 0), action(MinecraftKanActionTokenKeys.ADDED, seat = 0)),
                 listOf(action(HistoryActionTypeKeys.RON, seat = 1), resolution(HistoryActionTypeKeys.RON, seat = 1)),
@@ -127,7 +128,7 @@ class HistoryReplayMarkerClassifierTest {
     @Test
     fun `declarations before the discard keep their marker`() {
         val markers = classifier.markersOf(
-            ruleModuleId = BuiltInRuleModuleIds.RIICHI,
+            ruleModuleId = RiichiRuleModuleIds.RIICHI,
             transactions = transactions(
                 listOf(extension(RiichiGameAction.Riichi.id), action(HistoryActionTypeKeys.DISCARD, seat = 0)),
                 listOf(action(HistoryActionTypeKeys.PON, seat = 1), resolution(HistoryActionTypeKeys.PON, seat = 1)),
@@ -141,7 +142,7 @@ class HistoryReplayMarkerClassifierTest {
     @Test
     fun `declarations without a loaded resolution use their own marker`() {
         val markers = classifier.markersOf(
-            ruleModuleId = BuiltInRuleModuleIds.RIICHI,
+            ruleModuleId = RiichiRuleModuleIds.RIICHI,
             transactions = transactions(
                 listOf(action(HistoryActionTypeKeys.DISCARD, seat = 0)),
                 listOf(action(HistoryActionTypeKeys.PON, seat = 1)),

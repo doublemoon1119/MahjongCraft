@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi
 
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiTableComponents
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiWallProgress
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiWallProgress
 
 /**
  * 明確建立牌型測試需要的日麻桌況組件，不執行規則或建立另一套判定。

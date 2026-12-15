@@ -4,16 +4,16 @@ import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.Persiste
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.PersistenceRegistrars
-import com.doublemoon1119.mahjongcraft.format.persistence.rule.ThreePlayerRiichiRuleConfigPersistenceDto
-import com.doublemoon1119.mahjongcraft.format.persistence.rule.toDomain
-import com.doublemoon1119.mahjongcraft.format.persistence.rule.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.DtoDefinition
 import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.NetworkDtoRegistrars
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.MahjongRuleConfigDto
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.riichi.ThreePlayerRiichiRuleConfigDto
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.riichi.toDomain
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.riichi.toThreePlayerRiichiDto
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
+import com.doublemoon1119.mahjongcraft.rules.riichi.format.persistence.ThreePlayerRiichiRuleConfigPersistenceDto
+import com.doublemoon1119.mahjongcraft.rules.riichi.format.persistence.toDomain
+import com.doublemoon1119.mahjongcraft.rules.riichi.format.persistence.toPersistenceDto
+import com.doublemoon1119.mahjongcraft.rules.riichi.format.protocol.ThreePlayerRiichiRuleConfigDto
+import com.doublemoon1119.mahjongcraft.rules.riichi.format.protocol.toDomain
+import com.doublemoon1119.mahjongcraft.rules.riichi.format.protocol.toThreePlayerRiichiDto
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

@@ -63,6 +63,8 @@ abstract class MinecraftModLibrariesExtension(private val project: Project) {
             ":mahjong-format:mahjong-format-persistence",
             ":mahjong-extension-api",
             ":mahjong-bundled-extensions",
+            ":mahjong-rules:riichi:mahjong-rules-riichi",
+            ":mahjong-rules:taiwan:mahjong-rules-taiwan",
         )
 
         /**

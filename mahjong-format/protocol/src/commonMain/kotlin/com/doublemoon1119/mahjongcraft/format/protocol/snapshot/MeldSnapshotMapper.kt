@@ -3,6 +3,8 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.NetworkDtoConverter
 import com.doublemoon1119.mahjongcraft.format.protocol.model.toDomain
 import com.doublemoon1119.mahjongcraft.format.protocol.model.toDto
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.toDomain
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.toDto
 import com.doublemoon1119.mahjongcraft.logic.base.MeldSnapshot
 
 /**

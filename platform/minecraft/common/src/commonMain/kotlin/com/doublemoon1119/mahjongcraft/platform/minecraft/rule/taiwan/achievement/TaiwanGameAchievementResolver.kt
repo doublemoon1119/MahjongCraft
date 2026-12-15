@@ -6,14 +6,14 @@ import com.doublemoon1119.mahjongcraft.flow.api.event.MatchEndedEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettledEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettlementKind
 import com.doublemoon1119.mahjongcraft.flow.api.event.WinGroupSource
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.TaiwanWinSettlementIds
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.achievement.GameAchievementResolver
+import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinSettlementIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import kotlin.uuid.Uuid
 
 /** 依胡牌結算的台種（包含花胡）及終局事實判定台灣麻將專屬成果。 */
 internal class TaiwanGameAchievementResolver : GameAchievementResolver {
-    override val ruleModuleId: String = BuiltInRuleModuleIds.TAIWAN
+    override val ruleModuleId: String = TaiwanRuleModuleIds.TAIWAN
 
     override fun resolve(batch: CommittedMatchEventBatch): Map<Uuid, Set<String>> {
         val achievements = mutableMapOf<Uuid, MutableSet<String>>()

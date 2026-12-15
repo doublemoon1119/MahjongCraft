@@ -149,6 +149,51 @@ public final class com/doublemoon1119/mahjongcraft/format/protocol/rule/MultiRon
 	public static final fun toDto (Lcom/doublemoon1119/mahjongcraft/logic/config/RonResolution;)Lcom/doublemoon1119/mahjongcraft/format/protocol/rule/RonResolutionDto;
 }
 
+public abstract interface class com/doublemoon1119/mahjongcraft/format/protocol/rule/RelativeDirectionDto {
+	public static final field Companion Lcom/doublemoon1119/mahjongcraft/format/protocol/rule/RelativeDirectionDto$Companion;
+}
+
+public final class com/doublemoon1119/mahjongcraft/format/protocol/rule/RelativeDirectionDto$Across : com/doublemoon1119/mahjongcraft/format/protocol/rule/RelativeDirectionDto {
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/format/protocol/rule/RelativeDirectionDto$Across;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/format/protocol/rule/RelativeDirectionDto$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/doublemoon1119/mahjongcraft/format/protocol/rule/RelativeDirectionDto$Left : com/doublemoon1119/mahjongcraft/format/protocol/rule/RelativeDirectionDto {
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/format/protocol/rule/RelativeDirectionDto$Left;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/format/protocol/rule/RelativeDirectionDto$Right : com/doublemoon1119/mahjongcraft/format/protocol/rule/RelativeDirectionDto {
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/format/protocol/rule/RelativeDirectionDto$Right;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/format/protocol/rule/RelativeDirectionDto$Self : com/doublemoon1119/mahjongcraft/format/protocol/rule/RelativeDirectionDto {
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/format/protocol/rule/RelativeDirectionDto$Self;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/format/protocol/rule/RelativeDirectionMapperKt {
+	public static final fun toDomain (Lcom/doublemoon1119/mahjongcraft/format/protocol/rule/RelativeDirectionDto;)Lcom/doublemoon1119/mahjongcraft/logic/base/RelativeDirection;
+	public static final fun toDto (Lcom/doublemoon1119/mahjongcraft/logic/base/RelativeDirection;)Lcom/doublemoon1119/mahjongcraft/format/protocol/rule/RelativeDirectionDto;
+}
+
 public final class com/doublemoon1119/mahjongcraft/format/protocol/rule/RonResolutionDto : java/lang/Enum {
 	public static final field ABORTIVE_DRAW Lcom/doublemoon1119/mahjongcraft/format/protocol/rule/RonResolutionDto;
 	public static final field ALL_WINNERS Lcom/doublemoon1119/mahjongcraft/format/protocol/rule/RonResolutionDto;

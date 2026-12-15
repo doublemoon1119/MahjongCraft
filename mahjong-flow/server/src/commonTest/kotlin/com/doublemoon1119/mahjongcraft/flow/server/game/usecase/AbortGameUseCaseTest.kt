@@ -50,11 +50,11 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteKind
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.flow.server.state.updateVenue
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
@@ -1311,7 +1311,7 @@ private fun AbortGameUseCaseTest.Fixtures.schedule(
 
 /** 在任何時間點都只建立自動步驟的規則選擇流程。 */
 private object AutoWindowResolver : RuleDecisionResolver {
-    override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+    override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
 
     override fun begin(timing: RuleDecisionTiming, tableState: TableState, ruleModule: MahjongRuleModule<*>) = RuleDecisionStep(
         stepId = "test:auto_${timing.name.lowercase()}",
@@ -1336,7 +1336,7 @@ private class RecordingWindowResolver : RuleDecisionResolver by AutoWindowResolv
 
 /** 開窗時丟出可隔離失敗的規則選擇流程。 */
 private object FailingWindowResolver : RuleDecisionResolver {
-    override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+    override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
 
     override fun begin(timing: RuleDecisionTiming, tableState: TableState, ruleModule: MahjongRuleModule<*>): RuleDecisionStep = throw IllegalStateException("broken window")
 

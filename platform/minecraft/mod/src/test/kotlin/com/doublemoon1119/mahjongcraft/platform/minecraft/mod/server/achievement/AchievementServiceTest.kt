@@ -9,9 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.Committ
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRoundOutcomeIds
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.AchievementCondition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.AchievementGrantExecutor
@@ -22,6 +20,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.PlayerAchi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.StatisticThreshold
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.achievement.GameAchievementResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.LinkageIsolatingExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.TestCoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.createTestAppCoroutineScope
@@ -95,7 +95,7 @@ class AchievementServiceTest {
             register(
                 resolver = object : GameAchievementResolver {
                     /** 測試使用的日麻規則模組識別碼。 */
-                    override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+                    override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
 
                     /** 提供一項規則成果，與通用自摸成果合併。 */
                     override fun resolve(batch: CommittedMatchEventBatch): Map<Uuid, Set<String>> = mapOf(
@@ -127,7 +127,7 @@ class AchievementServiceTest {
             register(
                 resolver = object : GameAchievementResolver {
                     /** 測試使用的日麻規則模組識別碼。 */
-                    override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+                    override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
 
                     /** 回傳可變的測試成果集合。 */
                     override fun resolve(batch: CommittedMatchEventBatch): Map<Uuid, Set<String>> = mapOf(winner.id to ruleAchievements)
@@ -207,7 +207,7 @@ class AchievementServiceTest {
             register(
                 resolver = object : GameAchievementResolver {
                     /** 此測試使用的立直規則模組識別碼。 */
-                    override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+                    override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
 
                     /** 計算呼叫次數並回傳空的成果集合。 */
                     override fun resolve(batch: CommittedMatchEventBatch): Map<Uuid, Set<String>> = emptyMap<Uuid, Set<String>>().also { resolverCalls++ }
@@ -239,7 +239,7 @@ class AchievementServiceTest {
             register(
                 resolver = object : GameAchievementResolver {
                     /** 此測試使用的立直規則模組識別碼。 */
-                    override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+                    override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
 
                     /** 依測試狀態模擬判定失敗或回傳空的成果集合。 */
                     override fun resolve(batch: CommittedMatchEventBatch): Map<Uuid, Set<String>> = if (failing) fail() else emptyMap()

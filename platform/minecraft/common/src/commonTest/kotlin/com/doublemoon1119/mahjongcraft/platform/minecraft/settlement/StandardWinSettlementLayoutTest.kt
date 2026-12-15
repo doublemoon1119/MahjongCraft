@@ -2,9 +2,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.settlement
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailEntry
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuantity
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.TaiwanWinSettlementIds
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tai.TaiwanTaiType
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.BuiltInWinSettlementFieldIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.EntryEmphasis
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.ExtensionPresentationField
@@ -17,6 +14,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiWinS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan.TaiwanTranslationKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan.TaiwanWinSettlementDetailTexts
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan.TaiwanWinSettlementTemplates
+import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinSettlementIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -94,7 +94,7 @@ class StandardWinSettlementLayoutTest {
             assertEquals(StandardWinSettlementLayout.HEIGHT, root.height)
             assertIs<PresentationLayout.Column>(tileRows(template))
         }
-        assertEquals(registry.findTemplateForRule(BuiltInRuleModuleIds.TAIWAN)?.key, TaiwanWinSettlementTemplates.TEMPLATE_KEY)
+        assertEquals(registry.findTemplateForRule(TaiwanRuleModuleIds.TAIWAN)?.key, TaiwanWinSettlementTemplates.TEMPLATE_KEY)
     }
 
     /** 台麻標題使用共用的胡牌動作文字，由各規則的動作用詞決定，不寫死在版面裡。 */

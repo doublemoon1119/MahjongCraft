@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game
 
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.BuiltInGameActionIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameAction
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -26,7 +26,7 @@ class DecisionHudActionDisplayOrderTest {
             BuiltInGameActionIds.PON,
         )
 
-        val sorted = shuffled.sortedBy { texts.actionOrder(BuiltInRuleModuleIds.RIICHI, it) }
+        val sorted = shuffled.sortedBy { texts.actionOrder(RiichiRuleModuleIds.RIICHI, it) }
 
         assertEquals(
             expected = listOf(
@@ -44,7 +44,7 @@ class DecisionHudActionDisplayOrderTest {
     @Test
     fun `every kan variant shares the same order`() {
         val orders = listOf(BuiltInGameActionIds.KAN_OPEN, BuiltInGameActionIds.KAN_CLOSED, BuiltInGameActionIds.KAN_ADDED)
-            .map { texts.actionOrder(BuiltInRuleModuleIds.RIICHI, it) }
+            .map { texts.actionOrder(RiichiRuleModuleIds.RIICHI, it) }
 
         assertEquals(1, orders.distinct().size, "kan variants must share one order: $orders")
     }
@@ -53,15 +53,15 @@ class DecisionHudActionDisplayOrderTest {
     @Test
     fun `riichi actions sort after the built-in ones`() {
         val tsumo = assertNotNull(
-            actual = texts.actionOrder(BuiltInRuleModuleIds.RIICHI, BuiltInGameActionIds.TSUMO),
+            actual = texts.actionOrder(RiichiRuleModuleIds.RIICHI, BuiltInGameActionIds.TSUMO),
             message = "expected tsumo to be registered",
         )
         val riichi = assertNotNull(
-            actual = texts.actionOrder(BuiltInRuleModuleIds.RIICHI, RiichiGameAction.Riichi.id),
+            actual = texts.actionOrder(RiichiRuleModuleIds.RIICHI, RiichiGameAction.Riichi.id),
             message = "expected riichi to be registered",
         )
         val kyuushuKyuuhai = assertNotNull(
-            actual = texts.actionOrder(BuiltInRuleModuleIds.RIICHI, RiichiExhaustiveDrawReason.KyuushuKyuuhai.id),
+            actual = texts.actionOrder(RiichiRuleModuleIds.RIICHI, RiichiExhaustiveDrawReason.KyuushuKyuuhai.id),
             message = "expected kyuushu kyuuhai to be registered",
         )
 
@@ -74,6 +74,6 @@ class DecisionHudActionDisplayOrderTest {
     /** 沒有登記順序的動作（例如第三方規則的特殊動作）由呼叫端排在最後。 */
     @Test
     fun `an unregistered action has no order`() {
-        assertNull(texts.actionOrder(BuiltInRuleModuleIds.RIICHI, "example:special"))
+        assertNull(texts.actionOrder(RiichiRuleModuleIds.RIICHI, "example:special"))
     }
 }

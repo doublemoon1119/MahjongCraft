@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.logic.base
 
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiTileOrder
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanTileOrder
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiTileOrder
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanTileOrder
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -12,8 +12,6 @@ import com.doublemoon1119.mahjongcraft.format.protocol.model.RuleDecisionTimingD
 import com.doublemoon1119.mahjongcraft.format.protocol.model.SuitDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInMatchEndReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.BuiltInGameActionIds
@@ -36,6 +34,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveD
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundOutcomeDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.RuleWordingRegistryImpl
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -231,8 +232,8 @@ class HistoryRoundEventPresentationTest {
         )
         val kan = events(HistoryReplayFactDto.KnownAction(HistoryFactTypeKeys.ACTION_ACCEPTED, null, HistoryActionTypeKeys.KAN, emptyList(), emptyList(), null))
 
-        assertEquals(RiichiTranslationKeys.HISTORY_ACTION_KAN, presenter.present(kan, BuiltInRuleModuleIds.RIICHI).transactions.single().facts.single().text.string)
-        assertEquals(MinecraftHistoryScreenKeys.ROUND_ACTION_KAN, presenter.present(kan, BuiltInRuleModuleIds.TAIWAN).transactions.single().facts.single().text.string)
+        assertEquals(RiichiTranslationKeys.HISTORY_ACTION_KAN, presenter.present(kan, RiichiRuleModuleIds.RIICHI).transactions.single().facts.single().text.string)
+        assertEquals(MinecraftHistoryScreenKeys.ROUND_ACTION_KAN, presenter.present(kan, TaiwanRuleModuleIds.TAIWAN).transactions.single().facts.single().text.string)
     }
 
     /** 槓牌簡寫與 namespaced 動作 ID 都應解析至相同的槓牌用語。 */

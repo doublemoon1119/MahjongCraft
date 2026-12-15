@@ -20,6 +20,8 @@ kotlin {
                 implementation(project(":mahjong-format:mahjong-format-protocol"))
                 implementation(project(":mahjong-format:mahjong-format-persistence"))
                 implementation(project(":mahjong-extension-api"))
+                implementation(project(":mahjong-rules:riichi:mahjong-rules-riichi"))
+                implementation(project(":mahjong-rules:taiwan:mahjong-rules-taiwan"))
                 implementation(libs.kotlinx.serialization.json)
             }
         }

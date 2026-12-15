@@ -1,16 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.TaiwanRoundOutcomeIds
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.TaiwanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanDiscardReadinessAnalyzer
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanGameAction
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanPlayerTileAreaIds
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanPublicIndicatorIds
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanReadyKind
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.BuiltInGameActionIds
@@ -76,6 +66,16 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.sound.BuiltInGameActio
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.BuiltInRoundInfoLineKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.BuiltInMinecraftTileAppearanceIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanRoundOutcomeIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinSettlementIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanDiscardReadinessAnalyzer
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanGameAction
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanPlayerTileAreaIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanPublicIndicatorIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanReadyKind
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 
 /**
  * 台麻的 Minecraft 呈現整合，與平台無關的台麻 extension 使用同一個 extension ID。
@@ -86,7 +86,7 @@ object BundledTaiwanMinecraftExtension : MinecraftMahjongExtension {
     override val id: String = MahjongCraftMetadata.id("taiwan")
 
     override fun registerTileAssets(registry: MinecraftTileAssetRegistrar) {
-        registry.register(MinecraftRuleTileAppearanceDefinition(BuiltInRuleModuleIds.TAIWAN, BuiltInMinecraftTileAppearanceIds.DEFAULT))
+        registry.register(MinecraftRuleTileAppearanceDefinition(TaiwanRuleModuleIds.TAIWAN, BuiltInMinecraftTileAppearanceIds.DEFAULT))
         registry.register(MinecraftTileAssetDefinition(TaiwanTileTypes.SPRING, "flower_spring"))
         registry.register(MinecraftTileAssetDefinition(TaiwanTileTypes.SUMMER, "flower_summer"))
         registry.register(MinecraftTileAssetDefinition(TaiwanTileTypes.AUTUMN, "flower_autumn"))
@@ -98,13 +98,13 @@ object BundledTaiwanMinecraftExtension : MinecraftMahjongExtension {
     }
 
     override fun registerRuleModuleDisplayNames(registry: RuleModuleDisplayNameRegistrar) {
-        registry.register(RuleModuleDisplayNameDefinition(BuiltInRuleModuleIds.TAIWAN, TaiwanTranslationKeys.RULE_NAME))
+        registry.register(RuleModuleDisplayNameDefinition(TaiwanRuleModuleIds.TAIWAN, TaiwanTranslationKeys.RULE_NAME))
     }
 
     override fun registerGameActionVocabulary(registry: GameActionVocabularyRegistrar) {
         registry.register(
             definition = GameActionVocabularyDefinition(
-                ruleModuleId = BuiltInRuleModuleIds.TAIWAN,
+                ruleModuleId = TaiwanRuleModuleIds.TAIWAN,
                 actionId = TaiwanGameAction.RevealFlower.id,
                 vocabulary = GameActionVocabulary(
                     labelKey = TaiwanTranslationKeys.ACTION_REVEAL_FLOWER,
@@ -116,7 +116,7 @@ object BundledTaiwanMinecraftExtension : MinecraftMahjongExtension {
         )
         registry.register(
             definition = GameActionVocabularyDefinition(
-                ruleModuleId = BuiltInRuleModuleIds.TAIWAN,
+                ruleModuleId = TaiwanRuleModuleIds.TAIWAN,
                 actionId = TaiwanGameAction.DeclareReady.id,
                 vocabulary = GameActionVocabulary(
                     labelKey = TaiwanTranslationKeys.ACTION_DECLARE_READY,
@@ -129,7 +129,7 @@ object BundledTaiwanMinecraftExtension : MinecraftMahjongExtension {
         // 台灣麻將把胡別人打出的牌說成「胡牌」，不是「榮和」。
         registry.register(
             definition = GameActionVocabularyDefinition(
-                ruleModuleId = BuiltInRuleModuleIds.TAIWAN,
+                ruleModuleId = TaiwanRuleModuleIds.TAIWAN,
                 actionId = BuiltInGameActionIds.RON,
                 vocabulary = GameActionVocabulary(labelKey = TaiwanTranslationKeys.ACTION_HU, messageKey = TaiwanTranslationKeys.ACTION_HU_MESSAGE, order = HU_ACTION_ORDER),
             ),
@@ -145,7 +145,7 @@ object BundledTaiwanMinecraftExtension : MinecraftMahjongExtension {
             TaiwanDiscardReadinessAnalyzer.StatusIds.WIN_BELOW_MINIMUM to TaiwanTranslationKeys.HUD_WIN_BELOW_MINIMUM,
             TaiwanDiscardReadinessAnalyzer.StatusIds.WIN_NOT_AVAILABLE to TaiwanTranslationKeys.HUD_WIN_NOT_AVAILABLE,
         ).forEach { (statusId, translationKey) ->
-            registry.register(DecisionStatusDisplayNameDefinition(BuiltInRuleModuleIds.TAIWAN, statusId, translationKey))
+            registry.register(DecisionStatusDisplayNameDefinition(TaiwanRuleModuleIds.TAIWAN, statusId, translationKey))
         }
     }
 
@@ -165,7 +165,7 @@ object BundledTaiwanMinecraftExtension : MinecraftMahjongExtension {
     override fun registerRoundInfoPresentations(registry: RoundInfoLineDisplayRegistrar) {
         registry.register(RoundInfoLineDisplayDefinition(TAIWAN_ROUND_TITLE_LINE, RoundInfoLineDisplay(TaiwanTranslationKeys.ROUND_INFO_TITLE)))
         registry.register(RoundInfoLineDisplayDefinition(TAIWAN_DEALER_STREAK_LINE, RoundInfoLineDisplay(TaiwanTranslationKeys.ROUND_INFO_DEALER_STREAK)))
-        registry.register(RoundInfoLineProviderDefinition(BuiltInRuleModuleIds.TAIWAN, RoundInfoLineProvider(::taiwanRoundInfoLines)))
+        registry.register(RoundInfoLineProviderDefinition(TaiwanRuleModuleIds.TAIWAN, RoundInfoLineProvider(::taiwanRoundInfoLines)))
     }
 
     /** 登記台灣麻將吃、碰、槓、胡牌、自摸與宣告聽牌的宣告語音。 */
@@ -178,7 +178,7 @@ object BundledTaiwanMinecraftExtension : MinecraftMahjongExtension {
             BuiltInGameActionSoundIds.TSUMO to TaiwanGameActionVoiceSoundIds.TSUMO,
             TaiwanGameAction.DeclareReady.id to TaiwanGameActionVoiceSoundIds.READY,
         ).forEach { (actionId, soundId) ->
-            registry.register(GameActionSoundDefinition(BuiltInRuleModuleIds.TAIWAN, actionId, GameActionSoundPresentation(soundId)))
+            registry.register(GameActionSoundDefinition(TaiwanRuleModuleIds.TAIWAN, actionId, GameActionSoundPresentation(soundId)))
         }
     }
 
@@ -190,7 +190,7 @@ object BundledTaiwanMinecraftExtension : MinecraftMahjongExtension {
     /** 花牌區在牌譜上標示為「花牌」，補花流程稱為「補花」。 */
     override fun registerHistoryTileSetAsideDisplays(registry: HistoryTileSetAsideDisplayRegistrar) {
         registry.register(HistoryTileAreaDisplayDefinition(TaiwanPlayerTileAreaIds.FLOWERS, TaiwanTranslationKeys.HISTORY_TILE_AREA_FLOWERS))
-        registry.register(HistoryTileReplacementDisplayDefinition(BuiltInRuleModuleIds.TAIWAN, TaiwanTranslationKeys.HISTORY_REPLACEMENT))
+        registry.register(HistoryTileReplacementDisplayDefinition(TaiwanRuleModuleIds.TAIWAN, TaiwanTranslationKeys.HISTORY_REPLACEMENT))
     }
 
     override fun registerExhaustiveDrawReasonDisplayNames(registry: ExhaustiveDrawReasonDisplayNameRegistrar) {
@@ -212,7 +212,7 @@ object BundledTaiwanMinecraftExtension : MinecraftMahjongExtension {
 
     override fun registerWinSettlementPresentationTemplates(registry: WinSettlementPresentationTemplateRegistrar) {
         registry.register(TaiwanWinSettlementTemplates.TEMPLATE)
-        registry.register(WinSettlementRuleTemplateBindingDefinition(BuiltInRuleModuleIds.TAIWAN, TaiwanWinSettlementTemplates.TEMPLATE_KEY))
+        registry.register(WinSettlementRuleTemplateBindingDefinition(TaiwanRuleModuleIds.TAIWAN, TaiwanWinSettlementTemplates.TEMPLATE_KEY))
         registry.register(
             definition = WinSettlementPresentationFieldProviderDefinition(TaiwanWinSettlementTemplates.FLOWERS_LABEL) {
                 PresentationValue.TextValue(TaiwanTranslationKeys.SETTLEMENT_FLOWERS)
@@ -296,7 +296,7 @@ object BundledTaiwanMinecraftExtension : MinecraftMahjongExtension {
     }
 
     override fun registerTableTileLayoutProfiles(registry: TableTileLayoutProfileRegistrar) {
-        registry.register(TableTileLayoutProfileDefinition(BuiltInRuleModuleIds.TAIWAN, TAIWAN_TABLE_TILE_LAYOUT))
+        registry.register(TableTileLayoutProfileDefinition(TaiwanRuleModuleIds.TAIWAN, TAIWAN_TABLE_TILE_LAYOUT))
     }
 }
 

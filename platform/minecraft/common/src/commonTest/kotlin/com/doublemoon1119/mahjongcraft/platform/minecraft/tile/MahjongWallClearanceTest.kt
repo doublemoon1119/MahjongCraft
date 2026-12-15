@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile
 
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSide
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftMahjongExtensions
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -122,7 +122,7 @@ class MahjongWallClearanceTest {
     /** @return 內建台麻登記的桌面牌位配置。 */
     private fun taiwanTileLayout(): TableTileLayoutProfile = TableTileLayoutProfileRegistryImpl().apply {
         BundledMinecraftMahjongExtensions.all.forEach { it.registerTableTileLayoutProfiles(this) }
-    }.profileFor(BuiltInRuleModuleIds.TAIWAN)
+    }.profileFor(TaiwanRuleModuleIds.TAIWAN)
 
     private companion object {
         /** 台麻有花牌時每面的墩數。 */
