@@ -189,6 +189,7 @@ class TablePropRestoration(
      * - 世界或搜尋範圍的區塊與保存實體尚未載入時等待範圍載入。
      * - 解析桌子之後 [matchId] 已不是場地目前的場次時為過時，不擺放。
      * - 完整擺好且桌中央沒有這一場生效中的預約時還清，仍被預約時保留；生成失敗時為失敗。
+     * - 算不出擺放內容（例如規則的描述丟出例外）時先移除這一場原有的物件，再把例外往外丟。
      *
      * @param server 呼叫端擷取的伺服器。
      * @param gameId 桌子識別碼。
@@ -201,8 +202,8 @@ class TablePropRestoration(
         unavailableOutcome(server, gameId)?.let { return it }
         val resolved = tableContexts.resolve(server, gameId, methodName) ?: return TablePropRestoreOutcome.Settled
         if (matchLookup.currentGame(gameId)?.matchId != matchId) return TablePropRestoreOutcome.Stale
-        val result = tablePropPresenter.present(
-            presentation = TablePropPresentation(
+        val presentation = try {
+            TablePropPresentation(
                 tableId = gameId,
                 matchId = matchId,
                 ruleModuleId = moduleRegistry.getModule(state.config).id,
@@ -213,9 +214,13 @@ class TablePropRestoration(
                 centerTilePlacements = arranger.arrange(resolved.location, resolved.facing, state, emptyList(), arranger.roundWallReach(state)).values
                     .filter { it.row.group == TableTileArrangement.CENTER_ROW_GROUP }
                     .map { it.placement },
-            ),
-        )
-        return when (result) {
+            )
+        } catch (failure: Exception) {
+            // 描述不出這一場的桌況時，桌上原有的擺法已不能代表它：先移除再回報失敗，不留下過時的物件。
+            tablePropPresenter.clear(gameId, matchId, resolved.location)
+            throw failure
+        }
+        return when (tablePropPresenter.present(presentation)) {
             TablePropPresentationResult.PRESENTED -> if (tablePropPresenter.hasActiveCenterReservation(gameId, matchId)) TablePropRestoreOutcome.Pending else TablePropRestoreOutcome.Settled
             TablePropPresentationResult.TABLE_NOT_FOUND -> TablePropRestoreOutcome.Settled
             TablePropPresentationResult.WAITING_FOR_CHUNKS -> TablePropRestoreOutcome.WaitingForArea

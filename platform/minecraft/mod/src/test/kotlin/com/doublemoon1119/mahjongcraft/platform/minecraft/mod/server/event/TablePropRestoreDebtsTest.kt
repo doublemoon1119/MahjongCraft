@@ -27,6 +27,20 @@ class TablePropRestoreDebtsTest {
         assertFalse(debts.record(tableId, matchId, TablePropRestoreOutcome.Failed))
     }
 
+    /** 桌子欠任何一場重擺時才算欠債，還清之後不算；別張桌子的債務不影響。 */
+    @Test
+    fun `a table owes a repaint until every debt of it is settled`() {
+        val debts = TablePropRestoreDebts()
+        val otherTable = Uuid.random()
+        debts.owe(tableId, matchId)
+        debts.owe(otherTable, Uuid.random())
+
+        assertTrue(debts.owes(tableId))
+        debts.record(tableId, matchId, TablePropRestoreOutcome.Settled)
+        assertFalse(debts.owes(tableId))
+        assertTrue(debts.owes(otherTable))
+    }
+
     /** 等待範圍載入時保留債務、不要求重試也不計入失敗次數。 */
     @Test
     fun `waiting for the area keeps the debt without spending retries`() {

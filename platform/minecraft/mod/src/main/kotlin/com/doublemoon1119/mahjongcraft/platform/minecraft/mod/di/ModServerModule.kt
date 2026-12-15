@@ -436,6 +436,7 @@ val modServerModule = module {
                 presentations = get(),
                 contextResolver = get(),
                 tableStateCodec = get(),
+                propRestoreDebts = get(),
             )
         }
         scoped<TableAdoptionPersistence>()

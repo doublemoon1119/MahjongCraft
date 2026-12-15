@@ -61,6 +61,15 @@ class TablePropRestoreDebts {
     @Synchronized
     fun owedDebts(): List<TablePropRestoreDebt> = owed.keys.toList()
 
+    /**
+     * 桌子是否欠任何一場重擺。
+     *
+     * @param tableId 桌子。
+     * @return 欠重擺時為 true。
+     */
+    @Synchronized
+    fun owes(tableId: Uuid): Boolean = owed.keys.any { it.tableId == tableId }
+
     /** 是否還有欠重擺的桌子。 */
     @Synchronized
     fun hasDebt(): Boolean = owed.isNotEmpty()

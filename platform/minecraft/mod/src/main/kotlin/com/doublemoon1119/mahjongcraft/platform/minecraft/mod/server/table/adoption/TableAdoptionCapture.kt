@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.Prese
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentedTables
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableActivations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableContextResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePropRestoreDebts
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSourceRegistry
@@ -28,7 +29,8 @@ import kotlin.uuid.toKotlinUuid
  * - 可用的桌子只在「已安定」時寫入紀錄，否則不寫，讀檔後重建：
  *   - 場地沒有加入後還沒結算的呈現工作（[OutstandingVenueWork]），包括排隊中、執行中與等待遊戲時間的工作，
  *     其中也包括開局的各個項目；這次重建之後也沒有中斷的呈現（[OutstandingVenueWork.isIncomplete]）；
- *   - 場地有對局時，發布器最後呈現的是同一場、同一開局，而且桌況等於目前的權威桌況。
+ *   - 場地有對局時，發布器最後呈現的是同一場、同一開局，而且桌況等於目前的權威桌況；
+ *   - 桌子不欠桌面物件重擺（[TablePropRestoreDebts]）：欠債時桌上的物件可能是過時的擺法，接手會把它們當成正確的留下。
  * - 保存名單是桌子搜尋範圍（[SEARCH_RADIUS]）內、所屬場地是這張桌子、只帶目前標記的受管理實體。搜尋範圍有區塊的實體還沒載入時
  *   名單可能缺漏，不寫紀錄。
  * - 這次執行期還沒登記的桌子，讀檔得到的紀錄原樣寫回（[TableAdoptionCandidates.remaining]）。
@@ -41,6 +43,7 @@ import kotlin.uuid.toKotlinUuid
  * @property presentations 各場次的表演識別碼。
  * @property contextResolver 解析桌子所在的世界。
  * @property tableStateCodec 桌況的保存格式。
+ * @property propRestoreDebts 欠桌面物件重擺的桌子。
  */
 class TableAdoptionCapture(
     private val sources: TableSourceRegistry,
@@ -51,6 +54,7 @@ class TableAdoptionCapture(
     private val presentations: ActiveTablePresentations,
     private val contextResolver: TableContextResolver,
     private val tableStateCodec: TableStateSnapshotPersistenceCodec,
+    private val propRestoreDebts: TablePropRestoreDebts,
 ) {
     /** 記錄擷取失敗的桌子。 */
     private val logger = mahjongCraftLogger(TableAdoptionCapture::class)
@@ -84,7 +88,7 @@ class TableAdoptionCapture(
      * @return 紀錄。沒有安定、找不到世界或控制點時為 null。
      */
     private fun captureReady(server: MinecraftServer, tableId: Uuid, ready: TableSource.Ready): TableAdoptionRecord? {
-        if (outstanding.has(tableId) || outstanding.isIncomplete(tableId)) return null
+        if (outstanding.has(tableId) || outstanding.isIncomplete(tableId) || propRestoreDebts.owes(tableId)) return null
         val stamp = sources.stamp(tableId) ?: return null
         val world = contextResolver.resolveWorld(server, ready.entry.location) ?: return null
         val game = matchLookup.currentGame(tableId)
