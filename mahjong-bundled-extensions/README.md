@@ -30,8 +30,10 @@ extension surface under the same extension IDs.
 
 ## Dependencies
 
-It depends only on [mahjong-extension-api](../mahjong-extension-api/README.md),
-which exposes the logic, AI, and Flow registration contracts it uses.
+It depends on [mahjong-extension-api](../mahjong-extension-api/README.md),
+which exposes the logic, AI, and Flow registration contracts it uses. It also depends on
+[mahjong-flow-server](../mahjong-flow/server/README.md) directly, because rule-specific use cases such as
+declaring riichi still live there.
 
 ## Testing
 

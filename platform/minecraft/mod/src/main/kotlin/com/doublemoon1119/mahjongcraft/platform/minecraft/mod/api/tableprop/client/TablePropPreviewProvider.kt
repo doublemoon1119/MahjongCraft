@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.client
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTarget
 import net.minecraft.client.multiplayer.ClientLevel

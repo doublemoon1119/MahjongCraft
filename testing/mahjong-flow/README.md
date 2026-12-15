@@ -20,6 +20,9 @@ This module is test-only and does not define production behavior or authoritativ
 
 It depends on [mahjong-logic](../../mahjong-logic/README.md),
 [mahjong-flow-common](../../mahjong-flow/common/README.md),
+[mahjong-flow-server](../../mahjong-flow/server/README.md),
+[mahjong-ai](../../mahjong-ai/README.md), the protocol and persistence formats in
+[mahjong-format](../../mahjong-format/README.md),
 [mahjong-bundled-extensions](../../mahjong-bundled-extensions/README.md),
 coroutines, coroutine test utilities, and Kotlin Serialization JSON.
 

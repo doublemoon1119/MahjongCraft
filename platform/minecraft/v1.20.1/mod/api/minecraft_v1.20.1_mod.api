@@ -29,19 +29,15 @@ public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecra
 }
 
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/AiCharacterPreviewDefinition {
-	public fun <init> (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/AiCharacterPreviewProvider;)V
+	public fun <init> (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/client/AiCharacterPreviewProvider;)V
 	public final fun getId ()Ljava/lang/String;
-	public final fun getProvider ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/AiCharacterPreviewProvider;
+	public final fun getProvider ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/client/AiCharacterPreviewProvider;
 }
 
 public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/AiCharacterPreviewHandle {
 	public abstract fun close ()V
 	public abstract fun getEntity ()Lnet/minecraft/world/entity/Entity;
 	public fun getPortraitRegion ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/AiCharacterPreviewRegion;
-}
-
-public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/AiCharacterPreviewProvider {
-	public abstract fun create (Lnet/minecraft/client/multiplayer/ClientLevel;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/character/AiCharacterDefinition;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/AiCharacterPreviewHandle;
 }
 
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/AiCharacterPreviewRegion {
@@ -91,6 +87,10 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/ch
 }
 
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/RoomVacancy$Companion {
+}
+
+public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/client/AiCharacterPreviewProvider {
+	public abstract fun create (Lnet/minecraft/client/multiplayer/ClientLevel;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/character/AiCharacterDefinition;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/AiCharacterPreviewHandle;
 }
 
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/event/GameEventContexts {
@@ -205,13 +205,13 @@ public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecra
 }
 
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/tableprop/TablePropPreviewDefinition {
-	public fun <init> (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/table/TablePropKindDefinition;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/tableprop/TablePropPreviewProvider;)V
+	public fun <init> (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/table/TablePropKindDefinition;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/tableprop/client/TablePropPreviewProvider;)V
 	public final fun getDefinition ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/table/TablePropKindDefinition;
 	public final fun getId ()Ljava/lang/String;
-	public final fun getProvider ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/tableprop/TablePropPreviewProvider;
+	public final fun getProvider ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/tableprop/client/TablePropPreviewProvider;
 }
 
-public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/tableprop/TablePropPreviewProvider {
+public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/tableprop/client/TablePropPreviewProvider {
 	public abstract fun create (Lnet/minecraft/client/multiplayer/ClientLevel;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/table/TablePropTarget;)Lnet/minecraft/world/entity/Entity;
 }
 

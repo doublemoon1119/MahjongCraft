@@ -1,0 +1,32 @@
+# Mahjong Flow Server API
+
+## Purpose
+
+`mahjong-flow-server-api` holds the extension points of the authoritative server: the resolvers, handlers and
+factories an extension registers, and the registrars it registers them through.
+
+## Responsibilities
+
+- Define the extension points for custom actions and commands, rule decisions, post-action and post-reaction
+  outcomes, win settlement details and round continuation, in `flow.server.api.extension`.
+- Define the matching registrars in `flow.server.api.registration`.
+
+## Boundaries
+
+The module holds contracts only. The use cases, coordinators, repositories and registries that call these
+extension points live in [mahjong-flow-server](../server/README.md), which extensions cannot see through
+[mahjong-extension-api](../../mahjong-extension-api/README.md). Its packages are protected public API; see
+[Public API Compatibility](../../docs/contributing/extensions-and-registries.md#public-api-compatibility).
+
+## Dependencies
+
+It depends on [mahjong-logic](../../mahjong-logic/README.md) and
+[mahjong-flow-common](../common/README.md).
+
+## Testing
+
+The module has no tests of its own; the server tests exercise these contracts through their registries.
+
+From the repository root, run
+`./gradlew :mahjong-flow:mahjong-flow-server-api:check "-PmahjongcraftTarget=core"` to check its reference
+signatures. See [CONTRIBUTING.md](../../CONTRIBUTING.md) for full verification.

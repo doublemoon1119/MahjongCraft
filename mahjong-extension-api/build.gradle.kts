@@ -21,7 +21,8 @@ kotlin {
             api(project(":mahjong-format:mahjong-format-protocol"))
             api(project(":mahjong-format:mahjong-format-persistence"))
             api(project(":mahjong-ai"))
-            api(project(":mahjong-flow:mahjong-flow-server"))
+            api(project(":mahjong-flow:mahjong-flow-server-api"))
+            implementation(project(":mahjong-flow:mahjong-flow-server"))
         }
 
         commonTest.dependencies {

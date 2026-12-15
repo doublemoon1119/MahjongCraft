@@ -12,12 +12,14 @@ clients and servers. The data formats for transport and persistence live in
 | --- | --- |
 | [common](common/README.md) | Shared application state, events, snapshots, timing, and presentation requests. |
 | [client](client/README.md) | Client-side state derived from authoritative updates. |
+| [server-api](server-api/README.md) | Extension points and registrars of the authoritative server. |
 | [server](server/README.md) | Authoritative use cases, orchestration, visibility, AI driving, and lifecycle. |
 
 ## Dependency direction
 
 The common module builds on `mahjong-logic`. Client and server consume common
-contracts. Platform adapters compose the modules without moving platform code into
+contracts. The server API holds only the server's extension points, so extensions
+can depend on it without seeing the server itself. Platform adapters compose the modules without moving platform code into
 them.
 
 The `core` selection includes these modules; it selects a project graph, not a

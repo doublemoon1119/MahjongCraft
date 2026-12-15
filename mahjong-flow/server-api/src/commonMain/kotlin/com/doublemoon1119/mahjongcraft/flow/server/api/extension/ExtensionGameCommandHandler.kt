@@ -3,13 +3,12 @@ package com.doublemoon1119.mahjongcraft.flow.server.api.extension
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExtensionGameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import kotlin.uuid.Uuid
 
 /**
  * 執行一種規則擴充命令。
  *
- * AI 送出的命令只在權威遊戲仍處於該 AI 決策所依據的狀態時才套用（見 [GameRepository.withExpectedGame]），因此 AI 可能送出的命令
+ * AI 送出的命令只在權威遊戲仍處於該 AI 決策所依據的狀態時才套用（見 flow server 的 `GameRepository.withExpectedGame`），因此 AI 可能送出的命令
  * 必須遵守：對該局最多做一次權威寫入，且呈現等副作用都在這次寫入成功之後才發布。寫入前發現局面已改變時，
  * 寫入會以例外中止，此時命令不得已經發布任何副作用。同一個命令寫入該局兩次會被視為違反契約並停止這次推進。
  *

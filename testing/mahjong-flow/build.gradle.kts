@@ -13,6 +13,10 @@ kotlin {
             implementation(libs.kotlinx.coroutines.test)
             implementation(project(":mahjong-logic"))
             implementation(project(":mahjong-flow:mahjong-flow-common"))
+            implementation(project(":mahjong-flow:mahjong-flow-server"))
+            implementation(project(":mahjong-format:mahjong-format-protocol"))
+            implementation(project(":mahjong-format:mahjong-format-persistence"))
+            implementation(project(":mahjong-ai"))
             api(project(":mahjong-bundled-extensions"))
         }
         jvmMain.dependencies {

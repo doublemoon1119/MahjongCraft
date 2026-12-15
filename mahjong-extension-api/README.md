@@ -58,8 +58,10 @@ module opts in. Package names are relative to `com.doublemoon1119.mahjongcraft`.
 ## Dependencies
 
 This facade exposes APIs from [mahjong-logic](../mahjong-logic/README.md),
-[mahjong-ai](../mahjong-ai/README.md), and the common, server, network DTO, and
-persistence format parts of [mahjong-flow](../mahjong-flow/README.md).
+[mahjong-ai](../mahjong-ai/README.md), the protocol and persistence formats in
+[mahjong-format](../mahjong-format/README.md), and the common and server API parts of
+[mahjong-flow](../mahjong-flow/README.md). It uses the flow server only as an implementation
+dependency, so extensions see its extension points but not its use cases, coordinators or repositories.
 
 ## Testing
 

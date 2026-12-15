@@ -38,6 +38,8 @@ Application service layer.
     requests, and repository interfaces.
   - `:mahjong-flow:mahjong-flow-client`: Client-side state and Use Case implementations derived from
     authoritative updates.
+  - `:mahjong-flow:mahjong-flow-server-api`: Extension points and registrars of the authoritative server.
+    Extensions see the server through this module only.
   - `:mahjong-flow:mahjong-flow-server`: Authoritative Use Cases, orchestration, visibility, AI driving,
     and lifecycle.
 - **Characteristics**:
@@ -45,7 +47,7 @@ Application service layer.
   - Core of asynchronous operations — introduces Coroutines for non-blocking workflows.
   - Repository contracts live in Flow; platform adapters provide their runtime implementations.
 
-The source directories remain `mahjong-flow/common`, `client` and `server`. Their Gradle project names are
+The source directories remain `mahjong-flow/common`, `client`, `server-api` and `server`. Their Gradle project names are
 deliberately prefixed to avoid duplicate artifact names such as `common`.
 
 ### `:mahjong-format`
@@ -169,9 +171,9 @@ All modules must strictly follow the rules below to form a one-way dependency ch
 - **Platform access to domain types**: `platform` modules may directly depend on `:mahjong-logic` for
   immutable domain models, value objects, rule-neutral contracts, and identifiers needed by adapters. This is
   still a one-way outer-to-inner dependency; it does not authorize the platform to own business rules.
-- **Platform API**: `platform` modules use the core through the extension API and the core's `platform`
-  subpackages, whose declarations carry the `@MahjongCraftPlatformApi` opt-in marker. They do not import the
-  core's `internal` subpackages. See
+- **Platform API**: besides the extension API and the Flow server's application services, `platform` modules
+  use the core's `platform` subpackages, whose declarations carry the `@MahjongCraftPlatformApi` opt-in marker.
+  They do not import the core's `internal` subpackages. See
   [Public API Compatibility](extensions-and-registries.md#public-api-compatibility) for the three layers.
 - **Authoritative state changes**: Production platform code must route every authoritative game-state change
   through a `:mahjong-flow` use case or coordinator. It must not copy or mutate `TableState`, hands, tile

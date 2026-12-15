@@ -13,7 +13,8 @@
 - Apply visibility policy, publish snapshots to players and observers, and manage server-session lifecycle.
 - Track which venue each player belongs to.
 - Record history events, answer history queries, and run headless history generation.
-- Host extensible outcome, continuation, and rule decision registries.
+- Host extensible outcome, continuation, and rule decision registries. Their extension points and
+  registrars live in [mahjong-flow-server-api](../server-api/README.md).
 
 ## Boundaries
 
@@ -24,7 +25,7 @@ parse Minecraft commands, or choose a concrete persistence backend.
 
 It depends on [mahjong-logic](../../mahjong-logic/README.md),
 [mahjong-ai](../../mahjong-ai/README.md), [mahjong-flow-common](../common/README.md),
-and coroutines.
+[mahjong-flow-server-api](../server-api/README.md), and coroutines.
 
 ## Dependency injection
 
