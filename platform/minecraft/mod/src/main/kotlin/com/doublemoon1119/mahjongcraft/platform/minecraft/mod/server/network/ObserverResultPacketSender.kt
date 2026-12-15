@@ -1,5 +1,3 @@
-@file:OptIn(MahjongCraftInternalApi::class)
-
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
@@ -12,7 +10,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverConn
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverResultSender
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverVenueSource
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents

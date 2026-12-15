@@ -1,8 +1,5 @@
-@file:OptIn(MahjongCraftInternalApi::class)
-
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TableOwnedPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinCelebrationEffectScheduler
 import net.minecraft.core.BlockPos

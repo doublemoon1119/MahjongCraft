@@ -1,5 +1,3 @@
-@file:OptIn(MahjongCraftInternalApi::class)
-
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest
 
 import com.doublemoon1119.mahjongcraft.flow.api.event.MatchCompletion
@@ -13,7 +11,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecision
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInMatchEndReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MahjongCraftEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MatchEndedListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableController

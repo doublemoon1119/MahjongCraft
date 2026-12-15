@@ -1,5 +1,3 @@
-@file:OptIn(MahjongCraftInternalApi::class)
-
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuidOrNull
@@ -13,7 +11,6 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlS
 import com.doublemoon1119.mahjongcraft.format.protocol.message.toDto
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.ClientRequestIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry

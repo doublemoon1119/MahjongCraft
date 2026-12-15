@@ -1,12 +1,10 @@
-@file:OptIn(MahjongCraftInternalApi::class)
-
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap
 
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.platform.WinRoundContinuationChain
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigUpdateResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.WorldScope
@@ -69,7 +67,7 @@ import kotlin.uuid.toKotlinUuid
  * @property stopTimings 停止世界時各段等待的預設時限。開發工具在準備存檔時提供 [WorldStopTimings] 時，那次存檔改用它。
  * @property beforePublish 發布前呼叫，只供測試在發布前放入競爭者。
  */
-@MahjongCraftInternalApi
+@MahjongCraftPlatformApi
 class WorldRuntimeLifecycle(
     private val koin: Koin,
     private val developmentTools: List<MahjongCraftDevelopmentEntrypoint>,

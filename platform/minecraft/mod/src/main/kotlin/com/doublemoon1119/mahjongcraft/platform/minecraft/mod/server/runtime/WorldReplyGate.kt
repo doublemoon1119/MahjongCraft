@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import kotlinx.coroutines.CoroutineDispatcher
 import net.minecraft.server.level.ServerPlayer
 
@@ -14,7 +14,7 @@ import net.minecraft.server.level.ServerPlayer
  * @property holder 保存目前執行環境的 [WorldRuntimeHolder]。
  * @property dispatchers 提供伺服器主執行緒的 dispatcher；背景工作送出結果前切到主執行緒重驗。
  */
-@MahjongCraftInternalApi
+@MahjongCraftPlatformApi
 class WorldReplyGate(
     private val source: WorldScopeSource,
     private val holder: WorldRuntimeHolder,

@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import org.koin.core.Koin
 import org.koin.core.scope.Scope
@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * @property koin 用來確認清理後是否仍保留 scope 的 Koin。沒有 scope 時為 null。
  * @property scope 這次開啟的 Koin scope。沒有 scope 時為 null，例如測試直接建立的執行環境。
  */
-@MahjongCraftInternalApi
+@MahjongCraftPlatformApi
 class WorldRuntimeResources(private val koin: Koin?, private val scope: Scope?) {
     /** 清理的記錄器。 */
     private val logger = mahjongCraftLogger(WorldRuntimeResources::class)

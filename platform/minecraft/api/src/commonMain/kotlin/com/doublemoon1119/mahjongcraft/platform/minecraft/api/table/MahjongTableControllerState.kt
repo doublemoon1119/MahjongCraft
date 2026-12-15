@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.api.table
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
+import kotlin.jvm.JvmSynthetic
 import kotlin.uuid.Uuid
 
 /**
@@ -36,7 +37,9 @@ class MahjongTableControllerState(
         private set
 
     /** 桌子 ID 或時間軸改變之後呼叫，由 MahjongCraft 設定。在改變狀態的同一個執行緒上呼叫。 */
-    @MahjongCraftInternalApi
+    @MahjongCraftPlatformApi
+    @get:JvmSynthetic
+    @set:JvmSynthetic
     var busyObserver: (() -> Unit)? = null
 
     /** 桌上目前呈現的場次。還沒有呈現過任何一場時為 null。 */
@@ -52,7 +55,8 @@ class MahjongTableControllerState(
      * @param matchId 開局的場次。
      * @return 換成新的一場時為 `true`。
      */
-    @MahjongCraftInternalApi
+    @MahjongCraftPlatformApi
+    @JvmSynthetic
     fun beginMatch(matchId: Uuid): Boolean {
         if (presentedMatchId == matchId) return false
         presentedMatchId = matchId
@@ -84,7 +88,8 @@ class MahjongTableControllerState(
      *
      * @param endGameTime 新的絕對遊戲時間期限。
      */
-    @MahjongCraftInternalApi
+    @MahjongCraftPlatformApi
+    @JvmSynthetic
     fun extendPresentationUntil(endGameTime: Long) {
         if (endGameTime <= presentationBusyUntilGameTime) return
         presentationBusyUntilGameTime = endGameTime
@@ -97,7 +102,8 @@ class MahjongTableControllerState(
      *
      * @param endGameTime 新的絕對遊戲時間期限。
      */
-    @MahjongCraftInternalApi
+    @MahjongCraftPlatformApi
+    @JvmSynthetic
     fun extendContinuingWinPresentationUntil(endGameTime: Long) {
         if (endGameTime <= continuingWinPresentationBusyUntilGameTime) return
         continuingWinPresentationBusyUntilGameTime = endGameTime
@@ -110,7 +116,8 @@ class MahjongTableControllerState(
      *
      * @param currentGameTime 目前的絕對遊戲時間。
      */
-    @MahjongCraftInternalApi
+    @MahjongCraftPlatformApi
+    @JvmSynthetic
     fun endPresentations(currentGameTime: Long) {
         if (presentationBusyUntilGameTime <= currentGameTime && continuingWinPresentationBusyUntilGameTime <= currentGameTime) return
         presentationBusyUntilGameTime = minOf(presentationBusyUntilGameTime, currentGameTime)
@@ -127,7 +134,8 @@ class MahjongTableControllerState(
      * @param continuingWinPresentationBusyUntilGameTime 存檔中的中途胡牌呈現期限。
      * @param presentedMatchId 存檔中呈現的場次。
      */
-    @MahjongCraftInternalApi
+    @MahjongCraftPlatformApi
+    @JvmSynthetic
     fun restore(
         tableId: Uuid?,
         presentationBusyUntilGameTime: Long,

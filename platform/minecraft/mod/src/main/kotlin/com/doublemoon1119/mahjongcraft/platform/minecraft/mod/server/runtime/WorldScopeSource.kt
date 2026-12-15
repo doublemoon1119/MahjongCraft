@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolution
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import net.minecraft.server.MinecraftServer
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
@@ -17,7 +17,7 @@ import kotlin.reflect.KClass
  *
  * @property server 這次開啟的伺服器。
  */
-@MahjongCraftInternalApi
+@MahjongCraftPlatformApi
 class WorldScopeSource(val server: MinecraftServer) {
     /** 開啟時組成的胡牌後續判定。尚未組成時為 null。 */
     private val winRoundContinuation = AtomicReference<WinRoundContinuationResolution?>(null)

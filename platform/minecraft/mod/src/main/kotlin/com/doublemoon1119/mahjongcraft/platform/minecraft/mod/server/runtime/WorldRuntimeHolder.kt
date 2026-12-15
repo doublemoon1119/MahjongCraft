@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import net.minecraft.server.MinecraftServer
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
@@ -17,7 +17,7 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
  * 只有開啟流程會發布，只有執行環境的清理與開啟前的殘留撤除會撤除。
  */
 @OptIn(ExperimentalAtomicApi::class)
-@MahjongCraftInternalApi
+@MahjongCraftPlatformApi
 class WorldRuntimeHolder {
     /** 目前的執行環境。沒有開啟存檔時為 null。 */
     private val current = AtomicReference<WorldRuntime?>(null)

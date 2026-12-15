@@ -187,7 +187,7 @@ layer, such as a table rim, even when waterlogged, but must not cover where tile
 block or fluid in the play layer blocks a waiting room from starting.
 
 The state keeps the table ID and two presentation timelines that only ever extend. Integrations
-read it but never change it: extending and restoring are marked `MahjongCraftInternalApi`, and the
+read it but never change it: extending and restoring are marked `MahjongCraftPlatformApi` and hidden from Java, and the
 loader adapter provides the save and load functions. Loader modules also provide the block-side
 contract, interaction and removal hooks, because they need native world types.
 

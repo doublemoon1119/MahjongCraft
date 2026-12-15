@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 
 /**
  * 一般入口與事件監聽器的種類，決定存檔在哪些 [WorldAdmission] 階段收到它。
@@ -9,7 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftIntern
  * - [BUSINESS]：玩家請求、會改權威狀態或發送結果的處理、呈現更新。只在就緒時收到。
  * - [CLEANUP]：只釋放或收斂記憶體內資源，不起新的交易、不發送結果。就緒與停止時收到。
  */
-@MahjongCraftInternalApi
+@MahjongCraftPlatformApi
 enum class WorldEntryKind {
     /** 載入類事件的記錄。 */
     COLLECT,

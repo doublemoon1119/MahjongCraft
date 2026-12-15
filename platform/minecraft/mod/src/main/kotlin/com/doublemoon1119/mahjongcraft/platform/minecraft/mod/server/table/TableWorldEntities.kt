@@ -1,8 +1,6 @@
-@file:OptIn(MahjongCraftInternalApi::class)
-
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
@@ -21,7 +19,7 @@ import kotlin.uuid.Uuid
  *
  * @property clearers 每一種桌上實體的搜尋與清除。
  */
-@MahjongCraftInternalApi
+@MahjongCraftPlatformApi
 class TableWorldEntities(private val clearers: List<TableWorldEntityClearer>) {
     /**
      * 清除一張桌子在世界中的所有實體，以及各實作連帶清除的記憶體紀錄。

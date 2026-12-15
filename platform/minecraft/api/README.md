@@ -18,8 +18,8 @@ project path is `:minecraft_api`; the source directory is `platform/minecraft/ap
 
 - The public declarations are in `com.doublemoon1119.mahjongcraft.platform.minecraft.api`; their
   reference signatures are in `api/minecraft_api.api`. Declarations marked `@MahjongCraftPlatformApi`
-  or `@MahjongCraftInternalApi` are for MahjongCraft's own modules only and are not part of the
-  extension API.
+  are for MahjongCraft's own modules only, are left out of the reference signatures and are not part of
+  the extension API.
 - It does not call Minecraft, a loader or dependency injection, and holds no registry
   implementations. Those stay in [Minecraft common](../common/README.md), which depends on this
   module.

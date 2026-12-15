@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development
 
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.WinRoundContinuationResolver
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldScopeSource
 import kotlin.reflect.KClass
 
@@ -12,7 +12,7 @@ import kotlin.reflect.KClass
  * - 提供的物件寫進這次開啟的 [WorldScopeSource]；開發工具的 Koin 模組在存檔 scope 中以型別化定義讀取它，讓解析器與其他存檔服務
  *   使用同一個實例。
  */
-@MahjongCraftInternalApi
+@MahjongCraftPlatformApi
 interface DevelopmentWorldPreparation {
     /**
      * 登記這次存檔的胡牌後續解析器。
@@ -40,5 +40,5 @@ interface DevelopmentWorldPreparation {
  * @param instance 物件。
  * @throws IllegalStateException 準備已經結束，或這個型別已經提供過時拋出。
  */
-@MahjongCraftInternalApi
+@MahjongCraftPlatformApi
 inline fun <reified T : Any> DevelopmentWorldPreparation.provide(instance: T) = provide(T::class, instance)

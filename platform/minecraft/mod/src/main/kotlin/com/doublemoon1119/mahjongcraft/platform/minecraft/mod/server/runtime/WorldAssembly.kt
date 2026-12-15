@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.ServerStopRunner.StopStep
 import org.koin.core.scope.Scope
 import java.util.concurrent.atomic.AtomicBoolean
@@ -15,7 +15,7 @@ import kotlin.reflect.KClass
  * @property scope 這次開啟的 Koin scope。
  * @property stopSteps 這次開啟附加的關服收尾步驟。
  */
-@MahjongCraftInternalApi
+@MahjongCraftPlatformApi
 class WorldAssembly internal constructor(
     private val scope: Scope,
     private val stopSteps: WorldStopSteps,
@@ -75,5 +75,5 @@ class WorldAssembly internal constructor(
  * @return 這次存檔的物件。
  * @throws IllegalStateException 組裝已經結束時拋出。
  */
-@MahjongCraftInternalApi
+@MahjongCraftPlatformApi
 inline fun <reified T : Any> WorldAssembly.get(): T = get(T::class)

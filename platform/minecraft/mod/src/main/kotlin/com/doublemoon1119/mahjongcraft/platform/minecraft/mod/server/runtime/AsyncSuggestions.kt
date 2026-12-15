@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.mojang.brigadier.suggestion.Suggestions
 import com.mojang.brigadier.suggestion.SuggestionsBuilder
 import kotlinx.coroutines.CoroutineScope
@@ -18,7 +18,7 @@ import java.util.concurrent.CompletableFuture
  * @param collect 查詢並建立候選。
  * @return 補全結果。
  */
-@MahjongCraftInternalApi
+@MahjongCraftPlatformApi
 fun CoroutineScope.suggestAsync(builder: SuggestionsBuilder, collect: suspend () -> Suggestions): CompletableFuture<Suggestions> {
     val future = CompletableFuture<Suggestions>()
     val job = launch { future.complete(collect()) }

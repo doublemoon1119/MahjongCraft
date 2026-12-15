@@ -10,7 +10,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.SetHandSortPrefe
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetentionCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.AiCharacterManager
@@ -153,7 +153,7 @@ import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.HistoryOutb
  * @property historyCommand 牌譜指令的處理。
  * @property configCommand 設定指令的處理。
  */
-@MahjongCraftInternalApi
+@MahjongCraftPlatformApi
 class WorldEntryServices internal constructor(
     val serverHolder: ServerHolder,
     val playerIdentityStore: ServerPlayerIdentityStore,

@@ -1,8 +1,5 @@
-@file:OptIn(MahjongCraftInternalApi::class)
-
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestDurationHistogram
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestTableFlag
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestTableTimeline

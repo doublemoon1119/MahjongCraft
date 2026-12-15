@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
@@ -11,7 +11,7 @@ import kotlin.uuid.Uuid
  *
  * 實作只用這三項找實體，不經位置索引或目前伺服器解析世界，所以在兩者已解除時也能使用。各實作只處理自己負責的實體類型。
  */
-@MahjongCraftInternalApi
+@MahjongCraftPlatformApi
 interface TableWorldEntityClearer {
     /**
      * 找出 [clearIn] 會移除的實體，不移除也不改動任何紀錄。

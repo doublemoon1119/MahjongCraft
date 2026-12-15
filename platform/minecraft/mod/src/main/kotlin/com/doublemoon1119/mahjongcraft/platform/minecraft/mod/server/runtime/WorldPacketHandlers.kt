@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.C2SChannel
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap
  * - 處理在伺服器主執行緒呼叫，參數與 [C2SChannel.registerServerReceiver] 的處理函式相同。
  * - 沒有登記處理的頻道收到的封包直接丟棄。
  */
-@MahjongCraftInternalApi
+@MahjongCraftPlatformApi
 class WorldPacketHandlers {
     /** 以頻道為鍵的處理函式。 */
     private val handlers = ConcurrentHashMap<C2SChannel<*>, (MinecraftServer, ServerPlayer, Any?) -> Unit>()

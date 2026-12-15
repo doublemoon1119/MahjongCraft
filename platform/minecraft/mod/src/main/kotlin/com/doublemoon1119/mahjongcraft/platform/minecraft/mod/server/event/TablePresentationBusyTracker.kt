@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableControllerState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
@@ -161,7 +160,6 @@ class TablePresentationBusyTracker(
      * @param position 控制點位置的壓縮值。
      * @param state 控制點的狀態。
      */
-    @OptIn(MahjongCraftInternalApi::class)
     fun attachController(dimensionId: String, position: Long, state: MahjongTableControllerState) {
         if (closed) return
         val key = BusySourceKey.Controller(dimensionId, position)

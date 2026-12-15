@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.ServerStopRunner
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.HISTORY_SHUTDOWN_FLUSH_TIMEOUT
 import kotlin.time.Duration
@@ -29,7 +29,7 @@ import kotlin.time.Duration.Companion.seconds
  * @property decisionTimerCancellationGrace 決策計時器的結算逾時被取消之後，再等它收尾的上限。
  * @property historyFinalWrite 牌譜寫入器最後一次寫入的上限，包含在 [historyGroup] 之內；兩者各自設定，加長這一項時 [historyGroup] 也要一起加長。
  */
-@MahjongCraftInternalApi
+@MahjongCraftPlatformApi
 class WorldStopTimings(
     val applicationShutdown: Duration = AppCoroutineScope.DEFAULT_SHUTDOWN_TIMEOUT,
     val applicationCancellationGrace: Duration = AppCoroutineScope.DEFAULT_CANCELLATION_GRACE,

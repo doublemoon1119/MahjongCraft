@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldAssembly
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
 
@@ -9,7 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Wor
  *
  * 實作通常持有第一段建立的存檔狀態，讓兩段使用同一份。
  */
-@MahjongCraftInternalApi
+@MahjongCraftPlatformApi
 fun interface DevelopmentWorldHook {
     /**
      * 在本體的世界事件與封包之後，登記開發工具的世界事件、回呼與附件。
