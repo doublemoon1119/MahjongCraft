@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStoredMatchState
+
 /** SQLite 查詢可用的排序欄位。 */
 internal enum class SqliteHistorySortField {
     /** 依終局時間排序。 */

@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStoredMatchState
+
 /**
  * 以結束時間與 matchId 排序的摘要游標，紀錄被清理後仍可依值接續。
  *

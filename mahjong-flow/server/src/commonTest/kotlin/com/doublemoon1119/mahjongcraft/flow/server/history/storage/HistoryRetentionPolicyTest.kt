@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
+package com.doublemoon1119.mahjongcraft.flow.server.history.storage
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

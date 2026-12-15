@@ -1,9 +1,9 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
+package com.doublemoon1119.mahjongcraft.flow.server.history.storage
 
 import kotlin.time.Instant
 
 /** 已保存場次的 SQL 分類，不表示權威 Game 是否仍存在。 */
-internal enum class HistoryStoredMatchState {
+enum class HistoryStoredMatchState {
     /** 摘要與完整 Replay 同時存在。 */
     COMPLETED,
 
@@ -21,7 +21,7 @@ internal enum class HistoryStoredMatchState {
  * @property pendingEventCount SQLite 尚未封存的事件列數。
  * @property tombstoneCount 已清理場次的收據列數。
  */
-internal data class HistoryDatabaseStatistics(
+data class HistoryDatabaseStatistics(
     val matchStates: Map<String, HistoryStoredMatchState>,
     val pendingEventCount: Long,
     val tombstoneCount: Long,

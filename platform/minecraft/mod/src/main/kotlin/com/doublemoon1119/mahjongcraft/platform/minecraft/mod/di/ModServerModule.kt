@@ -23,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerPresence
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetentionCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverDecisionPromptProjector
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverResultDeliveryListener
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverVenueSynchronizer
@@ -130,7 +131,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.H
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryOutboxWriter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryQueryService
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryRetentionCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.LoggingAuthoritativeStateFailureReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.StressTestHistorySource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.retentionPolicy

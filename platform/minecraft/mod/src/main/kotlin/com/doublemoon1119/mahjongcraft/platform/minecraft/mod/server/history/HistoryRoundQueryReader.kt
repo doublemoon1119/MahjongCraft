@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQue
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryScope
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryReplayIdentity
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStoredMatchState
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.DEFAULT_REPLAY_JSON_BYTES
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadError
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadResult

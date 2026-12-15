@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
+package com.doublemoon1119.mahjongcraft.flow.server.history.storage
 
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import kotlinx.coroutines.currentCoroutineContext
@@ -16,7 +16,7 @@ import kotlin.time.Clock
  * @property incrementalSupported 資料庫目前是否支援有界漸進回收。
  * @property recoveryIncomplete 這次維護用完回收批數上限時仍有空頁可回收且用量超過上限。下一次維護應盡快接續。
  */
-internal data class HistoryCleanupResult(
+data class HistoryCleanupResult(
     val removedMatches: Int,
     val diskBefore: HistoryDiskUsage,
     val diskAfter: HistoryDiskUsage,
@@ -35,7 +35,7 @@ internal data class HistoryCleanupResult(
  * @property clock 清理及到期評估使用的 UTC 時鐘。
  * @property maxRecoveryBatches 一次維護最多執行的回收批數。用完時保留剩下的空頁給下一次維護。
  */
-internal class HistoryRetentionService(
+class HistoryRetentionService(
     private val store: AuthoritativeStateStore,
     private val clock: Clock = Clock.System,
     private val maxRecoveryBatches: Int = MAX_RECOVERY_BATCHES_PER_RUN,

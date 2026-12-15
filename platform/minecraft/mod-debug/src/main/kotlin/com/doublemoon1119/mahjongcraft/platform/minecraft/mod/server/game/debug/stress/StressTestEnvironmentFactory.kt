@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.HistoryTilePresentationResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessStepTimer
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetentionCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceMapper
@@ -16,7 +17,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HIS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HISTORY_WRITE_BATCH_SIZE
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryDatabasePath
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryOutboxWriter
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryRetentionCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryWriterStage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.encodePendingRecord
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.retentionPolicy

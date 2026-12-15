@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
+package com.doublemoon1119.mahjongcraft.flow.server.history.storage
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryPruningConfirmation
 
@@ -8,7 +8,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.History
  * - 實作負責自己的連線與交易；每個操作都是完整的一次讀取或寫入。
  * - 儲存已關閉時拋出 [IllegalStateException]。
  */
-internal interface HistoryStore {
+interface HistoryStore {
     /**
      * 量測儲存目前占用的磁碟空間。
      *

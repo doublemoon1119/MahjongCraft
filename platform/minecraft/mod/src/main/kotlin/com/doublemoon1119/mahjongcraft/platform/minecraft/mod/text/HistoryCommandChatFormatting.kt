@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text
 
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryCleanupReason
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryDiskUsage
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetentionPolicy
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStorageSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftConfigCommandKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryCleanupPreview
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryCleanupReason
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryCleanupReport
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryDiskUsage
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryRetentionPolicy
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryStorageSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryWriterStatus
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component

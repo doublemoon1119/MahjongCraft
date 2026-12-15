@@ -7,6 +7,13 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.History
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingTerminal
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryTransferResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryCleanupResult
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryDiskUsage
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetentionCoordinator
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetentionPolicy
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetentionService
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStorageQueryService
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStorageSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceMapper
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes

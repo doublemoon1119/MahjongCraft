@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
+package com.doublemoon1119.mahjongcraft.flow.server.history.storage
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingDecision
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
@@ -11,7 +11,7 @@ import kotlin.time.Clock
  * @property store 權威活動場次與待寫事件來源。
  * @property clock 快照完成時間的 UTC 時鐘。
  */
-internal class HistoryStorageQueryService(
+class HistoryStorageQueryService(
     private val store: AuthoritativeStateStore,
     private val clock: Clock = Clock.System,
 ) {

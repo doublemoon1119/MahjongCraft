@@ -13,13 +13,16 @@
 - Apply visibility policy, publish snapshots to players and observers, and manage server-session lifecycle.
 - Track which venue each player belongs to.
 - Record history events, answer history queries, and run headless history generation.
+- Define the history storage contract (`HistoryStore`) and the storage-neutral services built on it:
+  the retention policy and cleanup, the retention policy coordinator and the storage usage query.
 - Host extensible outcome, continuation, and rule decision registries. Their extension points and
   registrars live in [mahjong-flow-server-api](../server-api/README.md).
 
 ## Boundaries
 
 The server module is platform-neutral. It does not render Minecraft entities,
-parse Minecraft commands, or choose a concrete persistence backend.
+parse Minecraft commands, or choose a concrete persistence backend. The SQLite history storage
+implements its storage contract in a separate module.
 
 ## Dependencies
 

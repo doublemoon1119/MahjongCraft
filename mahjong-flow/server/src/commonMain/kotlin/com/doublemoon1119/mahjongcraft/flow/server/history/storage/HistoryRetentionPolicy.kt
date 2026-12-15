@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
+package com.doublemoon1119.mahjongcraft.flow.server.history.storage
 
 import kotlin.time.Duration
 import kotlin.time.Instant
@@ -33,7 +33,7 @@ data class HistoryRetentionPolicy(
  * @property interrupted 是否為部分或中止紀錄，而非完整 Replay。
  * @property logicalBytes 事件的 UTF-8 大小或 Replay 壓縮後的存放大小。不等於可回收的磁碟量。
  */
-internal data class HistoryRetentionCandidate(
+data class HistoryRetentionCandidate(
     val matchId: String,
     val startedAtEpochMillis: Long,
     val endedAtEpochMillis: Long,
@@ -42,7 +42,7 @@ internal data class HistoryRetentionCandidate(
 )
 
 /** 清理單場紀錄的穩定原因。 */
-internal enum class HistoryCleanupReason {
+enum class HistoryCleanupReason {
     /** 設定不保留部分紀錄。 */
     INTERRUPTED_EXCLUDED,
 
@@ -64,7 +64,7 @@ internal enum class HistoryCleanupReason {
  * @property removals 欲清理的對局 ID 與主要原因，保持確定性順序。
  * @property remaining 排除場數與期限候選後的最舊優先名單，供磁碟階段逐批評估。
  */
-internal data class HistoryCleanupPlan(
+data class HistoryCleanupPlan(
     val evaluatedAt: Instant,
     val policy: HistoryRetentionPolicy,
     val removals: Map<String, HistoryCleanupReason>,
@@ -80,7 +80,7 @@ internal data class HistoryCleanupPlan(
  * @param now 注入的 UTC 時刻。
  * @return 分階段且最舊優先的清理計畫。
  */
-internal fun evaluateHistoryCleanup(
+fun evaluateHistoryCleanup(
     candidates: List<HistoryRetentionCandidate>,
     protectedMatchIds: Set<String>,
     policy: HistoryRetentionPolicy,

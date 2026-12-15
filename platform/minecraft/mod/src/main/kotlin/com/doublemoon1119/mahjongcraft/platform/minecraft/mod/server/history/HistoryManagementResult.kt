@@ -1,5 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryCleanupReason
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryDiskUsage
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetentionPolicy
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStorageSnapshot
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 

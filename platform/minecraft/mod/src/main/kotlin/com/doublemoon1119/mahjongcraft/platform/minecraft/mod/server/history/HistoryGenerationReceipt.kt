@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryDiskUsage
+
 /**
  * 指定批次場次的儲存證據，不載入事件或 Replay 內容。
  *

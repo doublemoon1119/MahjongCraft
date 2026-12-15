@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStoredMatchState
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryIntegrityFilterDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryListResponseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryMatchSummaryDto

@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.history
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryDiskUsage
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryDiskUsage
 import kotlin.time.Duration
 import kotlin.uuid.Uuid
 

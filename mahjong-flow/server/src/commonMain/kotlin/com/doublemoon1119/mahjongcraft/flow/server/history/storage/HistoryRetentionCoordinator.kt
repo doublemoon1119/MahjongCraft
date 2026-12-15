@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
+package com.doublemoon1119.mahjongcraft.flow.server.history.storage
 
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -39,5 +39,5 @@ class HistoryRetentionCoordinator(initialPolicy: HistoryRetentionPolicy) {
      * @param block 可取消的維護工作，不得重入 coordinator。
      * @return 工作結果。
      */
-    internal suspend fun <T> withPolicy(block: suspend (HistoryRetentionPolicy) -> T): T = mutex.withLock { block(policy) }
+    suspend fun <T> withPolicy(block: suspend (HistoryRetentionPolicy) -> T): T = mutex.withLock { block(policy) }
 }
