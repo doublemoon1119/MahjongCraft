@@ -471,7 +471,7 @@ class SqliteHistoryDatabaseTest {
      * @param database 資料庫邊界。
      * @return 它的 Exposed 連線設定。
      */
-    private fun exposedDatabase(database: SqliteHistoryDatabase): Database = SqliteHistoryDatabase::class.java.getDeclaredField("database").apply { isAccessible = true }.get(database) as Database
+    private fun exposedDatabase(database: SqliteHistoryDatabase): Database = database.database
 
     /** 要求關閉時有操作正在使用資料庫：等那個操作結束才解除登記；要求關閉後的新操作立即失敗。 */
     @Test
@@ -479,14 +479,13 @@ class SqliteHistoryDatabaseTest {
         val database = SqliteHistoryDatabase.open(createTempDirectory("mahjongcraft-history-lease-").resolve("history.sqlite"))
         val entered = CountDownLatch(1)
         val proceed = CountDownLatch(1)
-        val leased = SqliteHistoryDatabase::class.java.getDeclaredMethod("leasedTransaction", Function1::class.java).apply { isAccessible = true }
         val executor = Executors.newSingleThreadExecutor()
         val operation = executor.submit {
             try {
-                leased.invoke(database, { _: Any? ->
+                database.leasedTransaction {
                     entered.countDown()
                     proceed.await()
-                })
+                }
             } finally {
                 // 操作在進入之前失敗時也放行測試，失敗由 operation 回報。
                 entered.countDown()
@@ -517,14 +516,13 @@ class SqliteHistoryDatabaseTest {
         val database = SqliteHistoryDatabase.open(createTempDirectory("mahjongcraft-history-closed-").resolve("history.sqlite"))
         val entered = CountDownLatch(1)
         val proceed = CountDownLatch(1)
-        val leased = SqliteHistoryDatabase::class.java.getDeclaredMethod("leasedTransaction", Function1::class.java).apply { isAccessible = true }
         val executor = Executors.newSingleThreadExecutor()
         val operation = executor.submit {
             try {
-                leased.invoke(database, { _: Any? ->
+                database.leasedTransaction {
                     entered.countDown()
                     proceed.await()
-                })
+                }
             } finally {
                 // 操作在進入之前失敗時也放行測試，失敗由 operation 回報。
                 entered.countDown()
