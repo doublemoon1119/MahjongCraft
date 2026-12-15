@@ -1,7 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTileSetAppearanceDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.tileTextureAssetPath
 /** 內建牌組外觀的完整資源描述。 */
 object BuiltInMinecraftTileAppearances {
     /** 內建標準牌組外觀。 */

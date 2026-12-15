@@ -9,8 +9,8 @@ import com.doublemoon1119.mahjongcraft.extension.MahjongExtensionBootstrap
 import com.doublemoon1119.mahjongcraft.extension.mergeRegistrationSources
 import com.doublemoon1119.mahjongcraft.extension.platform.CoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.extension.MinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftMahjongExtensions
-import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftMahjongExtensionBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftPresentationRegistries
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger

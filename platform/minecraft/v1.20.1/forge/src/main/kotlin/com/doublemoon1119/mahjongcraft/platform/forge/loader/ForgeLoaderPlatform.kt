@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.forge.loader
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.LoaderPlatform
 import net.minecraftforge.fml.ModList
 import net.minecraftforge.fml.loading.FMLLoader

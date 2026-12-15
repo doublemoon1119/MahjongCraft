@@ -38,7 +38,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.text.RuleWordingRegist
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.minecraftAbortReasonTranslationKey
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
-import com.doublemoon1119.mahjongcraft.platform.minecraft.action.BuiltInGameActionIds as MinecraftBuiltInGameActionIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.BuiltInGameActionIds as MinecraftBuiltInGameActionIds
 
 /**
  * 將已驗證的單局歷史 DTO 轉成畫面可直接使用的事件呈現模型。

@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.table
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftResourceIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropKindDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTarget
-import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftResourceIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileDimensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallPlacement

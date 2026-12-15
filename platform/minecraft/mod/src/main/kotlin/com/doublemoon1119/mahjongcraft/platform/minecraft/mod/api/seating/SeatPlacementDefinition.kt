@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.seating
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftResourceIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftResourceIds
 
 /**
  * 一項自行攜帶識別碼的座位物品放置能力。

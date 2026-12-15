@@ -28,6 +28,7 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
@@ -210,11 +211,11 @@ class GameConfigPresentationRegistryTest {
         val doubleWinResolution = taiwan.fields.single { it.id == TaiwanGameConfigIds.DOUBLE_WIN_RESOLUTION }
         assertEquals(
             expected = listOf(TaiwanGameConfigIds.DOUBLE_WIN_RESOLUTION_NEAREST_WINNER, TaiwanGameConfigIds.DOUBLE_WIN_RESOLUTION_ALL_WINNERS),
-            actual = (doubleWinResolution.editor as GameConfigEditorSpec.SingleChoice).optionIds,
+            actual = assertIs<GameConfigEditorSpec.SingleChoice>(doubleWinResolution.editor).optionIds,
         )
         assertEquals(
             expected = TaiwanGameConfigTranslationKeys.OPTION_NEAREST_WINNER,
-            actual = doubleWinResolution.editor.translationKeyFor(TaiwanGameConfigIds.DOUBLE_WIN_RESOLUTION_NEAREST_WINNER),
+            actual = assertIs<GameConfigEditorSpec.SingleChoice>(doubleWinResolution.editor).translationKeyFor(TaiwanGameConfigIds.DOUBLE_WIN_RESOLUTION_NEAREST_WINNER),
         )
     }
 

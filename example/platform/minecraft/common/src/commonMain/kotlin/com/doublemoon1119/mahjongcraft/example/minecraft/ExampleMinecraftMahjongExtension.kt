@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionR
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionVocabulary
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionVocabularyDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.ai.AiStrategyDisplayNameDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.extension.MinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.PublicPlayerIndicatorDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.PublicPlayerIndicatorDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.AiCharacterRegistrar
@@ -38,7 +39,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.rule.RuleModuleDis
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.ExhaustiveDrawReasonDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropDescriberDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileDisplayNameDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftMahjongExtension
 
 /** 結合共用範例與 Minecraft 呈現的入口，供各版本與 loader 的轉接層繼承。 */
 open class ExampleMinecraftMahjongExtension :

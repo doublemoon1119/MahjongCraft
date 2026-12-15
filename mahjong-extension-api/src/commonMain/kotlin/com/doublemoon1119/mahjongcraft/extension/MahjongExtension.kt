@@ -31,7 +31,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
  * 平台專屬的整合：
  *
  * - 例如 Minecraft 的貼圖 asset key、顯示名稱與演出效果，由該平台的 extension 介面負責。Minecraft 使用
- *   `com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftMahjongExtension`。
+ *   `com.doublemoon1119.mahjongcraft.platform.minecraft.api.extension.MinecraftMahjongExtension`。
  * - 這樣 `mahjong-extension-api` 不必依賴特定平台，同一份規則邏輯也能在不同平台使用。
  *
  * 發現與初始化：

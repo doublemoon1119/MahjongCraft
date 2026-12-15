@@ -8,6 +8,7 @@ java-release = 17
 # ModDevGradle 準備 Minecraft 的工具至少需要 Java 21。
 additional-java-toolchains = [21]
 modules = [
+    "platform/minecraft/api",
     "platform/minecraft/common",
     "platform/minecraft/common-debug",
     "platform/minecraft/v1.20.1/mod",
@@ -40,6 +41,7 @@ java-release = 17
 # ModDevGradle 準備 Minecraft 的工具至少需要 Java 21。
 additional-java-toolchains = [21]
 modules = [
+    "platform/minecraft/api",
     "platform/minecraft/common",
     "platform/minecraft/common-debug",
     "platform/minecraft/v1.20.1/mod",

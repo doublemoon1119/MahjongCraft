@@ -52,6 +52,7 @@ abstract class MinecraftModLibrariesExtension(private val project: Project) {
     private companion object {
         /** 本專案的模組。 */
         val PROJECT_LIBRARIES: List<String> = listOf(
+            ":minecraft_api",
             ":minecraft_common",
             ":mahjong-logic",
             ":mahjong-ai",

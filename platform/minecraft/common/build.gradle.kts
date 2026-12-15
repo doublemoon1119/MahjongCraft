@@ -2,14 +2,6 @@ plugins {
     alias(libs.plugins.mahjongcraft.kotlin.multiplatform)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.koin.compiler)
-    alias(libs.plugins.mahjongcraft.public.api.abi)
-}
-
-publicApiAbi {
-    includedNames.addAll(
-        "com.doublemoon1119.mahjongcraft.platform.minecraft.api.**",
-        "com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftMahjongExtension",
-    )
 }
 
 kotlin {
@@ -18,6 +10,7 @@ kotlin {
     sourceSets {
         commonMain {
             dependencies {
+                api(project(":minecraft_api"))
                 implementation(project(":mahjong-logic"))
                 implementation(project(":mahjong-ai"))
                 implementation(project(":mahjong-flow:mahjong-flow-common"))

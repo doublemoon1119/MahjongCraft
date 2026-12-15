@@ -10,8 +10,8 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlU
 import com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlUpdateResultDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlUpdateResultKindDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableController
-import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId

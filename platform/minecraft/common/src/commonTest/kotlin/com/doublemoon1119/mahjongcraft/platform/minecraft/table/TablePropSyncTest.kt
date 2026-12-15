@@ -141,8 +141,8 @@ class TablePropSyncTest {
             seatLayout = MahjongTableSeatLayout.FOUR_PLAYER,
             seatIndex = 2,
             anchor = TableSeatAnchor.MELD_CORNER,
-            offset = (placement.location as TablePropLocation.Seat).offset,
-            yawOffset = placement.location.yawOffset,
+            offset = assertIs<TablePropLocation.Seat>(placement.location).offset,
+            yawOffset = assertIs<TablePropLocation.Seat>(placement.location).yawOffset,
         )
         val result = assertIs<TablePropLayoutResult.Success>(
             value = presentation.targets(

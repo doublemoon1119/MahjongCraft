@@ -116,6 +116,8 @@ Platform adaptation and presentation layer.
   data-source interfaces defined in `:mahjong-flow` with platform-native storage, networking, rendering, and
   I/O. Serves as the final composition root for each platform.
 - **Structure**:
+  - `platform/{platform}/api`: The public API that extensions use to present a rule on the platform. It does
+    not call the platform; `common` depends on it.
   - `platform/{platform}/common`: Code shared by every version of the platform that does not call the
     platform itself, such as contracts, configuration and presentation models.
   - `platform/{platform}/mod`: Code that calls the platform and is the same for every supported version.
