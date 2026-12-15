@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayDiscardDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayDiscardDto
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

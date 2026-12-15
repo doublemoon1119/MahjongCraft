@@ -8,11 +8,11 @@ import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinit
 import com.doublemoon1119.mahjongcraft.ai.api.registration.MahjongAiStrategyRegistrar
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtensionBootstrap
-import com.doublemoon1119.mahjongcraft.flow.network.dto.api.registration.NetworkDtoRegistrars
-import com.doublemoon1119.mahjongcraft.flow.network.dto.component.registerBuiltInComponentViewNetworkDtos
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.registration.PersistenceRegistrars
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.registerBuiltInComponentPersistence
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.registerBuiltInComponentViewPersistence
+import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.PersistenceRegistrars
+import com.doublemoon1119.mahjongcraft.format.persistence.component.registerBuiltInComponentPersistence
+import com.doublemoon1119.mahjongcraft.format.persistence.component.registerBuiltInComponentViewPersistence
+import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.NetworkDtoRegistrars
+import com.doublemoon1119.mahjongcraft.format.protocol.component.registerBuiltInComponentViewNetworkDtos
 import com.doublemoon1119.mahjongcraft.logic.api.registration.ComponentRegistrar
 import com.doublemoon1119.mahjongcraft.logic.api.registration.MahjongModuleRegistrar
 import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners

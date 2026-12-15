@@ -146,6 +146,7 @@ class RepositoryTasksConfigurationCacheTest {
             minecraft-mod-version = "1.0.0"
             logic-version = "1.0.0"
             flow-version = "1.0.0"
+            format-version = "1.0.0"
             ai-version = "1.0.0"
             extension-api-version = "1.0.0"
             bundled-extensions-version = "1.0.0"

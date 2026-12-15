@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.ResultMatchKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.S2CResultChannel

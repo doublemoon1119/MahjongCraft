@@ -2,10 +2,10 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
-import com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot.TableStateSnapshotDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot.toDto
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.internal.NetworkJson
+import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.TableStateSnapshotDto
+import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.toDto
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl

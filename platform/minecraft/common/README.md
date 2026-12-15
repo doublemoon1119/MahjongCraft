@@ -228,8 +228,8 @@ It depends on [mahjong-logic](../../../mahjong-logic/README.md),
 [mahjong-flow-common](../../../mahjong-flow/common/README.md),
 [mahjong-flow-client](../../../mahjong-flow/client/README.md),
 [mahjong-flow-server](../../../mahjong-flow/server/README.md),
-[network DTOs](../../../mahjong-flow/network-dto/README.md),
-[persistence format](../../../mahjong-flow/persistence-format/README.md),
+[network DTOs](../../../mahjong-format/protocol/README.md),
+[persistence format](../../../mahjong-format/persistence/README.md),
 coroutines, Koin, KToml, and Kotlin Serialization.
 
 ## Dependency injection

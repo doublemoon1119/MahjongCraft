@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.example.format.network
 
 import com.doublemoon1119.mahjongcraft.example.format.ExampleFormatIds
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.ExtensionGameCommandDto
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.ExtensionGameCommandDto
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

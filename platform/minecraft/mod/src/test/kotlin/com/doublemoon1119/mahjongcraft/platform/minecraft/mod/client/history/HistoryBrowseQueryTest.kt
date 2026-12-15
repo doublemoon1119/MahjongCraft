@@ -1,13 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryAiFilterDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryIntegrityFilterDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryOutcomeFilterDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryPageDirectionDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryQueryFiltersDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryQueryScopeDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistorySortDirectionDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistorySortFieldDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryAiFilterDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryIntegrityFilterDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryOutcomeFilterDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryPageDirectionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryFiltersDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryScopeDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortDirectionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortFieldDto
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.test.Test

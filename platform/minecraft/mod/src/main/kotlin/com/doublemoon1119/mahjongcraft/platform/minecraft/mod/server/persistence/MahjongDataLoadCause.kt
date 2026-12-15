@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence
 
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.UnregisteredPersistenceTypeException
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.migration.UnsupportedPersistenceSchemaVersionException
+import com.doublemoon1119.mahjongcraft.format.persistence.core.UnregisteredPersistenceTypeException
+import com.doublemoon1119.mahjongcraft.format.persistence.migration.UnsupportedPersistenceSchemaVersionException
 
 /** 讀取失敗的原因分類。只有能從例外確定的情況才給出明確原因，其餘列為無法判斷。 */
 sealed interface MahjongDataLoadCause {

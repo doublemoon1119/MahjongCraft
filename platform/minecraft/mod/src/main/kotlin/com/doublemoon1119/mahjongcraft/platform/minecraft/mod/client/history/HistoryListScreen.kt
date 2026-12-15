@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryIntegrityFilterDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryMatchSummaryDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryQueryScopeDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistorySortDirectionDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistorySortFieldDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryIntegrityFilterDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryMatchSummaryDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryScopeDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortDirectionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortFieldDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CycleButtonInput

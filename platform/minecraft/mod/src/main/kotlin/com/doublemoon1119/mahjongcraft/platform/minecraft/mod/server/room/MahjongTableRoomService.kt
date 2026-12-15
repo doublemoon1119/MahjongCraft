@@ -11,12 +11,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOr
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
-import com.doublemoon1119.mahjongcraft.flow.network.dto.config.toDomain
-import com.doublemoon1119.mahjongcraft.flow.network.dto.config.toDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.RoomActionDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
-import com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot.toDto
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
@@ -40,6 +34,12 @@ import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.ToggleReadyUseCa
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.UpdateConfigUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
+import com.doublemoon1119.mahjongcraft.format.protocol.config.toDomain
+import com.doublemoon1119.mahjongcraft.format.protocol.config.toDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.RoomActionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.internal.NetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.internal.NetworkJson
+import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.toDto
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi

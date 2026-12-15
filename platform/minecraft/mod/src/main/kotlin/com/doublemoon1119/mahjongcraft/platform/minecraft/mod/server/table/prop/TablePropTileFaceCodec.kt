@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop
 
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.internal.ComponentViewPersistenceRegistry
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.TileFaceViewPersistenceDto
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.toDomain
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.toPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.component.internal.ComponentViewPersistenceRegistry
+import com.doublemoon1119.mahjongcraft.format.persistence.game.TileFaceViewPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.game.toDomain
+import com.doublemoon1119.mahjongcraft.format.persistence.game.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import kotlinx.serialization.json.Json
 

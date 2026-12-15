@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryLimits
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundPositionDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundStateDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundPositionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateDto
 
 /**
  * 回放一局時的牌面暫存：保留目前這一步前後一段範圍的牌面，並決定下一次向伺服器要哪幾步。

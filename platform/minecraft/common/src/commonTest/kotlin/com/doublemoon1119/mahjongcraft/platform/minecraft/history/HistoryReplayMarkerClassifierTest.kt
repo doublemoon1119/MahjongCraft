@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryActionTypeKeys
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayFactDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayTransactionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayFactDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayTransactionDto
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanGameAction

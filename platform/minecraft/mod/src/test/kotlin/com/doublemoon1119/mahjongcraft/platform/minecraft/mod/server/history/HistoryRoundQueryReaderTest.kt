@@ -7,9 +7,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQue
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryScope
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryReplayIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryReplayPlayerIdentity
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.ReplayReadDiagnostics
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.ReplayReadError
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.ReplayReadResult
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadDiagnostics
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadError
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject

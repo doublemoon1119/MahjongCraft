@@ -47,8 +47,8 @@
   dependency or compiler upgrade that introduces warnings has to resolve them in the same change. Add
   `-Xrender-internal-diagnostic-names` to a module's Kotlin compiler arguments temporarily to print the
   name a `@Suppress` needs.
-- MahjongCraft release trains are independent: Minecraft modules, logic, flow, AI, and extension
-  API each read their own version from `gradle/libs.versions.toml`. Modules under `platform/minecraft`
+- MahjongCraft release trains are independent: Minecraft modules, logic, flow, format, AI, and
+  extension API each read their own version from `gradle/libs.versions.toml`. Modules under `platform/minecraft`
   and `example/platform/minecraft` get `minecraft-mod-version` from the base convention; the others set
   their version in their build script. The root and testing projects remain `0.0.0-dev` because they are
   not published.

@@ -12,14 +12,14 @@ import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverAudi
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverConnection
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverViewSender
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverBaseDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverViewPayloadDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverResultDelivery
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverRole
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewReplicator
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
+import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverBaseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverViewPayloadDto
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.internal.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi

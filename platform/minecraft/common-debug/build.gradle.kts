@@ -17,8 +17,8 @@ kotlin {
                 implementation(project(":mahjong-ai"))
                 implementation(project(":mahjong-flow:mahjong-flow-common"))
                 implementation(project(":mahjong-flow:mahjong-flow-server"))
-                implementation(project(":mahjong-flow:mahjong-flow-network-dto"))
-                implementation(project(":mahjong-flow:mahjong-flow-persistence-format"))
+                implementation(project(":mahjong-format:mahjong-format-protocol"))
+                implementation(project(":mahjong-format:mahjong-format-persistence"))
                 implementation(project(":mahjong-extension-api"))
                 implementation(libs.kotlinx.serialization.json)
             }

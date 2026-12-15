@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.example.format.persistence
 
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.DiscardEntryPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.DiscardEntryPersistenceDto
 import kotlinx.serialization.Serializable
 
 /**

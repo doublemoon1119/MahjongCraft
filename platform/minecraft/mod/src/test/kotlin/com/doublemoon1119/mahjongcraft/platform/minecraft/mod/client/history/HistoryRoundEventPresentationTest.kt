@@ -2,16 +2,16 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryFactTypeKeys
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryActionTypeKeys
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayFactDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayIdentityDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayPlayerIdentityDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayTransactionDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundEventsDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundOutcomeDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.model.RuleDecisionTimingDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.model.SuitDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.model.TileDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.model.TileFaceViewDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayFactDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayIdentityDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayPlayerIdentityDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayTransactionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundOutcomeDto
+import com.doublemoon1119.mahjongcraft.format.protocol.model.RuleDecisionTimingDto
+import com.doublemoon1119.mahjongcraft.format.protocol.model.SuitDto
+import com.doublemoon1119.mahjongcraft.format.protocol.model.TileDto
+import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInMatchEndReasonIds

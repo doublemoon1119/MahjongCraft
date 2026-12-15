@@ -4,10 +4,10 @@ import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticCont
 import com.doublemoon1119.mahjongcraft.flow.client.game.ClientDecisionTimerStateStore
 import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverAutomaticControlDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverBaseDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverViewPayloadDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.toDomainOrNull
+import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverAutomaticControlDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverBaseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverViewPayloadDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.toDomainOrNull
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterClientStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.ClientDecisionPromptStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ClientTileAppearanceResolver

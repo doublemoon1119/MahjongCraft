@@ -40,17 +40,28 @@ Application service layer.
     authoritative updates.
   - `:mahjong-flow:mahjong-flow-server`: Authoritative Use Cases, orchestration, visibility, AI driving,
     and lifecycle.
-  - `:mahjong-flow:mahjong-flow-network-dto`: Serializable transport DTOs, registries, and domain mappings.
-  - `:mahjong-flow:mahjong-flow-persistence-format`: Serializable persisted state, codecs, migrations, and
-    domain mappings.
 - **Characteristics**:
   - Depends on `:mahjong-logic`.
   - Core of asynchronous operations — introduces Coroutines for non-blocking workflows.
   - Repository contracts live in Flow; platform adapters provide their runtime implementations.
 
-The source directories remain `mahjong-flow/common`, `client`, `server`, `network-dto`, and
-`persistence-format`. Their Gradle project names are deliberately prefixed to avoid duplicate artifact names
-such as `common`.
+The source directories remain `mahjong-flow/common`, `client` and `server`. Their Gradle project names are
+deliberately prefixed to avoid duplicate artifact names such as `common`.
+
+### `:mahjong-format`
+
+Format layer: the compatibility contracts for data that leaves the running game.
+
+- **Purpose**: Defines what is exchanged between client and server and what is saved, independent of how it is
+  transported or stored.
+- **Package**: `com.doublemoon1119.mahjongcraft.format.*`
+- **Sub-modules**:
+  - `:mahjong-format:mahjong-format-protocol` (`mahjong-format/protocol`): Serializable messages exchanged
+    between client and server, registries, and domain mappings. It does not depend on a transport such as
+    Minecraft packets.
+  - `:mahjong-format:mahjong-format-persistence` (`mahjong-format/persistence`): Serializable persisted state,
+    codecs, migrations, and domain mappings.
+- **Dependencies**: Depends on `:mahjong-logic` and `:mahjong-flow:mahjong-flow-common`.
 
 ### `:mahjong-extension-api`
 
@@ -61,7 +72,7 @@ Public extension registration layer.
   provides.
 - **Package**: `com.doublemoon1119.mahjongcraft.extension.*`
 - **Dependencies**: Provides a facade over selected APIs from `:mahjong-logic`, `:mahjong-ai`, and the Flow
-  common, server, network DTO, and persistence format modules.
+  common and server modules, and the format modules.
 - **Boundary**: Registration does not grant direct access to authoritative mutation or platform render
   callbacks. Platform-specific extension surfaces belong to their platform module.
 
@@ -138,8 +149,8 @@ Platform adaptation and presentation layer.
 
 All modules must strictly follow the rules below to form a one-way dependency chain.
 
-- **Core direction**: `platform` -> `:mahjong-flow` -> `:mahjong-logic` remains the authoritative application
-  and domain dependency direction.
+- **Core direction**: `platform` -> `:mahjong-format` -> `:mahjong-flow` -> `:mahjong-logic` remains the
+  authoritative application and domain dependency direction.
 - **Supporting modules**:
   - `:mahjong-ai` depends on logic and Flow common contracts; Flow server and platform composition may use
     its strategies.
@@ -147,9 +158,9 @@ All modules must strictly follow the rules below to form a one-way dependency ch
     typed public facade.
   - `:mahjong-bundled-extensions` depends only on `:mahjong-extension-api`; platform composition registers its
     extensions ahead of third-party ones.
-  - Flow network DTO and persistence format modules depend inward on logic and Flow common, and are used only
-    at their explicit serialization boundaries.
-  - JSON belongs to the persistence format, network DTO, and platform adapter code. Logic, AI, Flow common,
+  - The protocol and persistence format modules depend inward on logic and Flow common, and are used only at
+    their explicit serialization boundaries.
+  - JSON belongs to the protocol and persistence format modules and to platform adapter code. Logic, AI, Flow common,
     server and client must not depend on `kotlinx.serialization.json`, and the extension API and bundled
     extensions must not use it; `verifyJsonFormatBoundary` checks their production sources.
   - `:testing:*` modules are test-only fixture providers and may only appear in test source-set dependencies.

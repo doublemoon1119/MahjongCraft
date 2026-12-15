@@ -18,8 +18,8 @@ kotlin {
         commonMain.dependencies {
             api(project(":mahjong-logic"))
             api(project(":mahjong-flow:mahjong-flow-common"))
-            api(project(":mahjong-flow:mahjong-flow-network-dto"))
-            api(project(":mahjong-flow:mahjong-flow-persistence-format"))
+            api(project(":mahjong-format:mahjong-format-protocol"))
+            api(project(":mahjong-format:mahjong-format-persistence"))
             api(project(":mahjong-ai"))
             api(project(":mahjong-flow:mahjong-flow-server"))
         }

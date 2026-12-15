@@ -2,10 +2,10 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlSnapshotDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateResultDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateResultKindDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlSnapshotDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlUpdateRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlUpdateResultDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlUpdateResultKindDto
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializer

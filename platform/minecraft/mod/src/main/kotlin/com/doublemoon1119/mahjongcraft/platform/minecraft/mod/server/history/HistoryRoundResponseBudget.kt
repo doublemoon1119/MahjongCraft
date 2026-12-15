@@ -2,15 +2,15 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundEvents
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundState
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryQueryErrorCodeDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundEventsRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundEventsResponseDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundStateDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundStateRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundStateResponseDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.toDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsResponseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateResponseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.toDto
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.internal.NetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.HistoryQueryLimits
 
 /**

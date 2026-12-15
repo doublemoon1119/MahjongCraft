@@ -58,8 +58,8 @@ abstract class MinecraftModLibrariesExtension(private val project: Project) {
             ":mahjong-flow:mahjong-flow-common",
             ":mahjong-flow:mahjong-flow-client",
             ":mahjong-flow:mahjong-flow-server",
-            ":mahjong-flow:mahjong-flow-network-dto",
-            ":mahjong-flow:mahjong-flow-persistence-format",
+            ":mahjong-format:mahjong-format-protocol",
+            ":mahjong-format:mahjong-format-persistence",
             ":mahjong-extension-api",
             ":mahjong-bundled-extensions",
         )

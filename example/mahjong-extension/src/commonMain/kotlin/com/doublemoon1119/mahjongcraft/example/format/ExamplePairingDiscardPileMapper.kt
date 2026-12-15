@@ -2,14 +2,14 @@ package com.doublemoon1119.mahjongcraft.example.format
 
 import com.doublemoon1119.mahjongcraft.example.format.persistence.ExamplePairingDiscardPilePersistenceDto
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingDiscardPile
-import com.doublemoon1119.mahjongcraft.flow.network.dto.model.toDomain
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.toDomain
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.extension.toPersistenceDto
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.ComponentPersistenceConverter
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.toDomain
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.toPersistenceDto
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.rule.toDomain
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.rule.toPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toDomain
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.component.ComponentPersistenceConverter
+import com.doublemoon1119.mahjongcraft.format.persistence.game.toDomain
+import com.doublemoon1119.mahjongcraft.format.persistence.game.toPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.rule.toDomain
+import com.doublemoon1119.mahjongcraft.format.persistence.rule.toPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.protocol.model.toDomain
 
 /**
  * 將牌河轉成獨立的保存資料。

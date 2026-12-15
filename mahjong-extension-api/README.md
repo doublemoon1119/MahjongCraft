@@ -44,8 +44,8 @@ subpackage, is MahjongCraft's own code and may change without notice. Package na
     `AiStrategyServices`, which give the match's rule module, the opponent models and the commands for
     rule-specific actions. To reuse the built-in expected-value strategy with other settings, use
     `ai.api.expectation`.
-  - Network and save formats for extension data use `flow.network.dto.api.extension` and
-    `flow.persistence.format.api.extension`.
+  - Network and save formats for extension data use `format.protocol.api.extension` and
+    `format.persistence.api.extension`.
   - Round, history and event data that resolvers receive live in `flow.common.game.model`,
     `flow.common.game.history` and `flow.common.game.event`; presentation steps live in
     `flow.api.extension`.

@@ -151,6 +151,7 @@ private val RELEASE_TRAIN_VERSION_NAMES: List<String> = listOf(
     "minecraft-mod-version",
     "logic-version",
     "flow-version",
+    "format-version",
     "ai-version",
     "extension-api-version",
     "bundled-extensions-version",

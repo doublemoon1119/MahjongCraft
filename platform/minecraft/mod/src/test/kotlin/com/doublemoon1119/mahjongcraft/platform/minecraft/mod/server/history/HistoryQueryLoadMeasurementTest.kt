@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryIntegrityFilterDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryListResponseDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryMatchSummaryDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryOutcomeFilterDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryParticipantSummaryDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryQueryErrorCodeDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryResultSummaryDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryIntegrityFilterDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryListResponseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryMatchSummaryDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryOutcomeFilterDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryParticipantSummaryDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryResultSummaryDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers

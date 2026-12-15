@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryIntegrityFilterDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryMatchSummaryDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryParticipantSummaryDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryResultSummaryDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryIntegrityFilterDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryMatchSummaryDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryParticipantSummaryDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryResultSummaryDto
 import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals

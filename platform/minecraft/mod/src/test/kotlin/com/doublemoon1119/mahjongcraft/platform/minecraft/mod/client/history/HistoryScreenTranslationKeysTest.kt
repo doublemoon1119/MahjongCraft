@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryAiFilterDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryArchiveStatusDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryIntegrityFilterDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryOutcomeFilterDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryQueryScopeDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistorySortDirectionDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistorySortFieldDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryAiFilterDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryArchiveStatusDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryIntegrityFilterDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryOutcomeFilterDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryScopeDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortDirectionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortFieldDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject

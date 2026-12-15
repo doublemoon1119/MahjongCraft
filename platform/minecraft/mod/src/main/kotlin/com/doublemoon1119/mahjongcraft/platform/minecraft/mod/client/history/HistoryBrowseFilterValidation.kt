@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryAiFilterDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryIntegrityFilterDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryOutcomeFilterDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryQueryFiltersDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryQueryScopeDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryAiFilterDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryIntegrityFilterDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryOutcomeFilterDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryFiltersDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryScopeDto
 import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
 import java.time.DateTimeException
 import java.time.LocalDate

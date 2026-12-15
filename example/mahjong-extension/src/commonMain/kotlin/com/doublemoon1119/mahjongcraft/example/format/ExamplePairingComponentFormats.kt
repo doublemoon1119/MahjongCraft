@@ -5,8 +5,8 @@ import com.doublemoon1119.mahjongcraft.example.format.persistence.ExamplePairing
 import com.doublemoon1119.mahjongcraft.example.format.persistence.ExamplePairingPublicFacePersistenceDto
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingBonusTiles
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingComponents
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.api.registration.PersistenceRegistrars
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.component.ComponentPersistenceDefinition
+import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.PersistenceRegistrars
+import com.doublemoon1119.mahjongcraft.format.persistence.component.ComponentPersistenceDefinition
 
 /**
  * 登記權威組件保存格式，與公開網路型別分開。

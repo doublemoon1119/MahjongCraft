@@ -8,9 +8,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQue
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryScope
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryReplayIdentity
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.DEFAULT_REPLAY_JSON_BYTES
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.ReplayReadError
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.ReplayReadResult
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.DEFAULT_REPLAY_JSON_BYTES
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadError
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadResult
 import kotlinx.serialization.json.JsonObject
 import kotlin.uuid.Uuid
 

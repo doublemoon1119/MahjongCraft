@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.di
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueFailureReporter
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.SkippedHistoryEventReporter
+import com.doublemoon1119.mahjongcraft.format.persistence.history.SkippedHistoryEventReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.minecraftCommonModule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.networkDtoModule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.persistenceFormatModule

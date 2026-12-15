@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayDiscardDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayDiscardDto
 
 /** 牌譜回放場景中發光的牌，判斷方式與對局中相同。 */
 object HistoryReplayHighlights {

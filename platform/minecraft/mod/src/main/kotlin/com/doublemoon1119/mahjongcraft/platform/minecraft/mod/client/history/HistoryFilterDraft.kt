@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryQueryScopeDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryScopeDto
 
 /** 歷史篩選子頁共用的可變文字草稿。無效內容不會覆蓋最近一次有效查詢。 */
 internal class HistoryFilterDraft {

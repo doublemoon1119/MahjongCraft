@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.config.GameConfigDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryMatchDetailDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryMatchSummaryDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryQueryErrorCodeDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundEventsDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundStateDto
+import com.doublemoon1119.mahjongcraft.format.protocol.config.GameConfigDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryMatchDetailDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryMatchSummaryDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateDto
 
 /** 同一歷史瀏覽 session 的導航位置。 */
 internal enum class HistoryBrowsePage {
