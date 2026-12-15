@@ -2,10 +2,11 @@
 
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
+import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlUpdateCoordinator
 import com.doublemoon1119.mahjongcraft.flow.client.game.ClientDecisionTimerState
 import com.doublemoon1119.mahjongcraft.flow.client.game.ClientDecisionTimerStateStore
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ActionTimeControl
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlSnapshotDto
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerAutomaticControlSnapshot
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverBaseDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverViewPayloadDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.RoomActionDto
@@ -17,7 +18,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.OrphanedTablePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.MahjongTables
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.ClientAutomaticControlUpdateCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.ClientDecisionPromptStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
@@ -336,7 +336,7 @@ internal object AutotestTableReplacementStep : AutotestStep {
             timer?.gameId == tableId &&
             phase != null &&
             timer.phase == phase &&
-            automaticControl().snapshot()?.gameId == tableId.toString()
+            automaticControl().snapshot()?.gameId == tableId
         val detail = "game ${states.gameSnapshot(tableId) != null}, timer ${timer?.gameId} ${timer?.phase}, server $phase, automatic control ${automaticControl().snapshot()?.gameId}"
         return context.check("The client holds the match's view, automatic control and the server's timer", held, detail)
     }
@@ -473,7 +473,7 @@ internal object AutotestTableReplacementStep : AutotestStep {
                     context.waitUntil { prompts().prompt == null && timers().state == null }
                 val withdrawnDetail = "prompt ${prompts().prompt?.decisionKey} (was ${old.promptKey}), timer ${timers().state} (was ${old.timer})"
                 if (!context.check("The disappearing table withdraws the old prompt and timer before its removal", withdrawn, withdrawnDetail)) return false
-                val stillOld = states.gameSnapshot(tableId) != null && old.control?.gameId == tableId.toString() && automaticControl().snapshot() == old.control
+                val stillOld = states.gameSnapshot(tableId) != null && old.control?.gameId == tableId && automaticControl().snapshot() == old.control
                 val detail = "game ${states.gameSnapshot(tableId) != null}, automatic control ${automaticControl().snapshot()} (was ${old.control})"
                 context.check("While the removal is held the client keeps the old match and automatic control", stillOld, detail)
             }
@@ -539,7 +539,7 @@ internal object AutotestTableReplacementStep : AutotestStep {
             val oldMatchGone = states.gameSnapshot(tableId) == null &&
                 (prompts.prompt == null || prompts.gameId != tableId) &&
                 timers().state?.gameId != tableId &&
-                automaticControl().snapshot()?.gameId != tableId.toString()
+                automaticControl().snapshot()?.gameId != tableId
             val leftovers = "game ${states.gameSnapshot(tableId) != null}, prompt ${prompts.gameId}, timer ${timers().state?.gameId}, automatic control ${automaticControl().snapshot()?.gameId}"
             if (!context.check("The client keeps nothing of the old match", oldMatchGone, leftovers)) return false
         }
@@ -783,7 +783,7 @@ internal object AutotestTableReplacementStep : AutotestStep {
          * @property timer 決策計時。
          * @property control 自動操作的快照。
          */
-        data class Match(val promptKey: String?, val timer: ClientDecisionTimerState?, val control: AutomaticControlSnapshotDto?) : OldTable
+        data class Match(val promptKey: String?, val timer: ClientDecisionTimerState?, val control: PlayerAutomaticControlSnapshot?) : OldTable
     }
 
     /**

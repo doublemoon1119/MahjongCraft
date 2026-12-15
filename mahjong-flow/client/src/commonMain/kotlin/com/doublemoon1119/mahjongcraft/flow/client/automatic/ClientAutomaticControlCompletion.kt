@@ -1,6 +1,7 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic
+package com.doublemoon1119.mahjongcraft.flow.client.automatic
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlSnapshotDto
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerAutomaticControlSnapshot
+import kotlin.uuid.Uuid
 
 /**
  * 一筆已配對請求的完成結果。
@@ -13,8 +14,8 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControl
  */
 data class ClientAutomaticControlCompletion(
     val sequence: Long,
-    val requestId: String,
-    val gameId: String,
+    val requestId: Uuid,
+    val gameId: Uuid,
     val result: ClientAutomaticControlResultKind,
-    val authoritativeSnapshot: AutomaticControlSnapshotDto?,
+    val authoritativeSnapshot: PlayerAutomaticControlSnapshot?,
 )

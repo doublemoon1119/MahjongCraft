@@ -1,7 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlSnapshotDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateRequestDto
+import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlCompletion
+import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlResultKind
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.AutomaticControlUpdateRequest
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerAutomaticControlSnapshot
 
 /**
  * 維護一個設定入口的本局自動操作草稿。
@@ -10,7 +12,7 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControl
  *
  * @param initialSnapshot 開啟草稿時可用的權威快照。null 表示目前不可編輯。
  */
-class ClientAutomaticControlDraftSession(initialSnapshot: AutomaticControlSnapshotDto?) {
+class ClientAutomaticControlDraftSession(initialSnapshot: PlayerAutomaticControlSnapshot?) {
     /** 最近收到的權威快照，供復原草稿使用。 */
     private var latestAuthority = initialSnapshot
 
@@ -21,7 +23,7 @@ class ClientAutomaticControlDraftSession(initialSnapshot: AutomaticControlSnapsh
     private var currentEnabledControlIds = initialSnapshot?.enabledControlIds.orEmpty()
 
     /** 已送出且尚未收到配對結果的請求。 */
-    private var currentPendingRequest: AutomaticControlUpdateRequestDto? = null
+    private var currentPendingRequest: AutomaticControlUpdateRequest? = null
 
     /** 草稿依據是否已被較新的權威狀態取代。 */
     private var currentStale = false
@@ -87,7 +89,7 @@ class ClientAutomaticControlDraftSession(initialSnapshot: AutomaticControlSnapsh
      * @param closeAfterAcceptance 請求獲接受後是否關閉編輯入口。
      * @return 已登記時為 true。草稿不可提交或請求與草稿不符時為 false。
      */
-    fun markSubmitted(request: AutomaticControlUpdateRequestDto, closeAfterAcceptance: Boolean): Boolean {
+    fun markSubmitted(request: AutomaticControlUpdateRequest, closeAfterAcceptance: Boolean): Boolean {
         val baseline = currentBaseline ?: return false
         if (currentPendingRequest != null || currentStale) return false
         if (request.gameId != baseline.gameId || request.expectedRevision != baseline.revision) return false
@@ -105,7 +107,7 @@ class ClientAutomaticControlDraftSession(initialSnapshot: AutomaticControlSnapsh
      *
      * @param snapshot 新權威快照。null 表示目前不可編輯，會清除草稿狀態。
      */
-    fun applySnapshot(snapshot: AutomaticControlSnapshotDto?) {
+    fun applySnapshot(snapshot: PlayerAutomaticControlSnapshot?) {
         if (snapshot == null) {
             clear()
             return
@@ -142,15 +144,13 @@ class ClientAutomaticControlDraftSession(initialSnapshot: AutomaticControlSnapsh
     fun applyCompletion(completion: ClientAutomaticControlCompletion): ClientAutomaticControlDraftCompletion? {
         val pending = currentPendingRequest ?: return null
         if (completion.requestId != pending.requestId || completion.gameId != pending.gameId) return null
-        completion.authoritativeSnapshot
-            ?.takeIf { it.gameId == pending.gameId }
-            ?.let { latestAuthority = it }
+        val authority = completion.authoritativeSnapshot?.takeIf { it.gameId == pending.gameId }
+        authority?.let { latestAuthority = it }
         currentPendingRequest = null
         val accepted = completion.result == ClientAutomaticControlResultKind.ACCEPTED
-        if (accepted && completion.authoritativeSnapshot?.gameId == pending.gameId) {
-            val snapshot = completion.authoritativeSnapshot
-            currentBaseline = snapshot
-            currentEnabledControlIds = snapshot.enabledControlIds
+        if (accepted && authority != null) {
+            currentBaseline = authority
+            currentEnabledControlIds = authority.enabledControlIds
             currentStale = false
             currentFailure = null
         } else {
@@ -180,7 +180,7 @@ class ClientAutomaticControlDraftSession(initialSnapshot: AutomaticControlSnapsh
      *
      * @param snapshot 新對局的權威快照。
      */
-    private fun replaceLifecycle(snapshot: AutomaticControlSnapshotDto) {
+    private fun replaceLifecycle(snapshot: PlayerAutomaticControlSnapshot) {
         latestAuthority = snapshot
         currentBaseline = snapshot
         currentEnabledControlIds = snapshot.enabledControlIds

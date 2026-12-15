@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlSnapshotDto
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerAutomaticControlSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.AutomaticControlDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.AutomaticControlDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.automatic.AutomaticControlDisplayRegistryImpl
@@ -12,6 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
 
 /** 設定頁底部與未保存變更確認畫面共用的差異文字。 */
 class MahjongClientConfigDifferenceFormatterTest {
@@ -61,9 +62,9 @@ class MahjongClientConfigDifferenceFormatterTest {
             register(AutomaticControlDisplayDefinition("example:auto", AutomaticControlDisplay("example.auto", "example.auto.description", 1)))
             freeze()
         }
-        val baseline = AutomaticControlSnapshotDto(
-            gameId = "game",
-            matchId = "match",
+        val baseline = PlayerAutomaticControlSnapshot(
+            gameId = Uuid.random(),
+            matchId = Uuid.random(),
             ruleModuleId = "mahjongcraft:riichi",
             revision = 1,
             supportedControlIds = setOf("example:auto", "example:unknown"),

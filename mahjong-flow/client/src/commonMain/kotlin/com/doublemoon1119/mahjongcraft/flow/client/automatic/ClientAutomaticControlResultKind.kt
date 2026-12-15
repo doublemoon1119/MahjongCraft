@@ -1,6 +1,6 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic
+package com.doublemoon1119.mahjongcraft.flow.client.automatic
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateResultKindDto
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.AutomaticControlUpdateResultKind
 
 /** 一筆自動操作更新請求最後的結果。包含伺服器回覆的結果，以及等不到回覆時由重新同步判斷的結果。 */
 enum class ClientAutomaticControlResultKind {
@@ -28,9 +28,9 @@ enum class ClientAutomaticControlResultKind {
  *
  * @return 對應的客戶端結果種類。
  */
-fun AutomaticControlUpdateResultKindDto.toClientResultKind(): ClientAutomaticControlResultKind = when (this) {
-    AutomaticControlUpdateResultKindDto.ACCEPTED -> ClientAutomaticControlResultKind.ACCEPTED
-    AutomaticControlUpdateResultKindDto.REJECTED -> ClientAutomaticControlResultKind.REJECTED
-    AutomaticControlUpdateResultKindDto.STALE -> ClientAutomaticControlResultKind.STALE
-    AutomaticControlUpdateResultKindDto.UNAVAILABLE -> ClientAutomaticControlResultKind.UNAVAILABLE
+fun AutomaticControlUpdateResultKind.toClientResultKind(): ClientAutomaticControlResultKind = when (this) {
+    AutomaticControlUpdateResultKind.ACCEPTED -> ClientAutomaticControlResultKind.ACCEPTED
+    AutomaticControlUpdateResultKind.REJECTED -> ClientAutomaticControlResultKind.REJECTED
+    AutomaticControlUpdateResultKind.STALE -> ClientAutomaticControlResultKind.STALE
+    AutomaticControlUpdateResultKind.UNAVAILABLE -> ClientAutomaticControlResultKind.UNAVAILABLE
 }

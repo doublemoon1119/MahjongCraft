@@ -1,8 +1,8 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic
+package com.doublemoon1119.mahjongcraft.flow.client.automatic
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateRequestDto
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.AutomaticControlUpdateRequest
 
-/** 送出本局自動操作更新時，在 client 端即可判定的結果。 */
+/** 送出本局自動操作更新時，在用戶端即可判定的結果。 */
 sealed interface ClientAutomaticControlSubmitResult {
     /**
      * 請求已送出並等待伺服器回覆。
@@ -10,7 +10,7 @@ sealed interface ClientAutomaticControlSubmitResult {
      * @property request 已送出的完整請求。
      */
     data class Submitted(
-        val request: AutomaticControlUpdateRequestDto,
+        val request: AutomaticControlUpdateRequest,
     ) : ClientAutomaticControlSubmitResult
 
     /** 已有另一筆請求等待回覆。 */

@@ -2,6 +2,7 @@
 
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
+import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlStateStore
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
@@ -9,7 +10,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AdoptedHum
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientAutomaticControlStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPlayEvidence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPlayFixture
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPlayLease
@@ -470,7 +470,7 @@ internal object AutotestPlayStep : AutotestStep {
  */
 internal suspend fun AutotestContext.enableAutomaticPlay(tableId: Uuid): Boolean {
     val controls = GlobalContext.get().get<ClientAutomaticControlStateStore>()
-    val received = waitUntil { controls.snapshot()?.gameId == tableId.toString() }
+    val received = waitUntil { controls.snapshot()?.gameId == tableId }
     if (!check("The seated player receives the table's automatic controls with the view", received)) return false
     for (control in AUTOMATIC_CONTROLS) {
         // 同一時間只能有一個更新要求在等伺服器回覆，等前一個生效再送下一個。

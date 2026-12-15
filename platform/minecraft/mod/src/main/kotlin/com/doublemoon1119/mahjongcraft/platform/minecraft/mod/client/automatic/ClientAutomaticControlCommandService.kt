@@ -1,6 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic
 
+import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlSubmitResult
+import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlUpdateCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.automatic.BuiltInMinecraftAutomaticControlIds
+import kotlin.uuid.Uuid
 
 /**
  * 將通用 client 指令意圖轉成永久偏好更新或本局權威更新。
@@ -65,7 +68,7 @@ class ClientAutomaticControlCommandService(
      * @param controlId 要從回覆快照查詢的控制項識別碼。
      * @return 該請求的完成結果。尚無回覆或已被取出時為 null。
      */
-    fun takeCompletion(requestId: String, controlId: String): ClientAutomaticControlCommandCompletion? {
+    fun takeCompletion(requestId: Uuid, controlId: String): ClientAutomaticControlCommandCompletion? {
         val completion = updateCoordinator.takeCompletion(requestId) ?: return null
         return ClientAutomaticControlCommandCompletion(
             result = completion.result,
@@ -79,7 +82,7 @@ class ClientAutomaticControlCommandService(
      * @param requestId 要查詢的請求識別碼。
      * @return 目前待處理請求與識別碼相符時為 true。
      */
-    fun isPending(requestId: String): Boolean = updateCoordinator.pendingRequest()?.requestId == requestId
+    fun isPending(requestId: Uuid): Boolean = updateCoordinator.pendingRequest()?.requestId == requestId
 
     /**
      * 檢查指定請求是否因為等不到回覆而正在重新同步。
@@ -87,7 +90,7 @@ class ClientAutomaticControlCommandService(
      * @param requestId 要查詢的請求識別碼。
      * @return 該請求仍待處理且正在重新同步時為 true。
      */
-    fun isResyncing(requestId: String): Boolean = updateCoordinator.isResyncing(requestId)
+    fun isResyncing(requestId: Uuid): Boolean = updateCoordinator.isResyncing(requestId)
 
     /**
      * 更新永久自動理牌偏好，並轉換成指令處理結果。

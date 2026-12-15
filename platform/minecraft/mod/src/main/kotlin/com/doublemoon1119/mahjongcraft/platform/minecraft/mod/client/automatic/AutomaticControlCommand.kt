@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic
 
+import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlResultKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.CLIENT_COMMAND_ROOT
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.command.ClientCommandFeedback
@@ -20,6 +21,7 @@ import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.MutableComponent
 import net.minecraft.resources.ResourceLocation
 import java.util.concurrent.CompletableFuture
+import kotlin.uuid.Uuid
 
 /**
  * 註冊客戶端自動操作指令，並在配對的伺服器回覆抵達後提供聊天回饋。
@@ -240,7 +242,7 @@ class AutomaticControlCommand(
      * @property resyncReported 是否已提示正在重新同步。
      */
     private data class PendingFeedback(
-        val requestId: String,
+        val requestId: Uuid,
         val controlId: String,
         val previousEnabled: Boolean,
         val requestedEnabled: Boolean,

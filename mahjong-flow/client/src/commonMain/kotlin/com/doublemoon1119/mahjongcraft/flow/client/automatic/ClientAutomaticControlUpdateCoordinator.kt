@@ -1,19 +1,17 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic
+package com.doublemoon1119.mahjongcraft.flow.client.automatic
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.AutomaticControlResyncReply
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.AutomaticControlResyncRequest
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.AutomaticControlUpdateRequest
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.AutomaticControlUpdateResult
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerAutomaticControlSnapshot
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlResyncReplyDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlResyncRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlSnapshotDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateResultDto
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientAutomaticControlStateStore
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 /**
- * 集中管理本局自動操作更新的 request、pending 與 ACK 配對。
+ * 集中管理本局自動操作更新的請求、等待與回覆配對。
  *
  * - 這個服務不預測自動操作是否會執行。已確認狀態以 [ClientAutomaticControlStateStore] 為唯一來源。
  * - 送出後超過 [CONFIRMATION_TIMEOUT] 沒有收到回覆時，要求伺服器重新送出一次權威快照，依以請求識別碼配對的回覆判斷請求有沒有生效。
@@ -29,23 +27,20 @@ class ClientAutomaticControlUpdateCoordinator(
     private val requestSender: ClientAutomaticControlRequestSender,
     private val clock: MonotonicClock,
 ) {
-    /** 記錄要求送不出去的 logger。 */
-    private val logger = mahjongCraftLogger(ClientAutomaticControlUpdateCoordinator::class)
-
     /** 配對成功的完成事件序號。清除對局狀態時不歸零。 */
     private var completionSequence = 0L
 
     /** 依完成順序保存、可由請求識別碼取出的有限結果集合。 */
-    private val completions = linkedMapOf<String, ClientAutomaticControlCompletion>()
+    private val completions = linkedMapOf<Uuid, ClientAutomaticControlCompletion>()
 
     /** 目前待處理請求的等待狀態。與 store 的待處理請求識別碼不同時視為不存在。 */
     private var wait: PendingWait? = null
 
     /** 目前已確認的個人權威快照。 */
-    fun snapshot(): AutomaticControlSnapshotDto? = stateStore.snapshot()
+    fun snapshot(): PlayerAutomaticControlSnapshot? = stateStore.snapshot()
 
     /** 目前仍等待伺服器回覆的請求。 */
-    fun pendingRequest(): AutomaticControlUpdateRequestDto? = stateStore.pendingRequest()
+    fun pendingRequest(): AutomaticControlUpdateRequest? = stateStore.pendingRequest()
 
     /**
      * 判斷指定請求是否因為等不到回覆而正在重新同步。
@@ -53,7 +48,7 @@ class ClientAutomaticControlUpdateCoordinator(
      * @param requestId 要查詢的請求識別碼。
      * @return 該請求仍待處理且已要求重新同步時為 true。
      */
-    fun isResyncing(requestId: String): Boolean = currentWait()?.takeIf { it.requestId == requestId }?.resyncRequestedAt != null
+    fun isResyncing(requestId: Uuid): Boolean = currentWait()?.takeIf { it.requestId == requestId }?.resyncRequestedAt != null
 
     /**
      * 以 [enabledControlIds] 完整替換本人本局控制集合。
@@ -68,8 +63,8 @@ class ClientAutomaticControlUpdateCoordinator(
         val snapshot = stateStore.snapshot() ?: return ClientAutomaticControlSubmitResult.Unavailable
         val unsupported = enabledControlIds - snapshot.supportedControlIds
         if (unsupported.isNotEmpty()) return ClientAutomaticControlSubmitResult.Unsupported(unsupported)
-        val request = AutomaticControlUpdateRequestDto(
-            requestId = Uuid.random().toString(),
+        val request = AutomaticControlUpdateRequest(
+            requestId = Uuid.random(),
             gameId = snapshot.gameId,
             matchId = snapshot.matchId,
             expectedRevision = snapshot.revision,
@@ -80,13 +75,6 @@ class ClientAutomaticControlUpdateCoordinator(
             requestSender.send(request)
         } catch (exception: RuntimeException) {
             check(stateStore.discardPendingRequest(request.requestId)) { "Failed request was no longer pending" }
-            logger.warn(
-                "Automatic control update could not be sent: requestId={}, gameId={}, expectedRevision={}",
-                request.requestId,
-                request.gameId,
-                request.expectedRevision,
-                exception,
-            )
             return ClientAutomaticControlSubmitResult.SendFailed(exception)
         }
         wait = PendingWait(request.requestId, submittedAt = clock.now())
@@ -101,10 +89,10 @@ class ClientAutomaticControlUpdateCoordinator(
      * @param snapshot 收到的權威快照。
      * @return 狀態儲存接受快照時為 true。
      */
-    fun applyViewSnapshot(snapshot: AutomaticControlSnapshotDto): Boolean {
+    fun applyViewSnapshot(snapshot: PlayerAutomaticControlSnapshot): Boolean {
         val known = stateStore.snapshot()
         if (known != null && known.gameId == snapshot.gameId && known.matchId != snapshot.matchId) {
-            completions.entries.removeIf { (_, completion) -> completion.gameId == snapshot.gameId }
+            completions.entries.removeAll { (_, completion) -> completion.gameId == snapshot.gameId }
         }
         return stateStore.applySnapshot(snapshot)
     }
@@ -120,7 +108,7 @@ class ClientAutomaticControlUpdateCoordinator(
      * @param reply 收到的回覆。
      * @return 回覆結束了待處理請求時為 true。
      */
-    fun applyResyncReply(reply: AutomaticControlResyncReplyDto): Boolean {
+    fun applyResyncReply(reply: AutomaticControlResyncReply): Boolean {
         val pending = stateStore.pendingRequest() ?: return false
         if (pending.requestId != reply.requestId || currentWait()?.resyncRequestedAt == null) return false
         val snapshot = reply.snapshot
@@ -144,12 +132,12 @@ class ClientAutomaticControlUpdateCoordinator(
     /**
      * 配對並套用 server 更新結果。
      *
-     * 回傳值表示結果是否屬於目前 pending request。無關或延遲結果不會建立 completion。
+     * 回傳值表示結果是否屬於目前等待中的請求。無關或延遲的結果不會建立完成結果。
      *
      * @param result 收到的伺服器更新結果。
      * @return 結果與待處理請求配對並已保存完成事件時為 true。
      */
-    fun applyResult(result: AutomaticControlUpdateResultDto): Boolean {
+    fun applyResult(result: AutomaticControlUpdateResult): Boolean {
         if (!stateStore.applyResult(result)) return false
         wait = null
         record(
@@ -160,7 +148,7 @@ class ClientAutomaticControlUpdateCoordinator(
         return true
     }
 
-    /** 每個客戶端 tick 檢查待處理請求是否等太久，依序要求重新同步或結束等待。 */
+    /** 檢查待處理請求是否等太久，依序要求重新同步或結束等待。由平台定期呼叫，例如 Minecraft 每刻一次。 */
     fun checkTimeout() {
         val pending = stateStore.pendingRequest() ?: return
         val current = currentWait() ?: return
@@ -170,9 +158,9 @@ class ClientAutomaticControlUpdateCoordinator(
             if (now - current.submittedAt < CONFIRMATION_TIMEOUT) return
             current.resyncRequestedAt = now
             try {
-                requestSender.requestResync(AutomaticControlResyncRequestDto(pending.requestId, pending.gameId, pending.matchId))
-            } catch (exception: RuntimeException) {
-                logger.warn("Automatic control resync could not be requested: requestId={}", pending.requestId, exception)
+                requestSender.requestResync(AutomaticControlResyncRequest(pending.requestId, pending.gameId, pending.matchId))
+            } catch (_: RuntimeException) {
+                // 送不出去時照樣等到期限再回報無法確認；傳送端自己記錄失敗。
             }
             return
         }
@@ -186,9 +174,9 @@ class ClientAutomaticControlUpdateCoordinator(
      * @param requestId 要取出的請求識別碼。
      * @return 保存的完成結果。尚未完成、已被取出或已超過保留上限時為 null。
      */
-    fun takeCompletion(requestId: String): ClientAutomaticControlCompletion? = completions.remove(requestId)
+    fun takeCompletion(requestId: Uuid): ClientAutomaticControlCompletion? = completions.remove(requestId)
 
-    /** 清除目前對局的權威快照、pending request 與已完成結果。 */
+    /** 清除目前對局的權威快照、等待中的請求與已完成結果。 */
     fun clear() {
         stateStore.clear()
         completions.clear()
@@ -202,7 +190,7 @@ class ClientAutomaticControlUpdateCoordinator(
      */
     fun clearTable(tableId: Uuid) {
         stateStore.clearTable(tableId)
-        completions.entries.removeIf { (_, completion) -> completion.gameId == tableId.toString() }
+        completions.entries.removeAll { (_, completion) -> completion.gameId == tableId }
     }
 
     /**
@@ -211,7 +199,7 @@ class ClientAutomaticControlUpdateCoordinator(
      * @param request 要結束的待處理請求。
      * @param result 本機判斷的結果。
      */
-    private fun complete(request: AutomaticControlUpdateRequestDto, result: ClientAutomaticControlResultKind) {
+    private fun complete(request: AutomaticControlUpdateRequest, result: ClientAutomaticControlResultKind) {
         check(stateStore.discardPendingRequest(request.requestId)) { "Completed request was no longer pending" }
         wait = null
         record(requestId = request.requestId, gameId = request.gameId, result = result)
@@ -224,7 +212,7 @@ class ClientAutomaticControlUpdateCoordinator(
      * @param gameId 請求所屬的對局識別碼。
      * @param result 請求最後的結果。
      */
-    private fun record(requestId: String, gameId: String, result: ClientAutomaticControlResultKind) {
+    private fun record(requestId: Uuid, gameId: Uuid, result: ClientAutomaticControlResultKind) {
         completionSequence += 1L
         completions[requestId] = ClientAutomaticControlCompletion(
             sequence = completionSequence,
@@ -249,7 +237,7 @@ class ClientAutomaticControlUpdateCoordinator(
      * @property resyncRequestedAt 要求重新同步時的客戶端時間。尚未要求時為 null。
      */
     private class PendingWait(
-        val requestId: String,
+        val requestId: Uuid,
         val submittedAt: Duration,
         var resyncRequestedAt: Duration? = null,
     )

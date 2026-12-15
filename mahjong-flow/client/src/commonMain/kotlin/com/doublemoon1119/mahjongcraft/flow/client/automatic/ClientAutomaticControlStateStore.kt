@@ -1,31 +1,31 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state
+package com.doublemoon1119.mahjongcraft.flow.client.automatic
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlSnapshotDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateResultDto
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.AutomaticControlUpdateRequest
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.AutomaticControlUpdateResult
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerAutomaticControlSnapshot
 import kotlin.uuid.Uuid
 
 /**
  * 保存本地玩家本局自動操作的暫存權威資料。
  *
- * 這份資料只存在目前 client 執行期間，不會寫入設定檔。伺服器重新提供快照時，呼叫端應以
+ * 這份資料只存在目前用戶端執行期間，不會寫入設定檔。伺服器重新提供快照時，呼叫端應以
  * [applySnapshot] 套用。這裡不執行任何遊戲動作，也不判斷畫面或輸入狀態。
  */
 class ClientAutomaticControlStateStore {
     /** 最後接受的權威快照。尚未同步或已清除時為 null。 */
-    private var currentSnapshot: AutomaticControlSnapshotDto? = null
+    private var currentSnapshot: PlayerAutomaticControlSnapshot? = null
 
     /** 等待伺服器回覆的單一更新請求。 */
-    private var currentPendingRequest: AutomaticControlUpdateRequestDto? = null
+    private var currentPendingRequest: AutomaticControlUpdateRequest? = null
 
     /** 本地狀態變更通知序號，清除資料時不歸零。 */
     private var notificationRevision: Long = 0L
 
     /** 目前最後一份被接受的個人權威快照。 */
-    fun snapshot(): AutomaticControlSnapshotDto? = currentSnapshot
+    fun snapshot(): PlayerAutomaticControlSnapshot? = currentSnapshot
 
     /** 目前等待伺服器回覆的請求。此 store 同時最多保留一筆。 */
-    fun pendingRequest(): AutomaticControlUpdateRequestDto? = currentPendingRequest
+    fun pendingRequest(): AutomaticControlUpdateRequest? = currentPendingRequest
 
     /** 目前狀態的本地通知序號。任何可觀察狀態變更都會遞增，清除後不會回退。 */
     fun notificationRevision(): Long = notificationRevision
@@ -36,7 +36,7 @@ class ClientAutomaticControlStateStore {
      * @param request 要等待伺服器確認的請求。
      * @return 成功保存時為 true。已有等待中請求時為 false。
      */
-    fun trySetPendingRequest(request: AutomaticControlUpdateRequestDto): Boolean {
+    fun trySetPendingRequest(request: AutomaticControlUpdateRequest): Boolean {
         if (currentPendingRequest != null) return false
         currentPendingRequest = request
         notificationRevision += 1L
@@ -49,7 +49,7 @@ class ClientAutomaticControlStateStore {
      * @param requestId 送出失敗的請求識別碼。
      * @return 找到並移除相符請求時為 true。
      */
-    fun discardPendingRequest(requestId: String): Boolean {
+    fun discardPendingRequest(requestId: Uuid): Boolean {
         if (currentPendingRequest?.requestId != requestId) return false
         currentPendingRequest = null
         notificationRevision += 1L
@@ -66,7 +66,7 @@ class ClientAutomaticControlStateStore {
      * @param snapshot 新收到的權威快照。
      * @return 快照被接受並更新暫存狀態時為 true。
      */
-    fun applySnapshot(snapshot: AutomaticControlSnapshotDto): Boolean {
+    fun applySnapshot(snapshot: PlayerAutomaticControlSnapshot): Boolean {
         val previous = currentSnapshot
         if (previous != null && previous.isSameMatch(snapshot) && snapshot.revision <= previous.revision) {
             return false
@@ -84,7 +84,7 @@ class ClientAutomaticControlStateStore {
      * @param snapshot 回覆附帶的快照。
      * @return 快照被接受並更新暫存狀態時為 true。
      */
-    fun applyReplySnapshot(snapshot: AutomaticControlSnapshotDto): Boolean {
+    fun applyReplySnapshot(snapshot: PlayerAutomaticControlSnapshot): Boolean {
         val previous = currentSnapshot ?: return false
         if (!previous.isSameMatch(snapshot) || snapshot.revision <= previous.revision) return false
         currentSnapshot = snapshot
@@ -99,7 +99,7 @@ class ClientAutomaticControlStateStore {
      * @param result 伺服器回覆的更新結果。
      * @return 結果與等待中請求相符並完成處理時為 true。
      */
-    fun applyResult(result: AutomaticControlUpdateResultDto): Boolean {
+    fun applyResult(result: AutomaticControlUpdateResult): Boolean {
         val pending = currentPendingRequest
         if (pending?.requestId != result.requestId || pending.gameId != result.gameId) return false
         currentPendingRequest = null
@@ -122,14 +122,13 @@ class ClientAutomaticControlStateStore {
      * @param tableId 已移除的桌子／對局 UUID。
      */
     fun clearTable(tableId: Uuid) {
-        val tableIdText = tableId.toString()
-        val removed = currentSnapshot?.gameId == tableIdText || currentPendingRequest?.gameId == tableIdText
+        val removed = currentSnapshot?.gameId == tableId || currentPendingRequest?.gameId == tableId
         if (!removed) return
-        if (currentSnapshot?.gameId == tableIdText) currentSnapshot = null
-        if (currentPendingRequest?.gameId == tableIdText) currentPendingRequest = null
+        if (currentSnapshot?.gameId == tableId) currentSnapshot = null
+        if (currentPendingRequest?.gameId == tableId) currentPendingRequest = null
         notificationRevision += 1L
     }
 
     /** 兩份快照是否屬於同一桌的同一場。 */
-    private fun AutomaticControlSnapshotDto.isSameMatch(other: AutomaticControlSnapshotDto): Boolean = gameId == other.gameId && matchId == other.matchId
+    private fun PlayerAutomaticControlSnapshot.isSameMatch(other: PlayerAutomaticControlSnapshot): Boolean = gameId == other.gameId && matchId == other.matchId
 }

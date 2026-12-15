@@ -1,9 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap
 
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
+import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlUpdateCoordinator
 import com.doublemoon1119.mahjongcraft.flow.client.game.ClientDecisionTimerStateStore
 import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.toDomainOrNull
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
@@ -17,7 +19,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModM
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.ClientSessionLifecycleOwner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.ClientAutoSortHandPreferenceService
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.ClientAutomaticControlUpdateCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue.RuleCatalogueScreenCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue.RuleCatalogueScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.ClientAiCharacterPreviews
@@ -396,12 +397,21 @@ class MahjongCraftClientBootstrap(
         MahjongChannels.handOrderReset.registerClientReceiver(json) { payload -> handTileLayoutController.receive(payload) }
         MahjongChannels.handOrderEntry.registerClientReceiver(json) { payload -> handTileLayoutController.receive(payload) }
         MahjongChannels.automaticControlResyncReply.registerClientReceiver(json) { reply ->
-            automaticControlUpdateCoordinator.applyResyncReply(reply)
+            val domain = reply.toDomainOrNull()
+            if (domain == null) {
+                logger.warn("Ignored an automatic control resync reply with an invalid ID")
+            } else {
+                automaticControlUpdateCoordinator.applyResyncReply(domain)
+            }
         }
-        MahjongChannels.automaticControlUpdateResult.registerClientReceiver(
-            json = json,
-            handler = automaticControlUpdateCoordinator::applyResult,
-        )
+        MahjongChannels.automaticControlUpdateResult.registerClientReceiver(json) { result ->
+            val domain = result.toDomainOrNull()
+            if (domain == null) {
+                logger.warn("Ignored an automatic control update result with an invalid ID")
+            } else {
+                automaticControlUpdateCoordinator.applyResult(domain)
+            }
+        }
         koin.get<PauseAwareClientMonotonicClock>().registerEvents(events)
         events.onClientTickEnd { automaticControlUpdateCoordinator.checkTimeout() }
         registrar.registerEntityRenderer(ModEntities.mahjongBot, ::MahjongBotEntityRenderer)

@@ -1,9 +1,9 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state
+package com.doublemoon1119.mahjongcraft.flow.client.automatic
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlSnapshotDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateResultDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateResultKindDto
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.AutomaticControlUpdateRequest
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.AutomaticControlUpdateResult
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.AutomaticControlUpdateResultKind
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerAutomaticControlSnapshot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -11,13 +11,16 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
-/** [ClientAutomaticControlStateStore] 的 client 暫存生命週期與 revision 規則。 */
+/** [ClientAutomaticControlStateStore] 的用戶端暫存生命週期與版本規則。 */
 class ClientAutomaticControlStateStoreTest {
+    /** 依名稱建立的要求識別碼。 */
+    private val requestIds = mutableMapOf<String, Uuid>()
+
     /** 相同對局不接受較舊或同修訂快照。 */
     @Test
     fun `same game rejects an older or equal snapshot`() {
         val store = ClientAutomaticControlStateStore()
-        val gameId = Uuid.random().toString()
+        val gameId = Uuid.random()
         val newer = snapshot(gameId, 4L, setOf("auto:new"))
 
         assertTrue(store.applySnapshot(newer))
@@ -30,8 +33,8 @@ class ClientAutomaticControlStateStoreTest {
     @Test
     fun `different game replaces the snapshot even with a lower revision`() {
         val store = ClientAutomaticControlStateStore()
-        val firstGame = Uuid.random().toString()
-        val secondGame = Uuid.random().toString()
+        val firstGame = Uuid.random()
+        val secondGame = Uuid.random()
         store.applySnapshot(snapshot(firstGame, 9L, setOf("auto:first")))
         assertTrue(store.trySetPendingRequest(request("old-game").copy(gameId = firstGame)))
 
@@ -63,14 +66,14 @@ class ClientAutomaticControlStateStoreTest {
     @Test
     fun `a reply snapshot only advances the known snapshot of the same match`() {
         val store = ClientAutomaticControlStateStore()
-        val gameId = Uuid.random().toString()
+        val gameId = Uuid.random()
 
         assertFalse(store.applyReplySnapshot(snapshot(gameId, 2L, setOf("auto:a"))))
         assertNull(store.snapshot())
         val known = snapshot(gameId, 2L, emptySet())
         assertTrue(store.applySnapshot(known))
-        assertFalse(store.applyReplySnapshot(snapshot(gameId, 3L, setOf("auto:a"), matchId = Uuid.random().toString())))
-        assertFalse(store.applyReplySnapshot(snapshot(Uuid.random().toString(), 3L, setOf("auto:a"))))
+        assertFalse(store.applyReplySnapshot(snapshot(gameId, 3L, setOf("auto:a"), matchId = Uuid.random())))
+        assertFalse(store.applyReplySnapshot(snapshot(Uuid.random(), 3L, setOf("auto:a"))))
         assertFalse(store.applyReplySnapshot(snapshot(gameId, 2L, setOf("auto:a"))))
         assertEquals(known, store.snapshot())
 
@@ -84,10 +87,10 @@ class ClientAutomaticControlStateStoreTest {
         val store = ClientAutomaticControlStateStore()
         val pending = request("same-id")
         assertTrue(store.trySetPendingRequest(pending))
-        val otherGameResult = AutomaticControlUpdateResultDto(
+        val otherGameResult = AutomaticControlUpdateResult(
             requestId = pending.requestId,
-            gameId = Uuid.random().toString(),
-            result = AutomaticControlUpdateResultKindDto.UNAVAILABLE,
+            gameId = Uuid.random(),
+            result = AutomaticControlUpdateResultKind.UNAVAILABLE,
             snapshot = null,
         )
 
@@ -113,7 +116,7 @@ class ClientAutomaticControlStateStoreTest {
     @Test
     fun `clear removes snapshot and pending request but keeps notification monotonicity`() {
         val store = ClientAutomaticControlStateStore()
-        store.applySnapshot(snapshot(Uuid.random().toString(), 1L, emptySet()))
+        store.applySnapshot(snapshot(Uuid.random(), 1L, emptySet()))
         assertTrue(store.trySetPendingRequest(request("request")))
         val revisionBeforeClear = store.notificationRevision()
 
@@ -132,10 +135,10 @@ class ClientAutomaticControlStateStoreTest {
     fun `clear table only removes matching game state`() {
         val store = ClientAutomaticControlStateStore()
         val gameId = Uuid.random()
-        store.applySnapshot(snapshot(gameId.toString(), 1L, emptySet()))
+        store.applySnapshot(snapshot(gameId, 1L, emptySet()))
 
         store.clearTable(Uuid.random())
-        assertEquals(gameId.toString(), store.snapshot()?.gameId)
+        assertEquals(gameId, store.snapshot()?.gameId)
 
         store.clearTable(gameId)
         assertNull(store.snapshot())
@@ -144,12 +147,12 @@ class ClientAutomaticControlStateStoreTest {
     /**
      * 建立測試用自動控制更新要求。
      *
-     * @param id 要求識別碼。
+     * @param id 要求的名稱。同一名稱得到同一個要求識別碼。
      * @return 使用新對局識別碼及空控制集合的要求。
      */
-    private fun request(id: String): AutomaticControlUpdateRequestDto = AutomaticControlUpdateRequestDto(
-        requestId = id,
-        gameId = Uuid.random().toString(),
+    private fun request(id: String): AutomaticControlUpdateRequest = AutomaticControlUpdateRequest(
+        requestId = requestIds.getOrPut(id) { Uuid.random() },
+        gameId = Uuid.random(),
         matchId = MATCH_ID,
         expectedRevision = 0L,
         enabledControlIds = emptySet(),
@@ -164,7 +167,7 @@ class ClientAutomaticControlStateStoreTest {
      * @param matchId 快照所屬的場次。
      * @return 支援及啟用集合相同的快照。
      */
-    private fun snapshot(gameId: String, revision: Long, enabled: Set<String>, matchId: String = MATCH_ID): AutomaticControlSnapshotDto = AutomaticControlSnapshotDto(
+    private fun snapshot(gameId: Uuid, revision: Long, enabled: Set<String>, matchId: Uuid = MATCH_ID): PlayerAutomaticControlSnapshot = PlayerAutomaticControlSnapshot(
         gameId = gameId,
         matchId = matchId,
         ruleModuleId = "mahjongcraft:riichi",
@@ -179,21 +182,21 @@ class ClientAutomaticControlStateStoreTest {
      * @param requestId 要求識別碼。
      * @param gameId 對局識別碼。
      * @param snapshot 可選的回覆快照。
-     * @return 已接受的更新結果 DTO。
+     * @return 已接受的更新結果。
      */
     private fun result(
-        requestId: String,
-        gameId: String,
-        snapshot: AutomaticControlSnapshotDto?,
-    ): AutomaticControlUpdateResultDto = AutomaticControlUpdateResultDto(
+        requestId: Uuid,
+        gameId: Uuid,
+        snapshot: PlayerAutomaticControlSnapshot?,
+    ): AutomaticControlUpdateResult = AutomaticControlUpdateResult(
         requestId = requestId,
         gameId = gameId,
-        result = AutomaticControlUpdateResultKindDto.ACCEPTED,
+        result = AutomaticControlUpdateResultKind.ACCEPTED,
         snapshot = snapshot,
     )
 
     private companion object {
         /** 測試預設使用的場次識別碼。 */
-        const val MATCH_ID = "match-1"
+        val MATCH_ID = Uuid.random()
     }
 }

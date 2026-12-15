@@ -1,6 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlSnapshotDto
+import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlResultKind
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerAutomaticControlSnapshot
+import kotlin.uuid.Uuid
 
 /**
  * 設定入口目前可觀察的本局自動操作草稿狀態。
@@ -13,9 +15,9 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControl
  * @property unavailable 是否沒有可編輯的本局權威狀態。
  */
 data class ClientAutomaticControlDraftState(
-    val baseline: AutomaticControlSnapshotDto?,
+    val baseline: PlayerAutomaticControlSnapshot?,
     val enabledControlIds: Set<String>,
-    val pendingRequestId: String?,
+    val pendingRequestId: Uuid?,
     val stale: Boolean,
     val failure: ClientAutomaticControlResultKind?,
     val unavailable: Boolean,
