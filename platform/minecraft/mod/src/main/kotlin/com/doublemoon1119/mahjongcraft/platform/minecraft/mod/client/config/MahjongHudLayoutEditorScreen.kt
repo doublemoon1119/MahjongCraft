@@ -157,14 +157,14 @@ class MahjongHudLayoutEditorScreen(
      */
     private fun scenarioSelectorButton(area: MahjongHudToolbarLayout.Area): Button {
         val button = RestartableMarqueeButtonWidget.builder(Component.translatable(model.scenario.translationKey)) {
-            val entries = HudPreviewScenario.entries
+            val entries = previewRenderer.scenarios
             model = model.selectScenario(CycleButtonInput.next(options = entries, current = model.scenario))
             rebuildWidgets()
         }.pressesOnSecondaryClick().dimensions(area.x, area.y, area.width, area.height).build()
         val description = Component.translatable(MinecraftClientConfigScreenKeys.HUD_LAYOUT_SELECTOR_SCENARIO_DESCRIPTION)
         button.active = model.selectedElement.hasScenarios
         toolbarTooltips[button] = if (button.active) {
-            selectionTooltip(description, HudPreviewScenario.entries.map { Component.translatable(it.translationKey) to (it == model.scenario) })
+            selectionTooltip(description, previewRenderer.scenarios.map { Component.translatable(it.translationKey) to (it == model.scenario) })
         } else {
             listOf(
                 description.copy().withStyle(ChatFormatting.GRAY),

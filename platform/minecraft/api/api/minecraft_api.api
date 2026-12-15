@@ -480,6 +480,7 @@ public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecra
 	public fun registerGameConfigPresentations (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/registration/GameConfigPresentationRegistrar;)V
 	public fun registerHistoryDiscardMarkerDisplays (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/registration/HistoryDiscardMarkerDisplayRegistrar;)V
 	public fun registerHistoryTileSetAsideDisplays (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/registration/HistoryTileSetAsideDisplayRegistrar;)V
+	public fun registerHudPreviewScenarios (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/registration/HudPreviewScenarioRegistrar;)V
 	public fun registerMatchSettlementPresentationTemplates (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/registration/MatchSettlementPresentationTemplateRegistrar;)V
 	public fun registerPlayerPortraitSources (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/registration/PlayerPortraitSourceRegistrar;)V
 	public fun registerPublicPlayerIndicatorDisplays (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/registration/PublicPlayerIndicatorDisplayRegistrar;)V
@@ -549,6 +550,46 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/histor
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getRuleModuleId ()Ljava/lang/String;
 	public final fun getTranslationKey ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/hud/HudPreviewAction {
+	public fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/lang/Integer;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/lang/Integer;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/util/List;
+	public final fun component3 ()Ljava/lang/Integer;
+	public final fun copy (Ljava/lang/String;Ljava/util/List;Ljava/lang/Integer;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/hud/HudPreviewAction;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/hud/HudPreviewAction;Ljava/lang/String;Ljava/util/List;Ljava/lang/Integer;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/hud/HudPreviewAction;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getActionId ()Ljava/lang/String;
+	public final fun getClaimedTileIndex ()Ljava/lang/Integer;
+	public final fun getPreviewTileAssetKeys ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/hud/HudPreviewScenarioDefinition {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/util/List;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Z
+	public final fun component6 ()Ljava/util/List;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/util/List;Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/hud/HudPreviewScenarioDefinition;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/hud/HudPreviewScenarioDefinition;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/hud/HudPreviewScenarioDefinition;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getActions ()Ljava/util/List;
+	public final fun getDeclarationTileChoiceActionId ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getRuleModuleId ()Ljava/lang/String;
+	public final fun getTranslationKey ()Ljava/lang/String;
+	public final fun getTriggerFromLeftPlayer ()Z
+	public final fun getTriggerTileAssetKey ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -737,6 +778,12 @@ public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecra
 	public abstract fun isFrozen ()Z
 	public abstract fun register (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/history/HistoryTileAreaDisplayDefinition;)V
 	public abstract fun register (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/history/HistoryTileReplacementDisplayDefinition;)V
+}
+
+public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/api/registration/HudPreviewScenarioRegistrar {
+	public abstract fun getRegistrationKeys ()Ljava/util/Set;
+	public abstract fun isFrozen ()Z
+	public abstract fun register (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/hud/HudPreviewScenarioDefinition;)V
 }
 
 public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/api/registration/MatchSettlementPresentationTemplateRegistrar {

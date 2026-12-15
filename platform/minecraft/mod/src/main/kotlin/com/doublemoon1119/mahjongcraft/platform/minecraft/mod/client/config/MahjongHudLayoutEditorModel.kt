@@ -1,15 +1,15 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.BuiltInGameActionIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.hud.HudPreviewAction
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.hud.HudPreviewScenarioDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPlayerRelationDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionActionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.hud.HudPreviewScenarioRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.DecisionCard
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.DecisionCardLayout
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameAction
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -71,59 +71,18 @@ internal enum class HudPreviewVisibility(val translationKey: String) {
  * 每個情境是一份與正式對局相同格式的範例決策提示。編輯器以它畫出真實的操作面板，預覽尺寸也由實際操作面板的版面
  * （[DecisionCardLayout]）計算，因此編輯器中的位置與遊戲中面板的位置一致。
  *
+ * - 第一個是 MahjongCraft 內建的中立情境 [CALL]。
+ * - 之後是規則與擴充登記的情境（[HudPreviewScenarioDefinition]），依登記順序排列。
+ *
+ * @property id 情境識別碼。
  * @property translationKey 情境名稱翻譯鍵。
  * @property prompt 情境的範例決策提示。
  */
-internal enum class HudPreviewScenario(
+internal data class HudPreviewScenario(
+    val id: String,
     val translationKey: String,
     val prompt: PlayerDecisionPromptDto,
 ) {
-    /** 一般鳴牌：上家打出五條，可以碰或兩種吃。 */
-    CALL(
-        translationKey = MinecraftClientConfigScreenKeys.HUD_LAYOUT_SCENARIO_CALL,
-        prompt = previewPrompt(
-            triggerTileAssetKey = "s5",
-            fromLeftPlayer = true,
-            actions = listOf(
-                previewAction(BuiltInGameActionIds.PON, listOf("s5", "s5", "s5")),
-                previewAction(BuiltInGameActionIds.CHI, listOf("s4", "s5", "s6"), claimedTileIndex = 1),
-                previewAction(BuiltInGameActionIds.CHI, listOf("s3", "s4", "s5"), claimedTileIndex = 2),
-                previewAction(BuiltInGameActionIds.PASS, emptyList()),
-            ),
-        ),
-    ),
-
-    /** 立直宣告：自己摸到一萬，可以立直、暗槓或自摸。 */
-    RIICHI(
-        translationKey = MinecraftClientConfigScreenKeys.HUD_LAYOUT_SCENARIO_RIICHI,
-        prompt = previewPrompt(
-            triggerTileAssetKey = "m1",
-            fromLeftPlayer = false,
-            actions = listOf(
-                previewAction(RiichiGameAction.Riichi.id, RIICHI_PREVIEW_TILES),
-                previewAction(BuiltInGameActionIds.KAN_CLOSED, listOf("m9", "m9", "m9", "m9")),
-                previewAction(BuiltInGameActionIds.TSUMO, listOf("m1")),
-            ),
-        ),
-    ),
-
-    /** 九種九牌等長牌列操作：自己摸到東，可以宣告九種九牌或立直。 */
-    ABORTIVE_DRAW(
-        translationKey = MinecraftClientConfigScreenKeys.HUD_LAYOUT_SCENARIO_ABORTIVE_DRAW,
-        prompt = previewPrompt(
-            triggerTileAssetKey = "east",
-            fromLeftPlayer = false,
-            actions = listOf(
-                previewAction(
-                    actionId = RiichiExhaustiveDrawReason.KyuushuKyuuhai.id,
-                    previewTileAssetKeys = listOf("m1", "m9", "p1", "p9", "s1", "s9", "east", "south", "west", "north", "white_dragon", "green_dragon"),
-                ),
-                previewAction(RiichiGameAction.Riichi.id, RIICHI_PREVIEW_TILES),
-            ),
-        ),
-    ),
-    ;
-
     /**
      * 這個情境在 [screenWidth] × [screenHeight] 畫面上的操作面板版面。不含標題文字寬度與倒數寬度。
      *
@@ -146,10 +105,75 @@ internal enum class HudPreviewScenario(
         panelRatioY = 0.0,
         timerWidth = 0,
     )
-}
 
-/** 立直卡片的範例預覽牌：可以打出宣告立直的牌。 */
-private val RIICHI_PREVIEW_TILES: List<String> = listOf("m1", "m4", "m7", "p2", "p5", "p8", "s3", "s6", "s9")
+    companion object {
+        /** 一般鳴牌：上家打出五條，可以碰或兩種吃。用語不依任何規則。 */
+        val CALL: HudPreviewScenario = HudPreviewScenario(
+            id = "mahjongcraft:call",
+            translationKey = MinecraftClientConfigScreenKeys.HUD_LAYOUT_SCENARIO_CALL,
+            prompt = previewPrompt(
+                triggerTileAssetKey = "s5",
+                fromLeftPlayer = true,
+                actions = listOf(
+                    previewAction(BuiltInGameActionIds.PON, listOf("s5", "s5", "s5")),
+                    previewAction(BuiltInGameActionIds.CHI, listOf("s4", "s5", "s6"), claimedTileIndex = 1),
+                    previewAction(BuiltInGameActionIds.CHI, listOf("s3", "s4", "s5"), claimedTileIndex = 2),
+                    previewAction(BuiltInGameActionIds.PASS, emptyList()),
+                ),
+                ruleModuleId = null,
+            ),
+        )
+
+        /**
+         * 編輯器可切換的全部情境：內建的 [CALL] 在前，之後依登記順序排列 [registry] 中的情境。
+         *
+         * @param registry 擴充登記的情境。
+         * @return 依切換順序排列的情境。
+         */
+        fun all(registry: HudPreviewScenarioRegistry): List<HudPreviewScenario> = listOf(CALL) + registry.scenarios.map(::of)
+
+        /**
+         * 「如何開始」的宣告選牌範例：依登記順序第一個帶宣告選牌動作的情境中，只留下那張動作卡與跳過。
+         *
+         * @param registry 擴充登記的情境。
+         * @return 範例決策提示。沒有情境帶宣告選牌動作時為 null。
+         */
+        fun declarationTileChoiceExample(registry: HudPreviewScenarioRegistry): PlayerDecisionPromptDto? {
+            val definition = registry.firstDeclarationTileChoiceScenario() ?: return null
+            val action = definition.actions.single { it.actionId == definition.declarationTileChoiceActionId }
+            return previewPrompt(
+                triggerTileAssetKey = definition.triggerTileAssetKey,
+                fromLeftPlayer = definition.triggerFromLeftPlayer,
+                actions = listOf(action.toDto(), previewAction(BuiltInGameActionIds.PASS, emptyList())),
+                ruleModuleId = definition.ruleModuleId,
+            )
+        }
+
+        /**
+         * 把登記的情境定義轉成預覽用的決策提示。面板最後固定加上跳過。
+         *
+         * @param definition 情境定義。
+         * @return 預覽情境。
+         */
+        private fun of(definition: HudPreviewScenarioDefinition): HudPreviewScenario = HudPreviewScenario(
+            id = definition.id,
+            translationKey = definition.translationKey,
+            prompt = previewPrompt(
+                triggerTileAssetKey = definition.triggerTileAssetKey,
+                fromLeftPlayer = definition.triggerFromLeftPlayer,
+                actions = definition.actions.map { it.toDto() } + previewAction(BuiltInGameActionIds.PASS, emptyList()),
+                ruleModuleId = definition.ruleModuleId,
+            ),
+        )
+
+        /** 把登記的動作卡轉成預覽用的動作 DTO。 */
+        private fun HudPreviewAction.toDto(): PlayerDecisionActionDto = previewAction(
+            actionId = actionId,
+            previewTileAssetKeys = previewTileAssetKeys,
+            claimedTileIndex = claimedTileIndex,
+        )
+    }
+}
 
 /**
  * 預覽情境的範例決策提示。來自上家捨牌時附上來源玩家，否則是自己摸到 [triggerTileAssetKey]。
@@ -165,7 +189,7 @@ internal fun previewPrompt(
     triggerTileAssetKey: String,
     fromLeftPlayer: Boolean,
     actions: List<PlayerDecisionActionDto>,
-    ruleModuleId: String? = RiichiRuleModuleIds.RIICHI,
+    ruleModuleId: String?,
     triggerPlayerName: String = PREVIEW_TRIGGER_PLAYER_NAME,
 ): PlayerDecisionPromptDto = PlayerDecisionPromptDto(
     matchId = null,

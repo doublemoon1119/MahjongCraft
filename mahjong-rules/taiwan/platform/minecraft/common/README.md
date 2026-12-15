@@ -11,8 +11,8 @@ that uses only the [rule](../../../rule/README.md) and the public
 - Room settings, round information, table props and settlement templates for the rule.
 - Tile names, catalogue entries, sounds and achievements for the rule.
 - The Minecraft extension that registers all of the above.
-- The rule's version-independent resources: translations, voice files and their sound list. The
-  rule's advancements depend on the Minecraft version and live in the version modules.
+- The rule's version-independent resources: translations, voice files and their sound list. The rule's
+  advancements depend on the Minecraft version and live in the version modules.
 
 ## Boundaries
 

@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.model.SuitDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileDto
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.hud.HudPreviewScenarioRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlStatusHudRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlStatusHudText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlStatusRow
@@ -25,7 +26,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.discar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.drawDecisionPanel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.drawDecisionTimer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import com.mojang.blaze3d.systems.RenderSystem
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
@@ -40,11 +40,20 @@ import kotlin.time.Duration.Companion.seconds
  *
  * @property decisionHud 操作面板、精簡提示與手牌分析的繪製。
  * @property automaticControlHud 自動操作狀態的繪製。
+ * @property scenarioRegistry 規則與擴充登記的操作面板預覽情境。
  */
 class MahjongHudPreviewRenderer(
     private val decisionHud: PlayerDecisionHudController,
     private val automaticControlHud: AutomaticControlStatusHudRenderer,
+    private val scenarioRegistry: HudPreviewScenarioRegistry,
 ) {
+    /** 編輯器可切換的操作面板預覽情境，依切換順序排列。 */
+    internal val scenarios: List<HudPreviewScenario> get() = HudPreviewScenario.all(scenarioRegistry)
+
+    /** 「如何開始」的宣告選牌範例。沒有規則登記宣告選牌情境時為 null。 */
+    internal val declarationTileChoiceExample: PlayerDecisionPromptDto?
+        get() = HudPreviewScenario.declarationTileChoiceExample(scenarioRegistry)
+
     /**
      * [element] 以範例內容在 [screenWidth] × [screenHeight] 畫面上的實際尺寸。
      *
@@ -274,7 +283,7 @@ class MahjongHudPreviewRenderer(
      */
     private fun analysisContent() = discardAnalysisContent(
         texts = decisionHud.decisionTexts,
-        ruleModuleId = RiichiRuleModuleIds.RIICHI,
+        ruleModuleId = null,
         analysis = DiscardReadinessAnalysisDto(
             discardTileId = PREVIEW_DISCARD_TILE_ID,
             waitingTiles = listOf(2, 5, 8).mapIndexed { index, value ->

@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.GameA
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.GameConfigPresentationRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.HistoryDiscardMarkerDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.HistoryTileSetAsideDisplayRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.HudPreviewScenarioRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.MatchSettlementPresentationTemplateRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.MinecraftTileAssetRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.PlayerPortraitSourceRegistrar
@@ -225,6 +226,13 @@ interface MinecraftMahjongExtension {
      * @param registry 胡牌 showcase registry。
      */
     fun registerWinCelebrationShowcases(registry: WinCelebrationShowcaseRegistrar) = Unit
+
+    /**
+     * 登記 HUD 位置編輯器中操作面板的預覽情境，例如規則特有的宣告。預設不登記。
+     *
+     * @param registry HUD 預覽情境 registry。
+     */
+    fun registerHudPreviewScenarios(registry: HudPreviewScenarioRegistrar) = Unit
 
     /**
      * 登記第三方胡牌結算欄位 provider 與完整宣告式模板。

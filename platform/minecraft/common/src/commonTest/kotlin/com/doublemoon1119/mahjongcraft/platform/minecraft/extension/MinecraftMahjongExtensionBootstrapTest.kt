@@ -51,6 +51,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionD
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryDiscardMarkerDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryTileSetAsideDisplayRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.hud.HudPreviewScenarioRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerPortraitSourceRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PublicPlayerIndicatorDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistryImpl
@@ -200,6 +201,7 @@ class MinecraftMahjongExtensionBootstrapTest {
                 ruleDecisionResolvers = RuleDecisionResolverRegistry(),
             ),
             gameAchievementResolverRegistry = gameAchievementResolverRegistry,
+            hudPreviewScenarioRegistry = HudPreviewScenarioRegistryImpl(),
         ),
         failurePolicy = ExtensionFailurePolicy.Default,
     )

@@ -22,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.GameA
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.GameConfigPresentationRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.HistoryDiscardMarkerDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.HistoryTileSetAsideDisplayRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.HudPreviewScenarioRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.MinecraftTileAssetRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.PublicPlayerIndicatorDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.RoundInfoLineDisplayRegistrar
@@ -167,6 +168,10 @@ object RiichiMinecraftMahjongExtension : MinecraftMahjongExtension {
 
     override fun registerWinCelebrationShowcases(registry: WinCelebrationShowcaseRegistrar) {
         riichiWinCelebrationShowcases().forEach(registry::register)
+    }
+
+    override fun registerHudPreviewScenarios(registry: HudPreviewScenarioRegistrar) {
+        riichiHudPreviewScenarios().forEach(registry::register)
     }
 
     override fun registerExhaustiveDrawReasonDisplayNames(registry: ExhaustiveDrawReasonDisplayNameRegistrar) {

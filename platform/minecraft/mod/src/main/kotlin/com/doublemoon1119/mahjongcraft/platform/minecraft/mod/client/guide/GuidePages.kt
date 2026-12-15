@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.BuiltInGameActionIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.guide.MinecraftGuideScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.previewAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.previewPrompt
@@ -9,8 +10,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneTileGlow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideScenes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideViewer
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameAction
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import net.minecraft.network.chat.Component
 
 /**
@@ -40,11 +39,13 @@ internal object GuidePages {
      *
      * @param tab 頁籤。
      * @param viewer 看著畫面的玩家，示意場景中以他代表自己的座位。
+     * @param declarationTileChoiceExample 「宣告時指定要打的牌」的範例面板，由規則登記的 HUD 預覽情境提供。null 時
+     * 「如何開始」不介紹這種宣告。
      * @return 由上而下的區塊。
      */
-    fun blocks(tab: GuideTab, viewer: GuideViewer): List<GuideBlock> = when (tab) {
+    fun blocks(tab: GuideTab, viewer: GuideViewer, declarationTileChoiceExample: PlayerDecisionPromptDto?): List<GuideBlock> = when (tab) {
         GuideTab.SETUP -> setup()
-        GuideTab.PLAY -> play(viewer)
+        GuideTab.PLAY -> play(viewer, declarationTileChoiceExample)
         GuideTab.BASICS -> basics()
     }
 
@@ -77,9 +78,10 @@ internal object GuidePages {
      * 對局操作：認識牌桌、打牌、操作面板、宣告、倒數與設定。
      *
      * @param viewer 看著畫面的玩家。
+     * @param declarationTileChoiceExample 「宣告時指定要打的牌」的範例面板。null 時略過這一段。
      * @return 由上而下的區塊。
      */
-    private fun play(viewer: GuideViewer): List<GuideBlock> = listOf(
+    private fun play(viewer: GuideViewer, declarationTileChoiceExample: PlayerDecisionPromptDto?): List<GuideBlock> = listOf(
         heading(MinecraftGuideScreenKeys.PLAY_TABLE_HEADING),
         paragraph(MinecraftGuideScreenKeys.PLAY_TABLE_TEXT),
         GuideBlock.Scene(
@@ -108,10 +110,7 @@ internal object GuidePages {
         paragraph(MinecraftGuideScreenKeys.PLAY_CALL_TEXT),
         hint(MinecraftGuideScreenKeys.PLAY_CALL_HINT),
         GuideBlock.DecisionPanel(CALL_PROMPT),
-        heading(MinecraftGuideScreenKeys.PLAY_DECLARE_HEADING),
-        paragraph(MinecraftGuideScreenKeys.PLAY_DECLARE_TEXT),
-        hint(MinecraftGuideScreenKeys.PLAY_DECLARE_HINT),
-        GuideBlock.DecisionPanel(DECLARE_PROMPT),
+    ) + declarationTileChoice(declarationTileChoiceExample) + listOf(
         heading(MinecraftGuideScreenKeys.PLAY_TIMER_HEADING),
         paragraph(MinecraftGuideScreenKeys.PLAY_TIMER_TEXT),
         hint(MinecraftGuideScreenKeys.PLAY_TIMER_HINT),
@@ -120,6 +119,23 @@ internal object GuidePages {
         hint(MinecraftGuideScreenKeys.PLAY_SETTINGS_HINT),
         GuideBlock.Button(text(MinecraftGuideScreenKeys.PLAY_SETTINGS_BUTTON), GuideAction.CLIENT_CONFIG),
     )
+
+    /**
+     * 「宣告時指定要打的牌」一段：標題、說明、提示與範例面板。
+     *
+     * @param example 範例面板。null 時沒有這一段。
+     * @return 這一段的區塊。
+     */
+    internal fun declarationTileChoice(example: PlayerDecisionPromptDto?): List<GuideBlock> = if (example == null) {
+        emptyList()
+    } else {
+        listOf(
+            heading(MinecraftGuideScreenKeys.PLAY_DECLARE_HEADING),
+            paragraph(MinecraftGuideScreenKeys.PLAY_DECLARE_TEXT),
+            hint(MinecraftGuideScreenKeys.PLAY_DECLARE_HINT),
+            GuideBlock.DecisionPanel(example),
+        )
+    }
 
     /** 麻將基礎：牌種、組牌、和牌牌型、輪流摸打、鳴牌和牌，最後連到規則一覽的各規則玩法。 */
     private fun basics(): List<GuideBlock> = listOf(
@@ -481,16 +497,5 @@ internal object GuidePages {
             previewAction(BuiltInGameActionIds.PASS, emptyList()),
         ),
         ruleModuleId = null,
-    )
-
-    /** 宣告時指定要打的牌的範例面板：日本麻將的立直，可以打出四萬或三索。 */
-    private val DECLARE_PROMPT = previewPrompt(
-        triggerTileAssetKey = "m4",
-        fromLeftPlayer = false,
-        actions = listOf(
-            previewAction(RiichiGameAction.Riichi.id, listOf("m4", "s3")),
-            previewAction(BuiltInGameActionIds.PASS, emptyList()),
-        ),
-        ruleModuleId = RiichiRuleModuleIds.RIICHI,
     )
 }

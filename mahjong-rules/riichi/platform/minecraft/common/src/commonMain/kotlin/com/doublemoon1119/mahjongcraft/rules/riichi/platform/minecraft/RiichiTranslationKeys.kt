@@ -2,6 +2,12 @@ package com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft
 
 /** 日本立直麻將（含三人）專屬文字的 translation key，統一放在 `mahjongcraft.riichi.` 底下。 */
 object RiichiTranslationKeys {
+    /** HUD 位置編輯器的立直宣告預覽情境名稱。 */
+    const val HUD_PREVIEW_SCENARIO_RIICHI: String = "mahjongcraft.riichi.hud_preview_scenario.riichi"
+
+    /** HUD 位置編輯器的九種九牌預覽情境名稱。 */
+    const val HUD_PREVIEW_SCENARIO_KYUUSHU_KYUUHAI: String = "mahjongcraft.riichi.hud_preview_scenario.kyuushu_kyuuhai"
+
     /** 立直的動作名稱。 */
     const val ACTION_RIICHI: String = "mahjongcraft.riichi.action.riichi"
 
@@ -184,6 +190,8 @@ object RiichiTranslationKeys {
 
     /** 本物件列出的全部 key，語系檔必須提供。 */
     val ALL: Set<String> = setOf(
+        HUD_PREVIEW_SCENARIO_RIICHI,
+        HUD_PREVIEW_SCENARIO_KYUUSHU_KYUUHAI,
         ACTION_RIICHI,
         ACTION_RIICHI_DESCRIPTION,
         ACTION_KYUUSHU_KYUUHAI,

@@ -72,6 +72,8 @@
   "mahjongcraft.riichi.hud.win_availability.below_minimum": "Below minimum han",
   "mahjongcraft.riichi.hud.win_availability.no_yaku": "No yaku",
   "mahjongcraft.riichi.hud.win_availability.tsumo_only": "Tsumo only",
+  "mahjongcraft.riichi.hud_preview_scenario.kyuushu_kyuuhai": "Nine Terminals",
+  "mahjongcraft.riichi.hud_preview_scenario.riichi": "Riichi",
   "mahjongcraft.riichi.indicator.riichi": "Riichi",
   "mahjongcraft.riichi.message.wall_exhausted": "The wall has been exhausted",
   "mahjongcraft.riichi.outcome.dealer_top_finish": "Dealer finished top, meeting the end condition",

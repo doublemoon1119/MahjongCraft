@@ -23,6 +23,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryDiscard
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryTileSetAsideDisplayRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryTileSetAsideDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.ReplayTableNotesRecorder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.hud.HudPreviewScenarioRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.hud.HudPreviewScenarioRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerPortraitSourceRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerPortraitSourceRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PublicPlayerIndicatorDisplayRegistry
@@ -110,6 +112,7 @@ val minecraftCommonModule = module {
     single<WinSettlementPresentationTemplateRegistryImpl>() bind WinSettlementPresentationTemplateRegistry::class
 
     single<WinCelebrationShowcaseRegistryImpl>() bind WinCelebrationShowcaseRegistry::class
+    single<HudPreviewScenarioRegistryImpl>() bind HudPreviewScenarioRegistry::class
 
     single<GameActionSoundPresentationRegistryImpl>() bind GameActionSoundPresentationRegistry::class
 

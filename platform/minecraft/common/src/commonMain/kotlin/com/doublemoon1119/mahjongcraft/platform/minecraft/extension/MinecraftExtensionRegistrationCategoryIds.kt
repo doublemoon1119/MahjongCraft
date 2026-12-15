@@ -97,4 +97,7 @@ internal object MinecraftExtensionRegistrationCategoryIds {
 
     /** 對局成果判定分類。 */
     const val GAME_ACHIEVEMENT_RESOLVER = "mahjongcraft:game_achievement_resolver"
+
+    /** HUD 預覽情境分類。 */
+    const val HUD_PREVIEW_SCENARIO = "mahjongcraft:hud_preview_scenario"
 }

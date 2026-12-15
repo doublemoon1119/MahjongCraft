@@ -103,6 +103,7 @@ object MinecraftMahjongExtensionBootstrap {
         extension.registerRuleCatalogues(registries.ruleCatalogueRegistry)
         extension.registerGameAchievementResolvers(registries.gameAchievementResolverRegistry)
         extension.registerWinCelebrationShowcases(registries.winCelebrationShowcaseRegistry)
+        extension.registerHudPreviewScenarios(registries.hudPreviewScenarioRegistry)
         extension.registerGameActionVocabulary(registries.gameActionVocabularyRegistry)
         extension.registerDecisionStatusDisplayNames(registries.decisionStatusDisplayNameRegistry)
         extension.registerGameActionSounds(registries.gameActionSoundPresentationRegistry)
