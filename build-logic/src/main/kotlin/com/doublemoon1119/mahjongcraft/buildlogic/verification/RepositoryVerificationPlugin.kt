@@ -138,15 +138,18 @@ private const val MINECRAFT_LANG_DIRECTORY: String = "platform/minecraft/common/
 /** 開發專用 debug 模組的語系檔目錄，相對於 root project。 */
 private const val DEBUG_MINECRAFT_LANG_DIRECTORY: String = "platform/minecraft/common-debug/src/jvmMain/resources/assets/mahjongcraft/lang"
 
-/** 依 key 排序的語系檔目錄：MahjongCraft 本體與開發專用 debug 模組，相對於 root project。 */
-private val SORTED_MINECRAFT_LANG_DIRECTORIES: List<String> = listOf(MINECRAFT_LANG_DIRECTORY, DEBUG_MINECRAFT_LANG_DIRECTORY)
+/** 內建規則的 Minecraft 顯示模組的語系檔目錄，相對於 root project。 */
+private val RULE_MINECRAFT_LANG_DIRECTORIES: List<String> = listOf("riichi", "taiwan").map { rule ->
+    "mahjong-rules/$rule/platform/minecraft/common/src/jvmMain/resources/assets/mahjongcraft/lang"
+}
 
-/** 檢查 key 是否有使用的語系檔目錄：MahjongCraft 本體、開發專用 debug 模組與範例擴充，相對於 root project。 */
-private val MINECRAFT_LANG_DIRECTORIES: List<String> = listOf(
-    MINECRAFT_LANG_DIRECTORY,
-    DEBUG_MINECRAFT_LANG_DIRECTORY,
-    "example/platform/minecraft/common/src/jvmMain/resources/assets/mahjongcraft_example/lang",
-)
+/** 依 key 排序的語系檔目錄：MahjongCraft 本體、內建規則與開發專用 debug 模組，相對於 root project。 */
+private val SORTED_MINECRAFT_LANG_DIRECTORIES: List<String> =
+    listOf(MINECRAFT_LANG_DIRECTORY) + RULE_MINECRAFT_LANG_DIRECTORIES + DEBUG_MINECRAFT_LANG_DIRECTORY
+
+/** 檢查 key 是否有使用的語系檔目錄：MahjongCraft 本體、內建規則、開發專用 debug 模組與範例擴充，相對於 root project。 */
+private val MINECRAFT_LANG_DIRECTORIES: List<String> = SORTED_MINECRAFT_LANG_DIRECTORIES +
+    "example/platform/minecraft/common/src/jvmMain/resources/assets/mahjongcraft_example/lang"
 
 /** 正式程式碼不得使用 JSON 型別的 project。序列化格式只屬於存檔、網路 DTO 與平台轉接層。 */
 private val JSON_FREE_PROJECT_PATHS: Set<String> = setOf(

@@ -16,6 +16,7 @@ a third-party extension uses its own namespace instead.
 
 ## Structure
 
-Each rule folder has a `rule` module with the rule itself and a `platform/minecraft` module with its
-Minecraft presentation. The presentation module uses only the rule and the public
+Each rule folder has a `rule` module with the rule itself and, under `platform/minecraft`, a `common` module
+with its Minecraft presentation and one module per Minecraft version with the rule's advancements in that
+version's format. The presentation module uses only the rule and the public
 [Minecraft API](../platform/minecraft/api/README.md), the same way a third-party Minecraft extension does.

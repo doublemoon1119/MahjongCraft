@@ -22,7 +22,6 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiTra
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiYakuTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanTaiTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanTranslationKeys
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.lang.reflect.Modifier
@@ -386,12 +385,5 @@ class MinecraftLanguageFilesTest {
      * @param locale Minecraft 語系代碼。
      * @return 語系資源的 JSON object。
      */
-    private fun loadTranslations(locale: String): JsonObject {
-        val resourcePath = "/assets/mahjongcraft/lang/$locale.json"
-        val content = checkNotNull(javaClass.getResourceAsStream(resourcePath)) {
-            "Language resource not found: $resourcePath"
-        }.bufferedReader().use { it.readText() }
-
-        return assertIs<JsonObject>(Json.parseToJsonElement(content), "Language resource must be a JSON object: $resourcePath")
-    }
+    private fun loadTranslations(locale: String): JsonObject = mergedJsonResource("assets/mahjongcraft/lang/$locale.json")
 }

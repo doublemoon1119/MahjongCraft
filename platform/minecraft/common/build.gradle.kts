@@ -32,8 +32,8 @@ kotlin {
             implementation(project(":testing:testing-mahjong-logic"))
             implementation(project(":testing:testing-mahjong-flow"))
             // 用內建規則的呈現確認 registry 與資源檔的整體結果。
-            implementation(project(":mahjong-rules:riichi:mahjong-rules-riichi-minecraft"))
-            implementation(project(":mahjong-rules:taiwan:mahjong-rules-taiwan-minecraft"))
+            implementation(project(":mahjong-rules:riichi:mahjong-rules-riichi-minecraft-common"))
+            implementation(project(":mahjong-rules:taiwan:mahjong-rules-taiwan-minecraft-common"))
         }
 
         jvmTest {

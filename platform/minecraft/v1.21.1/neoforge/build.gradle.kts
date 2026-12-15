@@ -52,6 +52,11 @@ repositories {
 // :minecraft_v1.21.1_mod 與它一起編譯的跨版本共用 platform/minecraft/mod，程式與資源由本模組一起編譯與打包，與 Forge 模組
 // 的做法相同。
 includeResourcesOf(":minecraft_common", "src/jvmMain")
+// 內建規則的翻譯、材質、語音與這個版本格式的進度。
+includeResourcesOf(":mahjong-rules:riichi:mahjong-rules-riichi-minecraft-common", "src/jvmMain")
+includeResourcesOf(":mahjong-rules:taiwan:mahjong-rules-taiwan-minecraft-common", "src/jvmMain")
+includeResourcesOf(":mahjong-rules:riichi:mahjong-rules-riichi-minecraft-v1.21.1", "src/jvmMain")
+includeResourcesOf(":mahjong-rules:taiwan:mahjong-rules-taiwan-minecraft-v1.21.1", "src/jvmMain")
 includeSourcesOf(":minecraft_v1.21.1_mod")
 // 各正式載入器共用的組裝測試；本模組提供自己的伺服器端服務組合。
 includeTestSourcesOf(":minecraft_v1.21.1_mod", "src/loaderTest/kotlin")
@@ -184,10 +189,17 @@ dependencies {
     minecraftModLibraries.addTo(devLibraries.name, excludeRuntimeProvided = true)
 }
 val unpackLibraryJars = objects.newInstance<UnpackLibraryJars>()
+
+/** 開發執行時不從函式庫解開的檔案：合併過的語系檔與聲音清單。 */
+val mergedResourcePatterns = listOf("assets/*/lang/*.json", "assets/*/sounds.json")
 val unpackDevLibraries = tasks.register<Sync>("unpackDevLibraries") {
     from(devLibraries.elements.map(unpackLibraryJars)) {
         exclude("module-info.class", "META-INF/versions/*/module-info.class", "META-INF/MANIFEST.MF", "META-INF/*.SF", "META-INF/*.RSA")
+        // 語系檔與聲音清單已由 includeResourcesOf 合併進本體的資源；函式庫各自的同名檔案只含一部分，留著會蓋掉合併結果。
+        exclude(mergedResourcePatterns)
     }
+    // 子設定的排除規則不算這個任務的輸入；明確登記，規則改變時重新解開。
+    inputs.property("mergedResourcePatterns", mergedResourcePatterns)
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     into(layout.buildDirectory.dir("devLibraries"))
 }

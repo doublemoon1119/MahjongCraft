@@ -1,0 +1,26 @@
+{
+  "voice.taiwan.chi": {
+    "subtitle": "subtitles.mahjongcraft.voice.taiwan.chi",
+    "sounds": ["mahjongcraft:voice/taiwan/chi"]
+  },
+  "voice.taiwan.pon": {
+    "subtitle": "subtitles.mahjongcraft.voice.taiwan.pon",
+    "sounds": ["mahjongcraft:voice/taiwan/pon"]
+  },
+  "voice.taiwan.kan": {
+    "subtitle": "subtitles.mahjongcraft.voice.taiwan.kan",
+    "sounds": ["mahjongcraft:voice/taiwan/kan"]
+  },
+  "voice.taiwan.hu": {
+    "subtitle": "subtitles.mahjongcraft.voice.taiwan.hu",
+    "sounds": ["mahjongcraft:voice/taiwan/hu"]
+  },
+  "voice.taiwan.ready": {
+    "subtitle": "subtitles.mahjongcraft.voice.taiwan.ready",
+    "sounds": ["mahjongcraft:voice/taiwan/ready"]
+  },
+  "voice.taiwan.tsumo": {
+    "subtitle": "subtitles.mahjongcraft.voice.taiwan.tsumo",
+    "sounds": ["mahjongcraft:voice/taiwan/tsumo"]
+  }
+}

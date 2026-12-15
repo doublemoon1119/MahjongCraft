@@ -17,4 +17,4 @@ that uses only the public [extension API](../../../mahjong-extension-api/README.
 
 - Production code depends only on `mahjong-extension-api` and uses only its protected API.
   `verifyPublicApiUsage` checks this.
-- Minecraft presentation of this rule lives in [its Minecraft module](../platform/minecraft/README.md).
+- Minecraft presentation of this rule lives in [its Minecraft modules](../platform/minecraft/common/README.md).

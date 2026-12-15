@@ -6,13 +6,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocab
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.vocabularyActionId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionStatusDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.testsupport.mergedJsonResource
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardReadinessAnalyzer
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import kotlin.test.Test
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -102,11 +101,5 @@ class DecisionHudActionTranslationKeyTest {
      * @param locale 語系代碼。
      * @return 語系檔中宣告的 translation key 集合。
      */
-    private fun loadTranslations(locale: String): Set<String> {
-        val resource = checkNotNull(javaClass.classLoader.getResourceAsStream("assets/mahjongcraft/lang/$locale.json")) {
-            "missing language file: $locale"
-        }
-        val content = resource.bufferedReader().use { it.readText() }
-        return (Json.parseToJsonElement(content) as JsonObject).keys
-    }
+    private fun loadTranslations(locale: String): Set<String> = mergedJsonResource("assets/mahjongcraft/lang/$locale.json").keys
 }

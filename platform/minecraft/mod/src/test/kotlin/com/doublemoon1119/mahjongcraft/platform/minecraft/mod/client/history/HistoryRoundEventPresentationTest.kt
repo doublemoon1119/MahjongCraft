@@ -28,6 +28,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionD
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryTileSetAsideDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.testsupport.mergedJsonResource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundOutcomeDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
@@ -37,8 +38,6 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.contents.TranslatableContents
@@ -71,8 +70,7 @@ class HistoryRoundEventPresentationTest {
             MinecraftHistoryScreenKeys.RULE_DECISION_STEP to 1,
         )
         listOf("en_us", "zh_tw", "zh_cn", "ja_jp").forEach { language ->
-            val resource = checkNotNull(javaClass.getResourceAsStream("/assets/mahjongcraft/lang/$language.json"))
-            val entries = resource.bufferedReader().use { Json.parseToJsonElement(it.readText()).jsonObject }
+            val entries = mergedJsonResource("assets/mahjongcraft/lang/$language.json")
             counts.forEach { (key, expected) ->
                 val value = checkNotNull(entries[key]).jsonPrimitive.content
                 assertEquals(expected, Regex("%s").findAll(value).count(), "$language argument count for $key")

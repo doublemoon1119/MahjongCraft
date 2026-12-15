@@ -65,8 +65,8 @@ abstract class MinecraftModLibrariesExtension(private val project: Project) {
             ":mahjong-extension-api",
             ":mahjong-rules:riichi:mahjong-rules-riichi",
             ":mahjong-rules:taiwan:mahjong-rules-taiwan",
-            ":mahjong-rules:riichi:mahjong-rules-riichi-minecraft",
-            ":mahjong-rules:taiwan:mahjong-rules-taiwan-minecraft",
+            ":mahjong-rules:riichi:mahjong-rules-riichi-minecraft-common",
+            ":mahjong-rules:taiwan:mahjong-rules-taiwan-minecraft-common",
         )
 
         /**

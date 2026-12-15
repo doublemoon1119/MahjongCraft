@@ -18,8 +18,9 @@ Its Gradle project path is `:minecraft_common`; the source directory remains `pl
 
 ## Language files
 
-`src/jvmMain/resources/assets/mahjongcraft/lang` holds the bundled translations for every supported
-locale. Name new keys as described in
+`src/jvmMain/resources/assets/mahjongcraft/lang` holds the rule-neutral translations for every supported
+locale. Each built-in rule's translations live in its own Minecraft module, and the loaders merge them into
+one language file per locale. Name new keys as described in
 [Translation keys](../../../docs/contributing/minecraft-presentation.md#translation-keys).
 
 ## Selectable rules

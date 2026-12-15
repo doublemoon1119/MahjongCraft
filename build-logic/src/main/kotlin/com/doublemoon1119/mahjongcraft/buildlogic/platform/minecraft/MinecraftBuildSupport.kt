@@ -1,10 +1,14 @@
 package com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft
 
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotest.AutotestRun
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.resources.MERGED_MINECRAFT_JSON_RESOURCE_PATTERNS
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.resources.MergeMinecraftJsonResourcesTask
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.resources.VerifyPackagedMinecraftJsonResourcesTask
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.artifacts.dsl.RepositoryHandler
 import org.gradle.api.tasks.SourceSetContainer
+import org.gradle.language.jvm.tasks.ProcessResources
 import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.maven
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
@@ -328,15 +332,56 @@ const val AUTOTEST_SERVER_RESUME: String = "resume"
 /**
  * 把另一個專案的資源一起打包進這個模組，例如跨版本共用模組的材質與翻譯。
  *
+ * - 語系檔與聲音清單在不同模組有同路徑的檔案，由 [MergeMinecraftJsonResourcesTask] 與這個模組自己的資源合併後打包；
+ *   兩個模組有相同的 key 時建置失敗。
+ * - 其他資源原樣打包。
+ *
  * @param projectPath 提供資源的專案路徑。
  * @param sourceDirectory 相對於該專案的原始碼資料夾，例如 Kotlin 多平台模組的 `src/jvmMain`。
  */
 fun Project.includeResourcesOf(projectPath: String, sourceDirectory: String) {
-    val directory = project(projectPath).projectDir.resolve(sourceDirectory)
+    val directory = project(projectPath).projectDir.resolve(sourceDirectory).resolve("resources")
+    mergedMinecraftJsonResources()
     extensions.getByType<SourceSetContainer>().named("main").configure {
-        resources.srcDir(directory.resolve("resources"))
+        resources.srcDir(directory)
     }
 }
+
+/**
+ * 註冊合併這個模組語系檔與聲音清單的任務，並讓打包改從合併結果取這些檔案。已註冊時不做任何事。
+ */
+private fun Project.mergedMinecraftJsonResources() {
+    if (MERGE_MINECRAFT_JSON_RESOURCES_TASK in tasks.names) return
+    val main = extensions.getByType<SourceSetContainer>().named("main")
+    val merge = tasks.register(MERGE_MINECRAFT_JSON_RESOURCES_TASK, MergeMinecraftJsonResourcesTask::class.java) {
+        group = "build"
+        description = "Merges the Minecraft language files and sound lists of the modules packaged into this mod."
+        // 這個模組的所有資源資料夾，包括以 includeResourcesOf 加入的。
+        resourceDirectories.from(main.map { it.resources.srcDirs })
+        outputDirectory.set(layout.buildDirectory.dir("generated/mergedMinecraftJsonResources"))
+    }
+    main.configure { resources.exclude(MERGED_MINECRAFT_JSON_RESOURCE_PATTERNS) }
+    tasks.named(main.get().processResourcesTaskName, ProcessResources::class.java).configure { from(merge) }
+    val verify = tasks.register(VERIFY_PACKAGED_MINECRAFT_JSON_RESOURCES_TASK, VerifyPackagedMinecraftJsonResourcesTask::class.java) {
+        group = "verification"
+        description = "Verifies the mod JAR contains every key of the merged Minecraft language files and sound lists."
+        // 檢查實際發布的 JAR：Fabric 是重新映射後的 remapJar，Forge 是 reobfJar，NeoForge 是 jar。
+        // 載入器外掛可能在這段設定之後才登記任務，所以在任務設定時才挑選。
+        val modJarTask = MOD_JAR_TASKS.firstOrNull { it in tasks.names } ?: "jar"
+        modJar.fileProvider(tasks.named(modJarTask).map { it.outputs.files.singleFile })
+        resourceDirectories.from(main.map { it.resources.srcDirs })
+    }
+    tasks.named("check").configure { dependsOn(verify) }
+}
+
+/** 產生載入器實際發布 JAR 的任務，依優先順序：Fabric 的 remapJar、Forge 的 reobfJar。都沒有時用 jar。 */
+private val MOD_JAR_TASKS: List<String> = listOf("remapJar", "reobfJar")
+
+/** 驗證 mod JAR 含有完整語系檔與聲音清單的任務名稱。 */
+private const val VERIFY_PACKAGED_MINECRAFT_JSON_RESOURCES_TASK: String = "verifyPackagedMinecraftJsonResources"
+
+/** 合併語系檔與聲音清單的任務名稱。 */
+private const val MERGE_MINECRAFT_JSON_RESOURCES_TASK: String = "mergeMinecraftJsonResources"
 
 /**
  * 這個 Minecraft 版本的 mod 模組所用的 access transformer，例如 `:minecraft_v1.20.1_mod` 的那份。

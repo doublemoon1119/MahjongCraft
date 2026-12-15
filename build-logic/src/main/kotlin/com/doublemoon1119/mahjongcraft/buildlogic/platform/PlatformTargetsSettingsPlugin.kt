@@ -111,17 +111,17 @@ class PlatformTargetsSettingsPlugin : Plugin<Settings> {
 /**
  * 將 repository-relative module path 映射為穩定 Gradle project path。
  *
- * @param path module 路徑，例如 `platform/minecraft/v1.21.1/fabric` 或 `mahjong-rules/riichi/platform/minecraft`。
- * @return Gradle project path，例如 `:minecraft_v1.21.1_fabric` 或 `:mahjong-rules:riichi:mahjong-rules-riichi-minecraft`。
+ * @param path module 路徑，例如 `platform/minecraft/v1.21.1/fabric` 或 `mahjong-rules/riichi/platform/minecraft/common`。
+ * @return Gradle project path，例如 `:minecraft_v1.21.1_fabric` 或 `:mahjong-rules:riichi:mahjong-rules-riichi-minecraft-common`。
  */
 internal fun modulePathToProjectPath(path: String): String = when {
-    // 內建規則的平台呈現放在規則資料夾底下，project 與規則本身同層，例如 `:mahjong-rules:riichi:mahjong-rules-riichi-minecraft`。
+    // 內建規則的平台呈現放在規則資料夾底下，project 與規則本身同層，例如 `:mahjong-rules:riichi:mahjong-rules-riichi-minecraft-common`。
     path.startsWith("mahjong-rules/") -> {
         val parts = path.split('/')
-        if (parts.size != 4 || parts[2] != "platform") {
-            throw GradleException("Rule platform module must be mahjong-rules/<rule>/platform/<platform>: $path")
+        if (parts.size != 5 || parts[2] != "platform") {
+            throw GradleException("Rule platform module must be mahjong-rules/<rule>/platform/<platform>/<module>: $path")
         }
-        ":mahjong-rules:${parts[1]}:mahjong-rules-${parts[1]}-${parts[3]}"
+        ":mahjong-rules:${parts[1]}:mahjong-rules-${parts[1]}-${parts[3]}-${parts[4]}"
     }
     // 與正式 loader 保持同層，讓 Loom 共用外掛類別；實體目錄仍集中於 example/platform。
     path.startsWith("example/platform/") ->

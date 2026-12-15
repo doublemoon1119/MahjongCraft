@@ -105,6 +105,11 @@ includeSharedVersionSources()
 // mod 模組自己的 JAR 使用 Mojang 名稱，Fabric 執行時需要 intermediary 名稱，因此不直接依賴它的 JAR，而是把原始碼納入
 // 本模組，由 Loom 一起重新映射。
 includeResourcesOf(":minecraft_common", "src/jvmMain")
+// 內建規則的翻譯、材質、語音與這個版本格式的進度。
+includeResourcesOf(":mahjong-rules:riichi:mahjong-rules-riichi-minecraft-common", "src/jvmMain")
+includeResourcesOf(":mahjong-rules:taiwan:mahjong-rules-taiwan-minecraft-common", "src/jvmMain")
+includeResourcesOf(":mahjong-rules:riichi:mahjong-rules-riichi-minecraft-v1.20.1", "src/jvmMain")
+includeResourcesOf(":mahjong-rules:taiwan:mahjong-rules-taiwan-minecraft-v1.20.1", "src/jvmMain")
 includeSourcesOf(":minecraft_v1.20.1_mod")
 // 各正式載入器共用的組裝測試；本模組提供自己的伺服器端服務組合。
 includeTestSourcesOf(":minecraft_v1.20.1_mod", "src/loaderTest/kotlin")

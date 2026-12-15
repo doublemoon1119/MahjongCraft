@@ -84,8 +84,9 @@ The rules that ship with MahjongCraft.
 
 - **Purpose**: Each rule, for example Riichi, has a `rule` module with its logic, Flow additions, network
   and save formats, AI handlers, and the `MahjongExtension` that registers them. Its presentation on a
-  platform lives in a `platform/{platform}` module in the same rule folder, for example
-  `mahjong-rules/riichi/platform/minecraft`.
+  platform lives under `platform/{platform}` in the same rule folder: a `common` module, for example
+  `mahjong-rules/riichi/platform/minecraft/common`, plus one module per platform version for resources in
+  that version's format.
 - **Package**: `com.doublemoon1119.mahjongcraft.rules.<rule>.*`
 - **Dependencies**: The `rule` module depends only on `:mahjong-extension-api`. A presentation module depends
   only on its rule and the platform's public API. A built-in rule uses the same public API as a third-party
@@ -145,8 +146,8 @@ Platform adaptation and presentation layer.
 - **Domain access**:
   - May depend on immutable domain models, value objects, rule-neutral interfaces, and built-in identifiers
     from `:mahjong-logic` when adapting them for rendering, persistence, networking, or platform presentation.
-  - Holds the resources of the built-in rules' presentation, such as translations, textures and sound files.
-    Their registrations live in each rule's presentation module.
+  - Does not hold the built-in rules' presentation. Their registrations and resources, such as translations,
+    textures, sound files and advancements, live in each rule's presentation modules.
   - Must not perform authoritative rule decisions or mutate authoritative game state outside `:mahjong-flow`
     use cases and coordinators.
   - Must accept every valid `NamespacedId` wherever players enter or select an ID, such as commands or text
