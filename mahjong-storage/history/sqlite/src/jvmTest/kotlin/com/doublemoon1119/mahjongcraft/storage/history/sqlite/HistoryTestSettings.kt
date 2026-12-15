@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingPolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetentionPolicy
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStorageSettings
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 

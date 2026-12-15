@@ -14,7 +14,9 @@
 - Track which venue each player belongs to.
 - Record history events, answer history queries, and run headless history generation.
 - Define the history storage contract (`HistoryStore`) and the storage-neutral services built on it:
-  the retention policy and cleanup, the retention policy coordinator and the storage usage query.
+  the retention policy and cleanup, the retention policy coordinator and the storage usage query. It also
+  holds the storage-neutral values a backend reports and accepts: storage settings, writer stage and status,
+  archive status, generation receipts, retry and management results, and the writer observer and probe.
 - Host extensible outcome, continuation, and rule decision registries. Their extension points and
   registrars live in [mahjong-flow-server-api](../server-api/README.md).
 

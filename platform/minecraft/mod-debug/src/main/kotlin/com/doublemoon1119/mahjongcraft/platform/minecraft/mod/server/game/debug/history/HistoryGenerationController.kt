@@ -8,6 +8,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.History
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryMatchRunner
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryMatchRuntime
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryProgress
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryGenerationReceipt
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryManagementResult
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
@@ -17,9 +19,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.hist
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixtureRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixtureRuntimeFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixtures
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryGenerationReceipt
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryManagementResult
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryOutboxWriter
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.HistoryOutboxWriter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job

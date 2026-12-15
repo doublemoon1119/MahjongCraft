@@ -14,6 +14,15 @@
 - Run the history writer, which moves pending events from the authoritative state to the database in the
   background and confirms them only after the database commit.
 
+## Layout
+
+- The top-level package holds the schema, the store, the stored records, the replay payload codec, the SQL
+  logger and logging.
+- `writer`: the history writer, its queries and the pending events it moves.
+- `archive`: compact replay archiving and archive status evidence.
+- `query`: the list, summary, round and replay queries.
+- `maintenance`: retention, disk maintenance and the disk limit tracker.
+
 ## Boundaries
 
 The module does not depend on a platform. The platform gives it:

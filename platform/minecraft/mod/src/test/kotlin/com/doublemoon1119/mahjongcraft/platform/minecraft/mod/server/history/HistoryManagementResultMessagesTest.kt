@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryArchiveStatus
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryArchiveStatusDto
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryArchiveStatus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

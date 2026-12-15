@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.stress
 
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryWriterStage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.GcTotals
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressHistoryMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressStepStage
@@ -7,7 +8,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stre
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressTestMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressTestPace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.TimingSummary
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryWriterStage
 
 /**
  * 壓力測試一次執行的結果與目前數據。

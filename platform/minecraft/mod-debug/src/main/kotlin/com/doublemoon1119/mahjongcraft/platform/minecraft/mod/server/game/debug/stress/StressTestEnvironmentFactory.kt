@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatch
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.HistoryTilePresentationResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessStepTimer
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetentionCoordinator
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryWriterStage
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceMapper
@@ -17,12 +18,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.ret
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.storageSettings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressHistoryMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HISTORY_SHUTDOWN_FLUSH_TIMEOUT
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HISTORY_WRITER_IDLE_POLL_INTERVAL
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HISTORY_WRITE_BATCH_SIZE
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryOutboxWriter
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryWriterStage
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.encodePendingRecord
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.archive.encodePendingRecord
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.HISTORY_SHUTDOWN_FLUSH_TIMEOUT
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.HISTORY_WRITER_IDLE_POLL_INTERVAL
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.HISTORY_WRITE_BATCH_SIZE
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.HistoryOutboxWriter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
