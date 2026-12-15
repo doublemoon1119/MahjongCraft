@@ -3,6 +3,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryArchiveStatusDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftConfigCommandKeys
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryArchiveStatus
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryManagementResult
 
 /** 將管理工作狀態映射為查詢錯誤碼，保留 session 改變不可回覆的差異。 */
 internal fun HistoryManagementResult<*>.queryErrorCode(): HistoryQueryErrorCodeDto? = when (this) {

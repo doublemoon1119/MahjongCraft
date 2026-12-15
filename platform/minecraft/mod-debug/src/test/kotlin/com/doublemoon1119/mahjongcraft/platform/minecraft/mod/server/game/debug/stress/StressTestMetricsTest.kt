@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.stress
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryWriterStage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.GcTotals
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressHistoryMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressStepStage
@@ -8,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stre
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressTimeSeriesRow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.TimingAccumulator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.TimingSummary
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryWriterStage
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.readLines
 import kotlin.test.Test

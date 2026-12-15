@@ -13,7 +13,6 @@ import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegist
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistoryConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryOutboxWriter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.retentionPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.storageSettings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HistoryGenerationRuntimeFactory
@@ -22,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.hist
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledHeadlessHistoryRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryOutboxWriter
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher

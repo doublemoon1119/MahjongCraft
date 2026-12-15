@@ -6,8 +6,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetent
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStorageSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftConfigCommandKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.MinecraftTestBootstrap
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryCleanupPreview
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryCleanupReport
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryCleanupPreview
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryCleanupReport
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.HoverEvent

@@ -16,6 +16,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.historyStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.historyStorageMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.prefixedConfigMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.readableBy
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryManagementResult
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryOutboxWriter
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryRetryResult
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.cachedSnapshot
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.minecraft.ChatFormatting

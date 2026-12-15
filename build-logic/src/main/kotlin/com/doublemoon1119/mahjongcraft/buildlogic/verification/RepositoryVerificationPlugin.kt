@@ -182,6 +182,7 @@ private val RELEASE_TRAIN_VERSION_NAMES: List<String> = listOf(
     "ai-version",
     "extension-api-version",
     "rules-version",
+    "storage-version",
 )
 
 /**

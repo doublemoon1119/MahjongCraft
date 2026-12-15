@@ -150,6 +150,7 @@ class RepositoryTasksConfigurationCacheTest {
             ai-version = "1.0.0"
             extension-api-version = "1.0.0"
             rules-version = "1.0.0"
+            storage-version = "1.0.0"
             core-java-toolchain = "17"
             kotlin-api-version = "2.4"
             """.trimIndent() + "\n",

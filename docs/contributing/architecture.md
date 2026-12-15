@@ -65,6 +65,20 @@ Format layer: the compatibility contracts for data that leaves the running game.
     codecs, migrations, and domain mappings.
 - **Dependencies**: Depends on `:mahjong-logic` and `:mahjong-flow:mahjong-flow-common`.
 
+### `:mahjong-storage`
+
+Storage backend layer.
+
+- **Purpose**: Stores data that MahjongCraft keeps outside the running game, such as game records.
+- **Package**: `com.doublemoon1119.mahjongcraft.storage.*`
+- **Sub-modules**:
+  - `:mahjong-storage:history:mahjong-storage-history-sqlite` (`mahjong-storage/history/sqlite`): Game
+    record storage in one SQLite database file, and the history writer that fills it. JVM only.
+- **Dependencies**: Implements storage contracts defined in `:mahjong-flow:mahjong-flow-server` and stores the
+  formats of `:mahjong-format:mahjong-format-persistence`.
+- **Boundary**: Does not depend on a platform. The platform gives it file locations, settings and other
+  platform details.
+
 ### `:mahjong-extension-api`
 
 Public extension registration layer.
@@ -175,6 +189,8 @@ All modules must strictly follow the rules below to form a one-way dependency ch
   - JSON belongs to the protocol and persistence format modules and to platform adapter code. Logic, AI, Flow common,
     server and client must not depend on `kotlinx.serialization.json`, and the extension API and the built-in
     rules must not use it; `verifyJsonFormatBoundary` checks their production sources.
+  - `:mahjong-storage` modules depend inward on Flow and the persistence format; only platform composition
+    chooses and uses them.
   - `:testing:*` modules are test-only fixture providers and may only appear in test source-set dependencies.
 - **No reverse dependencies**: `:mahjong-logic` must not depend on any outer layer. `:mahjong-flow` must not
   depend on `platform`.

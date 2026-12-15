@@ -21,6 +21,7 @@ does not promise future rules, platforms, interfaces, or release schedules.
 | [Mahjong logic](mahjong-logic/README.md) | Platform-independent tiles, table state, scoring, and rule modules. |
 | [Mahjong flow](mahjong-flow/README.md) | Application state and client/server orchestration. |
 | [Mahjong format](mahjong-format/README.md) | Data exchanged between client and server, and saved data. |
+| [Mahjong storage](mahjong-storage/README.md) | Storage backends for saved data, such as game records. |
 | [Mahjong AI](mahjong-ai/README.md) | Pluggable AI strategies for gameplay and rule decision. |
 | [Extension API](mahjong-extension-api/README.md) | Public registration surface for third-party MahjongCraft extensions. |
 | [Built-in rules](mahjong-rules/README.md) | The rules that ship with MahjongCraft, built only on the extension API. |

@@ -79,6 +79,10 @@ include(":mahjong-flow:server")
 project(":mahjong-flow:server").name = "mahjong-flow-server"
 include(":mahjong-flow:client")
 project(":mahjong-flow:client").name = "mahjong-flow-client"
+include(":mahjong-storage")
+include(":mahjong-storage:history")
+include(":mahjong-storage:history:sqlite")
+project(":mahjong-storage:history:sqlite").name = "mahjong-storage-history-sqlite"
 include(":mahjong-rules")
 include(":mahjong-rules:testing")
 project(":mahjong-rules:testing").name = "mahjong-rules-testing"

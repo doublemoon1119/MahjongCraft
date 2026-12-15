@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshotCodec
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.MAX_CHARACTER_APPEARANCE_BYTES
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
