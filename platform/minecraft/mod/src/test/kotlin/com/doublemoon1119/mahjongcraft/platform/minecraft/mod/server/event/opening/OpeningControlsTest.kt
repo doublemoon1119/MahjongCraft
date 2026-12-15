@@ -408,6 +408,26 @@ class OpeningControlsTest {
         assertFalse(controls.fillReservation(late, obligation("after close")))
     }
 
+    /** 沒有擲骰或發牌項目接手時才關閉預約槽：有項目被接受時由它結算，這裡不動。 */
+    @Test
+    fun `an unclaimed reservation closes only without a dice or deal item`() {
+        val controls = OpeningControls()
+        val unclaimed = controls.install(venueId, matchId, 0L)
+        val kept = obligation("unclaimed")
+        assertTrue(controls.fillReservation(unclaimed, kept))
+        assertSame(kept, controls.closeUnclaimedReservation(unclaimed))
+        assertFalse(controls.fillReservation(unclaimed, obligation("after close")))
+
+        listOf<OpeningControl.() -> Unit>({ diceAdmitted = true }, { dealAdmitted = true }).forEachIndexed { index, claim ->
+            val claimed = controls.install(venueId, matchId, index + 1L)
+            val reservation = obligation("claimed $index")
+            assertTrue(controls.fillReservation(claimed, reservation))
+            controls.admit(claimed, claim)
+            assertNull(controls.closeUnclaimedReservation(claimed))
+            assertSame(reservation, controls.closeReservation(claimed))
+        }
+    }
+
     /** 發牌屏障只交給確切的開局。 */
     @Test
     fun `the deal barrier is found only for its own opening`() {

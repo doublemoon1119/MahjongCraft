@@ -16,6 +16,7 @@ import kotlinx.coroutines.async
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -792,6 +793,34 @@ class TablePresentationOwnershipTest {
         assertFalse(result.isCompleted)
         fixture.drain()
         assertEquals(PresentationBatchResult.COMPLETED, result.getCompleted())
+    }
+
+    /** 封閉時的動作在所有步驟提交之後、依登記順序執行，例外中斷提交時也執行；動作內加入的工作不算這一批的成員。 */
+    @Test
+    fun `seal actions run after every step, also when a step throws`() {
+        val fixture = PresentationOwnershipFixture()
+        val game = fixture.lookup.host(fixture.venueId)
+        val order = mutableListOf<String>()
+
+        val batch = PresentationBatch.admit { steps ->
+            steps.step {
+                fixture.opening(game.matchId, "wall") { awaitHolds -> awaitHolds() }
+                PresentationBatch.current()?.onSealed {
+                    order += "first"
+                    fixture.ownership.launchForVenue(fixture.venueId, "cleanup") { _ -> order += "cleanup ran" }
+                }
+            }
+            steps.step { PresentationBatch.current()?.onSealed { order += "second" } }
+            order += "steps done"
+            error("A later step failed")
+        }
+        val result = batch.result()
+
+        assertEquals(listOf("steps done", "first", "second"), order)
+        assertFailsWith<IllegalStateException> { batch.onSealed {} }
+        fixture.drain()
+        assertEquals(PresentationBatchResult.ADMISSION_FAILED, result.getCompleted())
+        assertEquals("cleanup ran", order.last())
     }
 
     /** 准入還沒結束時前面的項目已結算：結果等准入結束、之後的項目也結算才選定，並且算進之後項目的失敗。 */

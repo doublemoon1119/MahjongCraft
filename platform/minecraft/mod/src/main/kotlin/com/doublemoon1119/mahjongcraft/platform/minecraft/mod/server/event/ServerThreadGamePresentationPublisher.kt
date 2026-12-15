@@ -892,6 +892,8 @@ class ServerThreadGamePresentationPublisher(
      * - 結算時牌牆結果尚未設定就記為失敗，釋放沒有交出的預約。
      * - 結算時還沒有做重設（例如在重設之前被取消，或解析不到桌子）就當場履行繼承的清理：只有牌牆項目會做重設，
      *   不等之後的開局。
+     * - 在一批呈現（[PresentationBatch]）中被接受時，這一批結束還沒有擲骰或發牌項目被接受（例如之後的一步被拒或丟出例外），
+     *   就排入一份工作關閉預約槽並釋放槽中的預約，不讓桌中央一直空著等下一次開局。
      *
      * @param gameId 桌子識別碼。
      * @param matchId 開局所屬場次。
@@ -901,12 +903,14 @@ class ServerThreadGamePresentationPublisher(
      */
     private fun publishOpeningWall(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, content: WallContent?) {
         val reservation = AtomicReference<RetirementObligation?>()
-        ownership.submitOpening(gameId, matchId, "publishWallStructure", blocksTable = true) {
+        var admitted: OpeningControl? = null
+        val accepted = ownership.submitOpening(gameId, matchId, "publishWallStructure", blocksTable = true) {
             val control = installOpening(gameId, matchId, openingGeneration, roundSerial) ?: return@submitOpening null
             if (control.wallAdmitted) {
                 logger.warn("Skipped a second opening wall of the same opening: gameId={} generation={}", gameId, openingGeneration)
                 return@submitOpening null
             }
+            admitted = control
             OpeningAdmission(
                 body = { context, awaitHolds -> runOpeningWall(context, control, content, reservation, awaitHolds) },
                 settlement = listOf(
@@ -922,6 +926,25 @@ class ServerThreadGamePresentationPublisher(
                 ),
                 publish = { openingControls.admit(control) { wallAdmitted = true } },
             )
+        }
+        val control = admitted
+        if (accepted && control != null && content?.openingDiceCounts?.isNotEmpty() == true) {
+            PresentationBatch.current()?.onSealed { releaseUnclaimedReservation(control) }
+        }
+    }
+
+    /**
+     * 一批開局項目結束時，牌牆之後沒有擲骰或發牌項目被接受，就排入一份工作關閉預約槽並釋放槽中的預約，見 [publishOpeningWall]。
+     *
+     * - 工作排在牌牆項目之後；牌牆還沒放入預約時關閉的槽讓牌牆在結算時自己釋放。
+     * - 佇列不接受時由退休清理預約。
+     *
+     * @param control 牌牆項目的開局控制。
+     */
+    private fun releaseUnclaimedReservation(control: OpeningControl) {
+        if (control.diceAdmitted || control.dealAdmitted) return
+        ownership.launchForVenue(control.venueId, "releaseUnclaimedCenterReservation") { _ ->
+            openingControls.closeUnclaimedReservation(control)?.let { kept -> openingControls.fulfil(control, kept) }
         }
     }
 
@@ -1500,6 +1523,7 @@ class ServerThreadGamePresentationPublisher(
                         if (!control.diceAdmitted) openingControls.closeReservation(control)?.let { reservation -> openingControls.fulfil(control, reservation) }
                     },
                 ),
+                publish = { openingControls.admit(control) { dealAdmitted = true } },
                 onClaim = { openingControls.publishDealBarrier(control, completion) },
             )
         }

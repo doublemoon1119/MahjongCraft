@@ -59,6 +59,10 @@ internal class OpeningControl(
     @Volatile
     var diceAdmitted: Boolean = false
 
+    /** 發牌項目已被接受。只在控制鎖內寫入。 */
+    @Volatile
+    var dealAdmitted: Boolean = false
+
     /** 已被同一場地的下一個開局取代（控制鎖）。 */
     var superseded: Boolean = false
 

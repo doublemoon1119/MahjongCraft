@@ -86,7 +86,7 @@ class OpeningControls {
     internal fun isCurrent(control: OpeningControl): Boolean = synchronized(lock) { isCurrentLocked(control) }
 
     /**
-     * 記錄 [control] 的一個座位、牌牆或擲骰項目已被接受。在加入的準備階段呼叫。
+     * 記錄 [control] 的一個座位、牌牆、擲骰或發牌項目已被接受。在加入的準備階段呼叫。
      *
      * @param control 開局控制。
      * @param update 在鎖內修改控制的欄位。
@@ -161,9 +161,29 @@ class OpeningControls {
      * @return 槽中的預約。沒有時為 null。
      */
     internal fun closeReservation(control: OpeningControl): RetirementObligation? = synchronized(lock) {
+        closeReservationLocked(control)
+    }
+
+    /**
+     * 沒有擲骰或發牌項目被接受時關閉預約槽，例如一批開局項目只接受到牌牆就中斷。有項目被接受時由它結算預約，這裡不動。
+     *
+     * @param control 開局控制。
+     * @return 槽中的預約。已有擲骰或發牌項目、或槽中沒有預約時為 null。
+     */
+    internal fun closeUnclaimedReservation(control: OpeningControl): RetirementObligation? = synchronized(lock) {
+        if (control.diceAdmitted || control.dealAdmitted) null else closeReservationLocked(control)
+    }
+
+    /**
+     * [closeReservation] 的本體。在控制鎖內呼叫。
+     *
+     * @param control 開局控制。
+     * @return 槽中的預約。沒有時為 null。
+     */
+    private fun closeReservationLocked(control: OpeningControl): RetirementObligation? {
         val slot = control.reservation
         control.reservation = ReservationSlot.Closed
-        (slot as? ReservationSlot.Filled)?.release
+        return (slot as? ReservationSlot.Filled)?.release
     }
 
     /**
