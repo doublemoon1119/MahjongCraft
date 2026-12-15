@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.format.protocol.message
 
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileDto
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -19,6 +20,7 @@ import kotlinx.serialization.Serializable
  * @property winAvailability 這張牌的和牌資格。
  */
 @Serializable
+@SerialName("waiting_tile_availability")
 data class WaitingTileAvailabilityDto(
     val tile: TileDto,
     val remainingCount: Int,

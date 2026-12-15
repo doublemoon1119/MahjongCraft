@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** 胡牌後續決策的明確持久化表示。 */
 @Serializable
+@SerialName("win_round_directive")
 sealed interface WinRoundDirectivePersistenceDto {
     /** 結束目前這一局。 */
     @Serializable

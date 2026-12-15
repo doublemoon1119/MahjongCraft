@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.history
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -15,6 +16,7 @@ import kotlinx.serialization.Serializable
  * @property transactionFirstSequence 同一權威交易第一筆事件的序號。
  */
 @Serializable
+@SerialName("history_outbox_event")
 data class HistoryOutboxEventPersistenceDto(
     val matchId: String,
     val venueId: String,

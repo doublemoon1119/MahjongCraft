@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.format.persistence.game
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.format.persistence.room.RoomAdmissionPersistenceDto
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Duration
 
@@ -34,6 +35,7 @@ import kotlin.time.Duration
  * @property decisionRevision 同一場對局內決策依據的修訂，見 [Game.decisionRevision]。
  */
 @Serializable
+@SerialName("game_runtime_state")
 data class GameRuntimeStatePersistenceDto(
     val remainingReserveByPlayerId: Map<String, Duration>,
     val forcedAutoPlayPlayerIds: Set<String>,

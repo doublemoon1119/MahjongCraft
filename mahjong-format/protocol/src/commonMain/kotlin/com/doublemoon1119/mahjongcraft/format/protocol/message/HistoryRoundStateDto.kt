@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.model.WindDto
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.MatchRoundPositionDto
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.TilePoseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.TileWallPlacementDto
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -32,6 +33,7 @@ import kotlinx.serialization.Serializable
  * @property presentationNotes 保存時由外層附上的呈現附註原文（JSON 物件）。沒有附註時為 null。
  */
 @Serializable
+@SerialName("history_round_state")
 data class HistoryRoundStateDto(
     val identity: HistoryReplayIdentityDto,
     val roundNumber: Int,

@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.format.protocol.rule.riichi
 
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.ScoreConfigDto
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiScoreConfig
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -13,6 +14,7 @@ import kotlinx.serialization.Serializable
  * @property notenPenaltyUnit 流局未聽牌罰符的單位分數。
  */
 @Serializable
+@SerialName("mahjongcraft:riichi/score_config")
 data class RiichiScoreConfigDto(
     val initialScore: Int,
     val bustThreshold: Int?,

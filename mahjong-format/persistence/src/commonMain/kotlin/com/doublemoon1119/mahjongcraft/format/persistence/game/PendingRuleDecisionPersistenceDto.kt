@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.game
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -14,6 +15,7 @@ import kotlinx.serialization.Serializable
  * @property submissionsByPlayerId 各玩家已提交的內容，鍵為玩家 UUID 字串。
  */
 @Serializable
+@SerialName("pending_rule_decision")
 data class PendingRuleDecisionPersistenceDto(
     val id: String,
     val timing: RuleDecisionTimingPersistenceDto,

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.history
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -13,6 +14,7 @@ import kotlinx.serialization.Serializable
  * @property nextPlayerId 下一個行動玩家的 UUID 字串。
  */
 @Serializable
+@SerialName("history_action_result")
 data class HistoryActionResultPersistenceDto(
     val affectedTileIds: List<String>,
     val newlyRevealedTileIds: List<String>,

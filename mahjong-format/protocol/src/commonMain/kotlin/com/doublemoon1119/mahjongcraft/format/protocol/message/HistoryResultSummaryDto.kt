@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.message
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -11,6 +12,7 @@ import kotlinx.serialization.Serializable
  * @property finalRank 依規則模組比較器計算的終局名次。無法計算時為 null。
  */
 @Serializable
+@SerialName("history_result_summary")
 data class HistoryResultSummaryDto(
     val playerId: String,
     val finalScore: Int?,

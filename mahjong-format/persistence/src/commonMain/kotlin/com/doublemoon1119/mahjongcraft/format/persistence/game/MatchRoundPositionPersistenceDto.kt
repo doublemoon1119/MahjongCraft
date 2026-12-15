@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.game
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -11,6 +12,7 @@ import kotlinx.serialization.Serializable
  * @property phase 原定賽程或延長賽階段。
  */
 @Serializable
+@SerialName("match_round_position")
 data class MatchRoundPositionPersistenceDto(
     val sequenceIndex: Int,
     val prevalentWind: WindPersistenceDto,

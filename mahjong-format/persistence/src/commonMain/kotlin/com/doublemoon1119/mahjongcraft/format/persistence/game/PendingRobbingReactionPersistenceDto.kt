@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.format.persistence.game
 
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.IdentifiedTilePersistenceDto
 import com.doublemoon1119.mahjongcraft.logic.table.PendingRobbingReaction
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 /**
  * [PendingRobbingReaction] 的完整 persistence DTO。
@@ -15,6 +16,7 @@ import kotlinx.serialization.Serializable
  * @property pendingFollowUpDraws 摸牌後自動處理尚未詢問過規則的牌與它們各自的來源，依摸取順序排列。
  */
 @Serializable
+@SerialName("pending_robbing_reaction")
 data class PendingRobbingReactionPersistenceDto(
     val declarerId: String,
     val declaredAction: GameActionPersistenceDto,

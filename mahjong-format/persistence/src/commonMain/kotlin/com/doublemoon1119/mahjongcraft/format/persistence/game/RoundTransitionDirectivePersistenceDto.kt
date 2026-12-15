@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** 本局保存的下一任莊家的持久化資料。 */
 @Serializable
+@SerialName("round_transition_directive")
 sealed interface RoundTransitionDirectivePersistenceDto {
     /** 莊家連莊。 */
     @Serializable

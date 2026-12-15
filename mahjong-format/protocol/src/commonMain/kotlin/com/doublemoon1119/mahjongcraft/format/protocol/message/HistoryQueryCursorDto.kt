@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.message
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -15,6 +16,7 @@ import kotlinx.serialization.Serializable
  * @property filters 產生 cursor 時使用的完整篩選條件。
  */
 @Serializable
+@SerialName("history_query_cursor")
 data class HistoryQueryCursorDto(
     val numericSortValue: Long?,
     val nullBucket: Boolean,

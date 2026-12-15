@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.message
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -12,6 +13,7 @@ import kotlinx.serialization.Serializable
  * @property snapshot 可安全提供時的最新個人權威快照。
  */
 @Serializable
+@SerialName("automatic_control_update_result")
 data class AutomaticControlUpdateResultDto(
     val requestId: String,
     val gameId: String,

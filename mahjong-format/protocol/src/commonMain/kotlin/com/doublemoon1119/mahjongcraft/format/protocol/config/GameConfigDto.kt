@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.format.protocol.config
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.MahjongRuleConfigDto
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -11,6 +12,7 @@ import kotlinx.serialization.Serializable
  * @property flowConfig 流程設定 DTO。
  */
 @Serializable
+@SerialName("game_config")
 data class GameConfigDto(
     val ruleConfig: MahjongRuleConfigDto,
     val flowConfig: GameFlowConfigDto,

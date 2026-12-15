@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.model.MeldTypeDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.RelativeDirectionDto
 import com.doublemoon1119.mahjongcraft.logic.base.MeldSnapshot
 import kotlinx.serialization.Polymorphic
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -20,6 +21,7 @@ import kotlinx.serialization.Serializable
  * @property componentViews 已裁切的副露組件輸出。
  */
 @Serializable
+@SerialName("meld_snapshot")
 data class MeldSnapshotDto(
     val id: String,
     val type: MeldTypeDto,

@@ -6,6 +6,7 @@ import kotlinx.serialization.Serializable
 
 /** [MeldType] 的 persistence DTO。 */
 @Serializable
+@SerialName("meld_type")
 sealed interface MeldTypePersistenceDto {
     /** 吃牌形成的副露種類。 */
     @Serializable

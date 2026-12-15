@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.message
 
 import com.doublemoon1119.mahjongcraft.format.protocol.config.GameConfigDto
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -12,6 +13,7 @@ import kotlinx.serialization.Serializable
  * @property errorCode 安全的查詢錯誤代碼。
  */
 @Serializable
+@SerialName("history_rule_settings_response")
 data class HistoryRuleSettingsResponseDto(
     val requestId: String,
     val config: GameConfigDto?,

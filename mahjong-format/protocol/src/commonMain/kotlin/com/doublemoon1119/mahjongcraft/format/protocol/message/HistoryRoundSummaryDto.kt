@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.message
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -11,6 +12,7 @@ import kotlinx.serialization.Serializable
  * @property endedAtEpochMillis 該局結束 UTC epoch milliseconds。
  */
 @Serializable
+@SerialName("history_round_summary")
 data class HistoryRoundSummaryDto(
     val roundNumber: Int,
     val startedAtEpochMillis: Long?,

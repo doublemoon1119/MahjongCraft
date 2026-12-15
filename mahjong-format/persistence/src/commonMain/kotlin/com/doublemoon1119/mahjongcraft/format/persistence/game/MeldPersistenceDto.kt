@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.format.persistence.game
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.IdentifiedTilePersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.TypedPersistenceDto
 import com.doublemoon1119.mahjongcraft.logic.base.Meld
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 /**
  * [Meld] 的完整 persistence DTO。
@@ -17,6 +18,7 @@ import kotlinx.serialization.Serializable
  * @property faceDownTileIds 桌面上需要朝下呈現的牌張 ID。
  */
 @Serializable
+@SerialName("meld")
 data class MeldPersistenceDto(
     val id: String,
     val components: List<TypedPersistenceDto>,

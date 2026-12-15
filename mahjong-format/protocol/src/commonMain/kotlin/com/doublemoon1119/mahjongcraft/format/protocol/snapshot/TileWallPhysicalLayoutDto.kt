@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.snapshot
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -8,4 +9,5 @@ import kotlinx.serialization.Serializable
  * @property placements 以牌張 UUID 字串索引的實體位置。
  */
 @Serializable
+@SerialName("tile_wall_physical_layout")
 data class TileWallPhysicalLayoutDto(val placements: Map<String, TileWallPlacementDto>)

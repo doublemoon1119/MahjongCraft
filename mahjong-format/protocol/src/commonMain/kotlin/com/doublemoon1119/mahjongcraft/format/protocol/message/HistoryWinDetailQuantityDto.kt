@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.message
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -9,4 +10,5 @@ import kotlinx.serialization.Serializable
  * @property amount 數值。
  */
 @Serializable
+@SerialName("history_win_detail_quantity")
 data class HistoryWinDetailQuantityDto(val unitId: String, val amount: Int)

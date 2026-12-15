@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.game
 
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -15,6 +16,7 @@ import kotlinx.serialization.Serializable
  * @property selectedTileIds 各玩家已提交的實體選牌 UUID 字串。
  */
 @Serializable
+@SerialName("pending_reaction")
 data class PendingReactionPersistenceDto(
     val discarderId: String,
     val tileId: String,

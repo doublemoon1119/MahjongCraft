@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** 規則選擇輸入規格的網路資料。 */
 @Serializable
+@SerialName("rule_decision_input_spec")
 sealed interface RuleDecisionInputSpecDto {
     /** 確認輸入。 */
     @Serializable

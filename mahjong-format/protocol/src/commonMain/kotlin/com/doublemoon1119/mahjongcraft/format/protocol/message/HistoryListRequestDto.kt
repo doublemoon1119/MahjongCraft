@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.message
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -16,6 +17,7 @@ import kotlinx.serialization.Serializable
  * @property direction 從游標往哪一邊取一頁。
  */
 @Serializable
+@SerialName("history_list_request")
 data class HistoryListRequestDto(
     val requestId: String,
     val scope: HistoryQueryScopeDto,

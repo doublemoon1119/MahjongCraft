@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.message
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Duration
 
@@ -21,6 +22,7 @@ import kotlin.time.Duration
  * @property results 可取得的終局結果。
  */
 @Serializable
+@SerialName("history_match_summary")
 data class HistoryMatchSummaryDto(
     val matchId: String,
     val ruleId: String?,

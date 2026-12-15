@@ -6,6 +6,7 @@ import kotlinx.serialization.Serializable
 
 /** [TurnPhase] 的 persistence DTO。 */
 @Serializable
+@SerialName("turn_phase")
 sealed interface TurnPhasePersistenceDto {
     /** [TurnPhase.AwaitingDraw] 的 persistence DTO。 */
     @Serializable

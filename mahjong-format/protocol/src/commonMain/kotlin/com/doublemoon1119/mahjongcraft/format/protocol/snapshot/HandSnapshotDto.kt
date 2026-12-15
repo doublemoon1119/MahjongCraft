@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.format.protocol.snapshot
 
 import com.doublemoon1119.mahjongcraft.format.protocol.model.IdentifiedTileSnapshotDto
 import com.doublemoon1119.mahjongcraft.logic.base.HandSnapshot
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -12,6 +13,7 @@ import kotlinx.serialization.Serializable
  * @property melds 已完成的副露快照。
  */
 @Serializable
+@SerialName("hand_snapshot")
 data class HandSnapshotDto(
     val standingTiles: List<IdentifiedTileSnapshotDto>,
     val lastDrawn: IdentifiedTileSnapshotDto?,

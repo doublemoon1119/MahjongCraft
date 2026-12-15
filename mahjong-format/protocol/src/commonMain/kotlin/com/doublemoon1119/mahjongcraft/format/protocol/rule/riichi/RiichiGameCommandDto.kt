@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.rule.riichi
 
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.ExtensionGameCommandDto
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -9,6 +10,7 @@ import kotlinx.serialization.Serializable
  * @property tileId 宣告立直時打出的牌 ID。
  */
 @Serializable
+@SerialName("mahjongcraft:riichi/game_command/riichi")
 data class RiichiGameCommandDto(
     val tileId: String,
 ) : ExtensionGameCommandDto

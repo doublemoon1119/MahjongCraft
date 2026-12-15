@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.TypedPer
 import com.doublemoon1119.mahjongcraft.format.persistence.game.OpeningDiceRollPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.RevealedHandSettlementPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.TurnPhasePersistenceDto
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -24,6 +25,7 @@ import kotlinx.serialization.Serializable
  * @property appendedDiscards 接在本局打牌順序後面的牌 UUID 字串。沒有新打出的牌時為空清單。
  */
 @Serializable
+@SerialName("history_table_change")
 data class HistoryTableChangePersistenceDto(
     val components: List<TypedPersistenceDto>?,
     val changedPlayers: List<HistoryPlayerChangePersistenceDto>,

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.message
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -10,6 +11,7 @@ import kotlinx.serialization.Serializable
  * @property matchId 欲查詢的對局識別碼。
  */
 @Serializable
+@SerialName("history_archive_status_request")
 data class HistoryArchiveStatusRequestDto(
     val requestId: String,
     val matchId: String,

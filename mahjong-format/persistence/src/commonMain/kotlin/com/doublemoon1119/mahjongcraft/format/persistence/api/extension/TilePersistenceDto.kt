@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** 麻將牌 [com.doublemoon1119.mahjongcraft.logic.base.Tile] 的完整存檔 DTO。 */
 @Serializable
+@SerialName("tile")
 sealed interface TilePersistenceDto {
     /**
      * 數字牌的存檔 DTO。

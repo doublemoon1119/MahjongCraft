@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.message
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -12,6 +13,7 @@ import kotlinx.serialization.Serializable
  * @property facts 有序語意事實。
  */
 @Serializable
+@SerialName("history_replay_transaction")
 data class HistoryReplayTransactionDto(
     val index: Int,
     val occurredAtEpochMillis: Long,

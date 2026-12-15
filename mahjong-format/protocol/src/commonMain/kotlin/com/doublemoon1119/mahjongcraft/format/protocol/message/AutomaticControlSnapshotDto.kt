@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.message
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -13,6 +14,7 @@ import kotlinx.serialization.Serializable
  * @property enabledControlIds 該玩家目前已啟用的控制 ID 集合。
  */
 @Serializable
+@SerialName("automatic_control_snapshot")
 data class AutomaticControlSnapshotDto(
     val gameId: String,
     val matchId: String,

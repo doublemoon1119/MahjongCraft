@@ -183,6 +183,13 @@ All modules must strictly follow the rules below to form a one-way dependency ch
 - **Serialization boundaries**: Network and persistence adapters must use their explicit DTOs, registries, and
   versioned mappers. Do not serialize arbitrary domain objects directly merely because the platform can import
   their types.
+- **Stable serial names**: Every `@Serializable` class, object and interface in the format modules declares its
+  own `@SerialName`, so moving or renaming a class does not change the type names written into the data;
+  `verifySerialNames` checks their production sources. Property names are still written as declared, so
+  renaming a property still changes the data unless it has its own `@SerialName`. Enums are exempt because their entry names are what gets written. Sealed subtypes use the
+  class name in snake case (`discard`). Types registered through an open registry, such as rule configurations
+  and game lengths, use a namespaced name such as `mahjongcraft:riichi/game_length/east`, because several rules
+  register types with the same class name.
 - **No duplicate boundary models**: Do not create a second set of Flow DTOs solely to prevent renderers or
   presenters from reading immutable domain data. Introduce a dedicated DTO only when the network, persistence,
   privacy, compatibility, or lifecycle boundary requires one.

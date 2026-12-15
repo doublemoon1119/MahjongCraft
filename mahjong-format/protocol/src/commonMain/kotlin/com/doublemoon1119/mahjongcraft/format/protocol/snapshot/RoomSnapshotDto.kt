@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.format.protocol.snapshot
 
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
 import com.doublemoon1119.mahjongcraft.format.protocol.config.GameConfigDto
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -22,6 +23,7 @@ import kotlinx.serialization.Serializable
  * @property excludedParticipantIdentities 只有房主可讀的原成員編號與來源身分。
  */
 @Serializable
+@SerialName("room_snapshot")
 data class RoomSnapshotDto(
     val id: String,
     val hostId: String,

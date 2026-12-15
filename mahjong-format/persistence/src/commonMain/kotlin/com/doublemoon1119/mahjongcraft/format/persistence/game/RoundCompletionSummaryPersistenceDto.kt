@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.game
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -14,6 +15,7 @@ import kotlinx.serialization.Serializable
  * @property nextComboCountOverride 指定的下一局連莊次數。沒有指定時為 null。
  */
 @Serializable
+@SerialName("round_completion_summary")
 data class RoundCompletionSummaryPersistenceDto(
     val outcomeId: String,
     val classification: RoundCompletionClassificationPersistenceDto,

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.message
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -17,6 +18,7 @@ import kotlinx.serialization.Serializable
  * @property allowStressTest 是否允許查詢壓力測試資料（[HistoryQueryScopeDto.STRESS_TEST]）。
  */
 @Serializable
+@SerialName("history_list_response")
 data class HistoryListResponseDto(
     val requestId: String,
     val entries: List<HistoryMatchSummaryDto>,

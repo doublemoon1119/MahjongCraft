@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.snapshot
 
 import com.doublemoon1119.mahjongcraft.format.protocol.model.IdentifiedTileSnapshotDto
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -11,6 +12,7 @@ import kotlinx.serialization.Serializable
  * @property publicMarkerIds 明確公開的紀錄標記，不攜帶組件原值。
  */
 @Serializable
+@SerialName("discard_entry_snapshot")
 data class DiscardEntrySnapshotDto(
     val tile: IdentifiedTileSnapshotDto,
     val isTaken: Boolean,

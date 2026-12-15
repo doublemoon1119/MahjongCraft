@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.snapshot
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -9,6 +10,7 @@ import kotlinx.serialization.Serializable
  * @property sidewaysTileId 需要側放的牌 UUID。沒有時為 null。
  */
 @Serializable
+@SerialName("discard_pile_snapshot")
 data class DiscardPileSnapshotDto(
     val entries: List<DiscardEntrySnapshotDto>,
     val sidewaysTileId: String?,

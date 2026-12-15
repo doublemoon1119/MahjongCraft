@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.rule
 
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -20,6 +21,7 @@ import kotlinx.serialization.Serializable
  * @property multiRonPolicy 一炮多響的處理方式。
  */
 @Serializable
+@SerialName("taiwan_rule_config")
 data class TaiwanRuleConfigPersistenceDto(
     val useFlowerTiles: Boolean,
     val fourWindsAbortiveDraw: Boolean,

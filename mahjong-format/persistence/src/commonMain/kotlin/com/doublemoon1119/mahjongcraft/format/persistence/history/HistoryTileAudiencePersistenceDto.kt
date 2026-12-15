@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** 知道牌面的讀取者保存格式。 */
 @Serializable
+@SerialName("history_tile_audience")
 sealed interface HistoryTileAudiencePersistenceDto {
     /** 所有合法觀察者都知道牌面。 */
     @Serializable

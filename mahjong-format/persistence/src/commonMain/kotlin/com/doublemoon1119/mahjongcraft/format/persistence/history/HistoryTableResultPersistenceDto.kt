@@ -6,6 +6,7 @@ import kotlinx.serialization.Serializable
 
 /** 同一筆權威交易唯一的桌況結果。 */
 @Serializable
+@SerialName("history_table_result")
 sealed interface HistoryTableResultPersistenceDto {
     /**
      * 可從前一桌況還原的局部變化。

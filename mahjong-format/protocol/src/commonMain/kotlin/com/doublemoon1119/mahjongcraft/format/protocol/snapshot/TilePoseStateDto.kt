@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.snapshot
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -9,6 +10,7 @@ import kotlinx.serialization.Serializable
  * @property pose 這張牌對所有觀察者採用的擺放姿態。
  */
 @Serializable
+@SerialName("tile_pose_state")
 data class TilePoseStateDto(
     val tileId: String,
     val pose: TilePoseDto,

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.rule
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -10,6 +11,7 @@ import kotlinx.serialization.Serializable
  * @property isIppatsu 是否仍在一發期限內。
  */
 @Serializable
+@SerialName("riichi_declaration")
 data class RiichiDeclarationPersistenceDto(
     val kind: String,
     val discardTileId: String,

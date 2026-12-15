@@ -6,6 +6,7 @@ import kotlinx.serialization.Serializable
 
 /** [DrawSource] 的持久化資料。 */
 @Serializable
+@SerialName("draw_source")
 sealed interface DrawSourcePersistenceDto {
     /** 從活牌依正常順序摸牌。 */
     @Serializable

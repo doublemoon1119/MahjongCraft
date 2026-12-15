@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.message
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -17,6 +18,7 @@ import kotlinx.serialization.Serializable
  * @property matchId 指定對局 UUID 文字。留空表示不限制對局。
  */
 @Serializable
+@SerialName("history_query_filters")
 data class HistoryQueryFiltersDto(
     val ruleId: String?,
     val outcome: HistoryOutcomeFilterDto?,

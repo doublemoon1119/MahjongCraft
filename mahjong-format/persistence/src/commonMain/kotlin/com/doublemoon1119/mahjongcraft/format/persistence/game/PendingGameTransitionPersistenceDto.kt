@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.game
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -18,6 +19,7 @@ import kotlinx.serialization.Serializable
  * @property winBasis 本局以和牌結束時的和牌依據。
  */
 @Serializable
+@SerialName("pending_game_transition")
 data class PendingGameTransitionPersistenceDto(
     val type: Type,
     val instance: Long?,

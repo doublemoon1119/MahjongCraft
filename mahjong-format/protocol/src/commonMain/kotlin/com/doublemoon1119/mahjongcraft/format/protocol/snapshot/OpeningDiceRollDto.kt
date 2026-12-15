@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.snapshot
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -10,6 +11,7 @@ import kotlinx.serialization.Serializable
  * @property dice 逐顆骰子結果。
  */
 @Serializable
+@SerialName("opening_dice_roll")
 data class OpeningDiceRollDto(
     val rollIndex: Int,
     val playerId: String,

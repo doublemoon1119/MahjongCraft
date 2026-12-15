@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.api.extension
 
 import com.doublemoon1119.mahjongcraft.format.persistence.core.PersistenceDtoRegistry
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 /**
@@ -10,6 +11,7 @@ import kotlinx.serialization.json.JsonObject
  * @property payload 對應具體 persistence DTO 的完整 JSON object。
  */
 @Serializable
+@SerialName("typed")
 data class TypedPersistenceDto(
     val typeKey: String,
     val payload: JsonObject,

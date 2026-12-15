@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.history
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -9,6 +10,7 @@ import kotlinx.serialization.Serializable
  * @property winningTileId 和牌張 UUID 字串。特殊結算時為 null。
  */
 @Serializable
+@SerialName("history_winning_hand")
 data class HistoryWinningHandPersistenceDto(
     val standingTileIds: List<String>,
     val winningTileId: String?,

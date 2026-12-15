@@ -8,6 +8,7 @@ import kotlinx.serialization.Serializable
 
 /** [GameAction] 的完整 persistence DTO。 */
 @Serializable
+@SerialName("game_action")
 sealed interface GameActionPersistenceDto {
     /** [GameAction.GameStarted] 的 persistence DTO。 */
     @Serializable

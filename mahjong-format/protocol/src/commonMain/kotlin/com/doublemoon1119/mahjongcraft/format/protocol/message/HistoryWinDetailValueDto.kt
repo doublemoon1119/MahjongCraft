@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 
 /** 歷史胡牌詳情值 DTO。只傳輸規則算出的語意資料，顯示文字由接收端依 ID 決定。 */
 @Serializable
+@SerialName("history_win_detail_value")
 sealed interface HistoryWinDetailValueDto {
     /**
      * 直接顯示的公開牌面，不是局內牌索引。外觀與特徵是結算當時裁切的結果。
@@ -43,6 +44,7 @@ sealed interface HistoryWinDetailValueDto {
          * @property appliesToSomePayersOnly 條目是否只適用於部分付款者。
          */
         @Serializable
+        @SerialName("entry")
         data class EntryDto(
             val id: String,
             val quantity: HistoryWinDetailQuantityDto?,

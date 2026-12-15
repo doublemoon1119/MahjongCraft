@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.snapshot
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -14,6 +15,7 @@ import kotlinx.serialization.Serializable
  * @property orientation 牌張朝向。
  */
 @Serializable
+@SerialName("tile_wall_placement")
 data class TileWallPlacementDto(
     val side: Int,
     val stack: Int,

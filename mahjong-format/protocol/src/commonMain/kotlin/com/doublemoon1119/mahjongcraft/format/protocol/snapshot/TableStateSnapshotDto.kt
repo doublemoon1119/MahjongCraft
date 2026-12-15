@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.model.WindDto
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.MahjongRuleConfigDto
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import kotlinx.serialization.Polymorphic
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -30,6 +31,7 @@ import kotlinx.serialization.Serializable
  * @property componentViews 本次允許交付的具型別規則資料。
  */
 @Serializable
+@SerialName("table_state_snapshot")
 data class TableStateSnapshotDto(
     val id: String,
     val players: List<MahjongPlayerSnapshotDto>,

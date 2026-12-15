@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.core
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 
@@ -12,6 +13,7 @@ import kotlinx.serialization.json.JsonObject
  * @property state Room 與 Game 同批提交的伺服器權威狀態。
  */
 @Serializable
+@SerialName("persistence_envelope")
 data class PersistenceEnvelopeDto(
     val schemaVersion: Int,
     val state: JsonObject,

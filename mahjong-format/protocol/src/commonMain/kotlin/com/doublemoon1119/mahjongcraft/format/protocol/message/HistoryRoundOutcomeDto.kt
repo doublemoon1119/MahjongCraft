@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.message
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -18,6 +19,7 @@ import kotlinx.serialization.Serializable
  * @property winningTile 胡牌結算的和牌張索引，不論是否攤牌。其他結算或沒有和牌張時為 null。
  */
 @Serializable
+@SerialName("history_round_outcome")
 data class HistoryRoundOutcomeDto(
     val reasonId: String,
     val beneficiarySeats: List<Int>,

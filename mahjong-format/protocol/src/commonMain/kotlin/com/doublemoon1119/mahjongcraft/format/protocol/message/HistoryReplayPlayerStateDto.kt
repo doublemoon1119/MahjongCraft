@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.message
 
 import com.doublemoon1119.mahjongcraft.format.protocol.model.WindDto
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -16,6 +17,7 @@ import kotlinx.serialization.Serializable
  * @property tileAreas 移出手牌、公開擺在桌上的各個牌區（例如三人日麻拔出的北），依規則保存的順序排列。
  */
 @Serializable
+@SerialName("history_replay_player_state")
 data class HistoryReplayPlayerStateDto(
     val initialSeatIndex: Int,
     val handTiles: List<Int>,

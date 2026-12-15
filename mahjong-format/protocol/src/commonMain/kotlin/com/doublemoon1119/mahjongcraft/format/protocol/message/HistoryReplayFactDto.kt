@@ -10,6 +10,7 @@ import kotlinx.serialization.Serializable
  * @property typeKey 穩定事實種類識別碼。
  */
 @Serializable
+@SerialName("history_replay_fact")
 sealed interface HistoryReplayFactDto {
     val typeKey: String
 
@@ -118,6 +119,7 @@ sealed interface HistoryReplayFactDto {
          * @property tiles 移出的牌在本局牌目錄中的索引，依移出順序排列。
          */
         @Serializable
+        @SerialName("removal")
         data class Removal(
             val seat: Int,
             val tiles: List<Int>,

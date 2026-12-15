@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.format.persistence.history
 
 import com.doublemoon1119.mahjongcraft.format.persistence.game.GameActionPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.MahjongPlayerPersistenceDto
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -12,6 +13,7 @@ import kotlinx.serialization.Serializable
  * @property appendedActions 本次交易新增的動作。
  */
 @Serializable
+@SerialName("history_player_change")
 data class HistoryPlayerChangePersistenceDto(
     val playerWithoutHistory: MahjongPlayerPersistenceDto,
     val retainedActionCount: Int,

@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.history
 
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.TypedPersistenceDto
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -12,6 +13,7 @@ import kotlinx.serialization.Serializable
  * @property audience 當時知道牌面的讀取者。
  */
 @Serializable
+@SerialName("history_tile_presentation")
 data class HistoryTilePresentationPersistenceDto(
     val appearanceId: String?,
     val views: List<TypedPersistenceDto>,

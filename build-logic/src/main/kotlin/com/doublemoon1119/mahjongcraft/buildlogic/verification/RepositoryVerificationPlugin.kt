@@ -47,6 +47,19 @@ class RepositoryVerificationPlugin : Plugin<Project> {
                 },
             )
         }
+        val verifySerialNames = project.tasks.register(
+            "verifySerialNames",
+            VerifySerialNamesTask::class.java,
+        ) {
+            group = "verification"
+            description = "Fails if a @Serializable declaration in a format module has no @SerialName."
+            this.rootDirectory.set(rootDirectory)
+            formatProjectDirectories.set(
+                project.provider {
+                    project.rootProject.allprojects.filter { it.path in FORMAT_PROJECT_PATHS }.map { it.projectDir }
+                },
+            )
+        }
         val verifyProjectVersionPolicy = project.tasks.register(
             "verifyProjectVersionPolicy",
             VerifyProjectVersionPolicyTask::class.java,
@@ -107,6 +120,7 @@ class RepositoryVerificationPlugin : Plugin<Project> {
             dependsOn(
                 verifyNoDocsTempReferences,
                 verifyJsonFormatBoundary,
+                verifySerialNames,
                 verifyProjectVersionPolicy,
                 verifyModuleReadmes,
                 verifyMarkdownLinks,
@@ -144,6 +158,12 @@ private val JSON_FREE_PROJECT_PATHS: Set<String> = setOf(
     ":mahjong-extension-api",
     ":mahjong-bundled-extensions",
     ":example:example-mahjong-extension",
+)
+
+/** 資料格式模組；其中每個 `@Serializable` 宣告都要有明確的 `@SerialName`。 */
+private val FORMAT_PROJECT_PATHS: Set<String> = setOf(
+    ":mahjong-format:mahjong-format-protocol",
+    ":mahjong-format:mahjong-format-persistence",
 )
 
 /** version policy 使用的 release train 版本名稱。 */

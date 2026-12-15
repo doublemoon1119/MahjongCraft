@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 
 /** [RoundConclusion] 的 persistence DTO。 */
 @Serializable
+@SerialName("round_conclusion")
 sealed interface RoundConclusionPersistenceDto {
     /**
      * [RoundConclusion.Win] 的 persistence DTO。

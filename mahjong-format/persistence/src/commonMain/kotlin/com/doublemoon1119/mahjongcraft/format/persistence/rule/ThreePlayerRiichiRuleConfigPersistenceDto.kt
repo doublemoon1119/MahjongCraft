@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.rule
 
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleConfig
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -20,6 +21,7 @@ import kotlinx.serialization.Serializable
  * @property buildsWall 是否砌牌牆。
  */
 @Serializable
+@SerialName("three_player_riichi_rule_config")
 data class ThreePlayerRiichiRuleConfigPersistenceDto(
     val redDoraCount: Int,
     val allowOpenTanyao: Boolean,

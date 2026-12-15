@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.rule
 
 import com.doublemoon1119.mahjongcraft.logic.config.MultiRonPolicy
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -10,6 +11,7 @@ import kotlinx.serialization.Serializable
  * @property tripleRonResolution 三名玩家榮和時的處理方式。
  */
 @Serializable
+@SerialName("multi_ron_policy")
 data class MultiRonPolicyDto(
     val doubleRonResolution: RonResolutionDto,
     val tripleRonResolution: RonResolutionDto,

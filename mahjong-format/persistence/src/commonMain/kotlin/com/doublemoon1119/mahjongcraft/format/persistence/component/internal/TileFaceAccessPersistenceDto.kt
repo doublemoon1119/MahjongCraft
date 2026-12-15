@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.component.internal
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -9,6 +10,7 @@ import kotlinx.serialization.Serializable
  * @property playerIds 僅 PLAYERS 可以保存的本局玩家 UUID。
  */
 @Serializable
+@SerialName("tile_face_access")
 data class TileFaceAccessPersistenceDto(
     val kind: String,
     val playerIds: Set<String>,

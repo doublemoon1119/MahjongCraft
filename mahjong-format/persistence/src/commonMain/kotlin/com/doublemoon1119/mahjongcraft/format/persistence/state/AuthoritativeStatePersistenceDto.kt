@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordi
 import com.doublemoon1119.mahjongcraft.format.persistence.room.RoomPersistenceDto
 import com.doublemoon1119.mahjongcraft.logic.module.internal.requireValidAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -24,6 +25,7 @@ import kotlinx.serialization.Serializable
  * @property historyRecordingState 與 Game 移除相互獨立的待寫歷史與 checkpoint。
  */
 @Serializable
+@SerialName("authoritative_state")
 data class AuthoritativeStatePersistenceDto(
     val rooms: Map<String, RoomPersistenceDto>,
     val games: Map<String, TableStatePersistenceDto>,

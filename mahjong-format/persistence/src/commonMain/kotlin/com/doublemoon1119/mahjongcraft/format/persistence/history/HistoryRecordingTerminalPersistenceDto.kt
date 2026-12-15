@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.history
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -10,6 +11,7 @@ import kotlinx.serialization.Serializable
  * @property venueId 原場地 UUID 字串。
  */
 @Serializable
+@SerialName("history_recording_terminal")
 data class HistoryRecordingTerminalPersistenceDto(
     val endedAtEpochMillis: Long,
     val completed: Boolean,

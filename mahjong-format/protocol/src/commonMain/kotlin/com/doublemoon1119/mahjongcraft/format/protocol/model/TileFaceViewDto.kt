@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.format.protocol.model
 
 import com.doublemoon1119.mahjongcraft.format.protocol.component.ComponentViewDto
 import kotlinx.serialization.Polymorphic
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -12,6 +13,7 @@ import kotlinx.serialization.Serializable
  * @property appearanceId 可使用的外觀識別碼。沒有時為 null。
  */
 @Serializable
+@SerialName("tile_face_view")
 data class TileFaceViewDto(
     val tile: TileDto,
     val views: List<@Polymorphic ComponentViewDto>,

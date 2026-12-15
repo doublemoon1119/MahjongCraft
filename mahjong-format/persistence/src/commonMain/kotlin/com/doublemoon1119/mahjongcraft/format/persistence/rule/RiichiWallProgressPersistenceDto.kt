@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.rule
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -11,6 +12,7 @@ import kotlinx.serialization.Serializable
  * @property completedNorthDrawCount 已完成的拔北補牌次數。
  */
 @Serializable
+@SerialName("riichi_wall_progress")
 data class RiichiWallProgressPersistenceDto(
     val completedSupplementalDrawCount: Int,
     val revealedKanDoraCount: Int,

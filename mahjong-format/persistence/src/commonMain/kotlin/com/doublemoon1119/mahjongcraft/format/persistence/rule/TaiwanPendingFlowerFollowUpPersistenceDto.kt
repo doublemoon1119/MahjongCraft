@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.format.persistence.rule
 
 import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanPendingFlowerFollowUp
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -13,6 +14,7 @@ import kotlinx.serialization.Serializable
  * @property resumeRound 繼續補花時所在的輪次。
  */
 @Serializable
+@SerialName("taiwan_pending_flower_follow_up")
 data class TaiwanPendingFlowerFollowUpPersistenceDto(
     val playerId: String,
     val tileId: String,

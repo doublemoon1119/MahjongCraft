@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.message
 
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -14,6 +15,7 @@ import kotlinx.serialization.Serializable
  * @property tileCatalog 回覆末端已宣告的牌目錄。
  */
 @Serializable
+@SerialName("history_round_events")
 data class HistoryRoundEventsDto(
     val identity: HistoryReplayIdentityDto,
     val roundNumber: Int,

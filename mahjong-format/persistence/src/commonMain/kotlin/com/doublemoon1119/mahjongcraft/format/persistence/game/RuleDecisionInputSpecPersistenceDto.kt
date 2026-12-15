@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** 規則選擇輸入規格的持久化資料。 */
 @Serializable
+@SerialName("rule_decision_input_spec")
 sealed interface RuleDecisionInputSpecPersistenceDto {
     /** 確認輸入。 */
     @Serializable

@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.model
 
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTileSnapshot
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -10,6 +11,7 @@ import kotlinx.serialization.Serializable
  * @property face 已裁切的牌面與特徵。未知牌為 null。
  */
 @Serializable
+@SerialName("identified_tile_snapshot")
 data class IdentifiedTileSnapshotDto(
     val id: String,
     val face: TileFaceViewDto?,

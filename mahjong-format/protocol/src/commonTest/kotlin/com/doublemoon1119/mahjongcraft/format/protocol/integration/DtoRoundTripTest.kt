@@ -98,7 +98,9 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 /**
@@ -150,6 +152,23 @@ class DtoRoundTripTest {
 
         assertEquals(response, decoded)
         assertEquals(config, HistoryRuleSettings(decoded.config!!.toDomain(registries)).config)
+    }
+
+    /** 封包寫出的型別名稱是明確指定的名稱，不是類別全名；開放註冊的規則型別帶有規則的命名空間。 */
+    @Test
+    fun `encoded type names are the declared serial names`() {
+        val config = json.encodeToString(GameConfigDto.serializer(), GameConfig(RiichiRuleConfig()).toDto(registries))
+        val draw = json.encodeToString(GameCommandDto.serializer(), GameCommand.Draw.toDto(registries))
+        val exhaustiveDraw = json.encodeToString(
+            serializer = GameCommandDto.serializer(),
+            value = GameCommand.DeclareExhaustiveDraw(RiichiExhaustiveDrawReason.KyuushuKyuuhai).toDto(registries),
+        )
+
+        assertTrue(""""type":"mahjongcraft:riichi/rule_config"""" in config, config)
+        assertTrue(""""type":"mahjongcraft:riichi/game_length/one_game"""" in config, config)
+        assertTrue(""""type":"draw"""" in draw, draw)
+        assertTrue(""""type":"mahjongcraft:riichi/exhaustive_draw_reason/kyuushu_kyuuhai"""" in exhaustiveDraw, exhaustiveDraw)
+        listOf(config, draw, exhaustiveDraw).forEach { encoded -> assertFalse("com.doublemoon1119" in encoded, encoded) }
     }
 
     @Test

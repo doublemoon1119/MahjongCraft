@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.history
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -9,6 +10,7 @@ import kotlinx.serialization.Serializable
  * @property amount 數值。
  */
 @Serializable
+@SerialName("history_win_detail_quantity")
 data class HistoryWinDetailQuantityPersistenceDto(
     val unitId: String,
     val amount: Int,

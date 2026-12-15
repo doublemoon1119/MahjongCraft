@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.game
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -8,6 +9,7 @@ import kotlinx.serialization.Serializable
  * @property placements 以牌張 UUID 字串索引的牌牆位置。
  */
 @Serializable
+@SerialName("tile_wall_physical_layout")
 data class TileWallPhysicalLayoutPersistenceDto(
     val placements: Map<String, TileWallPlacementPersistenceDto>,
 )

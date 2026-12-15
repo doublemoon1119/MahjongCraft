@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.message
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -11,6 +12,7 @@ import kotlinx.serialization.Serializable
  * @property aiStrategyId AI 策略識別碼。真人座位為 null。
  */
 @Serializable
+@SerialName("history_participant_summary")
 data class HistoryParticipantSummaryDto(
     val seatIndex: Int,
     val playerId: String,

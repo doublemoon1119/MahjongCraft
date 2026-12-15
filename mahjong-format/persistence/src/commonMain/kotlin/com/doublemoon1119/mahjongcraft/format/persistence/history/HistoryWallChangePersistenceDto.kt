@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.history
 
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.IdentifiedTilePersistenceDto
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -11,6 +12,7 @@ import kotlinx.serialization.Serializable
  * @property updatedTiles 留下牌張的完整新版本，不含被移除牌張。
  */
 @Serializable
+@SerialName("history_wall_change")
 data class HistoryWallChangePersistenceDto(
     val removedFront: Int,
     val removedBack: Int,

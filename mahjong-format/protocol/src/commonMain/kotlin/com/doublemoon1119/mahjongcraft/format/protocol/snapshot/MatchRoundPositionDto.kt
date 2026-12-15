@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.snapshot
 
 import com.doublemoon1119.mahjongcraft.format.protocol.model.WindDto
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -12,6 +13,7 @@ import kotlinx.serialization.Serializable
  * @property phase 原定賽程或延長賽階段。
  */
 @Serializable
+@SerialName("match_round_position")
 data class MatchRoundPositionDto(
     val sequenceIndex: Int,
     val prevalentWind: WindDto,

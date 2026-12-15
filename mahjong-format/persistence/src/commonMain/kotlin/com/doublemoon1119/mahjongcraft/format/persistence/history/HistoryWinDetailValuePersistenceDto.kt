@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 
 /** 胡牌詳情值的明確持久化種類。 */
 @Serializable
+@SerialName("history_win_detail_value")
 sealed interface HistoryWinDetailValuePersistenceDto {
     /**
      * 不含局內牌張身分的公開牌面，保存結算當時裁切的外觀與特徵。
@@ -47,6 +48,7 @@ sealed interface HistoryWinDetailValuePersistenceDto {
          * @property appliesToSomePayersOnly 條目是否只適用於部分付款者。
          */
         @Serializable
+        @SerialName("entry")
         data class Entry(
             val id: String,
             val quantity: HistoryWinDetailQuantityPersistenceDto?,

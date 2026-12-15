@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.message
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -11,6 +12,7 @@ import kotlinx.serialization.Serializable
  * @property errorCode 查詢流程失敗時的穩定錯誤碼。狀態判定成功時為 null。
  */
 @Serializable
+@SerialName("history_archive_status_response")
 data class HistoryArchiveStatusResponseDto(
     val requestId: String,
     val status: HistoryArchiveStatusDto,

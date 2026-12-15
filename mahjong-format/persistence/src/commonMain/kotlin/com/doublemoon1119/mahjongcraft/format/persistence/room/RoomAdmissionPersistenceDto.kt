@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.room
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -10,6 +11,7 @@ import kotlinx.serialization.Serializable
  * @property excluded 被排除的來源與上次成員編號。
  */
 @Serializable
+@SerialName("room_admission")
 data class RoomAdmissionPersistenceDto(
     val instanceId: String,
     val members: List<RoomParticipantPersistenceDto>,

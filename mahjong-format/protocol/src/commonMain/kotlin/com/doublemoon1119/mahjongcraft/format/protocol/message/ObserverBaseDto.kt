@@ -4,13 +4,16 @@ import com.doublemoon1119.mahjongcraft.format.protocol.config.GameConfigDto
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.RoomSnapshotDto
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.RuleDecisionSnapshotDto
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.TableStateSnapshotDto
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /** 觀察者視圖中場地的內容：看不到、已移除、空場地、房間或對局。接收端整份替換。 */
 @Serializable
+@SerialName("observer_base")
 sealed interface ObserverBaseDto {
     /** 觀察者看不到這個場地。接收端移除該場地的所有桌況。 */
     @Serializable
+    @SerialName("hidden")
     data object Hidden : ObserverBaseDto
 
     /**
@@ -20,10 +23,12 @@ sealed interface ObserverBaseDto {
      * 只由場地失效的交付送出，不由視圖投影產生。
      */
     @Serializable
+    @SerialName("removed")
     data object Removed : ObserverBaseDto
 
     /** 觀察者看得到這個場地，而場地沒有房間也沒有對局。 */
     @Serializable
+    @SerialName("vacant")
     data object Vacant : ObserverBaseDto
 
     /**
@@ -32,6 +37,7 @@ sealed interface ObserverBaseDto {
      * @property snapshot 依觀察者產生的房間快照。
      */
     @Serializable
+    @SerialName("room")
     data class Room(val snapshot: RoomSnapshotDto) : ObserverBaseDto
 
     /**
@@ -47,6 +53,7 @@ sealed interface ObserverBaseDto {
      * @property handReadinessAnalysis 只向參與者本人公開的目前手牌分析。沒有時為 `null`。
      */
     @Serializable
+    @SerialName("game")
     data class Game(
         val matchId: String,
         val openingGeneration: Long,

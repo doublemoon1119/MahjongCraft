@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.rule.GameLengthDto
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.MahjongRuleConfigDto
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.MultiRonPolicyDto
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -25,6 +26,7 @@ import kotlinx.serialization.Serializable
  * @property revealsClosedKanTiles 暗槓時是否揭示牌面。
  */
 @Serializable
+@SerialName("mahjongcraft:taiwan/rule_config")
 data class TaiwanRuleConfigDto(
     val initialHandSize: Int,
     val reservedTileCount: Int,

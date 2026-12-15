@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.internal.isCanonicalUuid
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -17,6 +18,7 @@ import kotlinx.serialization.Serializable
  * 以對局 UUID 為鍵的索引都要求標準寫法的 UUID 字串，見 [isCanonicalUuid]。
  */
 @Serializable
+@SerialName("history_recording")
 data class HistoryRecordingPersistenceDto(
     val formatVersion: Int,
     val nextSequenceByMatchId: Map<String, Long>,

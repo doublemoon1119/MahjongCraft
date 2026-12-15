@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.format.protocol.snapshot
 
 import com.doublemoon1119.mahjongcraft.format.protocol.model.RuleDecisionInputSpecDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.RuleDecisionSubmissionDto
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -13,6 +14,7 @@ import kotlinx.serialization.Serializable
  * @property ownSubmission 目前 observer 的提交內容。尚未提交時為 `null`。
  */
 @Serializable
+@SerialName("rule_decision_snapshot")
 data class RuleDecisionSnapshotDto(
     val stepId: String,
     val stepIndex: Int,

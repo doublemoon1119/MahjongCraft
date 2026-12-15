@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.game
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ConcludedWinBasis
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -13,6 +14,7 @@ import kotlinx.serialization.Serializable
  * @property responsiblePlayerIds 責任玩家 UUID 字串集合。
  */
 @Serializable
+@SerialName("concluded_win_basis")
 data class ConcludedWinBasisPersistenceDto(
     val outcomeId: String,
     val winnerPlayerIds: Set<String>,

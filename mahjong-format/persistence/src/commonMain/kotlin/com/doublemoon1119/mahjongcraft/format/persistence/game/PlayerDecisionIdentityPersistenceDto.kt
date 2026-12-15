@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.game
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -14,6 +15,7 @@ import kotlinx.serialization.Serializable
  * @property ownTurnRevision 自己回合時的決策修訂。其他決策為 null。
  */
 @Serializable
+@SerialName("player_decision_identity")
 data class PlayerDecisionIdentityPersistenceDto(
     val matchId: String,
     val roundSerial: Int,

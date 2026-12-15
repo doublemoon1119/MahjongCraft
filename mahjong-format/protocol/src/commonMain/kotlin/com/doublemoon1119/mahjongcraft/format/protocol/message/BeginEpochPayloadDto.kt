@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.message
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -11,6 +12,7 @@ import kotlinx.serialization.Serializable
  * @property epoch 新的同步輪次。同一個伺服器工作階段內只會遞增。
  */
 @Serializable
+@SerialName("begin_epoch_payload")
 data class BeginEpochPayloadDto(
     val epoch: Long,
 )

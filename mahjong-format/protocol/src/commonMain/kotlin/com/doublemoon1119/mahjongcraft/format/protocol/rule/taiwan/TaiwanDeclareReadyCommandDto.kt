@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.rule.taiwan
 
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.ExtensionGameCommandDto
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -9,6 +10,7 @@ import kotlinx.serialization.Serializable
  * @property tileId 宣告時打出的牌 ID。
  */
 @Serializable
+@SerialName("mahjongcraft:taiwan/game_command/declare_ready")
 data class TaiwanDeclareReadyCommandDto(
     val tileId: String,
 ) : ExtensionGameCommandDto

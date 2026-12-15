@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.message
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -11,6 +12,7 @@ import kotlinx.serialization.Serializable
  * @property errorCode 安全的查詢錯誤代碼。
  */
 @Serializable
+@SerialName("history_summary_response")
 data class HistorySummaryResponseDto(
     val requestId: String,
     val detail: HistoryMatchDetailDto?,

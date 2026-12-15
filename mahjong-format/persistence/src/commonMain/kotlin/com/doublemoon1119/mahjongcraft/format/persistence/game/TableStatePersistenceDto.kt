@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.format.persistence.game
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.IdentifiedTilePersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.TypedPersistenceDto
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 /**
  * [TableState] 的完整權威 persistence DTO。
@@ -30,6 +31,7 @@ import kotlinx.serialization.Serializable
  * @property discardOrder 本局全桌打出的牌 UUID，依打出先後排列。
  */
 @Serializable
+@SerialName("table_state")
 data class TableStatePersistenceDto(
     val id: String,
     val components: List<TypedPersistenceDto>,

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.message
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -15,6 +16,7 @@ import kotlinx.serialization.Serializable
  * @property enabledControlIds 欲啟用的完整控制 ID 集合。
  */
 @Serializable
+@SerialName("automatic_control_update_request")
 data class AutomaticControlUpdateRequestDto(
     val requestId: String,
     val gameId: String,

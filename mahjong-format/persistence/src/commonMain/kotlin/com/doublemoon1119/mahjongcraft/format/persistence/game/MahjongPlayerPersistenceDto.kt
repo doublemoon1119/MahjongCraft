@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.format.persistence.game
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.TilePersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.TypedPersistenceDto
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 /**
  * [MahjongPlayer] 的完整 persistence DTO。
@@ -19,6 +20,7 @@ import kotlinx.serialization.Serializable
  * @property actionHistory 玩家已接受動作的歷史。
  */
 @Serializable
+@SerialName("mahjong_player")
 data class MahjongPlayerPersistenceDto(
     val id: String,
     val components: List<TypedPersistenceDto>,

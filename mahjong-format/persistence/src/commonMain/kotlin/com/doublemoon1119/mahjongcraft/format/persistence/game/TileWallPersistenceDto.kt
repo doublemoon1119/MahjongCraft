@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.game
 
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.IdentifiedTilePersistenceDto
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 /**
  * 牌牆的 persistence DTO。
@@ -8,4 +9,5 @@ import kotlinx.serialization.Serializable
  * @property tiles 依牌牆順序排列的實體牌。
  */
 @Serializable
+@SerialName("tile_wall")
 data class TileWallPersistenceDto(val tiles: List<IdentifiedTilePersistenceDto>)

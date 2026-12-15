@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.game
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionWinOutcome
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -13,6 +14,7 @@ import kotlinx.serialization.Serializable
  * @property revealsWinnerHands 是否攤開贏家的手牌。
  */
 @Serializable
+@SerialName("rule_decision_win_outcome")
 data class RuleDecisionWinOutcomePersistenceDto(
     val outcomeId: String,
     val winnerPlayerIds: Set<String>,

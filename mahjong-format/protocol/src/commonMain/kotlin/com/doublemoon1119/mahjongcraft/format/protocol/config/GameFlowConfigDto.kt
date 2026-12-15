@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.DecisionTimeoutPol
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatingPolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatorHandVisibility
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -16,6 +17,7 @@ import kotlinx.serialization.Serializable
  * @property spectatorHandVisibility 觀戰者可見手牌的政策。
  */
 @Serializable
+@SerialName("game_flow_config")
 data class GameFlowConfigDto(
     val timeControl: ActionTimeControlDto,
     val ruleDecision: RuleDecisionConfigDto?,

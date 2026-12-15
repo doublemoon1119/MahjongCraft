@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.format.protocol.rule.taiwan
 
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.ScoreConfigDto
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanScoreConfig
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -13,6 +14,7 @@ import kotlinx.serialization.Serializable
  * @property bustThreshold 被飛條件的分數門檻。未設定時為 `null`。
  */
 @Serializable
+@SerialName("mahjongcraft:taiwan/score_config")
 data class TaiwanScoreConfigDto(
     val baseScore: Int,
     val pointPerTai: Int,

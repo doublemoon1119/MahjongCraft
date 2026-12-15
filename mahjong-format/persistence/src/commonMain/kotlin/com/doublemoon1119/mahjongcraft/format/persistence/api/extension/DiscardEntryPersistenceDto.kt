@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.api.extension
 
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -11,6 +12,7 @@ import kotlinx.serialization.Serializable
  * @property components 這次捨牌的紀錄組件，與牌張本身的組件分開保存。
  */
 @Serializable
+@SerialName("discard_entry")
 data class DiscardEntryPersistenceDto(
     val tile: IdentifiedTilePersistenceDto,
     val isTaken: Boolean,

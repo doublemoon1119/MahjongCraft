@@ -2,17 +2,25 @@ package com.doublemoon1119.mahjongcraft.format.protocol.rule.riichi
 
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.GameLengthDto
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /** [RiichiGameLength] 的網路 DTO。 */
 @Serializable
+@SerialName("riichi_game_length")
 sealed interface RiichiGameLengthDto : GameLengthDto {
     /** 一局，總計一局。 */
-    @Serializable data object OneGame : RiichiGameLengthDto
+    @Serializable
+    @SerialName("mahjongcraft:riichi/game_length/one_game")
+    data object OneGame : RiichiGameLengthDto
 
     /** 東風戰，總計四局。 */
-    @Serializable data object East : RiichiGameLengthDto
+    @Serializable
+    @SerialName("mahjongcraft:riichi/game_length/east")
+    data object East : RiichiGameLengthDto
 
     /** 半莊（東南風），總計八局。 */
-    @Serializable data object TwoWinds : RiichiGameLengthDto
+    @Serializable
+    @SerialName("mahjongcraft:riichi/game_length/two_winds")
+    data object TwoWinds : RiichiGameLengthDto
 }

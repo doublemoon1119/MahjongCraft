@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.message
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -10,6 +11,7 @@ import kotlinx.serialization.Serializable
  * @property rounds 已知的局級摘要。
  */
 @Serializable
+@SerialName("history_match_detail")
 data class HistoryMatchDetailDto(
     val summary: HistoryMatchSummaryDto,
     val rounds: List<HistoryRoundSummaryDto>,

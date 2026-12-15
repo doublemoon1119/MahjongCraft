@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.message
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -11,6 +12,7 @@ import kotlinx.serialization.Serializable
  * @property scope 要查詢的資料範圍。
  */
 @Serializable
+@SerialName("history_summary_request")
 data class HistorySummaryRequestDto(
     val requestId: String,
     val matchId: String,

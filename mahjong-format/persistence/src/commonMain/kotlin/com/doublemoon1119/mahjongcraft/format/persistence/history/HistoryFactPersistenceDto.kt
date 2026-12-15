@@ -13,6 +13,7 @@ import kotlinx.serialization.Serializable
 
 /** 帶明確序列化種類的歷史事實 DTO。 */
 @Serializable
+@SerialName("history_fact")
 sealed interface HistoryFactPersistenceDto {
     /**
      * 對局建立時的完整桌況與流程設定。
@@ -125,6 +126,7 @@ sealed interface HistoryFactPersistenceDto {
          * @property tileIds 移出的牌，依移出順序排列。
          */
         @Serializable
+        @SerialName("removal")
         data class Removal(
             val playerId: String,
             val tileIds: List<String>,

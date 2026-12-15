@@ -93,6 +93,21 @@ class BundledMahjongExtensionsTest {
         assertTrue(taiwan.ids("mahjongcraft:network_dto").all { "taiwan" in it })
     }
 
+    /** 日麻與台麻都有一局、東風戰、半莊與一般流局；兩者的封包格式以各自的命名空間名稱登記，同時載入不衝突。 */
+    @Test
+    fun `same-named riichi and taiwan formats register under their own namespaces`() {
+        val sources = MahjongExtensionBootstrap.registerAndFreeze(BundledMahjongExtensions.all, registries(), builtIn = BuiltInMahjongExtension(), failurePolicy = ExtensionFailurePolicy.Default)
+
+        listOf(sources[1] to "riichi", sources[2] to "taiwan").forEach { (source, rule) ->
+            val expected = listOf("one_game", "east", "two_winds").map { "game_length:mahjongcraft:$rule/game_length/$it" } +
+                "exhaustive_draw_reason:mahjongcraft:$rule/exhaustive_draw_reason/normal" +
+                "rule_config:mahjongcraft:$rule/rule_config" +
+                "score_config:mahjongcraft:$rule/score_config"
+            val actual = source.ids("mahjongcraft:network_dto")
+            assertTrue(actual.containsAll(expected), "Missing ${expected - actual.toSet()} in $actual")
+        }
+    }
+
     /**
      * 取得這個來源在指定分類中登記的 ID。沒有登記時為空清單。
      *

@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.game.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.game.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanPaoHand
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanPaoLiability
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -14,6 +15,7 @@ import kotlinx.serialization.Serializable
  * @property direction 包牌者相對於被包玩家的方位。
  */
 @Serializable
+@SerialName("taiwan_pao_liability")
 data class TaiwanPaoLiabilityPersistenceDto(
     val hand: TaiwanPaoHandPersistenceValue,
     val direction: RelativeDirectionPersistenceDto,

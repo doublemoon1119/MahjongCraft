@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.history
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
@@ -12,6 +13,7 @@ import kotlinx.serialization.json.JsonElement
  * @property matchCompleted 是否已有整場完成事實。
  */
 @Serializable
+@SerialName("history_recording_transfer")
 data class HistoryRecordingTransferPersistenceDto(
     val venueId: String,
     val lastAcceptedBatch: List<JsonElement>,

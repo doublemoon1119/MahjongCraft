@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** 規則選擇提交的持久化資料。 */
 @Serializable
+@SerialName("rule_decision_submission")
 sealed interface RuleDecisionSubmissionPersistenceDto {
     /** 已確認。 */
     @Serializable

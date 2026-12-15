@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.message
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -9,4 +10,5 @@ import kotlinx.serialization.Serializable
  * @property value 欄位值。
  */
 @Serializable
+@SerialName("history_win_detail_field")
 data class HistoryWinDetailFieldDto(val id: String, val value: HistoryWinDetailValueDto)

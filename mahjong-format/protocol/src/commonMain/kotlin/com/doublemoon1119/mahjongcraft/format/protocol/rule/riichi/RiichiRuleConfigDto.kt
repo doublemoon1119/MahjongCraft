@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.rule.GameLengthDto
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.MahjongRuleConfigDto
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.MultiRonPolicyDto
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -25,6 +26,7 @@ import kotlinx.serialization.Serializable
  * @property buildsWall 是否砌牌牆。
  */
 @Serializable
+@SerialName("mahjongcraft:riichi/rule_config")
 data class RiichiRuleConfigDto(
     val initialHandSize: Int,
     val reservedTileCount: Int,

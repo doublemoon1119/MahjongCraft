@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.room
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -10,6 +11,7 @@ import kotlinx.serialization.Serializable
  * @property subjectId 來源內穩定的身分。
  */
 @Serializable
+@SerialName("room_participant")
 data class RoomParticipantPersistenceDto(
     val playerId: String,
     val sourceId: String,

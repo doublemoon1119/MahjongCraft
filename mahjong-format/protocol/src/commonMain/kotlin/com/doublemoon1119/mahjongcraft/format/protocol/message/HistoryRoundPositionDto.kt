@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 
 /** 網路傳輸的局內位置。 */
 @Serializable
+@SerialName("history_round_position")
 sealed interface HistoryRoundPositionDto {
     /** 開局位置。 */
     @SerialName("initial")

@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 import com.doublemoon1119.mahjongcraft.logic.table.DrawSource
 import com.doublemoon1119.mahjongcraft.logic.table.PendingFollowUpDraw
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -15,6 +16,7 @@ import kotlinx.serialization.Serializable
  * @property source 摸到這張牌的來源。
  */
 @Serializable
+@SerialName("pending_follow_up_draw")
 data class PendingFollowUpDrawPersistenceDto(
     val tileId: String,
     val source: DrawSourcePersistenceDto,

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.component
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -8,4 +9,5 @@ import kotlinx.serialization.Serializable
  * @property value 完整整數值。
  */
 @Serializable
+@SerialName("component_int")
 data class ComponentIntPersistenceDto(val value: Int)

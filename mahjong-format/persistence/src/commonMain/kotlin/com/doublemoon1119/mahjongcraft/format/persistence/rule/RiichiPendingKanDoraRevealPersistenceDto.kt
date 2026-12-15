@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.rule
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -10,6 +11,7 @@ import kotlinx.serialization.Serializable
  * @property supplementalDrawNumber 補充摸牌的序號。
  */
 @Serializable
+@SerialName("riichi_pending_kan_dora_reveal")
 data class RiichiPendingKanDoraRevealPersistenceDto(
     val actorPlayerId: String,
     val sourceKanType: RiichiPendingKanTypePersistenceDto,

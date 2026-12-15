@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.rule
 
 import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanReadyKind
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -9,6 +10,7 @@ import kotlinx.serialization.Serializable
  * @property kind 宣告種類。
  */
 @Serializable
+@SerialName("taiwan_ready_declaration")
 data class TaiwanReadyDeclarationPersistenceDto(
     val kind: TaiwanReadyKindPersistenceValue,
 )

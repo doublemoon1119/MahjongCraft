@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.message
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -15,6 +16,7 @@ import kotlinx.serialization.Serializable
  * @property automaticControl 觀察者本人的自動操作設定。`null` 表示不變；[ObserverBaseDto.Removed] 一律為 `null`。
  */
 @Serializable
+@SerialName("observer_view_payload")
 data class ObserverViewPayloadDto(
     val venueId: String,
     val epoch: Long?,

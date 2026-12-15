@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.format.persistence.room
 
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.TypedPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.config.GameFlowConfigPersistenceDto
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -18,6 +19,7 @@ import kotlinx.serialization.Serializable
  * @property lastMatchId 這個場地最近一場對局的 UUID 字串，見 `Room.lastMatchId`。新建房間為 null。
  */
 @Serializable
+@SerialName("room")
 data class RoomPersistenceDto(
     val id: String,
     val hostId: String,

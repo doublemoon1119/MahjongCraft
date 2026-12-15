@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.game
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchResult
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -10,6 +11,7 @@ import kotlinx.serialization.Serializable
  * @property players 依最終名次排列的玩家。
  */
 @Serializable
+@SerialName("match_result")
 data class MatchResultPersistenceDto(
     val matchId: String,
     val players: List<MatchResultPlayerPersistenceDto>,

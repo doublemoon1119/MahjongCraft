@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.model
 
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -10,6 +11,7 @@ import kotlinx.serialization.Serializable
  * @property tile 對 observer 公開的牌面 DTO。
  */
 @Serializable
+@SerialName("identified_tile")
 data class IdentifiedTileDto(
     val id: String,
     val tile: TileDto,
