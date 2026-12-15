@@ -90,6 +90,11 @@ public final class com/doublemoon1119/mahjongcraft/ai/api/expectation/Informatio
 	public final fun getINTERMEDIATE ()Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/InformationLevel;
 }
 
+public final class com/doublemoon1119/mahjongcraft/ai/api/expectation/WaitShapeDanger {
+	public fun <init> (Ljava/util/List;I)V
+	public final fun estimate (Lcom/doublemoon1119/mahjongcraft/logic/module/PositionView;Lcom/doublemoon1119/mahjongcraft/logic/base/Tile;Ljava/util/Set;)D
+}
+
 public final class com/doublemoon1119/mahjongcraft/ai/api/extension/AiDecisionContext {
 	public fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/table/TableStateSnapshot;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/ai/api/extension/AiDecisionPhase;Ljava/util/List;Ljava/util/Set;Lkotlin/uuid/Uuid;Ljava/util/List;)V
 	public synthetic fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/table/TableStateSnapshot;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/ai/api/extension/AiDecisionPhase;Ljava/util/List;Ljava/util/Set;Lkotlin/uuid/Uuid;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -215,6 +220,10 @@ public final class com/doublemoon1119/mahjongcraft/ai/api/extension/OpponentMode
 	public final fun getRuleModuleId ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/ai/api/extension/OwnHandKt {
+	public static final fun toOwnHand (Lcom/doublemoon1119/mahjongcraft/logic/base/HandSnapshot;Lcom/doublemoon1119/mahjongcraft/logic/tile/TileInterpretationPolicy;)Lcom/doublemoon1119/mahjongcraft/logic/base/Hand;
 }
 
 public final class com/doublemoon1119/mahjongcraft/ai/api/extension/ReadingDepth : java/lang/Enum {

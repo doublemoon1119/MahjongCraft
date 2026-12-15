@@ -12,7 +12,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.service.OpeningWallStruc
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomError
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.contractCall
 import com.doublemoon1119.mahjongcraft.flow.server.game.random.RoundRandomnessSource

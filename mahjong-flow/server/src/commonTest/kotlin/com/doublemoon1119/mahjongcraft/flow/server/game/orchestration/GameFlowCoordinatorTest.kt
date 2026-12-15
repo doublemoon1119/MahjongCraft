@@ -56,6 +56,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCo
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandHandler
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandHandlerDefinition
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.PostReactionRoundOutcomeResolver
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolution
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionWin

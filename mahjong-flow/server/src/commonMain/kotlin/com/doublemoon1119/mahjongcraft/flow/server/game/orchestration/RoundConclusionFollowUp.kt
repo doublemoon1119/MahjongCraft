@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.SettledWi
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaimScope
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaims
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionCredential

@@ -1,7 +1,8 @@
-package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
+package com.doublemoon1119.mahjongcraft.flow.server.api.settlement.platform
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 
 /**
  * 執行一段套用或驗證規則組件結果的步驟。組件不符合契約時以規則契約失敗中止本局。
@@ -15,7 +16,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContra
  * @return 步驟結果。
  * @throws RuleContractViolationException 組件不符合契約時。
  */
-internal inline fun <T> requireValidRuleComponents(source: String, block: () -> T): T = try {
+@MahjongCraftPlatformApi
+inline fun <T> requireValidRuleComponents(source: String, block: () -> T): T = try {
     block()
 } catch (failure: IllegalArgumentException) {
     throw RuleContractViolationException(

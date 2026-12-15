@@ -2,11 +2,11 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessFlowHistoryRuntime
-import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryScenario
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessStepTimer
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionExecutor
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryWriterStage
+import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HeadlessHistoryScenarios
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.GcTotals
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressHistoryMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressRampPlan
@@ -64,7 +64,7 @@ class StressTestChatFormattingTest {
     fun `AI decision log text lists the deciding player's hand`() = runBlocking {
         val timer = HeadlessStepTimer()
         val runtime = HeadlessFlowHistoryRuntime.create(
-            scenario = HeadlessHistoryScenario.RIICHI_EAST,
+            scenario = HeadlessHistoryScenarios.RIICHI_EAST,
             registries = bundledHeadlessHistoryRegistries(),
             store = AuthoritativeStateStore(historyRecordingEnabled = false),
             stepTimer = timer,

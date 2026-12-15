@@ -20,7 +20,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPol
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.HandReadinessVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
-import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.DeclareRiichiUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.AutomaticDecisionEvaluator
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerHold
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSampleSource
@@ -133,7 +132,6 @@ val worldScopeModule: Module = module {
         scoped<GameVisibilityPolicyImpl> { get<ServerSession>().gameVisibilityPolicy } bind GameVisibilityPolicy::class
         scoped<HandReadinessVisibilityPolicy> { get<ServerSession>().handReadinessVisibilityPolicy }
         scoped<GameRepositoryImpl> { get<ServerSession>().gameRepository } bind GameRepository::class
-        scoped<DeclareRiichiUseCase> { get<ServerSession>().declareRiichiUseCase }
         scoped<DeclareAndDiscardUseCase> { get<ServerSession>().declareAndDiscardUseCase }
         scoped<AutomaticDecisionEvaluator> { get<ServerSession>().automaticDecisionEvaluator }
         scoped<ExhaustiveDrawSettlementPresentationService> { get<ServerSession>().exhaustiveDrawSettlementPresentationService }

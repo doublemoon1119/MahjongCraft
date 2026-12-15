@@ -19,7 +19,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.TaiwanWinSe
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolution
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionWin
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.WinSettlementScores
+import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.WinSettlementScores
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule

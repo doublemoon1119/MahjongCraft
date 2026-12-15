@@ -33,7 +33,7 @@ class MatchSeedConfidentialityTest {
         val seed = testMatchSeed(SEED)
         val forms = seedForms(seed)
         val runtime = HeadlessFlowHistoryRuntime.create(
-            scenario = HeadlessHistoryScenario.RIICHI_EAST,
+            scenario = TestHeadlessHistoryScenarios.RIICHI_EAST,
             registries = seededRandomMoveHeadlessHistoryRegistries(SEED),
             decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default),
             matchSeed = seed,

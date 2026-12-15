@@ -18,6 +18,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecision
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength
+import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistoryConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
@@ -339,7 +341,7 @@ class HistoryGenerationIntegrationTest {
      * @return 已建立且尚未推進的隔離歷史生成 runtime。
      */
     private suspend fun runtime(seed: Int = MATCH_SEED): HeadlessFlowHistoryRuntime = HeadlessFlowHistoryRuntime.create(
-        scenario = HeadlessHistoryScenario.RIICHI_EAST,
+        scenario = HeadlessHistoryScenario("test:riichi_east", RiichiRuleConfig(gameLength = RiichiGameLength.East)),
         registries = headlessRegistries,
         store = AuthoritativeStateStore(
             historyRecordingEnabled = true,

@@ -14,7 +14,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositor
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersioned
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withOwnedPresentationReservation
-import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.DeclareRiichiUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.ExhaustiveDrawSettlementPresentationService
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
@@ -31,8 +30,8 @@ import kotlin.uuid.Uuid
  * 宣告由規則模組提供之途中流局原因的實例化用例。
  *
  * 是否合法完全交給該規則模組自己的 `LegalActionValidator`：現在
- * [GameAction.ExhaustiveDraw] 是不是合法動作——這裡不重新實作么九牌計數或第一巡判斷，理由與
- * [DeclareRiichiUseCase] 相同。九種九牌屬於途中流局：不結算任何點數、供託延續到下一局（不呼叫
+ * [GameAction.ExhaustiveDraw] 是不是合法動作——這裡不重新實作么九牌計數或第一巡判斷：
+ * 規則各自定義成立條件，流程重做一次判斷會與規則的判定分歧。九種九牌屬於途中流局：不結算任何點數、供託延續到下一局（不呼叫
  * `collectStickPot`），莊家是否連莊則交由 [MahjongRuleModule.resolveRoundTransition] 判定。
  * 這裡直接把 `getLegalActions` 回傳的 [GameAction.ExhaustiveDraw] 實例本身（含其規則無關的 `reason` 屬性）
  * 記錄進**全員**的 `actionHistory`，保留完整的流局事實。

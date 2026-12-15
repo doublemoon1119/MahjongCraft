@@ -18,7 +18,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisi
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.HandReadinessVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
-import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.DeclareRiichiUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.AutomaticDecisionEvaluator
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.ExhaustiveDrawSettlementPresentationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
@@ -244,12 +243,6 @@ class ServerSession(
         GameRepositoryImpl(
             store = authoritativeStateStore,
             componentValidator = ports.authoritativeComponentValidator,
-        )
-    }
-
-    val declareRiichiUseCase: DeclareRiichiUseCase by lazy {
-        DeclareRiichiUseCase(
-            context = extensionGameCommandContext,
         )
     }
 

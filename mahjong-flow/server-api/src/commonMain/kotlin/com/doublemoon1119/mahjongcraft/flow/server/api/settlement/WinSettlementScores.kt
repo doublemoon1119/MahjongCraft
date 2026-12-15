@@ -1,7 +1,7 @@
-package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
+package com.doublemoon1119.mahjongcraft.flow.server.api.settlement
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.logic.module.WinSettlementResult
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import kotlin.uuid.Uuid
@@ -15,7 +15,7 @@ import kotlin.uuid.Uuid
  * - 贏家所得等於付款總額。
  * - 合併所有結算與額外收付後，每位玩家的變動量與最終分數仍在 [Int] 範圍內。
  */
-internal object WinSettlementScores {
+object WinSettlementScores {
     /**
      * 驗證和牌結算，合併額外收付後算出新分數。
      *

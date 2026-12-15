@@ -1,10 +1,9 @@
 package com.doublemoon1119.mahjongcraft.ai.riichi
 
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.WaitShapeDanger
 import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModel
 import com.doublemoon1119.mahjongcraft.ai.api.extension.ReadingDepth
 import com.doublemoon1119.mahjongcraft.ai.api.extension.ThreatEstimate
-import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
-import com.doublemoon1119.mahjongcraft.ai.expectation.WaitShapeDanger
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.PositionRules
@@ -22,7 +21,7 @@ import kotlin.uuid.Uuid
  * - 對手威脅：立直者視為確定聽牌。其餘依副露數與捨牌數估計聽牌可能性，打點依立直、門清或副露、
  *   副露中的寶牌與是否為莊家估計。
  *
- * 所有規則共用的讀牌由 [OpponentModelRegistry] 在進階深度時另外套用，不在這裡處理。
+ * 所有規則共用的讀牌由 AI 的讀牌登記在進階深度時另外套用，不在這裡處理。
  *
  * @property rules 本局規則的規則查詢。
  * @property readingDepth 推測對手手牌的深度。

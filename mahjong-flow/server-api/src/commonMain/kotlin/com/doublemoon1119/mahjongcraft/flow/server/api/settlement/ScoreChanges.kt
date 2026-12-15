@@ -1,7 +1,7 @@
-package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
+package com.doublemoon1119.mahjongcraft.flow.server.api.settlement
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import kotlin.uuid.Uuid
 
@@ -11,7 +11,7 @@ import kotlin.uuid.Uuid
  * 合併與套用都用 [Long] 計算，不會在中途繞回。合併後每位玩家的變動量以及套用後的分數都必須在 [Int] 範圍內，
  * 否則以規則錯誤中止對局。
  */
-internal object ScoreChanges {
+object ScoreChanges {
     /**
      * 合併後的變動與套用後的玩家。
      *

@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.orchestration
 
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleContractViolationException
+
 /**
  * 產生規則故障中止的管理診斷。規則 ID 由中止的回報另外記錄，這裡不重複。
  *

@@ -14,7 +14,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
  * 牌的種類以 [Tile] 比較，外觀不同的同種牌（例如赤五與一般的五）視為同一種。
  * 限制後無牌可打時如何處理由規則決定。
  */
-internal object SwapCallRestriction {
+object SwapCallRestriction {
     /**
      * 一次吃或碰之後不能打出的牌。
      *

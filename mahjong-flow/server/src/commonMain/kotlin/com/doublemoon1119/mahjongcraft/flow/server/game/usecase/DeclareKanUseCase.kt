@@ -12,7 +12,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHi
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.actionScoredHistoryDraft
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.updateTableStateWithBasis
-import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.DeclareRiichiUseCase
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
@@ -33,7 +32,7 @@ import kotlin.uuid.Uuid
  * 合法性與搶槓：
  *
  * - 是否合法交給規則模組自己的 `LegalActionValidator`。這裡不重新實作暗槓／加槓的偵測邏輯
- *   （含立直後暗槓不能改變聽牌的限制），理由與 [DeclareRiichiUseCase]、[DeclareAbortiveDrawUseCase] 相同。
+ *   （含立直後暗槓不能改變聽牌的限制），理由與 [DeclareAbortiveDrawUseCase] 相同。
  * - 合法性確認後，先檢查有沒有其他玩家可以搶槓。是否允許搶槓以及哪些和牌形能搶，由規則模組的合法動作判定器決定。
  * - 有人可以搶時開一次反應視窗（[TableState.pendingRobbingReaction]），副露暫緩套用，交給 [RespondToRobbingUseCase] 解析。
  * - 沒人可以搶時直接套用（[SelfDeclarationApplier]）。

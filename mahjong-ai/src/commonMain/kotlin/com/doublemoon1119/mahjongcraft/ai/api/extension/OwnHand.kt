@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.ai
+package com.doublemoon1119.mahjongcraft.ai.api.extension
 
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.HandSnapshot
@@ -15,11 +15,14 @@ import com.doublemoon1119.mahjongcraft.logic.tile.TileInterpretationPolicy
  * 快照的立牌已包含剛摸到的牌，還原後的 [Hand.tiles] 即為所有立牌，[Hand.lastDrawn] 為 null。
  * 只能用於觀察者本人的手牌：他家的手牌在快照中不可見，會拋出例外。
  *
+ * 還原後的副露只保留牌張，不保留公開狀態：例如暗槓的牌全部視為已公開，蓋著的牌張識別碼也不保留。
+ * 要判斷對手看得到哪些牌時，改用快照本身。
+ *
  * @param interpretation 本局規則的牌值解讀方式。
  * @return 使用可見牌張重建的手牌。剛摸到的牌保留在立牌清單中。
  * @throws IllegalStateException 立牌或副露中存在不可見的牌張。
  */
-internal fun HandSnapshot.toOwnHand(interpretation: TileInterpretationPolicy): Hand = Hand(
+fun HandSnapshot.toOwnHand(interpretation: TileInterpretationPolicy): Hand = Hand(
     tiles = standingTiles.distinctBy { it.id }.map { it.toVisibleTile(interpretation) },
     melds = melds.map { it.toVisibleMeld(interpretation) },
 )

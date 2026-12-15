@@ -1,7 +1,8 @@
-package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
+package com.doublemoon1119.mahjongcraft.flow.server.api.settlement
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.platform.requireValidRuleComponents
 import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
@@ -17,7 +18,7 @@ import kotlin.uuid.Uuid
  * 只計算分數變化與收下供託後的對局組件，不寫入桌況。呼叫端把結果和手牌結算合併後一次寫入。規則的分配不合法時丟出
  * [RuleContractViolationException]，由既有的中止收尾結束對局。
  */
-internal object SettlementExtrasResolver {
+object SettlementExtrasResolver {
     /**
      * 供託與連莊點數的結算結果。
      *

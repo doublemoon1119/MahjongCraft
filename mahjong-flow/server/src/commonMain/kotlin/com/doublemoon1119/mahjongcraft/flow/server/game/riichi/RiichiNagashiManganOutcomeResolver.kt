@@ -4,8 +4,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.ResolvedRoundOutco
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundOutcomePresentationClassification
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.PostReactionRoundOutcomeResolver
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ScoreChanges
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.SettlementExtrasResolver
+import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.ScoreChanges
+import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.SettlementExtrasResolver
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.SettlementExtrasOccasion

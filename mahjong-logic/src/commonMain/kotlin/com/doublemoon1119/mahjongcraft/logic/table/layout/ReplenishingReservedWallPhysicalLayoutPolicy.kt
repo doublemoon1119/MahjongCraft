@@ -21,7 +21,7 @@ import kotlin.uuid.Uuid
  * @property noTrackReasonId 牌牆找不到可用連續軌道時的拒絕原因。
  * @property invalidTransitionReasonId 補牌前後資料不一致時的拒絕原因。
  */
-internal class ReplenishingReservedWallPhysicalLayoutPolicy(
+class ReplenishingReservedWallPhysicalLayoutPolicy(
     private val maximumSupplementalDrawCount: Int,
     private val initialShape: ReservedWallInitialShape,
     private val trackScope: ReservedWallTrackScope,

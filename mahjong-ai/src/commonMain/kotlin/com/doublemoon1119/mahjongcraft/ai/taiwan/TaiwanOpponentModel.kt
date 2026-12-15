@@ -1,10 +1,9 @@
 package com.doublemoon1119.mahjongcraft.ai.taiwan
 
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.WaitShapeDanger
 import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModel
 import com.doublemoon1119.mahjongcraft.ai.api.extension.ReadingDepth
 import com.doublemoon1119.mahjongcraft.ai.api.extension.ThreatEstimate
-import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
-import com.doublemoon1119.mahjongcraft.ai.expectation.WaitShapeDanger
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.PositionView
@@ -26,7 +25,7 @@ import kotlin.uuid.Uuid
  * - 打點：依宣告聽牌、門清或副露估計基本台數，加上看得到的花台與副露中的三元牌、門風、圈風台，
  *   再以本局的付款計算換成分數，因此包含莊家台與連莊台。
  *
- * 所有規則共用的讀牌由 [OpponentModelRegistry] 在進階深度時另外套用，不在這裡處理。
+ * 所有規則共用的讀牌由 AI 的讀牌登記在進階深度時另外套用，不在這裡處理。
  *
  * @property scoreConfig 本局的底分與每台分數。
  * @property readingDepth 推測對手手牌的深度。

@@ -8,13 +8,13 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.History
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryMatchRunner
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryMatchRuntime
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryProgress
-import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryScenario
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryGenerationReceipt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryManagementResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryOutboxWriter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HeadlessHistoryScenarios
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HistoryGenerationRuntimeFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HistoryGenerationStartResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixtureRuntime
@@ -96,7 +96,7 @@ class HistoryGenerationController(
      */
     suspend fun start(scenarioId: String, count: Int, expectedSessionId: Uuid? = writer.currentSessionId): HistoryGenerationStartResult {
         require(count in 1..MAX_MATCHES) { "History generation count must be between 1 and 100" }
-        val scenario = HeadlessHistoryScenario.entries.firstOrNull { it.identifier == scenarioId }
+        val scenario = HeadlessHistoryScenarios.find(scenarioId)
             ?: return HistoryGenerationStartResult.InvalidScenario
         return startBatch(scenario.identifier, count, expectedSessionId, create = { runtimeFactory.create(scenario) }, verify = {})
     }

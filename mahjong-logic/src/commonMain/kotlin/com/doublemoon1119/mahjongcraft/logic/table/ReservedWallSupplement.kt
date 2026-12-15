@@ -8,7 +8,7 @@ import com.doublemoon1119.mahjongcraft.logic.component.ComponentPatch
  * @param state 補牌前的桌況。
  * @return 補牌結果。任一牌區沒有可取的牌時為 null。
  */
-internal fun drawFromReservedWall(state: TableState): SupplementalDrawDecision.Completed? {
+fun drawFromReservedWall(state: TableState): SupplementalDrawDecision.Completed? {
     val drawn = state.reservedWallTiles.firstOrNull() ?: return null
     val replenishment = state.tileWall.drawLast()
     val transferred = replenishment.tile ?: return null

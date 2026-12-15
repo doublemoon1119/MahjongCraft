@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.ai.expectation
+package com.doublemoon1119.mahjongcraft.ai.api.expectation
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.PositionView
@@ -11,12 +11,17 @@ import com.doublemoon1119.mahjongcraft.logic.module.PositionView
  * 他也不能以這種聽牌胡，因此也不列入。
  *
  * @property tileKinds 規則使用、會被打出的所有牌種。
- * @property copiesPerTile 每種牌的張數。
+ * @property copiesPerTile 每種牌的張數，至少 2 張（雙碰與單騎的估計需要同種牌的對子）。
+ * @throws IllegalArgumentException [copiesPerTile] 小於 2 時。
  */
-internal class WaitShapeDanger(
+class WaitShapeDanger(
     private val tileKinds: List<Tile>,
     private val copiesPerTile: Int,
 ) {
+    init {
+        require(copiesPerTile >= 2) { "Wait shape danger needs at least two copies per tile kind, got $copiesPerTile" }
+    }
+
     /**
      * 估計評估者打出 [tile] 時被已聽牌對手榮和的可能性。
      *
