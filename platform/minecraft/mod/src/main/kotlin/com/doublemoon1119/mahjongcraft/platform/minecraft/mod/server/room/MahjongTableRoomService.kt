@@ -734,7 +734,8 @@ class MahjongTableRoomService internal constructor(
             }
             val ticket = tableStateDelivery.capture(tableId) ?: return@launch
             val roomInstanceId = roomRepository.getRoom(tableId)?.admission?.instanceId
-            when (val result = kickPlayer(tableId, playerId, targetPlayerId)) {
+            // 離開回覆帶著讀到的房間實例，所以只從同一個房間實例踢除。
+            when (val result = kickPlayer(tableId, playerId, targetPlayerId, expectedInstanceId = roomInstanceId)) {
                 is Outcome.Success -> {
                     feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.PlayerKicked)
                     feedbackPublisher.publish(targetPlayerId, MinecraftPlayerFeedback.KickedFromGame)
@@ -855,7 +856,8 @@ class MahjongTableRoomService internal constructor(
                 }
             }
             val oldConfig = room.gameConfig
-            when (val result = updateConfig(tableId, playerId, reviewedConfig)) {
+            // 審查以讀到的房間為基礎，只套用到同一個房間實例。
+            when (val result = updateConfig(tableId, playerId, reviewedConfig, expectedInstanceId = room.admission.instanceId)) {
                 is Outcome.Success -> {
                     val newConfigJson = json.encodeToString(result.value.toDto(networkRegistries))
                     if (oldConfig == result.value) {

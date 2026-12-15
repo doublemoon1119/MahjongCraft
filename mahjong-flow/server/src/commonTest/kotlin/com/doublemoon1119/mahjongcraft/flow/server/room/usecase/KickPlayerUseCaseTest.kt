@@ -3,12 +3,14 @@ package com.doublemoon1119.mahjongcraft.flow.server.room.usecase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.FakeRoomRepository
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -105,6 +107,23 @@ class KickPlayerUseCaseTest {
 
         val result = useCase(roomId, hostId, hostId)
         assertTrue(result is Outcome.Error, "Expected Error but got $result")
+    }
+
+    /**
+     * 驗證房間已換成另一個實例時不剔除，房間不變。
+     */
+    @Test
+    fun `test kick of another room instance is rejected`() = runTest {
+        val roomRepo = FakeRoomRepository()
+        val useCase = KickPlayerUseCase(roomRepo, PlayerMembershipRepositoryImpl())
+        val targetId = Uuid.random()
+        val room = Room(id = roomId, hostId = hostId, gameConfig = GameConfig(config), playerIds = listOf(hostId, targetId))
+        roomRepo.setRoom(room)
+
+        val result = useCase(roomId, hostId, targetId, expectedInstanceId = Uuid.random())
+
+        assertEquals(Outcome.Error(RoomError.RoomLayoutConflict(roomId)), result)
+        assertEquals(room, roomRepo.getRoom(roomId))
     }
 
     /**
