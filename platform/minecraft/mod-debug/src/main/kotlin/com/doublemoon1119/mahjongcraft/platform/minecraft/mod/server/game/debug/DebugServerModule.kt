@@ -34,6 +34,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugGameScenarioRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugGameScenarioValidator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugScenarioCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugScenarioRecovery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.stress.DebugStressCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.stress.StressTestController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.stress.StressTestEnvironmentFactory
@@ -106,6 +107,7 @@ val debugServerModule: Module = module {
         scoped<ForceEndRoundUseCase>()
         scoped<DebugRoomCommand>()
         scoped<DebugGameScenarioLoader>()
+        scoped<DebugScenarioRecovery>()
         scoped<DebugGameScenarioPresentationPublisher>()
         scoped<DebugGameScenarioPresentationSynchronizer>() bind DebugGameScenarioPresenter::class
         scoped<DebugGameScenarioValidator>()

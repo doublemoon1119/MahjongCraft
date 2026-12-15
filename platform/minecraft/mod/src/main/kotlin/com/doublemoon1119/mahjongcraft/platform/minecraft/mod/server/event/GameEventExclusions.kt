@@ -18,6 +18,15 @@ class GameEventExclusions {
     }
 
     /**
+     * 撤銷指定場次的排除，例如為 debug 操作預先排除的場次最後沒有開出。
+     *
+     * @param matchId 要撤銷的場次。
+     */
+    fun remove(matchId: Uuid) {
+        matchIds -= matchId
+    }
+
+    /**
      * 查詢場次是否已被排除。
      *
      * @param matchId 欲查詢的場次。

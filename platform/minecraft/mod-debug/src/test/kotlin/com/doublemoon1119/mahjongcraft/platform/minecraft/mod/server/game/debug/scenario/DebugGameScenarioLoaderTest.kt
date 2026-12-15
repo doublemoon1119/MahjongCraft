@@ -4,10 +4,14 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraf
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingState
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.InterruptedDecisionBase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
+import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
@@ -20,8 +24,10 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionTi
 import com.doublemoon1119.mahjongcraft.flow.server.game.taiwan.TaiwanFlowerRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.BeginRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.UnavailableVenueWrite
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
@@ -33,6 +39,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.Store
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableActivations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TrackerGamePresentationBusyGate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.testDebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioLoadResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioResult
@@ -58,6 +65,8 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
@@ -121,6 +130,252 @@ class DebugGameScenarioLoaderTest {
 
         assertEquals(DebugGameScenarioLoadResult.Success(DEALER_FLOWER), result)
         assertEquals(HistoryRecordingDecision.STOPPED_EXTERNALLY_MODIFIED, seen)
+    }
+
+    /** 對局進行中時恢復載入直接換上，不重開。 */
+    @Test
+    fun `recover loads directly while the match is running`() = runBlocking {
+        val fixture = Fixture()
+        val request = fixture.accept(DEALER_FLOWER) { _, _, _ -> fail("A running match must not be restarted") }
+
+        val result = fixture.recovery.load(request)
+
+        assertEquals(DebugScenarioRecoveryResult.Loaded(DEALER_FLOWER, restartedMatchId = null), result)
+    }
+
+    /** 等待中這一場結束回房時，以指定座位重開再換上。 */
+    @Test
+    fun `recover restarts after the match returns to its room`() = runBlocking {
+        val fixture = Fixture()
+        val original = fixture.storedGame()
+        val request = fixture.accept(DEALER_FLOWER, seat = 1) { seatOrder, matchId, expectedRoom ->
+            assertEquals(fixture.invokerId, seatOrder[1])
+            assertEquals(original.matchId, expectedRoom.lastMatchId)
+            assertTrue(fixture.exclusions.contains(matchId), "The new match must be excluded before it starts")
+            fixture.startMatch(original, matchId, seatOrder)
+            Outcome.Success(fixture.tableId)
+        }
+        fixture.returnToRoom()
+
+        val result = assertIs<DebugScenarioRecoveryResult.Loaded>(fixture.recovery.load(request))
+
+        val restarted = assertNotNull(result.restartedMatchId)
+        assertEquals(restarted, fixture.storedGame().matchId)
+        assertTrue(fixture.exclusions.contains(restarted))
+    }
+
+    /** 受理時已在房間：重開再換上。 */
+    @Test
+    fun `recover restarts when accepted at the room`() = runBlocking {
+        val fixture = Fixture()
+        val original = fixture.storedGame()
+        fixture.returnToRoom()
+        var starts = 0
+        val request = fixture.accept(DEALER_FLOWER) { seatOrder, matchId, _ ->
+            starts++
+            fixture.startMatch(original, matchId, seatOrder)
+            Outcome.Success(fixture.tableId)
+        }
+
+        val result = assertIs<DebugScenarioRecoveryResult.Loaded>(fixture.recovery.load(request))
+
+        assertEquals(1, starts)
+        assertEquals(result.restartedMatchId, fixture.storedGame().matchId)
+    }
+
+    /** 重開的一場在換上前又結束時再重開一次。 */
+    @Test
+    fun `recover restarts again when the restarted match ends before the load`() = runBlocking {
+        val fixture = Fixture()
+        val original = fixture.storedGame()
+        fixture.returnToRoom()
+        val started = mutableListOf<Uuid>()
+        val request = fixture.accept(DEALER_FLOWER) { seatOrder, matchId, expectedRoom ->
+            assertEquals(started.lastOrNull() ?: original.matchId, expectedRoom.lastMatchId)
+            started += matchId
+            fixture.startMatch(original, matchId, seatOrder)
+            if (started.size == 1) fixture.returnToRoom()
+            Outcome.Success(fixture.tableId)
+        }
+
+        val result = assertIs<DebugScenarioRecoveryResult.Loaded>(fixture.recovery.load(request))
+
+        assertEquals(2, started.size)
+        assertEquals(started.last(), result.restartedMatchId)
+    }
+
+    /** 開局被拒：不重試，撤銷預先的排除。 */
+    @Test
+    fun `recover fails without retrying when the start is rejected`() = runBlocking {
+        val fixture = Fixture()
+        fixture.returnToRoom()
+        val attempted = mutableListOf<Uuid>()
+        val request = fixture.accept(DEALER_FLOWER) { _, matchId, _ ->
+            attempted += matchId
+            Outcome.Error(RoomError.RoomLayoutConflict(fixture.tableId))
+        }
+
+        assertIs<DebugScenarioRecoveryResult.Rejected>(fixture.recovery.load(request))
+
+        assertEquals(1, attempted.size)
+        assertFalse(fixture.exclusions.contains(attempted.single()))
+        assertNull(fixture.store.getGame(fixture.tableId))
+    }
+
+    /** 中間有人開完另一場時不重開。 */
+    @Test
+    fun `recover refuses a room whose last match is another one`() = runBlocking {
+        val fixture = Fixture()
+        val original = fixture.storedGame()
+        val request = fixture.accept(DEALER_FLOWER) { _, _, _ -> fail("Another match's room must not be restarted") }
+        fixture.returnToRoom()
+        fixture.startMatch(original, Uuid.random(), original.roomPlayerIds)
+        fixture.returnToRoom()
+
+        val result = fixture.recovery.load(request)
+
+        assertIs<DebugScenarioRecoveryResult.Rejected>(result, result.toString())
+        assertNull(fixture.store.getGame(fixture.tableId))
+    }
+
+    /** 另一筆載入先換上時拒絕，不再換上。 */
+    @Test
+    fun `recover refuses once another load replaced the game`() = runBlocking {
+        val fixture = Fixture()
+        val request = fixture.accept(DEALER_FLOWER) { _, _, _ -> fail("A running match must not be restarted") }
+        assertEquals(DebugGameScenarioLoadResult.Success(DEALER_FLOWER), fixture.loader.load(fixture.invokerId, DEALER_FLOWER))
+        val loaded = fixture.storedGame()
+
+        assertIs<DebugScenarioRecoveryResult.Rejected>(fixture.recovery.load(request))
+        assertEquals(loaded, fixture.storedGame())
+    }
+
+    /** 開局被採用後才到期：回報開出的場次，不換上。 */
+    @Test
+    fun `recover reports the started match when the deadline passes after the start`() = runBlocking {
+        val fixture = Fixture()
+        val original = fixture.storedGame()
+        fixture.returnToRoom()
+        val request = fixture.accept(DEALER_FLOWER) { seatOrder, matchId, _ ->
+            fixture.startMatch(original, matchId, seatOrder)
+            fixture.now = 1.hours
+            Outcome.Success(fixture.tableId)
+        }
+
+        val result = assertIs<DebugScenarioRecoveryResult.Rejected>(fixture.recovery.load(request))
+
+        val started = fixture.storedGame()
+        assertTrue(started.matchId.toString() in result.reason, result.reason)
+        assertEquals(original.openingGeneration, started.openingGeneration)
+    }
+
+    /** 換上的交易內到期時不寫入。 */
+    @Test
+    fun `an expected load past its deadline does not write`() = runBlocking {
+        val fixture = Fixture()
+        val before = fixture.storedGame()
+        fixture.insideUpdate = { fixture.now = 1.minutes }
+
+        val result = fixture.loader.loadExpecting(
+            playerId = fixture.invokerId,
+            scenarioId = DEALER_FLOWER,
+            tableId = fixture.tableId,
+            expected = ExpectedLoad(before.matchId, fixture.loader.loadSerial(fixture.tableId)),
+            deadline = 1.minutes,
+        )
+
+        assertIs<ExpectedLoadResult.Rejected>(result)
+        assertEquals(before, fixture.storedGame())
+    }
+
+    /** 建立情境期間到期：不寫入，也不排除原本的場次。 */
+    @Test
+    fun `an expected load that expires while building the scenario does not write`() = runBlocking {
+        val fixture = Fixture()
+        val before = fixture.storedGame()
+        var buildStarted = 0
+        fixture.insideUpdate = { buildStarted = fixture.clockReads }
+        // 交易內第一次讀取是建立前的檢查，第二次是建立之後的檢查。
+        fixture.timeline = { read -> if (buildStarted > 0 && read > buildStarted + 1) 1.minutes else Duration.ZERO }
+
+        val result = fixture.loader.loadExpecting(
+            playerId = fixture.invokerId,
+            scenarioId = DEALER_FLOWER,
+            tableId = fixture.tableId,
+            expected = ExpectedLoad(before.matchId, fixture.loader.loadSerial(fixture.tableId)),
+            deadline = 1.minutes,
+        )
+
+        assertIs<ExpectedLoadResult.Rejected>(result)
+        assertEquals(before, fixture.storedGame())
+        assertFalse(fixture.exclusions.contains(before.matchId))
+    }
+
+    /** 換上之後提交呈現丟出例外：回報為已換上、之後失敗，不當作沒有換上。 */
+    @Test
+    fun `an expected load whose presentation admission throws reports the installed scenario`() = runBlocking {
+        val fixture = Fixture()
+        val before = fixture.storedGame()
+        fixture.presenter.onAdmit = { error("The presentation could not be admitted") }
+
+        val result = fixture.loader.loadExpecting(
+            playerId = fixture.invokerId,
+            scenarioId = DEALER_FLOWER,
+            tableId = fixture.tableId,
+            expected = ExpectedLoad(before.matchId, fixture.loader.loadSerial(fixture.tableId)),
+            deadline = 1.minutes,
+        )
+
+        assertIs<DebugGameScenarioLoadResult.Rejected>(assertIs<ExpectedLoadResult.Loaded>(result).result)
+        assertEquals(before.openingGeneration + 1L, fixture.storedGame().openingGeneration)
+    }
+
+    /** 重開並換上之後呈現失敗：回報註明情境已換上與重開的場次。 */
+    @Test
+    fun `recover reports the installed scenario when its presentation fails`() = runBlocking {
+        val fixture = Fixture()
+        val original = fixture.storedGame()
+        fixture.returnToRoom()
+        fixture.presenter.outcome = { PresentationBatchResult.FAILED }
+        val request = fixture.accept(DEALER_FLOWER) { seatOrder, matchId, _ ->
+            fixture.startMatch(original, matchId, seatOrder)
+            Outcome.Success(fixture.tableId)
+        }
+
+        val result = assertIs<DebugScenarioRecoveryResult.Rejected>(fixture.recovery.load(request))
+
+        val restarted = fixture.storedGame()
+        assertTrue("installed" in result.reason && restarted.matchId.toString() in result.reason, result.reason)
+        assertFalse("not loaded" in result.reason, result.reason)
+        assertEquals(original.openingGeneration + 1L, restarted.openingGeneration)
+    }
+
+    /** 開局的結果不明（開局工作丟出例外）：回報可能已開出的場次，保留預先的排除。 */
+    @Test
+    fun `recover reports a start whose result is unknown`() = runBlocking {
+        val fixture = Fixture()
+        fixture.returnToRoom()
+        var attempted: Uuid? = null
+        val request = fixture.accept(DEALER_FLOWER) { _, matchId, _ ->
+            attempted = matchId
+            error("The start job failed")
+        }
+
+        val result = assertIs<DebugScenarioRecoveryResult.Rejected>(fixture.recovery.load(request))
+
+        val matchId = checkNotNull(attempted)
+        assertTrue(matchId.toString() in result.reason, result.reason)
+        assertTrue(fixture.exclusions.contains(matchId))
+    }
+
+    /** 指令樹在 `load <情境>` 之後有 `recover <座位>`。 */
+    @Test
+    fun `the load command takes a recover seat`() {
+        val load = DebugScenarioCommand.build(commands = testDebugWorldCommands(), registry = DebugGameScenarioRegistry())
+            .build().getChild(DebugScenarioCommand.LOAD_SUBCOMMAND)
+        val scenario = load.getChild(DebugScenarioCommand.SCENARIO_ID_ARGUMENT)
+        val seat = assertNotNull(scenario.getChild(DebugScenarioCommand.RECOVER_SUBCOMMAND)?.getChild(DebugScenarioCommand.SEAT_ARGUMENT))
+        assertNotNull(seat.command)
     }
 
     /** 壓力重播的每一次重複都把開局世代加一，以那一次實際採用的對局提交呈現。 */
@@ -753,8 +1008,31 @@ class DebugGameScenarioLoaderTest {
         /** 載入器交接計時使用的服務，計時依 [timersHeld] 停住。 */
         val availability: GameDecisionAvailabilityService
 
+        /** 載入器與恢復載入的期限所用的時間。 */
+        var now: Duration = Duration.ZERO
+
+        /** 期限的時鐘讀了幾次。 */
+        var clockReads = 0
+
+        /** 期限的時鐘第幾次讀取（從 1 起算）時的時間，預設為 [now]。 */
+        var timeline: (Int) -> Duration = { now }
+
+        /** 期限的時鐘，讀 [timeline]。 */
+        private val deadlineClock = object : MonotonicClock {
+            override fun now(): Duration = timeline(++clockReads)
+        }
+
+        /** 呼叫者所在的牌桌。 */
+        val membership: PlayerMembershipRepositoryImpl
+
+        /** 牌桌上的房間。 */
+        val roomRepository = RoomRepositoryImpl(store)
+
         /** 受測物件。 */
         val loader: DebugGameScenarioLoader
+
+        /** 恢復載入的受測物件。 */
+        val recovery: DebugScenarioRecovery
 
         init {
             val componentRegistry = bundledCoreExtensionRegistries().componentRegistry
@@ -762,7 +1040,8 @@ class DebugGameScenarioLoaderTest {
                 store.initializeVenueWrites { store.load(seededState(seed(context.currentGame), recordsHistory)) }
                 store.openVenueWrites()
                 PlayerMembershipRepositoryImpl().also { it.claim(invokerId, tableId) }
-            }.let { membership ->
+            }.let { claimed ->
+                membership = claimed
                 val clock = object : MonotonicClock {
                     override fun now(): Duration = Duration.ZERO
                 }
@@ -795,6 +1074,17 @@ class DebugGameScenarioLoaderTest {
                         abortGameHandler = GameAbortHandler { _, reasonId, diagnostic -> fail("Unexpected match abort $reasonId: $diagnostic") },
                     ),
                     componentRegistry = componentRegistry,
+                    clock = deadlineClock,
+                )
+                recovery = DebugScenarioRecovery(
+                    loader = loader,
+                    registry = DebugGameScenarioRegistry(),
+                    stateStore = store,
+                    membershipRepository = membership,
+                    gameRepository = gameRepository,
+                    roomRepository = roomRepository,
+                    exclusions = exclusions,
+                    clock = deadlineClock,
                 )
             }
         }
@@ -823,6 +1113,51 @@ class DebugGameScenarioLoaderTest {
         suspend fun write(change: (Game) -> Game): Game {
             gameRepository.updateGame(tableId) { game -> change(assertNotNull(game)) to Unit }
             return storedGame()
+        }
+
+        /**
+         * 模擬這一場結束並回房：場地換成上一場是它的房間。
+         *
+         * @return 回房後的房間。
+         */
+        suspend fun returnToRoom(): Room {
+            val game = storedGame()
+            val room = Room(id = tableId, hostId = game.hostId, gameConfig = GameConfig(ruleConfig = game.tableState.config, flowConfig = game.flowConfig), playerIds = game.roomPlayerIds, lastMatchId = game.matchId)
+            store.writeVenue(tableId) { proof ->
+                store.update(held = proof) { state ->
+                    AuthoritativeStateUpdate(state = state.copy(games = state.games - tableId, rooms = state.rooms + (tableId to room)), result = Unit)
+                }
+            }
+            return room
+        }
+
+        /**
+         * 模擬開局：房間換成新的一場。
+         *
+         * @param base 新的一場以這一場為底。
+         * @param matchId 新場次。
+         * @param seatOrder 開場的座位順序。
+         */
+        suspend fun startMatch(base: Game, matchId: Uuid, seatOrder: List<Uuid>) {
+            check(seatOrder.toSet() == base.roomPlayerIds.toSet()) { "The seat order must list the room members" }
+            store.writeVenue(tableId) { proof ->
+                store.update(held = proof) { state ->
+                    AuthoritativeStateUpdate(state = state.copy(games = state.games + (tableId to base.copy(matchId = matchId)), rooms = state.rooms - tableId), result = Unit)
+                }
+            }
+        }
+
+        /**
+         * 受理一次恢復載入。
+         *
+         * @param scenarioId 情境。
+         * @param seat 重開時的座位。
+         * @param start 開局。
+         * @return 受理的請求。
+         */
+        fun accept(scenarioId: String, seat: Int = 0, start: DebugScenarioRecovery.MatchStart): DebugScenarioRecovery.RecoveryRequest {
+            val accepted = recovery.accept(invokerId, scenarioId, seat, start)
+            return assertIs<DebugScenarioRecovery.Accepted.Request>(accepted, accepted.toString()).request
         }
 
         /**

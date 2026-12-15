@@ -20,6 +20,7 @@ import kotlin.uuid.toKotlinUuid
  * 在開局的牌桌上依序載入日麻的 debug 場景，以玩家的身分做出場景預期的操作，檢查結果並截圖。
  *
  * - 每個場景都等伺服器的對局可以接受操作後才載入，只載入一次。載入被拒即失敗。
+ * - 對局在載入前結束時由伺服器以本機玩家記下的起家座位重開再載入（`recover`），見 [AutotestTable.lastSeat]。
  * - 需要前一個步驟開好的牌局。
  */
 internal object AutotestScenesStep : AutotestStep {
@@ -41,7 +42,8 @@ internal object AutotestScenesStep : AutotestStep {
      * @return 載入成功而且演出播完時為 true。
      */
     private suspend fun loadScenario(context: AutotestContext, name: String): Boolean {
-        val feedback = context.runCommand("mahjongcraft debug scenario load mahjongcraft:riichi/debug/$name")
+        val seat = AutotestTable.lastSeat ?: return context.check("Scenario $name has a recorded seat", passed = false)
+        val feedback = context.runCommand("mahjongcraft debug scenario load mahjongcraft:riichi/debug/$name recover $seat")
         // 指令只排程載入，結果之後才以回饋送回。
         val answered = context.waitUntil { feedback.answered }
         val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result" }

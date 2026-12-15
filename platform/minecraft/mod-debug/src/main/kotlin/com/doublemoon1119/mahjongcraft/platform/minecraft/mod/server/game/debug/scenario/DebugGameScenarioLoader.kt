@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
+import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.BeginRuleDecisionUseCase
@@ -25,6 +26,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
@@ -62,6 +65,7 @@ import kotlin.uuid.Uuid
  * @property gameConfigPresentationRegistry 依情境載入後的規則整理流程設定，例如規則選擇時間。
  * @property beginRuleDecisionUseCase 完整開局情境呈現後開啟局首的規則選擇。
  * @property componentRegistry 交給情境初始化規則組件。
+ * @property clock 計算等牌桌可以換上的期限，以遊戲時間計，世界暫停時不前進。
  */
 class DebugGameScenarioLoader(
     private val minecraftEnvironment: MinecraftEnvironment,
@@ -78,9 +82,63 @@ class DebugGameScenarioLoader(
     private val gameConfigPresentationRegistry: GameConfigPresentationRegistry,
     private val beginRuleDecisionUseCase: BeginRuleDecisionUseCase,
     private val componentRegistry: ComponentRegistry,
+    private val clock: MonotonicClock,
 ) {
     /** 情境載入失敗的專用 logger。 */
     private val logger = mahjongCraftLogger(DebugGameScenarioLoader::class)
+
+    /** 每張牌桌已採用的情境換上次數（不含壓力重播的重複），本次伺服器 session 有效。 */
+    private val adoptedLoads = MutableStateFlow<Map<Uuid, Long>>(emptyMap())
+
+    /**
+     * 牌桌已採用的情境換上次數，例如恢復載入用來判斷中途是否有另一筆載入先換上。
+     *
+     * @param tableId 牌桌。
+     * @return 次數；還沒有換上過時為 0。
+     */
+    internal fun loadSerial(tableId: Uuid): Long = adoptedLoads.value[tableId] ?: 0L
+
+    /**
+     * 載入情境，要求牌桌的對局仍是 [expected] 的那一場，而且沒有另一筆載入先換上。供恢復載入使用，見 [DebugScenarioRecovery]。
+     *
+     * - 換上之前那一場已結束時不寫入，回報 [ExpectedLoadResult.Ended]，由呼叫端等回房後重開。
+     * - 牌桌換成別場、另一筆載入先換上、呼叫者不在這一場時拒絕。
+     * - 到了 [deadline] 還沒換上就不寫入；換上的交易內同樣檢查。換上被採用之後的呈現與局首選擇照一般載入完成。
+     *
+     * @param playerId 發起的玩家。
+     * @param scenarioId 情境識別碼。
+     * @param tableId 牌桌。
+     * @param expected 要換掉的場次與受理時的換上次數。
+     * @param deadline 期限，以 [clock] 的時間表示。
+     * @return 載入結果。
+     */
+    internal suspend fun loadExpecting(
+        playerId: Uuid,
+        scenarioId: String,
+        tableId: Uuid,
+        expected: ExpectedLoad,
+        deadline: Duration,
+    ): ExpectedLoadResult {
+        if (!minecraftEnvironment.isDevelopment) return ExpectedLoadResult.Rejected("Not a development environment")
+        val scenario = registry.get(scenarioId) ?: return ExpectedLoadResult.Rejected("Unknown scenario: $scenarioId")
+        val attempt = try {
+            replaceWhenReady(tableId, playerId, scenario, stressHold = null, deadline = deadline, expected = expected)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            logger.warn("Debug scenario {} could not be loaded at table {}", scenarioId, tableId, error)
+            val reason = error.message ?: "Scenario validation failed"
+            // 換上次數在採用時、提交呈現之前就已記下：變了代表情境已換上，之後的步驟才失敗。
+            if (loadSerial(tableId) != expected.loadSerial) return ExpectedLoadResult.Loaded(DebugGameScenarioLoadResult.Rejected(reason))
+            return ExpectedLoadResult.Rejected(reason)
+        }
+        return when (attempt) {
+            is ReplaceAttempt.Replaced -> ExpectedLoadResult.Loaded(presentLoaded(tableId, scenarioId, attempt.replacement, presentationCount = 1, stressHold = null))
+            ReplaceAttempt.Ended -> ExpectedLoadResult.Ended
+            ReplaceAttempt.Expired -> ExpectedLoadResult.Rejected("The table did not become ready within $READY_TIMEOUT")
+            is ReplaceAttempt.Superseded -> ExpectedLoadResult.Rejected(attempt.reason)
+        }
+    }
 
     /**
      * 將情境套用到玩家目前所在的進行中遊戲。
@@ -232,37 +290,39 @@ class DebugGameScenarioLoader(
             val replacement = stateStore.writeVenue(tableId) { proof ->
                 try {
                     var adopted: Game? = null
-                    val loaded = gameRepository.updateGame(
-                        gameId = tableId,
-                        afterReleased = { game, _ ->
-                            adopted = game
-                            null
-                        },
-                        held = proof,
-                    ) { currentGame ->
-                        requireNotNull(currentGame) { "The table does not have a running game" }
-                        require(!currentGame.isMatchOver) { "The game has already ended" }
-                        require(expectedMatchId == null || currentGame.matchId == expectedMatchId) { "The table holds another match ${currentGame.matchId}" }
-                        if (currentGame.pendingTransition != null || busyTracker.isBusyFor(tableId, currentGame.matchId)) return@updateGame currentGame to null
-                        val result = scenario.buildReplacement(
-                            context = DebugGameScenarioContext(currentGame, playerId, componentRegistry),
-                            validator = validator,
-                            configure = { it.withRuleFlowConfig().withoutAutomationFor(playerId) },
-                        )
-                        val fixture = result.heldFixture(playerId, shape)
-                        if (!hold.tryReserve(result.game.matchId)) {
-                            closedAtCutoff = true
-                            return@updateGame currentGame to null
+                    val loaded = try {
+                        gameRepository.updateGame(
+                            gameId = tableId,
+                            afterReleased = { game, _ ->
+                                adopted = game
+                                null
+                            },
+                            held = proof,
+                        ) { currentGame ->
+                            requireNotNull(currentGame) { "The table does not have a running game" }
+                            require(!currentGame.isMatchOver) { "The game has already ended" }
+                            require(expectedMatchId == null || currentGame.matchId == expectedMatchId) { "The table holds another match ${currentGame.matchId}" }
+                            if (currentGame.pendingTransition != null || busyTracker.isBusyFor(tableId, currentGame.matchId)) return@updateGame currentGame to null
+                            val result = scenario.buildReplacement(
+                                context = DebugGameScenarioContext(currentGame, playerId, componentRegistry),
+                                validator = validator,
+                                configure = { it.withRuleFlowConfig().withoutAutomationFor(playerId) },
+                            )
+                            val fixture = result.heldFixture(playerId, shape)
+                            if (!hold.tryReserve(result.game.matchId)) {
+                                closedAtCutoff = true
+                                return@updateGame currentGame to null
+                            }
+                            reserved = true
+                            onReserved()
+                            exclusions.exclude(currentGame.matchId)
+                            result.game to (result to fixture)
                         }
-                        reserved = true
-                        onReserved()
-                        exclusions.exclude(currentGame.matchId)
-                        result.game to (result to fixture)
+                    } finally {
+                        adopted?.let { game -> withContext(NonCancellable) { settleAdoption(tableId, game.matchId) } }
                     }
                     loaded?.let { (result, fixture) ->
                         val matchId = checkNotNull(adopted) { "The scenario replacement was not adopted" }.matchId
-                        // 同一次持有內停錄，取消也完成：換上之後同桌的下一筆寫入已不寫入歷史。
-                        withContext(NonCancellable) { stateStore.stopHistoryRecording(matchId) }
                         // 場地寫入持有內讀，權威狀態不會在這之間重新載入。
                         val loadGeneration = stateStore.published.value.loadGeneration
                         hold.adopt(busyTracker.beginPending(tableId, matchId, HELD_FIXTURE_OPERATION))
@@ -287,7 +347,7 @@ class DebugGameScenarioLoader(
      * @param playerId 發起指令的玩家識別碼。
      * @param scenarioId 已登記的情境識別碼。
      * @param presentationCount 要重建的呈現次數。
-     * @return 載入成功或拒絕原因。嘗試載入就排除原本的場次，失敗時也不回復；已提交的狀態不因後續失敗回復。
+     * @return 載入成功或拒絕原因。換上時排除原本的場次，之後失敗也不回復；已提交的狀態不因後續失敗回復。
      *   場地在某次呈現前已換成別的場次或開局時拒絕，不再做之後的呈現與局前選擇；呈現後場地已不是這一局，或局首選擇開窗失敗時拒絕，
      *   不做之後的同步，見 [openRoundStartDecision]。
      */
@@ -327,15 +387,41 @@ class DebugGameScenarioLoader(
         presentationCount: Int,
         stressHold: StressHold?,
     ): DebugGameScenarioLoadResult {
-        var replacement = try {
-            withTimeoutOrNull(READY_TIMEOUT) { replaceWhenReady(tableId, playerId, scenario, stressHold) }
-                ?: return DebugGameScenarioLoadResult.Rejected("The table did not become ready within $READY_TIMEOUT")
+        val attempt = try {
+            replaceWhenReady(tableId, playerId, scenario, stressHold, deadline = clock.now() + READY_TIMEOUT)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
             logger.warn("Debug scenario {} could not be loaded at table {}", scenarioId, tableId, error)
             return DebugGameScenarioLoadResult.Rejected(error.message ?: "Scenario validation failed")
         }
+        val replacement = when (attempt) {
+            is ReplaceAttempt.Replaced -> attempt.replacement
+            ReplaceAttempt.Expired -> return DebugGameScenarioLoadResult.Rejected("The table did not become ready within $READY_TIMEOUT")
+            // 一般載入不指定場次，換上前對局已結束時在交易內丟出，不會走到這兩種。
+            ReplaceAttempt.Ended, is ReplaceAttempt.Superseded -> error("A load without an expected match ended with $attempt")
+        }
+        return presentLoaded(tableId, scenarioId, replacement, presentationCount, stressHold)
+    }
+
+    /**
+     * 換上之後依次數重建呈現，最後開局首的規則選擇並交接計時。
+     *
+     * @param tableId 牌桌識別碼。
+     * @param scenarioId 情境識別碼。
+     * @param loaded 已採用的換上。
+     * @param presentationCount 要重建的呈現次數。
+     * @param stressHold 壓力重播的忙碌標記，單次載入為 null。最後一次重建結束後在這裡釋放，例外時由呼叫端釋放。
+     * @return 載入成功或拒絕原因，見 [loadAndRepeatPresentation]。
+     */
+    private suspend fun presentLoaded(
+        tableId: Uuid,
+        scenarioId: String,
+        loaded: ScenarioReplacement,
+        presentationCount: Int,
+        stressHold: StressHold?,
+    ): DebugGameScenarioLoadResult {
+        var replacement = loaded
         try {
             val hold = stressHold?.lease
             try {
@@ -378,54 +464,117 @@ class DebugGameScenarioLoader(
      *
      * - 條件：牌桌沒有在播演出，對局也不在換局途中。
      * - 對局會在等待期間繼續進行，所以在同一次權威更新內重新確認條件再換上，不成立時繼續等。
+     * - 到了 [deadline] 就不再等，換上的交易內同樣檢查，過期時不寫入。
+     * - 指定 [expected] 時，換上前那一場已結束回報 [ReplaceAttempt.Ended]；牌桌換成別場、另一筆載入先換上或呼叫者不在這一場時回報
+     *   [ReplaceAttempt.Superseded]，都不寫入。
      *
      * @param tableId 牌桌識別碼。
      * @param playerId 發起指令的玩家識別碼。
      * @param scenario 要載入的情境。
      * @param stressHold 壓力重播的忙碌標記，在換上之後、提交整批呈現之前取得。單次載入為 null。
-     * @return 實際採用的情境結果與它的呈現提交。
-     * @throws IllegalArgumentException 沒有進行中的對局、對局已結束或情境驗證失敗時拋出。
+     * @param deadline 期限，以 [clock] 的時間表示。
+     * @param expected 要換掉的場次與受理時的換上次數。null 時換掉牌桌上任何一場進行中的對局。
+     * @return 換上的結果。
+     * @throws IllegalArgumentException 沒有指定 [expected] 而沒有進行中的對局、對局已結束，或情境驗證失敗時拋出。
      */
     private suspend fun replaceWhenReady(
         tableId: Uuid,
         playerId: Uuid,
         scenario: DebugGameScenario,
         stressHold: StressHold?,
-    ): ScenarioReplacement {
+        deadline: Duration,
+        expected: ExpectedLoad? = null,
+    ): ReplaceAttempt {
         while (true) {
-            while (busyTracker.isBusy(tableId)) delay(PRESENTATION_POLL_INTERVAL)
+            while (busyTracker.isBusy(tableId)) {
+                if (clock.now() >= deadline) return ReplaceAttempt.Expired
+                delay(PRESENTATION_POLL_INTERVAL)
+            }
+            if (clock.now() >= deadline) return ReplaceAttempt.Expired
+            var stopped: ReplaceAttempt? = null
             val replacement = stateStore.writeVenue(tableId) { proof ->
                 var adopted: Game? = null
-                val loaded = gameRepository.updateGame(
-                    gameId = tableId,
-                    afterReleased = { game, _ ->
-                        adopted = game
-                        null
-                    },
-                    held = proof,
-                ) { currentGame ->
-                    requireNotNull(currentGame) { "The table does not have a running game" }
-                    require(!currentGame.isMatchOver) { "The game has already ended" }
-                    if (currentGame.pendingTransition != null || busyTracker.isBusyFor(tableId, currentGame.matchId)) return@updateGame currentGame to null
-                    exclusions.exclude(currentGame.matchId)
-                    val result = scenario.buildReplacement(
-                        context = DebugGameScenarioContext(currentGame, playerId, componentRegistry),
-                        validator = validator,
-                        configure = { it.withRuleFlowConfig() },
-                    )
-                    result.game to result
+                val loaded = try {
+                    gameRepository.updateGame(
+                        gameId = tableId,
+                        afterReleased = { game, _ ->
+                            adopted = game
+                            null
+                        },
+                        held = proof,
+                    ) { currentGame ->
+                        stopped = expected?.let { expectedLoadStop(tableId, playerId, currentGame, it) }
+                            ?: ReplaceAttempt.Expired.takeIf { clock.now() >= deadline }
+                        if (stopped != null) return@updateGame currentGame to null
+                        requireNotNull(currentGame) { "The table does not have a running game" }
+                        require(!currentGame.isMatchOver) { "The game has already ended" }
+                        if (currentGame.pendingTransition != null || busyTracker.isBusyFor(tableId, currentGame.matchId)) return@updateGame currentGame to null
+                        val result = scenario.buildReplacement(
+                            context = DebugGameScenarioContext(currentGame, playerId, componentRegistry),
+                            validator = validator,
+                            configure = { it.withRuleFlowConfig() },
+                        )
+                        // 建立與驗證情境期間遊戲時間仍會前進，提出換上前再確認一次期限。
+                        if (clock.now() >= deadline) {
+                            stopped = ReplaceAttempt.Expired
+                            return@updateGame currentGame to null
+                        }
+                        exclusions.exclude(currentGame.matchId)
+                        result.game to result
+                    }
+                } finally {
+                    adopted?.let { game -> withContext(NonCancellable) { settleAdoption(tableId, game.matchId) } }
                 }
                 loaded?.let {
                     val matchId = checkNotNull(adopted) { "The scenario replacement was not adopted" }.matchId
-                    // 同一次持有內停錄，取消也完成：換上之後同桌的下一筆寫入已不寫入歷史。
-                    withContext(NonCancellable) { stateStore.stopHistoryRecording(matchId) }
                     stressHold?.take(matchId)
                     admit(it, adopted)
                 }
             }
-            if (replacement != null) return replacement
+            if (replacement != null) return ReplaceAttempt.Replaced(replacement)
+            stopped?.let { return it }
             delay(PRESENTATION_POLL_INTERVAL)
         }
+    }
+
+    /**
+     * 恢復載入在換上的交易內要停下的情況。
+     *
+     * @param tableId 牌桌。
+     * @param playerId 發起的玩家。
+     * @param currentGame 交易讀到的對局。
+     * @param expected 要換掉的場次與受理時的換上次數。
+     * @return 要停下時的結果；可以繼續時為 null。
+     */
+    private fun expectedLoadStop(tableId: Uuid, playerId: Uuid, currentGame: Game?, expected: ExpectedLoad): ReplaceAttempt? = when {
+        loadSerial(tableId) != expected.loadSerial -> ReplaceAttempt.Superseded("Another scenario load replaced the game first")
+        currentGame == null -> ReplaceAttempt.Ended
+        currentGame.matchId != expected.matchId -> ReplaceAttempt.Superseded("The table started another match ${currentGame.matchId}")
+        currentGame.tableState.players.none { it.id == playerId } -> ReplaceAttempt.Superseded("The player is not in the match")
+        currentGame.isMatchOver -> ReplaceAttempt.Ended
+        else -> null
+    }
+
+    /**
+     * 換上被採用之後、放開場地寫入之前的收尾：記下換上次數並停錄。交易回報提交後通知的失敗而丟出例外時也執行。
+     *
+     * - 停錄在同一次持有內：換上之後同桌的下一筆寫入已不寫入歷史。呼叫端以 [NonCancellable] 執行，取消也完成。
+     *
+     * @param tableId 牌桌。
+     * @param matchId 換上的場次。
+     */
+    private suspend fun settleAdoption(tableId: Uuid, matchId: Uuid) {
+        recordLoad(tableId)
+        stateStore.stopHistoryRecording(matchId)
+    }
+
+    /**
+     * 記下牌桌採用了一次情境換上。在場地寫入持有內呼叫。
+     *
+     * @param tableId 牌桌。
+     */
+    private fun recordLoad(tableId: Uuid) {
+        adoptedLoads.update { loads -> loads + (tableId to (loads[tableId] ?: 0L) + 1L) }
     }
 
     /**
@@ -613,6 +762,29 @@ internal fun DebugGameScenario.buildReplacement(
  * @property admission 整批桌面呈現的提交。
  */
 private class ScenarioReplacement(val result: DebugGameScenarioResult, val admission: DebugGameScenarioAdmission)
+
+/** 一次等待並換上情境的結果，見 `DebugGameScenarioLoader.replaceWhenReady`。 */
+private sealed interface ReplaceAttempt {
+    /**
+     * 換上已被採用。
+     *
+     * @property replacement 採用的情境結果與它的呈現提交。
+     */
+    class Replaced(val replacement: ScenarioReplacement) : ReplaceAttempt
+
+    /** 到期還沒換上，沒有寫入。 */
+    data object Expired : ReplaceAttempt
+
+    /** 要換掉的那一場在換上前已結束，沒有寫入。 */
+    data object Ended : ReplaceAttempt
+
+    /**
+     * 要換掉的那一場已被取代，沒有寫入。
+     *
+     * @property reason 原因。
+     */
+    data class Superseded(val reason: String) : ReplaceAttempt
+}
 
 /**
  * [DebugGameScenarioLoader.loadHeld] 換上的情境。
