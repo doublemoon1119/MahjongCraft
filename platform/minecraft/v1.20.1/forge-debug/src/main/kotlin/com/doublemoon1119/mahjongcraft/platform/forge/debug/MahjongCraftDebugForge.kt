@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.forge.debug
 
-import com.doublemoon1119.mahjongcraft.platform.forge.loader.ForgeClientEvents
+import com.doublemoon1119.mahjongcraft.platform.forge.client.loader.ForgeClientEvents
 import com.doublemoon1119.mahjongcraft.platform.forge.loader.ForgeLoaderPlatform
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.DebugClientCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.AutotestClientResultLog

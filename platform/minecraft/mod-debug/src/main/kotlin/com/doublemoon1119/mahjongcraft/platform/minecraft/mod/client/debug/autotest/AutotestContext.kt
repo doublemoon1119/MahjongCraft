@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture.FrameCaptureRequest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture.FrameCaptureResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture.ScreenExpectation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.clientWorldFrozen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestCheck
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPendingWaits
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPlayEvidence
@@ -24,7 +25,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.def
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.executeDeferred
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.waitLifetimeEnd
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.DebugCameraAccess
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.clientWorldFrozen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.performCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestReplayArchive
 import kotlinx.coroutines.CancellationException

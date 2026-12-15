@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.MahjongC
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.NativeExtensionRegistries
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatProvider
+import com.doublemoon1119.mahjongcraft.platform.neoforge.client.MahjongCraftNeoForgeClient
 import com.doublemoon1119.mahjongcraft.platform.neoforge.development.MahjongCraftDevelopmentTools
 import com.doublemoon1119.mahjongcraft.platform.neoforge.di.neoForgeServerModule
 import com.doublemoon1119.mahjongcraft.platform.neoforge.loader.NeoForgeChannelPayloads

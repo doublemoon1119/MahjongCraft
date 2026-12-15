@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.time
 
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ClientEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.nanoseconds
 

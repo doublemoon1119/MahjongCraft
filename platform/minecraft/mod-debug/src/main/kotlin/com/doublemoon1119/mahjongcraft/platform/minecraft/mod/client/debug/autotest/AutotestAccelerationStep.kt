@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.awaitTickLeaseQuota
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.releaseTickLease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.tickLeaseInterference
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.probeRequestedTicks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.deferredOutcome
@@ -21,7 +22,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tic
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.DebugIntegratedServerAccess
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.baselineTickIntervalNanos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.currentTickIntervalNanos
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.probeRequestedTicks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.serverTickRateInterferences
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.writeTickIntervalExternally
 import kotlinx.coroutines.CancellationException

@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.forge.mixin;
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModelLoadings;
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ModelLoadings;
 import net.minecraft.client.resources.model.ModelBakery;
 import net.minecraft.client.resources.model.UnbakedModel;
 import net.minecraft.resources.ResourceLocation;

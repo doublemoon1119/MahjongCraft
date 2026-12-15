@@ -6,7 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.autotestClientSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture.AutotestLoaderFrameHooks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestSelection
-import com.doublemoon1119.mahjongcraft.platform.neoforge.loader.NeoForgeClientEvents
+import com.doublemoon1119.mahjongcraft.platform.neoforge.client.loader.NeoForgeClientEvents
 import com.doublemoon1119.mahjongcraft.platform.neoforge.loader.NeoForgeLoaderPlatform
 import net.minecraft.client.Minecraft
 import net.neoforged.bus.api.EventPriority

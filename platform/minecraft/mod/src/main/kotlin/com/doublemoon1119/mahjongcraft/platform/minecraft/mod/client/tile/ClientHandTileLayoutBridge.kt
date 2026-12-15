@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.blockInteractionReach
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.entityInteractionReach
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.blockInteractionReach
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.entityInteractionReach
 import net.minecraft.client.Minecraft
 import net.minecraft.world.phys.EntityHitResult
 import net.minecraft.world.phys.HitResult

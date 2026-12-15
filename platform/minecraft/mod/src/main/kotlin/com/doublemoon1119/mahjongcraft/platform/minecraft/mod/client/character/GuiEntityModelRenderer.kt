@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.framePartialTick
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.renderEntityFollowingLook
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.renderEntityLikeInventory
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.framePartialTick
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.renderEntityFollowingLook
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.renderEntityLikeInventory
 import com.mojang.blaze3d.platform.Lighting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics

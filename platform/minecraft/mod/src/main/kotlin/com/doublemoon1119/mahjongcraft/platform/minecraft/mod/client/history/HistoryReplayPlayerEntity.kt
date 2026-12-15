@@ -4,7 +4,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.Clie
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.CustomSkinPlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.SkinTextures
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.modelPartShown
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.defaultSkinTextures
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.defaultSkinTextures
 import com.mojang.authlib.GameProfile
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.world.entity.player.PlayerModelPart

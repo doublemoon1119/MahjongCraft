@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.scaleLikeEntityPreview
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.scaleLikeEntityPreview
 import com.mojang.blaze3d.vertex.PoseStack
 import org.joml.Vector3f
 import kotlin.test.Test

@@ -21,5 +21,4 @@ internal val testLoaderModule: Module = module {
     single<LoaderPlatform> { TestLoaderPlatform }
     single<ExtensionFailurePolicy> { ExtensionFailurePolicy.Default }
     single<BlockUseInterception> { BlockUseInterception { _, _, _, _ -> true } }
-    single<ShadowPassProbe> { ShadowPassProbe { false } }
 }

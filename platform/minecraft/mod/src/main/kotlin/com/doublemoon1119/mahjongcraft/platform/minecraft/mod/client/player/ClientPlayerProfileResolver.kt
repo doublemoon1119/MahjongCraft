@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.requestSkinTextures
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.skinTextures
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.requestSkinTextures
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.skinTextures
 import com.mojang.authlib.GameProfile
 import net.minecraft.client.Minecraft
 import net.minecraft.resources.ResourceLocation

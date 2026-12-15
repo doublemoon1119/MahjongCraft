@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.showcase.ShowcaseMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestSelection
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.showcase.ShowcaseMode
 import net.minecraft.network.chat.Component
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.time.Duration
