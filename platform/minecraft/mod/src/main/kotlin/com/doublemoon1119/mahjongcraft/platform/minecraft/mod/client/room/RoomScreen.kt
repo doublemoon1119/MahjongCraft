@@ -4,7 +4,6 @@ import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
-import com.doublemoon1119.mahjongcraft.flow.network.dto.config.toDomain
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.RoomActionDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
@@ -82,7 +81,7 @@ import kotlin.uuid.toKotlinUuid
  * @param appearanceSources 成員外觀來源登錄表。
  * @param indicatorTextResolver 規則公開指標的文字解析器。
  * @property json 傳送房間操作使用的 JSON 格式。
- * @property networkRegistries 設定與網路 DTO 的轉換登錄表。
+ * @param networkRegistries 設定與網路 DTO 的轉換登錄表，交給設定面板使用。
  * @property profileResolver 玩家名稱與外觀資料解析器。
  * @property displayNames 既有真人與角色名稱的共用解析器。
  * @property clock 共用的客戶端回覆等待時鐘。
@@ -103,7 +102,7 @@ class RoomScreen(
     appearanceSources: RoomMemberAppearanceSourceRegistry,
     indicatorTextResolver: PublicPlayerIndicatorTextResolver,
     private val json: NetworkJson,
-    private val networkRegistries: NetworkDtoRegistries,
+    networkRegistries: NetworkDtoRegistries,
     private val profileResolver: ClientPlayerProfileResolver,
     private val displayNames: ClientPlayerDisplayNameResolver,
     private val clock: MonotonicClock,
@@ -925,7 +924,7 @@ class RoomScreen(
 
     /** 取得房間設定，沒有房間快照時改用進行中對局的設定。兩者皆無時為 null。 */
     private fun currentConfig(): GameConfig? = stateStore.roomSnapshot(tableId)?.gameConfig
-        ?: stateStore.tableOccupancy(tableId)?.gameConfig?.let { dto -> dto.toDomain(networkRegistries) }
+        ?: stateStore.tableOccupancy(tableId)?.gameConfig
 
     /**
      * 取得成員名稱，AI 使用指定順序的編號名稱，真人使用本地名稱解析。

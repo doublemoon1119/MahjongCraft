@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HandReadinessAna
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverAutomaticControlDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverBaseDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverViewPayloadDto
+import com.doublemoon1119.mahjongcraft.flow.network.dto.message.toDomain
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot.toDto
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
@@ -455,7 +456,7 @@ class ClientMahjongStateStoreTest {
         assertTrue(store.applyGameView(table.before, revision = 1L, registries = registries, handReadinessAnalysis = analysisA))
 
         assertEquals(table.before, store.gameSnapshot(table.id))
-        assertEquals(analysisA, store.handReadinessAnalysis(table.id))
+        assertEquals(analysisA.toDomain(), store.handReadinessAnalysis(table.id))
     }
 
     /** 手牌分析隨對局視圖整份取代：新視圖帶新分析，不帶分析時清除。 */
@@ -464,10 +465,10 @@ class ClientMahjongStateStoreTest {
         val store = syncedStore()
         val table = AnalysisTable()
         store.applyGameView(table.before, revision = 1L, registries = registries, handReadinessAnalysis = analysisA)
-        assertEquals(analysisA, store.handReadinessAnalysis(table.id))
+        assertEquals(analysisA.toDomain(), store.handReadinessAnalysis(table.id))
 
         store.applyGameView(table.afterOwnDraw, revision = 2L, registries = registries, handReadinessAnalysis = analysisB)
-        assertEquals(analysisB, store.handReadinessAnalysis(table.id))
+        assertEquals(analysisB.toDomain(), store.handReadinessAnalysis(table.id))
 
         store.applyGameView(table.afterOwnDraw, revision = 2L, registries = registries)
         assertNull(store.handReadinessAnalysis(table.id))

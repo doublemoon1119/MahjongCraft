@@ -1,7 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.HandReadinessSnapshot
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.DiscardReadinessAnalysisDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HandReadinessAnalysisDto
+import com.doublemoon1119.mahjongcraft.logic.judgment.HandReadinessAnalysis
 import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionActionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionActionTileSelectionDto
@@ -89,7 +90,7 @@ class DecisionHudDiscardAnalysisScopeTest {
     @Test
     fun `pointing at a legal discard prefers its projected analysis`() {
         val projected = analysis("tile")
-        val current = HandReadinessAnalysisDto("mahjongcraft:riichi", emptyList(), statusIndicatorId = null)
+        val current = HandReadinessSnapshot("mahjongcraft:riichi", HandReadinessAnalysis(emptyList(), statusIndicatorId = null))
         val prompt = PlayerDecisionPromptDto(
             matchId = null,
             decisionKey = "decision",
@@ -114,7 +115,7 @@ class DecisionHudDiscardAnalysisScopeTest {
     /** 沒有合法指向牌時使用目前手牌分析。 */
     @Test
     fun `current hand analysis is used without a legal pointed discard`() {
-        val current = HandReadinessAnalysisDto("mahjongcraft:riichi", emptyList(), statusIndicatorId = null)
+        val current = HandReadinessSnapshot("mahjongcraft:riichi", HandReadinessAnalysis(emptyList(), statusIndicatorId = null))
 
         val selected = assertIs<HandAnalysisSelection.Current>(
             value = selectHandAnalysis(null, null, null, current),
