@@ -47,12 +47,12 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiTableComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiPotPoints
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -110,7 +110,7 @@ class DeclareAndDiscardUseCaseTest {
         ).copy(score = 100)
 
         /** 保有對局組件的宣告前桌況。 */
-        val table: TableState = FakeTableStateFactory.create(
+        val table: TableState = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(player),
             config = RiichiRuleConfig(),

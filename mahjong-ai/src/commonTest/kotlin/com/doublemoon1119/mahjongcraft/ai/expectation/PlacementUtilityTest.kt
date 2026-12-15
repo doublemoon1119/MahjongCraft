@@ -9,7 +9,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.toRiichiSnapshotForTests
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.toRiichiSnapshotForTests
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

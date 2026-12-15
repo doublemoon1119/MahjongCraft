@@ -23,12 +23,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.BuiltInAiCha
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.int
@@ -96,7 +97,7 @@ class HistoryArchiveServiceTest {
     fun `archive assigns distinct round indexes to repeated round numbers`() {
         val tableId = Uuid.random()
         val matchId = Uuid.random()
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = tableId,
             players = listOf(
                 FakeMahjongPlayerFactory.create(Wind.EAST, discardPile = RiichiDiscardPile()),
@@ -204,7 +205,7 @@ class HistoryArchiveServiceTest {
             FakeMahjongPlayerFactory.create(Wind.WEST, discardPile = RiichiDiscardPile()),
             FakeMahjongPlayerFactory.create(Wind.NORTH, discardPile = RiichiDiscardPile()),
         )
-        val table = FakeTableStateFactory.create(id = tableId, players = players, config = RiichiRuleConfig())
+        val table = FakeRiichiTableStateFactory.create(id = tableId, players = players, config = RiichiRuleConfig())
         val events = listOf(
             HistoryOutboxEvent(matchId, tableId, 1, 1, occurredAtEpochMillis = 100, actorPlayerId = null, fact = HistoryFact.MatchStarted(table, GameFlowConfig(), emptyMap())),
             HistoryOutboxEvent(matchId, tableId, 1, 2, occurredAtEpochMillis = 200, actorPlayerId = null, fact = HistoryFact.MatchCompleted("test:complete", emptyMap(), emptyMap())),
@@ -254,7 +255,7 @@ class HistoryArchiveServiceTest {
     /** 權威終局交易自動附加桌況變更時，封存仍須保留終局分數並移除原始事件。 */
     @Test
     fun `archive accepts store generated table change after match completion`() = runBlocking {
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = listOf(
                 FakeMahjongPlayerFactory.create(Wind.EAST, discardPile = RiichiDiscardPile()),
                 FakeMahjongPlayerFactory.create(Wind.SOUTH, discardPile = RiichiDiscardPile()),
@@ -292,7 +293,7 @@ class HistoryArchiveServiceTest {
             },
             components = riichiTableComponents(potPoints = 0),
         )
-        componentValidatedGameRepository(store).updateGame(
+        componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry).updateGame(
             gameId = table.id,
             history = { _, after, _ ->
                 listOf(
@@ -557,7 +558,7 @@ class HistoryArchiveServiceTest {
          * @return 依序排列的場次與牌局事件。
          */
         fun matchEvents(): List<HistoryOutboxEvent> {
-            val table = FakeTableStateFactory.create(
+            val table = FakeRiichiTableStateFactory.create(
                 id = tableId,
                 players = listOf(
                     FakeMahjongPlayerFactory.create(Wind.EAST, discardPile = RiichiDiscardPile()),

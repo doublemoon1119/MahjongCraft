@@ -10,10 +10,10 @@ import com.doublemoon1119.mahjongcraft.logic.base.closedKanPubliclyRevealedTileI
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -45,7 +45,7 @@ class RiichiWallProgressTest {
             reservedTileCount = deadWallTiles.size,
         )
 
-        return FakeTableStateFactory.create(
+        return FakeRiichiTableStateFactory.create(
             players = players,
             config = config,
             reservedWallTiles = deadWallTiles,

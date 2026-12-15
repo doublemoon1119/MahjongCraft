@@ -21,9 +21,9 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdat
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
 import com.doublemoon1119.mahjongcraft.flow.server.state.updateVenue
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.server.game.service.RecordingGameFailureDiagnosticsReporter
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -210,7 +210,7 @@ class ReturnToRoomUseCaseTest {
         /** 建立一場已結束、等待回房的對局。 */
         suspend fun openFinishedGame(): Game {
             val game = Game(
-                tableState = FakeTableStateFactory.create(id = Uuid.random(), config = RiichiRuleConfig()),
+                tableState = FakeRiichiTableStateFactory.create(id = Uuid.random(), config = RiichiRuleConfig()),
                 flowConfig = GameFlowConfig(),
                 isMatchOver = true,
             )

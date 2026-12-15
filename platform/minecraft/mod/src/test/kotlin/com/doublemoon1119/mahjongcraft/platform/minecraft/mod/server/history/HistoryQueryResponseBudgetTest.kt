@@ -16,8 +16,8 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryError
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledNetworkJson
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledNetworkDtos
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledNetworkJson
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledNetworkDtos
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull

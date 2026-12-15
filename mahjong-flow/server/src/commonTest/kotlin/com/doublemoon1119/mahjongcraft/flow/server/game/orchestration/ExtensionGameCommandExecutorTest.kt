@@ -9,8 +9,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCo
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test

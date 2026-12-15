@@ -19,9 +19,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.BuiltInAiCharacters
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.STANDARD_TILE_ASSET_KEYS
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledComponentValidator
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledComponentValidator
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.failOnSkippedHistoryEvent
 import com.doublemoon1119.mahjongcraft.testing.logic.table.testRoundRandomness
 import kotlinx.coroutines.test.runTest

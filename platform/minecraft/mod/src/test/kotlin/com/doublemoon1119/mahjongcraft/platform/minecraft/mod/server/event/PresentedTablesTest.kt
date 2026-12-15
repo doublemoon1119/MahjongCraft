@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -62,7 +62,7 @@ class PresentedTablesTest {
     private fun presented(matchId: Uuid) = PresentedTable(
         matchId = matchId,
         openingGeneration = 0L,
-        tableState = FakeTableStateFactory.create(config = RiichiRuleConfig()),
+        tableState = FakeRiichiTableStateFactory.create(config = RiichiRuleConfig()),
         arrangement = null,
     )
 }

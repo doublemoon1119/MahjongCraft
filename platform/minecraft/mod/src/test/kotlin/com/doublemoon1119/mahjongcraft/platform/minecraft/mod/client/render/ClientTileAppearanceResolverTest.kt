@@ -16,11 +16,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.bundl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.uuid.Uuid
@@ -150,12 +150,12 @@ class ClientTileAppearanceResolverTest {
         tableId: Uuid,
         config: MahjongRuleConfig,
     ): TableStateSnapshot = when (config) {
-        is RiichiRuleConfig -> FakeTableStateFactory.create(
+        is RiichiRuleConfig -> FakeRiichiTableStateFactory.create(
             id = tableId,
             players = listOf(FakeMahjongPlayerFactory.create()),
             config = config,
         ).toSnapshot(visibleHandPlayerIds = emptySet())
-        is TaiwanRuleConfig -> FakeTableStateFactory.create(
+        is TaiwanRuleConfig -> FakeRiichiTableStateFactory.create(
             id = tableId,
             players = listOf(FakeMahjongPlayerFactory.create()),
             config = config,

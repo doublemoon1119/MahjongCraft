@@ -17,11 +17,11 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiWallProgress
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiPotPoints
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiWallProgress
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.toTableComponentPatch
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -90,7 +90,7 @@ class WallRevealDecisionApplierTest {
     /** 建立一筆待公開追加指示牌，同時保留兩千點供託。 */
     private fun fixture(): TableState {
         val player = FakeMahjongPlayerFactory.create()
-        return FakeTableStateFactory.create(
+        return FakeRiichiTableStateFactory.create(
             players = listOf(player),
             config = module.config,
             reservedWallTiles = List(14) { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 3)) },

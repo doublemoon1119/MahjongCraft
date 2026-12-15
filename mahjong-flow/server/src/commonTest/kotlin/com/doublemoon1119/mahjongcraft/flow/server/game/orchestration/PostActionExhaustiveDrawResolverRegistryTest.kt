@@ -8,7 +8,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -25,7 +25,7 @@ class PostActionExhaustiveDrawResolverRegistryTest {
         val context = CompletedGameActionContext(
             actorPlayerId = actorPlayerId,
             action = GameAction.Discard(Uuid.random()),
-            tableState = FakeTableStateFactory.create(config = RiichiRuleConfig()),
+            tableState = FakeRiichiTableStateFactory.create(config = RiichiRuleConfig()),
         )
         val registry = PostActionExhaustiveDrawResolverRegistry().apply {
             register(recordingResolver("test:z", module.id, 20, calls))
@@ -89,7 +89,7 @@ class PostActionExhaustiveDrawResolverRegistryTest {
             context = CompletedGameActionContext(
                 actorPlayerId = Uuid.random(),
                 action = GameAction.Extension(extensionAction),
-                tableState = FakeTableStateFactory.create(config = RiichiRuleConfig()),
+                tableState = FakeRiichiTableStateFactory.create(config = RiichiRuleConfig()),
             ),
             ruleModule = module,
         )

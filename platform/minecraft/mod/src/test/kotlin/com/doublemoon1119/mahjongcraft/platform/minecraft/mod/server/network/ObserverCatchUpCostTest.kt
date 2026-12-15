@@ -52,13 +52,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderResetPay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrderEntry
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledNetworkJson
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledNetworkDtos
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledNetworkJson
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledNetworkDtos
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import com.mojang.authlib.GameProfile
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -343,7 +343,7 @@ class ObserverCatchUpCostTest {
      * @return 對局。
      */
     private fun game(): Game = Game(
-        tableState = FakeTableStateFactory.create(
+        tableState = FakeRiichiTableStateFactory.create(
             id = venueId,
             players = playerIds.zip(Wind.entries) { id, wind ->
                 val hand = if (wind == Wind.EAST) FakeHandFactory.create(lastDrawn = Tile.Honor.East) else Hand()

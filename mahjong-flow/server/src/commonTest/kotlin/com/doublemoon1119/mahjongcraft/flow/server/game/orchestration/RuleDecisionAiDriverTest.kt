@@ -25,11 +25,11 @@ import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.emptyAiStrategyServices
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.emptyAiStrategyServices
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -76,7 +76,7 @@ class RuleDecisionAiDriverTest {
      * @return 測試遊戲。
      */
     private fun ruleDecisionGame(aiId: Uuid): Game = Game(
-        tableState = FakeTableStateFactory.create(
+        tableState = FakeRiichiTableStateFactory.create(
             players = listOf(
                 FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST),
                 FakeMahjongPlayerFactory.create(id = aiId, initialSeat = Wind.SOUTH),

@@ -14,12 +14,12 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModule
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -51,7 +51,7 @@ class RiichiPostActionExhaustiveDrawResolversTest {
                 discardPile = RiichiDiscardPile().discardTile(FakeIdentifiedTileFactory.create(tile)),
             )
         }
-        return FakeTableStateFactory.create(players = players, config = riichiModule.config)
+        return FakeRiichiTableStateFactory.create(players = players, config = riichiModule.config)
     }
 
     /**
@@ -65,7 +65,7 @@ class RiichiPostActionExhaustiveDrawResolversTest {
                 components = riichiDeclarationComponents(declarationTile = FakeIdentifiedTileFactory.create(Tile.Honor.East)),
             )
         }
-        return FakeTableStateFactory.create(players = players, config = riichiModule.config)
+        return FakeRiichiTableStateFactory.create(players = players, config = riichiModule.config)
     }
 
     /**
@@ -85,7 +85,7 @@ class RiichiPostActionExhaustiveDrawResolversTest {
      */
     private fun allKansTable(): TableState {
         val players = List(4) { FakeMahjongPlayerFactory.create(hand = Hand(melds = listOf(kanMeld()))) }
-        return FakeTableStateFactory.create(players = players, config = riichiModule.config)
+        return FakeRiichiTableStateFactory.create(players = players, config = riichiModule.config)
     }
 
     /**

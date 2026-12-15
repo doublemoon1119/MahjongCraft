@@ -34,13 +34,13 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiPotPoints
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.server.emptyRuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -224,7 +224,7 @@ class RoundTransitionFlowTest {
                 lastDrawn = FakeIdentifiedTileFactory.create(Tile.Honor.West),
             ),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = fixtures.gameId,
             players = listOf(declarer) + listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { seat ->
                 FakeMahjongPlayerFactory.create(initialSeat = seat)
@@ -412,7 +412,7 @@ class RoundTransitionFlowTest {
         currentPlayerIndex: Int,
         riichiStickCount: Int = 0,
         gameLength: RiichiGameLength = RiichiGameLength.East,
-    ): TableState = FakeTableStateFactory.create(
+    ): TableState = FakeRiichiTableStateFactory.create(
         id = gameId,
         players = listOf(Wind.EAST, Wind.SOUTH, Wind.WEST, Wind.NORTH).map { seat ->
             FakeMahjongPlayerFactory.create(initialSeat = seat)

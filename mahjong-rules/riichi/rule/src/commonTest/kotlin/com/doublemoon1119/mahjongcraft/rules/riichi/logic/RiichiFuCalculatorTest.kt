@@ -8,8 +8,8 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiFuuro
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiHandStructure
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiJanto
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiMentsu
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiHandValueContextFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.FakeRiichiHandValueContextFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

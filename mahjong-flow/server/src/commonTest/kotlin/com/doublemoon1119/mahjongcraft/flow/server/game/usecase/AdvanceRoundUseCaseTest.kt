@@ -44,14 +44,14 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiWallFactory
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiPotPoints
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.flow.server.emptyRuleDecisionResolverRegistry
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlin.test.Test
@@ -203,7 +203,7 @@ class AdvanceRoundUseCaseTest {
     @Test
     fun `a stale or unscheduled round change leaves the game unchanged`() = runTest {
         val fixtures = Fixtures()
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(Wind.EAST, Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(it) },
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -252,7 +252,7 @@ class AdvanceRoundUseCaseTest {
         val players = listOf(dealer, p2, p3, p4)
         // 使用東風戰，避免單局模式在第一局完成時直接終局，讓測試能檢查連莊後的新局狀態。
         val config = RiichiRuleConfig(gameLength = RiichiGameLength.East)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = players,
             config = config,
@@ -330,7 +330,7 @@ class AdvanceRoundUseCaseTest {
             .copy(actionHistory = listOf(GameAction.Ron(Uuid.random())))
         val p3 = FakeMahjongPlayerFactory.create(Wind.WEST)
         val p4 = FakeMahjongPlayerFactory.create(Wind.NORTH)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(dealer, p2, p3, p4),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -365,7 +365,7 @@ class AdvanceRoundUseCaseTest {
      */
     private suspend fun completedRoundThatContinues(fixtures: Fixtures, buildsWall: Boolean = true): Game {
         val winner = FakeMahjongPlayerFactory.create(Wind.SOUTH).copy(actionHistory = listOf(GameAction.Ron(Uuid.random())))
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(FakeMahjongPlayerFactory.create(Wind.EAST), winner, FakeMahjongPlayerFactory.create(Wind.WEST), FakeMahjongPlayerFactory.create(Wind.NORTH)),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East, buildsWall = buildsWall),
@@ -552,7 +552,7 @@ class AdvanceRoundUseCaseTest {
         val fixtures = Fixtures()
         val config = RiichiRuleConfig(gameLength = RiichiGameLength.East)
         val winner = FakeMahjongPlayerFactory.create(Wind.SOUTH).copy(actionHistory = listOf(GameAction.Ron(Uuid.random())))
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(FakeMahjongPlayerFactory.create(Wind.EAST), winner, FakeMahjongPlayerFactory.create(Wind.WEST), FakeMahjongPlayerFactory.create(Wind.NORTH)),
             config = config,
@@ -587,7 +587,7 @@ class AdvanceRoundUseCaseTest {
         val p2 = FakeMahjongPlayerFactory.create(Wind.SOUTH)
         val p3 = FakeMahjongPlayerFactory.create(Wind.WEST)
         val p4 = FakeMahjongPlayerFactory.create(Wind.NORTH)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(dealer, p2, p3, p4),
             // 用 East（4 局）而非預設的 OneGame，理由同上一個連莊測試。
@@ -627,7 +627,7 @@ class AdvanceRoundUseCaseTest {
         val p2 = FakeMahjongPlayerFactory.create(Wind.SOUTH, id = nextDealerId)
         val p3 = FakeMahjongPlayerFactory.create(Wind.WEST)
         val p4 = FakeMahjongPlayerFactory.create(Wind.NORTH)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(dealer, p2, p3, p4),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -663,7 +663,7 @@ class AdvanceRoundUseCaseTest {
         val p2 = FakeMahjongPlayerFactory.create(Wind.SOUTH)
         val p3 = FakeMahjongPlayerFactory.create(Wind.WEST)
         val p4 = FakeMahjongPlayerFactory.create(Wind.NORTH)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(dealer, p2, p3, p4),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.OneGame),
@@ -937,7 +937,7 @@ class AdvanceRoundUseCaseTest {
      *
      * @return 規則會開下一局的桌況。
      */
-    private fun continuingTable(): TableState = FakeTableStateFactory.create(
+    private fun continuingTable(): TableState = FakeRiichiTableStateFactory.create(
         id = gameId,
         players = listOf(
             FakeMahjongPlayerFactory.create(Wind.EAST),
@@ -983,7 +983,7 @@ class AdvanceRoundUseCaseTest {
         val topPlayer = FakeMahjongPlayerFactory.create(Wind.SOUTH).copy(score = 30000)
         val p3 = FakeMahjongPlayerFactory.create(Wind.WEST).copy(score = 25000)
         val p4 = FakeMahjongPlayerFactory.create(Wind.NORTH).copy(score = 22000)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(dealer, topPlayer, p3, p4),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.OneGame),
@@ -1021,7 +1021,7 @@ class AdvanceRoundUseCaseTest {
         val playerB = FakeMahjongPlayerFactory.create(Wind.WEST).copy(score = 28000)
         val playerC = FakeMahjongPlayerFactory.create(Wind.EAST).copy(score = 24000)
         val playerD = FakeMahjongPlayerFactory.create(Wind.NORTH).copy(score = 20000)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(playerA, playerB, playerC, playerD),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.OneGame),
@@ -1049,7 +1049,7 @@ class AdvanceRoundUseCaseTest {
         val fixtures = Fixtures(abortGameHandler = aborts.handler)
         val topPlayer = FakeMahjongPlayerFactory.create(Wind.EAST).copy(score = Int.MAX_VALUE - 500)
         val others = listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(it).copy(score = 0) }
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(topPlayer) + others,
             config = RiichiRuleConfig(gameLength = RiichiGameLength.OneGame),
@@ -1078,7 +1078,7 @@ class AdvanceRoundUseCaseTest {
         val p2 = FakeMahjongPlayerFactory.create(Wind.SOUTH)
         val p3 = FakeMahjongPlayerFactory.create(Wind.WEST)
         val p4 = FakeMahjongPlayerFactory.create(Wind.NORTH)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(dealer, p2, p3, p4),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.OneGame),
@@ -1108,7 +1108,7 @@ class AdvanceRoundUseCaseTest {
         val p2 = FakeMahjongPlayerFactory.create(Wind.SOUTH).copy(score = 30500)
         val p3 = FakeMahjongPlayerFactory.create(Wind.WEST).copy(score = 25000)
         val p4 = FakeMahjongPlayerFactory.create(Wind.NORTH).copy(score = 25000)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(dealer, p2, p3, p4),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.TwoWinds),
@@ -1138,7 +1138,7 @@ class AdvanceRoundUseCaseTest {
         val p2 = FakeMahjongPlayerFactory.create(Wind.SOUTH)
         val p3 = FakeMahjongPlayerFactory.create(Wind.WEST)
         val p4 = FakeMahjongPlayerFactory.create(Wind.NORTH)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(dealer, p2, p3, p4),
             // 用 East（4 局）而非預設的 OneGame——這裡要驗證的是「開下一局後的配牌演出」，
@@ -1160,7 +1160,7 @@ class AdvanceRoundUseCaseTest {
     fun `test advance round fails when game not found`() = runTest {
         val fixtures = Fixtures()
 
-        val result = fixtures.useCase(Game(tableState = FakeTableStateFactory.create(id = gameId), flowConfig = GameFlowConfig()))
+        val result = fixtures.useCase(Game(tableState = FakeRiichiTableStateFactory.create(id = gameId), flowConfig = GameFlowConfig()))
 
         assertTrue(result is Outcome.Error)
         assertEquals(GameError.GameNotFound(gameId), result.error)

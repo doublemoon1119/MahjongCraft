@@ -22,11 +22,11 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiWallProgress
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuResult
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiComponentRegistryForTests
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiRedFiveFace
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiComponentRegistryForTests
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiRedFiveFace
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -44,7 +44,7 @@ class RiichiWinSettlementDetailResolverTest {
      */
     @Test
     fun `ura indicators require an applicable winning riichi result`() {
-        val state = FakeTableStateFactory.create(config = config)
+        val state = FakeRiichiTableStateFactory.create(config = config)
         listOf(RiichiYakuType.Riichi, RiichiYakuType.DoubleRiichi).forEach { yaku ->
             val result = RiichiHandValueResult(listOf(RiichiYakuResult.han(yaku, 1)), 1, 30, RiichiPointResult.Ron(1000))
             val fields = RiichiWinSettlementDetailResolver.riichiDetails(state, result, publicFace(state))
@@ -64,7 +64,7 @@ class RiichiWinSettlementDetailResolverTest {
     @Test
     fun `dora and ura details preserve ordered faces without tile references`() {
         val reserved = List(14) { index -> IdentifiedTile(Uuid.random(), if (index == 5) Tile.Honor.North else Tile.Numeric(Tile.Suit.Dot, 5)) }
-        val state = FakeTableStateFactory.create(config = config).copy(reservedWallTiles = reserved, components = riichiTableComponents(potPoints = 0, wallProgress = RiichiWallProgress(completedSupplementalDrawCount = 1, revealedKanDoraCount = 1)))
+        val state = FakeRiichiTableStateFactory.create(config = config).copy(reservedWallTiles = reserved, components = riichiTableComponents(potPoints = 0, wallProgress = RiichiWallProgress(completedSupplementalDrawCount = 1, revealedKanDoraCount = 1)))
         val result = RiichiHandValueResult(listOf(RiichiYakuResult.han(RiichiYakuType.Riichi, 1)), 1, 30, RiichiPointResult.Ron(1000))
         val fields = RiichiWinSettlementDetailResolver.riichiDetails(state, result, publicFace(state))
         assertEquals(WinSettlementDetailValue.TileFaces(listOf(Tile.Numeric(Tile.Suit.Dot, 5), Tile.Honor.North).map(::TileFaceView)), fields.value(RiichiWinSettlementIds.DORA_FIELD))
@@ -78,7 +78,7 @@ class RiichiWinSettlementDetailResolverTest {
         val reserved = List(14) { index ->
             if (index == 5) IdentifiedTile(Uuid.random(), Tile.Honor.North) else IdentifiedTile(Uuid.random(), redFive.tile, redFive.components)
         }
-        val state = FakeTableStateFactory.create(config = config).copy(reservedWallTiles = reserved, components = riichiTableComponents(potPoints = 0, wallProgress = RiichiWallProgress(completedSupplementalDrawCount = 1, revealedKanDoraCount = 1)))
+        val state = FakeRiichiTableStateFactory.create(config = config).copy(reservedWallTiles = reserved, components = riichiTableComponents(potPoints = 0, wallProgress = RiichiWallProgress(completedSupplementalDrawCount = 1, revealedKanDoraCount = 1)))
         val result = RiichiHandValueResult(listOf(RiichiYakuResult.han(RiichiYakuType.Riichi, 1)), 1, 30, RiichiPointResult.Ron(1000))
 
         val fields = RiichiWinSettlementDetailResolver.riichiDetails(state, result, publicFace(state))
@@ -91,7 +91,7 @@ class RiichiWinSettlementDetailResolverTest {
     /** 一般和牌的役種條目依役種結果順序帶出役種 ID 與翻數，翻符欄位帶出總翻數與符數。 */
     @Test
     fun `regular win lists yaku with han and the han fu total`() {
-        val state = FakeTableStateFactory.create(config = config)
+        val state = FakeRiichiTableStateFactory.create(config = config)
         val result = RiichiHandValueResult(
             yakuResults = listOf(RiichiYakuResult.han(RiichiYakuType.Riichi, 1), RiichiYakuResult.han(RiichiYakuType.Tanyao, 1), RiichiYakuResult.han(RiichiYakuType.Honitsu, 3)),
             totalHan = 5,
@@ -123,7 +123,7 @@ class RiichiWinSettlementDetailResolverTest {
     /** 役滿和牌的條目帶出各役滿倍數，合計欄位帶出總倍數，不輸出翻符欄位。 */
     @Test
     fun `yakuman win lists multipliers and the yakuman total`() {
-        val state = FakeTableStateFactory.create(config = config)
+        val state = FakeRiichiTableStateFactory.create(config = config)
         val result = RiichiHandValueResult(
             yakuResults = listOf(RiichiYakuResult.doubleYakuman(RiichiYakuType.KokushiMusou13), RiichiYakuResult.yakuman(RiichiYakuType.Tenhou)),
             totalHan = -3,
@@ -172,7 +172,7 @@ class RiichiWinSettlementDetailResolverTest {
     @Test
     fun `resolves nagashi mangan special outcome`() {
         val winner = FakeMahjongPlayerFactory.create()
-        val state = FakeTableStateFactory.create(players = listOf(winner), config = config)
+        val state = FakeRiichiTableStateFactory.create(players = listOf(winner), config = config)
         val outcome = ResolvedRoundOutcome(
             id = RiichiRoundOutcomeIds.NAGASHI_MANGAN,
             settledTableState = state,
@@ -199,7 +199,7 @@ class RiichiWinSettlementDetailResolverTest {
     @Test
     fun `returns null for unrecognized special outcome`() {
         val winner = FakeMahjongPlayerFactory.create()
-        val state = FakeTableStateFactory.create(players = listOf(winner), config = config)
+        val state = FakeRiichiTableStateFactory.create(players = listOf(winner), config = config)
         val outcome = ResolvedRoundOutcome(
             id = "mahjongcraft:test_outcome",
             settledTableState = state,

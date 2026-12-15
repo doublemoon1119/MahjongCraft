@@ -1,10 +1,11 @@
 package com.doublemoon1119.mahjongcraft.buildlogic
 
+import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** [platformApiOptInAllowed] 的同意範圍測試。 */
+/** [platformApiOptInAllowed] 的同意範圍與 [isRuleTestFixturesDirectory] 的判斷測試。 */
 class PlatformApiOptInTest {
     /** MahjongCraft 自己的模組，正式與測試編譯都同意。 */
     @Test
@@ -28,5 +29,17 @@ class PlatformApiOptInTest {
     fun `production compilations whose name contains Test do not opt in`() {
         assertFalse(platformApiOptInAllowed(extensionSide = true, compilation = "compileTestSupportKotlin"))
         assertFalse(platformApiOptInAllowed(extensionSide = true, compilation = "compileTestSupportKotlinJvm"))
+    }
+
+    /** 規則資料夾下一層的 `testing` 與 `mahjong-rules/testing` 是規則的測試輔助模組。 */
+    @Test
+    fun `rule test fixtures directory is the testing folder directly under a rule`() {
+        val root = Path.of("repo")
+        assertTrue(isRuleTestFixturesDirectory(root, root.resolve("mahjong-rules/riichi/testing")))
+        assertTrue(isRuleTestFixturesDirectory(root, root.resolve("mahjong-rules/testing")))
+        assertFalse(isRuleTestFixturesDirectory(root, root.resolve("mahjong-rules")))
+        assertFalse(isRuleTestFixturesDirectory(root, root.resolve("mahjong-rules/riichi/rule")))
+        assertFalse(isRuleTestFixturesDirectory(root, root.resolve("mahjong-rules/riichi/platform/minecraft/testing")))
+        assertFalse(isRuleTestFixturesDirectory(root, root.resolve("testing/mahjong-logic")))
     }
 }

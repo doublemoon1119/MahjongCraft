@@ -13,7 +13,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.platform.GameInitializer
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.logic.table.testRoundRandomness
 import kotlinx.coroutines.test.runTest

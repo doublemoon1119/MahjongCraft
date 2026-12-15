@@ -56,16 +56,16 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiDeclaration
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileInterpretationPolicy
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModule
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.testRoundRandomness
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -86,7 +86,7 @@ class GameVisibilityPolicyTest {
             timing = RuleDecisionTiming.WIN_CONTINUES,
         )
         val game = Game(
-            tableState = FakeTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create(id = playerId))),
+            tableState = FakeRiichiTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create(id = playerId))),
             flowConfig = GameFlowConfig(),
             pendingRuleDecision = window,
         )
@@ -279,7 +279,7 @@ class GameVisibilityPolicyTest {
         val puller = FakeMahjongPlayerFactory.create(components = riichiDeclarationComponents(), tileAreas = PlayerTileAreas.EMPTY.withArea(RiichiPlayerTileAreaIds.NORTH, listOf(north)))
         val others = List(2) { FakeMahjongPlayerFactory.create(components = riichiDeclarationComponents()) }
         val game = Game(
-            tableState = FakeTableStateFactory.create(players = listOf(puller) + others, config = ThreePlayerRiichiRuleConfig()),
+            tableState = FakeRiichiTableStateFactory.create(players = listOf(puller) + others, config = ThreePlayerRiichiRuleConfig()),
             flowConfig = GameFlowConfig(),
         )
 
@@ -323,7 +323,7 @@ class GameVisibilityPolicyTest {
             components = riichiDeclarationComponents(),
         )
         val baseGame = Game(
-            tableState = FakeTableStateFactory.create(
+            tableState = FakeRiichiTableStateFactory.create(
                 players = listOf(
                     FakeMahjongPlayerFactory.create(id = observerId, hand = Hand(mutableListOf(observerTile))),
                     hiddenPlayer,
@@ -536,7 +536,7 @@ class GameVisibilityPolicyTest {
             faceDownTileIds = emptySet(),
         )
         val game = Game(
-            tableState = FakeTableStateFactory.create(
+            tableState = FakeRiichiTableStateFactory.create(
                 players = listOf(
                     FakeMahjongPlayerFactory.create(id = observerId),
                     FakeMahjongPlayerFactory.create(id = otherId, hand = hand),
@@ -568,7 +568,7 @@ class GameVisibilityPolicyTest {
         val observerId = Uuid.random()
         val otherId = Uuid.random()
         val game = Game(
-            tableState = FakeTableStateFactory.create(
+            tableState = FakeRiichiTableStateFactory.create(
                 players = listOf(
                     FakeMahjongPlayerFactory.create(id = observerId),
                     FakeMahjongPlayerFactory.create(
@@ -594,7 +594,7 @@ class GameVisibilityPolicyTest {
         val playerId = Uuid.random()
         val otherPlayerId = Uuid.random()
         val game = Game(
-            tableState = FakeTableStateFactory.create(
+            tableState = FakeRiichiTableStateFactory.create(
                 players = listOf(
                     FakeMahjongPlayerFactory.create(
                         id = playerId,
@@ -741,7 +741,7 @@ class GameVisibilityPolicyTest {
         vararg playerIds: Uuid,
         flowConfig: GameFlowConfig = GameFlowConfig(),
     ): Game = Game(
-        tableState = FakeTableStateFactory.create(
+        tableState = FakeRiichiTableStateFactory.create(
             players = playerIds.map {
                 FakeMahjongPlayerFactory.create(
                     id = it,

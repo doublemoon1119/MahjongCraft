@@ -3,8 +3,8 @@ package com.doublemoon1119.mahjongcraft.ai.api.extension
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 import kotlin.uuid.Uuid
@@ -35,7 +35,7 @@ class AiDecisionContextTest {
     private fun context(phase: AiDecisionPhase, reactionId: Uuid?): AiDecisionContext {
         val player = FakeMahjongPlayerFactory.create()
         return AiDecisionContext(
-            snapshot = FakeTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig()).toSnapshot(visibleHandPlayerIds = setOf(player.id)),
+            snapshot = FakeRiichiTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig()).toSnapshot(visibleHandPlayerIds = setOf(player.id)),
             selfId = player.id,
             phase = phase,
             legalActions = listOf(GameAction.Pass),

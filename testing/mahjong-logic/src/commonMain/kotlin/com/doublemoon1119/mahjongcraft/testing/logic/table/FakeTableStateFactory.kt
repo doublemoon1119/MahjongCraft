@@ -12,11 +12,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPhysicalLayout
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiFamilyRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiLegalActionValidator
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import kotlin.uuid.Uuid
 
 /**
@@ -27,8 +24,9 @@ object FakeTableStateFactory {
     /**
      * 建立一個測試用的 [TableState]。
      *
-     * - [tileWall] 預設包含牌張，避免測試意外觸發依賴牌山剩餘張數的邊界判斷，也符合 [RiichiLegalActionValidator] 對河底、海底
-     *   鳴牌與立直摸牌機會的檢查。
+     * - [tileWall] 預設包含牌張，避免測試意外觸發依賴牌山剩餘張數的邊界判斷，例如日麻的河底、海底鳴牌與立直摸牌機會。
+     * - 不預設任何規則的桌況組件；需要規則預設組件時，使用該規則測試輔助提供的工廠，例如日麻的
+     *   `FakeRiichiTableStateFactory`。
      * - 需要測試牌山摸盡時，傳入 `TileWall(emptyList())`。
      *
      * @param id 桌況識別碼，預設隨機產生。
@@ -46,7 +44,7 @@ object FakeTableStateFactory {
      * @param reservedWallTiles 從牌山預留的牌，預設為空清單。
      * @param physicalWallLayout 實體牌牆配置，預設為 null。
      * @param finishedPlayerIds 已完成本局的玩家識別碼，預設為空集合。
-     * @param components 初始桌況組件。日麻設定預設建立零供託與本局初始進度，其他設定為空集合。
+     * @param components 初始桌況組件，預設為空集合。
      * @param discardOrder 本局打牌順序。為 null 時依 [interleavedDiscardOrder] 由各家牌河排出。
      */
     fun create(
@@ -68,7 +66,7 @@ object FakeTableStateFactory {
         reservedWallTiles: List<IdentifiedTile> = emptyList(),
         physicalWallLayout: TileWallPhysicalLayout? = null,
         finishedPlayerIds: Set<Uuid> = emptySet(),
-        components: ComponentSet = if (config is RiichiFamilyRuleConfig) riichiTableComponents() else ComponentSet.EMPTY,
+        components: ComponentSet = ComponentSet.EMPTY,
         discardOrder: List<Uuid>? = null,
     ): TableState {
         val hasDuplicateWinds = players.map { it.seatWind }.distinct().size != players.size

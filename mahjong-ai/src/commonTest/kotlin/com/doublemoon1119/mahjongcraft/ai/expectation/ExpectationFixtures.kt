@@ -23,13 +23,13 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.toRiichiSnapshotForTests
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.toRiichiSnapshotForTests
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.uuid.Uuid
 /** 期望值計算測試共用的日麻桌況。 */
 internal object ExpectationFixtures {
@@ -142,7 +142,7 @@ internal object ExpectationFixtures {
      * @param liveTiles 牌山中扣除王牌後還能摸的張數。
      * @return 以日麻設定與指定牌山建立的桌況。
      */
-    fun table(players: List<MahjongPlayer>, liveTiles: Int = 56): TableState = FakeTableStateFactory.create(
+    fun table(players: List<MahjongPlayer>, liveTiles: Int = 56): TableState = FakeRiichiTableStateFactory.create(
         players = players,
         config = RiichiRuleConfig(),
         tileWall = TileWall(List(liveTiles + RiichiRuleConfig().reservedTileCount) { FakeIdentifiedTileFactory.create(p(5)) }),

@@ -54,8 +54,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationEnt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSpaceObstructionPayloadDto
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledNetworkJson
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledNetworkDtos
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledNetworkJson
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledNetworkDtos
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi

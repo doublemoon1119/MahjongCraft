@@ -27,15 +27,15 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiWallProgress
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiWallProgress
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeMeldFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.tileRegion
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -107,7 +107,7 @@ class DeclareKanUseCaseTest {
             initialSeat = Wind.EAST,
             hand = Hand(tiles = listOf(east1, east2, east3), lastDrawn = east4),
         )
-        val initial = FakeTableStateFactory.create(
+        val initial = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(declarer),
             config = RiichiRuleConfig(buildsWall = buildsWall),
@@ -168,7 +168,7 @@ class DeclareKanUseCaseTest {
             initialSeat = Wind.EAST,
             hand = Hand(tiles = listOf(redFive, five1, five2), lastDrawn = five3),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(declarer),
             config = RiichiRuleConfig(),
@@ -201,7 +201,7 @@ class DeclareKanUseCaseTest {
             hand = Hand(tiles = listOf(east1, east2, east3), lastDrawn = east4),
         )
         val deadWall = List(14) { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 1)) }
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(declarer),
             config = RiichiRuleConfig(),
@@ -246,7 +246,7 @@ class DeclareKanUseCaseTest {
             ),
         )
         val deadWall = List(14) { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 1)) }
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(declarer),
             config = RiichiRuleConfig(),
@@ -285,7 +285,7 @@ class DeclareKanUseCaseTest {
             ),
         )
         val pending = RiichiPendingKanDoraReveal(actorPlayerId = playerId, sourceKanType = GameAction.KanType.OPEN_KAN, supplementalDrawNumber = 1)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(declarer),
             config = RiichiRuleConfig(),
@@ -325,7 +325,7 @@ class DeclareKanUseCaseTest {
             initialSeat = Wind.EAST,
             hand = Hand(melds = listOf(existingPon), lastDrawn = south4),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(declarer),
             config = RiichiRuleConfig(),
@@ -370,7 +370,7 @@ class DeclareKanUseCaseTest {
             hand = Hand(tiles = listOf(fifthMan1, fifthMan2, fifthMan3, adjacentTile), lastDrawn = fifthMan4),
             components = riichiDeclarationComponents(declarationTile = FakeIdentifiedTileFactory.create(Tile.Honor.North)),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(declarer),
             config = RiichiRuleConfig(),
@@ -403,7 +403,7 @@ class DeclareKanUseCaseTest {
             initialSeat = Wind.EAST,
             hand = Hand(tiles = eastTiles, lastDrawn = unrelatedDraw),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(declarer),
             config = RiichiRuleConfig(),
@@ -430,7 +430,7 @@ class DeclareKanUseCaseTest {
         val lastDrawn = FakeIdentifiedTileFactory.create(Tile.Honor.East)
         val otherTileId = Uuid.random()
         val declarer = FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST, hand = Hand(lastDrawn = lastDrawn))
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(declarer), config = RiichiRuleConfig(), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(declarer), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table)
 
         val result = fixtures.useCase(gameId, playerId, GameAction.KanType.CLOSED_KAN, otherTileId)
@@ -458,7 +458,7 @@ class DeclareKanUseCaseTest {
             initialSeat = Wind.EAST,
             hand = Hand(tiles = listOf(east1, east2, east3), lastDrawn = east4),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(declarer),
             config = RiichiRuleConfig(),
@@ -492,7 +492,7 @@ class DeclareKanUseCaseTest {
         val fixtures = Fixtures()
         val lastDrawn = FakeIdentifiedTileFactory.create(Tile.Honor.East)
         val declarer = FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST, hand = Hand(lastDrawn = lastDrawn))
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(declarer), config = RiichiRuleConfig(), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(declarer), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table)
 
         val result = fixtures.useCase(gameId, playerId, GameAction.KanType.OPEN_KAN, lastDrawn.id)
@@ -512,7 +512,7 @@ class DeclareKanUseCaseTest {
         val fixtures = Fixtures()
         val currentPlayer = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST)
         val declarer = FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.SOUTH)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, declarer),
             config = RiichiRuleConfig(),
@@ -533,7 +533,7 @@ class DeclareKanUseCaseTest {
     fun `test declare kan fails when player not in game`() = runTest {
         val fixtures = Fixtures()
         val declarer = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST)
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(declarer), config = RiichiRuleConfig())
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(declarer), config = RiichiRuleConfig())
         fixtures.gameRepo.setTableState(table)
 
         val result = fixtures.useCase(gameId, playerId, GameAction.KanType.CLOSED_KAN, Uuid.random())
@@ -590,7 +590,7 @@ class DeclareKanUseCaseTest {
             components = riichiDeclarationComponents(),
         )
         val rinshanTile = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 1))
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(declarer, robber),
             config = RiichiRuleConfig(),
@@ -648,7 +648,7 @@ class DeclareKanUseCaseTest {
         val finishedRobberId = Uuid.random()
         val finishedRobber = createChankanRobber(finishedRobberId, Wind.SOUTH, Tile.Honor.White)
         val rinshanTile = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 1))
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(declarer, finishedRobber),
             config = RiichiRuleConfig(),
@@ -711,7 +711,7 @@ class DeclareKanUseCaseTest {
         val robber1 = createChankanRobber(robber1Id, Wind.SOUTH, Tile.Honor.White)
         val robber2Id = Uuid.random()
         val robber2 = createChankanRobber(robber2Id, Wind.WEST, Tile.Honor.White)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(declarer, robber1, robber2),
             config = RiichiRuleConfig(),
@@ -747,7 +747,7 @@ class DeclareKanUseCaseTest {
         val robber1 = createChankanRobber(robber1Id, Wind.SOUTH, Tile.Honor.White)
         val robber2Id = Uuid.random()
         val robber2 = createChankanRobber(robber2Id, Wind.WEST, Tile.Honor.White)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(declarer, robber1, robber2),
             config = RiichiRuleConfig(
@@ -790,7 +790,7 @@ class DeclareKanUseCaseTest {
         val robber1 = createChankanRobber(robber1Id, Wind.SOUTH, Tile.Honor.White)
         val robber2Id = Uuid.random()
         val robber2 = createChankanRobber(robber2Id, Wind.WEST, Tile.Honor.White)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(declarer, robber1, robber2),
             config = RiichiRuleConfig(
@@ -829,7 +829,7 @@ class DeclareKanUseCaseTest {
             eligiblePlayerIds = setOf(Uuid.random()),
             id = Uuid.random(),
         )
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(declarer), config = RiichiRuleConfig(), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(declarer), config = RiichiRuleConfig(), currentPlayerIndex = 0)
             .copy(turnPhase = TurnPhase.AwaitingRobbingReaction(existingPending))
         fixtures.gameRepo.setTableState(table)
 

@@ -13,10 +13,10 @@ import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -125,7 +125,7 @@ class ExhaustiveDrawSettlementPresentationRequestFactoryTest {
                 melds = listOf(Meld(MeldType.Pon, meldTiles, meldTiles.first(), RelativeDirection.Left, publiclyRevealedTileIds = meldTiles.map { it.id }.toSet(), faceDownTileIds = emptySet())),
             ),
         )
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             players = listOf(withMeld) + List(3) { FakeMahjongPlayerFactory.create() },
             config = config,
         )
@@ -179,7 +179,7 @@ class ExhaustiveDrawSettlementPresentationRequestFactoryTest {
             initialSeat = Wind.EAST,
             hand = Hand(tiles = listOf(nineCharacters, oneCharacters), lastDrawn = drawn),
         )
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             players = listOf(player) + List(3) { FakeMahjongPlayerFactory.create() },
             config = config,
         )
@@ -209,7 +209,7 @@ class ExhaustiveDrawSettlementPresentationRequestFactoryTest {
             initialSeat = Wind.EAST,
             hand = Hand(tiles = listOf(east, nineCharacters, oneCharacters)),
         )
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             players = listOf(player) + List(3) { FakeMahjongPlayerFactory.create() },
             config = config,
         )
@@ -330,7 +330,7 @@ class ExhaustiveDrawSettlementPresentationRequestFactoryTest {
      * @param playerCount 桌況中的玩家數。
      * @return 每位玩家各持一張可追蹤測試牌的桌況。
      */
-    private fun tableState(playerCount: Int) = FakeTableStateFactory.create(
+    private fun tableState(playerCount: Int) = FakeRiichiTableStateFactory.create(
         players = Wind.entries.take(playerCount).mapIndexed { index, wind ->
             FakeMahjongPlayerFactory.create(
                 initialSeat = wind,

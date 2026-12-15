@@ -19,10 +19,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -51,9 +52,9 @@ class DebugRoundCommandTest {
      */
     private class Fixtures(registerModules: MahjongModuleRegistryImpl.() -> Unit = { registerBundledRuleModules(this) }) {
         val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true)
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val moduleRegistry = MahjongModuleRegistryImpl().apply(registerModules)
-        val table: TableState = FakeTableStateFactory.create(
+        val table: TableState = FakeRiichiTableStateFactory.create(
             players = listOf(Wind.EAST, Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(initialSeat = it) },
             config = RiichiRuleConfig(),
         )

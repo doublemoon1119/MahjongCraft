@@ -36,8 +36,8 @@ import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.DefaultNetw
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.MatchRoundPhaseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.MatchRoundPositionDto
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledNetworkJson
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledNetworkDtos
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledNetworkJson
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledNetworkDtos
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow

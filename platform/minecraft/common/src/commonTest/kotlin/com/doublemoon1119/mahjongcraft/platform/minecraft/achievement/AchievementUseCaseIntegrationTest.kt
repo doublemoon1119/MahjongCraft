@@ -28,15 +28,15 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlaye
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.achievement.RiichiAchievementIds
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledWinCelebrationCueResolverRegistry
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledWinCelebrationCueResolverRegistry
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -64,7 +64,7 @@ class AchievementUseCaseIntegrationTest {
         val winnerId = Uuid.random()
         val modules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val store = AuthoritativeStateStore(historyRecordingEnabled = true)
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val detailResolvers = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply {
             RiichiMahjongExtension.registerWinSettlementDetailResolvers(this)
             freeze()
@@ -158,7 +158,7 @@ class AchievementUseCaseIntegrationTest {
             if (seat == Wind.EAST) winner else FakeMahjongPlayerFactory.create(initialSeat = seat)
         }
         return Game(
-            tableState = FakeTableStateFactory.create(
+            tableState = FakeRiichiTableStateFactory.create(
                 id = gameId,
                 players = players,
                 config = config,

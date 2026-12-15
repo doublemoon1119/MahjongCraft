@@ -19,13 +19,13 @@ import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPosition
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiDeclaration
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.tileRegion
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -65,7 +65,7 @@ class DrawTileUseCaseTest {
         val currentPlayer = FakeMahjongPlayerFactory.create(id = currentPlayerId, initialSeat = Wind.EAST)
             .copy(passedTilesInRound = setOf(Tile.Honor.East))
         val otherPlayer = FakeMahjongPlayerFactory.create(id = otherPlayerId, initialSeat = Wind.SOUTH)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, otherPlayer),
             config = RiichiRuleConfig(),
@@ -106,7 +106,7 @@ class DrawTileUseCaseTest {
                 isIppatsu = true,
             ),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer),
             config = RiichiRuleConfig(),
@@ -133,7 +133,7 @@ class DrawTileUseCaseTest {
         val currentPlayer = FakeMahjongPlayerFactory.create(id = currentPlayerId, initialSeat = Wind.EAST)
             .copy(hand = Hand(tiles = listOf(FakeIdentifiedTileFactory.create(Tile.Honor.South))))
         val otherPlayer = FakeMahjongPlayerFactory.create(id = otherPlayerId, initialSeat = Wind.SOUTH)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, otherPlayer),
             config = RiichiRuleConfig(),
@@ -173,7 +173,7 @@ class DrawTileUseCaseTest {
     fun `test draw tile fails when player not in game`() = runTest {
         val fixtures = Fixtures()
         val currentPlayer = FakeMahjongPlayerFactory.create(id = currentPlayerId, initialSeat = Wind.EAST)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer),
             tileWall = TileWall(listOf(drawnTile)),
@@ -195,7 +195,7 @@ class DrawTileUseCaseTest {
         val fixtures = Fixtures()
         val currentPlayer = FakeMahjongPlayerFactory.create(id = currentPlayerId, initialSeat = Wind.EAST)
         val otherPlayer = FakeMahjongPlayerFactory.create(id = otherPlayerId, initialSeat = Wind.SOUTH)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, otherPlayer),
             tileWall = TileWall(listOf(drawnTile)),
@@ -220,7 +220,7 @@ class DrawTileUseCaseTest {
             initialSeat = Wind.EAST,
             hand = Hand(lastDrawn = drawnTile),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer),
             tileWall = TileWall(listOf(FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 2)))),
@@ -244,7 +244,7 @@ class DrawTileUseCaseTest {
     fun `test draw tile fails while a reaction is pending or right after a call`() = runTest {
         val currentPlayer = FakeMahjongPlayerFactory.create(id = currentPlayerId, initialSeat = Wind.EAST)
         val otherPlayer = FakeMahjongPlayerFactory.create(id = otherPlayerId, initialSeat = Wind.SOUTH)
-        val base = FakeTableStateFactory.create(
+        val base = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, otherPlayer),
             tileWall = TileWall(listOf(drawnTile)),
@@ -285,7 +285,7 @@ class DrawTileUseCaseTest {
     fun `test draw tile fails when wall is exhausted`() = runTest {
         val fixtures = Fixtures()
         val currentPlayer = FakeMahjongPlayerFactory.create(id = currentPlayerId, initialSeat = Wind.EAST)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer),
             tileWall = TileWall(emptyList()),

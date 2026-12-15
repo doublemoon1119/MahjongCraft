@@ -6,7 +6,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -25,7 +25,7 @@ class PostReactionRoundOutcomeResolverRegistryTest {
             freeze()
         }
 
-        registry.resolve(FakeTableStateFactory.create(config = RiichiRuleConfig()), module)
+        registry.resolve(FakeRiichiTableStateFactory.create(config = RiichiRuleConfig()), module)
 
         assertEquals(listOf("test:z", "test:a", "test:b"), calls)
     }

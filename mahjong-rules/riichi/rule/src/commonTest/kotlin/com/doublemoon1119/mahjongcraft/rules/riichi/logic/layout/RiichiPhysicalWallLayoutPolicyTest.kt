@@ -23,9 +23,9 @@ import com.doublemoon1119.mahjongcraft.logic.table.opening.WallOpening
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiSupplementalDrawPolicy
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.opening.RiichiWallOpeningPolicy
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.math.abs
 import kotlin.math.round
 import kotlin.test.Test
@@ -68,7 +68,7 @@ class RiichiPhysicalWallLayoutPolicyTest {
     fun `four kan transitions follow supplemental draw tile identities and alternating stack shapes`() {
         openings().forEach { opening ->
             val wallLayout = createWallLayout(opening)
-            var tableState = FakeTableStateFactory.create(
+            var tableState = FakeRiichiTableStateFactory.create(
                 config = RiichiRuleConfig(),
                 tileWall = TileWall(wallLayout.drawOrder),
                 reservedWallTiles = wallLayout.reservedWallTiles,
@@ -129,7 +129,7 @@ class RiichiPhysicalWallLayoutPolicyTest {
     @Test
     fun `non kan transition only removes departed wall tile`() {
         val wallLayout = createWallLayout(WallOpening(0, 1))
-        val initialState = FakeTableStateFactory.create(
+        val initialState = FakeRiichiTableStateFactory.create(
             config = RiichiRuleConfig(),
             tileWall = TileWall(wallLayout.drawOrder),
             reservedWallTiles = wallLayout.reservedWallTiles,
@@ -160,7 +160,7 @@ class RiichiPhysicalWallLayoutPolicyTest {
     fun `supplemental transition rejects missing wall progress`() {
         val opening = WallOpening(0, 1)
         val wallLayout = createWallLayout(opening)
-        val tableState = FakeTableStateFactory.create(
+        val tableState = FakeRiichiTableStateFactory.create(
             config = RiichiRuleConfig(),
             tileWall = TileWall(wallLayout.drawOrder),
             reservedWallTiles = wallLayout.reservedWallTiles,
@@ -248,7 +248,7 @@ class RiichiPhysicalWallLayoutPolicyTest {
             LIVE_DRAWS_PER_KAN.forEach { liveDrawsPerKan ->
                 val case = "$opening every=$liveDrawsPerKan"
                 val wallLayout = createWallLayout(opening)
-                var tableState = FakeTableStateFactory.create(
+                var tableState = FakeRiichiTableStateFactory.create(
                     config = RiichiRuleConfig(),
                     tileWall = TileWall(wallLayout.drawOrder.drop(INITIAL_DEAL_TILE_COUNT)),
                     reservedWallTiles = wallLayout.reservedWallTiles,
@@ -341,7 +341,7 @@ class RiichiPhysicalWallLayoutPolicyTest {
         check: (stage: String, layout: TileWallPhysicalLayout, tableState: TableState) -> Unit,
     ) {
         val wallLayout = createWallLayout(opening)
-        var tableState = FakeTableStateFactory.create(
+        var tableState = FakeRiichiTableStateFactory.create(
             config = RiichiRuleConfig(),
             tileWall = TileWall(wallLayout.drawOrder),
             reservedWallTiles = wallLayout.reservedWallTiles,

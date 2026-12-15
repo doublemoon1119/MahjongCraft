@@ -23,14 +23,14 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.layout.RiichiWallLayou
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.opening.RiichiWallOpeningPolicy
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileInterpretationPolicy
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDoraIndicatorFace
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiRedFiveFace
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDoraIndicatorFace
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiRedFiveFace
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -152,7 +152,7 @@ class RiichiRuleModuleTest {
         val discardedTile = FakeIdentifiedTileFactory.create(Tile.Honor.East)
         val discardResult = Hand(lastDrawn = discardedTile).discardById(discardedTile.id)!!
         val player = FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile().discardTile(FakeIdentifiedTileFactory.create(Tile.Honor.South)))
-        val table = FakeTableStateFactory.create(players = listOf(player), config = module.config, components = riichiTableComponents(potPoints = 2000))
+        val table = FakeRiichiTableStateFactory.create(players = listOf(player), config = module.config, components = riichiTableComponents(potPoints = 2000))
 
         val effect = riichiDeclarationEffect(table, player, discardResult)
 
@@ -172,7 +172,7 @@ class RiichiRuleModuleTest {
         val discardedTile = FakeIdentifiedTileFactory.create(Tile.Honor.East)
         val discardResult = Hand(lastDrawn = discardedTile).discardById(discardedTile.id)!!
         val player = FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile())
-        val table = FakeTableStateFactory.create(players = listOf(player), config = module.config, components = riichiTableComponents(potPoints = 0))
+        val table = FakeRiichiTableStateFactory.create(players = listOf(player), config = module.config, components = riichiTableComponents(potPoints = 0))
             .let { it.copy(components = it.components.with(RiichiTableComponents.POT_POINTS, RIICHI_MAX_POT_POINTS)) }
 
         assertFailsWith<IllegalArgumentException> { riichiDeclarationEffect(table, player, discardResult) }
@@ -189,7 +189,7 @@ class RiichiRuleModuleTest {
         val discardResult = hand.discardById(discardedTile.id)!!
 
         val player = FakeMahjongPlayerFactory.create(hand = hand, discardPile = RiichiDiscardPile())
-        val table = FakeTableStateFactory.create(players = listOf(player), components = riichiTableComponents(potPoints = 0))
+        val table = FakeRiichiTableStateFactory.create(players = listOf(player), components = riichiTableComponents(potPoints = 0))
 
         assertNotNull(riichiDeclarationEffect(table, player, discardResult))
     }
@@ -208,7 +208,7 @@ class RiichiRuleModuleTest {
             discardPile = RiichiDiscardPile(),
             components = riichiDeclarationComponents(),
         )
-        val table = FakeTableStateFactory.create(players = listOf(player), config = module.config, components = ComponentSet.EMPTY)
+        val table = FakeRiichiTableStateFactory.create(players = listOf(player), config = module.config, components = ComponentSet.EMPTY)
 
         assertFailsWith<IllegalArgumentException> { riichiDeclarationEffect(table, player, discardResult) }
     }
@@ -395,7 +395,7 @@ class RiichiRuleModuleTest {
         val south = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)
         val west = FakeMahjongPlayerFactory.create(initialSeat = Wind.WEST)
         val north = FakeMahjongPlayerFactory.create(initialSeat = Wind.NORTH)
-        val table = FakeTableStateFactory.create(players = listOf(winner, south, west, north), config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = listOf(winner, south, west, north), config = module.config)
 
         val result = module.declareTsumo(table, winner)
 
@@ -424,7 +424,7 @@ class RiichiRuleModuleTest {
         )
         val west = FakeMahjongPlayerFactory.create(initialSeat = Wind.WEST)
         val north = FakeMahjongPlayerFactory.create(initialSeat = Wind.NORTH)
-        val table = FakeTableStateFactory.create(players = listOf(dealer, winner, west, north), config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = listOf(dealer, winner, west, north), config = module.config)
 
         val result = module.declareTsumo(table, winner)
 
@@ -455,7 +455,7 @@ class RiichiRuleModuleTest {
         val other1 = FakeMahjongPlayerFactory.create(initialSeat = Wind.WEST)
         val other2 = FakeMahjongPlayerFactory.create(initialSeat = Wind.NORTH)
         // paoPlayer 排在 winner 前一位（座位順序），故對 winner 而言方位為 Left，與上方宣告的包牌責任相符
-        val table = FakeTableStateFactory.create(players = listOf(paoPlayer, winner, other1, other2), config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = listOf(paoPlayer, winner, other1, other2), config = module.config)
 
         val result = module.declareTsumo(table, winner)
 
@@ -475,7 +475,7 @@ class RiichiRuleModuleTest {
     @Test
     fun `test declareTsumo returns null when player has not drawn`() {
         val player = FakeMahjongPlayerFactory.create(components = riichiDeclarationComponents())
-        val table = FakeTableStateFactory.create(players = listOf(player), config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = listOf(player), config = module.config)
 
         assertNull(module.declareTsumo(table, player))
     }
@@ -496,7 +496,7 @@ class RiichiRuleModuleTest {
         val discarder = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)
         val west = FakeMahjongPlayerFactory.create(initialSeat = Wind.WEST)
         val north = FakeMahjongPlayerFactory.create(initialSeat = Wind.NORTH)
-        val table = FakeTableStateFactory.create(players = listOf(winner, discarder, west, north), config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = listOf(winner, discarder, west, north), config = module.config)
 
         val result = module.declareRon(table, winner, winningTile, discarderId = discarder.id)
 
@@ -522,7 +522,7 @@ class RiichiRuleModuleTest {
         )
         val discarder = FakeMahjongPlayerFactory.create(initialSeat = Wind.WEST)
         val north = FakeMahjongPlayerFactory.create(initialSeat = Wind.NORTH)
-        val table = FakeTableStateFactory.create(players = listOf(dealer, winner, discarder, north), config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = listOf(dealer, winner, discarder, north), config = module.config)
 
         val result = module.declareRon(table, winner, winningTile, discarderId = discarder.id)
 
@@ -549,7 +549,7 @@ class RiichiRuleModuleTest {
         val discarder = FakeMahjongPlayerFactory.create(initialSeat = Wind.WEST)
         val other = FakeMahjongPlayerFactory.create(initialSeat = Wind.NORTH)
         // paoPlayer 排在 winner 前一位（座位順序），故對 winner 而言方位為 Left，與上方宣告的包牌責任相符
-        val table = FakeTableStateFactory.create(players = listOf(paoPlayer, winner, discarder, other), config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = listOf(paoPlayer, winner, discarder, other), config = module.config)
 
         val result = module.declareRon(table, winner, winningTile, discarderId = discarder.id)
 
@@ -580,7 +580,7 @@ class RiichiRuleModuleTest {
         )
         val other1 = FakeMahjongPlayerFactory.create(initialSeat = Wind.WEST)
         val other2 = FakeMahjongPlayerFactory.create(initialSeat = Wind.NORTH)
-        val table = FakeTableStateFactory.create(players = listOf(paoPlayer, winner, other1, other2), config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = listOf(paoPlayer, winner, other1, other2), config = module.config)
 
         // 包牌責任者（paoPlayer）這次剛好也是放銃者本人；付款金額與一般放銃相同，但仍標示包牌。
         val result = module.declareRon(table, winner, winningTile, discarderId = paoPlayer.id)
@@ -630,7 +630,7 @@ class RiichiRuleModuleTest {
         // paoPlayer（東家）恰好也是莊家，故正常結算的「莊家份」與包牌份會疊加到同一人身上
         val other1 = FakeMahjongPlayerFactory.create(initialSeat = Wind.WEST)
         val other2 = FakeMahjongPlayerFactory.create(initialSeat = Wind.NORTH)
-        val table = FakeTableStateFactory.create(players = listOf(paoPlayer, winner, other1, other2), config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = listOf(paoPlayer, winner, other1, other2), config = module.config)
 
         val result = module.declareTsumo(table, winner)
 
@@ -661,7 +661,7 @@ class RiichiRuleModuleTest {
         )
         val discarder = FakeMahjongPlayerFactory.create(initialSeat = Wind.WEST)
         val other = FakeMahjongPlayerFactory.create(initialSeat = Wind.NORTH)
-        val table = FakeTableStateFactory.create(players = listOf(paoPlayer, winner, discarder, other), config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = listOf(paoPlayer, winner, discarder, other), config = module.config)
 
         val result = module.declareRon(table, winner, winningTile, discarderId = discarder.id)
 
@@ -705,7 +705,7 @@ class RiichiRuleModuleTest {
         )
         val discarder = FakeMahjongPlayerFactory.create(initialSeat = Wind.WEST)
         val other = FakeMahjongPlayerFactory.create(initialSeat = Wind.NORTH)
-        val table = FakeTableStateFactory.create(players = listOf(paoPlayer, winner, discarder, other), config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = listOf(paoPlayer, winner, discarder, other), config = module.config)
 
         val result = module.declareRon(table, winner, winningTile, discarderId = discarder.id)
 
@@ -751,7 +751,7 @@ class RiichiRuleModuleTest {
             components = riichiDeclarationComponents(),
         )
         val discarder = FakeMahjongPlayerFactory.create(initialSeat = Wind.WEST)
-        val table = FakeTableStateFactory.create(players = listOf(winner, discarder), config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = listOf(winner, discarder), config = module.config)
 
         val withoutChankan = module.declareRon(table, winner, winningTile, discarderId = discarder.id, isRobbingKan = false)
         val withChankan = module.declareRon(table, winner, winningTile, discarderId = discarder.id, isRobbingKan = true)
@@ -769,7 +769,7 @@ class RiichiRuleModuleTest {
      */
     @Test
     fun `test collectStickPot returns amount and resets stick count when sticks are on the table`() {
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = listOf(FakeMahjongPlayerFactory.create()),
             config = module.config,
             components = riichiTableComponents(potPoints = 3000),
@@ -790,7 +790,7 @@ class RiichiRuleModuleTest {
      */
     @Test
     fun `test collectStickPot returns zero amount when there are no sticks on the table`() {
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = listOf(FakeMahjongPlayerFactory.create()),
             config = module.config,
             components = riichiTableComponents(potPoints = 0),
@@ -811,7 +811,7 @@ class RiichiRuleModuleTest {
      */
     @Test
     fun `test getStickPotCount reads current stick count without resetting it`() {
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = listOf(FakeMahjongPlayerFactory.create()),
             config = module.config,
             components = riichiTableComponents(potPoints = 3000),
@@ -864,7 +864,7 @@ class RiichiRuleModuleTest {
         val finishedTenpai = FakeMahjongPlayerFactory.create(hand = tenpaiHand())
         val activeTenpai = FakeMahjongPlayerFactory.create(hand = tenpaiHand())
         val activeNoten = List(2) { FakeMahjongPlayerFactory.create(hand = notTenpaiHand()) }
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = listOf(activeTenpai) + activeNoten + finishedTenpai,
             config = module.config,
         ).copy(finishedPlayerIds = setOf(finishedTenpai.id))
@@ -891,7 +891,7 @@ class RiichiRuleModuleTest {
     fun `test resolveNagashiMangan ignores players who already finished the round`() {
         val finished = FakeMahjongPlayerFactory.create(discardPile = allYaochuuDiscardPile())
         val others = List(3) { FakeMahjongPlayerFactory.create() }
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = others + finished,
             config = module.config,
         ).copy(finishedPlayerIds = setOf(finished.id))
@@ -955,7 +955,7 @@ class RiichiRuleModuleTest {
     @Test
     fun `test declareExhaustiveDraw no exchange when nobody is tenpai`() {
         val players = List(4) { FakeMahjongPlayerFactory.create(hand = notTenpaiHand()) }
-        val table = FakeTableStateFactory.create(players = players, config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = players, config = module.config)
 
         val result = module.declareExhaustiveDraw(table)
 
@@ -976,7 +976,7 @@ class RiichiRuleModuleTest {
     @Test
     fun `test declareExhaustiveDraw no exchange when everyone is tenpai`() {
         val players = List(4) { FakeMahjongPlayerFactory.create(hand = tenpaiHand()) }
-        val table = FakeTableStateFactory.create(players = players, config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = players, config = module.config)
 
         val result = module.declareExhaustiveDraw(table)
 
@@ -991,7 +991,7 @@ class RiichiRuleModuleTest {
     fun `test declareExhaustiveDraw single tenpai player collects from the other three`() {
         val tenpaiPlayer = FakeMahjongPlayerFactory.create(hand = tenpaiHand())
         val notenPlayers = List(3) { FakeMahjongPlayerFactory.create(hand = notTenpaiHand()) }
-        val table = FakeTableStateFactory.create(players = listOf(tenpaiPlayer) + notenPlayers, config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = listOf(tenpaiPlayer) + notenPlayers, config = module.config)
 
         val result = module.declareExhaustiveDraw(table)
 
@@ -1007,7 +1007,7 @@ class RiichiRuleModuleTest {
     fun `test declareExhaustiveDraw two tenpai players split evenly with two noten players`() {
         val tenpaiPlayers = List(2) { FakeMahjongPlayerFactory.create(hand = tenpaiHand()) }
         val notenPlayers = List(2) { FakeMahjongPlayerFactory.create(hand = notTenpaiHand()) }
-        val table = FakeTableStateFactory.create(players = tenpaiPlayers + notenPlayers, config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = tenpaiPlayers + notenPlayers, config = module.config)
 
         val result = module.declareExhaustiveDraw(table)
 
@@ -1022,7 +1022,7 @@ class RiichiRuleModuleTest {
     fun `test declareExhaustiveDraw three tenpai players collect from the single noten player`() {
         val tenpaiPlayers = List(3) { FakeMahjongPlayerFactory.create(hand = tenpaiHand()) }
         val notenPlayer = FakeMahjongPlayerFactory.create(hand = notTenpaiHand())
-        val table = FakeTableStateFactory.create(players = tenpaiPlayers + notenPlayer, config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = tenpaiPlayers + notenPlayer, config = module.config)
 
         val result = module.declareExhaustiveDraw(table)
 
@@ -1038,7 +1038,7 @@ class RiichiRuleModuleTest {
         val tenpaiPlayer = FakeMahjongPlayerFactory.create(hand = tenpaiHand())
         val declaredPlayer = FakeMahjongPlayerFactory.create(hand = tenpaiHand())
         val notenPlayers = List(2) { FakeMahjongPlayerFactory.create(hand = notTenpaiHand()) }
-        val table = FakeTableStateFactory.create(players = listOf(tenpaiPlayer, declaredPlayer) + notenPlayers, config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = listOf(tenpaiPlayer, declaredPlayer) + notenPlayers, config = module.config)
 
         val result = module.declareExhaustiveDraw(table, setOf(declaredPlayer.id))
 
@@ -1057,7 +1057,7 @@ class RiichiRuleModuleTest {
             components = riichiDeclarationComponents(declarationTile = FakeIdentifiedTileFactory.create(Tile.Honor.East)),
         )
         val others = List(3) { FakeMahjongPlayerFactory.create(hand = notTenpaiHand()) }
-        val table = FakeTableStateFactory.create(players = listOf(riichiPlayer) + others, config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = listOf(riichiPlayer) + others, config = module.config)
 
         assertFailsWith<IllegalArgumentException> { module.declareExhaustiveDraw(table, setOf(riichiPlayer.id)) }
     }
@@ -1074,7 +1074,7 @@ class RiichiRuleModuleTest {
             discardPile = allYaochuuDiscardPile(),
         )
         val others = List(3) { FakeMahjongPlayerFactory.create(hand = notTenpaiHand()) }
-        val table = FakeTableStateFactory.create(players = listOf(dealer) + others, config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = listOf(dealer) + others, config = module.config)
 
         val result = module.resolveNagashiMangan(table)
 
@@ -1096,7 +1096,7 @@ class RiichiRuleModuleTest {
         )
         val west = FakeMahjongPlayerFactory.create(initialSeat = Wind.WEST, hand = notTenpaiHand())
         val north = FakeMahjongPlayerFactory.create(initialSeat = Wind.NORTH, hand = notTenpaiHand())
-        val table = FakeTableStateFactory.create(players = listOf(dealer, achiever, west, north), config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = listOf(dealer, achiever, west, north), config = module.config)
 
         val result = module.resolveNagashiMangan(table)
 
@@ -1113,7 +1113,7 @@ class RiichiRuleModuleTest {
         val discardPile = allYaochuuDiscardPile().takeLast()
         val player = FakeMahjongPlayerFactory.create(hand = tenpaiHand(), discardPile = discardPile)
         val notenPlayers = List(3) { FakeMahjongPlayerFactory.create(hand = notTenpaiHand()) }
-        val table = FakeTableStateFactory.create(players = listOf(player) + notenPlayers, config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = listOf(player) + notenPlayers, config = module.config)
 
         val result = module.declareExhaustiveDraw(table)
 
@@ -1131,7 +1131,7 @@ class RiichiRuleModuleTest {
             .discardTile(FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Character, 5)))
         val player = FakeMahjongPlayerFactory.create(hand = tenpaiHand(), discardPile = discardPile)
         val notenPlayers = List(3) { FakeMahjongPlayerFactory.create(hand = notTenpaiHand()) }
-        val table = FakeTableStateFactory.create(players = listOf(player) + notenPlayers, config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = listOf(player) + notenPlayers, config = module.config)
 
         val result = module.declareExhaustiveDraw(table)
 
@@ -1157,7 +1157,7 @@ class RiichiRuleModuleTest {
             discardPile = allYaochuuDiscardPile(),
         )
         val north = FakeMahjongPlayerFactory.create(initialSeat = Wind.NORTH, hand = notTenpaiHand())
-        val table = FakeTableStateFactory.create(players = listOf(dealer, south, west, north), config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = listOf(dealer, south, west, north), config = module.config)
 
         val result = module.resolveNagashiMangan(table)
 
@@ -1191,7 +1191,7 @@ class RiichiRuleModuleTest {
                 discardPile = RiichiDiscardPile().discardTile(FakeIdentifiedTileFactory.create(tile)),
             )
         }
-        return FakeTableStateFactory.create(players = players, config = module.config)
+        return FakeRiichiTableStateFactory.create(players = players, config = module.config)
     }
 
     /**
@@ -1226,7 +1226,7 @@ class RiichiRuleModuleTest {
             ),
             FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH, discardPile = RiichiDiscardPile()),
         )
-        val table = FakeTableStateFactory.create(players = players, config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = players, config = module.config)
 
         assertNull(module.resolveSuufonRenda(table))
     }
@@ -1256,7 +1256,7 @@ class RiichiRuleModuleTest {
                 discardPile = RiichiDiscardPile().discardTile(FakeIdentifiedTileFactory.create(Tile.Honor.East)),
             ),
         )
-        val table = FakeTableStateFactory.create(players = players, config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = players, config = module.config)
 
         assertNull(module.resolveSuufonRenda(table))
     }
@@ -1271,7 +1271,7 @@ class RiichiRuleModuleTest {
                 components = riichiDeclarationComponents(declarationTile = FakeIdentifiedTileFactory.create(Tile.Honor.East)),
             )
         }
-        val table = FakeTableStateFactory.create(players = players, config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = players, config = module.config)
 
         assertEquals(RiichiExhaustiveDrawReason.SuuchaRiichi, module.resolveSuuchaRiichi(table))
     }
@@ -1286,7 +1286,7 @@ class RiichiRuleModuleTest {
                 components = riichiDeclarationComponents(declarationTile = FakeIdentifiedTileFactory.create(Tile.Honor.East)),
             )
         } + FakeMahjongPlayerFactory.create(components = riichiDeclarationComponents())
-        val table = FakeTableStateFactory.create(players = players, config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = players, config = module.config)
 
         assertNull(module.resolveSuuchaRiichi(table))
     }
@@ -1318,7 +1318,7 @@ class RiichiRuleModuleTest {
     @Test
     fun `test resolveSuukanNagare returns SuukanNagare when 4 kans belong to different players`() {
         val players = List(4) { playerWithKans(count = 1) }
-        val table = FakeTableStateFactory.create(players = players, config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = players, config = module.config)
 
         assertEquals(RiichiExhaustiveDrawReason.SuukanNagare, module.resolveSuukanNagare(table))
     }
@@ -1329,7 +1329,7 @@ class RiichiRuleModuleTest {
     @Test
     fun `test resolveSuukanNagare returns SuukanNagare when more than 4 kans belong to different players`() {
         val players = listOf(playerWithKans(count = 2)) + List(3) { playerWithKans(count = 1) }
-        val table = FakeTableStateFactory.create(players = players, config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = players, config = module.config)
 
         assertEquals(RiichiExhaustiveDrawReason.SuukanNagare, module.resolveSuukanNagare(table))
     }
@@ -1340,7 +1340,7 @@ class RiichiRuleModuleTest {
     @Test
     fun `test resolveSuukanNagare returns null when all 4 kans belong to a single player`() {
         val players = listOf(playerWithKans(count = 4)) + List(3) { FakeMahjongPlayerFactory.create() }
-        val table = FakeTableStateFactory.create(players = players, config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = players, config = module.config)
 
         assertNull(module.resolveSuukanNagare(table))
     }
@@ -1351,7 +1351,7 @@ class RiichiRuleModuleTest {
     @Test
     fun `test resolveSuukanNagare returns null when fewer than 4 kans total`() {
         val players = List(3) { playerWithKans(count = 1) } + FakeMahjongPlayerFactory.create()
-        val table = FakeTableStateFactory.create(players = players, config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = players, config = module.config)
 
         assertNull(module.resolveSuukanNagare(table))
     }

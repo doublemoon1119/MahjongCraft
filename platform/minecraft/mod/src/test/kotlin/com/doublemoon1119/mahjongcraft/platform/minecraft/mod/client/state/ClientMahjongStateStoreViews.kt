@@ -12,7 +12,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkDtoR
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.toDto
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledNetworkDtos
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledNetworkDtos
 import kotlin.uuid.Uuid
 
 /** 測試以視圖寫入客戶端桌況時使用的同步輪次。 */

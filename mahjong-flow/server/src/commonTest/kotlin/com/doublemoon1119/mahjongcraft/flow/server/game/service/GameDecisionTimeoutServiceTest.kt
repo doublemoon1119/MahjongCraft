@@ -20,11 +20,11 @@ import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegist
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -63,7 +63,7 @@ class GameDecisionTimeoutServiceTest {
         )
         val playerId = Uuid.random()
         val game = Game(
-            tableState = FakeTableStateFactory.create(
+            tableState = FakeRiichiTableStateFactory.create(
                 players = listOf(FakeMahjongPlayerFactory.create(id = playerId)),
                 pendingReaction = PendingReaction(discarderId = Uuid.random(), tileId = Uuid.random(), eligiblePlayerIds = setOf(playerId), ronPlayerIds = setOf(playerId), id = Uuid.random()),
             ),
@@ -422,10 +422,10 @@ class GameDecisionTimeoutServiceTest {
      * @param config 規則設定。
      * @return 對局。
      */
-    private fun reactionGame(config: MahjongRuleConfig = FakeTableStateFactory.create().config): Game {
+    private fun reactionGame(config: MahjongRuleConfig = FakeRiichiTableStateFactory.create().config): Game {
         val playerId = Uuid.random()
         return Game(
-            tableState = FakeTableStateFactory.create(
+            tableState = FakeRiichiTableStateFactory.create(
                 players = listOf(FakeMahjongPlayerFactory.create(id = playerId)),
                 config = config,
                 pendingReaction = PendingReaction(discarderId = Uuid.random(), tileId = Uuid.random(), eligiblePlayerIds = setOf(playerId), ronPlayerIds = setOf(playerId), id = Uuid.random()),

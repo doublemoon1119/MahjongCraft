@@ -20,11 +20,11 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -78,7 +78,7 @@ class RiichiLocalYakuFlowTest {
         val red = tile(Tile.Honor.Red)
         val otherTiles = listOf(p(1), p(1), p(9), p(9), s(1), s(9), Tile.Honor.South, Tile.Honor.West, Tile.Honor.North).map(::tile)
         val discarder = discarder(hand = Hand(tiles = kanTiles.take(3) + red + otherTiles, lastDrawn = kanTiles.last()))
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(discarder, winner()),
             config = RiichiRuleConfig(useLocalYaku = useLocalYaku),
@@ -105,7 +105,7 @@ class RiichiLocalYakuFlowTest {
         val red = tile(Tile.Honor.Red)
         val standing = listOf(m(1), m(2), m(3), p(4), p(5), p(6), s(7), s(8), s(9), Tile.Honor.East, Tile.Honor.East, s(2)).map(::tile)
         val discarder = discarder(hand = Hand(tiles = standing + red, lastDrawn = tile(s(3))))
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(discarder, winner()),
             config = RiichiRuleConfig(useLocalYaku = useLocalYaku),

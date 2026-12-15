@@ -38,17 +38,17 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.flow.server.DeclareRiichiUse
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RIICHI_GAME_ACTION
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledWinCelebrationCueResolverRegistry
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledWinCelebrationCueResolverRegistry
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.server.emptyRuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -171,7 +171,7 @@ class GameActionRouterTest {
         val fixtures = Fixtures()
         val drawnTile = FakeIdentifiedTileFactory.create(Tile.Honor.East)
         val player = FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(player),
             config = RiichiRuleConfig(),
@@ -198,7 +198,7 @@ class GameActionRouterTest {
         val fixtures = Fixtures()
         val alreadyDrawn = FakeIdentifiedTileFactory.create(Tile.Honor.East)
         val player = FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST, hand = Hand(lastDrawn = alreadyDrawn))
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(player), config = RiichiRuleConfig(), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(player), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table)
 
         val result = fixtures.router(gameId, playerId, GameCommand.Draw)
@@ -215,7 +215,7 @@ class GameActionRouterTest {
         val fixtures = Fixtures()
         val tileId = Uuid.random()
         val player = FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST)
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(player), config = RiichiRuleConfig(), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(player), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table)
 
         val result = fixtures.router(gameId, playerId, GameCommand.Discard(tileId))
@@ -234,7 +234,7 @@ class GameActionRouterTest {
         val fixtures = Fixtures()
         val tileId = Uuid.random()
         val player = FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST)
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(player), config = RiichiRuleConfig(), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(player), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table)
 
         val result = fixtures.router(
@@ -255,7 +255,7 @@ class GameActionRouterTest {
     fun `test tsumo command routes to DeclareTsumoUseCase`() = runTest {
         val fixtures = Fixtures()
         val player = FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST)
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(player), config = RiichiRuleConfig(), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(player), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table)
 
         val result = fixtures.router(gameId, playerId, GameCommand.Tsumo)
@@ -273,7 +273,7 @@ class GameActionRouterTest {
         val fixtures = Fixtures()
         val tileId = Uuid.random()
         val player = FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST)
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(player), config = RiichiRuleConfig(), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(player), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table)
 
         val result = fixtures.router(gameId, playerId, GameCommand.Kan(GameAction.KanType.CLOSED_KAN, tileId))
@@ -294,7 +294,7 @@ class GameActionRouterTest {
     fun `test kyuushu kyuuhai command routes to DeclareAbortiveDrawUseCase`() = runTest {
         val fixtures = Fixtures()
         val player = FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST)
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(player), config = RiichiRuleConfig(), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(player), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table)
 
         val result = fixtures.router(gameId, playerId, GameCommand.DeclareExhaustiveDraw(RiichiExhaustiveDrawReason.KyuushuKyuuhai))
@@ -325,7 +325,7 @@ class GameActionRouterTest {
             hand = Hand(tiles = listOf(southTile1, southTile2, FakeIdentifiedTileFactory.create(Tile.Honor.North))),
             components = riichiDeclarationComponents(),
         )
-        return FakeTableStateFactory.create(
+        return FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(discarder, respondent),
             config = RiichiRuleConfig(),
@@ -364,7 +364,7 @@ class GameActionRouterTest {
             ).map { FakeIdentifiedTileFactory.create(it) } + FakeIdentifiedTileFactory.create(Tile.Honor.White),
         )
         val robber = FakeMahjongPlayerFactory.create(id = robberId, initialSeat = Wind.SOUTH, hand = robberHand, components = riichiDeclarationComponents())
-        return FakeTableStateFactory.create(
+        return FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(declarer, robber),
             config = RiichiRuleConfig(),

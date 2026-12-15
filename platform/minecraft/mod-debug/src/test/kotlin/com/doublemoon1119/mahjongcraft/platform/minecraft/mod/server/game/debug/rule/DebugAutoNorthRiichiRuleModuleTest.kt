@@ -23,9 +23,9 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RIICHI_PULL_NORTH_GAME
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiTableComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledNetworkDtos
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledNetworkDtos
 import kotlinx.serialization.PolymorphicSerializer
 import kotlin.random.Random
 import kotlin.test.Test

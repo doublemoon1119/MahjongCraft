@@ -11,9 +11,9 @@ import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiTableComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -21,7 +21,7 @@ import kotlin.test.assertFailsWith
 /** 驗證供託與連莊點數依規則的分配結算，以及不合法分配會中止。 */
 class SettlementExtrasResolverTest {
     /** 一場桌上有兩根立直棒、一本場的四人桌。 */
-    private val state: TableState = FakeTableStateFactory.create(
+    private val state: TableState = FakeRiichiTableStateFactory.create(
         players = listOf(Wind.EAST, Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(it) },
         config = RiichiRuleConfig(),
         components = riichiTableComponents(potPoints = 2000),

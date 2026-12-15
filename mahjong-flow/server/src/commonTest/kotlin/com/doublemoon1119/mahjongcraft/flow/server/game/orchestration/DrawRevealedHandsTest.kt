@@ -10,10 +10,10 @@ import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -52,7 +52,7 @@ class DrawRevealedHandsTest {
     )
 
     /** 兩位玩家的日麻桌況。 */
-    private val table = FakeTableStateFactory.create(players = listOf(drawingPlayer, otherPlayer), config = RiichiRuleConfig())
+    private val table = FakeRiichiTableStateFactory.create(players = listOf(drawingPlayer, otherPlayer), config = RiichiRuleConfig())
 
     /** 公開的是玩家全部立牌，包含剛摸到的牌。本局已完成的玩家不公開。 */
     @Test

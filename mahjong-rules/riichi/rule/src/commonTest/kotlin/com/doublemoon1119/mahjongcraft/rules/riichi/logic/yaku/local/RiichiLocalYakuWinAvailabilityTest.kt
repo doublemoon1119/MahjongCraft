@@ -15,11 +15,11 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiHandValueContext
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiLegalActionValidator
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiShantenCalculator
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -39,7 +39,7 @@ class RiichiLocalYakuWinAvailabilityTest {
             discardPile = RiichiDiscardPile().discard(DiscardEntry(tile = declared, components = RiichiDiscardComponents.declaration())),
             components = riichiDeclarationComponents(),
         ).recordAction(GameAction.Draw).recordAction(RIICHI_GAME_ACTION).recordAction(GameAction.Discard(declared.id))
-        val tableState = FakeTableStateFactory.create(
+        val tableState = FakeRiichiTableStateFactory.create(
             players = listOf(winner, discarder),
             tileWall = TileWall(List(20) { FakeIdentifiedTileFactory.create(Tile.Honor.Red) }),
             config = RiichiRuleConfig(),

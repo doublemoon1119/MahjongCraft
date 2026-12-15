@@ -25,9 +25,9 @@ import com.doublemoon1119.mahjongcraft.logic.table.PendingRobbingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.interleavedDiscardOrder
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -253,7 +253,7 @@ class GameActionEventProjectorTest {
 
     /** 建立兩位玩家的測試場次。 */
     private fun game(): Game = Game(
-        tableState = FakeTableStateFactory.create(
+        tableState = FakeRiichiTableStateFactory.create(
             players = listOf(player(), player(otherPlayerId, initialSeatIndex = 1)),
             config = RiichiRuleConfig(),
         ),

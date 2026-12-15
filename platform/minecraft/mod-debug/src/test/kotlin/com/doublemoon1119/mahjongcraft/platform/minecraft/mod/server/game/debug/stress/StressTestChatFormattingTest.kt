@@ -15,7 +15,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stre
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressTestMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressTestPace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.TimingSummary
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledHeadlessHistoryRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledHeadlessHistoryRegistries
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals

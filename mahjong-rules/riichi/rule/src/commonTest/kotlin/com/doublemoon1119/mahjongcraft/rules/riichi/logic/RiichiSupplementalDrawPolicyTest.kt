@@ -10,9 +10,9 @@ import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.internal.UnsupportedSupplementalDrawPolicy
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -30,7 +30,7 @@ class RiichiSupplementalDrawPolicyTest {
         val liveWall = List(3) { index ->
             FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Bamboo, index + 1))
         }
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             config = RiichiRuleConfig(),
             tileWall = TileWall(liveWall),
             reservedWallTiles = deadWall,
@@ -59,7 +59,7 @@ class RiichiSupplementalDrawPolicyTest {
         val liveWall = List(8) { index ->
             FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Bamboo, (index % 9) + 1))
         }
-        var state = FakeTableStateFactory.create(
+        var state = FakeRiichiTableStateFactory.create(
             config = RiichiRuleConfig(),
             tileWall = TileWall(liveWall),
             reservedWallTiles = deadWall,
@@ -89,7 +89,7 @@ class RiichiSupplementalDrawPolicyTest {
     fun `test supplemental draw count selects slot and enforces limit`() {
         val deadWall = List(14) { FakeIdentifiedTileFactory.create(Tile.Honor.White) }
         val liveTile = FakeIdentifiedTileFactory.create(Tile.Honor.Green)
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             config = RiichiRuleConfig(),
             tileWall = TileWall(listOf(liveTile)),
             reservedWallTiles = deadWall.drop(3) + List(3) {
@@ -115,7 +115,7 @@ class RiichiSupplementalDrawPolicyTest {
     @Test
     fun `test exhausted live wall rejects supplemental draw`() {
         val deadWall = List(14) { FakeIdentifiedTileFactory.create(Tile.Honor.White) }
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             config = RiichiRuleConfig(),
             tileWall = TileWall(),
             reservedWallTiles = deadWall,
@@ -132,7 +132,7 @@ class RiichiSupplementalDrawPolicyTest {
     /** 驗證非槓動作不會被日麻補牌 policy 改動。 */
     @Test
     fun `test non kan action does not require supplemental draw`() {
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             config = RiichiRuleConfig(),
             components = riichiTableComponents(potPoints = 0),
         )
@@ -144,7 +144,7 @@ class RiichiSupplementalDrawPolicyTest {
     /** 驗證未提供補牌能力的規則預設會明確拒絕，而不套用日麻行為。 */
     @Test
     fun `test unsupported policy rejects without fallback`() {
-        val state = FakeTableStateFactory.create(config = RiichiRuleConfig())
+        val state = FakeRiichiTableStateFactory.create(config = RiichiRuleConfig())
 
         val result = assertIs<SupplementalDrawDecision.Rejected>(
             value = UnsupportedSupplementalDrawPolicy.resolve(context(state)),

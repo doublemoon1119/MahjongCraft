@@ -13,13 +13,13 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeMeldFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -129,7 +129,7 @@ class RiichiHandValueContextCalculatorTest {
 
         val tileWall = TileWall(emptyList())
 
-        val tableState = FakeTableStateFactory.create(
+        val tableState = FakeRiichiTableStateFactory.create(
             players = listOf(player),
             tileWall = tileWall,
             config = RiichiRuleConfig(),
@@ -178,7 +178,7 @@ class RiichiHandValueContextCalculatorTest {
 
         val tileWall = TileWall(emptyList())
 
-        val tableState = FakeTableStateFactory.create(
+        val tableState = FakeRiichiTableStateFactory.create(
             players = listOf(player),
             tileWall = tileWall,
             config = RiichiRuleConfig(),
@@ -230,7 +230,7 @@ class RiichiHandValueContextCalculatorTest {
             val wallTiles = (1..remainingCount).map {
                 FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, (it % 9) + 1))
             }
-            val tableState = FakeTableStateFactory.create(
+            val tableState = FakeRiichiTableStateFactory.create(
                 players = listOf(player),
                 tileWall = TileWall(wallTiles),
                 config = RiichiRuleConfig(),
@@ -287,7 +287,7 @@ class RiichiHandValueContextCalculatorTest {
         val allTiles = normalTiles + wanPaiTiles
         val tileWall = TileWall(allTiles)
 
-        val tableState = FakeTableStateFactory.create(
+        val tableState = FakeRiichiTableStateFactory.create(
             players = listOf(player),
             tileWall = tileWall,
             config = RiichiRuleConfig(),
@@ -352,7 +352,7 @@ class RiichiHandValueContextCalculatorTest {
         val allTiles = normalTiles + wanPaiTiles
         val tileWall = TileWall(allTiles)
 
-        val tableState = FakeTableStateFactory.create(
+        val tableState = FakeRiichiTableStateFactory.create(
             players = listOf(player),
             tileWall = tileWall,
             config = RiichiRuleConfig(),
@@ -438,7 +438,7 @@ class RiichiHandValueContextCalculatorTest {
         val allTiles = normalTiles + wanPaiTiles
         val tileWall = TileWall(allTiles)
 
-        val tableState = FakeTableStateFactory.create(
+        val tableState = FakeRiichiTableStateFactory.create(
             players = listOf(player),
             tileWall = tileWall,
             config = RiichiRuleConfig(),
@@ -491,7 +491,7 @@ class RiichiHandValueContextCalculatorTest {
         }
         val tileWall = TileWall(wanPaiTiles)
 
-        val tableState = FakeTableStateFactory.create(
+        val tableState = FakeRiichiTableStateFactory.create(
             players = listOf(player),
             tileWall = tileWall,
             config = RiichiRuleConfig(),
@@ -547,7 +547,7 @@ class RiichiHandValueContextCalculatorTest {
         }
         val tileWall = TileWall(wanPaiTiles)
 
-        val tableState = FakeTableStateFactory.create(
+        val tableState = FakeRiichiTableStateFactory.create(
             players = listOf(player),
             tileWall = tileWall,
             config = RiichiRuleConfig(),
@@ -598,7 +598,7 @@ class RiichiHandValueContextCalculatorTest {
         val player = createPlayer(hand)
         val tileWall = TileWall(emptyList())
 
-        val tableState = FakeTableStateFactory.create(
+        val tableState = FakeRiichiTableStateFactory.create(
             players = listOf(player),
             tileWall = tileWall,
             config = RiichiRuleConfig(),
@@ -672,7 +672,7 @@ class RiichiHandValueContextCalculatorTest {
         }
         val tileWall = TileWall(wallTiles)
 
-        val tableState = FakeTableStateFactory.create(
+        val tableState = FakeRiichiTableStateFactory.create(
             players = listOf(player),
             tileWall = tileWall,
             config = RiichiRuleConfig(),
@@ -704,7 +704,7 @@ class RiichiHandValueContextCalculatorTest {
             discardPile = RiichiDiscardPile().discard(DiscardEntry(tile = declared, components = RiichiDiscardComponents.declaration())),
             components = riichiDeclarationComponents(),
         ).recordAction(RIICHI_GAME_ACTION).recordAction(GameAction.Discard(declared.id))
-        val tableState = FakeTableStateFactory.create(players = listOf(winner, discarder), tileWall = TileWall(List(20) { FakeIdentifiedTileFactory.create(Tile.Honor.Red) }), config = RiichiRuleConfig())
+        val tableState = FakeRiichiTableStateFactory.create(players = listOf(winner, discarder), tileWall = TileWall(List(20) { FakeIdentifiedTileFactory.create(Tile.Honor.Red) }), config = RiichiRuleConfig())
 
         /**
          * 以指定和牌方式與牌張計算贏家的上下文。
@@ -755,7 +755,7 @@ class RiichiHandValueContextCalculatorTest {
          */
         fun context(discarder: MahjongPlayer) = calculator.calculate(
             input = RiichiHandValueContextCalculator.Input(
-                tableState = FakeTableStateFactory.create(players = listOf(winner, discarder), tileWall = TileWall(List(20) { FakeIdentifiedTileFactory.create(Tile.Honor.Red) }), config = RiichiRuleConfig()),
+                tableState = FakeRiichiTableStateFactory.create(players = listOf(winner, discarder), tileWall = TileWall(List(20) { FakeIdentifiedTileFactory.create(Tile.Honor.Red) }), config = RiichiRuleConfig()),
                 player = winner,
                 incomingTile = discard,
                 isTsumo = false,
@@ -839,7 +839,7 @@ class RiichiHandValueContextCalculatorTest {
             FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 5)), // wanPai[13]
         )
 
-        val tableState = FakeTableStateFactory.create(
+        val tableState = FakeRiichiTableStateFactory.create(
             players = listOf(player),
             tileWall = TileWall(wanPaiTiles),
             config = RiichiRuleConfig(),
@@ -867,7 +867,7 @@ class RiichiHandValueContextCalculatorTest {
             standingTiles = hand.standingTiles.map { FakeIdentifiedTileFactory.create(id = it.id, tile = it.tile) },
             kanCount = 1,
         )
-        val tableState1Kan = FakeTableStateFactory.create(
+        val tableState1Kan = FakeRiichiTableStateFactory.create(
             players = listOf(player1Kan),
             tileWall = TileWall(wanPaiTiles),
             config = RiichiRuleConfig(),
@@ -892,7 +892,7 @@ class RiichiHandValueContextCalculatorTest {
             standingTiles = hand.standingTiles.map { FakeIdentifiedTileFactory.create(id = it.id, tile = it.tile) },
             kanCount = 2,
         )
-        val tableState2Kan = FakeTableStateFactory.create(
+        val tableState2Kan = FakeRiichiTableStateFactory.create(
             players = listOf(player2Kan),
             tileWall = TileWall(wanPaiTiles),
             config = RiichiRuleConfig(),
@@ -918,7 +918,7 @@ class RiichiHandValueContextCalculatorTest {
             standingTiles = hand.standingTiles.map { FakeIdentifiedTileFactory.create(id = it.id, tile = it.tile) },
             kanCount = 3,
         )
-        val tableState3Kan = FakeTableStateFactory.create(
+        val tableState3Kan = FakeRiichiTableStateFactory.create(
             players = listOf(player3Kan),
             tileWall = TileWall(wanPaiTiles),
             config = RiichiRuleConfig(),
@@ -945,7 +945,7 @@ class RiichiHandValueContextCalculatorTest {
             standingTiles = hand.standingTiles.map { FakeIdentifiedTileFactory.create(id = it.id, tile = it.tile) },
             kanCount = 4,
         )
-        val tableState4Kan = FakeTableStateFactory.create(
+        val tableState4Kan = FakeRiichiTableStateFactory.create(
             players = listOf(player4Kan),
             tileWall = TileWall(wanPaiTiles),
             config = RiichiRuleConfig(),

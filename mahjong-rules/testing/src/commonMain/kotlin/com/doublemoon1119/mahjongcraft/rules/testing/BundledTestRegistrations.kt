@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.testing.flow.bundled
+package com.doublemoon1119.mahjongcraft.rules.testing
 
 import com.doublemoon1119.mahjongcraft.ai.BuiltInAiStrategyKeys
 import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry

@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.readGame
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -20,7 +20,7 @@ import kotlin.uuid.Uuid
 /** 驗證 [GameAbortHandler] 的預設實作：[GameAbortHandler.abortAfterFailure] 在診斷產生失敗時仍會中止，讀取點中止交給 [GameAbortHandler.abort]。 */
 class GameAbortHandlerTest {
     /** 測試用的對局。 */
-    private val game = Game(tableState = FakeTableStateFactory.create(id = Uuid.random(), config = RiichiRuleConfig()), flowConfig = GameFlowConfig())
+    private val game = Game(tableState = FakeRiichiTableStateFactory.create(id = Uuid.random(), config = RiichiRuleConfig()), flowConfig = GameFlowConfig())
 
     /** 診斷產生丟出一般例外時，以備用診斷中止一次並回傳中止結果。 */
     @Test

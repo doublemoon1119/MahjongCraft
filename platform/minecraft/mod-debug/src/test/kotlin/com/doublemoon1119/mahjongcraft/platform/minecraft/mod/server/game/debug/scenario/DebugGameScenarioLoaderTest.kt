@@ -44,12 +44,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.server.TaiwanFlowerRuleDecisionResolver
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.testServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
-import com.doublemoon1119.mahjongcraft.testing.flow.server.session.testServerSessionAuthority
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -958,7 +958,7 @@ class DebugGameScenarioLoaderTest {
         val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true, startsInitializing = true)
 
         /** 權威對局存取。 */
-        val gameRepository: GameRepository = componentValidatedGameRepository(store)
+        val gameRepository: GameRepository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
 
         /** 載入器重讀場地對局之後執行。 */
         var afterReRead: suspend () -> Unit = {}

@@ -46,10 +46,10 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlaye
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.toRiichiSnapshotForTests
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.toRiichiSnapshotForTests
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -278,7 +278,7 @@ class ExpectedValueAiStrategyTest {
                 drawn = Tile.Honor.North,
             ),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = listOf(player(Wind.EAST), self, player(Wind.WEST)),
             config = ThreePlayerRiichiRuleConfig(),
             components = riichiTableComponents(potPoints = 0),

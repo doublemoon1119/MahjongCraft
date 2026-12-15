@@ -1,7 +1,9 @@
 package com.doublemoon1119.mahjongcraft.buildlogic.publicapi
 
 import com.doublemoon1119.mahjongcraft.buildlogic.PLATFORM_API_MARKER
+import com.doublemoon1119.mahjongcraft.buildlogic.isRuleTestFixturesModule
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTargetCatalog
+import java.io.File
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.file.FileCollection
@@ -12,7 +14,6 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinBaseExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
-import java.io.File
 
 /**
  * 為明確指定範圍的模組啟用 Kotlin 公開 API 的 ABI 檢查。
@@ -67,6 +68,7 @@ private fun Project.registerPublicApiReferenceCheck(mainClasses: () -> FileColle
  *
  * - 範例模組只能另外使用範例自己的套件。
  * - 內建規則模組只能另外使用該規則自己的套件。
+ * - 規則的測試輔助模組只給測試使用，不檢查。
  *
  * @param mainClasses 取得主要程式 class 檔目錄；在任務設定時才呼叫，build script 宣告的 Kotlin target 已經建立。
  */
@@ -93,7 +95,7 @@ private fun Project.extensionSideAllowedPackagePrefixes(): List<String>? {
     val directory = projectDir.toPath()
     if (directory.startsWith(root.resolve(EXAMPLE_DIRECTORY))) return listOf(EXAMPLE_PACKAGE_PREFIX)
     val rulesDirectory = root.resolve(RULES_DIRECTORY)
-    if (!directory.startsWith(rulesDirectory) || directory == rulesDirectory) return null
+    if (!directory.startsWith(rulesDirectory) || directory == rulesDirectory || isRuleTestFixturesModule()) return null
     val rule = rulesDirectory.relativize(directory).getName(0).toString()
     return listOf("$RULES_PACKAGE_PREFIX$rule/")
 }

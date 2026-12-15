@@ -9,10 +9,10 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModule
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.uuid.Uuid
@@ -28,7 +28,7 @@ class RoundTransitionRuleHookTest {
             FakeMahjongPlayerFactory.create(),
             FakeMahjongPlayerFactory.create(),
         )
-        val state = FakeTableStateFactory.create(players = players, dealerPlayerId = players.first().id)
+        val state = FakeRiichiTableStateFactory.create(players = players, dealerPlayerId = players.first().id)
         val module = RiichiRuleModule("mahjongcraft:riichi", RiichiRuleConfig())
 
         assertEquals(
@@ -48,7 +48,7 @@ class RoundTransitionRuleHookTest {
             FakeMahjongPlayerFactory.create(),
             FakeMahjongPlayerFactory.create(),
         )
-        val state = FakeTableStateFactory.create(players = players, dealerPlayerId = players.first().id)
+        val state = FakeRiichiTableStateFactory.create(players = players, dealerPlayerId = players.first().id)
         val module = RiichiRuleModule("mahjongcraft:riichi", RiichiRuleConfig())
 
         assertEquals(
@@ -82,7 +82,7 @@ class RoundTransitionRuleHookTest {
             FakeMahjongPlayerFactory.create(),
             FakeMahjongPlayerFactory.create(),
         )
-        val state = FakeTableStateFactory.create(players = players, dealerPlayerId = players.first().id)
+        val state = FakeRiichiTableStateFactory.create(players = players, dealerPlayerId = players.first().id)
         val module = TaiwanRuleModule("mahjongcraft:taiwan", TaiwanRuleConfig())
 
         assertEquals(
@@ -105,7 +105,7 @@ class RoundTransitionRuleHookTest {
             FakeMahjongPlayerFactory.create(),
             FakeMahjongPlayerFactory.create(),
         )
-        val state = FakeTableStateFactory.create(players = players, dealerPlayerId = players.first().id)
+        val state = FakeRiichiTableStateFactory.create(players = players, dealerPlayerId = players.first().id)
         val module = CustomTransitionRuleModule(
             delegate = RiichiRuleModule("mahjongcraft:riichi", RiichiRuleConfig()),
         )

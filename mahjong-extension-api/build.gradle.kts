@@ -31,6 +31,7 @@ kotlin {
             implementation(project(":mahjong-rules:taiwan:mahjong-rules-taiwan"))
             implementation(kotlin("test"))
             implementation(project(":testing:testing-mahjong-flow"))
+            implementation(project(":mahjong-rules:mahjong-rules-testing"))
         }
     }
 }

@@ -25,13 +25,13 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiPotPoints
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -96,7 +96,7 @@ class DeclareExhaustiveDrawUseCaseTest {
     @Test
     fun `test scheduled exhaustive draw is replaced by the round end decision`() = runTest {
         val fixtures = Fixtures()
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(FakeMahjongPlayerFactory.create(hand = tenpaiHand())) + List(3) { FakeMahjongPlayerFactory.create(hand = notTenpaiHand()) },
             config = RiichiRuleConfig(),
@@ -114,7 +114,7 @@ class DeclareExhaustiveDrawUseCaseTest {
     @Test
     fun `test the settlement reports the state its own transaction read`() = runTest {
         val fixtures = Fixtures()
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(FakeMahjongPlayerFactory.create(hand = tenpaiHand())) + List(3) { FakeMahjongPlayerFactory.create(hand = notTenpaiHand()) },
             config = RiichiRuleConfig(),
@@ -133,7 +133,7 @@ class DeclareExhaustiveDrawUseCaseTest {
     fun `test a settlement contract violation aborts with the game the transaction read`() = runTest {
         listOf(true, false).forEach { adopted ->
             val fixtures = Fixtures().apply { abortAdopted = adopted }
-            val table = FakeTableStateFactory.create(
+            val table = FakeRiichiTableStateFactory.create(
                 id = gameId,
                 players = listOf(FakeMahjongPlayerFactory.create(hand = tenpaiHand()).copy(score = Int.MAX_VALUE)) +
                     List(3) { FakeMahjongPlayerFactory.create(hand = notTenpaiHand()) },
@@ -156,7 +156,7 @@ class DeclareExhaustiveDrawUseCaseTest {
     /** 驗證不是待結算的同一局時不呼叫規則、不改變對局，回報找不到待結算的對局。 */
     @Test
     fun `test a stale or unscheduled settlement leaves the game unchanged`() = runTest {
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(FakeMahjongPlayerFactory.create(hand = tenpaiHand())) + List(3) { FakeMahjongPlayerFactory.create(hand = notTenpaiHand()) },
             config = RiichiRuleConfig(),
@@ -245,7 +245,7 @@ class DeclareExhaustiveDrawUseCaseTest {
         val notenPlayers = listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map {
             FakeMahjongPlayerFactory.create(initialSeat = it, hand = notTenpaiHand()).copy(score = 25000)
         }
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(tenpaiPlayer) + notenPlayers,
             config = RiichiRuleConfig(),
@@ -285,7 +285,7 @@ class DeclareExhaustiveDrawUseCaseTest {
         val others = listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map {
             FakeMahjongPlayerFactory.create(initialSeat = it, hand = notTenpaiHand()).copy(score = 25000)
         }
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(achiever) + others,
             config = RiichiRuleConfig(),
@@ -323,7 +323,7 @@ class DeclareExhaustiveDrawUseCaseTest {
         ).copy(score = 25000)
         val west = FakeMahjongPlayerFactory.create(initialSeat = Wind.WEST, hand = notTenpaiHand()).copy(score = 25000)
         val north = FakeMahjongPlayerFactory.create(initialSeat = Wind.NORTH, hand = notTenpaiHand()).copy(score = 25000)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(dealerAchiever, otherAchiever, west, north),
             config = RiichiRuleConfig(),
@@ -348,7 +348,7 @@ class DeclareExhaustiveDrawUseCaseTest {
         val players = listOf(Wind.EAST, Wind.SOUTH, Wind.WEST, Wind.NORTH).map {
             FakeMahjongPlayerFactory.create(initialSeat = it, hand = notTenpaiHand()).copy(score = 25000)
         }
-        val table = FakeTableStateFactory.create(id = gameId, players = players, config = RiichiRuleConfig())
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = players, config = RiichiRuleConfig())
         fixtures.gameRepo.setTableState(table)
 
         val result = fixtures.settleScheduled(gameId)
@@ -367,7 +367,7 @@ class DeclareExhaustiveDrawUseCaseTest {
         val fixtures = Fixtures()
         val dealer = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST, hand = tenpaiHand())
         val south = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH, hand = notTenpaiHand())
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(dealer, south), config = RiichiRuleConfig())
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(dealer, south), config = RiichiRuleConfig())
         fixtures.gameRepo.setTableState(table)
 
         fixtures.settleScheduled(gameId)
@@ -384,7 +384,7 @@ class DeclareExhaustiveDrawUseCaseTest {
     @Test
     fun `a settlement reappearing after a reload is not settled`() = runTest {
         val fixtures = Fixtures()
-        val scheduled = Game(tableState = FakeTableStateFactory.create(id = gameId), flowConfig = GameFlowConfig(), pendingTransition = PendingGameTransition.SettleExhaustiveDraw)
+        val scheduled = Game(tableState = FakeRiichiTableStateFactory.create(id = gameId), flowConfig = GameFlowConfig(), pendingTransition = PendingGameTransition.SettleExhaustiveDraw)
         fixtures.gameRepo.setGame(scheduled)
         val readGeneration = fixtures.gameRepo.loadGeneration()
         fixtures.gameRepo.reload()
@@ -401,7 +401,7 @@ class DeclareExhaustiveDrawUseCaseTest {
     fun `test declare exhaustive draw fails when game not found`() = runTest {
         val fixtures = Fixtures()
 
-        val result = fixtures.useCase(Game(tableState = FakeTableStateFactory.create(id = gameId), flowConfig = GameFlowConfig(), pendingTransition = PendingGameTransition.SettleExhaustiveDraw), fixtures.gameRepo.loadGeneration())
+        val result = fixtures.useCase(Game(tableState = FakeRiichiTableStateFactory.create(id = gameId), flowConfig = GameFlowConfig(), pendingTransition = PendingGameTransition.SettleExhaustiveDraw), fixtures.gameRepo.loadGeneration())
 
         assertTrue(result is Outcome.Error)
         assertEquals(GameError.GameNotFound(gameId), result.error)

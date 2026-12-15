@@ -2,8 +2,8 @@ package com.doublemoon1119.mahjongcraft.format.persistence.state
 
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -12,7 +12,7 @@ import kotlin.test.assertNotEquals
 class TableStateSnapshotPersistenceCodecTest {
     private val codec = TableStateSnapshotPersistenceCodec(bundledPersistenceRegistries())
 
-    private fun state() = FakeTableStateFactory.create(config = RiichiRuleConfig()).let { initial ->
+    private fun state() = FakeRiichiTableStateFactory.create(config = RiichiRuleConfig()).let { initial ->
         initial.copy(players = initial.players.map { it.copy(discardPile = RiichiDiscardPile()) })
     }
 

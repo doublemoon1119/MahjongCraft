@@ -16,10 +16,10 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -136,7 +136,7 @@ class RiichiBeforePaoPonScenarioTest {
      */
     private fun buildScenario(invokingSeat: Int): Pair<TableState, MahjongPlayer> {
         val players = Wind.entries.map { FakeMahjongPlayerFactory.create(initialSeat = it, components = riichiDeclarationComponents()) }
-        val game = Game(tableState = FakeTableStateFactory.create(players = players, config = config), flowConfig = GameFlowConfig())
+        val game = Game(tableState = FakeRiichiTableStateFactory.create(players = players, config = config), flowConfig = GameFlowConfig())
         val scenario = RiichiDebugGameScenarios.all.single { it.id == "mahjongcraft:riichi/debug/before_pao_pon" }
 
         val state = scenario.build(DebugGameScenarioContext(game, players[invokingSeat].id, bundledCoreExtensionRegistries().componentRegistry)).game.tableState

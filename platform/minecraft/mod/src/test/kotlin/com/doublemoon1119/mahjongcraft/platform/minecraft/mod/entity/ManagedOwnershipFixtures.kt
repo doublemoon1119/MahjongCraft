@@ -7,9 +7,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.uuid.Uuid
 
 /** 擁有者判斷測試共用的對局、房間與權威狀態。 */
@@ -20,7 +20,7 @@ internal object ManagedOwnershipFixtures {
      * @return 對局。
      */
     fun game(): Game = Game(
-        tableState = FakeTableStateFactory.create(
+        tableState = FakeRiichiTableStateFactory.create(
             players = listOf(FakeMahjongPlayerFactory.create(seatWind = Wind.EAST), FakeMahjongPlayerFactory.create(seatWind = Wind.SOUTH)),
             config = RiichiRuleConfig(),
         ),

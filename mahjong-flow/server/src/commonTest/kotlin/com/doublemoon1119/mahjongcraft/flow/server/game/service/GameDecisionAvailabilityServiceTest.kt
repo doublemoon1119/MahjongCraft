@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedM
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withProgressionChain
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
@@ -561,7 +562,7 @@ class GameDecisionAvailabilityServiceTest {
     @Test
     fun `the legal lock order writes through a proof-checking store`() = runTest {
         val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true)
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val clock = MutableAvailabilityClock()
         val playerId = Uuid.random()
         val game = Game(

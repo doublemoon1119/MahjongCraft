@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TAIWAN_REVEAL_FLOWER_ACTION
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanExhaustiveDrawReason
@@ -17,7 +18,6 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModule
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -38,13 +38,13 @@ class TaiwanPostActionExhaustiveDrawResolversTest {
     }
 
     /** 建立四家各有一個槓的桌況。 */
-    private fun fourKanTable(config: TaiwanRuleConfig): TableState = FakeTableStateFactory.create(
+    private fun fourKanTable(config: TaiwanRuleConfig): TableState = FakeRiichiTableStateFactory.create(
         config = config,
         players = List(4) { FakeMahjongPlayerFactory.create(hand = Hand(melds = listOf(closedKan()))) },
     )
 
     /** 建立四家只打出一張相同東風的桌況。 */
-    private fun fourWindTable(config: TaiwanRuleConfig): TableState = FakeTableStateFactory.create(
+    private fun fourWindTable(config: TaiwanRuleConfig): TableState = FakeRiichiTableStateFactory.create(
         config = config,
         players = List(4) {
             FakeMahjongPlayerFactory.create(

@@ -21,7 +21,9 @@ kotlin {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
             implementation(project(":testing:testing-mahjong-flow"))
+            implementation(project(":mahjong-rules:mahjong-rules-testing"))
             implementation(project(":testing:testing-mahjong-logic"))
+            implementation(project(":mahjong-rules:riichi:mahjong-rules-riichi-testing"))
             // 測試直接組裝 flow server 的實作；改用公開的擴充測試輔助後移除。
             implementation(project(":mahjong-flow:mahjong-flow-server"))
         }

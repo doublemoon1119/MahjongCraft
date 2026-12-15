@@ -39,8 +39,8 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -551,7 +551,7 @@ class GameEventProjectorTest {
      * @param roundNumber 桌況局數，預設為 1。
      * @return 以指定分數與局數建立的桌況。
      */
-    private fun table(scores: Map<Uuid, Int>, roundNumber: Int = 1): TableState = FakeTableStateFactory.create(
+    private fun table(scores: Map<Uuid, Int>, roundNumber: Int = 1): TableState = FakeRiichiTableStateFactory.create(
         id = VENUE_ID,
         players = listOf(east to Wind.EAST, south to Wind.SOUTH, west to Wind.WEST, north to Wind.NORTH).map { (id, wind) ->
             FakeMahjongPlayerFactory.create(id = id, initialSeat = wind).copy(score = scores.getValue(id))

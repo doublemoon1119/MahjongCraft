@@ -7,10 +7,10 @@ import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -184,7 +184,7 @@ class RiichiComboBonusTest {
          * @param comboCount 本場數。
          * @return 由四個測試座位組成的桌況。
          */
-        fun table(comboCount: Int): TableState = FakeTableStateFactory.create(
+        fun table(comboCount: Int): TableState = FakeRiichiTableStateFactory.create(
             players = listOf(east, winner, west, north),
             comboCount = comboCount,
             config = RiichiRuleConfig(),

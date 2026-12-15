@@ -39,7 +39,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileCompone
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.failOnSkippedHistoryEvent
 import kotlinx.serialization.json.Json
 import kotlin.test.Test

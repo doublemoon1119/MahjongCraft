@@ -10,10 +10,11 @@ import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerM
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.GameEventExclusions
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.testServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.TestCoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.createTestAppCoroutineScope
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.server.session.testServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -40,7 +41,7 @@ class DebugPlayerTableScopeTest {
         }
         val playerTableScope = DebugPlayerTableScope(
             authority = testServerSessionAuthority(store, PlayerMembershipRepositoryImpl()),
-            gameRepository = componentValidatedGameRepository(store),
+            gameRepository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry),
             exclusions = GameEventExclusions(),
             scope = createTestAppCoroutineScope(TestCoroutineDispatchers()),
             dispatchers = TestCoroutineDispatchers(),
@@ -59,7 +60,7 @@ class DebugPlayerTableScopeTest {
     @Test
     fun `a gameplay command changes nothing while the world is paused`() = runTest {
         val store = AuthoritativeStateStore()
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val game = Game(FakeTableStateFactory.create(), GameFlowConfig())
         repository.updateGame(game.id) { game to Unit }
         var open = false
@@ -98,7 +99,7 @@ class DebugPlayerTableScopeTest {
         var open = false
         val playerTableScope = DebugPlayerTableScope(
             authority = testServerSessionAuthority(store, PlayerMembershipRepositoryImpl()),
-            gameRepository = componentValidatedGameRepository(store),
+            gameRepository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry),
             exclusions = GameEventExclusions(),
             scope = createTestAppCoroutineScope(TestCoroutineDispatchers()),
             dispatchers = TestCoroutineDispatchers(),

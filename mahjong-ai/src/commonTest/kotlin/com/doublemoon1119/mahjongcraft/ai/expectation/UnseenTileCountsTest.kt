@@ -21,12 +21,12 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlaye
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileComponentViews
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.toRiichiSnapshotForTests
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.withRedFives
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.toRiichiSnapshotForTests
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.withRedFives
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.uuid.Uuid
@@ -105,7 +105,7 @@ class UnseenTileCountsTest {
             .copy(components = riichiDeclarationComponents(), tileAreas = PlayerTileAreas.EMPTY.withArea(RiichiPlayerTileAreaIds.NORTH, listOf(FakeIdentifiedTileFactory.create(Tile.Honor.North))))
         val otherPuller = player(Wind.SOUTH)
             .copy(components = riichiDeclarationComponents(), tileAreas = PlayerTileAreas.EMPTY.withArea(RiichiPlayerTileAreaIds.NORTH, List(2) { FakeIdentifiedTileFactory.create(Tile.Honor.North) }))
-        val threePlayerTable = FakeTableStateFactory.create(
+        val threePlayerTable = FakeRiichiTableStateFactory.create(
             players = listOf(puller, otherPuller, player(Wind.WEST)),
             config = ThreePlayerRiichiRuleConfig(),
             components = riichiTableComponents(potPoints = 0),

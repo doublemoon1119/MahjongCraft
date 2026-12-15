@@ -7,7 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.Committ
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.server.RiichiGameEventPublicMarkerResolver
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 
 /**
  * 將以事實描述的測試 fixture 投影成事件批次，讓判定測試驗證正式事件路徑。

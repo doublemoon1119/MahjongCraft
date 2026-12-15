@@ -24,10 +24,10 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -41,7 +41,7 @@ class RuleDecisionWindowsTest {
     private val payer = FakeMahjongPlayerFactory.create()
     private val module = MahjongModuleRegistryImpl().also(::registerBundledRuleModules).getModule(RiichiRuleConfig())
     private val game = Game(
-        tableState = FakeTableStateFactory.create(players = listOf(winner, payer), config = RiichiRuleConfig()),
+        tableState = FakeRiichiTableStateFactory.create(players = listOf(winner, payer), config = RiichiRuleConfig()),
         flowConfig = GameFlowConfig(ruleDecision = RuleDecisionConfig(30.seconds)),
     )
     private val decision = PendingRuleDecision.open(

@@ -21,9 +21,10 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -39,7 +40,7 @@ class GameRepositoryImplConcludingTest {
     private val store = AuthoritativeStateStore()
 
     /** 使用真實權威儲存區的儲存庫。 */
-    private val repository = componentValidatedGameRepository(store)
+    private val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
 
     /** 登記表。 */
     private val claims = RoundConclusionClaims()
@@ -277,7 +278,7 @@ class GameRepositoryImplConcludingTest {
      * @return 對局。
      */
     private fun inRound(): Game = Game(
-        tableState = FakeTableStateFactory.create(players = Wind.entries.map { FakeMahjongPlayerFactory.create(it) }, config = RiichiRuleConfig()),
+        tableState = FakeRiichiTableStateFactory.create(players = Wind.entries.map { FakeMahjongPlayerFactory.create(it) }, config = RiichiRuleConfig()),
         flowConfig = GameFlowConfig(),
         decisionRevision = 4L,
     )

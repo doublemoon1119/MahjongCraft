@@ -19,9 +19,9 @@ import com.doublemoon1119.mahjongcraft.logic.table.opening.DiceRollResult
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RIICHI_PULL_NORTH_GAME_ACTION
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiSupplementalDrawPolicy
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.layout.RiichiPhysicalWallLayoutPolicy
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -42,7 +42,7 @@ class ThreePlayerRiichiPhysicalWallLayoutTest {
                 shuffledTiles = List(108) { FakeIdentifiedTileFactory.create(Tile.Honor.East) },
                 opening = opening,
             )
-            var tableState = FakeTableStateFactory.create(
+            var tableState = FakeRiichiTableStateFactory.create(
                 config = config,
                 tileWall = TileWall(wallLayout.drawOrder),
                 reservedWallTiles = wallLayout.reservedWallTiles,

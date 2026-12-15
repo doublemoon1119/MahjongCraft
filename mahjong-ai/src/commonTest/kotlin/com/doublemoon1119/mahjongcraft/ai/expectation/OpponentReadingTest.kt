@@ -34,14 +34,14 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileComponentViews
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileInterpretationPolicy
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.toRiichiSnapshotForTests
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeMeldFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.toRiichiSnapshotForTests
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -205,7 +205,7 @@ class OpponentReadingTest {
     fun `rules without bonus tiles never raise danger`() {
         val self = FakeMahjongPlayerFactory.create(Wind.SOUTH)
         val view = PositionView(
-            snapshot = FakeTableStateFactory.create(players = listOf(self)).toSnapshot(setOf(self.id)),
+            snapshot = FakeRiichiTableStateFactory.create(players = listOf(self)).toSnapshot(setOf(self.id)),
             evaluatorId = self.id,
         )
 
@@ -221,7 +221,7 @@ class OpponentReadingTest {
         )
         val self = FakeMahjongPlayerFactory.create(Wind.SOUTH)
         val view = PositionView(
-            snapshot = FakeTableStateFactory.create(players = listOf(opponent, self)).toSnapshot(setOf(self.id)),
+            snapshot = FakeRiichiTableStateFactory.create(players = listOf(opponent, self)).toSnapshot(setOf(self.id)),
             evaluatorId = self.id,
         )
 
@@ -269,7 +269,7 @@ class OpponentReadingTest {
      */
     private fun riichiView(players: List<MahjongPlayer>, doraIndicators: List<Tile> = emptyList()): PositionView {
         val self = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH, components = riichiDeclarationComponents())
-        val snapshot = FakeTableStateFactory.create(
+        val snapshot = FakeRiichiTableStateFactory.create(
             players = players + self,
             config = RiichiRuleConfig(),
             components = riichiTableComponents(potPoints = 0),
@@ -290,7 +290,7 @@ class OpponentReadingTest {
      */
     private fun snapshotOf(player: MahjongPlayer): MahjongPlayerSnapshot {
         val self = FakeMahjongPlayerFactory.create(Wind.SOUTH)
-        return FakeTableStateFactory.create(players = listOf(player, self))
+        return FakeRiichiTableStateFactory.create(players = listOf(player, self))
             .toSnapshot(setOf(self.id))
             .players
             .first { it.id == player.id }

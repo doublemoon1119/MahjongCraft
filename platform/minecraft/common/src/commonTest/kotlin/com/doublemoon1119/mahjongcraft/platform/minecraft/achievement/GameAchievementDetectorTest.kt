@@ -18,10 +18,10 @@ import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.achievement.GameAchievementResolver
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.history.bundledMatchRanks
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledMatchRanks
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -407,7 +407,7 @@ class GameAchievementDetectorTest {
      * @param players 對局玩家。
      * @return 測試對局。
      */
-    private fun gameOf(players: List<MahjongPlayer>): Game = Game(FakeTableStateFactory.create(players = players, config = RiichiRuleConfig()), GameFlowConfig())
+    private fun gameOf(players: List<MahjongPlayer>): Game = Game(FakeRiichiTableStateFactory.create(players = players, config = RiichiRuleConfig()), GameFlowConfig())
 
     /**
      * 將歷史事實包裝成成果 detector 輸入。

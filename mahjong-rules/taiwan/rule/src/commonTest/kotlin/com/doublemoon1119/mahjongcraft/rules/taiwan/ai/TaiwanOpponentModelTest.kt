@@ -15,9 +15,9 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanReadyKind
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.testing.toTaiwanSnapshotForTests
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeMeldFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.taiwan.toTaiwanSnapshotForTests
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test

@@ -26,14 +26,14 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlaye
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileComponentViews
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.toRiichiSnapshotForTests
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.withRedFives
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeMeldFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.toRiichiSnapshotForTests
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.withRedFives
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -419,7 +419,7 @@ class RiichiPositionRulesTest {
      * @param players 依座位排列的三名玩家。
      * @return 三人日麻測試桌況。
      */
-    private fun threePlayerTable(players: List<MahjongPlayer>): TableState = FakeTableStateFactory.create(
+    private fun threePlayerTable(players: List<MahjongPlayer>): TableState = FakeRiichiTableStateFactory.create(
         players = players,
         dealerPlayerId = players.first().id,
         config = ThreePlayerRiichiRuleConfig(),
@@ -504,7 +504,7 @@ class RiichiPositionRulesTest {
         players: List<MahjongPlayer>,
         riichiSticks: Int = 0,
         comboCount: Int = 0,
-    ): TableState = FakeTableStateFactory.create(
+    ): TableState = FakeRiichiTableStateFactory.create(
         players = players,
         dealerPlayerId = players.first().id,
         config = RiichiRuleConfig(),

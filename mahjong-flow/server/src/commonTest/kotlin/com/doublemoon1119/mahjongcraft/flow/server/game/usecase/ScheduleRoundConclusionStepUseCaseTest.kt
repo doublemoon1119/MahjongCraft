@@ -28,8 +28,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -370,7 +370,7 @@ class ScheduleRoundConclusionStepUseCaseTest {
      * @return 測試用對局。
      */
     private fun waitingGame(step: StepKind): Game = Game(
-        tableState = FakeTableStateFactory.create(id = testGameId, config = RiichiRuleConfig()).copy(roundSerial = 2),
+        tableState = FakeRiichiTableStateFactory.create(id = testGameId, config = RiichiRuleConfig()).copy(roundSerial = 2),
         flowConfig = GameFlowConfig(),
         pendingTransition = step.expectedTransition,
         openingGeneration = 1L,

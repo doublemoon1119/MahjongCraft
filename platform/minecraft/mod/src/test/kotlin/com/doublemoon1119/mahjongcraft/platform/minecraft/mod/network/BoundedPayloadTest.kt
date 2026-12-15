@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryScope
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundPositionDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateRequestDto
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledNetworkJson
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledNetworkJson
 import io.netty.buffer.Unpooled
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.KSerializer

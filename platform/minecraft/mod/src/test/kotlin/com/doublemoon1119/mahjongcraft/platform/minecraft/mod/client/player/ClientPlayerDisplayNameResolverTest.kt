@@ -15,8 +15,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.bundl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -146,7 +146,7 @@ class ClientPlayerDisplayNameResolverTest {
         val east = Uuid.random()
         val south = Uuid.random()
         val state = ClientMahjongStateStore(registries)
-        val snapshot = FakeTableStateFactory.create(
+        val snapshot = FakeRiichiTableStateFactory.create(
             id = table,
             players = listOf(
                 FakeMahjongPlayerFactory.create(id = east, initialSeat = Wind.EAST, discardPile = RiichiDiscardPile()),

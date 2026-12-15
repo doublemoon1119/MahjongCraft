@@ -26,8 +26,8 @@ import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegist
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -174,7 +174,7 @@ class BeginRuleDecisionUseCaseTest {
     fun `disabled rule decision rejects stale timing configuration`() = runTest {
         val repository = FakeGameRepository()
         val game = Game(
-            tableState = FakeTableStateFactory.create(
+            tableState = FakeRiichiTableStateFactory.create(
                 id = testGameId,
                 config = RiichiRuleConfig(redDoraCount = 0),
             ),
@@ -232,7 +232,7 @@ class BeginRuleDecisionUseCaseTest {
      * @return 測試用對局。
      */
     private fun game(flowConfig: GameFlowConfig = GameFlowConfig()): Game = Game(
-        tableState = FakeTableStateFactory.create(id = testGameId, config = RiichiRuleConfig()),
+        tableState = FakeRiichiTableStateFactory.create(id = testGameId, config = RiichiRuleConfig()),
         flowConfig = flowConfig,
     )
 

@@ -31,12 +31,12 @@ import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegist
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -60,7 +60,7 @@ class AdvanceAutomaticRuleDecisionUseCaseTest {
         val replacementTile = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Bamboo, 5))
         val firstPlayerId = Uuid.random()
         val secondPlayerId = Uuid.random()
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = listOf(
                 FakeMahjongPlayerFactory.create(id = firstPlayerId, hand = Hand(tiles = listOf(firstTile))),
                 FakeMahjongPlayerFactory.create(id = secondPlayerId, hand = Hand(tiles = listOf(secondTile))),
@@ -137,7 +137,7 @@ class AdvanceAutomaticRuleDecisionUseCaseTest {
         val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val presentationPublisher = FakeGamePresentationPublisher()
         val resolverRegistry = RuleDecisionResolverRegistry().apply { register(NoStepResolver) }
-        val table = FakeTableStateFactory.create(config = RiichiRuleConfig())
+        val table = FakeRiichiTableStateFactory.create(config = RiichiRuleConfig())
         repository.setGame(
             game = Game(
                 tableState = table,
@@ -162,7 +162,7 @@ class AdvanceAutomaticRuleDecisionUseCaseTest {
     fun `automatic step leading to player input requires timing configuration`() = runTest {
         val repository = FakeGameRepository()
         val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
-        val table = FakeTableStateFactory.create(config = RiichiRuleConfig())
+        val table = FakeRiichiTableStateFactory.create(config = RiichiRuleConfig())
         val game = Game(
             tableState = table,
             flowConfig = GameFlowConfig(),

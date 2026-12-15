@@ -6,13 +6,13 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.withRedFives
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.withRedFives
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -73,7 +73,7 @@ class RiichiLegalActionValidatorFuritenTest {
             discardPile = fakeDiscardPile,
             components = (riichiState).merge((ComponentSet.EMPTY.with(RiichiPlayerComponents.PERMANENT_FURITEN, Unit))),
         )
-        val tableState = FakeTableStateFactory.create(
+        val tableState = FakeRiichiTableStateFactory.create(
             players = listOf(player),
         )
         // 他家打普通5萬
@@ -125,7 +125,7 @@ class RiichiLegalActionValidatorFuritenTest {
             discardPile = fakeDiscardPile,
             components = (riichiState).merge((ComponentSet.EMPTY.with(RiichiPlayerComponents.PERMANENT_FURITEN, Unit))),
         )
-        val tableState = FakeTableStateFactory.create(
+        val tableState = FakeRiichiTableStateFactory.create(
             players = listOf(player),
         )
         // 他家打赤5萬
@@ -173,7 +173,7 @@ class RiichiLegalActionValidatorFuritenTest {
         // 建立已放過5萬的狀態
         player = player.addPassedTile(Tile.Numeric(Tile.Suit.Character, 5))
 
-        val tableState = FakeTableStateFactory.create(
+        val tableState = FakeRiichiTableStateFactory.create(
             players = listOf(player),
         )
         // 他家打5萬
@@ -223,7 +223,7 @@ class RiichiLegalActionValidatorFuritenTest {
         // 放過普通5萬
         player = player.addPassedTile(Tile.Numeric(Tile.Suit.Character, 5))
 
-        val tableState = FakeTableStateFactory.create(
+        val tableState = FakeRiichiTableStateFactory.create(
             players = listOf(player),
         )
         // 他家打赤5萬
@@ -269,7 +269,7 @@ class RiichiLegalActionValidatorFuritenTest {
             discardPile = FakeDiscardPile(),
             components = (riichiState).merge((ComponentSet.EMPTY.with(RiichiPlayerComponents.PERMANENT_FURITEN, Unit))),
         )
-        val tableState = FakeTableStateFactory.create(players = listOf(player))
+        val tableState = FakeRiichiTableStateFactory.create(players = listOf(player))
         val incomingTile = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Character, 5))
 
         val actions = validator.getLegalActions(LegalActionTestContexts.discard(tableState, player, RelativeDirection.Across, incomingTile))
@@ -318,7 +318,7 @@ class RiichiLegalActionValidatorFuritenTest {
         val player = twoSidedWaitPlayer(discardPile = discardPileOf(Tile.Numeric(Tile.Suit.Character, 1)))
         val drawnTile = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Character, 4))
 
-        val actions = validator.getLegalActions(LegalActionTestContexts.ownTurnWithDraw(FakeTableStateFactory.create(players = listOf(player)), player, drawnTile))
+        val actions = validator.getLegalActions(LegalActionTestContexts.ownTurnWithDraw(FakeRiichiTableStateFactory.create(players = listOf(player)), player, drawnTile))
 
         assertTrue(actions.any { it is GameAction.Tsumo }, "Tsumo should stay legal while in discard furiten")
     }
@@ -370,7 +370,7 @@ class RiichiLegalActionValidatorFuritenTest {
         val incomingTile = FakeIdentifiedTileFactory.create(tile)
         return validator.getLegalActions(
             context = LegalActionTestContexts.discard(
-                tableState = FakeTableStateFactory.create(players = listOf(player)),
+                tableState = FakeRiichiTableStateFactory.create(players = listOf(player)),
                 player = player,
                 sourceDirection = RelativeDirection.Across,
                 discardedTile = incomingTile,

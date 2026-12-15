@@ -162,12 +162,15 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledComponentValidator
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledWinCelebrationCueResolverRegistry
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledComponentValidator
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledWinCelebrationCueResolverRegistry
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.failOnSkippedHistoryEvent
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.WinPresentationSegment
@@ -175,11 +178,8 @@ import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.flow.server.game.service.RecordingGameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -663,7 +663,7 @@ class GameFlowCoordinatorTest {
         val fixtures = Fixtures()
         val playerId = Uuid.random()
         val game = Game(
-            tableState = FakeTableStateFactory.create(
+            tableState = FakeRiichiTableStateFactory.create(
                 id = gameId,
                 players = listOf(FakeMahjongPlayerFactory.create(id = playerId)),
             ),
@@ -700,7 +700,7 @@ class GameFlowCoordinatorTest {
         )
         val other = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)
         val game = Game(
-            tableState = FakeTableStateFactory.create(
+            tableState = FakeRiichiTableStateFactory.create(
                 id = gameId,
                 players = listOf(forcedPlayer, other),
                 config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -735,7 +735,7 @@ class GameFlowCoordinatorTest {
             components = riichiDeclarationComponents(),
         )
         val game = Game(
-            tableState = FakeTableStateFactory.create(
+            tableState = FakeRiichiTableStateFactory.create(
                 id = gameId,
                 players = listOf(discarder, respondent),
                 config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -769,7 +769,7 @@ class GameFlowCoordinatorTest {
             initialSeat = Wind.SOUTH,
             components = riichiDeclarationComponents(),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(forcedPlayer, ai),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -959,7 +959,7 @@ class GameFlowCoordinatorTest {
         val lastDrawn = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 1))
         val forcedPlayer = FakeMahjongPlayerFactory.create(id = forcedPlayerId, initialSeat = Wind.EAST, hand = Hand(lastDrawn = lastDrawn))
         val ai = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH, components = riichiDeclarationComponents())
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(forcedPlayer, ai),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -983,7 +983,7 @@ class GameFlowCoordinatorTest {
     fun `test advance automated player step returns false while presentation is busy`() = runTest {
         val fixtures = Fixtures()
         val player = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST)
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(player))
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(player))
         fixtures.gameRepo.setTableState(table)
         fixtures.presentationBusyGate.setBusy(gameId, true)
 
@@ -1013,7 +1013,7 @@ class GameFlowCoordinatorTest {
         val playerId = Uuid.random()
         val player = FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST)
         val otherPlayer = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(player, otherPlayer),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -1053,7 +1053,7 @@ class GameFlowCoordinatorTest {
             },
         )
         val playerId = Uuid.random()
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(
                 FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST),
@@ -1115,7 +1115,7 @@ class GameFlowCoordinatorTest {
                 }
             },
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST), FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -2114,7 +2114,7 @@ class GameFlowCoordinatorTest {
      * @param playerId 莊家，也是下一個摸牌的玩家。
      * @return 下一次摸牌就會流局的桌況。
      */
-    private fun exhaustedWallTable(playerId: Uuid): TableState = FakeTableStateFactory.create(
+    private fun exhaustedWallTable(playerId: Uuid): TableState = FakeRiichiTableStateFactory.create(
         id = gameId,
         players = listOf(
             FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST),
@@ -2132,7 +2132,7 @@ class GameFlowCoordinatorTest {
             ruleDecisionResolvers = RuleDecisionResolverRegistry().apply { register(TimedConfirmationResolver(setOf(RuleDecisionTiming.ROUND_END))) },
         )
         val playerId = Uuid.random()
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(
                 FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST),
@@ -2158,7 +2158,7 @@ class GameFlowCoordinatorTest {
         val fixtures = Fixtures(ruleModuleDecorator = ::MissingExhaustiveDrawSettlementRuleModule)
         val playerId = Uuid.random()
         val player = FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(player),
             config = RiichiRuleConfig(),
@@ -2181,7 +2181,7 @@ class GameFlowCoordinatorTest {
         val fixtures = Fixtures(ruleModuleDecorator = ::ThrowingExhaustiveDrawRuleModule)
         val playerId = Uuid.random()
         val player = FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(player),
             config = RiichiRuleConfig(),
@@ -2205,7 +2205,7 @@ class GameFlowCoordinatorTest {
         val fixtures = Fixtures(ruleModuleDecorator = ::CancellingExhaustiveDrawRuleModule, failurePolicy = ISOLATE_EVERY_FAILURE)
         val playerId = Uuid.random()
         val player = FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(player),
             config = RiichiRuleConfig(),
@@ -2230,7 +2230,7 @@ class GameFlowCoordinatorTest {
             initialSeat = Wind.EAST,
             hand = Hand(lastDrawn = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Bamboo, 5))),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(ai, FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)),
             config = RiichiRuleConfig(),
@@ -2298,7 +2298,7 @@ class GameFlowCoordinatorTest {
             initialSeat = Wind.SOUTH,
             hand = Hand(melds = kanMeldsOf(Tile.Honor.West, Tile.Honor.North)),
         )
-        return FakeTableStateFactory.create(
+        return FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(dealer, other),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -2336,7 +2336,7 @@ class GameFlowCoordinatorTest {
         val playerId = Uuid.random()
         val lastDrawn = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 1))
         val player = FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST, hand = Hand(lastDrawn = lastDrawn))
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(player), config = RiichiRuleConfig(gameLength = RiichiGameLength.East), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(player), config = RiichiRuleConfig(gameLength = RiichiGameLength.East), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table)
 
         val result = fixtures.coordinator.dispatchThenDrive(gameId, playerId, GameCommand.Discard(lastDrawn.id))
@@ -2382,7 +2382,7 @@ class GameFlowCoordinatorTest {
             components = riichiDeclarationComponents(),
         )
         fixtures.gameRepo.setTableState(
-            state = FakeTableStateFactory.create(
+            state = FakeRiichiTableStateFactory.create(
                 id = gameId,
                 config = RiichiRuleConfig(),
                 players = listOf(player, FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH, components = riichiDeclarationComponents())),
@@ -2477,7 +2477,7 @@ class GameFlowCoordinatorTest {
             components = riichiDeclarationComponents(),
         ).copy(score = 25000)
         onDiscarder(other.id)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(winner, other),
             config = RiichiRuleConfig(),
@@ -2528,7 +2528,7 @@ class GameFlowCoordinatorTest {
         val bystanders = listOf(Wind.WEST, Wind.NORTH).map { wind ->
             FakeMahjongPlayerFactory.create(initialSeat = wind, components = riichiDeclarationComponents()).copy(score = 25000)
         }
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(winner, other) + bystanders,
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -2581,7 +2581,7 @@ class GameFlowCoordinatorTest {
         val others = listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { wind ->
             FakeMahjongPlayerFactory.create(initialSeat = wind, components = riichiDeclarationComponents()).copy(score = 25000)
         }
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(winner) + others,
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -2897,7 +2897,7 @@ class GameFlowCoordinatorTest {
         val bystanders = listOf(Wind.WEST, Wind.NORTH).map { wind ->
             FakeMahjongPlayerFactory.create(initialSeat = wind, components = riichiDeclarationComponents()).copy(score = 25000)
         }
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(winner, other) + bystanders,
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -2970,7 +2970,7 @@ class GameFlowCoordinatorTest {
             initialSeat = Wind.EAST,
             hand = Hand(tiles = kyuushuTiles.map { FakeIdentifiedTileFactory.create(it) }, lastDrawn = FakeIdentifiedTileFactory.create(Tile.Honor.North)),
         )
-        return FakeTableStateFactory.create(
+        return FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(player, FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -3014,7 +3014,7 @@ class GameFlowCoordinatorTest {
         val lastDrawn = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 1))
         val player = FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST, hand = Hand(lastDrawn = lastDrawn))
         val bystander = FakeMahjongPlayerFactory.create(id = bystanderId, initialSeat = Wind.SOUTH)
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(player, bystander), config = RiichiRuleConfig(gameLength = RiichiGameLength.East), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(player, bystander), config = RiichiRuleConfig(gameLength = RiichiGameLength.East), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table)
 
         val result = fixtures.coordinator.dispatchThenDrive(gameId, playerId, GameCommand.Discard(lastDrawn.id))
@@ -3046,7 +3046,7 @@ class GameFlowCoordinatorTest {
             hand = Hand(lastDrawn = p2LastDrawn),
             components = riichiDeclarationComponents(),
         )
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(p1, p2), config = RiichiRuleConfig(gameLength = RiichiGameLength.East), currentPlayerIndex = 1)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(p1, p2), config = RiichiRuleConfig(gameLength = RiichiGameLength.East), currentPlayerIndex = 1)
         fixtures.gameRepo.setTableState(table)
 
         val result = fixtures.coordinator.dispatchThenDrive(gameId, p2Id, GameCommand.Discard(p2LastDrawn.id))
@@ -3077,7 +3077,7 @@ class GameFlowCoordinatorTest {
             discardPile = FakeDiscardPile().discardTile(discardedTile),
         ).copy(score = 25000)
         val respondent = FakeMahjongPlayerFactory.create(id = respondentId, initialSeat = Wind.SOUTH, hand = respondentHand, components = riichiDeclarationComponents())
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(discarder, respondent),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -3137,7 +3137,7 @@ class GameFlowCoordinatorTest {
         val winners = listOf(firstWinnerId to Wind.SOUTH, secondWinnerId to Wind.WEST).map { (id, seat) ->
             FakeMahjongPlayerFactory.create(id = id, initialSeat = seat, hand = ronReadyHand(), components = riichiDeclarationComponents()).copy(score = 25000)
         }
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(discarder) + winners,
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -3315,7 +3315,7 @@ class GameFlowCoordinatorTest {
             hand = Hand(melds = listOf(existingPon), lastDrawn = robbedWhiteTile),
         ).copy(score = 25000)
         val robber = FakeMahjongPlayerFactory.create(id = robberId, initialSeat = Wind.SOUTH, hand = robberHand, components = riichiDeclarationComponents())
-        return FakeTableStateFactory.create(
+        return FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(declarer, robber),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -3380,7 +3380,7 @@ class GameFlowCoordinatorTest {
         val playerId = Uuid.random()
         val drawnTile = FakeIdentifiedTileFactory.create(Tile.Honor.East)
         val player = FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(player),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -3407,7 +3407,7 @@ class GameFlowCoordinatorTest {
         val fixtures = Fixtures()
         val playerId = Uuid.random()
         val player = FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(player),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -3430,7 +3430,7 @@ class GameFlowCoordinatorTest {
         val fixtures = Fixtures()
         val playerId = Uuid.random()
         val player = FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(player),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -3473,7 +3473,7 @@ class GameFlowCoordinatorTest {
         val east4 = FakeIdentifiedTileFactory.create(Tile.Honor.East)
         val rinshanTile = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 1))
         val player = FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST, hand = Hand(tiles = listOf(east1, east2, east3), lastDrawn = east4))
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(player),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -3505,7 +3505,7 @@ class GameFlowCoordinatorTest {
         val easts = List(4) { FakeIdentifiedTileFactory.create(Tile.Honor.East) }
         val others = listOf(FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 9)), FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Bamboo, 9)))
         val player = FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST, hand = Hand(tiles = easts.take(3) + others, lastDrawn = easts[3]))
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(player),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -3547,7 +3547,7 @@ class GameFlowCoordinatorTest {
         val pon = Meld(MeldType.Pon, whites.take(3), sourceTile = whites[2], sourceDirection = RelativeDirection.Left, publiclyRevealedTileIds = whites.take(3).map { it.id }.toSet(), faceDownTileIds = emptySet())
         val declarer = FakeMahjongPlayerFactory.create(id = declarerId, initialSeat = Wind.EAST, hand = Hand(melds = listOf(pon), lastDrawn = whites[3])).copy(score = 25000)
         val robber = FakeMahjongPlayerFactory.create(id = robberId, initialSeat = Wind.SOUTH, hand = ronReadyHand(), components = riichiDeclarationComponents())
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(declarer, robber),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -3587,7 +3587,7 @@ class GameFlowCoordinatorTest {
         val otherPlayerId = Uuid.random()
         val currentPlayer = FakeMahjongPlayerFactory.create(id = currentPlayerId, initialSeat = Wind.EAST)
         val other = FakeMahjongPlayerFactory.create(id = otherPlayerId, initialSeat = Wind.SOUTH)
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(currentPlayer, other), config = RiichiRuleConfig(gameLength = RiichiGameLength.East), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(currentPlayer, other), config = RiichiRuleConfig(gameLength = RiichiGameLength.East), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table)
 
         val result = fixtures.coordinator.dispatchThenDrive(gameId, otherPlayerId, GameCommand.Draw)
@@ -3611,7 +3611,7 @@ class GameFlowCoordinatorTest {
         )
         val otherPlayer = FakeMahjongPlayerFactory.create(id = otherPlayerId, initialSeat = Wind.SOUTH)
         fixtures.gameRepo.setTableState(
-            state = FakeTableStateFactory.create(
+            state = FakeRiichiTableStateFactory.create(
                 id = gameId,
                 players = listOf(currentPlayer, otherPlayer),
                 config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -3651,7 +3651,7 @@ class GameFlowCoordinatorTest {
             components = riichiDeclarationComponents(),
         )
         val drawnTile = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Bamboo, 5))
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(human, ai),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -3697,7 +3697,7 @@ class GameFlowCoordinatorTest {
         // 若 AI 選擇過牌（而非碰），輪到的下一位就是它自己、需要先摸牌——牌山至少要有 1 張牌，
         // 否則會撞上牌山摸盡 → 一般流局 → 連莊/過莊判定，讓這個測試意外變成在測完全不同的情境。
         val nextDrawTile = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Bamboo, 9))
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(human, ai),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -3731,7 +3731,7 @@ class GameFlowCoordinatorTest {
         val other = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)
         // 一局制（OneGame，totalRounds = 1）且已經是 roundNumber = 1，下一次過莊判定就會讓
         // isMatchOver 成立；牌山已空，AI 輪到自己回合但尚未摸牌，會不斷被判斷「該幫它摸牌」。
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(ai, other),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.OneGame),
@@ -3766,7 +3766,7 @@ class GameFlowCoordinatorTest {
             components = riichiDeclarationComponents(),
         )
         val other = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH, components = riichiDeclarationComponents())
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(ai, other),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.OneGame),
@@ -3942,7 +3942,7 @@ class GameFlowCoordinatorTest {
             hand = Hand(lastDrawn = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Bamboo, 5))),
             components = riichiDeclarationComponents(),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(ai, FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)),
             config = RiichiRuleConfig(),
@@ -4066,7 +4066,7 @@ class GameFlowCoordinatorTest {
      */
     @Test
     fun `a match replaced during a public resume is never written`() = runTest {
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST), FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -5714,7 +5714,7 @@ class GameFlowCoordinatorTest {
         val others = listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { wind ->
             FakeMahjongPlayerFactory.create(initialSeat = wind, components = riichiDeclarationComponents()).copy(score = 25000)
         }
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(winner) + others,
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -5751,7 +5751,7 @@ class GameFlowCoordinatorTest {
      * @return 對局。
      */
     private fun forcedDraw(playerId: Uuid): Game = Game(
-        tableState = FakeTableStateFactory.create(
+        tableState = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(
                 FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST),
@@ -5785,7 +5785,7 @@ class GameFlowCoordinatorTest {
      */
     private suspend fun Fixtures.seedDrawTurn(playerId: Uuid, staleSave: Boolean = false) {
         gameRepo.setTableState(
-            state = FakeTableStateFactory.create(
+            state = FakeRiichiTableStateFactory.create(
                 id = gameId,
                 players = listOf(FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST)),
                 config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -5811,7 +5811,7 @@ class GameFlowCoordinatorTest {
      * @return 對局。
      */
     private fun forcedTurn(playerId: Uuid): Game = Game(
-        tableState = FakeTableStateFactory.create(
+        tableState = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(
                 FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST, hand = Hand(lastDrawn = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 1)))),
@@ -5868,7 +5868,7 @@ class GameFlowCoordinatorTest {
             components = riichiDeclarationComponents(),
         )
         val human = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(ai, human),
             config = RiichiRuleConfig(),
@@ -5904,7 +5904,7 @@ class GameFlowCoordinatorTest {
         strategy.gameRepo = fixtures.gameRepo
         val humanId = Uuid.random()
         val aiId = Uuid.random()
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(
                 FakeMahjongPlayerFactory.create(id = humanId, initialSeat = Wind.EAST),
@@ -5949,7 +5949,7 @@ class GameFlowCoordinatorTest {
             register(TimedConfirmationResolver(setOf(RuleDecisionTiming.DRAW_FOLLOW_UP)))
         }
         val fixtures = Fixtures(ruleDecisionResolvers = resolvers)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(
                 FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST),
@@ -6228,7 +6228,7 @@ class GameFlowCoordinatorTest {
             extraStrategies = mapOf(FIXED_RULE_DECISION_STRATEGY_KEY to FixedRuleDecisionStrategy),
             ruleDecisionResolvers = resolvers,
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(
                 FakeMahjongPlayerFactory.create(id = humanId, initialSeat = Wind.EAST),
@@ -6311,7 +6311,7 @@ class GameFlowCoordinatorTest {
             hand = Hand(lastDrawn = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Bamboo, 5))),
             components = riichiDeclarationComponents(),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(ai, FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)),
             config = RiichiRuleConfig(),
@@ -6340,7 +6340,7 @@ class GameFlowCoordinatorTest {
         val fixtures = Fixtures(extraStrategies = mapOf(HANGING_STRATEGY_KEY to HangingStrategy), ruleDecisionResolvers = resolvers)
         val humanId = Uuid.random()
         val aiId = Uuid.random()
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(
                 FakeMahjongPlayerFactory.create(id = humanId, initialSeat = Wind.EAST),
@@ -6878,7 +6878,7 @@ class GameFlowCoordinatorTest {
     fun `a command sent on a player's behalf applies only to the game it was decided on`() = runTest {
         val fixtures = Fixtures()
         val playerId = Uuid.random()
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST)),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -6905,7 +6905,7 @@ class GameFlowCoordinatorTest {
         val fixtures = Fixtures(playerPresence = PlayerPresence { online })
         val playerId = Uuid.random()
         fixtures.gameRepo.setTableState(
-            state = FakeTableStateFactory.create(
+            state = FakeRiichiTableStateFactory.create(
                 id = gameId,
                 players = listOf(FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST)),
                 config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -6931,7 +6931,7 @@ class GameFlowCoordinatorTest {
         val fixtures = Fixtures(playerPresence = PlayerPresence { online })
         val playerId = Uuid.random()
         fixtures.gameRepo.setTableState(
-            state = FakeTableStateFactory.create(
+            state = FakeRiichiTableStateFactory.create(
                 id = gameId,
                 players = listOf(FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST)),
                 config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -7148,7 +7148,7 @@ class GameFlowCoordinatorTest {
                 },
             )
             fixtures.gameRepo.setTableState(
-                state = FakeTableStateFactory.create(
+                state = FakeRiichiTableStateFactory.create(
                     id = gameId,
                     config = RiichiRuleConfig(),
                     players = listOf(
@@ -7200,7 +7200,7 @@ class GameFlowCoordinatorTest {
             )
             val playerId = Uuid.random()
             fixtures.gameRepo.setTableState(
-                state = FakeTableStateFactory.create(
+                state = FakeRiichiTableStateFactory.create(
                     id = gameId,
                     config = RiichiRuleConfig(),
                     players = listOf(
@@ -7246,7 +7246,7 @@ class GameFlowCoordinatorTest {
     fun `a human command is rejected inside its write when a continuation wait appears after its read`() = runTest {
         val playerId = Uuid.random()
         suspend fun seed(fixtures: Fixtures): Game {
-            val table = FakeTableStateFactory.create(
+            val table = FakeRiichiTableStateFactory.create(
                 id = gameId,
                 players = listOf(FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST)),
                 config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -8030,7 +8030,7 @@ class GameFlowCoordinatorTest {
             hand = Hand(lastDrawn = p2LastDrawn),
             components = riichiDeclarationComponents(),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(p1, p2),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -8192,7 +8192,7 @@ class GameFlowCoordinatorTest {
         val others = listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { wind ->
             FakeMahjongPlayerFactory.create(initialSeat = wind, components = riichiDeclarationComponents()).copy(score = 25000)
         }
-        return FakeTableStateFactory.create(
+        return FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(winner) + others,
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -8339,7 +8339,7 @@ class GameFlowCoordinatorTest {
         val fixtures = Fixtures(ruleModuleDecorator = countingExhaustiveDraw { settlementCalls++ })
         val aiId = Uuid.random()
         val ai = FakeMahjongPlayerFactory.create(id = aiId, initialSeat = Wind.EAST, components = riichiDeclarationComponents())
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(ai, FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -8531,7 +8531,7 @@ class GameFlowCoordinatorTest {
         val fixtures = Fixtures(ruleDecisionResolvers = failingRoundEndWindow { onRoundEndWindow() })
         val aiId = Uuid.random()
         val ai = FakeMahjongPlayerFactory.create(id = aiId, initialSeat = Wind.EAST, components = riichiDeclarationComponents())
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(ai, FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -8559,7 +8559,7 @@ class GameFlowCoordinatorTest {
         val fixtures = Fixtures(ruleModuleDecorator = countingExhaustiveDraw { settlementCalls++ })
         val aiId = Uuid.random()
         val ai = FakeMahjongPlayerFactory.create(id = aiId, initialSeat = Wind.EAST, components = riichiDeclarationComponents())
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(ai, FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -8586,7 +8586,7 @@ class GameFlowCoordinatorTest {
         val fixtures = Fixtures()
         val aiId = Uuid.random()
         val ai = FakeMahjongPlayerFactory.create(id = aiId, initialSeat = Wind.EAST, components = riichiDeclarationComponents())
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(ai, FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -9708,7 +9708,7 @@ class GameFlowCoordinatorTest {
                 val easts = List(4) { FakeIdentifiedTileFactory.create(Tile.Honor.East) }
                 val player = FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST, hand = Hand(tiles = easts.take(3), lastDrawn = easts[3]))
                 fixtures.gameRepo.setTableState(
-                    state = FakeTableStateFactory.create(
+                    state = FakeRiichiTableStateFactory.create(
                         id = gameId,
                         players = listOf(player, FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)),
                         config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -9727,7 +9727,7 @@ class GameFlowCoordinatorTest {
                     FakeMahjongPlayerFactory.create(initialSeat = seat, hand = Hand(tiles = listOf(FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 9)))), components = riichiDeclarationComponents())
                 }
                 fixtures.gameRepo.setTableState(
-                    state = FakeTableStateFactory.create(
+                    state = FakeRiichiTableStateFactory.create(
                         id = gameId,
                         players = listOf(puller) + bystanders,
                         config = ThreePlayerRiichiRuleConfig(),
@@ -9912,7 +9912,7 @@ class GameFlowCoordinatorTest {
     private suspend fun Fixtures.seedExhaustedAiTurn(aiId: Uuid, strategyKey: String, holdingDrawnTile: Boolean = false) {
         val drawn = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Bamboo, 5)).takeIf { holdingDrawnTile }
         val ai = FakeMahjongPlayerFactory.create(id = aiId, initialSeat = Wind.EAST, hand = Hand(lastDrawn = drawn), components = riichiDeclarationComponents())
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(ai, FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)),
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -10092,7 +10092,7 @@ class GameFlowCoordinatorTest {
         val gate = BusyAfterReconcileGate(turnsBusy = false)
         val fixtures = Fixtures(busyGate = gate)
         val playerId = Uuid.random()
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(
                 FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST, hand = Hand(lastDrawn = FakeIdentifiedTileFactory.create(Tile.Honor.East))),
@@ -10125,7 +10125,7 @@ class GameFlowCoordinatorTest {
         )
         fixtures.gameRepo.setGame(
             game = Game(
-                tableState = FakeTableStateFactory.create(
+                tableState = FakeRiichiTableStateFactory.create(
                     id = gameId,
                     players = listOf(discarder, respondent),
                     config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -10179,7 +10179,7 @@ class GameFlowCoordinatorTest {
             hand = Hand(lastDrawn = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Bamboo, 5))),
             components = riichiDeclarationComponents(),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(ai, FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)),
             config = RiichiRuleConfig(),
@@ -10226,7 +10226,7 @@ class GameFlowCoordinatorTest {
     ): Game {
         val seats = listOf(Wind.EAST, Wind.SOUTH, Wind.WEST, Wind.NORTH)
         val game = Game(
-            tableState = FakeTableStateFactory.create(
+            tableState = FakeRiichiTableStateFactory.create(
                 id = id,
                 players = players.mapIndexed { index, playerId -> FakeMahjongPlayerFactory.create(id = playerId, initialSeat = seats[index]) },
                 config = RiichiRuleConfig(),

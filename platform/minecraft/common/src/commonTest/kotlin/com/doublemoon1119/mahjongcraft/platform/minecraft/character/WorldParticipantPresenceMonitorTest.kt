@@ -17,7 +17,8 @@ import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegist
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MinecraftMatchAbortReasonIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MissingAiPlayerPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableInteractionReach
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -189,7 +190,7 @@ class WorldParticipantPresenceMonitorTest {
         val store = AuthoritativeStateStore()
         val game = game()
         store.update { state -> AuthoritativeStateUpdate(state.copy(games = state.games + (game.id to game)), Unit) }
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         repository.updateGame(game.id) { current -> current!!.copy(automaticControlRevision = 1L) to Unit }
 
         monitor(available = { _, _ -> false }, abort = formalAbort(store)::abortWhile).reconcile(listOf(game))

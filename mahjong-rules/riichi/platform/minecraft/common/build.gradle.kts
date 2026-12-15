@@ -20,6 +20,8 @@ kotlin {
             // 測試用 Minecraft common 的 registry 實作確認登記結果。
             implementation(project(":minecraft_common"))
             implementation(project(":testing:testing-mahjong-logic"))
+            implementation(project(":mahjong-rules:mahjong-rules-testing"))
+            implementation(project(":mahjong-rules:riichi:mahjong-rules-riichi-testing"))
             implementation(project(":testing:testing-mahjong-flow"))
         }
     }

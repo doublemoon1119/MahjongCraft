@@ -42,13 +42,13 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiDeclaration
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiWallProgress
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDoraIndicatorFace
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDoraIndicatorFace
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -261,7 +261,7 @@ class ThreePlayerRiichiRuleModuleTest {
     fun `test north draw takes a rinshan tile and counts separately from kan draws`() {
         val deadWall = List(14) { FakeIdentifiedTileFactory.create(Tile.Honor.White) }
         val liveWall = List(4) { FakeIdentifiedTileFactory.create(bamboo(it + 1)) }
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             config = config,
             tileWall = TileWall(liveWall),
             reservedWallTiles = deadWall,
@@ -289,7 +289,7 @@ class ThreePlayerRiichiRuleModuleTest {
         val firstIndicator = FakeIdentifiedTileFactory.create(Tile.Honor.West)
         val deadWall = rinshan + firstIndicator + List(5) { FakeIdentifiedTileFactory.create(Tile.Honor.White) }
         val liveWall = List(10) { FakeIdentifiedTileFactory.create(bamboo((it % 9) + 1)) }
-        var state = FakeTableStateFactory.create(
+        var state = FakeRiichiTableStateFactory.create(
             config = config,
             tileWall = TileWall(liveWall),
             reservedWallTiles = deadWall,
@@ -325,7 +325,7 @@ class ThreePlayerRiichiRuleModuleTest {
         val rinshan = List(8) { FakeIdentifiedTileFactory.create(Tile.Honor.Green) }
         val indicatorStacks = List(6) { FakeIdentifiedTileFactory.create(dot(it + 1)) }
         val liveWall = List(10) { FakeIdentifiedTileFactory.create(bamboo((it % 9) + 1)) }
-        var state = FakeTableStateFactory.create(
+        var state = FakeRiichiTableStateFactory.create(
             config = config,
             tileWall = TileWall(liveWall),
             reservedWallTiles = rinshan + indicatorStacks,
@@ -540,7 +540,7 @@ class ThreePlayerRiichiRuleModuleTest {
         val players = scores.mapIndexed { index, score ->
             FakeMahjongPlayerFactory.create(initialSeat = Wind.entries[index]).copy(score = score)
         }
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             players = players,
             dealerPlayerId = players[(roundNumber - 1) % 3].id,
             config = eastModule.config,
@@ -574,7 +574,7 @@ class ThreePlayerRiichiRuleModuleTest {
         components: ComponentSet = riichiTableComponents(potPoints = 0),
         reservedWallTiles: List<IdentifiedTile> = emptyList(),
         comboCount: Int = 0,
-    ): TableState = FakeTableStateFactory.create(
+    ): TableState = FakeRiichiTableStateFactory.create(
         players = players,
         config = config,
         components = components,

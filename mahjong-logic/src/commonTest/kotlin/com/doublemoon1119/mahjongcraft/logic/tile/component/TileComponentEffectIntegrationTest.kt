@@ -13,8 +13,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.tile.component.platform.resolveTileComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -30,7 +30,7 @@ class TileComponentEffectIntegrationTest {
         val base = ThreePlayerRiichiRuleModule("test:rule", config)
         val players = List(3) { FakeMahjongPlayerFactory.create(hand = Hand()) }
         val tile = IdentifiedTile(Uuid.random(), Tile.Numeric(Tile.Suit.Dot, 5))
-        val table = FakeTableStateFactory.create(players = players, config = config).copy(tileWall = TileWall(listOf(tile)))
+        val table = FakeRiichiTableStateFactory.create(players = players, config = config).copy(tileWall = TileWall(listOf(tile)))
         val rule = object : MahjongRuleModule<ThreePlayerRiichiRuleConfig> by base {
             override fun describeTileComponents(tableState: TableState): List<TileComponentDescription> = listOf(
                 element = TileComponentDescription(
@@ -69,7 +69,7 @@ class TileComponentEffectIntegrationTest {
         val config = ThreePlayerRiichiRuleConfig()
         val rule = ThreePlayerRiichiRuleModule("test:rule", config)
         val tile = IdentifiedTile(Uuid.random(), Tile.Honor.North)
-        val table = FakeTableStateFactory.create(config = config).copy(tileWall = TileWall(listOf(tile)))
+        val table = FakeRiichiTableStateFactory.create(config = config).copy(tileWall = TileWall(listOf(tile)))
         val registry = registry()
         registry.registerEffect(
             definition = ComponentEffectDefinition(

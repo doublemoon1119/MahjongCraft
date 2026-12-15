@@ -31,7 +31,9 @@ kotlin {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
             implementation(project(":testing:testing-mahjong-flow"))
+            implementation(project(":mahjong-rules:mahjong-rules-testing"))
             implementation(project(":testing:testing-mahjong-logic"))
+            implementation(project(":mahjong-rules:riichi:mahjong-rules-riichi-testing"))
         }
     }
 }

@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.uuid.Uuid
 
@@ -23,7 +23,7 @@ internal class FakePresentationMatchLookup : PresentationMatchLookup {
      */
     fun host(venueId: Uuid, matchId: Uuid = Uuid.random(), openingGeneration: Long = 0L, roundSerial: Int = 0): Game {
         val game = Game(
-            tableState = FakeTableStateFactory.create(id = venueId, config = RiichiRuleConfig()).copy(roundSerial = roundSerial),
+            tableState = FakeRiichiTableStateFactory.create(id = venueId, config = RiichiRuleConfig()).copy(roundSerial = roundSerial),
             flowConfig = GameFlowConfig(),
             matchId = matchId,
             openingGeneration = openingGeneration,

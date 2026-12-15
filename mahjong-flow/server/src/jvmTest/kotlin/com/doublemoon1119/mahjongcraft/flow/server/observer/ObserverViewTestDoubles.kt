@@ -27,11 +27,11 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlin.time.Duration
@@ -347,7 +347,7 @@ internal fun testRoom(id: Uuid, hostId: Uuid, members: List<Uuid> = emptyList(),
  * @return 測試對局。
  */
 internal fun testGame(id: Uuid, hostId: Uuid, secondId: Uuid = Uuid.random(), secondIsAi: Boolean = false): Game = Game(
-    tableState = FakeTableStateFactory.create(
+    tableState = FakeRiichiTableStateFactory.create(
         id = id,
         players = listOf(
             FakeMahjongPlayerFactory.create(seatWind = Wind.EAST, id = hostId),
@@ -369,7 +369,7 @@ internal fun testGame(id: Uuid, hostId: Uuid, secondId: Uuid = Uuid.random(), se
  * @return 測試對局。
  */
 internal fun timedGame(id: Uuid, hostId: Uuid, secondId: Uuid = Uuid.random()): Game = testGame(id, hostId, secondId).copy(
-    tableState = FakeTableStateFactory.create(
+    tableState = FakeRiichiTableStateFactory.create(
         id = id,
         players = listOf(
             FakeMahjongPlayerFactory.create(seatWind = Wind.EAST, id = hostId, hand = FakeHandFactory.create(lastDrawn = Tile.Honor.East)),

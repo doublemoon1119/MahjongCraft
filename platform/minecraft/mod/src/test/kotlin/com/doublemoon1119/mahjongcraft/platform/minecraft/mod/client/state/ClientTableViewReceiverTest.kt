@@ -37,9 +37,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAsse
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -311,7 +311,7 @@ class ClientTableViewReceiverTest {
 
     /** 一人對局的內容。 */
     private fun game(tableId: Uuid): ObserverBaseDto.Game {
-        val snapshot = FakeTableStateFactory.create(id = tableId, players = listOf(FakeMahjongPlayerFactory.create()), config = RiichiRuleConfig())
+        val snapshot = FakeRiichiTableStateFactory.create(id = tableId, players = listOf(FakeMahjongPlayerFactory.create()), config = RiichiRuleConfig())
             .toSnapshot(visibleHandPlayerIds = emptySet())
         return ObserverBaseDto.Game(
             matchId = Uuid.random().toString(),

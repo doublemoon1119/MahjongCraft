@@ -13,10 +13,10 @@ import com.doublemoon1119.mahjongcraft.logic.table.RankablePlayer
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.history.matchRanks
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.uuid.Uuid
@@ -143,7 +143,7 @@ class AchievementBatchRankingTest {
     ): Game {
         val winds = listOf(Wind.EAST, Wind.SOUTH, Wind.WEST, Wind.NORTH)
         val scores = if (tied) listOf(20_000, 20_000, 10_000, 10_000) else listOf(40_000, 30_000, 20_000, 10_000)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = winds.mapIndexed { index, wind ->
                 FakeMahjongPlayerFactory.create(initialSeat = wind).copy(score = scores[index])
             },

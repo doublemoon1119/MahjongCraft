@@ -7,10 +7,10 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInMatchEndReasonIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiScoreConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -29,7 +29,7 @@ class RiichiGameEventPublicMarkerResolverTest {
                 isIppatsu = true,
             ),
         )
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             config = RiichiRuleConfig(),
             players = listOf(winner) + List(3) { FakeMahjongPlayerFactory.create() },
         )
@@ -59,7 +59,7 @@ class RiichiGameEventPublicMarkerResolverTest {
     fun `match end markers include threshold and busted players only for bust completion`() {
         val busted = FakeMahjongPlayerFactory.create().copy(score = -100)
         val safe = FakeMahjongPlayerFactory.create().copy(score = 25000)
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             config = RiichiRuleConfig(scoreConfig = RiichiScoreConfig(bustThreshold = 0)),
             players = listOf(busted, safe) + List(2) { FakeMahjongPlayerFactory.create() },
         )
@@ -83,7 +83,7 @@ class RiichiGameEventPublicMarkerResolverTest {
     /** 分數剛好等於門檻不算擊飛，且中止或其他終局原因不產生被擊飛標記。 */
     @Test
     fun `busted marker requires a completed bust reason and score below threshold`() {
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             config = RiichiRuleConfig(scoreConfig = RiichiScoreConfig(bustThreshold = 0)),
         )
         val scores = state.players.associate { it.id to 0 }
@@ -131,7 +131,7 @@ class RiichiGameEventPublicMarkerResolverTest {
     /** 沒有擊飛門檻的日麻設定不產生擊飛門檻或玩家標記。 */
     @Test
     fun `no bust threshold produces no match end markers`() {
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             config = RiichiRuleConfig(scoreConfig = RiichiScoreConfig(bustThreshold = null)),
         )
 

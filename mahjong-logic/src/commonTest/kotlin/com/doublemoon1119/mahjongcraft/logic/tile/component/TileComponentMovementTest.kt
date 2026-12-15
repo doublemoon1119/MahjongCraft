@@ -21,9 +21,9 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.isRiichiDeclaration
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -72,7 +72,7 @@ class TileComponentMovementTest {
                 TileRegion.SET_ASIDE -> player.copy(components = riichiDeclarationComponents(), tileAreas = PlayerTileAreas.EMPTY.withArea(RiichiPlayerTileAreaIds.NORTH, listOf(tile)))
                 else -> player
             }
-            val before = FakeTableStateFactory.create(config = config, players = listOf(beforePlayer)).copy(
+            val before = FakeRiichiTableStateFactory.create(config = config, players = listOf(beforePlayer)).copy(
                 tileWall = TileWall(if (region == TileRegion.WALL) listOf(tile) else emptyList()),
                 reservedWallTiles = if (region == TileRegion.RESERVED) listOf(tile) else emptyList(),
             )

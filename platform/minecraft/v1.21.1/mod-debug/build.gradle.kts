@@ -50,5 +50,7 @@ dependencies {
     testImplementation(kotlin("test"))
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(project(":testing:testing-mahjong-logic"))
+    testImplementation(project(":mahjong-rules:mahjong-rules-testing"))
+    testImplementation(project(":mahjong-rules:riichi:mahjong-rules-riichi-testing"))
     testImplementation(project(":testing:testing-mahjong-flow"))
 }

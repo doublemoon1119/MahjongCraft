@@ -17,17 +17,17 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.toRiichiSnapshotForTests
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModule
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeMeldFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.toRiichiSnapshotForTests
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -77,7 +77,7 @@ class ReadingOpponentModelTest {
             discardPile = (1..6).fold(FakeDiscardPile()) { pile, value -> pile.discardTile(FakeIdentifiedTileFactory.create(m(value))) },
         )
         val view = PositionView(
-            snapshot = FakeTableStateFactory.create(players = listOf(active, self)).toSnapshot(setOf(self.id)),
+            snapshot = FakeRiichiTableStateFactory.create(players = listOf(active, self)).toSnapshot(setOf(self.id)),
             evaluatorId = self.id,
         )
         val range = OpponentModelRegistry.NEUTRAL_READING_FACTOR_RANGE
@@ -139,7 +139,7 @@ class ReadingOpponentModelTest {
      * @return 對應桌況的局面視角。
      */
     private fun riichiView(players: List<MahjongPlayer>, self: MahjongPlayer): PositionView = PositionView(
-        snapshot = FakeTableStateFactory.create(players = players, config = RiichiRuleConfig(), components = riichiTableComponents(potPoints = 0))
+        snapshot = FakeRiichiTableStateFactory.create(players = players, config = RiichiRuleConfig(), components = riichiTableComponents(potPoints = 0))
             .toRiichiSnapshotForTests(self.id),
         evaluatorId = self.id,
     )

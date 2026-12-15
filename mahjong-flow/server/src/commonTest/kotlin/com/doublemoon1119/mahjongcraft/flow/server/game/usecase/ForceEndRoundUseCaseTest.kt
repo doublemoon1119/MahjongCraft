@@ -39,18 +39,18 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanGameLength
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.server.emptyRuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -492,7 +492,7 @@ class ForceEndRoundUseCaseTest {
          * @param riichiSticks 桌上的立直棒支數。
          * @return 桌況。
          */
-        fun riichiTable(gameId: Uuid, comboCount: Int = 0, riichiSticks: Int = 0): TableState = FakeTableStateFactory.create(
+        fun riichiTable(gameId: Uuid, comboCount: Int = 0, riichiSticks: Int = 0): TableState = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(Wind.EAST, Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(initialSeat = it).copy(score = 25_000) },
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -510,7 +510,7 @@ class ForceEndRoundUseCaseTest {
          */
         fun finalRoundTable(gameId: Uuid, scores: List<Int>): TableState {
             val players = listOf(Wind.EAST, Wind.SOUTH, Wind.WEST, Wind.NORTH).zip(scores) { wind, score -> FakeMahjongPlayerFactory.create(initialSeat = wind).copy(score = score) }
-            return FakeTableStateFactory.create(
+            return FakeRiichiTableStateFactory.create(
                 id = gameId,
                 players = players,
                 dealerPlayerId = players[3].id,
@@ -527,7 +527,7 @@ class ForceEndRoundUseCaseTest {
          * @param gameId 牌桌識別碼。
          * @return 桌況。
          */
-        fun threePlayerTable(gameId: Uuid): TableState = FakeTableStateFactory.create(
+        fun threePlayerTable(gameId: Uuid): TableState = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(Wind.EAST, Wind.SOUTH, Wind.WEST).map { FakeMahjongPlayerFactory.create(initialSeat = it).copy(score = 35_000) },
             config = ThreePlayerRiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -541,7 +541,7 @@ class ForceEndRoundUseCaseTest {
          * @param gameId 牌桌識別碼。
          * @return 桌況。
          */
-        fun taiwanTable(gameId: Uuid): TableState = FakeTableStateFactory.create(
+        fun taiwanTable(gameId: Uuid): TableState = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(Wind.EAST, Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(initialSeat = it, discardPile = TaiwanDiscardPile()).copy(score = 25_000) },
             config = TaiwanRuleConfig(gameLength = TaiwanGameLength.East),

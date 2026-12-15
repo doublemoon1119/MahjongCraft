@@ -16,7 +16,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationEnt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSpaceCellDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSpaceObstructionDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSpaceObstructionPayloadDto
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledNetworkJson
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledNetworkJson
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest

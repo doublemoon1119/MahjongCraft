@@ -12,10 +12,10 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiWallProgress
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiWallProgress
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.toTableComponentPatch
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -31,7 +31,7 @@ class SelfDeclarationApplierTest {
         val drawnTile = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Character, 1))
         val remainingTile = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Character, 2))
         val reservedTile = FakeIdentifiedTileFactory.create(Tile.Honor.White)
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             turnPhase = TurnPhase.AwaitingAction,
             tileWall = TileWall(listOf(drawnTile, remainingTile)),
             reservedWallTiles = listOf(reservedTile),
@@ -65,7 +65,7 @@ class SelfDeclarationApplierTest {
     fun `test rejects a supplemental draw result that violates tile conservation`() {
         val liveTile = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 1))
         val reservedTile = FakeIdentifiedTileFactory.create(Tile.Honor.Green)
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             turnPhase = TurnPhase.AwaitingAction,
             tileWall = TileWall(listOf(liveTile)),
             reservedWallTiles = listOf(reservedTile),
@@ -100,7 +100,7 @@ class SelfDeclarationApplierTest {
         val loweredTile = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Character, 1))
         val replenishment = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Character, 2))
         val reservedTiles = List(4) { FakeIdentifiedTileFactory.create(Tile.Honor.White) }
-        val beforeState = FakeTableStateFactory.create(
+        val beforeState = FakeRiichiTableStateFactory.create(
             turnPhase = TurnPhase.AwaitingAction,
             config = RiichiRuleConfig(),
             tileWall = TileWall(listOf(loweredTile, replenishment)),

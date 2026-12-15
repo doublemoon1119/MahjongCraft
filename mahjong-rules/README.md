@@ -20,3 +20,6 @@ Each rule folder has a `rule` module with the rule itself and, under `platform/m
 with its Minecraft presentation and one module per Minecraft version with the rule's advancements in that
 version's format. The presentation module uses only the rule and the public
 [Minecraft API](../platform/minecraft/api/README.md), the same way a third-party Minecraft extension does.
+A rule whose fixtures are shared by other modules' tests also has a `testing` module, for example
+[Riichi's](riichi/testing/README.md); fixtures used only by the rule's own tests stay in its test sources.
+Fixtures that need every built-in rule at once are in [`testing`](testing/README.md).

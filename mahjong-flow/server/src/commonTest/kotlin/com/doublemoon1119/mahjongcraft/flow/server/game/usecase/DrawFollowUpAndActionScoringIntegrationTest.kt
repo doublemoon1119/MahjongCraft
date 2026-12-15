@@ -72,13 +72,13 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiFamilyRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledWinCelebrationCueResolverRegistry
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledWinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.tileRegion
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -740,7 +740,7 @@ class DrawFollowUpAndActionScoringIntegrationTest {
             drawerHand: Hand = Hand(tiles = fillers(13)),
             wall: List<IdentifiedTile> = listOf(tile(ORDINARY)),
             config: FlowerRuleConfig = FlowerRuleConfig(),
-        ): TableState = FakeTableStateFactory.create(
+        ): TableState = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(
                 player(drawerId, Wind.EAST, drawerHand),
@@ -759,7 +759,7 @@ class DrawFollowUpAndActionScoringIntegrationTest {
          * @param matching 下家手上兩張相同的牌。
          * @return 測試桌況。
          */
-        fun ponTable(discarded: IdentifiedTile, matching: List<IdentifiedTile>): TableState = FakeTableStateFactory.create(
+        fun ponTable(discarded: IdentifiedTile, matching: List<IdentifiedTile>): TableState = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(
                 player(drawerId, Wind.EAST, Hand(tiles = fillers(12))).copy(discardPile = FakeDiscardPile().discardTile(discarded)),

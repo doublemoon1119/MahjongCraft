@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.testing.flow.server.session
+package com.doublemoon1119.mahjongcraft.rules.testing
 
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
@@ -19,7 +19,7 @@ import kotlin.time.Duration
 /**
  * 以 [store] 與 [memberships] 建立測試用的 [ServerSessionAuthority]。
  *
- * 決策計時、可用狀態同步與離線暫停用不會自行前進的測試零件：時鐘停在零、展示從不忙碌、所有玩家都在線、觀戰同步只記錄。
+ * 遊戲倉庫以內建規則的組件定義驗證桌況。決策計時、可用狀態同步與離線暫停用不會自行前進的測試零件：時鐘停在零、展示從不忙碌、所有玩家都在線、觀戰同步只記錄。
  * 需要控制這些零件的測試直接組裝 [ServerSessionAuthority]。
  *
  * @param store 測試的權威狀態儲存。
@@ -33,7 +33,7 @@ fun testServerSessionAuthority(
     val clock = object : MonotonicClock {
         override fun now(): Duration = Duration.ZERO
     }
-    val gameRepository = componentValidatedGameRepository(store)
+    val gameRepository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
     val timerManager = GameDecisionTimerManager(
         gameRepository = gameRepository,
         authorityResolver = GameDecisionAuthorityResolver(),

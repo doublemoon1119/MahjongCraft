@@ -1,9 +1,7 @@
 package com.doublemoon1119.mahjongcraft.testing.flow.common.game.history
 
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
-import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import kotlin.uuid.Uuid
 
 /**
@@ -14,11 +12,3 @@ import kotlin.uuid.Uuid
  * @return 以玩家 UUID 索引的名次。
  */
 fun matchRanks(state: TableState, module: MahjongRuleModule<*>): Map<Uuid, Int> = state.players.sortedWith(module.compareForMatchRanking()).mapIndexed { index, player -> player.id to index + 1 }.toMap()
-
-/**
- * 依內建規則的終局排名算出每位玩家的名次，見 [matchRanks]。
- *
- * @param state 終局桌況，必須使用內建規則的配置。
- * @return 以玩家 UUID 索引的名次。
- */
-fun bundledMatchRanks(state: TableState): Map<Uuid, Int> = matchRanks(state, MahjongModuleRegistryImpl().also(::registerBundledRuleModules).getModule(state.config))

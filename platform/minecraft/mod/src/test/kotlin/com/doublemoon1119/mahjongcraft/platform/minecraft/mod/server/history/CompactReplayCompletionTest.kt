@@ -11,9 +11,9 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -139,7 +139,7 @@ class CompactReplayCompletionTest {
     )
 
     /** 測試用固定桌況，避免使用隨機完整對局。 */
-    private val table: TableState = FakeTableStateFactory.create(
+    private val table: TableState = FakeRiichiTableStateFactory.create(
         config = RiichiRuleConfig(),
         players = Wind.entries.map { wind -> FakeMahjongPlayerFactory.create(wind, discardPile = RiichiDiscardPile()) },
     )

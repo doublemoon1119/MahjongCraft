@@ -16,12 +16,12 @@ import com.doublemoon1119.mahjongcraft.logic.table.PendingRobbingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RIICHI_GAME_ACTION
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -73,7 +73,7 @@ class GetLegalActionsUseCaseTest {
             hand = Hand(tiles = standingTiles, lastDrawn = east4),
             components = riichiDeclarationComponents(),
         ).copy(score = 25000)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(player),
             config = RiichiRuleConfig(),
@@ -100,7 +100,7 @@ class GetLegalActionsUseCaseTest {
         val fixtures = Fixtures()
         val playerId = Uuid.random()
         val player = FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST)
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(player), config = RiichiRuleConfig(), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(player), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table)
 
         val result = fixtures.useCase(gameId, playerId)
@@ -116,7 +116,7 @@ class GetLegalActionsUseCaseTest {
         val playerId = Uuid.random()
         val player = FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST)
             .recordAction(GameAction.Pon(Uuid.random(), emptyList()))
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(player),
             config = RiichiRuleConfig(),
@@ -160,7 +160,7 @@ class GetLegalActionsUseCaseTest {
             ).map { FakeIdentifiedTileFactory.create(it) } + FakeIdentifiedTileFactory.create(Tile.Honor.White),
         )
         val robber = FakeMahjongPlayerFactory.create(id = robberId, initialSeat = Wind.SOUTH, hand = robberHand, components = riichiDeclarationComponents())
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(declarer, robber),
             config = RiichiRuleConfig(),
@@ -190,7 +190,7 @@ class GetLegalActionsUseCaseTest {
         val kanAction = GameAction.Kan(GameAction.KanType.ADDED_KAN, robbedWhiteTile.id, emptyList())
         val declarer = FakeMahjongPlayerFactory.create(id = declarerId, initialSeat = Wind.EAST)
         val robber = FakeMahjongPlayerFactory.create(id = robberId, initialSeat = Wind.SOUTH)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(declarer, robber),
             config = RiichiRuleConfig(),
@@ -235,7 +235,7 @@ class GetLegalActionsUseCaseTest {
             hand = Hand(tiles = listOf(southTile1, southTile2) + FakeIdentifiedTileFactory.create(Tile.Honor.North)),
             components = riichiDeclarationComponents(),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(discarder, respondent),
             config = RiichiRuleConfig(),
@@ -268,7 +268,7 @@ class GetLegalActionsUseCaseTest {
             discardPile = FakeDiscardPile().discardTile(discardedSouthTile),
         )
         val respondent = FakeMahjongPlayerFactory.create(id = respondentId, initialSeat = Wind.SOUTH)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(discarder, respondent),
             config = RiichiRuleConfig(),
@@ -299,7 +299,7 @@ class GetLegalActionsUseCaseTest {
         val currentPlayer = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST)
         val bystanderId = Uuid.random()
         val bystander = FakeMahjongPlayerFactory.create(id = bystanderId, initialSeat = Wind.SOUTH)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, bystander),
             config = RiichiRuleConfig(),
@@ -333,7 +333,7 @@ class GetLegalActionsUseCaseTest {
     fun `test get legal actions fails when player not in game`() = runTest {
         val fixtures = Fixtures()
         val player = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST)
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(player), config = RiichiRuleConfig())
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(player), config = RiichiRuleConfig())
         fixtures.gameRepo.setTableState(table)
         val strangerId = Uuid.random()
 

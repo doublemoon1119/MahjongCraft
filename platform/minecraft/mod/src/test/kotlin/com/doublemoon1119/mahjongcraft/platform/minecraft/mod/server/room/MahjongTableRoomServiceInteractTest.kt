@@ -23,8 +23,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Wor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.testServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
-import com.doublemoon1119.mahjongcraft.testing.flow.server.session.testServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -179,7 +180,7 @@ class MahjongTableRoomServiceInteractTest {
             scope = TestAppScope(testScope),
             persistence = allocate(),
             roomRepository = RoomRepositoryImpl(store),
-            gameRepository = componentValidatedGameRepository(store),
+            gameRepository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry),
             authority = testServerSessionAuthority(
                 store = store,
                 memberships = object : PlayerMembershipRepository by memberships {

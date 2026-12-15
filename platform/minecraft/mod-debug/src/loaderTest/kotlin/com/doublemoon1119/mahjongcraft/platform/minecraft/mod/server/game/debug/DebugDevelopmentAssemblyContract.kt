@@ -49,8 +49,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.pres
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugScriptedAiStrategy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import com.mojang.brigadier.CommandDispatcher
 import com.mojang.brigadier.tree.CommandNode
 import net.minecraft.SharedConstants
@@ -156,7 +156,7 @@ abstract class DebugDevelopmentAssemblyContract {
         val koin = startDevelopment(isDevelopment = false)
         registerExtensions(koin, DebugMahjongExtension())
         val lifecycle = WorldRuntimeLifecycle(koin = koin, developmentTools = listOf(DebugDevelopmentEntrypoint()))
-        val table = FakeTableStateFactory.create(players = List(4) { FakeMahjongPlayerFactory.create() }, config = RiichiRuleConfig())
+        val table = FakeRiichiTableStateFactory.create(players = List(4) { FakeMahjongPlayerFactory.create() }, config = RiichiRuleConfig())
         val context = WinRoundContinuationContext(
             previousTableState = table,
             settledTableState = table,

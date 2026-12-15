@@ -55,13 +55,14 @@ import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegist
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.server.game.service.RecordingGameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -1111,7 +1112,7 @@ class AbortGameUseCaseTest {
         /** 需要事先知道場地時使用的桌子。 */
         val venueId: Uuid = Uuid.random()
         val store = AuthoritativeStateStore(historyRecordingEnabled = historyRecordingEnabled, maxPendingHistoryEvents = 10_000, enforcesVenueWriteProofs = !reloadable)
-        val gameRepo = componentValidatedGameRepository(store)
+        val gameRepo = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val diagnostics = RecordingGameFailureDiagnosticsReporter()
         val presentation = FakeGamePresentationPublisher()
         val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
@@ -1130,7 +1131,7 @@ class AbortGameUseCaseTest {
             tableId: Uuid = Uuid.random(),
             matchId: Uuid = Uuid.random(),
         ): Game {
-            val table = FakeTableStateFactory.create(id = tableId, config = RiichiRuleConfig())
+            val table = FakeRiichiTableStateFactory.create(id = tableId, config = RiichiRuleConfig())
             val scoredTable = table.copy(
                 players = table.players.mapIndexed { index, player ->
                     player.copy(score = 25_000 + index * 1_000)
@@ -1281,7 +1282,7 @@ private val roundEnd = PendingGameTransition.BeginRoundEndDecision(instance = 3L
  */
 private suspend fun AbortGameUseCaseTest.Fixtures.seedRoundEnd(): Game {
     val game = Game(
-        tableState = FakeTableStateFactory.create(config = RiichiRuleConfig()).copy(roundSerial = 2),
+        tableState = FakeRiichiTableStateFactory.create(config = RiichiRuleConfig()).copy(roundSerial = 2),
         flowConfig = GameFlowConfig(),
         pendingTransition = roundEnd,
         decisionRevision = roundEnd.instance,

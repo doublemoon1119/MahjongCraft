@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
@@ -95,7 +96,7 @@ class VenueWriteProofEnforcementTest {
     /** 倉庫的對局、桌況與房間寫入都自己取得場地並帶上證明。 */
     @Test
     fun `repository writes carry their proof`() = runTest {
-        val games = componentValidatedGameRepository(store)
+        val games = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val rooms = RoomRepositoryImpl(store)
         val table = FakeTableStateFactory.create()
         val room = room()
@@ -125,7 +126,7 @@ class VenueWriteProofEnforcementTest {
     /** 持有場地寫入時，倉庫只能經已持有入口寫入同一個場地；不交證明會再取得同一個場地而失敗。 */
     @Test
     fun `a holder writes through the repository with its proof`() = runTest {
-        val games = componentValidatedGameRepository(store)
+        val games = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val rooms = RoomRepositoryImpl(store)
         val table = FakeTableStateFactory.create()
         val room = room()

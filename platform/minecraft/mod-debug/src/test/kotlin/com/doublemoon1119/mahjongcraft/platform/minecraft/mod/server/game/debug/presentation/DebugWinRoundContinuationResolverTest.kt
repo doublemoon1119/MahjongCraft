@@ -10,9 +10,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.pres
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinRoundContinuationResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinRoundContinuationState
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -171,7 +171,7 @@ class DebugWinRoundContinuationResolverTest {
      * @param playerCount 桌上的玩家數量。
      * @return 使用內建日麻規則設定的桌況。
      */
-    private fun table(playerCount: Int): TableState = FakeTableStateFactory.create(
+    private fun table(playerCount: Int): TableState = FakeRiichiTableStateFactory.create(
         id = Uuid.random(),
         players = List(playerCount) { FakeMahjongPlayerFactory.create() },
         config = RiichiRuleConfig(),

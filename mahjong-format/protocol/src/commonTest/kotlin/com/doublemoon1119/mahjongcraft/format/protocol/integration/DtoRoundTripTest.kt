@@ -78,17 +78,17 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiWallProgress
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanDeclareReadyCommand
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledNetworkDtos
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledNetworkDtos
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeMeldFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -260,7 +260,7 @@ class DtoRoundTripTest {
             ),
         )
         val wallTile = IdentifiedTile(Uuid.random(), Tile.Honor.White)
-        val tableState = FakeTableStateFactory.create(
+        val tableState = FakeRiichiTableStateFactory.create(
             players = listOf(riichiPlayer),
             config = RiichiRuleConfig(),
             tileWall = TileWall(listOf(wallTile)),
@@ -300,7 +300,7 @@ class DtoRoundTripTest {
             hand = Hand(melds = listOf(FakeMeldFactory.create(type = MeldType.ClosedKan, tiles = kanTiles))),
             discardPile = RiichiDiscardPile(emptyList()),
         )
-        val snapshot = FakeTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
+        val snapshot = FakeRiichiTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
             .toSnapshot(setOf(player.id))
         val encoded = json.encodeToString(TableStateSnapshotDto.serializer(), snapshot.toDto(registries))
         val decoded = json.decodeFromString(TableStateSnapshotDto.serializer(), encoded).toDomain(registries)
@@ -313,7 +313,7 @@ class DtoRoundTripTest {
     fun `public declaration views round trip without private furiten`() {
         val declaration = RiichiDeclaration(RiichiDeclarationKind.RIICHI, Uuid.random(), true)
         val player = FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile(emptyList()))
-        val tableSnapshot = FakeTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
+        val tableSnapshot = FakeRiichiTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
             .toSnapshot(setOf(player.id)).let { snapshot ->
                 snapshot.copy(
                     players = snapshot.players.map {
@@ -332,7 +332,7 @@ class DtoRoundTripTest {
     fun `revealed hand tiles and per tile poses round trip independently`() {
         val tile = IdentifiedTile(Uuid.random(), Tile.Honor.East)
         val player = FakeMahjongPlayerFactory.create(hand = Hand(tiles = listOf(tile)), discardPile = RiichiDiscardPile(emptyList()))
-        val snapshot = FakeTableStateFactory.create(
+        val snapshot = FakeRiichiTableStateFactory.create(
             players = listOf(player),
             config = RiichiRuleConfig(),
         ).toSnapshot(emptySet()).copy(
@@ -355,7 +355,7 @@ class DtoRoundTripTest {
                 _entries = listOf(DiscardPile.DiscardEntry(IdentifiedTile(Uuid.random(), Tile.Numeric(Tile.Suit.Dot, 3)))),
             ),
         )
-        val tableState = FakeTableStateFactory.create(
+        val tableState = FakeRiichiTableStateFactory.create(
             players = listOf(taiwanPlayer),
             config = TaiwanRuleConfig(kanClearsPassedWin = true, generalReadyDeclaration = true, paoLiability = true),
         )
@@ -401,7 +401,7 @@ class DtoRoundTripTest {
     @Test
     fun `test observer view payloads round-trip for every base`() {
         val player = FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile())
-        val gameSnapshot = FakeTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
+        val gameSnapshot = FakeRiichiTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
             .toSnapshot(setOf(player.id))
         val roomSnapshot = RoomSnapshot(
             id = Uuid.random(),

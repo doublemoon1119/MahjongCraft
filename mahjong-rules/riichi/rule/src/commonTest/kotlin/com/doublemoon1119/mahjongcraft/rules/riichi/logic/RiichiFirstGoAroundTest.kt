@@ -4,10 +4,10 @@ import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -26,7 +26,7 @@ class RiichiFirstGoAroundTest {
     fun `test is first go around when nobody has discarded yet`() {
         val player = FakeMahjongPlayerFactory.create()
         val otherPlayer = FakeMahjongPlayerFactory.create()
-        val table = FakeTableStateFactory.create(players = listOf(player, otherPlayer))
+        val table = FakeRiichiTableStateFactory.create(players = listOf(player, otherPlayer))
 
         assertTrue(table.isRiichiFirstGoAround(player))
     }
@@ -41,7 +41,7 @@ class RiichiFirstGoAroundTest {
         val otherPlayer = FakeMahjongPlayerFactory.create(
             discardPile = FakeDiscardPile().discardTile(discardedTile),
         )
-        val table = FakeTableStateFactory.create(players = listOf(player, otherPlayer))
+        val table = FakeRiichiTableStateFactory.create(players = listOf(player, otherPlayer))
 
         assertTrue(table.isRiichiFirstGoAround(player))
     }
@@ -55,7 +55,7 @@ class RiichiFirstGoAroundTest {
         val player = FakeMahjongPlayerFactory.create(
             discardPile = FakeDiscardPile().discardTile(discardedTile),
         )
-        val table = FakeTableStateFactory.create(players = listOf(player))
+        val table = FakeRiichiTableStateFactory.create(players = listOf(player))
 
         assertFalse(table.isRiichiFirstGoAround(player))
     }
@@ -70,7 +70,7 @@ class RiichiFirstGoAroundTest {
         otherDiscardPile = otherDiscardPile.discardTile(FakeIdentifiedTileFactory.create(Tile.Honor.East))
         otherDiscardPile = otherDiscardPile.discardTile(FakeIdentifiedTileFactory.create(Tile.Honor.South))
         val otherPlayer = FakeMahjongPlayerFactory.create(discardPile = otherDiscardPile)
-        val table = FakeTableStateFactory.create(players = listOf(player, otherPlayer))
+        val table = FakeRiichiTableStateFactory.create(players = listOf(player, otherPlayer))
 
         assertFalse(table.isRiichiFirstGoAround(player))
     }
@@ -93,7 +93,7 @@ class RiichiFirstGoAroundTest {
                 faceDownTileIds = emptySet(),
             ),
         )
-        val table = FakeTableStateFactory.create(players = listOf(player, otherPlayer))
+        val table = FakeRiichiTableStateFactory.create(players = listOf(player, otherPlayer))
 
         assertFalse(table.isRiichiFirstGoAround(player))
     }

@@ -64,9 +64,9 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ReturnToRoomUseC
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.riichi.extension.RiichiMahjongExtension
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledWinCelebrationCueResolverRegistry
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledWinCelebrationCueResolverRegistry
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
@@ -90,7 +90,7 @@ internal open class GameFlowTestServices(
     startsInitializing: Boolean = false,
 ) {
     val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true, startsInitializing = startsInitializing)
-    val gameRepo = componentValidatedGameRepository(store)
+    val gameRepo = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
     val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
     val handSortPreferenceStore = HandSortPreferenceStore()
     val postActionExhaustiveDrawResolverRegistry = PostActionExhaustiveDrawResolverRegistry().apply {

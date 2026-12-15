@@ -20,7 +20,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.ManualTimeSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CancellationException
@@ -1906,7 +1907,7 @@ class HistoryOutboxWriterTest {
      */
     private suspend fun startMatch(store: AuthoritativeStateStore): Game {
         val table = FakeTableStateFactory.create()
-        componentValidatedGameRepository(store).updateGame(gameId = table.id, history = { _, _, _ ->
+        componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry).updateGame(gameId = table.id, history = { _, _, _ ->
             listOf(HistoryEventDraft(null, HistoryFact.MatchStarted(table, GameFlowConfig(), emptyMap())))
         }) { Game(table, GameFlowConfig()) to Unit }
         return checkNotNull(store.getGame(table.id))

@@ -14,7 +14,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPlayerComponentV
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.registerRiichiPlayerComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -34,7 +34,7 @@ class RiichiPublicTileValueProjectionTest {
                 .with(BuiltInTileComponents.FACE_ACCESS, TileFaceAccess.Players(setOf(Uuid.random())))
                 .with(BuiltInTileComponents.APPEARANCE, "test:appearance"),
         )
-        val table = FakeTableStateFactory.create(config = RiichiRuleConfig())
+        val table = FakeRiichiTableStateFactory.create(config = RiichiRuleConfig())
 
         val face = value.toPublicFaceView("test:riichi", table, registry)
 
@@ -48,7 +48,7 @@ class RiichiPublicTileValueProjectionTest {
     @Test
     fun `missing owner does not grant private player projections`() {
         val registry = registry()
-        val table = FakeTableStateFactory.create(config = RiichiRuleConfig())
+        val table = FakeRiichiTableStateFactory.create(config = RiichiRuleConfig())
         val components = ComponentSet.EMPTY.with(RiichiPlayerComponents.PERMANENT_FURITEN, Unit)
         val readers = listOf(ComponentReadContext.Public, ComponentReadContext.Player(table.players.first().id))
 

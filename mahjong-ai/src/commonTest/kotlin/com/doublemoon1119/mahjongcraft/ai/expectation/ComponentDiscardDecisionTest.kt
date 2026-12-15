@@ -21,9 +21,9 @@ import com.doublemoon1119.mahjongcraft.logic.module.WinValue
 import com.doublemoon1119.mahjongcraft.logic.module.internal.NeutralPositionRules
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.toRiichiSnapshotForTests
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.toRiichiSnapshotForTests
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.uuid.Uuid
@@ -36,7 +36,7 @@ class ComponentDiscardDecisionTest {
         val red = IdentifiedTile(Uuid.random(), five, ComponentSet.EMPTY.with(RiichiTileComponents.RED_DORA, Unit))
         val ordinary = IdentifiedTile(Uuid.random(), five)
         val self = FakeMahjongPlayerFactory.create(hand = Hand(tiles = listOf(red, ordinary)))
-        val table = FakeTableStateFactory.create(players = listOf(self, FakeMahjongPlayerFactory.create()), config = RiichiRuleConfig())
+        val table = FakeRiichiTableStateFactory.create(players = listOf(self, FakeMahjongPlayerFactory.create()), config = RiichiRuleConfig())
         val context = AiDecisionContext(
             snapshot = table.toRiichiSnapshotForTests(self.id),
             selfId = self.id,

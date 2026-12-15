@@ -40,7 +40,8 @@ player model.
 
 Production code is intentionally self-contained apart from Kotlin libraries and
 generated project metadata. Test fixtures come from
-[`testing-mahjong-logic`](../testing/mahjong-logic/README.md).
+[`testing-mahjong-logic`](../testing/mahjong-logic/README.md) and, for Riichi, from
+[the Riichi test fixtures](../mahjong-rules/riichi/testing/README.md).
 
 ## Testing
 

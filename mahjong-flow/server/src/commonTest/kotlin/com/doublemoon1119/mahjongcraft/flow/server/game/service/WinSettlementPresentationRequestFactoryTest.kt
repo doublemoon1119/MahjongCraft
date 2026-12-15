@@ -29,11 +29,11 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -66,7 +66,7 @@ class WinSettlementPresentationRequestFactoryTest {
                 melds = listOf(Meld(MeldType.Pon, meldTiles, meldTiles.first(), RelativeDirection.Left, publiclyRevealedTileIds = meldTiles.map { it.id }.toSet(), faceDownTileIds = emptySet())),
             ),
         )
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             players = listOf(winner) + List(3) { FakeMahjongPlayerFactory.create() },
             config = config,
         )
@@ -104,7 +104,7 @@ class WinSettlementPresentationRequestFactoryTest {
                 melds = listOf(Meld(MeldType.Pon, meldTiles, meldTiles.first(), RelativeDirection.Left, publiclyRevealedTileIds = meldTiles.map { it.id }.toSet(), faceDownTileIds = emptySet())),
             ),
         )
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             players = listOf(winner) + List(3) { FakeMahjongPlayerFactory.create() },
             config = config,
         )
@@ -185,7 +185,7 @@ class WinSettlementPresentationRequestFactoryTest {
             initialSeat = Wind.EAST,
             hand = Hand(tiles = listOf(east, nineCharacters, twoDots, oneCharacters), lastDrawn = winningTile),
         )
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             players = listOf(winner) + listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(initialSeat = it) },
             config = config,
         )
@@ -231,7 +231,7 @@ class WinSettlementPresentationRequestFactoryTest {
                 ),
             ),
         )
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             players = listOf(winner) + listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(initialSeat = it) },
             config = TaiwanRuleConfig(),
         )
@@ -264,7 +264,7 @@ class WinSettlementPresentationRequestFactoryTest {
             initialSeat = Wind.EAST,
             hand = Hand(tiles = listOf(white, threeBamboo, sevenDots)),
         )
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             players = listOf(winner) + List(3) { FakeMahjongPlayerFactory.create() },
             config = config,
         )
@@ -287,7 +287,7 @@ class WinSettlementPresentationRequestFactoryTest {
     fun `dispatches nagashi mangan special outcome through the registry`() {
         val registry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply { RiichiMahjongExtension.registerWinSettlementDetailResolvers(this) }
         val winner = FakeMahjongPlayerFactory.create()
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             players = listOf(winner) + List(3) { FakeMahjongPlayerFactory.create() },
             config = config,
         )
@@ -512,7 +512,7 @@ class WinSettlementPresentationRequestFactoryTest {
      *
      * @return 使用四個初始風位的測試桌況。
      */
-    private fun fourPlayerState(): TableState = FakeTableStateFactory.create(
+    private fun fourPlayerState(): TableState = FakeRiichiTableStateFactory.create(
         players = listOf(Wind.EAST, Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(initialSeat = it) },
         config = config,
     )

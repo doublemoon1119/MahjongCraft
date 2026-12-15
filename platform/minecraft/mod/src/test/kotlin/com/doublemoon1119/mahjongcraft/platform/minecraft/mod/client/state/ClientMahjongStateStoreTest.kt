@@ -26,8 +26,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -152,7 +152,7 @@ class ClientMahjongStateStoreTest {
         val tableId = Uuid.random()
         val tile = IdentifiedTile(Uuid.random(), Tile.Honor.North)
         val player = FakeMahjongPlayerFactory.create(hand = Hand(lastDrawn = tile), discardPile = RiichiDiscardPile())
-        val snapshot = FakeTableStateFactory.create(id = tableId, players = listOf(player), config = RiichiRuleConfig())
+        val snapshot = FakeRiichiTableStateFactory.create(id = tableId, players = listOf(player), config = RiichiRuleConfig())
             .copy(publicTileEvidenceIds = setOf(tile.id))
             .toSnapshot(visibleHandPlayerIds = setOf(player.id))
         store.apply(occupancy(tableId))
@@ -173,7 +173,7 @@ class ClientMahjongStateStoreTest {
         val store = syncedStore()
         val human = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST, discardPile = RiichiDiscardPile())
         val ai = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH, discardPile = RiichiDiscardPile())
-        val snapshot = FakeTableStateFactory.create(players = listOf(human, ai), config = RiichiRuleConfig())
+        val snapshot = FakeRiichiTableStateFactory.create(players = listOf(human, ai), config = RiichiRuleConfig())
             .toSnapshot(visibleHandPlayerIds = emptySet())
 
         store.applyGameView(snapshot, revision = 1L, registries = registries, aiPlayerIds = listOf(ai.id))
@@ -305,7 +305,7 @@ class ClientMahjongStateStoreTest {
         val store = syncedStore()
         val first = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST, discardPile = RiichiDiscardPile())
         val second = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH, discardPile = RiichiDiscardPile())
-        val snapshot = FakeTableStateFactory.create(players = listOf(first, second), config = RiichiRuleConfig())
+        val snapshot = FakeRiichiTableStateFactory.create(players = listOf(first, second), config = RiichiRuleConfig())
             .toSnapshot(visibleHandPlayerIds = emptySet())
         store.apply(occupancy(snapshot.id))
 
@@ -320,7 +320,7 @@ class ClientMahjongStateStoreTest {
         val store = syncedStore()
         val first = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST, discardPile = RiichiDiscardPile())
         val second = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH, discardPile = RiichiDiscardPile())
-        val snapshot = FakeTableStateFactory.create(players = listOf(first, second), config = RiichiRuleConfig())
+        val snapshot = FakeRiichiTableStateFactory.create(players = listOf(first, second), config = RiichiRuleConfig())
             .toSnapshot(visibleHandPlayerIds = emptySet())
         store.apply(occupancy(snapshot.id))
         store.applyGameView(snapshot, revision = 1L, registries = registries, aiPlayerIds = listOf(first.id, second.id))
@@ -340,9 +340,9 @@ class ClientMahjongStateStoreTest {
         val first = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST, discardPile = RiichiDiscardPile())
         val second = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH, discardPile = RiichiDiscardPile())
         val third = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH, discardPile = RiichiDiscardPile())
-        val snapshot = FakeTableStateFactory.create(players = listOf(first, second), config = RiichiRuleConfig())
+        val snapshot = FakeRiichiTableStateFactory.create(players = listOf(first, second), config = RiichiRuleConfig())
             .toSnapshot(visibleHandPlayerIds = emptySet())
-        val otherRoster = FakeTableStateFactory.create(id = snapshot.id, players = listOf(first, third), config = RiichiRuleConfig())
+        val otherRoster = FakeRiichiTableStateFactory.create(id = snapshot.id, players = listOf(first, third), config = RiichiRuleConfig())
             .toSnapshot(visibleHandPlayerIds = emptySet())
         val otherConfig = GameConfig(RiichiRuleConfig(), GameFlowConfig(spectatingPolicy = SpectatingPolicy.DISABLED))
         store.apply(occupancy(snapshot.id))
@@ -368,7 +368,7 @@ class ClientMahjongStateStoreTest {
         val store = syncedStore()
         val human = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST, discardPile = RiichiDiscardPile())
         val ai = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH, discardPile = RiichiDiscardPile())
-        val snapshot = FakeTableStateFactory.create(players = listOf(human, ai), config = RiichiRuleConfig())
+        val snapshot = FakeRiichiTableStateFactory.create(players = listOf(human, ai), config = RiichiRuleConfig())
             .toSnapshot(visibleHandPlayerIds = emptySet())
         store.apply(occupancy(snapshot.id))
         store.applyRoomView(roomSnapshot(snapshot.id, isInRoom = true), registries)
@@ -498,7 +498,7 @@ class ClientMahjongStateStoreTest {
         val player = FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile()).copy(
             tileAreas = PlayerTileAreas.EMPTY.withArea(RiichiPlayerTileAreaIds.NORTH, listOf(north)),
         )
-        val snapshot = FakeTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
+        val snapshot = FakeRiichiTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
             .toSnapshot(visibleHandPlayerIds = emptySet())
 
         store.applyGameView(snapshot, revision = 1L, registries = registries)
@@ -514,7 +514,7 @@ class ClientMahjongStateStoreTest {
         val player = FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile()).copy(
             tileAreas = PlayerTileAreas.EMPTY.withArea(RiichiPlayerTileAreaIds.NORTH, listOf(north)),
         )
-        val snapshot = FakeTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
+        val snapshot = FakeRiichiTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
             .toSnapshot(visibleHandPlayerIds = emptySet())
 
         store.applyGameView(snapshot, revision = 1L, registries = registries)
@@ -531,7 +531,7 @@ class ClientMahjongStateStoreTest {
         val store = syncedStore()
         val tileId = Uuid.random()
         val player = FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile())
-        val original = FakeTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
+        val original = FakeRiichiTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
             .toSnapshot(visibleHandPlayerIds = emptySet())
         val snapshot = original.copy(
             players = original.players.map {
@@ -551,7 +551,7 @@ class ClientMahjongStateStoreTest {
         val north = IdentifiedTile(Uuid.random(), Tile.Honor.North)
         val puller = FakeMahjongPlayerFactory.create(hand = Hand(lastDrawn = north), discardPile = RiichiDiscardPile())
         val observer = FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile())
-        val snapshot = FakeTableStateFactory.create(players = listOf(puller, observer), config = RiichiRuleConfig())
+        val snapshot = FakeRiichiTableStateFactory.create(players = listOf(puller, observer), config = RiichiRuleConfig())
             .copy(publicTileEvidenceIds = setOf(north.id))
             .toSnapshot(visibleHandPlayerIds = setOf(observer.id))
 
@@ -605,7 +605,7 @@ class ClientMahjongStateStoreTest {
      * @param tableId 桌子。
      * @return 對局快照。
      */
-    private fun gameSnapshot(tableId: Uuid): TableStateSnapshot = FakeTableStateFactory.create(id = tableId, players = listOf(FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile())), config = RiichiRuleConfig())
+    private fun gameSnapshot(tableId: Uuid): TableStateSnapshot = FakeRiichiTableStateFactory.create(id = tableId, players = listOf(FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile())), config = RiichiRuleConfig())
         .toSnapshot(visibleHandPlayerIds = emptySet())
 
     /** 依舊桌況算出的手牌分析。 */
@@ -623,7 +623,7 @@ class ClientMahjongStateStoreTest {
         val opponent = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH, discardPile = RiichiDiscardPile())
 
         /** 共用的權威桌況。 */
-        private val base = FakeTableStateFactory.create(players = listOf(player, opponent), config = RiichiRuleConfig())
+        private val base = FakeRiichiTableStateFactory.create(players = listOf(player, opponent), config = RiichiRuleConfig())
 
         /** 從共用牌山摸出的下一張牌與摸牌後的牌山。 */
         private val draw = base.tileWall.draw()

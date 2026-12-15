@@ -20,14 +20,14 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlaye
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileInterpretationPolicy
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeMeldFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -92,7 +92,7 @@ class RiichiDiscardReadinessAnalyzerTest {
     fun `test analyze only returns tenpai candidate for the floating tile`() {
         val hand = FakeHandFactory.create(tenpaiTiles + floatingTile)
         val player = FakeMahjongPlayerFactory.create(hand = hand)
-        val tableState = FakeTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
+        val tableState = FakeRiichiTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
 
         val analyses = analyzer.analyze(tableState, player, visibleTiles = visibleTo(tableState, player))
 
@@ -107,7 +107,7 @@ class RiichiDiscardReadinessAnalyzerTest {
     fun `test analyze computes waiting tile remaining count and no furiten status`() {
         val hand = FakeHandFactory.create(tenpaiTiles + floatingTile)
         val player = FakeMahjongPlayerFactory.create(hand = hand)
-        val tableState = FakeTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
+        val tableState = FakeRiichiTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
 
         val floatingTileId = hand.standingTiles.single { it.tile == floatingTile }.id
         val analysis = analyzer.analyze(tableState, player, visibleTiles = visibleTo(tableState, player)).single { it.discardTileId == floatingTileId }
@@ -128,7 +128,7 @@ class RiichiDiscardReadinessAnalyzerTest {
         val otherPlayer = FakeMahjongPlayerFactory.create(
             discardPile = FakeDiscardPile().discardTile(FakeIdentifiedTileFactory.create(threeSou)),
         )
-        val tableState = FakeTableStateFactory.create(players = listOf(player, otherPlayer), config = RiichiRuleConfig())
+        val tableState = FakeRiichiTableStateFactory.create(players = listOf(player, otherPlayer), config = RiichiRuleConfig())
 
         val analysis = analyzer.analyze(tableState, player, visibleTiles = visibleTo(tableState, player)).single()
 
@@ -158,7 +158,7 @@ class RiichiDiscardReadinessAnalyzerTest {
             discardPile = FakeDiscardPile().discardTile(calledTile).takeLast(),
         )
         val caller = FakeMahjongPlayerFactory.create(hand = FakeHandFactory.create(melds = listOf(meld)))
-        val tableState = FakeTableStateFactory.create(
+        val tableState = FakeRiichiTableStateFactory.create(
             players = listOf(player, discarder, caller),
             config = RiichiRuleConfig(),
         )
@@ -175,7 +175,7 @@ class RiichiDiscardReadinessAnalyzerTest {
     fun `test analyze counts the last drawn discard candidate as visible`() {
         val hand = FakeHandFactory.create(tiles = tenpaiTiles, lastDrawn = threeSou)
         val player = FakeMahjongPlayerFactory.create(hand = hand)
-        val tableState = FakeTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
+        val tableState = FakeRiichiTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
 
         val analysis = analyzer.analyze(tableState, player, visibleTiles = visibleTo(tableState, player)).single { it.discardTileId == hand.lastDrawn?.id }
 
@@ -192,7 +192,7 @@ class RiichiDiscardReadinessAnalyzerTest {
         val concealedOpponent = FakeMahjongPlayerFactory.create(
             hand = FakeHandFactory.create(List(3) { threeSou }),
         )
-        val tableState = FakeTableStateFactory.create(
+        val tableState = FakeRiichiTableStateFactory.create(
             players = listOf(player, concealedOpponent),
             tileWall = TileWall(List(4) { FakeIdentifiedTileFactory.create(threeSou) }),
             config = RiichiRuleConfig(),
@@ -231,7 +231,7 @@ class RiichiDiscardReadinessAnalyzerTest {
                 tile = FakeIdentifiedTileFactory.create(RiichiTileValues.redFive(Tile.Suit.Dot)),
             ),
         )
-        val tableState = FakeTableStateFactory.create(players = listOf(player, otherPlayer), config = RiichiRuleConfig())
+        val tableState = FakeRiichiTableStateFactory.create(players = listOf(player, otherPlayer), config = RiichiRuleConfig())
 
         val floatingTileId = hand.standingTiles.single { it.tile == floatingTile }.id
         val analysis = analyzer.analyze(tableState, player, visibleTiles = visibleTo(tableState, player)).single { it.discardTileId == floatingTileId }
@@ -249,7 +249,7 @@ class RiichiDiscardReadinessAnalyzerTest {
             hand = hand,
             discardPile = FakeDiscardPile().discardTile(FakeIdentifiedTileFactory.create(threeSou)),
         )
-        val tableState = FakeTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
+        val tableState = FakeRiichiTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
 
         val analysis = analyzer.analyze(tableState, player, visibleTiles = visibleTo(tableState, player)).single()
 
@@ -264,7 +264,7 @@ class RiichiDiscardReadinessAnalyzerTest {
         val hand = FakeHandFactory.create(tenpaiTiles + floatingTile)
         val player = FakeMahjongPlayerFactory.create(hand = hand)
             .copy(passedTilesInRound = setOf(sixSou))
-        val tableState = FakeTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
+        val tableState = FakeRiichiTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
 
         val analysis = analyzer.analyze(tableState, player, visibleTiles = visibleTo(tableState, player)).single()
 
@@ -281,7 +281,7 @@ class RiichiDiscardReadinessAnalyzerTest {
             hand = hand,
             components = ComponentSet.EMPTY.with(RiichiPlayerComponents.PERMANENT_FURITEN, Unit).merge(riichiDeclarationComponents()),
         )
-        val tableState = FakeTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
+        val tableState = FakeRiichiTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
 
         val analysis = analyzer.analyze(tableState, player, visibleTiles = visibleTo(tableState, player)).single()
 
@@ -296,7 +296,7 @@ class RiichiDiscardReadinessAnalyzerTest {
     fun `test analyze includes both ryanmen wait tiles`() {
         val hand = FakeHandFactory.create(tenpaiTiles + floatingTile)
         val player = FakeMahjongPlayerFactory.create(hand = hand)
-        val tableState = FakeTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
+        val tableState = FakeRiichiTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
 
         val analysis = analyzer.analyze(tableState, player, visibleTiles = visibleTo(tableState, player)).single()
 
@@ -312,7 +312,7 @@ class RiichiDiscardReadinessAnalyzerTest {
     fun `test analyze produces namespaced win availability ids`() {
         val hand = FakeHandFactory.create(tenpaiTiles + floatingTile)
         val player = FakeMahjongPlayerFactory.create(hand = hand)
-        val tableState = FakeTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
+        val tableState = FakeRiichiTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
 
         val analysis = analyzer.analyze(tableState, player, visibleTiles = visibleTo(tableState, player)).single()
 
@@ -352,7 +352,7 @@ class RiichiDiscardReadinessAnalyzerTest {
             discardPile = RiichiDiscardPile().discardTile(FakeIdentifiedTileFactory.create(Tile.Honor.North)),
             components = riichiDeclarationComponents(),
         )
-        val tableState = FakeTableStateFactory.create(
+        val tableState = FakeRiichiTableStateFactory.create(
             players = listOf(player),
             tileWall = TileWall(List(20) { FakeIdentifiedTileFactory.create(Tile.Honor.White) }),
             config = RiichiRuleConfig(),
@@ -372,7 +372,7 @@ class RiichiDiscardReadinessAnalyzerTest {
     fun `test analyze current hand returns waits without requiring a discard`() {
         val hand = FakeHandFactory.create(tiles = tenpaiTiles)
         val player = FakeMahjongPlayerFactory.create(hand = hand)
-        val tableState = FakeTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
+        val tableState = FakeRiichiTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
 
         val analysis = assertNotNull(analyzer.analyzeCurrentHand(tableState, player, visibleTiles = visibleTo(tableState, player)))
 
@@ -384,7 +384,7 @@ class RiichiDiscardReadinessAnalyzerTest {
     fun `test analyze current hand returns null when the standing tiles are not tenpai`() {
         val hand = FakeHandFactory.create(tiles = tenpaiTiles + floatingTile)
         val player = FakeMahjongPlayerFactory.create(hand = hand)
-        val tableState = FakeTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
+        val tableState = FakeRiichiTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
 
         assertNull(analyzer.analyzeCurrentHand(tableState, player, visibleTiles = visibleTo(tableState, player)))
     }
@@ -437,7 +437,7 @@ class RiichiDiscardReadinessAnalyzerTest {
             RiichiTileValues.redFive(Tile.Suit.Dot),
         ).forEach { fiveDot ->
             val player = createNoYakuFiveDotWaitPlayer(fiveDot)
-            val tableState = FakeTableStateFactory.create(
+            val tableState = FakeRiichiTableStateFactory.create(
                 players = listOf(player),
                 tileWall = TileWall(List(14) { FakeIdentifiedTileFactory.create(Tile.Honor.White) }),
                 config = RiichiRuleConfig(),
@@ -464,7 +464,7 @@ class RiichiDiscardReadinessAnalyzerTest {
             RiichiTileValues.redFive(Tile.Suit.Dot),
         ).forEach { fiveDot ->
             val player = createNoYakuFiveDotWaitPlayer(fiveDot)
-            val tableState = FakeTableStateFactory.create(
+            val tableState = FakeRiichiTableStateFactory.create(
                 players = listOf(player),
                 tileWall = TileWall(emptyList()),
                 config = RiichiRuleConfig(),
@@ -490,7 +490,7 @@ class RiichiDiscardReadinessAnalyzerTest {
                 fiveDot = fiveDot,
                 extraStandingTile = Tile.Honor.East,
             )
-            val tableState = FakeTableStateFactory.create(
+            val tableState = FakeRiichiTableStateFactory.create(
                 players = listOf(player),
                 tileWall = TileWall(List(14) { FakeIdentifiedTileFactory.create(Tile.Honor.White) }),
                 config = RiichiRuleConfig(),
@@ -517,7 +517,7 @@ class RiichiDiscardReadinessAnalyzerTest {
                 fiveDot = fiveDot,
                 extraStandingTile = Tile.Honor.East,
             )
-            val tableState = FakeTableStateFactory.create(
+            val tableState = FakeRiichiTableStateFactory.create(
                 players = listOf(player),
                 tileWall = TileWall(emptyList()),
                 config = RiichiRuleConfig(),
@@ -552,7 +552,7 @@ class RiichiDiscardReadinessAnalyzerTest {
             components = riichiDeclarationComponents(),
             tileAreas = PlayerTileAreas.EMPTY.withArea(RiichiPlayerTileAreaIds.NORTH, pulledNorths.drop(2)),
         )
-        val tableState = FakeTableStateFactory.create(
+        val tableState = FakeRiichiTableStateFactory.create(
             players = listOf(player, southPlayer, westPlayer),
             config = ThreePlayerRiichiRuleConfig(),
             components = riichiTableComponents(potPoints = 0),

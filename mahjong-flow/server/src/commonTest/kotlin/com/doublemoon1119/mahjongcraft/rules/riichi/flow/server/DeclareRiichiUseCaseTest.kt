@@ -29,15 +29,15 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.isRiichiDeclaration
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiDeclaration
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiPotPoints
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -145,7 +145,7 @@ class DeclareRiichiUseCaseTest {
         val currentPlayer = createRiichiPlayer(discardPile = alreadyDiscardedPile)
         val otherPlayer = FakeMahjongPlayerFactory.create(id = otherPlayerId, initialSeat = Wind.SOUTH)
             .let { it.copy(discardPile = RiichiDiscardPile().discardTile(FakeIdentifiedTileFactory.create(Tile.Honor.East))) }
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, otherPlayer),
             config = RiichiRuleConfig(),
@@ -205,7 +205,7 @@ class DeclareRiichiUseCaseTest {
                 components = riichiDeclarationComponents(),
             )
         }
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer) + others,
             config = ThreePlayerRiichiRuleConfig(),
@@ -239,7 +239,7 @@ class DeclareRiichiUseCaseTest {
             discardPile = RiichiDiscardPile().discardTile(FakeIdentifiedTileFactory.create(Tile.Honor.East)),
             components = riichiDeclarationComponents(declarationTile = FakeIdentifiedTileFactory.create(Tile.Honor.South), isIppatsu = true),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, otherPlayer),
             config = RiichiRuleConfig(),
@@ -263,7 +263,7 @@ class DeclareRiichiUseCaseTest {
         val fixtures = Fixtures()
         val currentPlayer = createRiichiPlayer()
         val otherPlayer = FakeMahjongPlayerFactory.create(id = otherPlayerId, initialSeat = Wind.SOUTH)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, otherPlayer),
             config = RiichiRuleConfig(),
@@ -289,7 +289,7 @@ class DeclareRiichiUseCaseTest {
         val fixtures = Fixtures()
         val currentPlayer = createRiichiPlayer()
         val otherPlayer = FakeMahjongPlayerFactory.create(id = otherPlayerId, initialSeat = Wind.SOUTH)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, otherPlayer),
             config = RiichiRuleConfig(),
@@ -326,7 +326,7 @@ class DeclareRiichiUseCaseTest {
     fun `test declare riichi fails when player not in game`() = runTest {
         val fixtures = Fixtures()
         val currentPlayer = createRiichiPlayer()
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer),
             config = RiichiRuleConfig(),
@@ -349,7 +349,7 @@ class DeclareRiichiUseCaseTest {
         val fixtures = Fixtures()
         val currentPlayer = createRiichiPlayer()
         val otherPlayer = createRiichiPlayer(id = otherPlayerId, hand = Hand(tiles = manTiles, lastDrawn = drawnTile))
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, otherPlayer),
             config = RiichiRuleConfig(),
@@ -371,7 +371,7 @@ class DeclareRiichiUseCaseTest {
     fun `test declare riichi fails when player has not drawn yet`() = runTest {
         val fixtures = Fixtures()
         val currentPlayer = createRiichiPlayer(hand = Hand(tiles = manTiles))
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer),
             config = RiichiRuleConfig(),
@@ -397,7 +397,7 @@ class DeclareRiichiUseCaseTest {
         val currentPlayer = createRiichiPlayer(
             playerComponents = riichiDeclarationComponents(declarationTile = FakeIdentifiedTileFactory.create(Tile.Honor.East)),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer),
             config = RiichiRuleConfig(),
@@ -430,7 +430,7 @@ class DeclareRiichiUseCaseTest {
             faceDownTileIds = emptySet(),
         )
         val currentPlayer = createRiichiPlayer(hand = notMenzenHand)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer),
             config = RiichiRuleConfig(),
@@ -454,7 +454,7 @@ class DeclareRiichiUseCaseTest {
     fun `test declare riichi fails when score is insufficient`() = runTest {
         val fixtures = Fixtures()
         val currentPlayer = createRiichiPlayer(score = 500)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer),
             config = RiichiRuleConfig(),
@@ -479,7 +479,7 @@ class DeclareRiichiUseCaseTest {
     fun `test declare riichi fails when the specific discard breaks tenpai`() = runTest {
         val fixtures = Fixtures()
         val currentPlayer = createRiichiPlayer()
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer),
             config = RiichiRuleConfig(),
@@ -508,7 +508,7 @@ class DeclareRiichiUseCaseTest {
             initialSeat = Wind.EAST,
             hand = Hand(tiles = manTiles, lastDrawn = drawnTile),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer),
             config = TaiwanRuleConfig(),
@@ -543,7 +543,7 @@ class DeclareRiichiUseCaseTest {
                 ),
             ),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, otherPlayer),
             config = RiichiRuleConfig(),
@@ -575,7 +575,7 @@ class DeclareRiichiUseCaseTest {
         val south = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH, components = alreadyRiichiState)
         val west = FakeMahjongPlayerFactory.create(initialSeat = Wind.WEST, components = alreadyRiichiState)
         val north = FakeMahjongPlayerFactory.create(initialSeat = Wind.NORTH, components = alreadyRiichiState)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, south, west, north),
             config = RiichiRuleConfig(),
@@ -616,7 +616,7 @@ class DeclareRiichiUseCaseTest {
         val south = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH, hand = ronReadyHand, components = alreadyRiichiState)
         val west = FakeMahjongPlayerFactory.create(initialSeat = Wind.WEST, components = alreadyRiichiState)
         val north = FakeMahjongPlayerFactory.create(initialSeat = Wind.NORTH, components = alreadyRiichiState)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, south, west, north),
             config = RiichiRuleConfig(),
@@ -642,7 +642,7 @@ class DeclareRiichiUseCaseTest {
         val fixtures = Fixtures()
         val currentPlayer = createRiichiPlayer()
         val otherPlayer = FakeMahjongPlayerFactory.create(id = otherPlayerId, initialSeat = Wind.SOUTH, components = riichiDeclarationComponents())
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, otherPlayer),
             config = RiichiRuleConfig(),

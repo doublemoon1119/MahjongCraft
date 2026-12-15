@@ -19,15 +19,15 @@ import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RIICHI_GAME_ACTION
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -79,7 +79,7 @@ class GetPlayerDecisionOptionsUseCaseTest {
             components = riichiDeclarationComponents(),
         ).copy(score = 25000)
         fixtures.gameRepository.setTableState(
-            state = FakeTableStateFactory.create(
+            state = FakeRiichiTableStateFactory.create(
                 id = gameId,
                 players = listOf(player),
                 config = RiichiRuleConfig(),
@@ -122,7 +122,7 @@ class GetPlayerDecisionOptionsUseCaseTest {
             components = riichiDeclarationComponents(),
         )
         fixtures.gameRepository.setTableState(
-            state = FakeTableStateFactory.create(
+            state = FakeRiichiTableStateFactory.create(
                 id = gameId,
                 players = listOf(discarder, respondent),
                 config = RiichiRuleConfig(),
@@ -157,7 +157,7 @@ class GetPlayerDecisionOptionsUseCaseTest {
             hand = Hand(tiles = matchingTiles + FakeIdentifiedTileFactory.create(Tile.Honor.North)),
             components = riichiDeclarationComponents(),
         )
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(discarder, respondent),
             config = RiichiRuleConfig(),
@@ -191,7 +191,7 @@ class GetPlayerDecisionOptionsUseCaseTest {
             hand = Hand(lastDrawn = drawn),
         )
         fixtures.gameRepository.setTableState(
-            state = FakeTableStateFactory.create(
+            state = FakeRiichiTableStateFactory.create(
                 id = gameId,
                 players = listOf(player),
                 config = TaiwanRuleConfig(),
@@ -225,7 +225,7 @@ class GetPlayerDecisionOptionsUseCaseTest {
         val player = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST)
         val missingPlayerId = Uuid.random()
         fixtures.gameRepository.setTableState(
-            state = FakeTableStateFactory.create(id = gameId, players = listOf(player), config = RiichiRuleConfig()),
+            state = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(player), config = RiichiRuleConfig()),
         )
 
         val result = fixtures.useCase(gameId, missingPlayerId)

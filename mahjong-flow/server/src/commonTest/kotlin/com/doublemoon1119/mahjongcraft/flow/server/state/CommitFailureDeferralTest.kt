@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.state
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.CommittedGameFacts
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CancellationException
@@ -140,7 +141,7 @@ class CommitFailureDeferralTest {
         val committedFailure = TestFatalError("committed")
         val releasedFailure = TestFatalError("released")
         val store = AuthoritativeStateStore()
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val tableState = FakeTableStateFactory.create()
         repository.setTableState(tableState)
         store.setCommittedFactsListener(
@@ -169,7 +170,7 @@ class CommitFailureDeferralTest {
     @Test
     fun `a cancellation thrown by a synchronous listener does not stop the cleanup`() = runTest {
         val store = AuthoritativeStateStore()
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val tableState = FakeTableStateFactory.create()
         repository.setTableState(tableState)
         var listenerCalled = false

@@ -6,12 +6,12 @@ import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.withRedFives
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeMeldFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.withRedFives
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -54,7 +54,7 @@ class RiichiLegalActionValidatorRedDoraTest {
         val player = FakeMahjongPlayerFactory.create(
             hand = playerHand,
         )
-        val tableState = FakeTableStateFactory.create(
+        val tableState = FakeRiichiTableStateFactory.create(
             players = listOf(player),
             tileWall = nonEmptyWall,
         )
@@ -85,7 +85,7 @@ class RiichiLegalActionValidatorRedDoraTest {
         val player = FakeMahjongPlayerFactory.create(
             hand = playerHand,
         )
-        val tableState = FakeTableStateFactory.create(
+        val tableState = FakeRiichiTableStateFactory.create(
             players = listOf(player),
             tileWall = nonEmptyWall,
         )
@@ -111,7 +111,7 @@ class RiichiLegalActionValidatorRedDoraTest {
         val redFive = FakeIdentifiedTileFactory.create(RiichiTileValues.redFive(Tile.Suit.Character))
         val playerHand = Hand(tiles = listOf(redFive, plainFive1, plainFive2, FakeIdentifiedTileFactory.create(Tile.Honor.North)))
         val player = FakeMahjongPlayerFactory.create(hand = playerHand)
-        val tableState = FakeTableStateFactory.create(
+        val tableState = FakeRiichiTableStateFactory.create(
             players = listOf(player),
             tileWall = nonEmptyWall,
         )
@@ -143,7 +143,7 @@ class RiichiLegalActionValidatorRedDoraTest {
         val player = FakeMahjongPlayerFactory.create(
             hand = playerHand,
         )
-        val tableState = FakeTableStateFactory.create(
+        val tableState = FakeRiichiTableStateFactory.create(
             players = listOf(player),
             tileWall = nonEmptyWall,
         )
@@ -174,7 +174,7 @@ class RiichiLegalActionValidatorRedDoraTest {
         val player = FakeMahjongPlayerFactory.create(
             hand = playerHand,
         )
-        val tableState = FakeTableStateFactory.create(
+        val tableState = FakeRiichiTableStateFactory.create(
             players = listOf(player),
             tileWall = nonEmptyWall,
         )
@@ -208,7 +208,7 @@ class RiichiLegalActionValidatorRedDoraTest {
         val player = FakeMahjongPlayerFactory.create(
             hand = playerHand,
         )
-        val tableState = FakeTableStateFactory.create(
+        val tableState = FakeRiichiTableStateFactory.create(
             players = listOf(player),
             tileWall = nonEmptyWall,
         )
@@ -239,7 +239,7 @@ class RiichiLegalActionValidatorRedDoraTest {
         val player = FakeMahjongPlayerFactory.create(
             hand = playerHand,
         )
-        val tableState = FakeTableStateFactory.create(
+        val tableState = FakeRiichiTableStateFactory.create(
             players = listOf(player),
             tileWall = nonEmptyWall,
         )

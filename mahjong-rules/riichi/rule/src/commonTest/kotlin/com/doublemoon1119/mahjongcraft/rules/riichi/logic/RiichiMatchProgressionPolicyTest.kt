@@ -12,8 +12,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -392,7 +392,7 @@ class RiichiMatchProgressionPolicyTest {
         val players = scores.mapIndexed { index, score ->
             FakeMahjongPlayerFactory.create(initialSeat = Wind.entries[index]).copy(score = score)
         }
-        val baseState = FakeTableStateFactory.create(
+        val baseState = FakeRiichiTableStateFactory.create(
             players = players,
             dealerPlayerId = players[dealerIndex].id,
             config = RiichiRuleConfig(gameLength = gameLength),

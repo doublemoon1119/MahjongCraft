@@ -37,11 +37,11 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawRe
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -82,7 +82,7 @@ class ConcludeRoundUseCaseTest {
     @Test
     fun `a round without a supplemental tile gets an abortive draw summary`() = runTest {
         val repository = FakeGameRepository()
-        val table = FakeTableStateFactory.create(id = testGameId, config = TaiwanRuleConfig()).copy(roundSerial = 2)
+        val table = FakeRiichiTableStateFactory.create(id = testGameId, config = TaiwanRuleConfig()).copy(roundSerial = 2)
         val game = concludedGame(
             conclusion = RoundConclusion.AbortiveDraw(TaiwanExhaustiveDrawReason.NoSupplementalTile),
             winBasis = null,
@@ -511,7 +511,7 @@ class ConcludeRoundUseCaseTest {
         val testGameId: Uuid = Uuid.random()
 
         /** 結束前的日麻桌況。 */
-        val baseTable: TableState = FakeTableStateFactory.create(
+        val baseTable: TableState = FakeRiichiTableStateFactory.create(
             id = testGameId,
             players = Wind.entries.map { FakeMahjongPlayerFactory.create(it) },
             config = RiichiRuleConfig(),

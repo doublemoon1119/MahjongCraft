@@ -10,12 +10,12 @@ import com.doublemoon1119.mahjongcraft.logic.component.ComponentViewSet
 import com.doublemoon1119.mahjongcraft.logic.tile.TileInterpretationPolicy
 import com.doublemoon1119.mahjongcraft.logic.tile.internal.IdentityTileInterpretationPolicy
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -38,12 +38,12 @@ class TableStateSnapshotTest {
             initialSeat = Wind.EAST,
             discardPile = FakeDiscardPile().discardTile(earlier).discardTile(latest),
         )
-        val table = FakeTableStateFactory.create(players = listOf(discarder, FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)))
+        val table = FakeRiichiTableStateFactory.create(players = listOf(discarder, FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)))
         val taken = table.copy(players = listOf(discarder.copy(discardPile = discarder.discardPile.takeLast())) + table.players.drop(1))
         val roundOver = table.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.Win(setOf(table.players[1].id))))
 
         assertEquals(latest.id, table.toSnapshot(emptySet()).latestDiscardTileId)
-        assertNull(FakeTableStateFactory.create().toSnapshot(emptySet()).latestDiscardTileId)
+        assertNull(FakeRiichiTableStateFactory.create().toSnapshot(emptySet()).latestDiscardTileId)
         assertNull(taken.toSnapshot(emptySet()).latestDiscardTileId)
         assertNull(roundOver.toSnapshot(emptySet()).latestDiscardTileId)
     }
@@ -70,7 +70,7 @@ class TableStateSnapshotTest {
             hand = Hand(mutableListOf(otherTile)),
         )
 
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = listOf(observer, other),
         )
 
@@ -90,7 +90,7 @@ class TableStateSnapshotTest {
     @Test
     fun `test snapshot preserves table metadata`() {
         val player = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = listOf(player),
             prevalentWind = Wind.SOUTH,
             roundNumber = 3,
@@ -117,7 +117,7 @@ class TableStateSnapshotTest {
             minimumWinConstraint = 0,
         )
         val player = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = listOf(player),
             config = config,
         )
@@ -133,7 +133,7 @@ class TableStateSnapshotTest {
     @Test
     fun `low level snapshot does not copy authoritative rule components`() {
         val player = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = listOf(player),
             components = riichiTableComponents(potPoints = 2000),
         )
@@ -150,7 +150,7 @@ class TableStateSnapshotTest {
     fun `test snapshot retains table id`() {
         val tableId = Uuid.random()
         val player = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = tableId,
             players = listOf(player),
         )
@@ -167,7 +167,7 @@ class TableStateSnapshotTest {
     fun `test snapshot preserves finishedPlayerIds`() {
         val finishedPlayer = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST)
         val activePlayer = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = listOf(finishedPlayer, activePlayer),
             currentPlayerIndex = 1,
             finishedPlayerIds = setOf(finishedPlayer.id),
@@ -186,7 +186,7 @@ class TableStateSnapshotTest {
         val alreadyPlaced = Uuid.random()
         val declarer = FakeMahjongPlayerFactory.create(hand = Hand(tiles = listOf(hidden), lastDrawn = revealed))
         val observer = FakeMahjongPlayerFactory.create()
-        val table = FakeTableStateFactory.create(players = listOf(declarer, observer))
+        val table = FakeRiichiTableStateFactory.create(players = listOf(declarer, observer))
             .copy(publicTileEvidenceIds = setOf(revealed.id, alreadyPlaced))
 
         val snapshot = table.toSnapshot(setOf(observer.id))
@@ -198,7 +198,7 @@ class TableStateSnapshotTest {
     /** 沒有公開的手牌時不列出任何牌。 */
     @Test
     fun `no revealed hand tiles lists nothing`() {
-        val snapshot = FakeTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create()))
+        val snapshot = FakeRiichiTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create()))
             .toSnapshot(emptySet())
 
         assertTrue(snapshot.publicTileIds.isEmpty())
@@ -242,7 +242,7 @@ class TableStateSnapshotTest {
                 ),
             ),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = listOf(observer, other.copy(tileAreas = PlayerTileAreas.EMPTY.withArea("test:aside", listOf(setAsideTile)))),
             tileWall = TileWall(listOf(revealedWallTile, hiddenWallTile)),
         ).copy(publicTileEvidenceIds = setOf(revealedTile.id, revealedWallTile.id))
@@ -268,7 +268,7 @@ class TableStateSnapshotTest {
                 melds = listOf(Meld(type = MeldType.Pon, tiles = meldTiles, sourceTile = meldTiles.first(), sourceDirection = RelativeDirection.Left, publiclyRevealedTileIds = meldTiles.map { it.id }.toSet(), faceDownTileIds = emptySet())),
             ),
         )
-        val table = FakeTableStateFactory.create(players = listOf(player.copy(tileAreas = PlayerTileAreas.EMPTY.withArea("test:aside", listOf(setAsideTile))), FakeMahjongPlayerFactory.create(Wind.SOUTH)))
+        val table = FakeRiichiTableStateFactory.create(players = listOf(player.copy(tileAreas = PlayerTileAreas.EMPTY.withArea("test:aside", listOf(setAsideTile))), FakeMahjongPlayerFactory.create(Wind.SOUTH)))
 
         val ownView = table.toSnapshot(setOf(player.id)).players.first { it.id == player.id }
         val otherView = table.toSnapshot(emptySet()).players.first { it.id == player.id }
@@ -290,7 +290,7 @@ class TableStateSnapshotTest {
             hand = Hand(tiles = listOf(ownTile)),
             discardPile = FakeDiscardPile().discardTile(riverTile),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = listOf(observer, FakeMahjongPlayerFactory.create(Wind.SOUTH)),
             tileWall = TileWall(listOf(undrawableWallTile, drawableWallTile, hiddenWallTile)),
         ).copy(publicTileEvidenceIds = setOf(undrawableWallTile.id, drawableWallTile.id))

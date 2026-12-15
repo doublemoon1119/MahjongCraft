@@ -11,10 +11,10 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiPotPoints
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -35,7 +35,7 @@ class RiichiNagashiManganOutcomeResolverTest {
         val others = listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { wind ->
             FakeMahjongPlayerFactory.create(initialSeat = wind).copy(score = 25000)
         }
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = listOf(dealer) + others,
             config = module.config,
             components = riichiTableComponents(potPoints = 2000),
@@ -63,7 +63,7 @@ class RiichiNagashiManganOutcomeResolverTest {
         val others = listOf(Wind.WEST, Wind.NORTH).map { wind ->
             FakeMahjongPlayerFactory.create(initialSeat = wind).copy(score = 25000)
         }
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = listOf(dealer, achiever) + others,
             config = module.config,
             comboCount = 3,
@@ -89,7 +89,7 @@ class RiichiNagashiManganOutcomeResolverTest {
         val others = listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { wind ->
             FakeMahjongPlayerFactory.create(initialSeat = wind).copy(score = 0)
         }
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = listOf(dealer) + others,
             config = module.config,
             // 莊家再收滿貫 12,000 點後超出整數範圍。
@@ -103,7 +103,7 @@ class RiichiNagashiManganOutcomeResolverTest {
     @Test
     fun `taken discard prevents outcome`() {
         val player = FakeMahjongPlayerFactory.create(discardPile = allYaochuuDiscardPile().takeLast())
-        val table = FakeTableStateFactory.create(players = listOf(player), config = module.config)
+        val table = FakeRiichiTableStateFactory.create(players = listOf(player), config = module.config)
 
         assertNull(RiichiNagashiManganOutcomeResolver().resolve(table, module))
     }

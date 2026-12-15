@@ -15,13 +15,14 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.time.MonotonicClockImpl
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -38,7 +39,7 @@ class ServerSessionStateRestorerTest {
     fun `test installing loaded state rebuilds memberships and decision timers`() = runTest {
         val memberships = PlayerMembershipRepositoryImpl()
         val store = AuthoritativeStateStore()
-        val gameRepository = componentValidatedGameRepository(store)
+        val gameRepository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val clock = MonotonicClockImpl()
         val decisionTimerManager = GameDecisionTimerManager(
             gameRepository = gameRepository,
@@ -65,7 +66,7 @@ class ServerSessionStateRestorerTest {
             gameConfig = GameConfig(FakeMahjongRuleConfig()),
             playerIds = listOf(roomPlayerId),
         )
-        val game = FakeTableStateFactory.create(
+        val game = FakeRiichiTableStateFactory.create(
             players = listOf(gamePlayerId, otherGamePlayerId).map { playerId ->
                 FakeMahjongPlayerFactory.create(
                     id = playerId,
@@ -97,7 +98,7 @@ class ServerSessionStateRestorerTest {
     fun `test restore reports conflicting membership without discarding saved tables`() = runTest {
         val memberships = PlayerMembershipRepositoryImpl()
         val store = AuthoritativeStateStore()
-        val gameRepository = componentValidatedGameRepository(store)
+        val gameRepository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val clock = MonotonicClockImpl()
         val decisionTimerManager = GameDecisionTimerManager(
             gameRepository = gameRepository,
@@ -143,13 +144,13 @@ class ServerSessionStateRestorerTest {
             val store = AuthoritativeStateStore()
             val clock = MonotonicClockImpl()
             val decisionTimerManager = GameDecisionTimerManager(
-                gameRepository = componentValidatedGameRepository(store),
+                gameRepository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry),
                 authorityResolver = GameDecisionAuthorityResolver(),
                 timerFactory = PlayerDecisionTimerFactory(clock),
                 clock = clock,
             )
             val game = Game(
-                tableState = FakeTableStateFactory.create(
+                tableState = FakeRiichiTableStateFactory.create(
                     players = List(2) { FakeMahjongPlayerFactory.create(hand = FakeHandFactory.create(listOf(Tile.Honor.East), lastDrawn = Tile.Honor.South)) },
                     config = RiichiRuleConfig(),
                 ),

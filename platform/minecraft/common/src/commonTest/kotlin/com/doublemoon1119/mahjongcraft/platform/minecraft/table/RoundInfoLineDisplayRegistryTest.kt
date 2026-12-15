@@ -12,9 +12,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLin
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoMessageDefinition
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -41,7 +41,7 @@ class RoundInfoLineDisplayRegistryTest {
     /** 日麻呈現端依桌況建立完整三行，不再要求 logic 模組組裝面板內容。 */
     @Test
     fun `riichi provider builds ordered lines from table state`() {
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             tileWall = TileWall(List(50) { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 5)) }),
             prevalentWind = Wind.SOUTH,
             roundNumber = 2,
@@ -70,7 +70,7 @@ class RoundInfoLineDisplayRegistryTest {
     /** 未註冊的規則沒有局況行。第三方 provider 可自行決定行與順序。 */
     @Test
     fun `custom and missing providers are independent of riichi`() {
-        val state = FakeTableStateFactory.create()
+        val state = FakeRiichiTableStateFactory.create()
         val registry = RoundInfoLineDisplayRegistryImpl().apply {
             register(RoundInfoLineDisplayDefinition("example:custom", RoundInfoLineDisplay("example.message.custom")))
             register(RoundInfoLineProviderDefinition("example:rule", RoundInfoLineProvider { listOf(RoundInfoLine("example:custom", listOf(RoundInfoArgument.Number(it.comboCount)))) }))

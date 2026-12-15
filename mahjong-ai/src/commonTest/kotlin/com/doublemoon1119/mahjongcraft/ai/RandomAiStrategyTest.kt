@@ -17,10 +17,10 @@ import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RIICHI_GAME_ACTION
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.random.Random
 import kotlin.test.Test
@@ -71,7 +71,7 @@ class RandomAiStrategyTest {
         discardReactionCommands: List<GameCommand.RespondToDiscard> = emptyList(),
     ): AiDecisionContext {
         val self = FakeMahjongPlayerFactory.create(id = selfId, hand = hand)
-        val table = FakeTableStateFactory.create(players = listOf(self))
+        val table = FakeRiichiTableStateFactory.create(players = listOf(self))
         return AiDecisionContext(
             snapshot = table.toSnapshot(setOf(selfId)),
             selfId = selfId,

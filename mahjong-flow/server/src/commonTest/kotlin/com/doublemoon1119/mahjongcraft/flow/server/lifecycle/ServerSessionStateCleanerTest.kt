@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerM
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -33,7 +34,7 @@ class ServerSessionStateCleanerTest {
     fun `retirement and clear leave no rooms games or memberships from the server session`() = runTest {
         val store = AuthoritativeStateStore()
         val roomRepository = RoomRepositoryImpl(store)
-        val gameRepository = componentValidatedGameRepository(store)
+        val gameRepository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val memberships = PlayerMembershipRepositoryImpl()
         val clock = FixedMonotonicClock()
         val decisionTimerManager = GameDecisionTimerManager(
@@ -79,7 +80,7 @@ class ServerSessionStateCleanerTest {
     @Test
     fun `memberships stay while venue writes are open`() = runTest {
         val store = AuthoritativeStateStore()
-        val gameRepository = componentValidatedGameRepository(store)
+        val gameRepository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val memberships = PlayerMembershipRepositoryImpl()
         val clock = FixedMonotonicClock()
         val cleaner = ServerSessionStateCleaner(

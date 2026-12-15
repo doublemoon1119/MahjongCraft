@@ -10,8 +10,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -102,7 +102,7 @@ class DeclaredRonResolverTest {
      * @param config 對局設定。
      * @return 東家為目前玩家的桌況。
      */
-    private fun table(config: RiichiRuleConfig): TableState = FakeTableStateFactory.create(players = players, config = config, currentPlayerIndex = 0)
+    private fun table(config: RiichiRuleConfig): TableState = FakeRiichiTableStateFactory.create(players = players, config = config, currentPlayerIndex = 0)
 
     /**
      * 建立一炮多響設定。

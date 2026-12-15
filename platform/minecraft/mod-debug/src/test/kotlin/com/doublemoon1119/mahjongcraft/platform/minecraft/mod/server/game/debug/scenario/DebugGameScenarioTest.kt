@@ -38,8 +38,8 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiTableComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiDeclaration
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiPotPoints
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiWallProgress
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.table.testRoundRandomness
@@ -572,7 +572,7 @@ class DebugGameScenarioTest {
             override fun build(context: DebugGameScenarioContext): DebugGameScenarioResult = built.copy(game = context.currentGame)
         }
 
-        componentValidatedGameRepository(store).updateGame(current.id) { game ->
+        componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry).updateGame(current.id) { game ->
             identical.buildReplacement(
                 context = DebugGameScenarioContext(requireNotNull(game), fixture.context.invokingPlayerId, bundledCoreExtensionRegistries().componentRegistry),
                 validator = fixture.validator,
@@ -600,7 +600,7 @@ class DebugGameScenarioTest {
             initializeVenueWrites { load(AuthoritativeStateSnapshot(games = mapOf(current.id to current))) }
             openVenueWrites()
         }
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val clock = object : MonotonicClock {
             var now = Duration.ZERO
 

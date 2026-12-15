@@ -7,8 +7,8 @@ import com.doublemoon1119.mahjongcraft.logic.component.ComponentProjectionContex
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentReadContext
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -24,7 +24,7 @@ class RiichiPlayerComponentsTest {
         val player = FakeMahjongPlayerFactory.create(
             components = ComponentSet.EMPTY.with(RiichiPlayerComponents.PAO_LIABILITY, liability),
         )
-        val state = FakeTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
+        val state = FakeRiichiTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
         val readers = listOf(ComponentReadContext.Player(player.id), ComponentReadContext.Spectator(Uuid.random()), ComponentReadContext.Public)
         for (reader in readers) {
             val views = registry.project(
@@ -48,7 +48,7 @@ class RiichiPlayerComponentsTest {
         val player = FakeMahjongPlayerFactory.create(
             components = ComponentSet.EMPTY.with(RiichiPlayerComponents.PERMANENT_FURITEN, Unit),
         )
-        val state = FakeTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
+        val state = FakeRiichiTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
         val context = ComponentProjectionContext(
             ruleModuleId = "test:riichi",
             tableState = state,
@@ -70,7 +70,7 @@ class RiichiPlayerComponentsTest {
     fun `pao absence is explicit and a new round clears liability`() {
         val registry = registry()
         val player = FakeMahjongPlayerFactory.create()
-        val state = FakeTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
+        val state = FakeRiichiTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
         val context = ComponentLifecycleContext(
             ruleModuleId = "test:riichi",
             tableState = state,

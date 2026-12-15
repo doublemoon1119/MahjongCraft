@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.logic
 
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -11,7 +11,7 @@ class RiichiTableStateTest {
     @Test
     fun `pot update preserves wall progress and the original table`() {
         val progress = RiichiWallProgress(completedSupplementalDrawCount = 1, revealedKanDoraCount = 1)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             config = RiichiRuleConfig(),
             components = riichiTableComponents(potPoints = 5000, wallProgress = progress),
         )

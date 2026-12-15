@@ -147,4 +147,5 @@ dependencies {
     testImplementation(project(":mahjong-ai"))
     testImplementation(project(":testing:testing-mahjong-logic"))
     testImplementation(project(":testing:testing-mahjong-flow"))
+    testImplementation(project(":mahjong-rules:mahjong-rules-testing"))
 }

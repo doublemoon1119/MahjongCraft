@@ -24,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
@@ -171,7 +172,7 @@ class GameDecisionTimerManagerTest {
     @Test
     fun `one transaction retiring several venues removes all their timers`() = runTest {
         val store = AuthoritativeStateStore()
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val fixtures = Fixtures(gameRepository = repository)
         val removed = fixtures.reactionGame(Uuid.random())
         val replaced = fixtures.reactionGame(Uuid.random())
@@ -199,7 +200,7 @@ class GameDecisionTimerManagerTest {
      * @return 倉庫與共用它的測試設定。
      */
     private fun storeBacked(): Pair<GameRepository, Fixtures> {
-        val repository = componentValidatedGameRepository(AuthoritativeStateStore())
+        val repository = componentValidatedGameRepository(AuthoritativeStateStore(), componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
         return repository to Fixtures(gameRepository = repository)
     }
 
@@ -1167,7 +1168,7 @@ class GameDecisionTimerManagerTest {
     @Test
     fun `retiring at an unavailable venue is rejected while pausing still writes back`() = runTest {
         val store = AuthoritativeStateStore()
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val fixtures = Fixtures(gameRepository = repository)
         val playerId = Uuid.random()
         val game = fixtures.ownTurnGame(playerId)
@@ -1191,7 +1192,7 @@ class GameDecisionTimerManagerTest {
     @Test
     fun `every timer write commits under enforced venue write proofs`() = runTest {
         fun enforced(): Pair<GameRepository, Fixtures> {
-            val repository = componentValidatedGameRepository(AuthoritativeStateStore(enforcesVenueWriteProofs = true))
+            val repository = componentValidatedGameRepository(AuthoritativeStateStore(enforcesVenueWriteProofs = true), componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
             return repository to Fixtures(gameRepository = repository)
         }
 

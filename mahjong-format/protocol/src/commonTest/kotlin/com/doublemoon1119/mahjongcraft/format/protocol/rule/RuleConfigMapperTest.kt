@@ -7,7 +7,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.format.protocol.toDomain
 import com.doublemoon1119.mahjongcraft.rules.taiwan.format.protocol.toTaiwanDto
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledNetworkDtos
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledNetworkDtos
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 /** 驗證規則設定的網路 DTO 帶著另一種規則的對局長度時，以參數錯誤拒絕，不讓型別轉換例外外洩。 */

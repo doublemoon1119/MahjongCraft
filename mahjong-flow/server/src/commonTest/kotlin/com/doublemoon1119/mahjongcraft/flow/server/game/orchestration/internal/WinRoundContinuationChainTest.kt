@@ -9,8 +9,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.platform.W
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -27,8 +27,8 @@ class WinRoundContinuationChainTest {
 
     /** 共用的結算前後狀態與和牌資訊。 */
     private val context = WinRoundContinuationContext(
-        previousTableState = FakeTableStateFactory.create(players = listOf(winner), config = RiichiRuleConfig()),
-        settledTableState = FakeTableStateFactory.create(players = listOf(winner), config = RiichiRuleConfig()),
+        previousTableState = FakeRiichiTableStateFactory.create(players = listOf(winner), config = RiichiRuleConfig()),
+        settledTableState = FakeRiichiTableStateFactory.create(players = listOf(winner), config = RiichiRuleConfig()),
         winnerPlayerIds = setOf(winner.id),
         ronDiscarderId = null,
         winningTileId = Uuid.random(),

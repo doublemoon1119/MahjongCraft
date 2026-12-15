@@ -35,13 +35,13 @@ import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegist
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -79,7 +79,7 @@ class SubmitRuleDecisionUseCaseTest {
             winPresentationStager = RuleDecisionWinPresentationStager(WinPresentationHandoff(), WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE)),
             handSortPreferenceStore = HandSortPreferenceStore(),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = listOf(FakeMahjongPlayerFactory.create(id = playerId)),
             config = RiichiRuleConfig(),
         )
@@ -123,7 +123,7 @@ class SubmitRuleDecisionUseCaseTest {
             winPresentationStager = RuleDecisionWinPresentationStager(WinPresentationHandoff(), WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE)),
             handSortPreferenceStore = HandSortPreferenceStore(),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = listOf(FakeMahjongPlayerFactory.create(id = playerId), FakeMahjongPlayerFactory.create(id = otherId)),
             config = RiichiRuleConfig(),
         )
@@ -158,7 +158,7 @@ class SubmitRuleDecisionUseCaseTest {
     @Test
     fun `the game revision stays until the collected decision changes the table`() = runTest {
         val store = AuthoritativeStateStore()
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val otherId = Uuid.random()
         val useCase = SubmitRuleDecisionUseCase(
@@ -169,7 +169,7 @@ class SubmitRuleDecisionUseCaseTest {
             winPresentationStager = RuleDecisionWinPresentationStager(WinPresentationHandoff(), WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE)),
             handSortPreferenceStore = HandSortPreferenceStore(),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = listOf(FakeMahjongPlayerFactory.create(id = playerId), FakeMahjongPlayerFactory.create(id = otherId)),
             config = RiichiRuleConfig(),
         )
@@ -203,7 +203,7 @@ class SubmitRuleDecisionUseCaseTest {
     @Test
     fun `reopening the same step after the last answer advances the decision revision`() = runTest {
         val store = AuthoritativeStateStore()
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val useCase = SubmitRuleDecisionUseCase(
             gameRepository = repository,
@@ -213,7 +213,7 @@ class SubmitRuleDecisionUseCaseTest {
             winPresentationStager = RuleDecisionWinPresentationStager(WinPresentationHandoff(), WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE)),
             handSortPreferenceStore = HandSortPreferenceStore(),
         )
-        val table = FakeTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create(id = playerId)), config = RiichiRuleConfig())
+        val table = FakeRiichiTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create(id = playerId)), config = RiichiRuleConfig())
         val game = Game(
             tableState = table,
             flowConfig = GameFlowConfig(ruleDecision = RuleDecisionConfig(30.seconds)),
@@ -253,7 +253,7 @@ class SubmitRuleDecisionUseCaseTest {
             id = secondPlayerId,
             hand = Hand(tiles = listOf(secondTile)),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = listOf(firstPlayer, secondPlayer),
             config = RiichiRuleConfig(),
         )
@@ -343,7 +343,7 @@ class SubmitRuleDecisionUseCaseTest {
         val secondTile = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 9))
         val firstPlayerId = Uuid.random()
         val secondPlayerId = Uuid.random()
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = listOf(
                 FakeMahjongPlayerFactory.create(id = firstPlayerId, hand = Hand(tiles = listOf(firstTile))),
                 FakeMahjongPlayerFactory.create(id = secondPlayerId, hand = Hand(tiles = listOf(secondTile))),
@@ -391,7 +391,7 @@ class SubmitRuleDecisionUseCaseTest {
         val presentationPublisher = FakeGamePresentationPublisher()
         val firstPlayerId = Uuid.random()
         val firstTile = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Character, 1))
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = listOf(
                 element = FakeMahjongPlayerFactory.create(id = firstPlayerId, hand = Hand(tiles = listOf(firstTile))),
             ),
@@ -443,7 +443,7 @@ class SubmitRuleDecisionUseCaseTest {
     fun `a submission without timing configuration aborts before writing`() = runTest {
         val repository = FakeGameRepository()
         val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = listOf(FakeMahjongPlayerFactory.create(id = playerId)),
             config = RiichiRuleConfig(),
         )
@@ -480,7 +480,7 @@ class SubmitRuleDecisionUseCaseTest {
     fun `an action-timed submission does not require separate rule timing`() = runTest {
         val repository = FakeGameRepository()
         val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = listOf(FakeMahjongPlayerFactory.create(id = playerId)),
             config = RiichiRuleConfig(),
         )
@@ -521,7 +521,7 @@ class SubmitRuleDecisionUseCaseTest {
     fun `pending player rule decision with disabled policy aborts despite stale timing`() = runTest {
         val repository = FakeGameRepository()
         val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = listOf(FakeMahjongPlayerFactory.create(id = playerId)),
             config = RiichiRuleConfig(redDoraCount = 0),
         )
@@ -559,7 +559,7 @@ class SubmitRuleDecisionUseCaseTest {
     fun `submission for an earlier window with the same step is rejected`() = runTest {
         val repository = FakeGameRepository()
         val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = listOf(FakeMahjongPlayerFactory.create(id = playerId)),
             config = RiichiRuleConfig(),
         )
@@ -641,7 +641,7 @@ class SubmitRuleDecisionUseCaseTest {
     ): Triple<FakeGameRepository, SubmitRuleDecisionUseCase, Game> {
         val repository = FakeGameRepository()
         val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = listOf(FakeMahjongPlayerFactory.create(id = playerId)),
             config = RiichiRuleConfig(),
         )

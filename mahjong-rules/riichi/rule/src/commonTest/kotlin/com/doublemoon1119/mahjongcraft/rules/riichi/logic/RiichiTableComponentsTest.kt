@@ -7,7 +7,7 @@ import com.doublemoon1119.mahjongcraft.logic.component.ComponentProjectionContex
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentReadContext
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -19,7 +19,7 @@ class RiichiTableComponentsTest {
     @Test
     fun `round transition retains points but resets wall progress`() {
         val registry = registry()
-        val state = FakeTableStateFactory.create(config = RiichiRuleConfig())
+        val state = FakeRiichiTableStateFactory.create(config = RiichiRuleConfig())
         val context = ComponentLifecycleContext(
             ruleModuleId = "test:riichi",
             tableState = state,
@@ -51,7 +51,7 @@ class RiichiTableComponentsTest {
     @Test
     fun `round transition rejects a missing required pot`() {
         val registry = registry()
-        val state = FakeTableStateFactory.create(config = RiichiRuleConfig())
+        val state = FakeRiichiTableStateFactory.create(config = RiichiRuleConfig())
         assertFailsWith<IllegalArgumentException> {
             registry.transitionRound(
                 context = ComponentLifecycleContext(
@@ -79,7 +79,7 @@ class RiichiTableComponentsTest {
                 value = RiichiWallProgress(completedSupplementalDrawCount = 1, pendingKanDoraReveals = pending),
             )
         pending.clear()
-        val state = FakeTableStateFactory.create(config = RiichiRuleConfig()).copy(components = components)
+        val state = FakeRiichiTableStateFactory.create(config = RiichiRuleConfig()).copy(components = components)
         assertEquals(1, components[RiichiTableComponents.WALL_PROGRESS]?.pendingKanDoraReveals?.size)
         val views = registry.project(
             context = ComponentProjectionContext(

@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.testing.logic.rules.taiwan
+package com.doublemoon1119.mahjongcraft.rules.taiwan.testing
 
 import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentProjectionContext

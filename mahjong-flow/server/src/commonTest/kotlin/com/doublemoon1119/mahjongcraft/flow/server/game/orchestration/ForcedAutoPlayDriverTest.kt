@@ -17,11 +17,11 @@ import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -44,7 +44,7 @@ class ForcedAutoPlayDriverTest {
         val discarderId = Uuid.random()
         val discardedTile = IdentifiedTile(Uuid.random(), Tile.Honor.Red)
         val game = Game(
-            tableState = FakeTableStateFactory.create(
+            tableState = FakeRiichiTableStateFactory.create(
                 config = RiichiRuleConfig(),
                 players = listOf(
                     FakeMahjongPlayerFactory.create(
@@ -83,7 +83,7 @@ class ForcedAutoPlayDriverTest {
         val playerId = Uuid.random()
         val lastDrawn = IdentifiedTile(Uuid.random(), Tile.Honor.Red)
         val game = Game(
-            tableState = FakeTableStateFactory.create(
+            tableState = FakeRiichiTableStateFactory.create(
                 config = RiichiRuleConfig(),
                 players = listOf(
                     element = FakeMahjongPlayerFactory.create(
@@ -108,7 +108,7 @@ class ForcedAutoPlayDriverTest {
     fun `a pending transition suppresses forced action`() = runTest {
         val playerId = Uuid.random()
         val game = Game(
-            tableState = FakeTableStateFactory.create(
+            tableState = FakeRiichiTableStateFactory.create(
                 config = RiichiRuleConfig(),
                 players = listOf(
                     element = FakeMahjongPlayerFactory.create(id = playerId, hand = Hand(lastDrawn = IdentifiedTile(Uuid.random(), Tile.Honor.Red))),
@@ -129,7 +129,7 @@ class ForcedAutoPlayDriverTest {
     fun `test pending rule decision suppresses forced action`() = runTest {
         val playerId = Uuid.random()
         val game = Game(
-            tableState = FakeTableStateFactory.create(
+            tableState = FakeRiichiTableStateFactory.create(
                 config = RiichiRuleConfig(),
                 players = listOf(
                     element = FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST),
@@ -175,7 +175,7 @@ class ForcedAutoPlayDriverTest {
             ),
             FakeMahjongPlayerFactory.create(id = bystanderId, initialSeat = Wind.WEST),
         )
-        val ownTurn = FakeTableStateFactory.create(
+        val ownTurn = FakeRiichiTableStateFactory.create(
             config = RiichiRuleConfig(),
             players = players,
             currentPlayerIndex = 0,

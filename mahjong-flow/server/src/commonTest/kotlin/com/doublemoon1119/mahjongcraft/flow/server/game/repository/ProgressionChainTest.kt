@@ -7,9 +7,10 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.VenueCommitReceipt
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteKind
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -33,7 +34,7 @@ class ProgressionChainTest {
     private val store = AuthoritativeStateStore()
 
     /** 使用真實權威儲存區的儲存庫。 */
-    private val repository = componentValidatedGameRepository(store)
+    private val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
 
     /** 推進自己的連續寫入（純校正、決策變更）都通過，鏈尾跟到最後一筆，只有決策變更算進展。 */
     @Test
@@ -294,7 +295,7 @@ class ProgressionChainTest {
      * @return 寫入的對局。
      */
     private suspend fun createGame(): Game {
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = Uuid.random(),
             players = listOf(FakeMahjongPlayerFactory.create()),
             config = RiichiRuleConfig(),

@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi
+package com.doublemoon1119.mahjongcraft.rules.riichi.testing
 
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiTableComponents

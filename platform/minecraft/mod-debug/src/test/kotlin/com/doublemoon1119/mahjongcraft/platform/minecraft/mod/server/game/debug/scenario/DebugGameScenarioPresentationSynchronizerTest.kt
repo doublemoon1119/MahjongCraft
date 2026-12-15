@@ -23,8 +23,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.DisposableHandle
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -84,7 +84,7 @@ class DebugGameScenarioPresentationSynchronizerTest {
      * @return 固定場地上的對局。
      */
     private fun game(matchId: Uuid, openingGeneration: Long) = Game(
-        tableState = FakeTableStateFactory.create(id = VENUE_ID, config = RiichiRuleConfig()),
+        tableState = FakeRiichiTableStateFactory.create(id = VENUE_ID, config = RiichiRuleConfig()),
         flowConfig = GameFlowConfig(),
         matchId = matchId,
         openingGeneration = openingGeneration,

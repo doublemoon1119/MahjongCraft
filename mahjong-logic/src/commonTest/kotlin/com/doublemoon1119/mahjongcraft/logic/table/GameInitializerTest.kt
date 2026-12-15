@@ -16,12 +16,12 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiPotPoints
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiWallProgress
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiComponentRegistryForTests
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiComponentRegistryForTests
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.testRoundRandomness
 import kotlin.random.Random
 import kotlin.test.Test
@@ -278,7 +278,7 @@ class GameInitializerTest {
         assertEquals(opened.dealerIndex, opened.currentPlayerIndex)
 
         val advancement = roundAdvancement()
-        val previous = FakeTableStateFactory.create(
+        val previous = FakeRiichiTableStateFactory.create(
             players = advancement.players,
             config = module.config,
             turnPhase = TurnPhase.RoundOver(RoundConclusion.Win(setOf(advancement.players.first().id))),
@@ -292,7 +292,7 @@ class GameInitializerTest {
     @Test
     fun `new round retains pot points and resets wall progress`() {
         val advancement = roundAdvancement()
-        val previous = FakeTableStateFactory.create(
+        val previous = FakeRiichiTableStateFactory.create(
             players = advancement.players,
             config = module.config,
             components = riichiTableComponents(
@@ -313,7 +313,7 @@ class GameInitializerTest {
     @Test
     fun `new round indicator positions do not depend on previous kan draws`() {
         val advancement = roundAdvancement()
-        val previous = FakeTableStateFactory.create(
+        val previous = FakeRiichiTableStateFactory.create(
             players = advancement.players,
             config = module.config,
             components = riichiTableComponents(
@@ -490,7 +490,7 @@ class GameInitializerTest {
             roundSerial = 1,
         )
 
-        val previous = FakeTableStateFactory.create(players = roundAdvancement.players, config = module.config)
+        val previous = FakeRiichiTableStateFactory.create(players = roundAdvancement.players, config = module.config)
         val components = riichiComponentRegistryForTests()
         val table = GameInitializer.startNextRound(Uuid.random(), roundAdvancement, module, randomness = testRoundRandomness())
             .initializeRuleComponents(module.id, components, testRoundRandomness().components, previous).tableState
@@ -507,7 +507,7 @@ class GameInitializerTest {
     @Test
     fun `retaining pot points does not charge players again`() {
         val advancement = roundAdvancement()
-        val previous = FakeTableStateFactory.create(
+        val previous = FakeRiichiTableStateFactory.create(
             players = advancement.players,
             config = module.config,
             components = riichiTableComponents(potPoints = 2000),

@@ -29,7 +29,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -42,7 +42,7 @@ import kotlin.uuid.Uuid
 /** 驗證公開事件新增能力，不透過成就消費端猜測投影是否正確。 */
 class GameEventCapabilitiesTest {
     /** 這組測試使用的來源對局。 */
-    private val game = Game(FakeTableStateFactory.create(config = RiichiRuleConfig()), GameFlowConfig())
+    private val game = Game(FakeRiichiTableStateFactory.create(config = RiichiRuleConfig()), GameFlowConfig())
 
     /** 贏家識別碼。 */
     private val winner = game.tableState.players.first().id
@@ -113,7 +113,7 @@ class GameEventCapabilitiesTest {
     @Test
     fun `completed round uses previous round rather than new round`() {
         val summary = summary()
-        val next = game.copy(tableState = FakeTableStateFactory.create(id = game.id, players = game.tableState.players, config = RiichiRuleConfig(), roundNumber = 2))
+        val next = game.copy(tableState = FakeRiichiTableStateFactory.create(id = game.id, players = game.tableState.players, config = RiichiRuleConfig(), roundNumber = 2))
         val submitted = CommittedGameFacts(game.id, game, next, listOf(HistoryEventDraft(null, HistoryFact.RoundCompleted(summary))))
         val events = projector().project(submitted)
         assertEquals(1, events.filterIsInstance<RoundCompletedEvent>().single().roundContext.roundNumber)

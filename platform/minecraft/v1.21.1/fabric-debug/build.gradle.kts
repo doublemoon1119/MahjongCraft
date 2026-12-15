@@ -57,4 +57,6 @@ dependencies {
     testImplementation(libs.kotlinx.serialization.json)
     testImplementation(project(":testing:testing-mahjong-logic"))
     testImplementation(project(":testing:testing-mahjong-flow"))
+    testImplementation(project(":mahjong-rules:mahjong-rules-testing"))
+    testImplementation(project(":mahjong-rules:riichi:mahjong-rules-riichi-testing"))
 }

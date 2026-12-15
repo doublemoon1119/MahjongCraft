@@ -7,9 +7,9 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.WallRevealCheckpoint
 import com.doublemoon1119.mahjongcraft.logic.table.WallRevealContext
 import com.doublemoon1119.mahjongcraft.logic.table.WallRevealDecision
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -194,7 +194,7 @@ class RiichiWallRevealPolicyTest {
         }
         val replacement = FakeIdentifiedTileFactory.create(Tile.Honor.Red)
         val progress = RiichiWallProgress(completedSupplementalDrawCount = 1, revealedKanDoraCount = 0)
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             config = RiichiRuleConfig(),
             reservedWallTiles = originalDeadWall.drop(1) + replacement,
             components = riichiTableComponents(wallProgress = progress),

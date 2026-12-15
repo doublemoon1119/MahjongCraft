@@ -16,13 +16,13 @@ import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -67,7 +67,7 @@ class AutomaticDecisionDriverTest {
             hand = Hand(tiles = matchingTiles + FakeIdentifiedTileFactory.create(Tile.Honor.North)),
             components = riichiDeclarationComponents(),
         )
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             players = listOf(discarder, respondent),
             config = RiichiRuleConfig(),
             pendingReaction = PendingReaction(discarder.id, discarded.id, setOf(respondent.id), ronPlayerIds = setOf(respondent.id), id = Uuid.random()),
@@ -99,7 +99,7 @@ class AutomaticDecisionDriverTest {
             discardPile = FakeDiscardPile().discardTile(FakeIdentifiedTileFactory.create(Tile.Honor.South)),
             components = riichiDeclarationComponents(),
         )
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             players = listOf(discarder, winner),
             config = RiichiRuleConfig(),
             pendingReaction = PendingReaction(discarder.id, winningTile.id, setOf(winner.id), ronPlayerIds = setOf(winner.id), id = Uuid.random()),
@@ -126,7 +126,7 @@ class AutomaticDecisionDriverTest {
             components = riichiDeclarationComponents(),
         )
         val opponent = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             players = listOf(winner, opponent),
             config = RiichiRuleConfig(),
         )
@@ -148,7 +148,7 @@ class AutomaticDecisionDriverTest {
             components = riichiDeclarationComponents(),
         )
         val opponent = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)
-        val state = FakeTableStateFactory.create(players = listOf(player, opponent), config = RiichiRuleConfig())
+        val state = FakeRiichiTableStateFactory.create(players = listOf(player, opponent), config = RiichiRuleConfig())
         val driver = createDriver(
             state = state,
             enabledControlIds = mapOf(player.id to setOf(BuiltInAutomaticControlIds.AUTO_TSUMOGIRI)),
@@ -168,7 +168,7 @@ class AutomaticDecisionDriverTest {
             components = riichiDeclarationComponents(),
         )
         val opponent = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)
-        val state = FakeTableStateFactory.create(players = listOf(player, opponent), config = RiichiRuleConfig())
+        val state = FakeRiichiTableStateFactory.create(players = listOf(player, opponent), config = RiichiRuleConfig())
         val driver = createDriver(
             state = state,
             enabledControlIds = mapOf(player.id to setOf(BuiltInAutomaticControlIds.AUTO_TSUMOGIRI)),
@@ -191,7 +191,7 @@ class AutomaticDecisionDriverTest {
             discardPile = FakeDiscardPile().discardTile(FakeIdentifiedTileFactory.create(Tile.Honor.South)),
             components = riichiDeclarationComponents(),
         )
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             players = listOf(discarder, winner),
             config = RiichiRuleConfig(),
             pendingReaction = PendingReaction(discarder.id, winningTile.id, setOf(winner.id), ronPlayerIds = setOf(winner.id), id = Uuid.random()),

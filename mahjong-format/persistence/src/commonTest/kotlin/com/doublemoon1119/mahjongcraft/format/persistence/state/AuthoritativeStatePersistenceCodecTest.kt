@@ -32,13 +32,13 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledComponentValidator
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledComponentValidator
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.failOnSkippedHistoryEvent
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -311,7 +311,7 @@ class AuthoritativeStatePersistenceCodecTest {
     /** 解碼後仍須檢查必要組件，不能把缺少的供託與牌牆進度當成新局初始化。 */
     @Test
     fun `decoded games missing required components are rejected without repair`() {
-        val initial = FakeTableStateFactory.create(config = RiichiRuleConfig())
+        val initial = FakeRiichiTableStateFactory.create(config = RiichiRuleConfig())
         val table = initial.copy(players = initial.players.map { it.copy(discardPile = RiichiDiscardPile()) })
         val game = Game(tableState = table, flowConfig = GameFlowConfig())
         val saved = codec.encode(emptyList(), listOf(game))
@@ -364,7 +364,7 @@ class AuthoritativeStatePersistenceCodecTest {
      */
     private fun concludedRiichiGame(): Game {
         val players = listOf(Wind.EAST, Wind.SOUTH, Wind.WEST).map { FakeMahjongPlayerFactory.create(it).copy(discardPile = RiichiDiscardPile()) }
-        val previous = FakeTableStateFactory.create(players = players, config = RiichiRuleConfig())
+        val previous = FakeRiichiTableStateFactory.create(players = players, config = RiichiRuleConfig())
         val (winner, discarder, responsible) = previous.players
         return Game(
             tableState = previous.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.Win(setOf(winner.id)))),
@@ -387,7 +387,7 @@ class AuthoritativeStatePersistenceCodecTest {
     /** 直接保存不完整的權威對局也要拒絕，避免把缺失寫入檔案。 */
     @Test
     fun `encoding refuses missing required components`() {
-        val table = FakeTableStateFactory.create(config = RiichiRuleConfig()).copy(components = ComponentSet.EMPTY)
+        val table = FakeRiichiTableStateFactory.create(config = RiichiRuleConfig()).copy(components = ComponentSet.EMPTY)
         val game = Game(tableState = table, flowConfig = GameFlowConfig())
 
         assertFailsWith<IllegalArgumentException> { codec.encode(emptyList(), listOf(game)) }

@@ -26,6 +26,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Pla
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldReplyGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.TestCoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
@@ -261,7 +263,7 @@ class PlayerConnectionLifecycleServiceTest {
 
         fixture.roomRepository.removeRoom(fixture.tableId)
         fixture.gameRepository.setTableState(
-            state = FakeTableStateFactory.create(id = fixture.tableId, players = fixture.players, config = RiichiRuleConfig()),
+            state = FakeRiichiTableStateFactory.create(id = fixture.tableId, players = fixture.players, config = RiichiRuleConfig()),
         )
         fixture.service.onSnapshotRequested(fixture.reply)
         advanceUntilIdle()
@@ -287,7 +289,7 @@ class PlayerConnectionLifecycleServiceTest {
     fun `test active game always keeps disconnected player membership`() = runTest {
         val fixture = createFixture(DisconnectedPlayerPolicy.LEAVE_IMMEDIATELY)
         fixture.roomRepository.removeRoom(fixture.tableId)
-        fixture.gameRepository.setTableState(FakeTableStateFactory.create(id = fixture.tableId, config = RiichiRuleConfig()))
+        fixture.gameRepository.setTableState(FakeRiichiTableStateFactory.create(id = fixture.tableId, config = RiichiRuleConfig()))
 
         fixture.service.onDisconnected(fixture.playerId)
         advanceUntilIdle()
@@ -360,7 +362,7 @@ class PlayerConnectionLifecycleServiceTest {
         val scope = ServerLifecycleAppCoroutineScope(dispatchers)
         val store = AuthoritativeStateStore()
         val roomRepository = RoomRepositoryImpl(store)
-        val gameRepository = componentValidatedGameRepository(store)
+        val gameRepository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val memberships = PlayerMembershipRepositoryImpl()
         val tableId = Uuid.random()
         val hostId = Uuid.random()

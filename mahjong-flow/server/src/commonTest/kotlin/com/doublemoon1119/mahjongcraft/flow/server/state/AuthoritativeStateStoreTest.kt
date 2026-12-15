@@ -21,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.RevealedHandSettlement
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
@@ -154,7 +155,7 @@ class AuthoritativeStateStoreTest {
     fun `room and game repositories share one store`() = runTest {
         val store = AuthoritativeStateStore()
         val roomRepository = RoomRepositoryImpl(store)
-        val gameRepository = componentValidatedGameRepository(store)
+        val gameRepository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val room = createRoom()
         val game = FakeTableStateFactory.create()
 
@@ -263,7 +264,7 @@ class AuthoritativeStateStoreTest {
         RoomRepositoryImpl(store).setRoom(room)
 
         assertFailsWith<IllegalArgumentException> {
-            componentValidatedGameRepository(store).setTableState(FakeTableStateFactory.create(id = room.id))
+            componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry).setTableState(FakeTableStateFactory.create(id = room.id))
         }
     }
 
@@ -271,7 +272,7 @@ class AuthoritativeStateStoreTest {
     @Test
     fun `game repository updates remaining reserve time atomically`() = runTest {
         val store = AuthoritativeStateStore()
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val playerId = Uuid.random()
         val tableState = FakeTableStateFactory.create(
             players = listOf(FakeMahjongPlayerFactory.create(id = playerId)),
@@ -322,7 +323,7 @@ class AuthoritativeStateStoreTest {
     fun `history recording is disabled by default`() = runTest {
         val store = AuthoritativeStateStore()
         val tableState = FakeTableStateFactory.create()
-        componentValidatedGameRepository(store).setTableState(tableState)
+        componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry).setTableState(tableState)
         val game = store.getGame(tableState.id)!!
 
         store.update { state ->
@@ -383,7 +384,7 @@ class AuthoritativeStateStoreTest {
     fun `history extractor failure does not block game update`() = runTest {
         val reporter = RecordingFailureReporter()
         val store = AuthoritativeStateStore(historyRecordingEnabled = true, failureReporter = reporter)
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val game = store.openGame(FakeTableStateFactory.create())
 
         repository.updateGame(
@@ -449,7 +450,7 @@ class AuthoritativeStateStoreTest {
     @Test
     fun `unchanged game update does not invoke history recording`() = runTest {
         val store = AuthoritativeStateStore(historyRecordingEnabled = true)
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val tableState = FakeTableStateFactory.create()
         repository.setTableState(tableState)
 
@@ -466,7 +467,7 @@ class AuthoritativeStateStoreTest {
     @Test
     fun `committed facts are published even when history recording is disabled`() = runTest {
         val store = AuthoritativeStateStore(historyRecordingEnabled = false)
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val tableState = FakeTableStateFactory.create()
         repository.setTableState(tableState)
         val before = store.getGame(tableState.id)!!
@@ -491,7 +492,7 @@ class AuthoritativeStateStoreTest {
     @Test
     fun `failed transactions publish no committed facts`() = runTest {
         val store = AuthoritativeStateStore(historyRecordingEnabled = true)
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val tableState = FakeTableStateFactory.create()
         repository.setTableState(tableState)
         val received = mutableListOf<CommittedGameFacts>()
@@ -512,7 +513,7 @@ class AuthoritativeStateStoreTest {
     @Test
     fun `unchanged game updates publish no committed facts`() = runTest {
         val store = AuthoritativeStateStore()
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val tableState = FakeTableStateFactory.create()
         repository.setTableState(tableState)
         val received = mutableListOf<CommittedGameFacts>()
@@ -531,7 +532,7 @@ class AuthoritativeStateStoreTest {
     @Test
     fun `committed facts reach the listener in commit order`() = runTest {
         val store = AuthoritativeStateStore()
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val tableState = FakeTableStateFactory.create()
         repository.setTableState(tableState)
         val received = mutableListOf<CommittedGameFacts>()
@@ -585,7 +586,7 @@ class AuthoritativeStateStoreTest {
     fun `release notification can read committed state`() = runTest {
         val store = AuthoritativeStateStore()
         val tableState = FakeTableStateFactory.create()
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         repository.setTableState(tableState)
         var releasedState: AuthoritativeStateSnapshot? = null
         store.setCommittedFactsListener(
@@ -611,7 +612,7 @@ class AuthoritativeStateStoreTest {
     fun `listener replacement does not split a transaction notification`() = runTest {
         val store = AuthoritativeStateStore()
         val tableState = FakeTableStateFactory.create()
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         repository.setTableState(tableState)
         val notifications = mutableListOf<String>()
         val replacement = object : CommittedFactsListener {
@@ -653,7 +654,7 @@ class AuthoritativeStateStoreTest {
     fun `committed notifications preserve transaction order`() = runTest {
         val store = AuthoritativeStateStore()
         val tableState = FakeTableStateFactory.create()
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         repository.setTableState(tableState)
         val events = mutableListOf<String>()
         store.setCommittedFactsListener(
@@ -722,7 +723,7 @@ class AuthoritativeStateStoreTest {
     @Test
     fun `a game revision advances only when that game changes`() = runTest {
         val store = AuthoritativeStateStore()
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val first = FakeTableStateFactory.create()
         val second = FakeTableStateFactory.create()
         repository.setTableState(first)
@@ -746,7 +747,7 @@ class AuthoritativeStateStoreTest {
     @Test
     fun `a game revision follows only the content every observer sees`() = runTest {
         val store = AuthoritativeStateStore()
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val tableState = FakeTableStateFactory.create()
         repository.setTableState(tableState)
         val playerId = tableState.players.first().id
@@ -806,7 +807,7 @@ class AuthoritativeStateStoreTest {
     fun `a failing listener does not undo the transaction`() = runTest {
         val reporter = RecordingFailureReporter()
         val store = AuthoritativeStateStore(failureReporter = reporter)
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val tableState = FakeTableStateFactory.create()
         repository.setTableState(tableState)
         store.setCommittedFactsListener(
@@ -837,7 +838,7 @@ class AuthoritativeStateStoreTest {
             override fun onCommitCallbackFailed(callback: CommitCallback, failure: Throwable) = throw CancellationException("reporter cancelled")
         }
         val store = AuthoritativeStateStore(failureReporter = reporter)
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val tableState = FakeTableStateFactory.create()
         repository.setTableState(tableState)
         store.setCommittedFactsListener(
@@ -860,7 +861,7 @@ class AuthoritativeStateStoreTest {
     @Test
     fun `a fatal listener failure is rethrown after the deferring block finishes`() = runTest {
         val store = AuthoritativeStateStore()
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val tableState = FakeTableStateFactory.create()
         repository.setTableState(tableState)
         store.setCommittedFactsListener(
@@ -891,7 +892,7 @@ class AuthoritativeStateStoreTest {
     fun `a fatal listener failure propagates after the commit`() = runTest {
         val reporter = RecordingFailureReporter()
         val store = AuthoritativeStateStore(failureReporter = reporter)
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val tableState = FakeTableStateFactory.create()
         repository.setTableState(tableState)
         var released = false
