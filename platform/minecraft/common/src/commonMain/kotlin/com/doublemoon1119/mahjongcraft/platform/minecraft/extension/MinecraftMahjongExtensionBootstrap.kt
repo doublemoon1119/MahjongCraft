@@ -23,7 +23,7 @@ object MinecraftMahjongExtensionBootstrap {
     /**
      * 先登記 [BuiltInMinecraftMahjongExtension] 的規則中立映射，再依 [extensions] 順序登記各 extension 的映射，全部成功後凍結所有 registry。
      *
-     * 內建規則的映射由 [BundledMinecraftMahjongExtensions] 提供，呼叫端應把它們排在第三方 extension 之前。
+     * 內建規則的映射由平台的組裝列出，呼叫端應把它們排在第三方 extension 之前。
      *
      * @param extensions 依序登記的內建規則與第三方 Minecraft extension。內建規則 extension 應排在第三方之前。
      * @param registries runtime 實際使用並於成功後凍結的呈現 registries。

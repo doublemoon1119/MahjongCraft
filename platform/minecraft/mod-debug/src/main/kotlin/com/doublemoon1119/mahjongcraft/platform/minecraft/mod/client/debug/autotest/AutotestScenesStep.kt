@@ -7,8 +7,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftIntern
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionHudController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinSettlementPresentationEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiGameActionVoiceSoundIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameAction
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiGameActionVoiceSoundIds
 import kotlinx.coroutines.withContext
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.world.InteractionHand

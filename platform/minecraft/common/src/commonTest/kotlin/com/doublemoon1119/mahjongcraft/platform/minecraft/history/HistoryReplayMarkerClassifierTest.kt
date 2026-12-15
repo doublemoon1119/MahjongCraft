@@ -7,12 +7,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocab
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.MinecraftKanActionTokenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionReplayMarker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan.BundledTaiwanMinecraftExtension
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanGameAction
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanMinecraftMahjongExtension
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -23,8 +23,8 @@ class HistoryReplayMarkerClassifierTest {
     private val classifier = HistoryReplayMarkerClassifier(
         actionVocabulary = GameActionVocabularyRegistryImpl().apply {
             BuiltInMinecraftMahjongExtension.registerGameActionVocabulary(this)
-            BundledRiichiMinecraftExtension.registerGameActionVocabulary(this)
-            BundledTaiwanMinecraftExtension.registerGameActionVocabulary(this)
+            RiichiMinecraftMahjongExtension.registerGameActionVocabulary(this)
+            TaiwanMinecraftMahjongExtension.registerGameActionVocabulary(this)
         },
     )
 

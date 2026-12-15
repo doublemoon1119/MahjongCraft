@@ -57,11 +57,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomMemberAppearanceSourceRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistryImpl
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiTranslationKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan.BundledTaiwanMinecraftExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan.TaiwanTranslationKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan.TaiwanWinSettlementTemplates
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchSettlementPresentationTemplateRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundOutcomeDisplayNameRegistry
@@ -86,11 +81,16 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileLabelRegistry
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanGameAction
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
+import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanMinecraftMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanWinSettlementTemplates
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -270,7 +270,7 @@ class MinecraftMahjongExtensionBootstrapTest {
         }
 
         val result = registerAndFreeze(
-            extensions = BundledMinecraftMahjongExtensions.all + extension,
+            extensions = BundledMinecraftTestExtensions.all + extension,
             tileAssetRegistry = tileAssetRegistry,
             aiStrategyDisplayNameRegistry = aiStrategyDisplayNameRegistry,
             tileDisplayNameRegistry = tileDisplayNameRegistry,
@@ -359,7 +359,7 @@ class MinecraftMahjongExtensionBootstrapTest {
         val winSettlementTemplateRegistry = WinSettlementPresentationTemplateRegistryImpl()
 
         val result = registerAndFreeze(
-            extensions = BundledMinecraftMahjongExtensions.all,
+            extensions = BundledMinecraftTestExtensions.all,
             tileAssetRegistry = tileAssetRegistry,
             aiStrategyDisplayNameRegistry = aiStrategyDisplayNameRegistry,
             tileDisplayNameRegistry = tileDisplayNameRegistry,
@@ -423,7 +423,7 @@ class MinecraftMahjongExtensionBootstrapTest {
             actual = winSettlementTemplateRegistry.findTemplateForRule(TaiwanRuleModuleIds.TAIWAN)?.key,
         )
         assertTrue(winSettlementTemplateRegistry.findDetailTextFormatter(TaiwanWinSettlementIds.TAI_FIELD) != null)
-        assertEquals(listOf(null, BundledRiichiMinecraftExtension.id, BundledTaiwanMinecraftExtension.id), result.sources.map { it.extensionId })
+        assertEquals(listOf(null, RiichiMinecraftMahjongExtension.id, TaiwanMinecraftMahjongExtension.id), result.sources.map { it.extensionId })
         assertEquals(
             expected = setOf(RiichiRuleModuleIds.RIICHI, RiichiRuleModuleIds.THREE_PLAYER),
             actual = result.sources[1].categories.single { it.id == "mahjongcraft:rule_catalogue" }.registrationIds.toSet(),
@@ -620,7 +620,7 @@ class MinecraftMahjongExtensionBootstrapTest {
  * @return 該分類中由第三方 extension 新增的登記 key。
  */
 private fun MinecraftMahjongExtensionRegistrationResult.registrationKeys(categoryId: String): Set<String> = sources
-    .filter { source -> source.extensionId != null && BundledMinecraftMahjongExtensions.all.none { it.id == source.extensionId } }
+    .filter { source -> source.extensionId != null && BundledMinecraftTestExtensions.all.none { it.id == source.extensionId } }
     .flatMap { it.categories }
     .filter { it.id == categoryId }
     .flatMapTo(mutableSetOf()) { it.registrationIds }

@@ -4,12 +4,12 @@ import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.decision.DecisionStatusDisplayNameDefaultDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.decision.DecisionStatusDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan.BundledTaiwanMinecraftExtension
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardReadinessAnalyzer
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanDiscardReadinessAnalyzer
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanMinecraftMahjongExtension
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -23,8 +23,8 @@ class DecisionStatusDisplayNameRegistryTest {
      */
     private fun registry() = DecisionStatusDisplayNameRegistryImpl().apply {
         BuiltInMinecraftMahjongExtension.registerDecisionStatusDisplayNames(this)
-        BundledRiichiMinecraftExtension.registerDecisionStatusDisplayNames(this)
-        BundledTaiwanMinecraftExtension.registerDecisionStatusDisplayNames(this)
+        RiichiMinecraftMahjongExtension.registerDecisionStatusDisplayNames(this)
+        TaiwanMinecraftMahjongExtension.registerDecisionStatusDisplayNames(this)
     }
 
     /** 台麻的過水與最低台數狀態只套用到台麻規則。 */

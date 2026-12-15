@@ -6,11 +6,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocab
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.vocabularyActionId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionStatusDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardReadinessAnalyzer
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlin.test.Test
@@ -30,13 +30,13 @@ class DecisionHudActionTranslationKeyTest {
     /** 包含內建與日麻動作詞彙的測試 registry。 */
     private val vocabulary = GameActionVocabularyRegistryImpl().apply {
         BuiltInMinecraftMahjongExtension.registerGameActionVocabulary(this)
-        BundledRiichiMinecraftExtension.registerGameActionVocabulary(this)
+        RiichiMinecraftMahjongExtension.registerGameActionVocabulary(this)
     }
 
     /** 包含內建與日麻狀態顯示名稱的測試 registry。 */
     private val statusDisplayNames = DecisionStatusDisplayNameRegistryImpl().apply {
         BuiltInMinecraftMahjongExtension.registerDecisionStatusDisplayNames(this)
-        BundledRiichiMinecraftExtension.registerDecisionStatusDisplayNames(this)
+        RiichiMinecraftMahjongExtension.registerDecisionStatusDisplayNames(this)
     }
 
     /** 每一個內建與日麻動作的短名稱、訊息文字與說明都必須在所有語系檔中有對應翻譯。 */

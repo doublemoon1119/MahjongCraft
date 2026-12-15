@@ -1,12 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.text
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.text.BuiltInRuleWordingIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.text.RuleWordingDefaultDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.text.RuleWordingDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -19,7 +20,7 @@ class RuleWordingRegistryImplTest {
     fun `rules override the neutral wording only for their own tables`() {
         val registry = RuleWordingRegistryImpl().apply {
             BuiltInMinecraftMahjongExtension.registerRuleWordings(this)
-            BundledRiichiMinecraftExtension.registerRuleWordings(this)
+            RiichiMinecraftMahjongExtension.registerRuleWordings(this)
         }
 
         assertEquals(RiichiTranslationKeys.WALL_EXHAUSTED, registry.find(RiichiRuleModuleIds.RIICHI, BuiltInRuleWordingIds.WALL_EXHAUSTED))

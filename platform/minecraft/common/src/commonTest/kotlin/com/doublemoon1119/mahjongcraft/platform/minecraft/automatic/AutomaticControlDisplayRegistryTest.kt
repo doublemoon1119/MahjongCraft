@@ -4,11 +4,12 @@ import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.AutomaticControlDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.AutomaticControlDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.AutomaticControlRuleDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.BuiltInAutomaticControlTranslationKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -59,7 +60,7 @@ class AutomaticControlDisplayRegistryTest {
     fun `rules override automatic control names only for their own tables`() {
         val registry = AutomaticControlDisplayRegistryImpl().apply {
             BuiltInMinecraftMahjongExtension.registerAutomaticControlDisplays(this)
-            BundledRiichiMinecraftExtension.registerAutomaticControlDisplays(this)
+            RiichiMinecraftMahjongExtension.registerAutomaticControlDisplays(this)
         }
 
         val riichi = assertNotNull(registry.find(RiichiRuleModuleIds.THREE_PLAYER, BuiltInAutomaticControlIds.AUTO_TSUMOGIRI))

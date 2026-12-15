@@ -10,11 +10,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.BuiltInR
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueCategory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueEntry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueEntryKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueExample
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueProvider
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueTileGroup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueTileGroupRole
-import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.MinecraftRuleCatalogueScreenKeys
 
 /**
  * 建立簡易配對麻將的規則說明目錄來源：各規則共用的「基本玩法」分類，以及配對麻將自己的總覽分類。
@@ -29,7 +29,7 @@ fun examplePairingCatalogue(): RuleCatalogueProvider = object : RuleCataloguePro
     override fun catalogue(config: MahjongRuleConfig): RuleCatalogue? = if (config is ExamplePairingRuleConfig) {
         RuleCatalogue(
             categories = listOf(
-                RuleCatalogueCategory(id = BuiltInRuleCatalogueCategoryIds.BASICS, nameTranslationKey = MinecraftRuleCatalogueScreenKeys.CATEGORY_BASICS),
+                RuleCatalogueCategory(id = BuiltInRuleCatalogueCategoryIds.BASICS, nameTranslationKey = RuleCatalogueEntryKeys.CATEGORY_BASICS),
                 RuleCatalogueCategory(id = ExampleMinecraftPresentationIds.RULE_CATEGORY, nameTranslationKey = ExampleMinecraftMessageKeys.CATALOGUE_CATEGORY),
             ),
             entries = examplePairingBasics(config) + RuleCatalogueEntry(

@@ -16,12 +16,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.buildMatchRes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.buildRoundResultChatText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.configShowMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.serverConfigEntries
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiTranslationKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementTextKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiTranslationKeys
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import kotlinx.serialization.encodeToString
 import net.minecraft.commands.CommandSourceStack

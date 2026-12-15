@@ -9,3 +9,4 @@ The built-in Taiwan rule.
 | Module | Documentation |
 | --- | --- |
 | Rule | [Rule](rule/README.md) |
+| Minecraft presentation | [Minecraft](platform/minecraft/README.md) |

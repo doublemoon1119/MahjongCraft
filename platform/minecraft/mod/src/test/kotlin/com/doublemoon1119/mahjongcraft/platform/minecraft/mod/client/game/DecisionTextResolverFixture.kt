@@ -5,8 +5,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.decision.RuleDecis
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionStatusDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistryImpl
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
 
 /**
  * 建立以內建登記為準的文字解析器，供 HUD 測試使用。
@@ -19,13 +19,13 @@ internal fun testDecisionTextResolver(
 ): DecisionTextResolver = DecisionTextResolver(
     actionVocabulary = GameActionVocabularyRegistryImpl().apply {
         BuiltInMinecraftMahjongExtension.registerGameActionVocabulary(this)
-        BundledRiichiMinecraftExtension.registerGameActionVocabulary(this)
+        RiichiMinecraftMahjongExtension.registerGameActionVocabulary(this)
     },
     decisionStatusDisplayNames = DecisionStatusDisplayNameRegistryImpl().apply {
         BuiltInMinecraftMahjongExtension.registerDecisionStatusDisplayNames(this)
-        BundledRiichiMinecraftExtension.registerDecisionStatusDisplayNames(this)
+        RiichiMinecraftMahjongExtension.registerDecisionStatusDisplayNames(this)
     },
-    exhaustiveDrawReasonDisplayNames = ExhaustiveDrawReasonDisplayNameRegistryImpl().apply { BundledRiichiMinecraftExtension.registerExhaustiveDrawReasonDisplayNames(this) },
+    exhaustiveDrawReasonDisplayNames = ExhaustiveDrawReasonDisplayNameRegistryImpl().apply { RiichiMinecraftMahjongExtension.registerExhaustiveDrawReasonDisplayNames(this) },
     ruleDecisionDisplayNames = RuleDecisionDisplayNameRegistryImpl().apply {
         ruleDecisionOptions.forEach { (id, translationKey) -> register(RuleDecisionDisplayNameDefinition(id, translationKey)) }
     },

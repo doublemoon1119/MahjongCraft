@@ -17,4 +17,4 @@ The built-in Taiwanese 16-tile mahjong rule, packaged as an extension that uses 
 
 - Production code depends only on `mahjong-extension-api` and uses only its protected API.
   `verifyPublicApiUsage` checks this.
-- Minecraft presentation of this rule lives in the Minecraft platform modules.
+- Minecraft presentation of this rule lives in [its Minecraft module](../platform/minecraft/README.md).

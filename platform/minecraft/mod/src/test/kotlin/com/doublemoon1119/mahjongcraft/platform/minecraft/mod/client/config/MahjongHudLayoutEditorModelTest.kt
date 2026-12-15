@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -207,7 +207,7 @@ class MahjongHudLayoutEditorModelTest {
     fun `every preview scenario action is registered for its rule`() {
         val vocabulary = GameActionVocabularyRegistryImpl().apply {
             BuiltInMinecraftMahjongExtension.registerGameActionVocabulary(this)
-            BundledRiichiMinecraftExtension.registerGameActionVocabulary(this)
+            RiichiMinecraftMahjongExtension.registerGameActionVocabulary(this)
         }
 
         HudPreviewScenario.entries.forEach { scenario ->

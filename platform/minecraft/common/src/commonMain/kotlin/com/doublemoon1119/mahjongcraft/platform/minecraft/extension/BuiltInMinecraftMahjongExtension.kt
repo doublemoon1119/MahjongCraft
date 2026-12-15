@@ -12,6 +12,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionV
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.ai.AiStrategyDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.AutomaticControlDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.AutomaticControlDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.BuiltInAutomaticControlDisplayOrders
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.BuiltInAutomaticControlTranslationKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterFace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.decision.DecisionStatusDisplayNameDefaultDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.extension.MinecraftMahjongExtension
@@ -40,13 +42,15 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.BuiltIn
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.MatchSettlementPresentationTemplate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementPresentationFieldProviderDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.BuiltInRoundInfoLineKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLineDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLineDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.text.BuiltInRuleWordingIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.text.RuleWordingDefaultDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileEmojiDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileLabelDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.automatic.BuiltInAutomaticControlDisplayOrders
-import com.doublemoon1119.mahjongcraft.platform.minecraft.automatic.BuiltInAutomaticControlTranslationKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.blackTextOnRedTile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.redText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.automatic.BuiltInMinecraftAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.BuiltInAiCharacters
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
@@ -54,16 +58,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHisto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.BUILT_IN_MATCH_SETTLEMENT_TEMPLATE_KEY
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.BuiltInWinSettlementTemplates
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementTextKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.BuiltInRoundInfoLineKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.text.BuiltInRuleWordingIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftHudKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.BuiltInMinecraftTileAppearances
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.BuiltInMinecraftTileStyles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileLabelRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.UNKNOWN_TILE_ASSET_KEY
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.blackTextOnRedTile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.redText
 
 /**
  * MahjongCraft 不屬於任何規則的內建 Minecraft 呈現。所有規則中立的內建登記都寫在這裡。

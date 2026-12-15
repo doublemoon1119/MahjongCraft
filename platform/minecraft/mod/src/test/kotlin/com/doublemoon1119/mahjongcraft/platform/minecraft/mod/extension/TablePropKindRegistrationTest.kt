@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.Registered
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatProvider
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatRequest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatTarget
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.BuiltInTablePropKinds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropContent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropDimensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropKindDefinition
@@ -20,7 +21,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.Sea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.ScoringStickTablePropKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropKindRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropKindRegistryImpl
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.BuiltInTablePropKinds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistryImpl
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity

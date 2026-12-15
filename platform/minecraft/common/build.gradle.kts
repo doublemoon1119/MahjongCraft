@@ -18,9 +18,6 @@ kotlin {
                 implementation(project(":mahjong-flow:mahjong-flow-client"))
                 implementation(project(":mahjong-flow:mahjong-flow-server"))
                 implementation(project(":mahjong-format:mahjong-format-persistence"))
-                // 規則的 Minecraft 顯示搬到各規則的 platform 模組之前，暫時直接依賴規則。
-                implementation(project(":mahjong-rules:riichi:mahjong-rules-riichi"))
-                implementation(project(":mahjong-rules:taiwan:mahjong-rules-taiwan"))
                 implementation(project.dependencies.platform(libs.koin.bom))
                 implementation(libs.koin.core)
                 implementation(libs.ktoml.core)
@@ -34,6 +31,9 @@ kotlin {
             implementation(libs.kotlinx.coroutines.test)
             implementation(project(":testing:testing-mahjong-logic"))
             implementation(project(":testing:testing-mahjong-flow"))
+            // 用內建規則的呈現確認 registry 與資源檔的整體結果。
+            implementation(project(":mahjong-rules:riichi:mahjong-rules-riichi-minecraft"))
+            implementation(project(":mahjong-rules:taiwan:mahjong-rules-taiwan-minecraft"))
         }
 
         jvmTest {

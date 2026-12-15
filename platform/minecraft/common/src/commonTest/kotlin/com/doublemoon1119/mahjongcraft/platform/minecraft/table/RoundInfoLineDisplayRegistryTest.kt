@@ -10,8 +10,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLin
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLineProvider
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLineProviderDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoMessageDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -25,7 +25,7 @@ class RoundInfoLineDisplayRegistryTest {
     @Test
     fun `built-in and third-party keys resolve registered displays`() {
         val registry = RoundInfoLineDisplayRegistryImpl().apply {
-            BundledRiichiMinecraftExtension.registerRoundInfoPresentations(this)
+            RiichiMinecraftMahjongExtension.registerRoundInfoPresentations(this)
             register(RoundInfoLineDisplayDefinition("example:custom", RoundInfoLineDisplay("example.message.custom")))
             register(RoundInfoMessageDefinition("example:rule_text", "example.round_info.rule_text"))
         }
@@ -48,7 +48,7 @@ class RoundInfoLineDisplayRegistryTest {
             comboCount = 1,
             components = riichiTableComponents(potPoints = 2000),
         )
-        val registry = RoundInfoLineDisplayRegistryImpl().apply { BundledRiichiMinecraftExtension.registerRoundInfoPresentations(this) }
+        val registry = RoundInfoLineDisplayRegistryImpl().apply { RiichiMinecraftMahjongExtension.registerRoundInfoPresentations(this) }
 
         assertEquals(
             expected = listOf(

@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTileStyleAssetDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileEmojiDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileLabelDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.redText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

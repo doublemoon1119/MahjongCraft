@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPlayer
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPresentation
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.BuiltInExhaustiveDrawReasonTranslationKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTileSetAppearanceDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
@@ -512,7 +513,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         reasonDisplayNames.find(reasonId)?.let(Component::translatable)
     } ?: run {
         if (warnedUnknownReasonIds.add(reasonId)) logger.warn("Unknown exhaustive-draw reason display name: {}", reasonId)
-        Component.translatable(MinecraftMessageKeys.EXHAUSTIVE_DRAW_REASON_NORMAL)
+        Component.translatable(BuiltInExhaustiveDrawReasonTranslationKeys.NORMAL)
     }
 
     /**

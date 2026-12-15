@@ -5,10 +5,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionV
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionVocabularyDefaultDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionVocabularyDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -43,7 +43,7 @@ class GameActionVocabularyRegistryTest {
     fun `special riichi decisions carry a description`() {
         val registry = GameActionVocabularyRegistryImpl().apply {
             BuiltInMinecraftMahjongExtension.registerGameActionVocabulary(this)
-            BundledRiichiMinecraftExtension.registerGameActionVocabulary(this)
+            RiichiMinecraftMahjongExtension.registerGameActionVocabulary(this)
         }
 
         assertEquals("mahjongcraft.riichi.action.riichi.description", registry.find(RiichiRuleModuleIds.RIICHI, RiichiGameAction.Riichi.id)?.descriptionKey)
@@ -80,7 +80,7 @@ class GameActionVocabularyRegistryTest {
     fun `riichi registers its own actions after the built-in ones`() {
         val registry = GameActionVocabularyRegistryImpl().apply {
             BuiltInMinecraftMahjongExtension.registerGameActionVocabulary(this)
-            BundledRiichiMinecraftExtension.registerGameActionVocabulary(this)
+            RiichiMinecraftMahjongExtension.registerGameActionVocabulary(this)
         }
 
         val riichi = registry.find(RiichiRuleModuleIds.RIICHI, RiichiGameAction.Riichi.id)

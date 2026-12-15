@@ -141,6 +141,24 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/automa
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/automatic/BuiltInAutomaticControlDisplayOrders {
+	public static final field AUTO_SORT_HAND I
+	public static final field AUTO_TSUMOGIRI I
+	public static final field AUTO_WIN I
+	public static final field DECLINE_CALLS I
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/automatic/BuiltInAutomaticControlDisplayOrders;
+}
+
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/automatic/BuiltInAutomaticControlTranslationKeys {
+	public static final field AUTO_TSUMOGIRI Ljava/lang/String;
+	public static final field AUTO_TSUMOGIRI_DESCRIPTION Ljava/lang/String;
+	public static final field AUTO_WIN Ljava/lang/String;
+	public static final field AUTO_WIN_DESCRIPTION Ljava/lang/String;
+	public static final field DECLINE_CALLS Ljava/lang/String;
+	public static final field DECLINE_CALLS_DESCRIPTION Ljava/lang/String;
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/automatic/BuiltInAutomaticControlTranslationKeys;
+}
+
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/catalogue/BuiltInRuleCatalogueCategoryIds {
 	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/catalogue/BuiltInRuleCatalogueCategoryIds;
 	public final fun getBASICS ()Ljava/lang/String;
@@ -199,6 +217,20 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/catalo
 	public final fun getUnavailableReasonTranslationKey ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/catalogue/RuleCatalogueEntryKeys {
+	public static final field CATEGORY_BASICS Ljava/lang/String;
+	public static final field EXAMPLE_CHI Ljava/lang/String;
+	public static final field EXAMPLE_PON Ljava/lang/String;
+	public static final field GROUP_DISCARDS Ljava/lang/String;
+	public static final field GROUP_IN_HAND Ljava/lang/String;
+	public static final field GROUP_LEFT_DISCARD Ljava/lang/String;
+	public static final field GROUP_NO_DISCARD_AFTER_CHI Ljava/lang/String;
+	public static final field GROUP_NO_DISCARD_AFTER_PON Ljava/lang/String;
+	public static final field GROUP_OTHER_DISCARD Ljava/lang/String;
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/catalogue/RuleCatalogueEntryKeys;
+	public final fun getALL ()Ljava/util/Set;
 }
 
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/catalogue/RuleCatalogueExample {
@@ -265,6 +297,10 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/catalo
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/catalogue/RuleCatalogueTileGroupRole;
 	public static fun values ()[Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/catalogue/RuleCatalogueTileGroupRole;
+}
+
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/catalogue/RuleCatalogueTileNotationKt {
+	public static final fun catalogueTiles (Ljava/lang/String;)Ljava/util/List;
 }
 
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/character/AiCharacterActionIds {
@@ -821,6 +857,34 @@ public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecra
 	public abstract fun register (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/WinSettlementRuleTemplateBindingDefinition;)V
 }
 
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/room/BuiltInGameConfigFields {
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/room/BuiltInGameConfigFields;
+	public static final field RULE Ljava/lang/String;
+	public static final field RULE_NAME_KEY Ljava/lang/String;
+	public static final field SCORE Ljava/lang/String;
+	public static final field SCORE_NAME_KEY Ljava/lang/String;
+	public final fun boolField (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/room/GameConfigFieldDefinition;
+	public final fun categories ()Ljava/util/List;
+	public final fun choiceField (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/room/GameConfigFieldDefinition;
+	public final fun intField (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IIIILkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/room/GameConfigFieldDefinition;
+	public static synthetic fun intField$default (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/room/BuiltInGameConfigFields;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IIIILkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/room/GameConfigFieldDefinition;
+}
+
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/room/BuiltInGameConfigOption {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/Object;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/room/BuiltInGameConfigOption;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/room/BuiltInGameConfigOption;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/room/BuiltInGameConfigOption;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId ()Ljava/lang/String;
+	public final fun getTranslationKey ()Ljava/lang/String;
+	public final fun getValue ()Ljava/lang/Object;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/room/GameConfigCategoryDefinition {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
 	public final fun component1 ()Ljava/lang/String;
@@ -1198,6 +1262,11 @@ public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecra
 	public abstract fun trySit (Ljava/lang/Object;Ljava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/seating/SeatState;
 }
 
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/BuiltInExhaustiveDrawReasonTranslationKeys {
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/BuiltInExhaustiveDrawReasonTranslationKeys;
+	public static final field NORMAL Ljava/lang/String;
+}
+
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/BuiltInWinSettlementFieldIds {
 	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/BuiltInWinSettlementFieldIds;
 	public final fun getCOMPLETE_HAND-VDSvgfE ()Ljava/lang/String;
@@ -1210,6 +1279,16 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/settle
 	public final fun getWINNER_IDENTITY-VDSvgfE ()Ljava/lang/String;
 	public final fun getWINNER_SUMMARY-VDSvgfE ()Ljava/lang/String;
 	public final fun getWINNING_TILE-VDSvgfE ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/BuiltInWinSettlementTextKeys {
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/BuiltInWinSettlementTextKeys;
+	public static final field RON_RELATIONSHIP Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/BuiltInWinSettlementTileAssets {
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/BuiltInWinSettlementTileAssets;
+	public static final field TILE_BACK Ljava/lang/String;
 }
 
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/EntryEmphasis : java/lang/Enum {
@@ -1970,6 +2049,21 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/settle
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/StandardWinSettlementLayout {
+	public static final field CONDITIONAL_ARGB I
+	public static final field HEIGHT F
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/StandardWinSettlementLayout;
+	public static final field LABEL_ARGB I
+	public static final field SUMMARY_ARGB I
+	public static final field TITLE_ARGB I
+	public static final field WIDTH F
+	public final fun labeledTiles-S2lNfXg (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/PresentationLayout;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/PresentationLayout;
+	public final fun root-IP8Y_ZQ (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/PresentationLayout;Ljava/lang/String;Ljava/util/List;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/PresentationLayout$Box;
+	public final fun smallTiles-1CKhcAA (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/PresentationLayout;
+	public final fun summary-S2lNfXg (Ljava/lang/String;I)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/PresentationLayout;
+	public static synthetic fun summary-S2lNfXg$default (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/StandardWinSettlementLayout;Ljava/lang/String;IILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/PresentationLayout;
+}
+
 public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/WinSettlementDetailTextFormatter {
 	public abstract fun entries (Ljava/util/List;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/PresentationValue$EntryListValue;
 	public abstract fun quantities (Ljava/util/List;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/PresentationValue$TextValue;
@@ -2185,6 +2279,15 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/showca
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/sound/BuiltInGameActionSoundIds {
+	public static final field CHI Ljava/lang/String;
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/sound/BuiltInGameActionSoundIds;
+	public static final field KAN Ljava/lang/String;
+	public static final field PON Ljava/lang/String;
+	public static final field RON Ljava/lang/String;
+	public static final field TSUMO Ljava/lang/String;
+}
+
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/sound/GameActionSoundDefinition {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/sound/GameActionSoundPresentation;)V
 	public final fun component1 ()Ljava/lang/String;
@@ -2214,6 +2317,25 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/sound/
 	public final fun getVolume ()F
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/stick/MahjongScoringStickDimensions {
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/stick/MahjongScoringStickDimensions;
+	public static final field STICK_DEPTH D
+	public static final field STICK_HEIGHT D
+	public static final field STICK_WIDTH D
+}
+
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/table/BuiltInRoundInfoLineKeys {
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/table/BuiltInRoundInfoLineKeys;
+	public static final field ROUND_NUMBER Ljava/lang/String;
+	public static final field WALL_REMAINING Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/table/BuiltInTablePropKinds {
+	public static final field FACE_UP_TILE Ljava/lang/String;
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/table/BuiltInTablePropKinds;
+	public static final field SCORING_STICK Ljava/lang/String;
 }
 
 public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/api/table/MahjongTableController {
@@ -2393,6 +2515,12 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/table/
 	public final fun getTranslationKey ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/table/TableLayoutConstants {
+	public static final field CENTER_PROP_GAP D
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/table/TableLayoutConstants;
+	public static final field SIDEWAYS_YAW_OFFSET F
 }
 
 public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/api/table/TablePropContent {
@@ -2578,6 +2706,12 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/table/
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/text/BuiltInRuleWordingIds {
+	public static final field HISTORY_KAN Ljava/lang/String;
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/text/BuiltInRuleWordingIds;
+	public static final field WALL_EXHAUSTED Ljava/lang/String;
+}
+
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/text/RuleWordingDefaultDefinition {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
 	public final fun component1 ()Ljava/lang/String;
@@ -2604,6 +2738,19 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/text/R
 	public final fun getWordingId ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/BuiltInMinecraftTileAppearanceIds {
+	public static final field DEFAULT Ljava/lang/String;
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/BuiltInMinecraftTileAppearanceIds;
+}
+
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/MahjongTileDimensions {
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/MahjongTileDimensions;
+	public static final field TILE_DEPTH D
+	public static final field TILE_HEIGHT D
+	public static final field TILE_SMALL_PADDING D
+	public static final field TILE_WIDTH D
 }
 
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/MinecraftRuleTileAppearanceDefinition {
@@ -2842,6 +2989,11 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/T
 	public final fun getLabel ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/TileLabel;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/TileLabelStylesKt {
+	public static final fun blackTextOnRedTile (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/TileLabel;
+	public static final fun redText (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/TileLabel;
 }
 
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/TileLabelText {

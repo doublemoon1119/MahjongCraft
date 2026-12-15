@@ -41,7 +41,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.NativeMa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.character.DebugSeatedParticipantAdapter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugCueResolverFault
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.rule.DebugAutoNorthRiichiRuleModule
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiFamilyMinecraftPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.decision.DebugDecisionActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.decision.DebugNotenDeclarationRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.decision.DebugRuleDecisionResolver
@@ -64,6 +63,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.flow.server.RiichiNagashiMan
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.server.RiichiSuukanNagareResolver
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.server.RiichiWinSettlementDetailResolver
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiFamilyMinecraftPresentation
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 
 /**

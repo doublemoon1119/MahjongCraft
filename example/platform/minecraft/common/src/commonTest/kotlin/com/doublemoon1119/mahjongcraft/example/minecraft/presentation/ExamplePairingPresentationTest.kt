@@ -28,6 +28,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.Present
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementPresentationFieldSnapshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.BuiltInTablePropKinds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoArgument
@@ -37,7 +38,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.Presentatio
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationTextMeasurer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.BuiltInTablePropDefinitions
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.BuiltInTablePropKinds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.RoundInfoLineDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropLayoutResult

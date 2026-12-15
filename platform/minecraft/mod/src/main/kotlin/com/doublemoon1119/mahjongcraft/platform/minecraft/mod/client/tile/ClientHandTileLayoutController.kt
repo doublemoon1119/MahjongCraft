@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.MatchRoundPosition
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MahjongTileDimensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.development.HandTileRenderProbe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.development.HandTileRenderProbes
@@ -22,7 +23,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderResetPay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderSample
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderTimelines
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.LocalHandRelease
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileDimensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.ObservedHandOrder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrder

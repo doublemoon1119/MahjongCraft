@@ -4,7 +4,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileLabel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileLabelColor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileLabelText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftMahjongExtensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftTestExtensions
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -12,7 +12,7 @@ import kotlin.test.assertNull
 class TileLabelsTest {
     private val registry = TileLabelRegistryImpl().apply {
         BuiltInMinecraftMahjongExtension.registerTileLabels(this)
-        BundledMinecraftMahjongExtensions.all.forEach { it.registerTileLabels(this) }
+        BundledMinecraftTestExtensions.all.forEach { it.registerTileLabels(this) }
     }
 
     /** 一般數牌只有右上角紅色數字，左上角不顯示。 */

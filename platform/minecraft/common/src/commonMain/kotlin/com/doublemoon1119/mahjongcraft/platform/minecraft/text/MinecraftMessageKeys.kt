@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.text
 
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.BuiltInExhaustiveDrawReasonTranslationKeys
 
 /** Minecraft 玩家可見訊息使用的 translation key 單一來源。 */
 object MinecraftMessageKeys {
@@ -238,9 +239,6 @@ object MinecraftMessageKeys {
 
     /** 其他規則專屬流局原因的通用 fallback 顯示文字，不帶參數。 */
     const val GAME_ACTION_EXHAUSTIVE_DRAW = "mahjongcraft.message.game_action_exhaustive_draw"
-
-    /** 一般荒牌流局的結算標題，不帶參數。 */
-    const val EXHAUSTIVE_DRAW_REASON_NORMAL = "mahjongcraft.message.exhaustive_draw_reason.normal"
 
     /** 強制結束本局的結果名稱，用於結算標題與結算通知，不帶參數。 */
     const val ROUND_OUTCOME_FORCED_END = "mahjongcraft.message.round_outcome_forced_end"
@@ -596,7 +594,7 @@ object MinecraftMessageKeys {
         GAME_ACTION_RON,
         GAME_ACTION_PASS,
         GAME_ACTION_EXHAUSTIVE_DRAW,
-        EXHAUSTIVE_DRAW_REASON_NORMAL,
+        BuiltInExhaustiveDrawReasonTranslationKeys.NORMAL,
         ROUND_OUTCOME_FORCED_END,
         ROUND_RESULT_DETAILS_LABEL,
         ROUND_RESULT_BROADCAST,

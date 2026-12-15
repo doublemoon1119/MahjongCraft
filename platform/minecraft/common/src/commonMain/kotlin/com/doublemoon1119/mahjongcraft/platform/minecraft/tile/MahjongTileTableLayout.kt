@@ -9,8 +9,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationSte
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSide
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TableLayoutConstants
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TableSeatAnchor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TableSeatOffset
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MahjongTileDimensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableDiscardArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableWallStagger
@@ -585,7 +587,7 @@ object MahjongTileTableLayout {
      * @param seatIndex 捨牌玩家在固定座位順序中的 index。
      * @param discardIndex 此牌在牌河中的零基底捨牌次序。
      * @param isSidewaysMarked 這張牌是否要側身呈現，例如立直宣告牌。
-     *   - 為 `true` 時額外把 yaw 轉 [SIDEWAYS_YAW_OFFSET] 度。
+     *   - 為 `true` 時額外把 yaw 轉 [TableLayoutConstants.SIDEWAYS_YAW_OFFSET] 度。
      *   - 側身牌沿排列方向（局部 X 軸）佔用的寬度是 [MahjongTileDimensions.TILE_HEIGHT]，
      *     而非直立牌的 [MahjongTileDimensions.TILE_WIDTH]。
      *   - [sidewaysMarkedDiscardIndex] 讓 [localDiscardVector] 知道該格用哪一個寬度計算與左右鄰居的間距，避免重疊。
@@ -618,7 +620,7 @@ object MahjongTileTableLayout {
             x = controllerX + BLOCK_CENTER + worldOffset.x,
             y = controllerY + TABLETOP_HEIGHT + worldOffset.y,
             z = controllerZ + BLOCK_CENTER + worldOffset.z,
-            yaw = if (isSidewaysMarked) (baseYaw + SIDEWAYS_YAW_OFFSET).mod(FULL_YAW_DEGREES) else baseYaw,
+            yaw = if (isSidewaysMarked) (baseYaw + TableLayoutConstants.SIDEWAYS_YAW_OFFSET).mod(FULL_YAW_DEGREES) else baseYaw,
         )
     }
 
@@ -744,7 +746,7 @@ object MahjongTileTableLayout {
      *   往玩家自己手牌方向為正。
      *   - 呼叫端需自行沿排列方向累加每張已放置牌的半寬。
      *   - 這裡不做邊界檢查，呼叫端須確保副露不延伸進手牌列範圍。
-     * @param isSidewaysTile 這張牌是否為鳴取自他家、需側身呈現的牌。為 `true` 時額外把 yaw 轉 [SIDEWAYS_YAW_OFFSET] 度，
+     * @param isSidewaysTile 這張牌是否為鳴取自他家、需側身呈現的牌。為 `true` 時額外把 yaw 轉 [TableLayoutConstants.SIDEWAYS_YAW_OFFSET] 度，
      *   並依側身牌的實際外觀寬度換算 `x`／`z`。
      * @param depthOffsetFromEdge 這張牌垂直於排列方向（局部 Z 軸）額外往桌子中心推的距離。
      *   - `0.0`（預設值）代表跟同排其他牌一樣貼齊 [MELD_NEAR_EDGE_LINE]。
@@ -775,7 +777,7 @@ object MahjongTileTableLayout {
             x = controllerX + BLOCK_CENTER + worldOffset.x,
             y = controllerY + TABLETOP_HEIGHT + worldOffset.y,
             z = controllerZ + BLOCK_CENTER + worldOffset.z,
-            yaw = if (isSidewaysTile) (baseYaw + SIDEWAYS_YAW_OFFSET).mod(FULL_YAW_DEGREES) else baseYaw,
+            yaw = if (isSidewaysTile) (baseYaw + TableLayoutConstants.SIDEWAYS_YAW_OFFSET).mod(FULL_YAW_DEGREES) else baseYaw,
         )
     }
 
@@ -973,7 +975,7 @@ object MahjongTileTableLayout {
             x = controllerX + BLOCK_CENTER + worldOffset.x,
             y = controllerY + TABLETOP_HEIGHT + worldOffset.y,
             z = controllerZ + BLOCK_CENTER + worldOffset.z,
-            yaw = if (isSidewaysTile) (baseYaw + SIDEWAYS_YAW_OFFSET).mod(FULL_YAW_DEGREES) else baseYaw,
+            yaw = if (isSidewaysTile) (baseYaw + TableLayoutConstants.SIDEWAYS_YAW_OFFSET).mod(FULL_YAW_DEGREES) else baseYaw,
         )
     }
 
@@ -1455,9 +1457,6 @@ object MahjongTileTableLayout {
      */
     internal const val DISCARD_ROW_BASE_OFFSET: Double =
         DISCARD_WALL_NEAR_EDGE - DISCARD_SAFE_ROWS * (MahjongTileDimensions.TILE_HEIGHT + MahjongTileDimensions.TILE_SMALL_PADDING)
-
-    /** 側身標記的牌額外旋轉角度。 */
-    internal const val SIDEWAYS_YAW_OFFSET: Float = 90.0f
 
     /** [MELD_AREA_CORNER_OFFSET] 額外扣除的桌緣留白，理由同 [HAND_EDGE_MARGIN]。 */
     internal const val MELD_AREA_CORNER_MARGIN: Double = 0.05

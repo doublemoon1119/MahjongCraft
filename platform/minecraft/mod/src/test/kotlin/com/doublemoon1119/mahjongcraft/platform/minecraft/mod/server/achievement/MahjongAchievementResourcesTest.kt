@@ -4,8 +4,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.Achievemen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.BuiltInAchievementIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.MinecraftTestBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.DataPackLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.achievement.RiichiAchievementIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan.achievement.TaiwanAchievementIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.achievement.RiichiAchievementIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.achievement.TaiwanAchievementIds
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.io.File

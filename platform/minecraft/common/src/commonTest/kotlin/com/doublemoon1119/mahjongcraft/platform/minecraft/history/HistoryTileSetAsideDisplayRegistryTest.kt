@@ -2,13 +2,13 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.history.HistoryTileAreaDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.history.HistoryTileReplacementDisplayDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiTranslationKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan.BundledTaiwanMinecraftExtension
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanMinecraftMahjongExtension
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -50,8 +50,8 @@ class HistoryTileSetAsideDisplayRegistryTest {
     @Test
     fun `bundled rules register their tile areas and replacement wording`() {
         val registry = HistoryTileSetAsideDisplayRegistryImpl().apply {
-            BundledRiichiMinecraftExtension.registerHistoryTileSetAsideDisplays(this)
-            BundledTaiwanMinecraftExtension.registerHistoryTileSetAsideDisplays(this)
+            RiichiMinecraftMahjongExtension.registerHistoryTileSetAsideDisplays(this)
+            TaiwanMinecraftMahjongExtension.registerHistoryTileSetAsideDisplays(this)
         }
 
         assertEquals(RiichiTranslationKeys.HISTORY_TILE_AREA_NORTH, registry.findAreaName(RiichiPlayerTileAreaIds.NORTH))

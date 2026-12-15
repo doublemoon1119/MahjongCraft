@@ -83,13 +83,16 @@ Public extension registration layer.
 The rules that ship with MahjongCraft.
 
 - **Purpose**: Each rule, for example Riichi, has a `rule` module with its logic, Flow additions, network
-  and save formats, AI handlers, and the `MahjongExtension` that registers them.
+  and save formats, AI handlers, and the `MahjongExtension` that registers them. Its presentation on a
+  platform lives in a `platform/{platform}` module in the same rule folder, for example
+  `mahjong-rules/riichi/platform/minecraft`.
 - **Package**: `com.doublemoon1119.mahjongcraft.rules.<rule>.*`
-- **Dependencies**: Only `:mahjong-extension-api`. A built-in rule uses the same public API as a
-  third-party extension; platform API and core internals are not available to it.
-- **Boundary**: Contains no platform code. Every registration of a rule lives in that rule's extension.
-  Platform presentation for these rules is registered by the platform's own extension surface under the
-  same extension IDs.
+- **Dependencies**: The `rule` module depends only on `:mahjong-extension-api`. A presentation module depends
+  only on its rule and the platform's public API. A built-in rule uses the same public API as a third-party
+  extension; platform API and core internals are not available to it.
+- **Boundary**: The `rule` module contains no platform code. Every registration of a rule lives in that
+  rule's extension, and its platform presentation is registered by the presentation module's extension under
+  the same extension ID.
 
 ### `:testing`
 
@@ -142,8 +145,8 @@ Platform adaptation and presentation layer.
 - **Domain access**:
   - May depend on immutable domain models, value objects, rule-neutral interfaces, and built-in identifiers
     from `:mahjong-logic` when adapting them for rendering, persistence, networking, or platform presentation.
-  - May register platform presentation adapters for built-in rules, such as tile assets, translated names,
-    sounds, and room configuration editors.
+  - Holds the resources of the built-in rules' presentation, such as translations, textures and sound files.
+    Their registrations live in each rule's presentation module.
   - Must not perform authoritative rule decisions or mutate authoritative game state outside `:mahjong-flow`
     use cases and coordinators.
   - Must accept every valid `NamespacedId` wherever players enter or select an ID, such as commands or text
@@ -160,8 +163,9 @@ All modules must strictly follow the rules below to form a one-way dependency ch
     its strategies.
   - `:mahjong-extension-api` intentionally exposes selected logic, AI, and Flow registration contracts as a
     typed public facade.
-  - The `:mahjong-rules` rule modules depend only on `:mahjong-extension-api`. Core modules may use them in
-    tests, never in production code.
+  - The `:mahjong-rules` rule modules depend only on `:mahjong-extension-api`, and their presentation
+    modules only on the rule and the platform's public API. Core and platform modules may use them in tests,
+    never in production code; only the platform's final assembly lists them.
   - Platform composition lists the built-in rules and registers them ahead of third-party extensions.
     `:mahjong-extension-api` registers the rule-neutral built-ins, such as the built-in AI strategies,
     before both.

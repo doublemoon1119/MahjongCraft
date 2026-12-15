@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableTileLayoutProfileDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftMahjongExtensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftTestExtensions
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import kotlin.test.Test
@@ -39,7 +39,7 @@ class TableTileLayoutProfileRegistryTest {
     @Test
     fun `built in rules register table tile layout profiles`() {
         val registry = TableTileLayoutProfileRegistryImpl()
-        BundledMinecraftMahjongExtensions.all.forEach { it.registerTableTileLayoutProfiles(registry) }
+        BundledMinecraftTestExtensions.all.forEach { it.registerTableTileLayoutProfiles(registry) }
 
         assertEquals(
             expected = setOf(RiichiRuleModuleIds.RIICHI, RiichiRuleModuleIds.THREE_PLAYER, TaiwanRuleModuleIds.TAIWAN),
@@ -51,7 +51,7 @@ class TableTileLayoutProfileRegistryTest {
     @Test
     fun `only taiwan highlights the latest discard`() {
         val registry = TableTileLayoutProfileRegistryImpl()
-        BundledMinecraftMahjongExtensions.all.forEach { it.registerTableTileLayoutProfiles(registry) }
+        BundledMinecraftTestExtensions.all.forEach { it.registerTableTileLayoutProfiles(registry) }
 
         assertEquals(
             expected = setOf(TaiwanRuleModuleIds.TAIWAN),

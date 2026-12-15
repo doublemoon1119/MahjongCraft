@@ -7,10 +7,10 @@ import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.DefaultNetw
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.RoundInfoLineDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropDescriberRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TableTileLayoutProfileRegistryImpl
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledNetworkDtos
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
@@ -35,18 +35,18 @@ class MinecraftReplayCapacityTest {
     private val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
 
     /** 內建日麻的本局資訊內容。 */
-    private val roundInfoLines = RoundInfoLineDisplayRegistryImpl().apply { BundledRiichiMinecraftExtension.registerRoundInfoPresentations(this) }
+    private val roundInfoLines = RoundInfoLineDisplayRegistryImpl().apply { RiichiMinecraftMahjongExtension.registerRoundInfoPresentations(this) }
 
     /** 讀寫牌面所用的網路資料登記。 */
     private val networkRegistries = DefaultNetworkDtoRegistries().also(::registerBundledNetworkDtos)
 
     /** 內建日麻的桌上物件描述。 */
-    private val tablePropDescribers = TablePropDescriberRegistryImpl().apply { BundledRiichiMinecraftExtension.registerTablePropDescribers(this) }
+    private val tablePropDescribers = TablePropDescriberRegistryImpl().apply { RiichiMinecraftMahjongExtension.registerTablePropDescribers(this) }
 
     /** 與遊戲中相同的呈現附註來源。 */
     private val recorder = ReplayTableNotesRecorder(
         moduleRegistry = moduleRegistry,
-        tileLayoutProfiles = TableTileLayoutProfileRegistryImpl().apply { BundledRiichiMinecraftExtension.registerTableTileLayoutProfiles(this) },
+        tileLayoutProfiles = TableTileLayoutProfileRegistryImpl().apply { RiichiMinecraftMahjongExtension.registerTableTileLayoutProfiles(this) },
         tablePropDescribers = tablePropDescribers,
         roundInfoLines = roundInfoLines,
         componentRegistry = ComponentRegistryImpl(),

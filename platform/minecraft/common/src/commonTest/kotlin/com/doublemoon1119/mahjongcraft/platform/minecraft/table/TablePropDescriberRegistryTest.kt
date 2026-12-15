@@ -6,9 +6,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropDes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TableSeatAnchor
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiTableProps
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiTableProps
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -22,7 +22,7 @@ class TablePropDescriberRegistryTest {
     fun `built-in and third-party describers resolve by rule module id`() {
         val custom = TablePropDescriber { _, _ -> emptyList() }
         val registry = TablePropDescriberRegistryImpl().apply {
-            BundledRiichiMinecraftExtension.registerTablePropDescribers(this)
+            RiichiMinecraftMahjongExtension.registerTablePropDescribers(this)
             register(TablePropDescriberDefinition("example:custom", custom))
         }
 
@@ -45,7 +45,7 @@ class TablePropDescriberRegistryTest {
     /** 驗證同一個規則模組重複登記會被拒絕，避免第三方無意間覆蓋內建描述。 */
     @Test
     fun `duplicate rule module registration is rejected`() {
-        val registry = TablePropDescriberRegistryImpl().apply { BundledRiichiMinecraftExtension.registerTablePropDescribers(this) }
+        val registry = TablePropDescriberRegistryImpl().apply { RiichiMinecraftMahjongExtension.registerTablePropDescribers(this) }
 
         assertFailsWith<IllegalArgumentException> {
             registry.register(TablePropDescriberDefinition(RiichiRuleModuleIds.RIICHI, TablePropDescriber { _, _ -> emptyList() }))

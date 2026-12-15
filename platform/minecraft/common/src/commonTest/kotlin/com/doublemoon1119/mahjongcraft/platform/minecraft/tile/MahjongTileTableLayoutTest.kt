@@ -9,8 +9,10 @@ import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallSideReference
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSide
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TableLayoutConstants
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TableSeatAnchor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TableSeatOffset
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MahjongTileDimensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableWallStagger
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
@@ -531,7 +533,7 @@ class MahjongTileTableLayoutTest {
         assertEquals(upright.x, sideways.x, ABSOLUTE_TOLERANCE)
         assertEquals(upright.y, sideways.y, ABSOLUTE_TOLERANCE)
         assertEquals(upright.z, sideways.z, ABSOLUTE_TOLERANCE)
-        assertEquals(MahjongTileTableLayout.SIDEWAYS_YAW_OFFSET, ((sideways.yaw - upright.yaw) + FULL_YAW_DEGREES) % FULL_YAW_DEGREES, ABSOLUTE_TOLERANCE.toFloat())
+        assertEquals(TableLayoutConstants.SIDEWAYS_YAW_OFFSET, ((sideways.yaw - upright.yaw) + FULL_YAW_DEGREES) % FULL_YAW_DEGREES, ABSOLUTE_TOLERANCE.toFloat())
     }
 
     /** 牌河整體應比牌牆更靠近桌子中心。 */

@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftMahjongExtensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftTestExtensions
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.float
@@ -18,7 +18,7 @@ class MahjongTileResourceFilesTest {
     /** 模組自帶資源的所有牌面：基本牌、內建 extension 登記的擴充牌種與 unknown。 */
     private val assetKeys: List<String> = MinecraftTileAssetRegistryImpl().apply {
         BuiltInMinecraftMahjongExtension.registerTileAssets(this)
-        BundledMinecraftMahjongExtensions.all.forEach { it.registerTileAssets(this) }
+        BundledMinecraftTestExtensions.all.forEach { it.registerTileAssets(this) }
         freeze()
     }.allTileAssetKeys()
 

@@ -9,6 +9,8 @@ java-release = 17
 additional-java-toolchains = [21]
 modules = [
     "platform/minecraft/api",
+    "mahjong-rules/riichi/platform/minecraft",
+    "mahjong-rules/taiwan/platform/minecraft",
     "platform/minecraft/common",
     "platform/minecraft/common-debug",
     "platform/minecraft/v1.20.1/mod",
@@ -42,6 +44,8 @@ java-release = 17
 additional-java-toolchains = [21]
 modules = [
     "platform/minecraft/api",
+    "mahjong-rules/riichi/platform/minecraft",
+    "mahjong-rules/taiwan/platform/minecraft",
     "platform/minecraft/common",
     "platform/minecraft/common-debug",
     "platform/minecraft/v1.20.1/mod",

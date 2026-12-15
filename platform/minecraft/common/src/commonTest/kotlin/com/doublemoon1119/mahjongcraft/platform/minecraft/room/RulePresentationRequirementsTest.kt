@@ -10,7 +10,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.opening.RoundOpeningContext
 import com.doublemoon1119.mahjongcraft.logic.table.opening.RoundOpeningProcedure
 import com.doublemoon1119.mahjongcraft.logic.table.opening.RoundOpeningStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftMahjongExtensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftTestExtensions
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
@@ -150,7 +150,7 @@ class RulePresentationRequirementsTest {
     private fun bundledPresentations(): GameConfigPresentationRegistry = GameConfigPresentationRegistryImpl(
         ruleDecisionResolvers = RuleDecisionResolverRegistry(),
     ).apply {
-        BundledMinecraftMahjongExtensions.all.forEach { it.registerGameConfigPresentations(this) }
+        BundledMinecraftTestExtensions.all.forEach { it.registerGameConfigPresentations(this) }
     }
 
     /**

@@ -23,7 +23,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigEdi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigFieldDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationValue
-import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftMahjongExtensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftTestExtensions
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiScoreConfig
@@ -355,7 +355,7 @@ class RoomConfigSubmissionTest {
         val presentations: GameConfigPresentationRegistry = GameConfigPresentationRegistryImpl(
             ruleDecisionResolvers = RuleDecisionResolverRegistry(),
         ).apply {
-            BundledMinecraftMahjongExtensions.all.forEach { it.registerGameConfigPresentations(this) }
+            BundledMinecraftTestExtensions.all.forEach { it.registerGameConfigPresentations(this) }
         }
 
         /** 內建規則模組。 */
@@ -394,7 +394,7 @@ class RoomConfigSubmissionTest {
 
         /** 同時包含有規則選擇的第三方規則與沒有規則選擇的內建規則的設定呈現。 */
         val mixedPresentations: GameConfigPresentationRegistry = GameConfigPresentationRegistryImpl(ruleDecisionResolverRegistry()).apply {
-            BundledMinecraftMahjongExtensions.all.forEach { it.registerGameConfigPresentations(this) }
+            BundledMinecraftTestExtensions.all.forEach { it.registerGameConfigPresentations(this) }
             register(customDefinition())
         }
 
