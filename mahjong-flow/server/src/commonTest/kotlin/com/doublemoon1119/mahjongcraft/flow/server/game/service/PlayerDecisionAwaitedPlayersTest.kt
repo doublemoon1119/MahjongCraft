@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
+package com.doublemoon1119.mahjongcraft.flow.server.game.service
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
@@ -8,7 +8,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputS
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContextResolver
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -22,8 +21,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.uuid.Uuid
 
-/** 驗證 [decisionPhaseFor] 判斷對局目前是否正在等某位玩家做決定。 */
-class PlayerDecisionPhaseResolutionTest {
+/** 驗證 [playerDecisionIdentity] 只對對局目前正在等待的玩家回傳決定，其他玩家為 null。 */
+class PlayerDecisionAwaitedPlayersTest {
     /** 無狀態的操作權解析器。 */
     private val resolver = PlayerActionContextResolver()
 
@@ -41,8 +40,8 @@ class PlayerDecisionPhaseResolutionTest {
             ),
         )
 
-        assertEquals(PlayerDecisionPhase.OWN_TURN, game.decisionPhaseFor(currentId, resolver))
-        assertNull(game.decisionPhaseFor(otherId, resolver))
+        assertEquals(PlayerDecisionPhase.OWN_TURN, game.playerDecisionIdentity(currentId, resolver)?.phase)
+        assertNull(game.playerDecisionIdentity(otherId, resolver)?.phase)
     }
 
     /** 別人打出的牌還沒回應時在等他。已經回應或不能回應的玩家沒有被等待。 */
@@ -65,9 +64,9 @@ class PlayerDecisionPhaseResolutionTest {
             ),
         )
 
-        assertEquals(PlayerDecisionPhase.DISCARD_REACTION, game.decisionPhaseFor(waitingId, resolver))
-        assertNull(game.decisionPhaseFor(answeredId, resolver))
-        assertNull(game.decisionPhaseFor(bystanderId, resolver))
+        assertEquals(PlayerDecisionPhase.DISCARD_REACTION, game.playerDecisionIdentity(waitingId, resolver)?.phase)
+        assertNull(game.playerDecisionIdentity(answeredId, resolver)?.phase)
+        assertNull(game.playerDecisionIdentity(bystanderId, resolver)?.phase)
     }
 
     /** 規則選擇中還沒提交的參與者被等待。提交之後不再被等待。 */
@@ -95,8 +94,8 @@ class PlayerDecisionPhaseResolutionTest {
             ),
         )
 
-        assertEquals(PlayerDecisionPhase.RULE_DECISION, game.decisionPhaseFor(waitingId, resolver))
-        assertNull(game.decisionPhaseFor(submittedId, resolver))
+        assertEquals(PlayerDecisionPhase.RULE_DECISION, game.playerDecisionIdentity(waitingId, resolver)?.phase)
+        assertNull(game.playerDecisionIdentity(submittedId, resolver)?.phase)
     }
 
     /**

@@ -23,4 +23,36 @@ data class GameCommandResult(
 
     /** 命令是否完成了玩家的這次決策：已有生效的寫入，而且命令成功。 */
     val completed: Boolean get() = applied && outcome is Outcome.Success
+
+    /**
+     * 回覆給送出者的提交結果：
+     *
+     * - 對局已接受命令（已有生效的寫入，或命令合法成功）→ [DecisionSubmissionOutcome.ACCEPTED]。
+     * - 命令沒有生效，而且送出時的那一場已被取代 → [DecisionSubmissionOutcome.STALE]。
+     * - 其他 → [DecisionSubmissionOutcome.REJECTED]。
+     */
+    val submissionOutcome: DecisionSubmissionOutcome get() = when {
+        accepted -> DecisionSubmissionOutcome.ACCEPTED
+        error is GameError.Superseded -> DecisionSubmissionOutcome.STALE
+        else -> DecisionSubmissionOutcome.REJECTED
+    }
+
+    /** 要另外告訴送出者的拒絕：命令沒有被接受，而且這一場沒有中止。中止已通知全部參與者與觀察者，不再重複。沒有時為 null。 */
+    val rejectionFeedback: GameError? get() = error?.takeUnless { accepted || abortedMatch }
+
+    /**
+     * 命令之後是否要請求推進：即使命令被拒絕，其他 AI 或強制自動操作的玩家仍然可能有動作要做。
+     *
+     * - 這一場已中止時不請求。
+     * - 強制自動操作中的玩家送出的命令沒有被接受時，視為完全沒發生過，不請求。
+     * - 命令因局面已被取代或決策已改變（[GameError.Superseded]）而沒有被接受時不請求：命令沒有執行，改變局面的一方負責推進。
+     */
+    val requestsAdvance: Boolean
+        get() = !abortedMatch && (accepted || (error !is GameError.ForcedAutoPlayActive && error !is GameError.Superseded))
+
+    /** 命令本身的拒絕。命令成功時為 null。 */
+    private val error: GameError? get() = (outcome as? Outcome.Error)?.error
+
+    /** 命令或它的銜接是否已中止這一場。 */
+    private val abortedMatch: Boolean get() = error is GameError.MatchAborted || followUp is CommandFollowUp.Aborted
 }

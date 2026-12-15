@@ -23,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositor
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.checkGameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.guarding
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContextResolver
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.playerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.StartGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.MembershipClaimResult
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
@@ -46,7 +47,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterP
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.LocatedMahjongTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.SeatedParticipantService
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decisionPhaseFor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSpaceObstructionScanner
@@ -224,7 +224,7 @@ class MahjongTableRoomService internal constructor(
         if (dataStatus.rejectIfUnavailable(player)) return
         val tableId = table.tableId
         val game = authoritativeStateStore.state.value.games[tableId]
-        if (game?.decisionPhaseFor(player.uuid.toKotlinUuid(), actionContextResolver) != null) return
+        if (game?.playerDecisionIdentity(player.uuid.toKotlinUuid(), actionContextResolver) != null) return
         val ticket = tableStateDelivery.capture(tableId) ?: return
         occupancyReplies.requestForClick(player, ticket)
     }

@@ -87,7 +87,7 @@ class ObserverViewReplicationService(
         events.onServerTickEnd {
             try {
                 publication.drain()
-                results.tick()
+                results.drain()
             } catch (failure: Exception) {
                 logger.error("Observer result delivery failed", failure)
             }
