@@ -221,7 +221,8 @@ class HistoryGenerationController(
      * @param create 建立一場隔離對局。
      * @param verify 整場打完、封存之前的額外檢查。
      */
-    @Suppress("SuspendFunSwallowedCancellation") // 協程被取消時先做收尾，再把取消往外丟，取消沒有被吞掉。
+    // 只有這一批自己的時間上限到期（TimeoutCancellationException）記為逾時後結束；外部的取消記下失敗後照樣往外丟。
+    @Suppress("SuspendFunSwallowedCancellation")
     private suspend fun runBatch(
         count: Int,
         session: Uuid,
