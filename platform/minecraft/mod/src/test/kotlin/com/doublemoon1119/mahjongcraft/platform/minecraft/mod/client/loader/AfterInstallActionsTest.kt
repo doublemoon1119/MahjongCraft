@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

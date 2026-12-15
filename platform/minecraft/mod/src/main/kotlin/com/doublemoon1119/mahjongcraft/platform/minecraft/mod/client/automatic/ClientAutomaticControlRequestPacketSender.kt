@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.Automatic
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.AutomaticControlUpdateRequest
 import com.doublemoon1119.mahjongcraft.flow.network.dto.message.toDto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.sendToServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 

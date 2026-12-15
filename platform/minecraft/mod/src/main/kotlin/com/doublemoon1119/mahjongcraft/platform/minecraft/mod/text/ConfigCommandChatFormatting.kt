@@ -8,14 +8,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MissingAiPlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.OrphanedTablePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.TableBreakPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigState
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.ClickEvent
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.HoverEvent
 import net.minecraft.network.chat.MutableComponent
 import net.minecraft.network.chat.Style
-import kotlin.math.roundToInt
 
 /**
  * 建立統一帶有 mod 名稱前綴的 config 指令回饋。
@@ -28,42 +26,6 @@ fun prefixedConfigMessage(message: Component, color: ChatFormatting): MutableCom
     .literal("[${MinecraftModMetadata.MOD_NAME}] ")
     .withStyle(ChatFormatting.GOLD)
     .append(message.copy().withStyle(color))
-
-/**
- * 建立 client 設定的本地化欄位，名稱和值與 Client Config Screen 共用。
- *
- * @param config 目前客戶端設定。
- * @return 按畫面順序排列的設定欄位。
- */
-fun clientConfigEntries(config: MahjongClientConfigState): List<ConfigPresentationEntry> = listOf(
-    ConfigPresentationEntry(
-        name = Component.translatable(MinecraftClientConfigScreenKeys.AUTO_SORT_HAND),
-        displayedValue = clientBooleanText(config.autoSortHandEnabled),
-    ),
-    ConfigPresentationEntry(
-        name = Component.translatable(MinecraftClientConfigScreenKeys.TILE_LABELS),
-        displayedValue = clientBooleanText(config.tileLabelsEnabled),
-    ),
-    ConfigPresentationEntry(
-        name = Component.translatable(MinecraftClientConfigScreenKeys.HUD_LAYOUT_DECISION_PANEL),
-        displayedValue = Component.literal("Y ${config.hudLayout.decisionPanelY.asPercent()}%"),
-    ),
-    ConfigPresentationEntry(
-        name = Component.translatable(MinecraftClientConfigScreenKeys.HUD_LAYOUT_COMPACT_PROMPT),
-        displayedValue = Component.literal("X ${config.hudLayout.compactPromptX.asPercent()}%, Y ${config.hudLayout.compactPromptY.asPercent()}%"),
-    ),
-    ConfigPresentationEntry(
-        name = Component.translatable(MinecraftClientConfigScreenKeys.HUD_LAYOUT_DISCARD_ANALYSIS),
-        displayedValue = Component.literal("Y ${config.hudLayout.discardAnalysisY.asPercent()}%"),
-    ),
-)
-
-/**
- * 將 HUD 比例轉換為不受系統語系影響的整數百分比。
- *
- * @return 四捨五入後的整數百分比。
- */
-private fun Double.asPercent(): Int = (this * 100).roundToInt()
 
 /**
  * 建立 server 設定的平面欄位列表，供共用詳情呈現使用。
@@ -337,7 +299,7 @@ fun bracketedInteractiveLabel(
  * @param enabled 設定是否啟用。
  * @return 對應啟用或停用狀態的文字。
  */
-private fun clientBooleanText(enabled: Boolean): Component = Component.translatable(
+internal fun clientBooleanText(enabled: Boolean): Component = Component.translatable(
     if (enabled) MinecraftClientConfigScreenKeys.ENABLED else MinecraftClientConfigScreenKeys.DISABLED,
 )
 

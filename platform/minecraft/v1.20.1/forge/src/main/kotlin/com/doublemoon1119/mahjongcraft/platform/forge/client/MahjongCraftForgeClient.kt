@@ -13,9 +13,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.C
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.extension.BuiltInNativeMahjongClientExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.extension.NativeMahjongClientExtensionBootstrap
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientModels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviewRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistry
 import net.minecraftforge.client.ConfigScreenHandler
@@ -49,7 +49,7 @@ internal object MahjongCraftForgeClient {
      * @param modBus 本 mod 的事件匯流排。
      */
     fun initialize(modBus: IEventBus) {
-        ModPackets.installClient(ForgeClientPacketTransport)
+        ClientModPackets.install(ForgeClientPacketTransport)
         ClientModels.install(ForgeBakedModelLookup)
         val registrar = ForgeClientRegistrar().also { it.attach(modBus) }
         ForgeClientEvents.attach(modBus)

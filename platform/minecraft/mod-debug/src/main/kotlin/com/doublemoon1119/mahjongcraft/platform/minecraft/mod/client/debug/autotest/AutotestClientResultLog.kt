@@ -3,9 +3,10 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.development.ClientResultObserver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.development.ClientResultObservers
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientModPackets
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.registerConnectionReceiver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestMarker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestMarkerChannel
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.RoundResultKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultKindDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultPayloadDto
@@ -32,7 +33,7 @@ object AutotestClientResultLog : ClientResultObserver {
     private val events = mutableListOf<AutotestClientResultEvent>()
 
     /**
-     * 登記局結算的觀察者，並在客戶端收送方式安裝之後登記標記的接收器（見 [ModPackets.afterClientInstalled]）。只登記一次，
+     * 登記局結算的觀察者，並在客戶端收送方式安裝之後登記標記的接收器（見 [ClientModPackets.afterInstalled]）。只登記一次，
      * 由各載入器的客戶端進入點在加入任何伺服器之前呼叫，不論這次執行是否跑自動測試。
      *
      * @param json 線路序列化設定。
@@ -43,7 +44,7 @@ object AutotestClientResultLog : ClientResultObserver {
         if (installing) return
         installing = true
         observers.register(this)
-        ModPackets.afterClientInstalled {
+        ClientModPackets.afterInstalled {
             AutotestMarkerChannel.channel.registerConnectionReceiver(json) { connection, marker -> append(AutotestClientResultEvent.Marker(connection, marker)) }
             markInstalled()
         }

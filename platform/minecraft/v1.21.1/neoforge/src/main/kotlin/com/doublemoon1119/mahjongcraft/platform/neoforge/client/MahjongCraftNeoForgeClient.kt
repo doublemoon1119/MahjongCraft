@@ -6,11 +6,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModM
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.bootstrap.MahjongCraftClientBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.ClientAiCharacterPreviewRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigScreenController
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviewRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.extension.BuiltInNativeMahjongClientExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.extension.NativeMahjongClientExtensionBootstrap
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientModels
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviewRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.neoforge.client.loader.NeoForgeBakedModelLookup
@@ -50,7 +50,7 @@ internal object MahjongCraftNeoForgeClient {
      * @param modBus 本 mod 的事件匯流排。
      */
     fun initialize(modBus: IEventBus) {
-        ModPackets.installClient(NeoForgeClientPacketTransport)
+        ClientModPackets.install(NeoForgeClientPacketTransport)
         ClientModels.install(NeoForgeBakedModelLookup)
         val registrar = NeoForgeClientRegistrar().also { it.attach(modBus) }
         NeoForgeClientEvents.attach(modBus)

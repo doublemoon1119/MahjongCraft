@@ -7,8 +7,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import kotlinx.serialization.KSerializer
-import net.minecraft.client.Minecraft
-import net.minecraft.client.multiplayer.ClientPacketListener
 import net.minecraft.network.FriendlyByteBuf
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerPlayer
@@ -23,12 +21,12 @@ import kotlin.uuid.toKotlinUuid
  * @property serializer 正文的序列化契約。
  * @property maxPayloadBytes 正文 JSON 的 UTF-8 位元組上限。
  */
-class S2CResultChannel<T>(id: String, private val serializer: KSerializer<T>, private val maxPayloadBytes: Int) {
+class S2CResultChannel<T>(id: String, internal val serializer: KSerializer<T>, internal val maxPayloadBytes: Int) {
     /** 收送封包使用的頻道識別碼。 */
     val channelId: ResourceLocation = resourceId(MinecraftModMetadata.MOD_ID, id).also { ModPackets.transport.declareChannel(it, ChannelDirection.TO_CLIENT) }
 
     /** 記錄丟棄的封包。 */
-    private val logger = mahjongCraftLogger(S2CResultChannel::class)
+    internal val logger = mahjongCraftLogger(S2CResultChannel::class)
 
     /**
      * 編碼一份結果，確認正文與整個封包內容都在上限內。
@@ -48,39 +46,6 @@ class S2CResultChannel<T>(id: String, private val serializer: KSerializer<T>, pr
      */
     fun send(player: ServerPlayer, payload: FriendlyByteBuf) {
         ModPackets.transport.sendToPlayer(player, channelId, payload)
-    }
-
-    /**
-     * 註冊客戶端接收器。同步讀取 buffer 後交回主執行緒，只在收包的連線仍是目前的連線時處理。格式不符、超過上限或無法解碼的封包丟棄。
-     *
-     * @param json 線路序列化設定。
-     * @param handler 主執行緒上的接收處理，收到收包的連線、場次身分與正文。
-     */
-    fun registerClientReceiver(json: NetworkJson, handler: (ClientPacketListener, ResultMatchKey, T) -> Unit) {
-        ModPackets.clientTransport.registerClientReceiver(channelId) { connection, buf ->
-            val read = try {
-                readResultFrame(buf, maxPayloadBytes)
-            } catch (error: RuntimeException) {
-                // 長度不足或字串編碼錯誤時，Netty 與 Minecraft 丟出的都是 RuntimeException。
-                logger.debug("Dropped an unreadable message on {}", channelId, error)
-                return@registerClientReceiver
-            }
-            if (read == null) {
-                logger.debug("Dropped an oversized or malformed message on {}", channelId)
-                return@registerClientReceiver
-            }
-            val client = Minecraft.getInstance()
-            client.execute {
-                if (client.connection !== connection) return@execute
-                val value = try {
-                    json.decodeFromString(serializer, read.second)
-                } catch (error: IllegalArgumentException) {
-                    logger.debug("Dropped a message on {} that could not be decoded", channelId, error)
-                    return@execute
-                }
-                handler(connection, read.first, value)
-            }
-        }
     }
 }
 

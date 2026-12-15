@@ -11,9 +11,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.bootstrap.M
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.ClientAiCharacterPreviewRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.extension.BuiltInNativeMahjongClientExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.extension.NativeMahjongClientExtensionBootstrap
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientModels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviewRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistry
 import net.fabricmc.api.ClientModInitializer
@@ -25,7 +25,7 @@ class MahjongCraftModClient : ClientModInitializer {
     private val logger = mahjongCraftLogger(MahjongCraftModClient::class)
 
     override fun onInitializeClient() {
-        ModPackets.installClient(FabricClientPacketTransport)
+        ClientModPackets.install(FabricClientPacketTransport)
         ClientModels.install(FabricBakedModelLookup)
         val koin = GlobalContext.get()
         val previewSources = NativeMahjongClientExtensionBootstrap.registerAndFreeze(
