@@ -1,8 +1,5 @@
-@file:OptIn(MahjongCraftInternalApi::class)
-
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.SeatedHandFrame
@@ -17,7 +14,8 @@ import kotlin.uuid.toKotlinUuid
 
 /**
  * 在桌面靜止、本人沒有待生效的手牌排列時，比對本人手牌的排列與實際牌位。以下都以畫出牌位的那一幀依據的排列、快照與場次檢查，
- * 等到那一份排列在那一幀的世界時間沒有待生效的項目、[requireTimeline] 時取自時間軸為止，見 [checkTilePositions]：
+ * 等到那一份排列在那一幀的世界時間沒有待生效的項目、立牌與摸牌位和那一幀的快照相同、[requireTimeline] 時取自時間軸為止，
+ * 見 [checkTilePositions]。快照可能比記錄同一次摸牌的時間軸項目早一幀送達，所以等到兩者一致才比對：
  *
  * - 排列的立牌（不含空格）與摸牌位，與快照中本人的立牌與摸牌位相同。
  * - 排列來自伺服器送來的時間軸時，時間軸屬於那一幀的場次；[requireTimeline] 時必須來自時間軸。
@@ -37,24 +35,38 @@ internal suspend fun AutotestContext.checkHandOrderAtRest(
     if (!check("The table is idle ($label)", waitUntilTableIdle())) return null
     val settled = waitUntil { handOrderSample(tableId)?.let { isSettledAt(it, worldTime().toDouble()) } ?: true }
     if (!check("The hand order has no pending entry ($label)", settled, handOrderSample(tableId).toString())) return null
-    val frame = checkTilePositions(label, tableId) { isSettledAt(it.sample, it.worldTime) && (!requireTimeline || it.sample.fromTimeline) && accept(it) } ?: return null
+    val frame = checkTilePositions(label, tableId) {
+        isSettledAt(it.sample, it.worldTime) && (!requireTimeline || it.sample.fromTimeline) && holdsSnapshotTiles(it) && accept(it)
+    } ?: return null
     val sample = frame.sample
-    val hand = frame.player.hand
-    val drawnId = hand.lastDrawn?.id
-    val snapshotStanding = hand.standingTiles.map { it.id }.filterNot { it == drawnId }.toSet()
+    val drawnId = frame.player.hand.lastDrawn?.id
     var passed = check(
         name = "The hand order holds the snapshot's tiles ($label)",
-        passed = sample.order.standing.none { it == null } &&
-            sample.order.standing.size == snapshotStanding.size &&
-            sample.order.standing.toSet() == snapshotStanding &&
-            sample.order.drawnId == drawnId,
-        detail = "order ${sample.order}, snapshot standing $snapshotStanding drawn $drawnId",
+        passed = holdsSnapshotTiles(frame),
+        detail = "order ${sample.order}, snapshot standing ${frame.player.hand.standingTiles.map { it.id }} drawn $drawnId",
     )
     passed = check("The hand order comes from a timeline when required ($label)", !requireTimeline || sample.fromTimeline, sample.toString()) && passed
     if (sample.fromTimeline) {
         passed = check("The hand order timeline belongs to the current match ($label)", sample.timelineMatchId == frame.matchId, sample.toString()) && passed
     }
     return frame.takeIf { passed }
+}
+
+/**
+ * 判斷一幀依據的排列是否和同一幀快照中本人的手牌一致：排列的立牌沒有空格、與快照的立牌（不含摸牌）相同，摸牌位與快照的摸牌相同。
+ *
+ * @param frame 畫出牌位的那一幀依據的資料。
+ * @return 一致時為 true。
+ */
+private fun holdsSnapshotTiles(frame: SeatedHandFrame): Boolean {
+    val order = frame.sample.order
+    val hand = frame.player.hand
+    val drawnId = hand.lastDrawn?.id
+    val snapshotStanding = hand.standingTiles.map { it.id }.filterNot { it == drawnId }.toSet()
+    return order.standing.none { it == null } &&
+        order.standing.size == snapshotStanding.size &&
+        order.standing.toSet() == snapshotStanding &&
+        order.drawnId == drawnId
 }
 
 /**
