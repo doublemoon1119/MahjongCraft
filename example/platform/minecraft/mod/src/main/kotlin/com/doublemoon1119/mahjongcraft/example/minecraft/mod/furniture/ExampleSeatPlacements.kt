@@ -1,8 +1,6 @@
-package com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.seating
+package com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture
 
 import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.ExampleFurnitureIds
-import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleFurniture
-import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.block.ExampleBenchPlacement
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.seating.SeatPlacementContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.seating.SeatPlacementDefinition

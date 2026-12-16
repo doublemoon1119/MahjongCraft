@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.block
+package com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture
 
 import net.minecraft.core.Direction
 

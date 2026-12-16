@@ -1,7 +1,5 @@
-package com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.block
+package com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture
 
-import com.doublemoon1119.mahjongcraft.example.minecraft.mod.character.ExampleActors
-import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.seating.ExampleChairSeatService
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.ExampleBlock
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
@@ -51,7 +49,7 @@ class ExampleChairBlock(
         player: Player,
         hit: BlockHitResult,
     ): InteractionResult {
-        if (player.isShiftKeyDown || player.isPassenger || player.mainHandItem.`is`(ExampleActors.item)) return InteractionResult.PASS
+        if (player.isShiftKeyDown || player.isPassenger || player.mainHandItem.item is ExampleFurnitureUseItem) return InteractionResult.PASS
         if (world is ServerLevel) seatService.sit(world, pos, player, player.yRot)
         return InteractionResult.sidedSuccess(world.isClientSide)
     }

@@ -21,7 +21,7 @@ class ExampleModPackagingTest {
                 "com/doublemoon1119/mahjongcraft/example/minecraft/mod/ExampleNativeMahjongExtension.class",
                 "com/doublemoon1119/mahjongcraft/example/minecraft/mod/ExampleNativeMahjongClientExtension.class",
                 "com/doublemoon1119/mahjongcraft/example/minecraft/mod/character/ExampleActorEntity.class",
-                "com/doublemoon1119/mahjongcraft/example/minecraft/mod/furniture/block/ExampleBenchBlock.class",
+                "com/doublemoon1119/mahjongcraft/example/minecraft/mod/furniture/ExampleBenchBlock.class",
                 "com/doublemoon1119/mahjongcraft/example/forge/ExampleMod.class",
                 "com/doublemoon1119/mahjongcraft/example/forge/ExampleModClient.class",
                 "META-INF/mods.toml",

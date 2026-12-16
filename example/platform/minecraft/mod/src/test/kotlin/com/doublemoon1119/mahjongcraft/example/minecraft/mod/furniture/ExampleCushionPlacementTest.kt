@@ -1,7 +1,6 @@
-package com.doublemoon1119.mahjongcraft.example.minecraft.mod
+package com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture
 
 import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.seating.ExampleFurnitureSeatRules
-import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.seating.ExampleCushionPlacement
 import net.minecraft.core.BlockPos
 import net.minecraft.world.phys.AABB
 import kotlin.test.Test

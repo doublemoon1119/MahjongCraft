@@ -4,7 +4,7 @@ import com.doublemoon1119.mahjongcraft.example.minecraft.ExampleMinecraftMahjong
 import com.doublemoon1119.mahjongcraft.example.minecraft.character.ExampleCharacterIds
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.character.ExampleActorProviders
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleFurniture
-import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.seating.ExampleSeatPlacements
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleSeatPlacements
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.table.ExampleHandRevealChipTablePropKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.AiCharacterCapabilityDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.RoomParticipantDefinition

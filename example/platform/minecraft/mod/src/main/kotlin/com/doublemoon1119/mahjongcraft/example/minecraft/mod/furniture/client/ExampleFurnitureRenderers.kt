@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.client
 
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleChairSeatEntity
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleCushionEntity
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleFurnitureEntities
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleFurnitureItems
-import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.entity.ExampleChairSeatEntity
-import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.entity.ExampleCushionEntity
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.registry.ExampleRendererRegistrar
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.renderer.MultiBufferSource

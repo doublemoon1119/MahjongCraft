@@ -1,10 +1,7 @@
-package com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.entity
+package com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture
 
 import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.entity.ExampleSeatGeometry
 import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.seating.ExampleFurnitureSeatRules
-import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleFurnitureItems
-import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.seating.ExampleCushionPlacement
-import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.seating.ExampleCushionSeatService
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.ExampleEntity
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.server.level.ServerLevel

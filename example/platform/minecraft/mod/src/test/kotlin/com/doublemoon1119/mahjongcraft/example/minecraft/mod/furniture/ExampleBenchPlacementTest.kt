@@ -1,6 +1,5 @@
-package com.doublemoon1119.mahjongcraft.example.minecraft.mod
+package com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture
 
-import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.block.ExampleBenchPlacement
 import net.minecraft.core.Direction
 import kotlin.test.Test
 import kotlin.test.assertEquals

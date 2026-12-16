@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.example.fabric
 
 import com.doublemoon1119.mahjongcraft.example.ExampleExtensionIds
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.ExampleItemGroups
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.character.ExampleActors
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.event.ExampleGameEventChat
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleFurniture
-import com.doublemoon1119.mahjongcraft.example.minecraft.mod.registry.ExampleItemGroups
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.table.ExampleHandRevealChipEntities
 import net.fabricmc.api.ModInitializer
 import net.fabricmc.fabric.api.event.player.UseEntityCallback

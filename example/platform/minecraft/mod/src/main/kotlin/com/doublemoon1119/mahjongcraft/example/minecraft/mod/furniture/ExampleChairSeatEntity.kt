@@ -1,7 +1,6 @@
-package com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.entity
+package com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture
 
 import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.entity.ExampleSeatGeometry
-import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleFurnitureBlocks
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.ExampleEntity
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction

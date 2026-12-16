@@ -1,7 +1,5 @@
-package com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.seating
+package com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture
 
-import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleFurnitureEntities
-import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.entity.ExampleCushionEntity
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer

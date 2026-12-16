@@ -1,8 +1,5 @@
-package com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.block
+package com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture
 
-import com.doublemoon1119.mahjongcraft.example.minecraft.mod.character.ExampleActors
-import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.entity.ExampleChairSeatEntity
-import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.seating.ExampleChairSeatService
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.ExampleBlock
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
@@ -153,7 +150,7 @@ class ExampleBenchBlock(settings: Properties) :
         player: Player,
         hit: BlockHitResult,
     ): InteractionResult {
-        if (player.isShiftKeyDown || player.isPassenger || player.mainHandItem.`is`(ExampleActors.item)) return InteractionResult.PASS
+        if (player.isShiftKeyDown || player.isPassenger || player.mainHandItem.item is ExampleFurnitureUseItem) return InteractionResult.PASS
         if (world is ServerLevel) {
             seats.sit(
                 world = world,

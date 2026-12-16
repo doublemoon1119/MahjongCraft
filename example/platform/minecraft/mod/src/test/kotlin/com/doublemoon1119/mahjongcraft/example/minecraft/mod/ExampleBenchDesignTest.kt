@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.example.minecraft.mod
 
-import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.block.ExampleBenchConnections
-import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.block.ExampleBenchGeometry
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleBenchConnections
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleBenchGeometry
 import net.minecraft.core.Direction
 import net.minecraft.world.phys.AABB
 import kotlin.test.Test
