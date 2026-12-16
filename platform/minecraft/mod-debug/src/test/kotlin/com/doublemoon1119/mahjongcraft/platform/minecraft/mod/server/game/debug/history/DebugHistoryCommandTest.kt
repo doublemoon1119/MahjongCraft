@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.history
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.testDebugWorldCommands
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.testDebugWorldCommands
 import com.mojang.brigadier.tree.CommandNode
 import net.minecraft.commands.CommandSourceStack
 import kotlin.test.Test

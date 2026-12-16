@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.query.HISTORY_REPLAY_QUERY_BYTES
 import java.nio.file.Path
 import java.sql.DriverManager
 

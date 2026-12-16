@@ -31,7 +31,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionP
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldCommands
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPlayerTableScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewEntityLifecycle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.suggestAsync
@@ -593,15 +593,15 @@ class DebugDecisionCommand(
          * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
          * @return `decision_hud` 指令節點。
          */
-        fun buildDecisionHudCommand(commands: DebugWorldCommands): LiteralArgumentBuilder<CommandSourceStack> = DecisionHudRuleGroup.entries.fold(
+        fun buildDecisionHudCommand(commands: DebugWorldCommands<DebugDecisionCommand>): LiteralArgumentBuilder<CommandSourceStack> = DecisionHudRuleGroup.entries.fold(
             initial = literal(DECISION_HUD_SUBCOMMAND).then(
-                literal(CLEAR_ARGUMENT).executes { context -> commands.execute(context.source) { it.decision.clearDecisionHud(context.source) } },
+                literal(CLEAR_ARGUMENT).executes { context -> commands.execute(context.source) { it.clearDecisionHud(context.source) } },
             ),
         ) { node, group ->
             node.then(
                 DecisionHudPreview.entries.filter { it.ruleGroup == group }.fold(literal(group.commandName)) { groupNode, preview ->
                     groupNode.then(
-                        literal(preview.commandName).executes { context -> commands.execute(context.source) { it.decision.previewDecisionHud(context.source, preview) } },
+                        literal(preview.commandName).executes { context -> commands.execute(context.source) { it.previewDecisionHud(context.source, preview) } },
                     )
                 },
             )
@@ -613,25 +613,25 @@ class DebugDecisionCommand(
          * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
          * @return `rule_decision` 指令節點。
          */
-        fun buildRuleDecisionCommand(commands: DebugWorldCommands): LiteralArgumentBuilder<CommandSourceStack> = literal(RULE_DECISION_SUBCOMMAND)
+        fun buildRuleDecisionCommand(commands: DebugWorldCommands<DebugDecisionCommand>): LiteralArgumentBuilder<CommandSourceStack> = literal(RULE_DECISION_SUBCOMMAND)
             .then(
                 literal(START_ARGUMENT)
                     .then(
                         literal(CONFIRM_ARGUMENT)
-                            .executes { context -> commands.execute(context.source) { it.decision.startRuleDecision(context.source, RuleDecisionPreview.CONFIRM) } },
+                            .executes { context -> commands.execute(context.source) { it.startRuleDecision(context.source, RuleDecisionPreview.CONFIRM) } },
                     )
                     .then(
                         literal(CHOICE_ARGUMENT)
-                            .executes { context -> commands.execute(context.source) { it.decision.startRuleDecision(context.source, RuleDecisionPreview.CHOICE) } },
+                            .executes { context -> commands.execute(context.source) { it.startRuleDecision(context.source, RuleDecisionPreview.CHOICE) } },
                     )
                     .then(
                         literal(TILES_ARGUMENT)
-                            .executes { context -> commands.execute(context.source) { it.decision.startRuleDecision(context.source, RuleDecisionPreview.TILES) } }
+                            .executes { context -> commands.execute(context.source) { it.startRuleDecision(context.source, RuleDecisionPreview.TILES) } }
                             .then(
                                 argument(MIN_COUNT_ARGUMENT, IntegerArgumentType.integer(1)).then(
                                     argument(MAX_COUNT_ARGUMENT, IntegerArgumentType.integer(1)).executes { context ->
                                         commands.execute(context.source) {
-                                            it.decision.startRuleDecision(
+                                            it.startRuleDecision(
                                                 source = context.source,
                                                 preview = RuleDecisionPreview.TILES,
                                                 minCount = IntegerArgumentType.getInteger(context, MIN_COUNT_ARGUMENT),
@@ -647,17 +647,17 @@ class DebugDecisionCommand(
                 literal(SUBMIT_ARGUMENT)
                     .then(
                         literal(CONFIRM_ARGUMENT)
-                            .executes { context -> commands.execute(context.source) { it.decision.submitRuleDecision(context.source, RuleDecisionSubmission.Confirmed) } },
+                            .executes { context -> commands.execute(context.source) { it.submitRuleDecision(context.source, RuleDecisionSubmission.Confirmed) } },
                     )
                     .then(
                         literal(CHOICE_ARGUMENT).then(
                             argument(OPTION_ID_ARGUMENT, ResourceLocationArgument.id())
                                 .suggests { context, builder ->
-                                    commands.suggest(context.source, builder) { it.decision.suggestRuleDecisionOptions(context, builder) }
+                                    commands.suggest(context.source, builder) { it.suggestRuleDecisionOptions(context, builder) }
                                 }
                                 .executes { context ->
                                     commands.execute(context.source) {
-                                        it.decision.submitRuleDecision(
+                                        it.submitRuleDecision(
                                             source = context.source,
                                             submission = RuleDecisionSubmission.Choice(
                                                 optionId = ResourceLocationArgument.getId(context, OPTION_ID_ARGUMENT).toString(),
@@ -671,7 +671,7 @@ class DebugDecisionCommand(
                         literal(TILES_ARGUMENT).then(
                             argument(TILE_IDS_ARGUMENT, StringArgumentType.greedyString())
                                 .suggests { context, builder ->
-                                    commands.suggest(context.source, builder) { it.decision.suggestRuleDecisionTileIds(context, builder) }
+                                    commands.suggest(context.source, builder) { it.suggestRuleDecisionTileIds(context, builder) }
                                 }
                                 .executes { context ->
                                     val tileIds = StringArgumentType.getString(context, TILE_IDS_ARGUMENT)
@@ -679,13 +679,13 @@ class DebugDecisionCommand(
                                         .filter(String::isNotBlank)
                                         .map { Uuid.parse(it) }
                                         .toSet()
-                                    commands.execute(context.source) { it.decision.submitRuleDecision(context.source, RuleDecisionSubmission.Tiles(tileIds)) }
+                                    commands.execute(context.source) { it.submitRuleDecision(context.source, RuleDecisionSubmission.Tiles(tileIds)) }
                                 },
                         ),
                     ),
             )
-            .then(literal(TIMEOUT_ARGUMENT).executes { context -> commands.execute(context.source) { it.decision.timeoutRuleDecision(context) } })
-            .then(literal(CANCEL_ARGUMENT).executes { context -> commands.execute(context.source) { it.decision.cancelRuleDecision(context) } })
+            .then(literal(TIMEOUT_ARGUMENT).executes { context -> commands.execute(context.source) { it.timeoutRuleDecision(context) } })
+            .then(literal(CANCEL_ARGUMENT).executes { context -> commands.execute(context.source) { it.cancelRuleDecision(context) } })
 
         /** `rule decision` 子指令 literal。 */
         const val RULE_DECISION_SUBCOMMAND: String = "rule_decision"

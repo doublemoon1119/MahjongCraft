@@ -2,13 +2,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.AutotestClientTickLease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.AutotestClientTickRate
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.AutotestTickLeaseAcquisition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.AutotestTickLeaseRelease
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.acquireTickLease
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.awaitClientRestored
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.awaitTickLeaseQuota
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.releaseTickLease
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.tickLeaseInterference
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.probeRequestedTicks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
@@ -19,11 +12,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tic
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tickrate.TickLeaseOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tickrate.TickLeaseState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tickrate.TickRateInterferenceCase
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tickrate.baselineTickIntervalNanos
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tickrate.currentTickIntervalNanos
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tickrate.serverTickRateInterferences
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tickrate.writeTickIntervalExternally
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.DebugIntegratedServerAccess
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.baselineTickIntervalNanos
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.currentTickIntervalNanos
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.serverTickRateInterferences
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.writeTickIntervalExternally
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext

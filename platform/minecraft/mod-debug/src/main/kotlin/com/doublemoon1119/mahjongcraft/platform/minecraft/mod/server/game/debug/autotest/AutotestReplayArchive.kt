@@ -5,8 +5,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.query.HistoryReplayDocumentRead
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.replayDocument
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryReplayDocumentRead
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.replayDocument
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject

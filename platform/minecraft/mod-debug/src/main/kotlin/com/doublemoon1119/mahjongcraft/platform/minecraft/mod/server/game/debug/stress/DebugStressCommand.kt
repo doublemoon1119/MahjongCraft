@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.debug.StressDebugKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldCommands
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.debugOptionsArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.parseDebugOptions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.scenario.HeadlessHistoryScenarios
@@ -144,7 +144,7 @@ class DebugStressCommand(
          * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
          * @return 壓力測試指令節點。
          */
-        fun build(commands: DebugWorldCommands): LiteralArgumentBuilder<CommandSourceStack> = literal(STRESS_SUBCOMMAND)
+        fun build(commands: DebugWorldCommands<DebugStressCommand>): LiteralArgumentBuilder<CommandSourceStack> = literal(STRESS_SUBCOMMAND)
             .then(
                 literal(FIXED_SUBCOMMAND).then(
                     scenarioArgument().then(
@@ -155,9 +155,9 @@ class DebugStressCommand(
                 ),
             )
             .then(literal(RAMP_SUBCOMMAND).then(withOptions(commands, scenarioArgument()) { StressTestMode.Ramp(StressRampPlan()) }))
-            .then(literal(STATUS_SUBCOMMAND).executes { context -> commands.execute(context.source) { it.stress.status(context) } })
-            .then(literal(STOP_SUBCOMMAND).executes { context -> commands.execute(context.source) { it.stress.stop(context) } })
-            .then(literal(CLEAR_SUBCOMMAND).executes { context -> commands.execute(context.source) { it.stress.clear(context) } })
+            .then(literal(STATUS_SUBCOMMAND).executes { context -> commands.execute(context.source) { it.status(context) } })
+            .then(literal(STOP_SUBCOMMAND).executes { context -> commands.execute(context.source) { it.stop(context) } })
+            .then(literal(CLEAR_SUBCOMMAND).executes { context -> commands.execute(context.source) { it.clear(context) } })
 
         /** 情境引數，提供所有情境的 tab 補全。 */
         private fun scenarioArgument() = argument(SCENARIO_ARGUMENT, ResourceLocationArgument.id())
@@ -173,16 +173,16 @@ class DebugStressCommand(
          * @return 接好執行器與選項引數的原節點。
          */
         private fun <T : ArgumentBuilder<CommandSourceStack, T>> withOptions(
-            commands: DebugWorldCommands,
+            commands: DebugWorldCommands<DebugStressCommand>,
             node: T,
             mode: (CommandContext<CommandSourceStack>) -> StressTestMode,
         ): T = node
-            .executes { context -> commands.execute(context.source) { it.stress.start(context, mode(context), StressRunOptions.DEFAULT) } }
+            .executes { context -> commands.execute(context.source) { it.start(context, mode(context), StressRunOptions.DEFAULT) } }
             .then(
                 debugOptionsArgument(OPTIONS_ARGUMENT, StressRunOptionSyntax.SYNTAX).executes { context ->
                     // 選項有誤時在這裡丟出指令錯誤，不進入存檔的處理物件。
                     val options = StressRunOptionSyntax.options(context.parseDebugOptions(OPTIONS_ARGUMENT, StressRunOptionSyntax.SYNTAX))
-                    commands.execute(context.source) { it.stress.start(context, mode(context), options) }
+                    commands.execute(context.source) { it.start(context, mode(context), options) }
                 },
             )
 

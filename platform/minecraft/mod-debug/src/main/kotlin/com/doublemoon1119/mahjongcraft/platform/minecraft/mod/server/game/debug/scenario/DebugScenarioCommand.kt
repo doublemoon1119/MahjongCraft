@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatch
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomError
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.ManagedTileEntityIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldCommands
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioLoadResult
 import com.mojang.brigadier.arguments.IntegerArgumentType
@@ -212,17 +212,17 @@ class DebugScenarioCommand(
          * @param registry 可供列舉與補全的除錯情境。
          * @return 情境指令節點。
          */
-        internal fun build(commands: DebugWorldCommands, registry: DebugGameScenarioRegistry): LiteralArgumentBuilder<CommandSourceStack> = literal(SCENARIO_SUBCOMMAND)
+        internal fun build(commands: DebugWorldCommands<DebugScenarioCommand>, registry: DebugGameScenarioRegistry): LiteralArgumentBuilder<CommandSourceStack> = literal(SCENARIO_SUBCOMMAND)
             .then(literal(LIST_SUBCOMMAND).executes { context -> listScenarios(context, registry) })
             .then(
                 literal(LOAD_SUBCOMMAND).then(
                     argument(SCENARIO_ID_ARGUMENT, ResourceLocationArgument.id())
                         .suggests { _, builder -> suggestScenarioIds(builder, registry) }
-                        .executes { context -> commands.execute(context.source) { it.scenario.loadScenario(context) } }
+                        .executes { context -> commands.execute(context.source) { it.loadScenario(context) } }
                         .then(
                             literal(RECOVER_SUBCOMMAND).then(
                                 argument(SEAT_ARGUMENT, IntegerArgumentType.integer(0, MAX_SEAT))
-                                    .executes { context -> commands.execute(context.source) { it.scenario.recoverScenario(context) } },
+                                    .executes { context -> commands.execute(context.source) { it.recoverScenario(context) } },
                             ),
                         ),
                 ),
@@ -233,7 +233,7 @@ class DebugScenarioCommand(
                         .suggests { _, builder -> suggestScenarioIds(builder, registry) }
                         .then(
                             argument(PRESENTATION_COUNT_ARGUMENT, IntegerArgumentType.integer(MIN_PRESENTATION_COUNT, MAX_PRESENTATION_COUNT))
-                                .executes { context -> commands.execute(context.source) { it.scenario.stressScenario(context) } },
+                                .executes { context -> commands.execute(context.source) { it.stressScenario(context) } },
                         ),
                 ),
             )

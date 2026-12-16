@@ -4,9 +4,9 @@ import com.doublemoon1119.mahjongcraft.platform.fabric.client.loader.FabricClien
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.DebugClientCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.AutotestClientResultLog
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.AutotestClientRunner
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.ShowcaseMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.autotestClientSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.showcase.ShowcaseClientRunner
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.showcase.ShowcaseMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestSelection
 import net.fabricmc.api.ClientModInitializer
 import org.koin.core.context.GlobalContext

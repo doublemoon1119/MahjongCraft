@@ -28,7 +28,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.Mahjon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.toMahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.action.TileEntityLookup
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldCommands
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.debugOptionsArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPlayerTableScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewDefaults
@@ -1048,7 +1048,7 @@ class DebugPresentationCommand(
      * @property tilePreviewSupport 提供 `tile` 引數節點與牌面補全。
      */
     internal class Tree(
-        private val commands: DebugWorldCommands,
+        private val commands: DebugWorldCommands<DebugPresentationCommand>,
         private val showcaseRegistry: WinCelebrationShowcaseRegistry,
         private val exhaustiveDrawReasonDisplayNameRegistry: ExhaustiveDrawReasonDisplayNameRegistry,
         private val tilePreviewSupport: DebugTilePreviewSupport,
@@ -1060,7 +1060,7 @@ class DebugPresentationCommand(
          * @param body 以處理物件與指令情境執行指令。
          * @return 接好執行器的原節點。
          */
-        private fun <T : ArgumentBuilder<CommandSourceStack, T>> T.executesIn(body: DebugPresentationCommand.(CommandContext<CommandSourceStack>) -> Int): T = executes { context -> commands.execute(context.source) { it.presentation.body(context) } }
+        private fun <T : ArgumentBuilder<CommandSourceStack, T>> T.executesIn(body: DebugPresentationCommand.(CommandContext<CommandSourceStack>) -> Int): T = executes { context -> commands.execute(context.source) { it.body(context) } }
 
         /**
          * 加入可省略的 `tile` 引數，執行時以所屬存檔的 [DebugPresentationCommand] 執行 [body]。
@@ -1073,7 +1073,7 @@ class DebugPresentationCommand(
             node: LiteralArgumentBuilder<CommandSourceStack>,
             body: DebugPresentationCommand.(CommandSourceStack, String?) -> Int,
         ): LiteralArgumentBuilder<CommandSourceStack> = tilePreviewSupport.withOptionalTileArgument(node) { source, tile ->
-            commands.execute(source) { it.presentation.body(source, tile) }
+            commands.execute(source) { it.body(source, tile) }
         }
 
         /**
@@ -1190,7 +1190,7 @@ class DebugPresentationCommand(
                 debugOptionsArgument(OPTIONS_ARGUMENT, RiichiExhaustiveDrawPreviewOptions.SYNTAX).executes { context ->
                     // 選項有誤時在這裡丟出指令錯誤，不進入存檔的處理物件。
                     val options = RiichiExhaustiveDrawPreviewOptions.from(context, OPTIONS_ARGUMENT)
-                    commands.execute(context.source) { it.presentation.previewRiichiExhaustiveDraw(context.source, options) }
+                    commands.execute(context.source) { it.previewRiichiExhaustiveDraw(context.source, options) }
                 },
             )
 
@@ -1290,19 +1290,19 @@ class DebugPresentationCommand(
             allowMultiple: Boolean,
             onExecute: DebugPresentationCommand.(CommandSourceStack, String?) -> Int,
         ): LiteralArgumentBuilder<CommandSourceStack> {
-            node.executes { ctx -> commands.execute(ctx.source) { it.presentation.onExecute(ctx.source, null) } }
+            node.executes { ctx -> commands.execute(ctx.source) { it.onExecute(ctx.source, null) } }
             return if (allowMultiple) {
                 node.then(
                     argument(CUE_ARGUMENT, StringArgumentType.greedyString())
                         .suggests(::suggestShowcaseCueList)
-                        .executes { ctx -> commands.execute(ctx.source) { it.presentation.onExecute(ctx.source, StringArgumentType.getString(ctx, CUE_ARGUMENT)) } },
+                        .executes { ctx -> commands.execute(ctx.source) { it.onExecute(ctx.source, StringArgumentType.getString(ctx, CUE_ARGUMENT)) } },
                 )
             } else {
                 node.then(
                     argument(CUE_ARGUMENT, ResourceLocationArgument.id())
                         .suggests(::suggestSingleShowcaseCue)
                         .executes { ctx ->
-                            commands.execute(ctx.source) { it.presentation.onExecute(ctx.source, ResourceLocationArgument.getId(ctx, CUE_ARGUMENT).toString()) }
+                            commands.execute(ctx.source) { it.onExecute(ctx.source, ResourceLocationArgument.getId(ctx, CUE_ARGUMENT).toString()) }
                         },
                 )
             }

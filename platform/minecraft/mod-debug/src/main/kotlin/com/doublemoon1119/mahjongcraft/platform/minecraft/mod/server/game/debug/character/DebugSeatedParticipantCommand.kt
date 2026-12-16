@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.character
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugMessageKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldCommands
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.DebugMessageKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.SeatAssignmentResult
@@ -74,6 +74,6 @@ internal class DebugSeatedParticipantCommand(
          * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
          * @return `seated_participant` 指令節點。
          */
-        fun build(commands: DebugWorldCommands): LiteralArgumentBuilder<CommandSourceStack> = literal("seated_participant").executes { context -> commands.execute(context.source) { it.seatedParticipant.create(context) } }
+        fun build(commands: DebugWorldCommands<DebugSeatedParticipantCommand>): LiteralArgumentBuilder<CommandSourceStack> = literal("seated_participant").executes { context -> commands.execute(context.source) { it.create(context) } }
     }
 }
