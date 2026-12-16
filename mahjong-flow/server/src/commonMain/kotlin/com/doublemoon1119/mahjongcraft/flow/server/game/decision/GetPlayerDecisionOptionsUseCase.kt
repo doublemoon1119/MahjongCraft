@@ -3,7 +3,6 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.decision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AutomaticDecisionEvaluator
 import com.doublemoon1119.mahjongcraft.flow.server.game.model.PlayerDecisionOptions
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import kotlin.uuid.Uuid

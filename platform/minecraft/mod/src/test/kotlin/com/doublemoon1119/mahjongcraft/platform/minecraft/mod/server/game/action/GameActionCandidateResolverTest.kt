@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.actio
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
-import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AutomaticDecisionEvaluator
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.AutomaticDecisionEvaluator
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GetPlayerDecisionOptionsUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.PlayerActionContextResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.playerDecisionIdentity

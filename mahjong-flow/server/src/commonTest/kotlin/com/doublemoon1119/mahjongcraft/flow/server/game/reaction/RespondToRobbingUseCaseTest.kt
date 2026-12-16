@@ -10,15 +10,15 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCu
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistryImpl
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.server.game.declaration.SelfDeclarationApplier
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.capturing
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWrite
-import com.doublemoon1119.mahjongcraft.flow.server.game.round.RonSettlementResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.assertExhaustedWallRecorded
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.RonSettlementResolver
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.SelfDeclarationApplier
 import com.doublemoon1119.mahjongcraft.flow.server.game.turn.completeRiichiReservedWall
 import com.doublemoon1119.mahjongcraft.flow.server.game.turn.withFirstKanPhysicalWallLayout
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction

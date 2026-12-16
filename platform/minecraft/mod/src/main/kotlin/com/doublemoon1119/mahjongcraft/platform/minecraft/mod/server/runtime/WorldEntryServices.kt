@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
-import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AutomatedAdvanceManager
+import com.doublemoon1119.mahjongcraft.flow.server.game.command.AutomatedAdvanceManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionAuthorityResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionTimerManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.preference.SetHandSortPreferenceUseCase

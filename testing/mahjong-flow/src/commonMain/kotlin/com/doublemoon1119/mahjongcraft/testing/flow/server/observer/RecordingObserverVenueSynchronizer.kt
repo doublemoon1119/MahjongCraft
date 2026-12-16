@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.testing.flow.server.observer
 
-import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverVenueSynchronizer
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.ObserverVenueSynchronizer
 import kotlin.uuid.Uuid
 
 /** 依呼叫順序記下場地同步請求、不送出任何內容的測試用同步服務。 */

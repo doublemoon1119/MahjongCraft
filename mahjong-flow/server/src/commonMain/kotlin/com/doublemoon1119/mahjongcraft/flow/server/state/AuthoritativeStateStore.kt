@@ -25,7 +25,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.result.MatchResultInbox
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.CommitReceiptSink
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.ImmediateVenueWrite
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.RawAuthoritativeWrite
-import com.doublemoon1119.mahjongcraft.flow.server.state.venue.TransactionVersions
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.UnavailableVenueWriteScope
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueAvailability
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueCommitReceipt

@@ -19,7 +19,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusi
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinSettlementPresentationRequestFactory
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.game.rulecall.RuleFailureLedger
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.RuleFailureLedger
 import com.doublemoon1119.mahjongcraft.flow.server.game.rulecall.contractCall
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification

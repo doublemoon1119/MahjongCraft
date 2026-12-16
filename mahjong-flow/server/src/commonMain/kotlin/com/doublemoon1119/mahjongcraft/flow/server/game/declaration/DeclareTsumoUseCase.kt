@@ -18,7 +18,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleContractVio
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.isOwnTurnWindowOpenFor
 import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.SettlementExtrasResolver
 import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.WinSettlementScores
-import com.doublemoon1119.mahjongcraft.flow.server.game.command.publishAdoptedSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHistoryDraft
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.winSettlementHistoryDetails
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.winSettlementWinningTileId
@@ -26,7 +25,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinPresenta
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinSettlementPresentationRequestFactory
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.game.turn.WallRevealDecisionApplier
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.WallRevealDecisionApplier
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.publishAdoptedSteps
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionContext

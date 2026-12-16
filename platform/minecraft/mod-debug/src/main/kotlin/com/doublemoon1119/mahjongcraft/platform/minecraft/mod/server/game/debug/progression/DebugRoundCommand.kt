@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
-import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AutomatedAdvanceManager
+import com.doublemoon1119.mahjongcraft.flow.server.game.command.AutomatedAdvanceManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.ForceEndRoundUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.ForcedRoundEndResult

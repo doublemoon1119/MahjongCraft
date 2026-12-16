@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.automation
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.server.game.rulecall.outsideRule
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.outsideRule
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope

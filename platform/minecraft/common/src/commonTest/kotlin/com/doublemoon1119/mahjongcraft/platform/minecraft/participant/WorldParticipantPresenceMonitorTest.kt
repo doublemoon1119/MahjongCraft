@@ -8,7 +8,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoomAdmissionState
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoomParticipantIdentity
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.AbortGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.GameAbortEffects
-import com.doublemoon1119.mahjongcraft.flow.server.game.abort.GameFailureDiagnosticsReporter
+import com.doublemoon1119.mahjongcraft.flow.server.game.cleanup.GameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate

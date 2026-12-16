@@ -7,12 +7,11 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.AbortGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.GameAbortEffects
-import com.doublemoon1119.mahjongcraft.flow.server.game.abort.GameFailureDiagnosticsReporter
-import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AutomatedAdvanceManager
-import com.doublemoon1119.mahjongcraft.flow.server.game.command.GameplayAdmission
+import com.doublemoon1119.mahjongcraft.flow.server.game.cleanup.GameFailureDiagnosticsReporter
+import com.doublemoon1119.mahjongcraft.flow.server.game.command.AutomatedAdvanceManager
+import com.doublemoon1119.mahjongcraft.flow.server.game.command.GameDecisionTimeoutService
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionAuthorityResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionAvailabilityService
-import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionTimeoutService
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionTimerManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.PlayerDecisionTimerFactory
 import com.doublemoon1119.mahjongcraft.flow.server.game.presence.MatchAbsenceSettings
@@ -21,6 +20,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.presence.OfflinePauseExp
 import com.doublemoon1119.mahjongcraft.flow.server.game.presence.PlayerPresence
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.GameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction

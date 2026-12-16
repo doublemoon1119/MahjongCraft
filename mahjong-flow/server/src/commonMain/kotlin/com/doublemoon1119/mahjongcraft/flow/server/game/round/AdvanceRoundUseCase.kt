@@ -24,12 +24,13 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.preference.HandSortPrefe
 import com.doublemoon1119.mahjongcraft.flow.server.game.presence.MatchAbsenceSettings
 import com.doublemoon1119.mahjongcraft.flow.server.game.random.RoundRandomnessSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.RuleFailureLedger
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withOwnedPresentationReservation
-import com.doublemoon1119.mahjongcraft.flow.server.game.rulecall.RuleFailureLedger
 import com.doublemoon1119.mahjongcraft.flow.server.game.rulecall.contractCall
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionWindows
 import com.doublemoon1119.mahjongcraft.flow.server.game.start.StartGameUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.isSameRoundAs
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.component.platform.initializeRuleComponents
 import com.doublemoon1119.mahjongcraft.logic.config.dealBatchSizes

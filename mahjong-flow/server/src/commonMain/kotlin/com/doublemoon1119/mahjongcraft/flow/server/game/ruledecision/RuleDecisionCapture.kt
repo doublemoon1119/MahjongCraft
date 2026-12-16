@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision
 
 import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.api.extension.RuleDecisionAiContext
+import com.doublemoon1119.mahjongcraft.flow.server.game.automation.RuleDecisionAiDriver
 
 /** [RuleDecisionAiDriver.capture] 的結果。 */
 sealed interface RuleDecisionCapture {

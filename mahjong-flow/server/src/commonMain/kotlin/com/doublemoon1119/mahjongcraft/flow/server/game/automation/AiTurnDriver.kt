@@ -15,8 +15,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GetLegalActions
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.PlayerActionContext
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.PlayerActionContextResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
-import com.doublemoon1119.mahjongcraft.flow.server.game.reaction.DiscardReactionOptionsResolver
-import com.doublemoon1119.mahjongcraft.flow.server.game.rulecall.outsideRule
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.outsideRule
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.DiscardReactionOptionsResolver
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import kotlin.uuid.Uuid
 

@@ -15,7 +15,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.CommandWriteG
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ExplicitDecisionAdoption
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.reportedExhaustedWall
-import com.doublemoon1119.mahjongcraft.flow.server.game.round.PostActionExhaustiveDrawResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.PostActionExhaustiveDrawResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.publishAdoptedSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.turn.DeclareAndDiscardUseCase
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry

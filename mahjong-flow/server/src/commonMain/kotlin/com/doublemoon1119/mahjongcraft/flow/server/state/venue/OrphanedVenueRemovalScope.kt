@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.state.venue
 
+import com.doublemoon1119.mahjongcraft.flow.server.game.cleanup.removeOrphanedVenue
+
 /** 來源已不在的場地要移除的權威內容，見 [removeOrphanedVenue]。 */
 enum class OrphanedVenueRemovalScope {
     /** 保留房間與對局。 */

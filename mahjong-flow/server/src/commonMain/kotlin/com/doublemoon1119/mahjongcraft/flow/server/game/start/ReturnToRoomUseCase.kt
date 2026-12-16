@@ -9,9 +9,11 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransit
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
-import com.doublemoon1119.mahjongcraft.flow.server.game.abort.GameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.cleanup.CleanupStepRunner
 import com.doublemoon1119.mahjongcraft.flow.server.game.cleanup.CleanupSteps
+import com.doublemoon1119.mahjongcraft.flow.server.game.cleanup.GameFailureDiagnosticsReporter
+import com.doublemoon1119.mahjongcraft.flow.server.game.cleanup.GameRoomRestoration
+import com.doublemoon1119.mahjongcraft.flow.server.game.cleanup.RemovedMatchClear
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.checkPresentationIdle
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.checkVenueScopes
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
@@ -19,8 +21,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.round.AdvanceRoundUseCas
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
+import com.doublemoon1119.mahjongcraft.flow.server.state.TransactionVersions
 import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
-import com.doublemoon1119.mahjongcraft.flow.server.state.venue.TransactionVersions
 import kotlin.uuid.Uuid
 
 /**

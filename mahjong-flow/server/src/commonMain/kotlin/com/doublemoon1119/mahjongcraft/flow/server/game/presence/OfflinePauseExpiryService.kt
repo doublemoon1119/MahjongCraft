@@ -4,10 +4,10 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.AbortGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.HeldAbort
-import com.doublemoon1119.mahjongcraft.flow.server.game.command.GameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.HeldVenueWrite
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.GameplayAdmission
 
 /**
  * 中止因所有真人都離線而暫停太久的對局，由 [GameDecisionAvailabilityService.reconcileOrExpire] 在同一次持有的場地寫入內使用。

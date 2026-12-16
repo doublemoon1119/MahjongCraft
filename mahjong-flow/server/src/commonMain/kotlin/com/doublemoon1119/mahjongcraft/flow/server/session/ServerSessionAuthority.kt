@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.session
 
+import com.doublemoon1119.mahjongcraft.flow.server.game.cleanup.releaseRemovedVenueMemberships
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionTimerManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.presence.OfflineMatchPause
@@ -9,7 +10,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateR
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.flow.server.state.venue.releaseRemovedVenueMemberships
 import kotlin.uuid.Uuid
 
 /**

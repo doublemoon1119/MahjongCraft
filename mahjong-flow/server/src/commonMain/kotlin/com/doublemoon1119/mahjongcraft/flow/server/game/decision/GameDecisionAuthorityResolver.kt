@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransit
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTimeSource
-import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AutomaticDecisionEvaluator
 import com.doublemoon1119.mahjongcraft.flow.server.game.command.GameFlowCoordinator
 import kotlin.uuid.Uuid
 

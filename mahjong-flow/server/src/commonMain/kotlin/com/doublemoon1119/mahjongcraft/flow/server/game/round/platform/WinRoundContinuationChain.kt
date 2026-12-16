@@ -5,9 +5,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.WinRoundContinuationResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.WinRoundContinuationResolution
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.WinRoundContinuationResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.round.requireRegistrable
-import com.doublemoon1119.mahjongcraft.flow.server.game.round.resolutionOrder
-import com.doublemoon1119.mahjongcraft.flow.server.game.round.resolveInOrder
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.requireRegistrable
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.resolutionOrder
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.resolveInOrder
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 

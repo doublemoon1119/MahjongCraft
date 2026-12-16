@@ -19,8 +19,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolution
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
+import com.doublemoon1119.mahjongcraft.flow.server.game.cleanup.AbortNotAdoptedReason
 import com.doublemoon1119.mahjongcraft.flow.server.game.command.ControlledGameplayAdmission
-import com.doublemoon1119.mahjongcraft.flow.server.game.command.GameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionWriteSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.AvailabilityOutcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionAuthorityResolver
@@ -40,6 +40,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withProgressi
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.ScheduleRoundConclusionStepUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.start.FailingClearPresentation
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.GameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.result.CommittedFactsListener

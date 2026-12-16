@@ -6,8 +6,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.command.GameFlowCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ProgressionChain
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.RuleFailureLedger
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.isDecisionProgress
-import com.doublemoon1119.mahjongcraft.flow.server.game.rulecall.RuleFailureLedger
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.AutomatedRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionCapture
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueCommitReceipt

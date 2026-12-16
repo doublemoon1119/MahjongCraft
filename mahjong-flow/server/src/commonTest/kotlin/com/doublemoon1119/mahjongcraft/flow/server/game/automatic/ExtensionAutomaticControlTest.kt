@@ -3,12 +3,12 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.automatic
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.server.game.action.ExtensionGameActionCommandFactoryRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.action.GameActionCommandMapper
 import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AutomaticDecisionDriver
-import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AutomaticDecisionEvaluator
 import com.doublemoon1119.mahjongcraft.flow.server.game.automation.UpdatePlayerAutomaticControlsResult
 import com.doublemoon1119.mahjongcraft.flow.server.game.automation.UpdatePlayerAutomaticControlsUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.command.ExtensionGameActionCommandFactoryRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.command.GameActionCommandMapper
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.AutomaticDecisionEvaluator
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.PlayerActionContextResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository

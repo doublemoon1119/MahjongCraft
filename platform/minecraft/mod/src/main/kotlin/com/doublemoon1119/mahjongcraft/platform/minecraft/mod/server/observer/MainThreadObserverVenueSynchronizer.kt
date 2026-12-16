@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
-import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverVenueSynchronizer
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.ObserverVenueSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewReplicator
 import kotlinx.coroutines.withContext
 import kotlin.uuid.Uuid

@@ -2,7 +2,6 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.cleanup
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.isIsolatableInSynchronousCall
-import com.doublemoon1119.mahjongcraft.flow.server.game.abort.GameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommitFailureDeferral
 import com.doublemoon1119.mahjongcraft.flow.server.state.attachSuppressedOnce
 import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures

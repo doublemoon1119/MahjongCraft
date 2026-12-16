@@ -44,7 +44,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinSettleme
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.reaction.RespondToDiscardUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.reaction.RespondToRobbingUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.round.PostActionExhaustiveDrawResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.PostActionExhaustiveDrawResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.turn.DrawTileUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.observer.DefaultObserverViewProjector

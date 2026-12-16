@@ -10,7 +10,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleContractVio
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.ExhaustedWallRecording
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaimScope
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionWriteSource
-import com.doublemoon1119.mahjongcraft.flow.server.game.rulecall.RuleFailureLedger
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.result.DepartedMatchListener
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.RawAuthoritativeWrite

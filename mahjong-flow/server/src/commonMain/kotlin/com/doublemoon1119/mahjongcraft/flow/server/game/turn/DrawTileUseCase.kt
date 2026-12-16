@@ -5,12 +5,13 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.isDrawWindowOpenFor
-import com.doublemoon1119.mahjongcraft.flow.server.game.command.publishAdoptedSteps
-import com.doublemoon1119.mahjongcraft.flow.server.game.declaration.tableSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHistoryDraft
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.updateTableStateWithBasis
 import com.doublemoon1119.mahjongcraft.flow.server.game.rulecall.RuleComponentChecker
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.DrawFollowUpApplier
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.publishAdoptedSteps
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.tableSteps
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry

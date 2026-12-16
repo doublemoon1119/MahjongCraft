@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.decision
 
 import com.doublemoon1119.mahjongcraft.flow.server.game.model.PlayerDecisionActionOption
 import com.doublemoon1119.mahjongcraft.flow.server.game.model.PlayerDecisionOptions
-import com.doublemoon1119.mahjongcraft.flow.server.game.reaction.DiscardReactionOptionsResolver
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.DiscardReactionOptionsResolver
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionContext

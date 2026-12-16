@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.automation
 
+import com.doublemoon1119.mahjongcraft.flow.server.game.command.AutomatedAdvanceManager
 import kotlin.uuid.Uuid
 
 /** 每次自動推進完成後的流程檢查，例如替真人玩家自動摸牌。 */

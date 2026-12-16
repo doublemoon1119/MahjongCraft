@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentation
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.HeldAbort
 import com.doublemoon1119.mahjongcraft.flow.server.game.presence.OfflineMatchPause
 import com.doublemoon1119.mahjongcraft.flow.server.game.presence.OfflinePauseExpiryService
-import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverVenueSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext

@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.cleanup
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.abort.GameFailureDiagnosticsReporter
 import kotlin.uuid.Uuid
 
 /**

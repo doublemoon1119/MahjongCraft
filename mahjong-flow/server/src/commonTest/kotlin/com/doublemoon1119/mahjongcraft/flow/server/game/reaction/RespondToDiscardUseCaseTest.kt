@@ -19,8 +19,9 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinSettleme
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.capturing
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWrite
-import com.doublemoon1119.mahjongcraft.flow.server.game.round.PostActionExhaustiveDrawResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.assertExhaustedWallRecorded
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.DiscardReactionResolver
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.PostActionExhaustiveDrawResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.turn.completeRiichiReservedWall
 import com.doublemoon1119.mahjongcraft.flow.server.game.turn.withFirstKanPhysicalWallLayout
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
