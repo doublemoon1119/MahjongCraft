@@ -98,23 +98,55 @@ class MahjongClientConfigStoreTest {
         assertEquals(1L, store.revision)
     }
 
-    /** 缺少受控欄位時應明確失敗，不得將欄位附加到未知 TOML section。 */
+    /** 缺少一個欄位時照樣保存：只補上那一行與它的說明註解，其他內容不變。 */
     @Test
-    fun `save rejects a missing controlled field without changing the file`() = withTemporaryConfig { store, path ->
+    fun `save adds a missing field with its comment and keeps the rest`() = withTemporaryConfig { store, path ->
         assertIs<MahjongClientConfigUpdateResult.Success>(store.load())
-        val missingField = Files.readString(path).lineSequence()
-            .filterNot { it.trimStart().startsWith("tile-labels-enabled") }
-            .joinToString("\n")
-        Files.writeString(path, missingField)
-
-        val result = assertIs<MahjongClientConfigUpdateResult.Failure>(
-            value = store.save(store.current.copy(tileLabelsEnabled = true)),
+        val template = Files.readString(path)
+        val autoSortBlock = template.substring(
+            startIndex = template.indexOf("# Automatically keep your own hand tiles sorted"),
+            endIndex = template.indexOf("auto-sort-hand-enabled = true") + "auto-sort-hand-enabled = true\n\n".length,
         )
+        val missing = template.replace(autoSortBlock, "").replace("tile-labels-enabled = false", "tile-labels-enabled = false # Player note")
+        Files.writeString(path, missing)
 
-        assertTrue(result.message.contains("tile-labels-enabled"))
-        assertEquals(missingField, Files.readString(path))
+        assertIs<MahjongClientConfigUpdateResult.Success>(store.save(store.current.copy(tileLabelsEnabled = true)))
+
+        assertEquals(
+            expected = missing
+                .replace("tile-labels-enabled = false # Player note", "tile-labels-enabled = true # Player note\n\n" + autoSortBlock.trimEnd()),
+            actual = Files.readString(path),
+        )
+        assertEquals(store.current, assertIs<MahjongClientConfigUpdateResult.Success>(store.load()).config)
+    }
+
+    /** 整個段落都缺少時把範本中的整段補在檔案末尾，保存的值照常寫入。 */
+    @Test
+    fun `save appends a missing section`() = withTemporaryConfig { store, path ->
+        assertIs<MahjongClientConfigUpdateResult.Success>(store.load())
+        val template = Files.readString(path)
+        val hudSection = template.substring(template.indexOf("# HUD positions are ratios"))
+        Files.writeString(path, template.removeSuffix(hudSection))
+        val requested = store.current.copy(hudLayout = store.current.hudLayout.copy(compactPromptX = 0.5))
+
+        assertIs<MahjongClientConfigUpdateResult.Success>(store.save(requested))
+
+        assertEquals(template.replace("compact-prompt-x = 0.95", "compact-prompt-x = 0.5"), Files.readString(path))
+        assertEquals(requested, store.current)
+    }
+
+    /** 回復預設值在缺少欄位時也能保存。 */
+    @Test
+    fun `restoring defaults saves when a field is missing`() = withTemporaryConfig { store, path ->
+        assertIs<MahjongClientConfigUpdateResult.Success>(store.load())
+        assertIs<MahjongClientConfigUpdateResult.Success>(store.save(store.current.copy(tileLabelsEnabled = true)))
+        Files.writeString(path, Files.readString(path).replace("meld-popup-enabled = true\n", ""))
+
+        assertIs<MahjongClientConfigUpdateResult.Success>(store.save(MahjongClientConfigState()))
+
+        assertTrue(Files.readString(path).contains("meld-popup-enabled = true"))
+        assertTrue(Files.readString(path).contains("tile-labels-enabled = false"))
         assertEquals(MahjongClientConfigState(), store.current)
-        assertEquals(1L, store.revision)
     }
 
     /**

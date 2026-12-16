@@ -119,7 +119,10 @@ class MahjongClientConfigStore private constructor(private val resolvePath: () -
 
     /**
      * 原子保存完整受控草稿。成功替換磁碟檔案後才更新 runtime 設定與 [revision]。
-     * 已知欄位只替換等號右側，因此保留模板註解、空行及欄位順序。
+     *
+     * - 已知欄位只替換等號右側，因此保留模板註解、空行及欄位順序。
+     * - 設定檔缺少受控欄位時，先從內附範本補上那幾行（連同說明註解），並記一行日誌，見
+     *   [restoreMissingClientConfigFields]。
      *
      * @param config 要保存的完整設定草稿。
      * @return 成功套用的設定，或保留原有效設定的失敗結果。
@@ -128,7 +131,7 @@ class MahjongClientConfigStore private constructor(private val resolvePath: () -
         var temporaryPath: Path? = null
         return try {
             createDefaultFileIfMissing()
-            val updated = Files.readString(path, StandardCharsets.UTF_8)
+            val updated = restoreMissingFields(Files.readString(path, StandardCharsets.UTF_8))
                 .let { updateBoolean(it, TILE_LABELS_ENABLED_KEY, TILE_LABELS_ENABLED_LINE, config.tileLabelsEnabled) }
                 .let { updateBoolean(it, AUTO_SORT_HAND_ENABLED_KEY, AUTO_SORT_HAND_ENABLED_LINE, config.autoSortHandEnabled) }
                 .let { updateDouble(it, DECISION_PANEL_Y_KEY, DECISION_PANEL_Y_LINE, config.hudLayout.decisionPanelY) }
@@ -175,6 +178,24 @@ class MahjongClientConfigStore private constructor(private val resolvePath: () -
         } finally {
             temporaryPath?.let { runCatching { Files.deleteIfExists(it) } }
         }
+    }
+
+    /**
+     * 從內附範本補上設定檔缺少的受控欄位，有補上時記一行日誌。
+     *
+     * @param content 設定檔目前的內容。
+     * @return 補上之後的內容。
+     * @throws IllegalStateException 找不到內附範本，或範本中沒有某個受控欄位時。
+     */
+    private fun restoreMissingFields(content: String): String {
+        val template = checkNotNull(javaClass.getResourceAsStream(DEFAULT_TEMPLATE_RESOURCE)) {
+            "Missing bundled client config template $DEFAULT_TEMPLATE_RESOURCE"
+        }.use { String(it.readAllBytes(), StandardCharsets.UTF_8) }
+        val restored = restoreMissingClientConfigFields(content, template, CONTROLLED_FIELDS)
+        if (restored.addedKeys.isNotEmpty()) {
+            logger.info("Added missing client config fields {} to {} from the bundled template", restored.addedKeys, path)
+        }
+        return restored.content
     }
 
     /**
@@ -316,6 +337,12 @@ class MahjongClientConfigStore private constructor(private val resolvePath: () -
             val read: (MahjongPresentationVisibilityConfig) -> Boolean,
         )
 
+        /** 可選呈現欄位所在的段落。 */
+        private const val PRESENTATION_VISIBILITY_SECTION = "presentation-visibility"
+
+        /** HUD 位置欄位所在的段落。 */
+        private const val HUD_LAYOUT_SECTION = "hud-layout"
+
         /** 所有可選呈現欄位。 */
         private val VISIBILITY_FIELDS: List<VisibilityField> = listOf(
             visibilityField("round-info-enabled", MahjongPresentationVisibilityConfig::roundInfoEnabled),
@@ -337,6 +364,21 @@ class MahjongClientConfigStore private constructor(private val resolvePath: () -
                 read = MahjongPresentationVisibilityConfig::automaticControlStatusEnabled,
             ),
         )
+
+        /** 保存時必須存在的所有受控欄位與所在段落，缺少時從內附範本補上。 */
+        private val CONTROLLED_FIELDS: List<ControlledClientConfigField> = buildList {
+            add(ControlledClientConfigField(TILE_LABELS_ENABLED_KEY, section = null))
+            add(ControlledClientConfigField(AUTO_SORT_HAND_ENABLED_KEY, section = null))
+            VISIBILITY_FIELDS.forEach { add(ControlledClientConfigField(it.key, PRESENTATION_VISIBILITY_SECTION)) }
+            listOf(
+                DECISION_PANEL_Y_KEY,
+                COMPACT_PROMPT_X_KEY,
+                COMPACT_PROMPT_Y_KEY,
+                DISCARD_ANALYSIS_Y_KEY,
+                AUTOMATIC_CONTROL_STATUS_X_KEY,
+                AUTOMATIC_CONTROL_STATUS_Y_KEY,
+            ).forEach { add(ControlledClientConfigField(it, HUD_LAYOUT_SECTION)) }
+        }
 
         /**
          * 建立 Boolean 呈現欄位的保存描述。
