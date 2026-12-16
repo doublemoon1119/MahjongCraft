@@ -4,8 +4,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailu
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomAdmissionState
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomParticipantIdentity
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoomAdmissionState
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoomParticipantIdentity
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.AbortGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.GameAbortEffects
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.GameFailureDiagnosticsReporter

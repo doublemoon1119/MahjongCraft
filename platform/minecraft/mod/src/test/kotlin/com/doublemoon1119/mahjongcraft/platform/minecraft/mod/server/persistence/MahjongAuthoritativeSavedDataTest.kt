@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomParticipantIdentity
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoomParticipantIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeSavePublication
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot

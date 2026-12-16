@@ -8,9 +8,12 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.History
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryDetailValueTypeKeys
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.TypedPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toDomain
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.config.GameFlowConfigPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.config.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.core.persistenceJson
+import com.doublemoon1119.mahjongcraft.format.persistence.game.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.game.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryOutboxEventPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceMapper

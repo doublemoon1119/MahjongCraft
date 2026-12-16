@@ -18,6 +18,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetai
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailField
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailValue
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuantity
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toDomain
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.component.platform.ComponentViewPersistenceRegistry
 import com.doublemoon1119.mahjongcraft.format.persistence.config.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.config.toPersistenceDto

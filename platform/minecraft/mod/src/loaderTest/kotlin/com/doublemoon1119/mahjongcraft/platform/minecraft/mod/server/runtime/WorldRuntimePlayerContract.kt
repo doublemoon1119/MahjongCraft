@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap.WorldRuntimeLifecycle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.C2SChannel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.C2SRateLimits

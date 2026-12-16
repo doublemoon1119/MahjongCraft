@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.achievement
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventPublicMarkerResolverDefinition
+import com.doublemoon1119.mahjongcraft.flow.api.extension.GameEventPublicMarkerResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventPublicMarkerResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.CommittedGameFacts

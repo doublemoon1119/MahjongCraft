@@ -10,8 +10,8 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordi
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayCodec
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayRoundReader
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadResult
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.format.protocol.message.toDto
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl

@@ -3,11 +3,11 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.event
 import com.doublemoon1119.mahjongcraft.flow.api.event.CommittedMatchEventBatch
 import com.doublemoon1119.mahjongcraft.flow.api.event.MatchEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.MatchStartedEvent
+import com.doublemoon1119.mahjongcraft.flow.api.extension.GameEventPublicMarkerResolver
+import com.doublemoon1119.mahjongcraft.flow.api.extension.GameEventPublicMarkerResolverDefinition
+import com.doublemoon1119.mahjongcraft.flow.api.extension.MatchEndPublicMarkerContext
+import com.doublemoon1119.mahjongcraft.flow.api.extension.RulePublicEventMarker
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventPublicMarkerResolver
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventPublicMarkerResolverDefinition
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.MatchEndPublicMarkerContext
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.RulePublicEventMarker
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventPublicMarkerResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft

@@ -42,7 +42,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.Persi
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRegistries
 import com.doublemoon1119.mahjongcraft.format.persistence.state.AuthoritativeStatePersistenceCodec
 import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.NetworkDtoRegistrars
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.logic.api.registration.MahjongModuleRegistrar
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry

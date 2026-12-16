@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.rule
 
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import kotlinx.serialization.Polymorphic

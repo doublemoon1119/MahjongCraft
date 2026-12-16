@@ -3,7 +3,6 @@ package com.doublemoon1119.mahjongcraft.ai.expectation
 import com.doublemoon1119.mahjongcraft.ai.RegisteredAiStrategyServices
 import com.doublemoon1119.mahjongcraft.ai.api.expectation.DefenseScope
 import com.doublemoon1119.mahjongcraft.ai.api.expectation.ExpectationParameters
-import com.doublemoon1119.mahjongcraft.ai.api.expectation.ExpectedValueAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.api.expectation.FutureRiskTiles
 import com.doublemoon1119.mahjongcraft.ai.api.expectation.InformationLevel
 import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext

@@ -17,10 +17,10 @@ import com.doublemoon1119.mahjongcraft.flow.server.observer.DefaultObserverViewP
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewReplicator
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.format.protocol.message.BeginEpochPayloadDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverBaseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverViewPayloadDto
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl

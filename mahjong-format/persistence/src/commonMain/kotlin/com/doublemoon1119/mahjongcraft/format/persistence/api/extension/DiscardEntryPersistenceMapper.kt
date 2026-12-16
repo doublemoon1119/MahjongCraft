@@ -1,8 +1,5 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.api.extension
 
-import com.doublemoon1119.mahjongcraft.format.persistence.component.ComponentPersistenceConverter
-import com.doublemoon1119.mahjongcraft.format.persistence.game.toDomain
-import com.doublemoon1119.mahjongcraft.format.persistence.game.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile.DiscardEntry
 
 /**

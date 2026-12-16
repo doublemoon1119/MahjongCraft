@@ -1,6 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.common.room.model
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoomAdmissionState
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoomParticipantIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.toSnapshot
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig

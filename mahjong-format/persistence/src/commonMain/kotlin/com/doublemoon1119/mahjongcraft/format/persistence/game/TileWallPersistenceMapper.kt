@@ -1,6 +1,8 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.game
 
-import com.doublemoon1119.mahjongcraft.format.persistence.component.ComponentPersistenceConverter
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.ComponentPersistenceConverter
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toDomain
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 
 /**

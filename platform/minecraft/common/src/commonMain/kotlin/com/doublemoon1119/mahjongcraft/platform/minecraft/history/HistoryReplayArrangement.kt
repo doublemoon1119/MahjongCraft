@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.toDomain
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.toDomain
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.toDomain
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.TilePoseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.toDomain
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection

@@ -4,6 +4,12 @@ import com.doublemoon1119.mahjongcraft.flow.api.event.MatchEndedEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundCompletedEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettledEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.WinMethod
+import com.doublemoon1119.mahjongcraft.flow.api.extension.GameEventPublicMarkerResolver
+import com.doublemoon1119.mahjongcraft.flow.api.extension.GameEventPublicMarkerResolverDefinition
+import com.doublemoon1119.mahjongcraft.flow.api.extension.MatchEndPublicMarkerContext
+import com.doublemoon1119.mahjongcraft.flow.api.extension.RulePublicEventMarker
+import com.doublemoon1119.mahjongcraft.flow.api.extension.RulePublicEventQuantity
+import com.doublemoon1119.mahjongcraft.flow.api.extension.WinPublicMarkerContext
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventProjectionReporter
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventPublicMarkerResolverRegistry

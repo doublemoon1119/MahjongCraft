@@ -223,23 +223,73 @@ public final class com/doublemoon1119/mahjongcraft/flow/api/extension/CanonicalU
 	public static final fun parseCanonicalUuidOrNull (Ljava/lang/String;)Lkotlin/uuid/Uuid;
 }
 
-public final class com/doublemoon1119/mahjongcraft/flow/api/extension/MeldPresentation {
-	public fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/base/MeldType;Ljava/util/List;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/RelativeDirection;ZLjava/util/Set;)V
-	public final fun component1 ()Lcom/doublemoon1119/mahjongcraft/logic/base/MeldType;
-	public final fun component2 ()Ljava/util/List;
-	public final fun component3 ()Lkotlin/uuid/Uuid;
-	public final fun component4 ()Lcom/doublemoon1119/mahjongcraft/logic/base/RelativeDirection;
-	public final fun component5 ()Z
-	public final fun component6 ()Ljava/util/Set;
-	public final fun copy (Lcom/doublemoon1119/mahjongcraft/logic/base/MeldType;Ljava/util/List;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/RelativeDirection;ZLjava/util/Set;)Lcom/doublemoon1119/mahjongcraft/flow/api/extension/MeldPresentation;
-	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/api/extension/MeldPresentation;Lcom/doublemoon1119/mahjongcraft/logic/base/MeldType;Ljava/util/List;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/RelativeDirection;ZLjava/util/Set;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/api/extension/MeldPresentation;
+public abstract interface class com/doublemoon1119/mahjongcraft/flow/api/extension/GameEventPublicMarkerResolver {
+	public fun resolveMatchEndMarkers (Lcom/doublemoon1119/mahjongcraft/flow/api/extension/MatchEndPublicMarkerContext;)Ljava/util/List;
+	public fun resolvePrevalentWindId (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;)Ljava/lang/String;
+	public fun resolveWinMarkers (Lcom/doublemoon1119/mahjongcraft/flow/api/extension/WinPublicMarkerContext;)Ljava/util/List;
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/api/extension/GameEventPublicMarkerResolverDefinition {
+	public fun <init> (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/flow/api/extension/GameEventPublicMarkerResolver;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lcom/doublemoon1119/mahjongcraft/flow/api/extension/GameEventPublicMarkerResolver;
+	public final fun copy (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/flow/api/extension/GameEventPublicMarkerResolver;)Lcom/doublemoon1119/mahjongcraft/flow/api/extension/GameEventPublicMarkerResolverDefinition;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/api/extension/GameEventPublicMarkerResolverDefinition;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/flow/api/extension/GameEventPublicMarkerResolver;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/api/extension/GameEventPublicMarkerResolverDefinition;
 	public fun equals (Ljava/lang/Object;)Z
-	public final fun getAllTilesFaceDown ()Z
-	public final fun getCalledTileId ()Lkotlin/uuid/Uuid;
-	public final fun getFaceDownTileIds ()Ljava/util/Set;
-	public final fun getSourceDirection ()Lcom/doublemoon1119/mahjongcraft/logic/base/RelativeDirection;
-	public final fun getTileIds ()Ljava/util/List;
-	public final fun getType ()Lcom/doublemoon1119/mahjongcraft/logic/base/MeldType;
+	public final fun getResolver ()Lcom/doublemoon1119/mahjongcraft/flow/api/extension/GameEventPublicMarkerResolver;
+	public final fun getRuleModuleId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/api/extension/MatchEndPublicMarkerContext {
+	public fun <init> (Ljava/lang/String;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/api/event/MatchCompletion;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Ljava/util/Map;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lkotlin/uuid/Uuid;
+	public final fun component3 ()Lcom/doublemoon1119/mahjongcraft/flow/api/event/MatchCompletion;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;
+	public final fun component6 ()Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;
+	public final fun component7 ()Ljava/util/Map;
+	public final fun copy (Ljava/lang/String;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/api/event/MatchCompletion;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Ljava/util/Map;)Lcom/doublemoon1119/mahjongcraft/flow/api/extension/MatchEndPublicMarkerContext;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/api/extension/MatchEndPublicMarkerContext;Ljava/lang/String;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/api/event/MatchCompletion;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Ljava/util/Map;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/api/extension/MatchEndPublicMarkerContext;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCompletion ()Lcom/doublemoon1119/mahjongcraft/flow/api/event/MatchCompletion;
+	public final fun getFinalScoresByPlayerId ()Ljava/util/Map;
+	public final fun getFinalState ()Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;
+	public final fun getMatchId ()Lkotlin/uuid/Uuid;
+	public final fun getPreviousState ()Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;
+	public final fun getReasonId ()Ljava/lang/String;
+	public final fun getRuleModuleId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/api/extension/RulePublicEventMarker {
+	public fun <init> (Ljava/lang/String;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/api/extension/RulePublicEventQuantity;)V
+	public synthetic fun <init> (Ljava/lang/String;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/api/extension/RulePublicEventQuantity;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lkotlin/uuid/Uuid;
+	public final fun component3 ()Lcom/doublemoon1119/mahjongcraft/flow/api/extension/RulePublicEventQuantity;
+	public final fun copy (Ljava/lang/String;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/api/extension/RulePublicEventQuantity;)Lcom/doublemoon1119/mahjongcraft/flow/api/extension/RulePublicEventMarker;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/api/extension/RulePublicEventMarker;Ljava/lang/String;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/api/extension/RulePublicEventQuantity;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/api/extension/RulePublicEventMarker;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId ()Ljava/lang/String;
+	public final fun getPlayerId ()Lkotlin/uuid/Uuid;
+	public final fun getQuantity ()Lcom/doublemoon1119/mahjongcraft/flow/api/extension/RulePublicEventQuantity;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/api/extension/RulePublicEventQuantity {
+	public fun <init> (Ljava/lang/String;I)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()I
+	public final fun copy (Ljava/lang/String;I)Lcom/doublemoon1119/mahjongcraft/flow/api/extension/RulePublicEventQuantity;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/api/extension/RulePublicEventQuantity;Ljava/lang/String;IILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/api/extension/RulePublicEventQuantity;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAmount ()I
+	public final fun getUnitId ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -340,10 +390,33 @@ public final class com/doublemoon1119/mahjongcraft/flow/api/extension/WinPresent
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/doublemoon1119/mahjongcraft/flow/api/extension/WinPublicMarkerContext {
+	public fun <init> (Ljava/lang/String;Lkotlin/uuid/Uuid;Ljava/lang/String;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Ljava/util/List;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lkotlin/uuid/Uuid;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Lkotlin/uuid/Uuid;
+	public final fun component5 ()Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;
+	public final fun component6 ()Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;
+	public final fun component7 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Lkotlin/uuid/Uuid;Ljava/lang/String;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Ljava/util/List;)Lcom/doublemoon1119/mahjongcraft/flow/api/extension/WinPublicMarkerContext;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/api/extension/WinPublicMarkerContext;Ljava/lang/String;Lkotlin/uuid/Uuid;Ljava/lang/String;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Ljava/util/List;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/api/extension/WinPublicMarkerContext;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDetailFields ()Ljava/util/List;
+	public final fun getMatchId ()Lkotlin/uuid/Uuid;
+	public final fun getOutcomeId ()Ljava/lang/String;
+	public final fun getPreviousState ()Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;
+	public final fun getRuleModuleId ()Ljava/lang/String;
+	public final fun getSettledState ()Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;
+	public final fun getWinnerId ()Lkotlin/uuid/Uuid;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public abstract interface class com/doublemoon1119/mahjongcraft/flow/api/registration/GameEventPublicMarkerResolverRegistrar {
 	public abstract fun getRegistrationKeys ()Ljava/util/Set;
 	public abstract fun isFrozen ()Z
-	public abstract fun register (Lcom/doublemoon1119/mahjongcraft/flow/common/game/event/GameEventPublicMarkerResolverDefinition;)V
+	public abstract fun register (Lcom/doublemoon1119/mahjongcraft/flow/api/extension/GameEventPublicMarkerResolverDefinition;)V
 }
 
 public abstract interface class com/doublemoon1119/mahjongcraft/flow/api/registration/WinCelebrationCueResolverRegistrar {
@@ -352,48 +425,6 @@ public abstract interface class com/doublemoon1119/mahjongcraft/flow/api/registr
 }
 
 public abstract interface class com/doublemoon1119/mahjongcraft/flow/common/error/ApplicationError {
-}
-
-public abstract interface class com/doublemoon1119/mahjongcraft/flow/common/game/event/GameEventPublicMarkerResolver {
-	public fun resolveMatchEndMarkers (Lcom/doublemoon1119/mahjongcraft/flow/common/game/event/MatchEndPublicMarkerContext;)Ljava/util/List;
-	public fun resolvePrevalentWindId (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;)Ljava/lang/String;
-	public fun resolveWinMarkers (Lcom/doublemoon1119/mahjongcraft/flow/common/game/event/WinPublicMarkerContext;)Ljava/util/List;
-}
-
-public final class com/doublemoon1119/mahjongcraft/flow/common/game/event/GameEventPublicMarkerResolverDefinition {
-	public fun <init> (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/flow/common/game/event/GameEventPublicMarkerResolver;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Lcom/doublemoon1119/mahjongcraft/flow/common/game/event/GameEventPublicMarkerResolver;
-	public final fun copy (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/flow/common/game/event/GameEventPublicMarkerResolver;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/event/GameEventPublicMarkerResolverDefinition;
-	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/common/game/event/GameEventPublicMarkerResolverDefinition;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/flow/common/game/event/GameEventPublicMarkerResolver;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/event/GameEventPublicMarkerResolverDefinition;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getResolver ()Lcom/doublemoon1119/mahjongcraft/flow/common/game/event/GameEventPublicMarkerResolver;
-	public final fun getRuleModuleId ()Ljava/lang/String;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/doublemoon1119/mahjongcraft/flow/common/game/event/MatchEndPublicMarkerContext {
-	public fun <init> (Ljava/lang/String;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/api/event/MatchCompletion;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Ljava/util/Map;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Lkotlin/uuid/Uuid;
-	public final fun component3 ()Lcom/doublemoon1119/mahjongcraft/flow/api/event/MatchCompletion;
-	public final fun component4 ()Ljava/lang/String;
-	public final fun component5 ()Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;
-	public final fun component6 ()Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;
-	public final fun component7 ()Ljava/util/Map;
-	public final fun copy (Ljava/lang/String;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/api/event/MatchCompletion;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Ljava/util/Map;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/event/MatchEndPublicMarkerContext;
-	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/common/game/event/MatchEndPublicMarkerContext;Ljava/lang/String;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/api/event/MatchCompletion;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Ljava/util/Map;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/event/MatchEndPublicMarkerContext;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getCompletion ()Lcom/doublemoon1119/mahjongcraft/flow/api/event/MatchCompletion;
-	public final fun getFinalScoresByPlayerId ()Ljava/util/Map;
-	public final fun getFinalState ()Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;
-	public final fun getMatchId ()Lkotlin/uuid/Uuid;
-	public final fun getPreviousState ()Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;
-	public final fun getReasonId ()Ljava/lang/String;
-	public final fun getRuleModuleId ()Ljava/lang/String;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/doublemoon1119/mahjongcraft/flow/common/game/event/PublicGameActionIds {
@@ -407,58 +438,6 @@ public final class com/doublemoon1119/mahjongcraft/flow/common/game/event/Public
 	public static final field RON Ljava/lang/String;
 	public static final field SUPPLEMENTAL_DRAW Ljava/lang/String;
 	public static final field TSUMO Ljava/lang/String;
-}
-
-public final class com/doublemoon1119/mahjongcraft/flow/common/game/event/RulePublicEventMarker {
-	public fun <init> (Ljava/lang/String;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/common/game/event/RulePublicEventQuantity;)V
-	public synthetic fun <init> (Ljava/lang/String;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/common/game/event/RulePublicEventQuantity;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Lkotlin/uuid/Uuid;
-	public final fun component3 ()Lcom/doublemoon1119/mahjongcraft/flow/common/game/event/RulePublicEventQuantity;
-	public final fun copy (Ljava/lang/String;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/common/game/event/RulePublicEventQuantity;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/event/RulePublicEventMarker;
-	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/common/game/event/RulePublicEventMarker;Ljava/lang/String;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/common/game/event/RulePublicEventQuantity;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/event/RulePublicEventMarker;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getId ()Ljava/lang/String;
-	public final fun getPlayerId ()Lkotlin/uuid/Uuid;
-	public final fun getQuantity ()Lcom/doublemoon1119/mahjongcraft/flow/common/game/event/RulePublicEventQuantity;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/doublemoon1119/mahjongcraft/flow/common/game/event/RulePublicEventQuantity {
-	public fun <init> (Ljava/lang/String;I)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()I
-	public final fun copy (Ljava/lang/String;I)Lcom/doublemoon1119/mahjongcraft/flow/common/game/event/RulePublicEventQuantity;
-	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/common/game/event/RulePublicEventQuantity;Ljava/lang/String;IILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/event/RulePublicEventQuantity;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getAmount ()I
-	public final fun getUnitId ()Ljava/lang/String;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/doublemoon1119/mahjongcraft/flow/common/game/event/WinPublicMarkerContext {
-	public fun <init> (Ljava/lang/String;Lkotlin/uuid/Uuid;Ljava/lang/String;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Ljava/util/List;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Lkotlin/uuid/Uuid;
-	public final fun component3 ()Ljava/lang/String;
-	public final fun component4 ()Lkotlin/uuid/Uuid;
-	public final fun component5 ()Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;
-	public final fun component6 ()Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;
-	public final fun component7 ()Ljava/util/List;
-	public final fun copy (Ljava/lang/String;Lkotlin/uuid/Uuid;Ljava/lang/String;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Ljava/util/List;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/event/WinPublicMarkerContext;
-	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/common/game/event/WinPublicMarkerContext;Ljava/lang/String;Lkotlin/uuid/Uuid;Ljava/lang/String;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Ljava/util/List;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/event/WinPublicMarkerContext;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getDetailFields ()Ljava/util/List;
-	public final fun getMatchId ()Lkotlin/uuid/Uuid;
-	public final fun getOutcomeId ()Ljava/lang/String;
-	public final fun getPreviousState ()Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;
-	public final fun getRuleModuleId ()Ljava/lang/String;
-	public final fun getSettledState ()Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;
-	public final fun getWinnerId ()Lkotlin/uuid/Uuid;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/doublemoon1119/mahjongcraft/flow/common/game/history/HistoryActionResult {
@@ -1120,8 +1099,8 @@ public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/Forced
 }
 
 public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/Game {
-	public synthetic fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/GameFlowConfig;Ljava/util/Map;Ljava/util/Set;Ljava/util/Map;JZLcom/doublemoon1119/mahjongcraft/flow/common/game/model/PendingGameTransition;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionSummary;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/MatchResult;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PendingRuleDecision;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionWinOutcome;Lkotlin/uuid/Uuid;Ljava/util/List;Ljava/util/Map;Ljava/util/Map;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/common/room/model/RoomAdmissionState;Lcom/doublemoon1119/mahjongcraft/flow/common/game/random/MatchSeed;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RoundPlayerActivity;IJJJILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/GameFlowConfig;Ljava/util/Map;Ljava/util/Set;Ljava/util/Map;JZLcom/doublemoon1119/mahjongcraft/flow/common/game/model/PendingGameTransition;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionSummary;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/MatchResult;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PendingRuleDecision;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionWinOutcome;Lkotlin/uuid/Uuid;Ljava/util/List;Ljava/util/Map;Ljava/util/Map;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/common/room/model/RoomAdmissionState;Lcom/doublemoon1119/mahjongcraft/flow/common/game/random/MatchSeed;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RoundPlayerActivity;IJJJLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/GameFlowConfig;Ljava/util/Map;Ljava/util/Set;Ljava/util/Map;JZLcom/doublemoon1119/mahjongcraft/flow/common/game/model/PendingGameTransition;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionSummary;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/MatchResult;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PendingRuleDecision;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionWinOutcome;Lkotlin/uuid/Uuid;Ljava/util/List;Ljava/util/Map;Ljava/util/Map;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RoomAdmissionState;Lcom/doublemoon1119/mahjongcraft/flow/common/game/random/MatchSeed;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RoundPlayerActivity;IJJJILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/GameFlowConfig;Ljava/util/Map;Ljava/util/Set;Ljava/util/Map;JZLcom/doublemoon1119/mahjongcraft/flow/common/game/model/PendingGameTransition;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionSummary;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/MatchResult;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PendingRuleDecision;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionWinOutcome;Lkotlin/uuid/Uuid;Ljava/util/List;Ljava/util/Map;Ljava/util/Map;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RoomAdmissionState;Lcom/doublemoon1119/mahjongcraft/flow/common/game/random/MatchSeed;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RoundPlayerActivity;IJJJLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;
 	public final fun component10 ()Ljava/lang/String;
 	public final fun component11 ()Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/MatchResult;
@@ -1132,7 +1111,7 @@ public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/Game {
 	public final fun component16 ()Ljava/util/Map;
 	public final fun component17 ()Ljava/util/Map;
 	public final fun component18 ()Lkotlin/uuid/Uuid;
-	public final fun component19 ()Lcom/doublemoon1119/mahjongcraft/flow/common/room/model/RoomAdmissionState;
+	public final fun component19 ()Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RoomAdmissionState;
 	public final fun component2 ()Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/GameFlowConfig;
 	public final fun component20 ()Lcom/doublemoon1119/mahjongcraft/flow/common/game/random/MatchSeed;
 	public final fun component21 ()Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RoundPlayerActivity;
@@ -1147,8 +1126,8 @@ public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/Game {
 	public final fun component7 ()Z
 	public final fun component8 ()Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PendingGameTransition;
 	public final fun component9 ()Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionSummary;
-	public final fun copy-9SIDcIQ (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/GameFlowConfig;Ljava/util/Map;Ljava/util/Set;Ljava/util/Map;JZLcom/doublemoon1119/mahjongcraft/flow/common/game/model/PendingGameTransition;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionSummary;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/MatchResult;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PendingRuleDecision;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionWinOutcome;Lkotlin/uuid/Uuid;Ljava/util/List;Ljava/util/Map;Ljava/util/Map;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/common/room/model/RoomAdmissionState;Lcom/doublemoon1119/mahjongcraft/flow/common/game/random/MatchSeed;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RoundPlayerActivity;IJJJ)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/Game;
-	public static synthetic fun copy-9SIDcIQ$default (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/Game;Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/GameFlowConfig;Ljava/util/Map;Ljava/util/Set;Ljava/util/Map;JZLcom/doublemoon1119/mahjongcraft/flow/common/game/model/PendingGameTransition;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionSummary;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/MatchResult;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PendingRuleDecision;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionWinOutcome;Lkotlin/uuid/Uuid;Ljava/util/List;Ljava/util/Map;Ljava/util/Map;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/common/room/model/RoomAdmissionState;Lcom/doublemoon1119/mahjongcraft/flow/common/game/random/MatchSeed;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RoundPlayerActivity;IJJJILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/Game;
+	public final fun copy-9SIDcIQ (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/GameFlowConfig;Ljava/util/Map;Ljava/util/Set;Ljava/util/Map;JZLcom/doublemoon1119/mahjongcraft/flow/common/game/model/PendingGameTransition;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionSummary;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/MatchResult;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PendingRuleDecision;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionWinOutcome;Lkotlin/uuid/Uuid;Ljava/util/List;Ljava/util/Map;Ljava/util/Map;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RoomAdmissionState;Lcom/doublemoon1119/mahjongcraft/flow/common/game/random/MatchSeed;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RoundPlayerActivity;IJJJ)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/Game;
+	public static synthetic fun copy-9SIDcIQ$default (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/Game;Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/GameFlowConfig;Ljava/util/Map;Ljava/util/Set;Ljava/util/Map;JZLcom/doublemoon1119/mahjongcraft/flow/common/game/model/PendingGameTransition;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionSummary;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/MatchResult;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PendingRuleDecision;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionWinOutcome;Lkotlin/uuid/Uuid;Ljava/util/List;Ljava/util/Map;Ljava/util/Map;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RoomAdmissionState;Lcom/doublemoon1119/mahjongcraft/flow/common/game/random/MatchSeed;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RoundPlayerActivity;IJJJILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/Game;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAiPlayerIds ()Ljava/util/Set;
 	public final fun getAiPlayerStrategyKeys ()Ljava/util/Map;
@@ -1171,7 +1150,7 @@ public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/Game {
 	public final fun getPendingRuleDecision ()Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PendingRuleDecision;
 	public final fun getPendingTransition ()Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PendingGameTransition;
 	public final fun getRemainingReserveByPlayerId ()Ljava/util/Map;
-	public final fun getRoomAdmission ()Lcom/doublemoon1119/mahjongcraft/flow/common/room/model/RoomAdmissionState;
+	public final fun getRoomAdmission ()Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RoomAdmissionState;
 	public final fun getRoomPlayerIds ()Ljava/util/List;
 	public final fun getRoundActivity ()Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RoundPlayerActivity;
 	public final fun getRoundCompletion ()Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionSummary;
@@ -1579,6 +1558,27 @@ public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/MatchS
 	public final fun of (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/Game;Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/MatchSettlementPresentationRequest;
 }
 
+public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/MeldPresentation {
+	public fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/base/MeldType;Ljava/util/List;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/RelativeDirection;ZLjava/util/Set;)V
+	public final fun component1 ()Lcom/doublemoon1119/mahjongcraft/logic/base/MeldType;
+	public final fun component2 ()Ljava/util/List;
+	public final fun component3 ()Lkotlin/uuid/Uuid;
+	public final fun component4 ()Lcom/doublemoon1119/mahjongcraft/logic/base/RelativeDirection;
+	public final fun component5 ()Z
+	public final fun component6 ()Ljava/util/Set;
+	public final fun copy (Lcom/doublemoon1119/mahjongcraft/logic/base/MeldType;Ljava/util/List;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/RelativeDirection;ZLjava/util/Set;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/MeldPresentation;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/MeldPresentation;Lcom/doublemoon1119/mahjongcraft/logic/base/MeldType;Ljava/util/List;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/RelativeDirection;ZLjava/util/Set;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/MeldPresentation;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAllTilesFaceDown ()Z
+	public final fun getCalledTileId ()Lkotlin/uuid/Uuid;
+	public final fun getFaceDownTileIds ()Ljava/util/Set;
+	public final fun getSourceDirection ()Lcom/doublemoon1119/mahjongcraft/logic/base/RelativeDirection;
+	public final fun getTileIds ()Ljava/util/List;
+	public final fun getType ()Lcom/doublemoon1119/mahjongcraft/logic/base/MeldType;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public abstract interface class com/doublemoon1119/mahjongcraft/flow/common/game/model/PendingGameTransition {
 }
 
@@ -1742,6 +1742,49 @@ public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/Resolv
 	public final fun getTransitionDirective ()Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/RoomAdmissionState {
+	public static final field Companion Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RoomAdmissionState$Companion;
+	public static final field MAX_EXCLUDED_PARTICIPANTS I
+	public fun <init> ()V
+	public fun <init> (Lkotlin/uuid/Uuid;Ljava/util/Map;Ljava/util/Map;)V
+	public synthetic fun <init> (Lkotlin/uuid/Uuid;Ljava/util/Map;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lkotlin/uuid/Uuid;
+	public final fun component2 ()Ljava/util/Map;
+	public final fun component3 ()Ljava/util/Map;
+	public final fun copy (Lkotlin/uuid/Uuid;Ljava/util/Map;Ljava/util/Map;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RoomAdmissionState;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RoomAdmissionState;Lkotlin/uuid/Uuid;Ljava/util/Map;Ljava/util/Map;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RoomAdmissionState;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun exclude (Lkotlin/uuid/Uuid;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RoomAdmissionState;
+	public final fun getExcludedParticipants ()Ljava/util/Map;
+	public final fun getInstanceId ()Lkotlin/uuid/Uuid;
+	public final fun getMemberIdentities ()Ljava/util/Map;
+	public fun hashCode ()I
+	public final fun identityFor (Lkotlin/uuid/Uuid;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RoomParticipantIdentity;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/RoomAdmissionState$Companion {
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/RoomParticipantIdentity {
+	public static final field Companion Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RoomParticipantIdentity$Companion;
+	public static final field PLAYER_SOURCE Ljava/lang/String;
+	public fun <init> (Ljava/lang/String;Lkotlin/uuid/Uuid;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lkotlin/uuid/Uuid;
+	public final fun copy (Ljava/lang/String;Lkotlin/uuid/Uuid;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RoomParticipantIdentity;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RoomParticipantIdentity;Ljava/lang/String;Lkotlin/uuid/Uuid;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RoomParticipantIdentity;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getSourceId ()Ljava/lang/String;
+	public final fun getSubjectId ()Lkotlin/uuid/Uuid;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/RoomParticipantIdentity$Companion {
+	public final fun player (Lkotlin/uuid/Uuid;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RoomParticipantIdentity;
 }
 
 public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/RoundDecisionBasis {
@@ -2307,48 +2350,5 @@ public final class com/doublemoon1119/mahjongcraft/flow/common/result/Outcome$Su
 	public final fun getValue ()Ljava/lang/Object;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/doublemoon1119/mahjongcraft/flow/common/room/model/RoomAdmissionState {
-	public static final field Companion Lcom/doublemoon1119/mahjongcraft/flow/common/room/model/RoomAdmissionState$Companion;
-	public static final field MAX_EXCLUDED_PARTICIPANTS I
-	public fun <init> ()V
-	public fun <init> (Lkotlin/uuid/Uuid;Ljava/util/Map;Ljava/util/Map;)V
-	public synthetic fun <init> (Lkotlin/uuid/Uuid;Ljava/util/Map;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Lkotlin/uuid/Uuid;
-	public final fun component2 ()Ljava/util/Map;
-	public final fun component3 ()Ljava/util/Map;
-	public final fun copy (Lkotlin/uuid/Uuid;Ljava/util/Map;Ljava/util/Map;)Lcom/doublemoon1119/mahjongcraft/flow/common/room/model/RoomAdmissionState;
-	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/common/room/model/RoomAdmissionState;Lkotlin/uuid/Uuid;Ljava/util/Map;Ljava/util/Map;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/common/room/model/RoomAdmissionState;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun exclude (Lkotlin/uuid/Uuid;)Lcom/doublemoon1119/mahjongcraft/flow/common/room/model/RoomAdmissionState;
-	public final fun getExcludedParticipants ()Ljava/util/Map;
-	public final fun getInstanceId ()Lkotlin/uuid/Uuid;
-	public final fun getMemberIdentities ()Ljava/util/Map;
-	public fun hashCode ()I
-	public final fun identityFor (Lkotlin/uuid/Uuid;)Lcom/doublemoon1119/mahjongcraft/flow/common/room/model/RoomParticipantIdentity;
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/doublemoon1119/mahjongcraft/flow/common/room/model/RoomAdmissionState$Companion {
-}
-
-public final class com/doublemoon1119/mahjongcraft/flow/common/room/model/RoomParticipantIdentity {
-	public static final field Companion Lcom/doublemoon1119/mahjongcraft/flow/common/room/model/RoomParticipantIdentity$Companion;
-	public static final field PLAYER_SOURCE Ljava/lang/String;
-	public fun <init> (Ljava/lang/String;Lkotlin/uuid/Uuid;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Lkotlin/uuid/Uuid;
-	public final fun copy (Ljava/lang/String;Lkotlin/uuid/Uuid;)Lcom/doublemoon1119/mahjongcraft/flow/common/room/model/RoomParticipantIdentity;
-	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/common/room/model/RoomParticipantIdentity;Ljava/lang/String;Lkotlin/uuid/Uuid;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/common/room/model/RoomParticipantIdentity;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getSourceId ()Ljava/lang/String;
-	public final fun getSubjectId ()Lkotlin/uuid/Uuid;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/doublemoon1119/mahjongcraft/flow/common/room/model/RoomParticipantIdentity$Companion {
-	public final fun player (Lkotlin/uuid/Uuid;)Lcom/doublemoon1119/mahjongcraft/flow/common/room/model/RoomParticipantIdentity;
 }
 

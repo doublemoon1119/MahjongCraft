@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout
 
-import com.doublemoon1119.mahjongcraft.flow.api.extension.MeldPresentation
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.MeldPresentation
 
 /**
  * 把副露的呈現資料轉成牌區擺放使用的副露牌組。

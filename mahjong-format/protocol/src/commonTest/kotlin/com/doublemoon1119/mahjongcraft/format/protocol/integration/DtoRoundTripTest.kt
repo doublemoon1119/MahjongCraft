@@ -13,6 +13,11 @@ import com.doublemoon1119.mahjongcraft.format.protocol.command.toDto
 import com.doublemoon1119.mahjongcraft.format.protocol.config.GameConfigDto
 import com.doublemoon1119.mahjongcraft.format.protocol.config.toDomain
 import com.doublemoon1119.mahjongcraft.format.protocol.config.toDto
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.DefaultNetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.toDomain
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.toDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlSnapshotDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.BeginEpochPayloadDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HandReadinessAnalysisDto
@@ -29,11 +34,6 @@ import com.doublemoon1119.mahjongcraft.format.protocol.model.TileDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.toDomain
 import com.doublemoon1119.mahjongcraft.format.protocol.model.toDto
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.MahjongRuleConfigDto
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.DefaultNetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.toDomain
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.toDto
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.RoomSnapshotDto
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.TableStateSnapshotDto
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.toDomain

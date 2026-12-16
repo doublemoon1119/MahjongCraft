@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.rule
 
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.DefaultNetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.DefaultNetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.toDomain
 import com.doublemoon1119.mahjongcraft.rules.riichi.format.protocol.toDomain
 import com.doublemoon1119.mahjongcraft.rules.riichi.format.protocol.toRiichiDto
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig

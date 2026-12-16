@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.flow.server
 
 import com.doublemoon1119.mahjongcraft.flow.api.event.MatchCompletion
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.MatchEndPublicMarkerContext
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.WinPublicMarkerContext
+import com.doublemoon1119.mahjongcraft.flow.api.extension.MatchEndPublicMarkerContext
+import com.doublemoon1119.mahjongcraft.flow.api.extension.WinPublicMarkerContext
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInMatchEndReasonIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig

@@ -15,6 +15,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.history.GetHistorySummar
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.ListHistoryUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryManagementResult
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryArchiveStatusDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryArchiveStatusRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryArchiveStatusResponseDto
@@ -34,8 +36,6 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.decodeHistoryCurs
 import com.doublemoon1119.mahjongcraft.format.protocol.message.encode
 import com.doublemoon1119.mahjongcraft.format.protocol.message.toDomain
 import com.doublemoon1119.mahjongcraft.format.protocol.message.toDto
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterHistoryPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshotCodec

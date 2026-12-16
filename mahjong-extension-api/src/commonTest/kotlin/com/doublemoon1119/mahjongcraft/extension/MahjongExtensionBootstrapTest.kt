@@ -28,7 +28,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisio
 import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.PersistenceRegistrars
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRegistries
 import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.NetworkDtoRegistrars
-import com.doublemoon1119.mahjongcraft.format.protocol.component.platform.ComponentViewNetworkRegistry
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.ComponentViewNetworkRegistry
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.format.protocol.registry.DtoRegistry
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.ExhaustiveDrawReasonDto
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.ExtensionGameActionDto
@@ -36,7 +37,6 @@ import com.doublemoon1119.mahjongcraft.format.protocol.rule.ExtensionGameCommand
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.GameLengthDto
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.MahjongRuleConfigDto
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.ScoreConfigDto
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.logic.api.registration.MahjongModuleRegistrar
 import com.doublemoon1119.mahjongcraft.logic.api.registration.TileTypeRegistrar
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason

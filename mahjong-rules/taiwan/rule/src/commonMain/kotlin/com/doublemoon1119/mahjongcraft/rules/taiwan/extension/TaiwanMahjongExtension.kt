@@ -17,11 +17,11 @@ import com.doublemoon1119.mahjongcraft.flow.server.api.registration.ExtensionGam
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.PostActionExhaustiveDrawResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.RuleDecisionResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.WinSettlementDetailResolverRegistrar
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.ComponentPersistenceDefinition
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.PersistenceDtoDefinition
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.PersistenceRegistrars
-import com.doublemoon1119.mahjongcraft.format.persistence.component.ComponentPersistenceDefinition
 import com.doublemoon1119.mahjongcraft.format.persistence.component.ComponentUnitPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.DtoDefinition
 import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.NetworkDtoRegistrars

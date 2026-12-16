@@ -3,8 +3,8 @@ import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.NetworkDtoC
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanGameLength
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanScoreConfig
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.toDomain as toRuleDomain
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.toDto as toRuleDto
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.toDomain as toRuleDomain
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.toDto as toRuleDto
 
 /**
  * 將台灣麻將規則設定轉為網路 DTO。

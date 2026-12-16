@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.format.protocol.integration
 import com.doublemoon1119.mahjongcraft.format.protocol.command.GameActionDto
 import com.doublemoon1119.mahjongcraft.format.protocol.command.toDomain
 import com.doublemoon1119.mahjongcraft.format.protocol.command.toDto
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.DefaultNetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.table.opening.DiceRollResult
 import com.doublemoon1119.mahjongcraft.logic.table.opening.OpeningDiceRoll

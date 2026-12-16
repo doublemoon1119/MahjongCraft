@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query
 
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryListRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRuleSettingsRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySummaryRequestDto
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.sendToServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 

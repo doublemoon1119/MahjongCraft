@@ -46,14 +46,6 @@ public final class com/doublemoon1119/mahjongcraft/ai/api/expectation/Expectatio
 	public final fun getDEFAULT ()Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/ExpectationParameters;
 }
 
-public final class com/doublemoon1119/mahjongcraft/ai/api/expectation/ExpectedValueAiStrategy : com/doublemoon1119/mahjongcraft/ai/api/extension/MahjongAiStrategy {
-	public fun <init> (Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/InformationLevel;Lcom/doublemoon1119/mahjongcraft/ai/api/extension/AiStrategyServices;Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/ExpectationParameters;)V
-	public synthetic fun <init> (Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/InformationLevel;Lcom/doublemoon1119/mahjongcraft/ai/api/extension/AiStrategyServices;Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/ExpectationParameters;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public fun decideGameCommand (Lcom/doublemoon1119/mahjongcraft/ai/api/extension/AiDecisionContext;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun getLevel ()Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/InformationLevel;
-	public final fun getParameters ()Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/ExpectationParameters;
-}
-
 public final class com/doublemoon1119/mahjongcraft/ai/api/expectation/FutureRiskTiles : java/lang/Enum {
 	public static final field AVERAGE Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/FutureRiskTiles;
 	public static final field SAFEST Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/FutureRiskTiles;
@@ -282,5 +274,13 @@ public abstract interface class com/doublemoon1119/mahjongcraft/ai/api/registrat
 public abstract interface class com/doublemoon1119/mahjongcraft/ai/api/registration/OpponentModelRegistrar {
 	public abstract fun getRegistrationKeys ()Ljava/util/Set;
 	public abstract fun register (Lcom/doublemoon1119/mahjongcraft/ai/api/extension/OpponentModelDefinition;)V
+}
+
+public final class com/doublemoon1119/mahjongcraft/ai/expectation/ExpectedValueAiStrategy : com/doublemoon1119/mahjongcraft/ai/api/extension/MahjongAiStrategy {
+	public fun <init> (Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/InformationLevel;Lcom/doublemoon1119/mahjongcraft/ai/api/extension/AiStrategyServices;Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/ExpectationParameters;)V
+	public synthetic fun <init> (Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/InformationLevel;Lcom/doublemoon1119/mahjongcraft/ai/api/extension/AiStrategyServices;Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/ExpectationParameters;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun decideGameCommand (Lcom/doublemoon1119/mahjongcraft/ai/api/extension/AiDecisionContext;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getLevel ()Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/InformationLevel;
+	public final fun getParameters ()Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/ExpectationParameters;
 }
 

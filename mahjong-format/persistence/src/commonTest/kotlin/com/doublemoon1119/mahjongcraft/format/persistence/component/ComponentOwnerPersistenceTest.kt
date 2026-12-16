@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.component
 
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.ComponentPersistenceDefinition
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.component.internal.ComponentBooleanPersistenceDto
