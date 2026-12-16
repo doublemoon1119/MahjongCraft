@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.client
 
 /**
  * 模型預覽圖片中要當作頭像使用的正規化區域。

@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.client
 
 import net.minecraft.world.entity.Entity
 

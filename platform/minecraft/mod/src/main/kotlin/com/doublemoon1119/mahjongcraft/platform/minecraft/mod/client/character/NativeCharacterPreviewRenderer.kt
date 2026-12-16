@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.PlayerPortraitSource
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.AiCharacterPreviewHandle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.client.AiCharacterPreviewHandle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.ModelViewMatrix
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.renderEntityLikeInventory
 import com.mojang.blaze3d.pipeline.TextureTarget

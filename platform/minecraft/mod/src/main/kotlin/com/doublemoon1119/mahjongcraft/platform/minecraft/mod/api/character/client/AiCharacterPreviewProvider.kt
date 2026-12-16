@@ -1,7 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.client
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.AiCharacterPreviewHandle
 import net.minecraft.client.multiplayer.ClientLevel
 
 /** 客戶端主執行緒的模型預覽工廠，不得搜尋或接管世界實體。 */

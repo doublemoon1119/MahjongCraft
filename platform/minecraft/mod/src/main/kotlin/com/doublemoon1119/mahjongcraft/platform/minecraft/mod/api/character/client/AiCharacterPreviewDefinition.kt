@@ -1,7 +1,6 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.client
 
 import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.client.AiCharacterPreviewProvider
 
 /**
  * 客戶端初始化時登記的獨立模型預覽能力。
