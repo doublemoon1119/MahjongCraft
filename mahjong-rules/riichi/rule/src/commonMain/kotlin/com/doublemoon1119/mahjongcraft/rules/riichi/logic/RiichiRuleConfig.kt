@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.rules.riichi.logic
 import com.doublemoon1119.mahjongcraft.logic.config.MultiRonPolicy
 import com.doublemoon1119.mahjongcraft.logic.config.RonResolution
 import com.doublemoon1119.mahjongcraft.logic.config.validate
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiScoreConfig
 
 /**
  * 四人立直麻將的規則設定。

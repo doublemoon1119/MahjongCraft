@@ -6,8 +6,8 @@ import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponents
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RIICHI_PULL_NORTH_GAME_ACTION
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiTileOrder
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RIICHI_PULL_NORTH_GAME_ACTION
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
 import kotlin.test.Test
 import kotlin.test.assertEquals

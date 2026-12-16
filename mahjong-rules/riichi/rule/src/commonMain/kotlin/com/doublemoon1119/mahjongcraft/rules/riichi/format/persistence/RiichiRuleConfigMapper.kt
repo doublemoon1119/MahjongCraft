@@ -4,7 +4,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.api.config.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.api.config.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiScoreConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiScoreConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
 
 /**

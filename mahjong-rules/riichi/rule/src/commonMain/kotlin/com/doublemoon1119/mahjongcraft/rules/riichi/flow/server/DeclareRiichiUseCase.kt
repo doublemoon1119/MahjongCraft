@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.rules.riichi.flow.server
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandContext
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RIICHI_GAME_ACTION
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RIICHI_GAME_ACTION
 import kotlin.uuid.Uuid
 
 /**

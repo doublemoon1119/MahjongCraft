@@ -77,9 +77,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.TablePresentationQueue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.TablePresentationSessionState
 import com.doublemoon1119.mahjongcraft.rules.riichi.extension.RiichiMahjongExtension
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiTableComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiWallProgress
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledComponentValidator

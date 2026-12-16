@@ -4,8 +4,8 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.DiscardReadinessA
 import com.doublemoon1119.mahjongcraft.format.protocol.message.WaitingTileAvailabilityDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileDto
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardReadinessAnalyzer
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.RiichiDiscardReadinessAnalyzer
 import net.minecraft.network.chat.contents.TranslatableContents
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -17,8 +17,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiGameCommand
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinSettlementIds
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents

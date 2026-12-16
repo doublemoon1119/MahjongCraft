@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku
 
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiHandValueCalculator
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandValueCalculator
 
 /**
  * 日本麻將役種識別列舉。

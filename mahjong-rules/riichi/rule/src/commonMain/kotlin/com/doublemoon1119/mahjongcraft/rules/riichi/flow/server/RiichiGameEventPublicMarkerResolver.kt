@@ -8,7 +8,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.event.RulePublicEventQua
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.WinPublicMarkerContext
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInMatchEndReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiDeclaration
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.riichiDeclaration
 
 /** 提供日麻和牌公開狀態與終局擊飛資訊的事件標記解析器。 */
 object RiichiGameEventPublicMarkerResolver : GameEventPublicMarkerResolver {

@@ -4,9 +4,9 @@ import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.tile.component.registerBuiltInTileComponents
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.registerRiichiDiscardComponents
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.registerRiichiPlayerComponents
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.registerRiichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.registerRiichiDiscardComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.registerRiichiPlayerComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.registerRiichiTableComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.registerRiichiTileComponents
 
 /**

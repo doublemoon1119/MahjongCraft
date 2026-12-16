@@ -6,7 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.event.WinPublicMarkerCon
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInMatchEndReasonIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiScoreConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiScoreConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory

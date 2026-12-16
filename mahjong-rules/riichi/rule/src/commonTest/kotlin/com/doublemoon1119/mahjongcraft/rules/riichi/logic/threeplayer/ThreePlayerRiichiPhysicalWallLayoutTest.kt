@@ -16,9 +16,9 @@ import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
 import com.doublemoon1119.mahjongcraft.logic.table.layout.platform.createInitialLayoutValidated
 import com.doublemoon1119.mahjongcraft.logic.table.layout.platform.resolveTransitionValidated
 import com.doublemoon1119.mahjongcraft.logic.table.opening.DiceRollResult
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RIICHI_PULL_NORTH_GAME_ACTION
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiSupplementalDrawPolicy
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RIICHI_PULL_NORTH_GAME_ACTION
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.layout.RiichiPhysicalWallLayoutPolicy
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.wall.RiichiSupplementalDrawPolicy
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory

@@ -3,10 +3,10 @@ import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.NetworkDtoC
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.toDomain
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.toDto
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameLength
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPaoLiability
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPaoYaku
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiScoreConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiPaoLiability
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiPaoYaku
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiScoreConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.toDomain as toRuleDomain
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.toDto as toRuleDto

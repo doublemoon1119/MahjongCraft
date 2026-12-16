@@ -2,9 +2,9 @@ package com.doublemoon1119.mahjongcraft.rules.riichi.testing
 
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDeclaration
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDeclarationKind
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPlayerComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPlayerComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.RiichiDeclaration
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.RiichiDeclarationKind
 
 /**
  * 建立測試玩家的立直宣告組件。

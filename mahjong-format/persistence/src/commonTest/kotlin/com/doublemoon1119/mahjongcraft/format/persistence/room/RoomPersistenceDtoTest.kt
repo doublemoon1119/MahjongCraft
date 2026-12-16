@@ -8,7 +8,7 @@ import com.doublemoon1119.mahjongcraft.logic.config.MultiRonPolicy
 import com.doublemoon1119.mahjongcraft.logic.config.RonResolution
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiScoreConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiScoreConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanGameLength
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanScoreConfig

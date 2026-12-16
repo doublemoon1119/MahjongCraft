@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.format.persistence
 
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.DiscardEntryPersistenceDto
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardPile
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 /**

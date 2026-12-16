@@ -13,8 +13,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.apply
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.applyRoomView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.bundledClientRegistries
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import kotlin.test.Test

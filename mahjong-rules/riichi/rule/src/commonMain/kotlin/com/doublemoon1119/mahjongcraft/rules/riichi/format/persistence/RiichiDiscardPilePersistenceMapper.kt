@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.rules.riichi.format.persistence
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.component.ComponentPersistenceConverter
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardPile
 
 /**
  * 保存日麻牌河，保留每次捨牌的紀錄組件。

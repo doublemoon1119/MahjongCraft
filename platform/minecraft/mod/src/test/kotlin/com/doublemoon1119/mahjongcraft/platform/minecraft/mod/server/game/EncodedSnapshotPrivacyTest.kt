@@ -9,10 +9,10 @@ import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.toDto
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPlayerComponentViews
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPlayerComponentViews
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents

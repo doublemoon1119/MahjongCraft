@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.format.persistence
 
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPaoYaku
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiPaoYaku
 import kotlinx.serialization.Serializable
 
 /** [RiichiPaoYaku] 的 persistence DTO。 */

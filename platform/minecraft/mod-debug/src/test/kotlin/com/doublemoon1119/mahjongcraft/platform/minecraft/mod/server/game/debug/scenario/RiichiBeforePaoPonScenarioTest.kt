@@ -10,12 +10,12 @@ import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioContext
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPaoLiability
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPaoYaku
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPlayerComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiPaoLiability
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiPaoYaku
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries

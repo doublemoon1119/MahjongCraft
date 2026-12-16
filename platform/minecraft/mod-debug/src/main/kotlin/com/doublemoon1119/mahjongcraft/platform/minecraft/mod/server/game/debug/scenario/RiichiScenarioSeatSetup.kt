@@ -31,15 +31,15 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugScenarioRule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugScriptedAiStrategy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.scenarioDiscardOrder
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RIICHI_GAME_ACTION
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RIICHI_STICK_POINTS
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDeclaration
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDeclarationKind
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardComponents
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPlayerComponents
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiTableComponents
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiWallProgress
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RIICHI_GAME_ACTION
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPlayerComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.RiichiDeclaration
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.RiichiDeclarationKind
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RIICHI_STICK_POINTS
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.wall.RiichiWallProgress
 
 /**
  * 一個座位的情境設定。

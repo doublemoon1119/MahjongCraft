@@ -14,11 +14,11 @@ import com.doublemoon1119.mahjongcraft.logic.component.ComponentRoundTransition
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentType
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiFamilyRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiTableComponents
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiDeclaration
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiIppatsuEndPatch
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPlayerComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.riichiIppatsuEndPatch
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.riichiDeclaration
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiComponentRegistryForTests
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents

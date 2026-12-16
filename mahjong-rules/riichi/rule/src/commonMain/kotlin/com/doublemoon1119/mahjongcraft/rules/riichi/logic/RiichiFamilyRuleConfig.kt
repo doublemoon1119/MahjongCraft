@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.logic
 
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiScoreConfig
 
 /**
  * 四人與三人日本麻將共用的規則配置。共用的日麻計算元件只依賴這裡的欄位。

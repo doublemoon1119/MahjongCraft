@@ -16,10 +16,10 @@ import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.TileComponentChange
 import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.applyTileComponentChange
 import com.doublemoon1119.mahjongcraft.logic.tile.component.platform.resolveTileAreas
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardComponents
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPlayerTileAreaIds
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.isRiichiDeclaration
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.isRiichiDeclaration
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents

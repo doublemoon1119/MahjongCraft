@@ -10,7 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.BuiltInGameCo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.BuiltInGameConfigOption
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationDefinition
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiScoreConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiScoreConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
 
 /**

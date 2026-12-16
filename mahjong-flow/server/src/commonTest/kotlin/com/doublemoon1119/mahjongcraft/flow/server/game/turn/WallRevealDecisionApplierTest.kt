@@ -10,13 +10,13 @@ import com.doublemoon1119.mahjongcraft.logic.table.WallRevealDecision
 import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponents
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileFaceAccess
 import com.doublemoon1119.mahjongcraft.logic.tile.component.platform.publicFaceUpWallTileIds
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPendingKanDoraReveal
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiWallProgress
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiPotPoints
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiWallProgress
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.toTableComponentPatch
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.wall.RiichiPendingKanDoraReveal
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.wall.RiichiWallProgress
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.wall.toTableComponentPatch
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries

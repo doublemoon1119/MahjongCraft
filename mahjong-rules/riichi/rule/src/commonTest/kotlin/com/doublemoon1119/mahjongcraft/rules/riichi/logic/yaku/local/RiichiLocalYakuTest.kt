@@ -6,9 +6,9 @@ import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiHandValueCalculator
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiHandValueContext
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiHandValueResult
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandValueCalculator
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandValueContext
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandValueResult
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiHandStructure
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiJanto
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiMentsu

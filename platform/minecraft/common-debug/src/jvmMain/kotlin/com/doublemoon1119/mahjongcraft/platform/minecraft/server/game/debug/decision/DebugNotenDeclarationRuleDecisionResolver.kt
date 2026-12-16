@@ -16,7 +16,7 @@ import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.rule.DebugDeclareNotenAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.rule.DebugNotenDeclarationRiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiFamilyRuleModule
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiDeclaration
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.riichiDeclaration
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 

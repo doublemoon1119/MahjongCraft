@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.yakuman
 
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiHandDecomposer
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandDecomposer
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiHandStructure
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiMentsu
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuResult

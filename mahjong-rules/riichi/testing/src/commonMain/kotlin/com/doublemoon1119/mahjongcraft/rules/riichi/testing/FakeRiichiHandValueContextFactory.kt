@@ -4,8 +4,8 @@ import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileValue
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiHandValueContext
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPaoLiability
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandValueContext
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiPaoLiability
 
 /**
  * 用於單元測試的立直麻將番數計算上下文工廠。

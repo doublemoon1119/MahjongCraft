@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.flow
 
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiHandValueResult
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPointResult
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandValueResult
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiPointResult
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuResult
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledWinCelebrationCueResolverRegistry

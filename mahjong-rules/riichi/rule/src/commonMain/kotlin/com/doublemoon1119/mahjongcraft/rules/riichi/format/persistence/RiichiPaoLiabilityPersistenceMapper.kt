@@ -2,8 +2,8 @@ package com.doublemoon1119.mahjongcraft.rules.riichi.format.persistence
 
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toPersistenceDto
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPaoLiability
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPaoYaku
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiPaoLiability
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiPaoYaku
 
 /** 將 [RiichiPaoLiability] 轉換成 persistence DTO。 */
 fun RiichiPaoLiability.toPersistenceDto(): RiichiPaoLiabilityPersistenceDto = RiichiPaoLiabilityPersistenceDto(

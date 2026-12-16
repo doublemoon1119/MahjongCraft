@@ -10,7 +10,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentViewSet
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentViewType
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiTableComponentViews
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiTableComponentViews
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileComponentViews
 import kotlin.test.Test
 import kotlin.test.assertEquals
