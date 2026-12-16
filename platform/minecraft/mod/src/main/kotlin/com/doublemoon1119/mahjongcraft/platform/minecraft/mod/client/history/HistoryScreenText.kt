@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryMatchSumma
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryOutcomeFilterDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryParticipantSummaryDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.HistoryArchiveStatusView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
 import net.minecraft.network.chat.Component
 import java.time.Instant
