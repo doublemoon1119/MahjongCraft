@@ -24,6 +24,15 @@ class PresentedTables {
     internal operator fun get(venueId: Uuid): PresentedTable? = byVenue[venueId]
 
     /**
+     * 桌子最後一次呈現的結果，只在屬於 [matchId] 時採用。
+     *
+     * @param venueId 桌子識別碼。
+     * @param matchId 查詢者所屬場次。
+     * @return 同一場的呈現結果。沒有或屬於別場時為 null。
+     */
+    internal fun ofMatch(venueId: Uuid, matchId: Uuid): PresentedTable? = byVenue[venueId]?.takeIf { it.matchId == matchId }
+
+    /**
      * 記錄桌子最後一次呈現的結果。
      *
      * @param venueId 桌子識別碼。

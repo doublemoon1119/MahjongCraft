@@ -165,6 +165,22 @@ class TableTileArranger(
     }
 
     /**
+     * 牌牆在這一局剩下時間裡可能佔到的範圍，依規則回報的位置建立。
+     *
+     * @param tableState 本局權威桌況。
+     * @return 讓位範圍。規則沒有牌牆布局時為 null。
+     */
+    fun roundWallClearance(tableState: TableState): MahjongTableWallClearance? = wallClearance(tableState, roundWallReach(tableState))
+
+    /**
+     * 規則的桌面物件占用的各座位角落寬度。
+     *
+     * @param tableState 用來查詢規則描述與桌面物件的桌況。
+     * @return 以座位為鍵的寬度。規則沒有描述時每個座位都是 0。
+     */
+    fun cornerWidthsBySeat(tableState: TableState): Map<Int, Double> = describerFor(tableState).cornerWidthsBySeat(tableState)
+
+    /**
      * 從同一份規則配置與完整玩家名單重建牌牆的桌邊對應。
      *
      * @param state 此局完整權威桌況，只讀取規則配置與座位資料。

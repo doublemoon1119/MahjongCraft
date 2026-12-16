@@ -14,7 +14,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPrese
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.OpeningWallStructure
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.PresentationReservation
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.toPresentation
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.PlayerActionContextResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.playerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
@@ -29,7 +28,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
 import com.doublemoon1119.mahjongcraft.logic.table.opening.OpeningDiceRoll
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
-import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.WinPresentationCleanupPlan
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.WinCelebrationShowcaseDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDicePresentation
@@ -38,7 +36,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollTimeline
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableEndListeners
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinCelebrationRequestAdjusters
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPresentationProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongSoundTimelineEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
@@ -74,13 +71,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement.MatchSettlementReplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement.ObserverResultPublication
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement.WinPresentationProgress
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement.WinPresentationSequence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.action.TileEntityLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.ExhaustiveDrawSettlementPresentationScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.MatchSettlementPresentationScheduler
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.WinCelebrationEffectScheduler
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.WinCelebrationShowcaseScheduler
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.WinSettlementPresentationScheduler
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.showcaseWingCards
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerAiPlayerDisplayNameResolver
@@ -109,22 +103,14 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.cornerWidthsBySeat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.settlement.exhaustiveDrawSettlementStageInputs
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.settlement.findTile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.settlement.tileAssetKeysById
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.CenterReservation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.BuiltInMinecraftTileAppearances
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.UNKNOWN_TILE_ASSET_KEY
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.backAppearance
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.MahjongWinCelebrationPresentation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.WinCelebrationEffectSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrderEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrderSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.UnsortedHandTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.ArrangedTile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongMeldTileGroup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaPresentationResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaPresenter
@@ -136,7 +122,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TableStepM
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotionKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotionPhase
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongInitialDealPresentation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTableWallClearance
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallOpeningPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPresentationResult
@@ -194,16 +179,13 @@ import kotlin.uuid.Uuid
  * @property activeTablePresentations 各張桌子目前的表演識別碼。一次性的表演工作在加入佇列時擷取，生成前確認仍有效。
  * @property restoreDebts 桌中央預約移除物件後欠重擺的桌子。
  * @property spawnGateway 主執行緒實體生成閘道。
- * @property winCelebrationAdjusters 和牌演出開始前調整展示請求。
  * @property winPresentationProbes 開發工具觀察和牌與流局演出步驟的探針。
+ * @property winPresentations 和牌演出的慶祝、結算面板與收尾。
  * @property tableEndListeners 對局結束時通知，清掉只屬於這桌的暫存設定。
  * @property ownership 呈現工作的場次歸屬與加入呈現佇列的入口。
  * @property removedMatchCleanup 對局移除後清除被移除的那一場留下的資源。
- * @property moduleRegistry 解析對局採用的規則模組，取得 [publishWinCelebration] 算牌序需要的 `tileOrder`。
- * @property effectScheduler 胡牌慶祝演出降臨特效（粒子聚合光柱）的排程器。
- * @property showcaseScheduler 胡牌手牌展示排程器。
+ * @property moduleRegistry 解析對局採用的規則模組，例如查詢動作音效、局況行與開局擺放。
  * @property exhaustiveDrawSettlementScheduler 流局結算呈現排程器。
- * @property winSettlementScheduler 胡牌結算呈現排程器。
  * @property matchSettlementScheduler 整場排名結算呈現排程器。
  * @property tableOverlayCoordinator 桌級持久面板協調器。
  * @property tileAssetRegistry 牌面資產與材質註冊表。
@@ -240,16 +222,13 @@ class ServerThreadGamePresentationPublisher(
     private val activeTablePresentations: ActiveTablePresentations,
     private val restoreDebts: TablePropRestoreDebts,
     private val spawnGateway: EntitySpawnGateway,
-    private val winCelebrationAdjusters: WinCelebrationRequestAdjusters,
     private val winPresentationProbes: WinPresentationProbes,
+    private val winPresentations: WinPresentationSequence,
     private val tableEndListeners: TableEndListeners,
     private val ownership: TablePresentationOwnership<MinecraftPresentationServerThread>,
     private val removedMatchCleanup: RemovedMatchCleanup,
     private val moduleRegistry: MahjongModuleRegistry,
-    private val effectScheduler: WinCelebrationEffectScheduler,
-    private val showcaseScheduler: WinCelebrationShowcaseScheduler,
     private val exhaustiveDrawSettlementScheduler: ExhaustiveDrawSettlementPresentationScheduler,
-    private val winSettlementScheduler: WinSettlementPresentationScheduler,
     private val matchSettlementScheduler: MatchSettlementPresentationScheduler,
     private val tableOverlayCoordinator: PersistentTableOverlayCoordinator,
     private val tileAssetRegistry: MinecraftTileAssetRegistry,
@@ -266,15 +245,6 @@ class ServerThreadGamePresentationPublisher(
     MatchSettlementReplay {
     /** 呈現略過、生成失敗與排程狀態的診斷記錄。 */
     private val logger = mahjongCraftLogger(ServerThreadGamePresentationPublisher::class)
-
-    /**
-     * 桌子最後一次呈現的結果，只在屬於 [matchId] 時採用。
-     *
-     * @param gameId 桌子識別碼。
-     * @param matchId 查詢者所屬場次。
-     * @return 同一場的呈現結果。沒有或屬於別場時為 null。
-     */
-    private fun presentedTable(gameId: Uuid, matchId: Uuid): PresentedTable? = presentedTables[gameId]?.takeIf { it.matchId == matchId }
 
     /** 清除新伺服器 session 不應沿用的桌面物件 reservation。 */
     fun startTablePropSession() {
@@ -420,9 +390,9 @@ class ServerThreadGamePresentationPublisher(
         val stageInputs = exhaustiveDrawSettlementStageInputs(
             request = request,
             tableState = tableState,
-            cornerWidthsBySeat = cornerWidthsBySeat(gameId, matchId, tableState),
+            cornerWidthsBySeat = arranger.cornerWidthsBySeat(presentedTables.ofMatch(gameId, matchId)?.tableState ?: tableState),
             tileLayout = arranger.tileLayoutFor(tableState),
-            wallClearance = roundWallClearance(tableState),
+            wallClearance = arranger.roundWallClearance(tableState),
             revealedTileFaces = visibilityPolicy.publicTileFaces(tableState, request.players.flatMap { it.revealedHandTileIds }),
             tileAssetRegistry = tileAssetRegistry,
         )
@@ -1244,7 +1214,7 @@ class ServerThreadGamePresentationPublisher(
             logger.debug("Skipped a table step of a replaced match or opening: gameId={} roundSerial={}", gameId, state.roundSerial)
             return startGameTime
         }
-        val presented = presentedTable(gameId, matchId)
+        val presented = presentedTables.ofMatch(gameId, matchId)
         if (presented != null && presented.isLaterThan(openingGeneration, state.roundSerial)) {
             logger.debug("Skipped a table step older than the presented one: gameId={} roundSerial={}", gameId, state.roundSerial)
             return startGameTime
@@ -1580,7 +1550,7 @@ class ServerThreadGamePresentationPublisher(
         val matchId = control.matchId
         val openingGeneration = control.openingGeneration
         val tableState = deal.tableState
-        if (presentedTable(gameId, matchId)?.isLaterThan(openingGeneration, tableState.roundSerial) == true) {
+        if (presentedTables.ofMatch(gameId, matchId)?.isLaterThan(openingGeneration, tableState.roundSerial) == true) {
             logger.debug("Skipped an initial deal older than the presented table: gameId={} roundSerial={}", gameId, tableState.roundSerial)
             return
         }
@@ -1895,7 +1865,7 @@ class ServerThreadGamePresentationPublisher(
      * 1. 讀取贏家目前的權威手牌（唯讀，不寫回 `TableState`），以 `Hand.organize` 算出理牌後的目標順序。
      *    不論贏家是否啟用自動整理手牌都會理牌。
      * 2. 委託 [MahjongPlayerAreaPresenter.presentWinCelebration] 排定重排、（自摸牌單獨倒下、）等待、立牌一起倒下。
-     * 3. 把立牌全部倒下完成的絕對 game time 交給 [effectScheduler]，接續排定降臨特效。
+     * 3. 把立牌全部倒下完成的絕對 game time 交給降臨特效的排程，接續排定特效，見 [WinPresentationSequence.celebrate]。
      *
      * - 特效打在 [WinCelebrationRequest.winningTileId] 目前所在座標。自摸時它放在手牌右邊的摸牌位，不併入整理後的手牌。
      *   榮和／搶槓時它仍在放銃者的牌河或副露區。不攤牌時它留在原處。
@@ -1907,7 +1877,7 @@ class ServerThreadGamePresentationPublisher(
         publish(gameId, matchId, openingGeneration, roundSerial, "publishWinCelebration") { resolved, state, startAt, presentationKey ->
             val progress = WinPresentationProgress()
             try {
-                runCelebration(gameId, matchId, resolved, state, request, startAt, presentationKey, progress)
+                winPresentations.celebrate(gameId, matchId, resolved, state, request, startAt, presentationKey, progress)
             } finally {
                 progress.latestEndGameTime?.let { resolved.tableState.extendPresentationUntil(progress.cleanupStartGameTime(startAt)) }
             }
@@ -1927,7 +1897,7 @@ class ServerThreadGamePresentationPublisher(
         ) { resolved, state, startAt, presentationKey ->
             val progress = WinPresentationProgress()
             try {
-                runSettlement(gameId, matchId, resolved, state, request, startAt, presentationKey, progress)
+                winPresentations.settle(gameId, matchId, resolved, state, request, startAt, presentationKey, progress)
             } finally {
                 progress.latestEndGameTime?.let { resolved.tableState.extendPresentationUntil(progress.cleanupStartGameTime(startAt)) }
             }
@@ -1937,13 +1907,13 @@ class ServerThreadGamePresentationPublisher(
     /**
      * 一次排定慶祝演出與結算面板，第一段的結束時間直接當成第二段的起點。
      *
-     * - 局結算揭曉用原始請求的結算部分。展示調整（[winCelebrationAdjusters]）在消費時、確認表演仍有效且找到桌子之後才套用，
+     * - 局結算揭曉用原始請求的結算部分。展示調整（[WinPresentationSequence.adjusted]）在消費時、確認表演仍有效且找到桌子之後才套用，
      *   丟錯時改用原始請求；之後的阻擋判定、兩條時間軸的切分與收尾都依據調整後的同一份請求。
      * - 排入時一律讓整桌忙碌，到項目結算為止；結算時下列時間軸都已延展完成（見 [WinPresentationRequest] KDoc）：
      *   - `roundContinues == false`：整桌時間軸延展到演出結束。
      *   - `roundContinues == true`：只有選出的展示定義要求等待（[WinCelebrationShowcaseDefinition.pausesContinuingRound]）
      *     且展示已生成時，整桌時間軸延展到展示結束。其餘（含結算面板與手牌收尾）只延展中途胡牌時間軸，不阻塞其他人。
-     * - 演出結束或中途丟錯時都依已安裝的部分收尾，見 [finishWinPresentation]。
+     * - 演出結束或中途丟錯時都依已安裝的部分收尾，見 [WinPresentationSequence.finish]。
      */
     override fun publishWinPresentation(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, request: WinPresentationRequest) {
         val identity = resultPublication.capture(gameId, matchId, openingGeneration, roundSerial)
@@ -1961,14 +1931,14 @@ class ServerThreadGamePresentationPublisher(
             var pausesContinuingRound = false
             var completedNormally = false
             try {
-                effectiveRequest = adjustedWinPresentation(gameId, request)
-                pausesContinuingRound = showcaseScheduler.pausesContinuingRound(effectiveRequest.celebration)
-                val celebration = runCelebration(gameId, matchId, resolved, state, effectiveRequest.celebration, startAt, presentationKey, progress)
-                runSettlement(gameId, matchId, resolved, state, effectiveRequest.settlement, celebration?.endGameTime ?: startAt, presentationKey, progress)
+                effectiveRequest = winPresentations.adjusted(gameId, request)
+                pausesContinuingRound = winPresentations.pausesContinuingRound(effectiveRequest.celebration)
+                val celebration = winPresentations.celebrate(gameId, matchId, resolved, state, effectiveRequest.celebration, startAt, presentationKey, progress)
+                winPresentations.settle(gameId, matchId, resolved, state, effectiveRequest.settlement, celebration ?: startAt, presentationKey, progress)
                 completedNormally = true
             } finally {
                 try {
-                    finishWinPresentation(gameId, matchId, resolved, state, effectiveRequest, pausesContinuingRound, progress, startAt)
+                    winPresentations.finish(gameId, matchId, resolved, state, effectiveRequest, pausesContinuingRound, progress, startAt)
                 } finally {
                     if (winPresentationProbes.isActive) {
                         winPresentationProbes.winPresentationSettled(gameId, progress.settlement(effectiveRequest.roundContinues, completedNormally, startAt))
@@ -1993,58 +1963,6 @@ class ServerThreadGamePresentationPublisher(
         } catch (cause: Exception) {
             logger.warn("Revealing the round result for game {} failed; the presentation continues (step: {})", gameId, operation, cause)
         }
-    }
-
-    /**
-     * 套用展示調整。調整器丟出一般例外時記錄警告並改用原始請求；取消例外照常往外丟。
-     *
-     * @param gameId 桌子識別碼。
-     * @param request 原始請求。
-     * @return 調整後的請求。
-     */
-    private fun adjustedWinPresentation(gameId: Uuid, request: WinPresentationRequest): WinPresentationRequest = try {
-        request.copy(celebration = winCelebrationAdjusters.adjust(gameId, request.celebration))
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (cause: Exception) {
-        logger.warn("Adjusting the win presentation for game {} failed; showing the original request", gameId, cause)
-        request
-    }
-
-    /**
-     * 依已安裝的部分延展時間軸，續打時再收尾贏家手牌。成功與丟錯都在釋放忙碌標記之前執行。
-     *
-     * - 本局結束：有安裝任何部分時，整桌時間軸延展到收尾開始的時間。不收尾手牌，下一局的重設會處理牌。
-     * - 續打：展示要求等待且已生成時，整桌時間軸延展到展示結束；中途胡牌時間軸延展到蓋牌結束；之後收尾贏家手牌。
-     *
-     * @param gameId 桌子識別碼。
-     * @param matchId 請求所屬的場次。
-     * @param resolved 已解析的桌子與世界。
-     * @param state 用來取得贏家手牌的桌況。
-     * @param request 調整後的請求。
-     * @param pausesContinuingRound 展示是否要求續打的玩家等它播完。
-     * @param progress 已安裝的部分。
-     * @param startGameTime 演出最早開始的絕對世界遊戲時間。
-     */
-    private fun finishWinPresentation(
-        gameId: Uuid,
-        matchId: Uuid,
-        resolved: ResolvedTableContext,
-        state: TableState,
-        request: WinPresentationRequest,
-        pausesContinuingRound: Boolean,
-        progress: WinPresentationProgress,
-        startGameTime: Long,
-    ) {
-        val cleanupStart = progress.cleanupStartGameTime(startGameTime)
-        if (!request.roundContinues) {
-            if (progress.latestEndGameTime != null) resolved.tableState.extendPresentationUntil(cleanupStart)
-            return
-        }
-        if (pausesContinuingRound) progress.showcaseEndGameTime?.let { resolved.tableState.extendPresentationUntil(it) }
-        val cleanupEnd = cleanupStart + MahjongTileTableLayout.WIN_LAYDOWN_DURATION_TICKS
-        resolved.tableState.extendContinuingWinPresentationUntil(cleanupEnd)
-        restoreAndConcealWinnerHands(gameId, matchId, resolved, state, request, progress, cleanupStart, cleanupEnd)
     }
 
     /**
@@ -2102,291 +2020,6 @@ class ServerThreadGamePresentationPublisher(
     }
 
     /**
-     * [runCelebration] 的結果。
-     *
-     * @property endGameTime 整段慶祝演出預定的結束時間，結算面板從這裡接續。
-     */
-    private data class CelebrationSegment(val endGameTime: Long)
-
-    /**
-     * 依序排定理牌、倒牌、慶祝特效及符合條件的展示。呼叫端負責延展時間軸；各段在安裝點記入 [progress]。
-     *
-     * @param gameId 桌子識別碼。
-     * @param matchId 演出所屬場次。
-     * @param resolved 已解析的桌子與世界。
-     * @param state 用來取得贏家手牌、牌面與規則的桌況。
-     * @param request 贏家、和牌張及展示提示。
-     * @param earliestStartGameTime 演出最早可開始的絕對世界遊戲時間。
-     * @param presentationKey 加入佇列時擷取的表演識別碼，特效與展示以它生成。
-     * @param progress 記錄已安裝的部分。
-     * @return 演出預定的結束時間。贏家座位無效或未取得倒牌結束時間時為 null。
-     */
-    private fun runCelebration(
-        gameId: Uuid,
-        matchId: Uuid,
-        resolved: ResolvedTableContext,
-        state: TableState,
-        request: WinCelebrationRequest,
-        earliestStartGameTime: Long,
-        presentationKey: Uuid,
-        progress: WinPresentationProgress,
-    ): CelebrationSegment? {
-        if (request.winners.any { state.players.getOrNull(it.seatIndex) == null }) {
-            logger.warn("Skipped the win celebration for game {} because a winner's seat was not found", gameId)
-            return null
-        }
-        val module = moduleRegistry.getModule(state.config)
-        val cornerWidthsBySeat = cornerWidthsBySeat(gameId, matchId, state)
-        var handLaydownEndGameTime: Long? = null
-        val organizedBySeat = request.winners.associate { requestedWinner ->
-            val winner = state.players[requestedWinner.seatIndex]
-            val organizedHand = winner.hand.organize(module.tileOrder)
-            val melds = winner.hand.melds.map { it.toPresentation(state.config.revealsClosedKanTiles) }.map { p ->
-                MahjongMeldTileGroup(
-                    type = p.type,
-                    tileIds = p.tileIds,
-                    calledTileId = p.calledTileId,
-                    sourceDirection = p.sourceDirection,
-                    allTilesFaceDown = p.allTilesFaceDown,
-                    faceDownTileIds = p.faceDownTileIds,
-                )
-            }
-            val presentation = MahjongWinCelebrationPresentation(
-                tableId = gameId,
-                matchId = matchId,
-                tableLocation = resolved.location,
-                tableFacing = resolved.facing,
-                seatLayout = MahjongTableSeatLayout.forPlayerCount(state.players.size),
-                seatIndex = requestedWinner.seatIndex,
-                organizedStandingTileIds = organizedHand.tiles.map { it.id },
-                handShift = MahjongPlayerAreaLayout.handShift(
-                    tileLayout = arranger.tileLayoutFor(state),
-                    wallClearance = roundWallClearance(state)?.forSeat(MahjongTableSeatLayout.forPlayerCount(state.players.size), requestedWinner.seatIndex),
-                    cornerWidth = cornerWidthsBySeat[requestedWinner.seatIndex] ?: 0.0,
-                    melds = melds,
-                    setAsideTileCount = winner.setAsideTiles.size,
-                    standingTileCount = organizedHand.tiles.size - if (request.isTsumo) 1 else 0,
-                    playerCount = state.players.size,
-                ),
-                winningTileId = request.winningTileId,
-                isTsumo = request.isTsumo,
-                revealsHand = request.revealsWinnerHands,
-                earliestStartGameTime = earliestStartGameTime,
-            )
-            val result = playerAreaPresenter.presentWinCelebration(presentation, progress)
-            result.handLaydownEndGameTime?.let { endTime ->
-                handLaydownEndGameTime = maxOf(handLaydownEndGameTime ?: endTime, endTime)
-            }
-            requestedWinner.seatIndex to (organizedHand.tiles to melds)
-        }
-        if (handLaydownEndGameTime != null) {
-            val effectStartGameTime = handLaydownEndGameTime + WinCelebrationEffectSteps.START_DELAY_TICKS
-            val effectEndGameTime = effectStartGameTime + WinCelebrationEffectSteps.DURATION_TICKS
-            effectScheduler.schedule(
-                world = resolved.world,
-                tableId = gameId,
-                matchId = matchId,
-                tiles = TileEntityLookup.ofMatch(resolved.world, matchId),
-                presentationKey = presentationKey,
-                targetTileId = request.winningTileId,
-                startGameTime = effectStartGameTime,
-                endGameTime = effectEndGameTime,
-                onSpawned = { progress.recordEnd(effectEndGameTime) },
-            )
-            val publicFaces = visibilityPolicy.publicTileFaces(state, state.players.flatMap { player -> player.hand.allTiles.map { it.id } } + request.winningTileId)
-            val ruleAppearance = tileAssetRegistry.findAppearanceForRule(moduleRegistry.getModule(state.config).id) ?: BuiltInMinecraftTileAppearances.DEFAULT
-            val eligibleWings = request.winners.filter { showcaseScheduler.hasShowcase(it.cueIds) }.map { requestedWinner ->
-                val (standingTiles, melds) = organizedBySeat.getValue(requestedWinner.seatIndex)
-                WinCelebrationShowcaseScheduler.Wing(
-                    seatIndex = requestedWinner.seatIndex,
-                    cueIds = requestedWinner.cueIds,
-                    cards = showcaseWingCards(
-                        standingTileIds = standingTiles.map { it.id }.filterNot { it == request.winningTileId },
-                        melds = melds,
-                        assetKeyOf = { id -> publicFaces[id]?.toAssetKey(tileAssetRegistry) },
-                        backAppearanceOf = { asset -> tileAssetRegistry.backAppearance(asset, ruleAppearance).id },
-                    ),
-                    standYaw = MahjongTileTableLayout.seatYaw(resolved.facing, MahjongTableSeatLayout.forPlayerCount(state.players.size), requestedWinner.seatIndex),
-                )
-            }
-            val winningTile = state.findTile(request.winningTileId)
-            val showcaseEnd = if (eligibleWings.isNotEmpty() && winningTile != null) {
-                showcaseScheduler.schedule(
-                    world = resolved.world,
-                    tableId = gameId,
-                    matchId = matchId,
-                    tiles = TileEntityLookup.ofMatch(resolved.world, matchId),
-                    presentationKey = presentationKey,
-                    controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
-                    stagePlacement = MahjongTileTableLayout.showcaseStagePlacement(
-                        controllerX = resolved.location.x,
-                        controllerY = resolved.location.y,
-                        controllerZ = resolved.location.z,
-                    ),
-                    startGameTime = effectEndGameTime,
-                    winningTileId = request.winningTileId,
-                    winningTileAssetKey = publicFaces[request.winningTileId]?.toAssetKey(tileAssetRegistry) ?: UNKNOWN_TILE_ASSET_KEY,
-                    wings = eligibleWings,
-                    onStageSpawned = progress::recordShowcaseStage,
-                    onTileHidden = { tileId, hideStep ->
-                        progress.recordHidden(tileId, hideStep)
-                        winPresentationProbes.afterShowcaseTileHidden(gameId, tileId, hideStep)
-                    },
-                )
-            } else {
-                null
-            }
-            tableOverlayCoordinator.hideUntil(
-                world = resolved.world,
-                tableId = gameId,
-                matchId = matchId,
-                controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
-                gameTime = showcaseEnd ?: effectEndGameTime,
-            )
-            return CelebrationSegment(endGameTime = showcaseEnd ?: effectEndGameTime)
-        }
-        return null
-    }
-
-    /**
-     * 將和牌結算面板排在指定時間之後，牌面資產由傳入桌況查詢。面板生成後立即記入 [progress]。
-     *
-     * @param gameId 桌子識別碼。
-     * @param matchId 請求所屬的場次。
-     * @param resolved 已解析的桌子與世界。
-     * @param state 用來查詢牌面資產的桌況。
-     * @param request 贏家詳情與分數排行。
-     * @param earliestStartGameTime 面板最早可開始的絕對世界遊戲時間。
-     * @param presentationKey 加入佇列時擷取的表演識別碼，面板以它生成。
-     * @param progress 記錄已安裝的部分。
-     */
-    private fun runSettlement(
-        gameId: Uuid,
-        matchId: Uuid,
-        resolved: ResolvedTableContext,
-        state: TableState,
-        request: WinSettlementPresentationRequest,
-        earliestStartGameTime: Long,
-        presentationKey: Uuid,
-        progress: WinPresentationProgress,
-    ) {
-        val tileIds = buildSet {
-            request.winners.forEach { winner ->
-                addAll(winner.standingTileIds)
-                winner.melds.forEach { addAll(it.tileIds) }
-                winner.winningTileId?.let(::add)
-            }
-        }
-        val assets = tileAssetKeysById(visibilityPolicy.publicTileFaces(state, tileIds), tileAssetRegistry)
-        winSettlementScheduler.schedule(
-            world = resolved.world,
-            tableId = gameId,
-            matchId = matchId,
-            presentationKey = presentationKey,
-            controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
-            placement = MahjongTileTableLayout.showcaseStagePlacement(resolved.location.x, resolved.location.y, resolved.location.z),
-            earliestStartGameTime = earliestStartGameTime,
-            request = request,
-            tileAssetsById = assets,
-            onSpawned = progress::recordEnd,
-        )
-    }
-
-    /**
-     * 中途和牌演出結束後，還原展示隱藏的真實牌，再將贏家立牌蓋成牌背。副露與榮和張不隨立牌蓋牌。
-     *
-     * - 蓋牌：所有贏家的立牌，依桌況決定。
-     * - 恢復可見：只恢復 [progress] 記錄的隱形牌。排入恢復失敗時，當場移除這次演出排入的隱形步驟並設為可見，
-     *   不動牌上其他待執行的動畫。
-     * - 「動畫不阻塞全桌」租約涵蓋慶祝動到的牌、隱形的牌與蓋牌對象，到 [cleanupEndGameTime] 為止。
-     * - 每張牌各自隔離一般例外，一張失敗不影響其他牌。
-     *
-     * @param gameId 桌子識別碼。
-     * @param matchId 請求所屬的場次。
-     * @param resolved 已解析的桌子與世界。
-     * @param state 用來取得贏家手牌的桌況。
-     * @param request 決定哪些贏家需要收尾的呈現請求。
-     * @param progress 已安裝的部分。
-     * @param cleanupStartGameTime 開始收尾的絕對世界遊戲時間。
-     * @param cleanupEndGameTime 蓋牌結束的絕對世界遊戲時間。
-     */
-    private fun restoreAndConcealWinnerHands(
-        gameId: Uuid,
-        matchId: Uuid,
-        resolved: ResolvedTableContext,
-        state: TableState,
-        request: WinPresentationRequest,
-        progress: WinPresentationProgress,
-        cleanupStartGameTime: Long,
-        cleanupEndGameTime: Long,
-    ) {
-        val plan = WinPresentationCleanupPlan.of(
-            winnerHands = request.winnerPlayerIds.mapNotNull { winnerId ->
-                state.players.firstOrNull { it.id == winnerId }?.hand
-            },
-            showcaseHiddenTileIds = progress.hiddenTiles.keys,
-        )
-        (progress.celebratedTileIds + plan.animatedTileIds).forEach { tileId ->
-            isolateTileCleanup(tileId, "exempt") { resolved.findTile(tileId, matchId)?.exemptFromTableBusyUntil(cleanupEndGameTime) }
-        }
-        // 先還原可見度再蓋牌：兩者排進同一條佇列，順序不能顛倒。
-        plan.restoreVisibleTileIds.forEach { tileId ->
-            isolateTileCleanup(tileId, "restore") {
-                val tile = resolved.findTile(tileId, matchId) ?: return@isolateTileCleanup
-                try {
-                    winPresentationProbes.beforeVisibilityRestore(gameId, tileId, progress.hiddenTiles[tileId])
-                    tile.enqueueAll(steps = listOf(AnimationStep.WaitUntil(cleanupStartGameTime), AnimationStep.SetInvisible(false)))
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (cause: Exception) {
-                    logger.warn("Queueing the visibility restore of tile {} failed; showing it now", tileId, cause)
-                    progress.hiddenTiles[tileId]?.let(tile::removeQueuedStep)
-                    tile.isInvisible = false
-                }
-            }
-        }
-        plan.concealTileIds.forEach { tileId ->
-            isolateTileCleanup(tileId, "conceal") {
-                resolved.findTile(tileId, matchId)?.let { tile -> TileAnimationSteps.scheduleConceal(tile, cleanupStartGameTime) }
-            }
-        }
-    }
-
-    /**
-     * 執行一張牌的收尾，一般例外只記錄，不影響其他牌；取消例外照常往外丟。
-     *
-     * @param tileId 收尾的牌。
-     * @param step 診斷記錄使用的收尾步驟名稱。
-     * @param block 收尾工作。
-     */
-    private inline fun isolateTileCleanup(tileId: Uuid, step: String, block: () -> Unit) {
-        try {
-            block()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (cause: Exception) {
-            logger.warn("Cleaning up tile {} after a win presentation failed (step: {})", tileId, step, cause)
-        }
-    }
-
-    /**
-     * 以邏輯牌識別碼查詢桌子所在世界中屬於 [matchId] 這一場的牌實體，見 [ManagedTileEntityIds.find]。別場的牌視為不存在。
-     *
-     * @param tileId 邏輯牌識別碼。
-     * @param matchId 請求所屬的場次。
-     * @return 對應的麻將牌實體。不存在、實體類型不符或屬於別場時為 null。
-     */
-    private fun ResolvedTableContext.findTile(tileId: Uuid, matchId: Uuid): MahjongTileEntity? = ManagedTileEntityIds.find(world, matchId, tileId)
-
-    /**
-     * 牌牆在這一局剩下時間裡可能佔到的範圍，依規則回報的位置建立。
-     *
-     * @param tableState 本局權威桌況。
-     * @return 讓位範圍。規則沒有牌牆布局時為 null。
-     */
-    private fun roundWallClearance(tableState: TableState): MahjongTableWallClearance? = arranger.wallClearance(tableState, arranger.roundWallReach(tableState))
-
-    /**
      * 沒有實體牌牆時，開局就公開的牌（例如寶牌指示牌）在翻完手牌後落到桌子中央。砌牌牆時這些牌由牌牆翻開，不經過這裡。
      *
      * @param gameId 桌子識別碼。
@@ -2419,16 +2052,6 @@ class ServerThreadGamePresentationPublisher(
             TileAnimationSteps.schedulePlannedMotion(tile, motion, startGameTime, playLandingSound = index == 0)
         }
     }
-
-    /**
-     * 取得目前桌面物件占用的座位角落寬度，優先使用同一場最後呈現的桌況。
-     *
-     * @param gameId 桌子識別碼。
-     * @param matchId 查詢者所屬場次。
-     * @param tableState 同一場沒有呈現紀錄時，用來查詢規則描述的桌況。
-     * @return 以座位為鍵的寬度。
-     */
-    private fun cornerWidthsBySeat(gameId: Uuid, matchId: Uuid, tableState: TableState): Map<Int, Double> = (presentedTable(gameId, matchId)?.tableState ?: tableState).let { state -> arranger.describerFor(state).cornerWidthsBySeat(state) }
 }
 
 /** 坐在標準座位上的人頭部相對於座位腳底的高度。 */

@@ -103,6 +103,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.resto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement.MatchSettlementReplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement.ObserverResultPublication
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement.ResultRetentionListener
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement.WinPresentationSequence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.AutoDrawAutomatedAdvanceFollowUp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.MahjongAutoDrawService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.action.GameActionCandidateResolver
@@ -356,6 +357,7 @@ val modServerModule = module {
         scoped<WinCelebrationEffectScheduler>()
         scoped<WinCelebrationShowcaseScheduler>()
         scoped<WinSettlementPresentationScheduler>()
+        scoped<WinPresentationSequence>()
         scoped<GameActionCandidateResolver>()
         scoped<MahjongAutoDrawService>()
         scoped<MahjongTableGameActionService>()
