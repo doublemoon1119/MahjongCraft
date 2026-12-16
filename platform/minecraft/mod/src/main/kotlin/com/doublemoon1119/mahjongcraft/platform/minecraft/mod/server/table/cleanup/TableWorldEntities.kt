@@ -1,7 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.cleanup
 
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.location.toTableLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toTableLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel

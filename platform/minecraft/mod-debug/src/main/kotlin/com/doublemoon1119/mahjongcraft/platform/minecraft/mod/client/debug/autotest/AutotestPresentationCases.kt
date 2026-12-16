@@ -7,13 +7,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TableOwnedP
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongRoundInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongScoringStickEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationAdmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugPresentationEntitySpawn
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugRecordingMark
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTableTickRecording
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.TablePresentationCleaner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.cleanup.TablePresentationCleaner
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.cleanup.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred

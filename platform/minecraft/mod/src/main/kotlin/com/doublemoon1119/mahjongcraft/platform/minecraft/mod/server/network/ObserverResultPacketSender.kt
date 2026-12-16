@@ -18,7 +18,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongCha
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.ResultMatchKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.RoundResultKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.MinecraftObserverConnection
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.connection.MinecraftObserverConnection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateTicket

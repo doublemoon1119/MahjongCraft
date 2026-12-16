@@ -12,6 +12,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.ObserverResultPacketSender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.ResultNameDescriptors
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.connection.MinecraftObserverConnection
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.connection.ObserverConnectionListener
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.connection.ObserverConnectionRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableInteractionHolders
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateDelivery
 import kotlinx.coroutines.launch
 import kotlin.uuid.Uuid

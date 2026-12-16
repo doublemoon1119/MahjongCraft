@@ -2,7 +2,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.EntitySpawnRefusals
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableActivations
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.state.TableActivations
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.LoadedManagedEntities
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.managedVenueOf
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
 import java.util.concurrent.atomic.AtomicReference

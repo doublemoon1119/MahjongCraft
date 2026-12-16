@@ -6,7 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.Mahjon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoptionCapture
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.source.TableSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.source.state.TableSource
 import net.minecraft.client.Minecraft
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.server.MinecraftServer

@@ -17,7 +17,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.TableBreakPolic
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.MinecraftTestBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.TableControllerRef
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableEndListeners
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.restore.TablePropRestoreDebts
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.TableWorldEntityClearer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.state.TablePropRestoreDebts
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataLoadCause
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataProblem
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataSource
@@ -29,7 +30,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.clean
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.cleanup.RecordingTableRemovalNotifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.cleanup.TableCleanupQueue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.cleanup.TableWorldEntities
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.cleanup.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.location.TableBlockLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.source.TableSourceEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation

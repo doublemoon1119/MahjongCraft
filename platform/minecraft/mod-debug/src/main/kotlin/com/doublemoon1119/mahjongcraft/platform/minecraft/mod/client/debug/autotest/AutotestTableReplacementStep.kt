@@ -23,7 +23,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.Clien
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestPacketRecorder
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.source.TableSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.source.state.TableSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceObstructionPayloadDto

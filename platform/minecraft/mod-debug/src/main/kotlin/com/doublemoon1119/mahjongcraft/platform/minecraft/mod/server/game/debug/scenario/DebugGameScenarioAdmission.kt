@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationBatchResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.state.PresentationBatchResult
 
 /** [DebugGameScenarioPresenter.admit] 的結果。 */
 sealed interface DebugGameScenarioAdmission {
@@ -10,7 +10,7 @@ sealed interface DebugGameScenarioAdmission {
     /**
      * 整批呈現已提交。
      *
-     * @property result 等這一批的結果，見 [com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationBatch.await]。
+     * @property result 等這一批的結果，見 [com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.state.PresentationBatch.await]。
      */
     class Admitted(val result: suspend () -> PresentationBatchResult) : DebugGameScenarioAdmission
 }

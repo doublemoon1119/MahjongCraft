@@ -37,6 +37,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongCha
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TablePresentationBusyTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.MahjongAutoDrawService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.MinecraftGameFeedbackResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.ActionDecision
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.GameActionCandidate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.GameActionCandidateResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.PlayerDecisionPromptFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.completeCommandSubmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.isolatedFailureResult
@@ -686,11 +689,3 @@ internal fun PlayerActionContext?.toTurnStatus(): GameTurnStatus = when (this) {
     is PlayerActionContext.OwnTurn -> GameTurnStatus.OWN_TURN
     null -> GameTurnStatus.WAITING
 }
-
-/**
- * 候選動作所屬的場地與決策。
- *
- * @property gameId 場地識別碼。
- * @property identity 列出候選動作時對局正在等玩家做的決策。
- */
-internal data class ActionDecision(val gameId: Uuid, val identity: PlayerDecisionIdentity)

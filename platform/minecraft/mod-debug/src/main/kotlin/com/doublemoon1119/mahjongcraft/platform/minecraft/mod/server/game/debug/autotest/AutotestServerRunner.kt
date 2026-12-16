@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.DisconnectedPlayerPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.event.GameEventContexts
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toTableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestAiSegment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestAiSegmentEvidence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestArrivalEvidence
@@ -66,7 +67,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Wor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.get
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.location.toTableLocation
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
 import kotlinx.coroutines.CancellationException

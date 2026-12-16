@@ -4,11 +4,10 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.owne
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ActiveTablePresentations
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationBatch
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationBatchResult
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningAdmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.FakeServerThread
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationSettlementAction
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.state.PresentationBatch
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.state.PresentationBatchResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred

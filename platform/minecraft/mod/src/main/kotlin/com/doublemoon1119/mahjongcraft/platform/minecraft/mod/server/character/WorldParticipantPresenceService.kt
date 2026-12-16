@@ -11,7 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.source.TableSourceRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.source.state.TableSourceRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.participant.WorldParticipantPresenceMonitor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableInteractionReach
 import kotlinx.coroutines.CoroutineStart
