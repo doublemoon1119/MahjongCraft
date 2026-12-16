@@ -7,7 +7,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.model.TileDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.toDto
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hudCoordinate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.hudCoordinate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftHudKeys
 import net.minecraft.network.chat.Component
 

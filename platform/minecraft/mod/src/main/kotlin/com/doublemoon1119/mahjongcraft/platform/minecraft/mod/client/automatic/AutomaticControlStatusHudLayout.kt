@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongHudBounds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hudCoordinate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MahjongHudBounds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.hudCoordinate
 import kotlin.math.ceil
 
 /**

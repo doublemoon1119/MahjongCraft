@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

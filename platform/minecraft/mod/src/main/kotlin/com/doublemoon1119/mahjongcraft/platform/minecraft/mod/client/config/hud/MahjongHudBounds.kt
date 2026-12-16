@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud
 
 /**
  * HUD 矩形在 GUI 縮放後畫面中的位置與尺寸，單位為像素。

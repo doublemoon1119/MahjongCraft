@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud
 
 /** 截斷後補在尾端的省略號。 */
 internal const val PREVIEW_ELLIPSIS = "…"

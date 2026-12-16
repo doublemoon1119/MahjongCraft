@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handorder
 
 /** 自動整理手牌偏好同步至伺服器時使用的兩種語意。 */
 interface ClientAutoSortHandPreferenceSender {
