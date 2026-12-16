@@ -2,19 +2,14 @@ package com.doublemoon1119.mahjongcraft.flow.server.state
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.isIsolatableInSynchronousCall
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableChange
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.CommittedGameFacts
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.EndedMatchEvidence
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryOutboxEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryPruningConfirmation
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingPolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingState
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingTerminal
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingTransfer
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryTransferResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
@@ -44,7 +39,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueWriteProof
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueWriteSequenceClosedException
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VersionedGame
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.allowingUnavailableVenue
-import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,7 +49,6 @@ import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.time.Clock
 import kotlin.time.Duration
-import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
 
 /**
@@ -70,8 +63,8 @@ import kotlin.uuid.Uuid
  * @param historyRecordingEnabled 建立時的新場記錄預設。正式政策由伺服器組合入口套用，與儲存連線無關。
  * @property historyClock 產生歷史事件 UTC 時間戳的時鐘。事件順序仍由序號決定。
  * @property maxPendingHistoryEvents 待寫佇列的容量上限。超出時只保留序號缺口，不阻塞對局。
- * @property historyRecordingObserver 接收每次交易記錄歷史事件的耗時與事件數，null 時不量測。
- * @property tilePresentationResolver 解算每筆交易提交後的牌張呈現，null 時牌譜不含牌張呈現。
+ * @param historyRecordingObserver 接收每次交易記錄歷史事件的耗時與事件數，null 時不量測。
+ * @param tilePresentationResolver 解算每筆交易提交後的牌張呈現，null 時牌譜不含牌張呈現。
  * @property failureReporter 接收交易中已隔離的牌譜記錄與提交通知失敗。
  * @property failurePolicy 判斷提交通知接收者丟出的失敗能否隔離。不可隔離的失敗在交易提交後原樣往外傳。
  * @property enforcesVenueWriteProofs 是否要求改變對局或房間的交易帶涵蓋這些場地的寫入證明，見 [AuthoritativeStateUpdate.writeProof]。
@@ -83,13 +76,22 @@ class AuthoritativeStateStore(
     historyRecordingEnabled: Boolean = false,
     private val historyClock: Clock = Clock.System,
     val maxPendingHistoryEvents: Int = 256,
-    private val historyRecordingObserver: HistoryRecordingObserver? = null,
-    private val tilePresentationResolver: HistoryTilePresentationResolver? = null,
+    historyRecordingObserver: HistoryRecordingObserver? = null,
+    tilePresentationResolver: HistoryTilePresentationResolver? = null,
     private val failureReporter: AuthoritativeStateFailureReporter = AuthoritativeStateFailureReporter.NONE,
     private val failurePolicy: ExtensionFailurePolicy = ExtensionFailurePolicy.Default,
     private val enforcesVenueWriteProofs: Boolean = false,
     startsInitializing: Boolean = false,
 ) {
+    /** 在交易中記下歷史，見 [AuthoritativeHistoryRecorder]。 */
+    private val historyRecorder = AuthoritativeHistoryRecorder(
+        historyClock = historyClock,
+        maxPendingHistoryEvents = maxPendingHistoryEvents,
+        historyRecordingObserver = historyRecordingObserver,
+        tilePresentationResolver = tilePresentationResolver,
+        failureReporter = failureReporter,
+    )
+
     /** 這個執行階段的場地寫入租約。 */
     internal val writeLease: VenueWriteLease = VenueWriteLease()
 
@@ -676,18 +678,11 @@ class AuthoritativeStateStore(
         shouldApply: () -> Boolean = { true },
     ): Boolean = committing { failures ->
         if (!shouldApply()) return@committing false
-        var recording = restoreDecisions(currentState)
-        if (!policy.enabled) {
-            recording.transfersByMatchId.keys.forEach { id ->
-                recording = stopTransfer(recording, id, HistoryRecordingDecision.STOPPED_CONFIG_DISABLED)
-            }
-            currentState.games.values.forEach { game ->
-                if (!game.isMatchOver && recording.decisionsByMatchId[game.matchId] == HistoryRecordingDecision.RECORDING) {
-                    recording = recording.recordMissing(game).copy(
-                        decisionsByMatchId = recording.decisionsByMatchId + (game.matchId to HistoryRecordingDecision.STOPPED_CONFIG_DISABLED),
-                    )
-                }
-            }
+        val restored = currentState.recordingWithDecisions()
+        val recording = if (policy.enabled) {
+            restored
+        } else {
+            restored.stopAll(games = currentState.games.values.filterNot { it.isMatchOver }, decision = HistoryRecordingDecision.STOPPED_CONFIG_DISABLED)
         }
         recordingPolicy = policy
         commit(nextState = currentState.copy(historyRecordingState = recording), failures = failures)
@@ -711,18 +706,8 @@ class AuthoritativeStateStore(
         if (!shouldApply()) return@committing false
         isHistoryStorageAvailable = available
         if (available) return@committing true
-        var recording = restoreDecisions(currentState)
-        recording.transfersByMatchId.keys.forEach { id ->
-            recording = stopTransfer(recording, id, HistoryRecordingDecision.STOPPED_STORAGE_UNAVAILABLE)
-        }
-        currentState.games.values.forEach { game ->
-            if (recording.decisionsByMatchId[game.matchId] == HistoryRecordingDecision.RECORDING) {
-                recording = recording.recordMissing(game).copy(
-                    decisionsByMatchId = recording.decisionsByMatchId +
-                        (game.matchId to HistoryRecordingDecision.STOPPED_STORAGE_UNAVAILABLE),
-                )
-            }
-        }
+        val recording = currentState.recordingWithDecisions()
+            .stopAll(games = currentState.games.values, decision = HistoryRecordingDecision.STOPPED_STORAGE_UNAVAILABLE)
         commit(nextState = currentState.copy(historyRecordingState = recording), failures = failures)
         true
     }
@@ -735,7 +720,7 @@ class AuthoritativeStateStore(
      * @param matchId 欲停止記錄的場次。
      */
     suspend fun stopHistoryRecording(matchId: Uuid): Unit = committing { failures ->
-        val recording = restoreDecisions(currentState)
+        val recording = currentState.recordingWithDecisions()
         val game = currentState.games.values.firstOrNull { it.matchId == matchId } ?: return@committing
         if (recording.decisionsByMatchId[matchId] != HistoryRecordingDecision.RECORDING) return@committing
         commit(
@@ -770,26 +755,11 @@ class AuthoritativeStateStore(
         shouldApply: () -> Boolean = { true },
     ): Unit = committing { failures ->
         if (!shouldApply()) return@committing
-        val recording = currentState.historyRecordingState
-        val protected = buildSet {
-            currentState.games.values.mapTo(this) { it.matchId }
-            recording.pendingEvents.mapTo(this) { it.matchId }
-            addAll(recording.transfersByMatchId.keys)
-        }
-        val removableDecisions = (decisionIds - protected).filterTo(mutableSetOf()) { id ->
-            recording.decisionsByMatchId[id] == synced.decisionsByMatchId[id]
-        }
-        val removableMetadata = (metadataIds - protected).filterTo(mutableSetOf()) { id ->
-            recording.nextSequenceByMatchId[id] == synced.nextSequenceByMatchId[id] &&
-                recording.firstMissingSequenceByMatchId[id] == synced.firstMissingSequenceByMatchId[id] &&
-                recording.decisionsByMatchId[id] == synced.decisionsByMatchId[id] &&
-                recording.terminalByMatchId[id] == synced.terminalByMatchId[id]
-        }
-        val next = recording.copy(
-            nextSequenceByMatchId = recording.nextSequenceByMatchId - removableMetadata,
-            firstMissingSequenceByMatchId = recording.firstMissingSequenceByMatchId - removableMetadata,
-            decisionsByMatchId = recording.decisionsByMatchId - removableDecisions - removableMetadata,
-            terminalByMatchId = recording.terminalByMatchId - removableMetadata,
+        val next = currentState.historyRecordingState.withoutSynchronized(
+            synced = synced,
+            decisionIds = decisionIds,
+            metadataIds = metadataIds,
+            liveMatchIds = currentState.games.values.mapTo(mutableSetOf()) { it.matchId },
         )
         commit(nextState = currentState.copy(historyRecordingState = next), failures = failures)
     }
@@ -810,44 +780,11 @@ class AuthoritativeStateStore(
         if (!shouldApply()) return@committing
         val confirmed = confirmations.mapTo(mutableSetOf()) { it.matchId }
         if (confirmed.isEmpty()) return@committing
-        val active = currentState.games.values.mapTo(mutableSetOf()) { it.matchId } + currentState.historyRecordingState.transfersByMatchId.keys
-        val removable = confirmed - active
-        val recording = currentState.historyRecordingState
-        val decisions = (recording.decisionsByMatchId - removable).toMutableMap()
-        (confirmed intersect active).forEach { decisions[it] = HistoryRecordingDecision.STOPPED_PRUNED }
+        val liveMatchIds = currentState.games.values.mapTo(mutableSetOf()) { it.matchId }
         commit(
             failures = failures,
-            nextState = currentState.copy(
-                historyRecordingState = recording.copy(
-                    pendingEvents = recording.pendingEvents.filterNot { it.matchId in removable },
-                    nextSequenceByMatchId = recording.nextSequenceByMatchId - removable,
-                    firstMissingSequenceByMatchId = recording.firstMissingSequenceByMatchId - removable,
-                    decisionsByMatchId = decisions,
-                    terminalByMatchId = recording.terminalByMatchId - removable,
-                ),
-            ),
+            nextState = currentState.copy(historyRecordingState = currentState.historyRecordingState.withoutPruned(confirmed, liveMatchIds)),
         )
-    }
-
-    /**
-     * 由現存序號辨識原有記錄。缺少開局證據的對局不從中途新增。
-     *
-     * @param snapshot 待補足每場判定的權威快照。
-     * @return 帶固定資格的待寫歷史狀態。
-     */
-    private fun restoreDecisions(snapshot: AuthoritativeStateSnapshot): HistoryRecordingState {
-        val recording = snapshot.historyRecordingState
-        val decisions = recording.decisionsByMatchId.toMutableMap()
-        snapshot.games.values.forEach { game ->
-            if (game.matchId !in decisions) {
-                decisions[game.matchId] = if (game.matchId in recording.nextSequenceByMatchId) {
-                    HistoryRecordingDecision.RECORDING
-                } else {
-                    HistoryRecordingDecision.EXCLUDED_NO_OPENING
-                }
-            }
-        }
-        return recording.copy(decisionsByMatchId = decisions)
     }
 
     /**
@@ -1063,13 +1000,7 @@ class AuthoritativeStateStore(
         if (enforcesVenueWriteProofs) {
             check(venueWrites.phase == VenueWritePhase.INITIALIZING || venueWrites.isClosedAndDrained) { "Authoritative state may only be loaded while initializing or after a drained close" }
         }
-        var recording = state.historyRecordingState
-        recording.transfersByMatchId.forEach { (id, transfer) ->
-            recording = stopTransfer(recording, id, HistoryRecordingDecision.STOPPED_TRANSFER_INTERRUPTED).copy(
-                terminalByMatchId = recording.terminalByMatchId + (id to HistoryRecordingTerminal(historyClock.now().toEpochMilliseconds(), false, transfer.venueId)),
-            )
-        }
-        val loaded = state.copy(historyRecordingState = recording.copy(transfersByMatchId = emptyMap()))
+        val loaded = state.copy(historyRecordingState = state.historyRecordingState.withInterruptedTransfers { historyClock.now().toEpochMilliseconds() })
         if (retired || writeLease.isRevoked) throw AuthoritativeRuntimeEndedException()
         val staged = stage(previous = currentState, next = loaded, currentArrivals = emptyMap())
         val epoch = versionEpoch + 1
@@ -1096,23 +1027,11 @@ class AuthoritativeStateStore(
      */
     suspend fun beginHistoryTransfer(game: Game, shouldApply: () -> Boolean = { true }): Boolean = committing { failures ->
         if (!shouldApply()) return@committing false
-        val recording = currentState.historyRecordingState
         require(game.id !in currentState.games && game.id !in currentState.rooms) { "History transfer venue conflicts with a live venue" }
-        require(game.matchId !in recording.nextSequenceByMatchId && game.matchId !in recording.decisionsByMatchId && game.matchId !in recording.transfersByMatchId) {
-            "History transfer match already exists"
-        }
-        require(recording.transfersByMatchId.values.none { it.venueId == game.id }) { "History transfer venue already exists" }
+        val recording = currentState.historyRecordingState
+        recording.checkTransferStart(game)
         if (!isHistoryStorageAvailable || recordingPolicy.decide(game) != HistoryRecordingDecision.RECORDING) return@committing false
-        commit(
-            failures = failures,
-            nextState = currentState.copy(
-                historyRecordingState = recording.copy(
-                    nextSequenceByMatchId = recording.nextSequenceByMatchId + (game.matchId to 1L),
-                    decisionsByMatchId = recording.decisionsByMatchId + (game.matchId to HistoryRecordingDecision.RECORDING),
-                    transfersByMatchId = recording.transfersByMatchId + (game.matchId to HistoryRecordingTransfer(game.id)),
-                ),
-            ),
-        )
+        commit(failures = failures, nextState = currentState.copy(historyRecordingState = recording.withStartedTransfer(game)))
         true
     }
 
@@ -1130,7 +1049,7 @@ class AuthoritativeStateStore(
         shouldApply: () -> Boolean = { true },
     ): HistoryTransferResult = committing { failures ->
         if (!shouldApply()) return@committing HistoryTransferResult.STOPPED
-        require(events.isNotEmpty() && events.size <= MAX_TRANSFER_BATCH) { "History transfer batch size must be between 1 and 64" }
+        require(events.isNotEmpty() && events.size <= MAX_HISTORY_TRANSFER_BATCH) { "History transfer batch size must be between 1 and 64" }
         val recording = currentState.historyRecordingState
         val transfer = recording.transfersByMatchId[matchId] ?: error("History transfer is not active")
         require(events.all { it.matchId == matchId && it.venueId == transfer.venueId }) { "History transfer event identity does not match" }
@@ -1138,38 +1057,10 @@ class AuthoritativeStateStore(
             return@committing HistoryTransferResult.STOPPED
         }
         if (events == transfer.lastAcceptedBatch) return@committing HistoryTransferResult.ACCEPTED
-        val next = recording.nextSequenceByMatchId.getValue(matchId)
-        require(events.first().sequence == next && events.zipWithNext().all { (a, b) -> a.sequence + 1 == b.sequence }) {
-            "History transfer sequence is not contiguous"
-        }
-        require(events.first().transactionFirstSequence == next && events.all { it.transactionFirstSequence in next..it.sequence }) {
-            "History transfer transaction boundary is invalid"
-        }
-        require(events.groupBy { it.transactionFirstSequence }.all { (first, transaction) -> transaction.first().sequence == first }) {
-            "History transfer transaction is incomplete"
-        }
-        require(events.zipWithNext().all { (a, b) -> a.transactionFirstSequence <= b.transactionFirstSequence }) {
-            "History transfer transactions are not ordered"
-        }
-        require(next != 1L || events.first().fact is HistoryFact.MatchStarted) { "History transfer must start with match opening" }
-        require(events.last().sequence < Long.MAX_VALUE) { "History transfer sequence exhausted" }
-        val transferCapacity = minOf(MAX_TRANSFER_BATCH * 2, maxPendingHistoryEvents / 2)
+        recording.checkTransferBatch(matchId, events)
+        val transferCapacity = minOf(MAX_HISTORY_TRANSFER_BATCH * 2, maxPendingHistoryEvents / 2)
         if (recording.pendingEvents.size + events.size > transferCapacity) return@committing HistoryTransferResult.WAITING_FOR_CAPACITY
-        commit(
-            failures = failures,
-            nextState = currentState.copy(
-                historyRecordingState = recording.copy(
-                    pendingEvents = recording.pendingEvents + events,
-                    nextSequenceByMatchId = recording.nextSequenceByMatchId + (matchId to events.last().sequence + 1L),
-                    transfersByMatchId = recording.transfersByMatchId + (
-                        matchId to transfer.copy(
-                            lastAcceptedBatch = events.toList(),
-                            matchCompleted = transfer.matchCompleted || events.any { it.fact is HistoryFact.MatchCompleted },
-                        )
-                        ),
-                ),
-            ),
-        )
+        commit(failures = failures, nextState = currentState.copy(historyRecordingState = recording.withTransferBatch(matchId, transfer, events)))
         HistoryTransferResult.ACCEPTED
     }
 
@@ -1188,42 +1079,7 @@ class AuthoritativeStateStore(
         if (!shouldApply()) return@committing
         val recording = currentState.historyRecordingState
         val transfer = recording.transfersByMatchId[matchId] ?: return@committing
-        require(terminal.venueId == transfer.venueId) { "History transfer terminal venue does not match" }
-        val completed = terminal.completed && recording.decisionsByMatchId[matchId] == HistoryRecordingDecision.RECORDING
-        require(!completed || (transfer.matchCompleted && transfer.lastAcceptedBatch.lastOrNull()?.fact is HistoryFact.ReturnedToRoom)) {
-            "History transfer cannot finish without complete match evidence"
-        }
-        val stopped = if (completed) recording else stopTransfer(recording, matchId, HistoryRecordingDecision.STOPPED_TRANSFER_INTERRUPTED)
-        commit(
-            failures = failures,
-            nextState = currentState.copy(
-                historyRecordingState = stopped.copy(
-                    transfersByMatchId = stopped.transfersByMatchId - matchId,
-                    terminalByMatchId = stopped.terminalByMatchId + (matchId to terminal.copy(completed = completed)),
-                ),
-            ),
-        )
-    }
-
-    /**
-     * 永久停止來源並保留第一個缺口，不覆蓋已確認的停止原因。
-     *
-     * @param recording 欲更新的歷史狀態。
-     * @param matchId 欲停止的轉移。
-     * @param decision 停止原因。
-     * @return 帶缺口與固定原因的新狀態。
-     */
-    private fun stopTransfer(recording: HistoryRecordingState, matchId: Uuid, decision: HistoryRecordingDecision): HistoryRecordingState {
-        if (recording.decisionsByMatchId[matchId] != HistoryRecordingDecision.RECORDING) return recording
-        return recording.copy(
-            decisionsByMatchId = recording.decisionsByMatchId + (matchId to decision),
-            firstMissingSequenceByMatchId = recording.firstMissingSequenceByMatchId + (matchId to (recording.nextSequenceByMatchId[matchId] ?: 1L)),
-        )
-    }
-
-    private companion object {
-        /** 每次可接收的完整交易事件上限，避免隔離來源占滿共用待寫容量。 */
-        const val MAX_TRANSFER_BATCH: Int = 64
+        commit(failures = failures, nextState = currentState.copy(historyRecordingState = recording.withFinishedTransfer(matchId, transfer, terminal)))
     }
 
     /**
@@ -1326,110 +1182,8 @@ class AuthoritativeStateStore(
                 checkMatchArrivals(previous = currentState, next = update.state, retiredMatchIds = retiredMatchIds)
                 if (enforcesVenueWriteProofs) checkWriteProof(update, previous = currentState)
                 if ((update.unavailableVenueWrite ?: unavailableWriteScope) == null) checkVenuesAvailable(previous = currentState, next = update.state)
-                var recording = restoreDecisions(update.state)
-                update.state.games.values.forEach { game ->
-                    if (currentState.games[game.id]?.matchId != game.matchId) {
-                        val hasOpening = update.historyDraftsByVenueId[game.id].orEmpty().any { it.fact is HistoryFact.MatchStarted }
-                        val decision = if (hasOpening) recordingPolicy.decide(game) else HistoryRecordingDecision.EXCLUDED_NO_OPENING
-                        recording = recording.copy(decisionsByMatchId = recording.decisionsByMatchId + (game.matchId to decision))
-                    }
-                }
                 val nextState = if (update.state != currentState) {
-                    val timestamp = historyClock.now().toEpochMilliseconds()
-                    val previousHistory = currentState.historyRecordingState
-                    val removedOrReplaced = currentState.games.values.filter { old ->
-                        val replacement = update.state.games[old.id]
-                        replacement == null || replacement.matchId != old.matchId
-                    }
-                    val terminals = removedOrReplaced.filter { old ->
-                        old.matchId in previousHistory.nextSequenceByMatchId ||
-                            old.matchId in previousHistory.pendingEvents.map { it.matchId } ||
-                            old.matchId in previousHistory.firstMissingSequenceByMatchId ||
-                            previousHistory.decisionsByMatchId[old.matchId] == HistoryRecordingDecision.RECORDING ||
-                            previousHistory.decisionsByMatchId[old.matchId] == HistoryRecordingDecision.STOPPED_CONFIG_DISABLED ||
-                            previousHistory.decisionsByMatchId[old.matchId] == HistoryRecordingDecision.STOPPED_STORAGE_UNAVAILABLE ||
-                            previousHistory.decisionsByMatchId[old.matchId] == HistoryRecordingDecision.STOPPED_EXTERNALLY_MODIFIED
-                    }.associate { old ->
-                        old.matchId to HistoryRecordingTerminal(timestamp, old.isMatchOver, old.id)
-                    }
-                    recording = recording.copy(terminalByMatchId = recording.terminalByMatchId + terminals)
-                    if (!isHistoryStorageAvailable) {
-                        update.state.games.values.forEach { game ->
-                            if (currentState.games[game.id] != game &&
-                                recording.decisionsByMatchId[game.matchId] == HistoryRecordingDecision.RECORDING
-                            ) {
-                                recording = recording.recordMissing(game).copy(
-                                    decisionsByMatchId = recording.decisionsByMatchId +
-                                        (game.matchId to HistoryRecordingDecision.STOPPED_STORAGE_UNAVAILABLE),
-                                )
-                            }
-                        }
-                    }
-                    val recordingMark = historyRecordingObserver?.let { TimeSource.Monotonic.markNow() }
-                    val withDrafts = update.historyDraftsByVenueId.entries.fold(recording) { recording, entry ->
-                        val game = update.state.games[entry.key] ?: currentState.games[entry.key]
-                            ?: error("History event references unknown venue ${entry.key}")
-                        val completedReturn = game.isMatchOver && entry.value.all { it.fact is HistoryFact.ReturnedToRoom }
-                        if (!isHistoryStorageAvailable || (!recordingPolicy.enabled && !completedReturn) || recording.decisionsByMatchId[game.matchId] != HistoryRecordingDecision.RECORDING) return@fold recording
-                        val before = currentState.games[entry.key]?.tableState
-                        val after = update.state.games[entry.key]?.tableState
-                        val hasSnapshot = entry.value.any { it.fact is HistoryFact.MatchStarted || it.fact is HistoryFact.RoundStarted }
-                        val resultDraft = if (after != null && before != after && !hasSnapshot) {
-                            val change = if (before == null) {
-                                null
-                            } else {
-                                runCatching { HistoryTableChange.between(before, after) }
-                                    .onFailure { failureReporter.onHistoryTableChangeUnavailable(game.matchId, it) }
-                                    .getOrNull()
-                            }
-                            HistoryEventDraft(
-                                actorPlayerId = null,
-                                fact = HistoryFact.TableChanged(
-                                    result = change?.let(HistoryTableResult::Change)
-                                        ?: HistoryTableResult.Checkpoint("mahjongcraft:unsupported_structural_change", after),
-                                ),
-                            )
-                        } else {
-                            null
-                        }
-                        runCatching {
-                            val presentationDraft = tilePresentationDraft(before, after, hasSnapshot)
-                            recording.append(game, entry.value + listOfNotNull(presentationDraft, resultDraft), timestamp, maxPendingHistoryEvents)
-                        }.getOrElse { failure ->
-                            failureReporter.onHistoryRecordingFailed(game.matchId, failure)
-                            recording.recordMissing(game)
-                        }
-                    }
-                    if (recordingMark != null && update.historyDraftsByVenueId.isNotEmpty()) {
-                        val appended = (withDrafts.pendingEvents.size - recording.pendingEvents.size).coerceAtLeast(0)
-                        historyRecordingObserver.onHistoryRecorded(recordingMark.elapsedNow(), appended)
-                    }
-                    val recordingState = update.historyRecordingFailures.entries.fold(withDrafts) { recording, (venueId, failure) ->
-                        val game = update.state.games[venueId] ?: currentState.games[venueId]
-                        val skipsRecording = game == null ||
-                            (!recordingPolicy.enabled && !game.isMatchOver) ||
-                            recording.decisionsByMatchId[game.matchId] != HistoryRecordingDecision.RECORDING
-                        if (skipsRecording) {
-                            recording
-                        } else {
-                            failureReporter.onHistoryRecordingFailed(game.matchId, failure)
-                            recording.recordMissing(game)
-                        }
-                    }
-                    val active = update.state.games.values.mapTo(mutableSetOf()) { it.matchId } + recordingState.transfersByMatchId.keys
-                    update.state.copy(
-                        historyRecordingState = recordingState.withEndedMatches(previous = currentState, next = update.state).copy(
-                            decisionsByMatchId = recordingState.decisionsByMatchId.filter { (matchId, decision) ->
-                                matchId in active ||
-                                    decision == HistoryRecordingDecision.RECORDING ||
-                                    decision == HistoryRecordingDecision.STOPPED_CONFIG_DISABLED ||
-                                    decision == HistoryRecordingDecision.STOPPED_STORAGE_UNAVAILABLE ||
-                                    decision == HistoryRecordingDecision.STOPPED_TRANSFER_INTERRUPTED ||
-                                    decision == HistoryRecordingDecision.STOPPED_PRUNED ||
-                                    decision == HistoryRecordingDecision.STOPPED_EXTERNALLY_MODIFIED
-                            },
-                        ),
-                    )
+                    historyRecorder.record(previous = currentState, update = update, policy = recordingPolicy, storageAvailable = isHistoryStorageAvailable)
                 } else {
                     update.state
                 }
@@ -1552,48 +1306,7 @@ class AuthoritativeStateStore(
             mutex.unlock()
         }
     }
-
-    /**
-     * 建立牌張呈現變化：開局交易列出所有牌，其他交易只列出呈現改變的牌。
-     *
-     * @param before 交易前的桌況。新對局為 null。
-     * @param after 交易後的桌況。對局移除時為 null。
-     * @param hasSnapshot 本交易是否保存開局完整桌況。
-     * @return 呈現變化的歷史事件。沒有解算器、沒有桌況或沒有變化時為 null。
-     */
-    private fun tilePresentationDraft(
-        before: TableState?,
-        after: TableState?,
-        hasSnapshot: Boolean,
-    ): HistoryEventDraft? {
-        val resolver = tilePresentationResolver ?: return null
-        if (after == null || (!hasSnapshot && before == after)) return null
-        val current = resolver.resolve(after)
-        val previous = if (hasSnapshot || before == null) emptyMap() else resolver.resolve(before)
-        val changes = current.filter { (tileId, presentation) -> previous[tileId] != presentation }
-        if (changes.isEmpty()) return null
-        return HistoryEventDraft(actorPlayerId = null, fact = HistoryFact.TilePresentationChanged(changes))
-    }
 }
-
-/**
- * 記下這次提交中正式終局的場次：對局在提交後已結束，提交前不是同一場的已結束狀態。
- *
- * @param previous 提交前的權威狀態。
- * @param next 提交後的權威狀態。
- * @return 加入終局證據後的記錄狀態。
- */
-private fun HistoryRecordingState.withEndedMatches(previous: AuthoritativeStateSnapshot, next: AuthoritativeStateSnapshot): HistoryRecordingState = next.games.values
-    .filter { game -> game.isMatchOver && previous.games[game.id]?.let { old -> old.matchId == game.matchId && old.isMatchOver } != true }
-    .fold(this) { recording, game ->
-        recording.recordEndedMatch(
-            matchId = game.matchId,
-            evidence = EndedMatchEvidence(
-                participantIds = game.tableState.players.mapTo(mutableSetOf()) { it.id },
-                decision = recording.decisionsByMatchId[game.matchId],
-            ),
-        )
-    }
 
 /** [AuthoritativeStateStore] 的存檔目標狀態。 */
 private sealed interface SaveTargetSlot {
