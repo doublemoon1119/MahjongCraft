@@ -26,7 +26,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.bro
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.browse.HistoryOutcomeCardRows
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.browse.HistoryPaging
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.translationKey
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.MahjongTileFaceRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import net.minecraft.ChatFormatting

@@ -2,13 +2,13 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scen
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MahjongTileDimensions
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.MahjongBotEntityRenderer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.MahjongPlayerInfoEntityRenderer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.MahjongTileEntityRenderer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.MahjongTileItemRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.SceneEntityTranslucency
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.WinCelebrationEffectGeometry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.celebration.WinCelebrationEffectGeometry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.MahjongPlayerInfoEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.scaleKeepingNormals
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table.MahjongBotEntityRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileEntityRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileItemRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.LatestDiscardHighlightController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.MatchingTileHighlightController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex

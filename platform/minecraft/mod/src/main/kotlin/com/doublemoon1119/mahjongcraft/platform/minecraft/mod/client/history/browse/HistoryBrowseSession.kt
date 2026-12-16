@@ -34,7 +34,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.rou
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.round.HistoryRoundEventsScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.round.HistoryRoundStateScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerProfileResolver
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.MahjongTileFaceRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviews
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationResolver

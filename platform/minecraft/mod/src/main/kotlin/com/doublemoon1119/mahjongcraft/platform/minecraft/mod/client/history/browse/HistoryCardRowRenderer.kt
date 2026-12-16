@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.rou
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.round.historyTileTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.round.toHistoryAssetKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.round.toHistoryNameText
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.MahjongTileFaceRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
