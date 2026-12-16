@@ -14,7 +14,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTileSnapshot
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RiichiGameAction
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanFlowerRuleDecisionIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower.TaiwanFlowerRuleDecisionIds
 import kotlin.uuid.Uuid
 
 /**

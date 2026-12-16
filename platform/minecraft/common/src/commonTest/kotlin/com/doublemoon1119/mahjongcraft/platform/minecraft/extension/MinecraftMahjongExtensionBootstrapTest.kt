@@ -86,8 +86,8 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMin
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinSettlementIds
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanGameAction
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.action.TaiwanGameAction
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanTranslationKeys

@@ -13,7 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPre
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanGameLength
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanScoreConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanScoreConfig
 
 /** 台麻設定畫面的 schema。共用流程欄位由 registry 登記時附加。 */
 internal fun taiwanGameConfigPresentation(): GameConfigPresentationDefinition = GameConfigPresentationDefinition(

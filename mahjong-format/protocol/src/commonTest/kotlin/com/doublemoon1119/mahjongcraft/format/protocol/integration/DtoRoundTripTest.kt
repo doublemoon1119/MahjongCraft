@@ -82,9 +82,9 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableState
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanDeclareReadyCommand
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledNetworkDtos
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeMeldFactory

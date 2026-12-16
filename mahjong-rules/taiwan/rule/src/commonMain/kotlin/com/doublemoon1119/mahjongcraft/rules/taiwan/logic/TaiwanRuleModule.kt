@@ -36,10 +36,32 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.drawFromReservedWall
 import com.doublemoon1119.mahjongcraft.logic.table.layout.PhysicalWallLayoutPolicy
 import com.doublemoon1119.mahjongcraft.logic.util.isWind
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.action.TAIWAN_DECLARE_READY_ACTION
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.action.TaiwanDiscardRestriction
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.action.TaiwanLegalActionValidator
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanPlayerComponents
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanTableComponents
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.declaration.TaiwanDiscardReadinessAnalyzer
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.declaration.TaiwanReadyDeclarationRules
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.declaration.TaiwanReadyKind
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.declaration.TaiwanShantenCalculator
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower.TAIWAN_REVEAL_FLOWER_ACTION
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower.TaiwanFlowerDrawPolicy
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower.TaiwanFlowerReplacement
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower.TaiwanPendingFlowerFollowUp
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.layout.TaiwanPhysicalWallLayoutPolicy
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.layout.TaiwanWallLayout
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.opening.TaiwanWallOpeningPolicy
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanHandValueCalculator
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanHandValueContextCalculator
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanHandValueResult
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanPaoHand
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanPaoLiability
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanPaymentCalculator
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanWinEvaluation
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.wall.TaiwanWallFactory
 import kotlin.uuid.Uuid
 
 /**

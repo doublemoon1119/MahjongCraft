@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.config.MultiRonPolicy
 import com.doublemoon1119.mahjongcraft.logic.config.RonResolution
 import com.doublemoon1119.mahjongcraft.logic.config.validate
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanScoreConfig
 
 /**
  * 台灣麻將特有的規則配置介面。

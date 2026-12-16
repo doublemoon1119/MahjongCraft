@@ -4,7 +4,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.api.config.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.api.config.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanGameLength
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanScoreConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanScoreConfig
 
 /**
  * 將台麻規則設定與 persistence DTO 互相轉換。

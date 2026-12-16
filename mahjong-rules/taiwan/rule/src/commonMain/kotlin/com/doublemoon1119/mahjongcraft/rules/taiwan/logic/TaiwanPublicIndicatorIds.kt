@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.logic
 
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.declaration.TaiwanReadyKind
 
 /** 台灣麻將宣告聽牌以外的公開標示識別碼。宣告聽牌的標示見 [TaiwanReadyKind.indicatorId]。 */
 object TaiwanPublicIndicatorIds {

@@ -9,10 +9,10 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.PositionView
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayerSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanPaymentCalculator
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanPlayerComponentViews
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanPlayerTileAreaIds
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanScoreConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanPlayerComponentViews
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanPaymentCalculator
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanScoreConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.flower.calculateTaiwanFlowerTai
 import kotlin.uuid.Uuid
 

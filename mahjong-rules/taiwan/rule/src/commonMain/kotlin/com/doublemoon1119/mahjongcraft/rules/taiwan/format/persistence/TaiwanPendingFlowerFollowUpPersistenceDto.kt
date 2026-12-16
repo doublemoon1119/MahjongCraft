@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.format.persistence
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanPendingFlowerFollowUp
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower.TaiwanPendingFlowerFollowUp
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

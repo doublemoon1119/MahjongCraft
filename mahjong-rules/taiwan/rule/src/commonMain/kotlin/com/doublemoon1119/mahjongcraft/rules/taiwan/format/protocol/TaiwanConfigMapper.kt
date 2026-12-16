@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.rules.taiwan.format.protocol
 import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.NetworkDtoConverter
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanGameLength
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanScoreConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanScoreConfig
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.toDomain as toRuleDomain
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.toDto as toRuleDto
 

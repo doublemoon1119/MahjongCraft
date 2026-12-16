@@ -18,10 +18,10 @@ import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacementOffse
 import com.doublemoon1119.mahjongcraft.logic.table.layout.platform.createInitialLayoutValidated
 import com.doublemoon1119.mahjongcraft.logic.table.layout.platform.resolveTransitionValidated
 import com.doublemoon1119.mahjongcraft.logic.table.opening.WallOpening
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TAIWAN_REVEAL_FLOWER_ACTION
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanFlowerReplacement
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower.TAIWAN_REVEAL_FLOWER_ACTION
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower.TaiwanFlowerReplacement
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory

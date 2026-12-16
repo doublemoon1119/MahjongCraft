@@ -9,8 +9,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.registerTaiwanPlayerComponents
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.registerTaiwanTableComponents
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.registerTaiwanPlayerComponents
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.registerTaiwanTableComponents
 import kotlin.uuid.Uuid
 
 /**

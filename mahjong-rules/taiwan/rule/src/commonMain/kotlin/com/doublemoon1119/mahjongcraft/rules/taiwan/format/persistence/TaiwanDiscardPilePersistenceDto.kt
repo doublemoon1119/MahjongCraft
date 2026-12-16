@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.format.persistence
 
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.DiscardEntryPersistenceDto
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanDiscardPile
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 /**

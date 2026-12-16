@@ -16,10 +16,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.UNKNOWN_TILE_ASSET_KEY
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.allTileAssetKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanHandValueCalculator
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanHandValueContext
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanWinSituation
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanHandValueCalculator
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanHandValueContext
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanWinSituation
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
