@@ -3,10 +3,10 @@ package com.doublemoon1119.mahjongcraft.platform.forge.debug
 import com.doublemoon1119.mahjongcraft.platform.forge.client.loader.ForgeClientEvents
 import com.doublemoon1119.mahjongcraft.platform.forge.loader.ForgeLoaderPlatform
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.DebugClientCommand
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.AutotestClientResultLog
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.AutotestClientRunner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.autotestClientSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture.AutotestLoaderFrameHooks
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestClientResultLog
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestClientRunner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestSelection
 import net.minecraft.client.Minecraft
 import net.minecraftforge.client.event.ScreenEvent
