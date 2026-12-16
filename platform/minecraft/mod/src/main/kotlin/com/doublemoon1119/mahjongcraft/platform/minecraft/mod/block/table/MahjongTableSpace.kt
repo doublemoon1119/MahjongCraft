@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.MahjongTableSpace
 import net.minecraft.core.BlockPos

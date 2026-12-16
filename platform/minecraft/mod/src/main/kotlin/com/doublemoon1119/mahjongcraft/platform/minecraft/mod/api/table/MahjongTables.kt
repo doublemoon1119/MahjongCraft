@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.playSpaceCells
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.TableControllerRef
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.playSpaceCells
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.location.TableControllerRef
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.MahjongTableSpace
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel

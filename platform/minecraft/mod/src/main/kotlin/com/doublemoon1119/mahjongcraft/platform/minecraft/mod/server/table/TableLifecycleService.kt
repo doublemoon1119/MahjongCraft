@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.TableBreakPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.allowsTableBreak
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.TableControllerRef
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableEndListeners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
@@ -14,7 +15,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.clean
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.cleanup.TableCleanupQueue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.cleanup.TableWorldEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.location.TableBlockLookup
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.location.TableControllerRef
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.location.toTableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.source.TableSourceEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation

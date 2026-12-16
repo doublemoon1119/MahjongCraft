@@ -1,14 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.busy.TableBusySource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
-import net.minecraft.world.entity.Entity
 import net.minecraft.world.level.Level
-import org.koin.core.context.GlobalContext
 
 /**
  * 把世界裡的忙碌來源登記到 [TablePresentationBusyTracker]，都在伺服器主執行緒執行。
@@ -82,17 +81,5 @@ class TableBusySourceEvents(
          * @return 識別碼。
          */
         fun dimensionIdOf(level: Level): String = level.dimension().location().toString()
-
-        /**
-         * 伺服器端的實體來源狀態改變後重新發布。實體沒有登記或執行期已不存在時不做任何事。
-         *
-         * @param entity 狀態剛改變的實體。
-         */
-        fun refresh(entity: Entity) {
-            val source = entity as? TableBusySource ?: return
-            if (entity.level().isClientSide) return
-            val server = entity.level().server ?: return
-            GlobalContext.get().get<TablePresentationBusyTrackerLookup>().find(server)?.refreshSource(source)
-        }
     }
 }

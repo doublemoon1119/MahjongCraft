@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.readNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.writeNbt
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.toMahjongTableFacing
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toMahjongTableFacing
 import net.minecraft.core.BlockPos
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.world.level.block.entity.BlockEntityType

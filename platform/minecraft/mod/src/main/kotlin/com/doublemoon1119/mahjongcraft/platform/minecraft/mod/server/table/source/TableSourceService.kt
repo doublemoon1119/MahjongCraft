@@ -3,7 +3,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.sour
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableControllerState
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.findComplete
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.MatchSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger

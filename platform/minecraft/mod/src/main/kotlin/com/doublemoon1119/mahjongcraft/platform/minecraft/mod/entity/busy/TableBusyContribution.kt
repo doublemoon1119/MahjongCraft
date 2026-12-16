@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.busy
 
 /**
  * 一個呈現來源讓牌桌忙碌的一段時間。

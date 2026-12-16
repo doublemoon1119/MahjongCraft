@@ -52,6 +52,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinCel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPresentationProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ActiveTablePresentationsLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.busy.TableBusySourceRefresher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.ActiveDiceRolls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.ActiveDiceRollsLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.OfflineMatchPauseLookup
@@ -92,7 +93,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.Table
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TimedPresentationWork
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TableBusySourceEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TablePresentationBusyTracker
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TablePresentationBusyTrackerLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TrackerGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.PresentationMatchLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.SnapshotGameEventLocationSource
@@ -294,9 +294,9 @@ val modServerModule = module {
         val holder = get<WorldRuntimeHolder>()
         OfflineMatchPauseLookup { level -> holder.find(level.server, WorldEntryKind.BUSINESS)?.services?.offlineMatchPause }
     }
-    single<TablePresentationBusyTrackerLookup> {
+    single<TableBusySourceRefresher> {
         val holder = get<WorldRuntimeHolder>()
-        TablePresentationBusyTrackerLookup { server -> holder.findOwnedBy(server)?.services?.presentationBusyTracker }
+        TableBusySourceRefresher { server, source -> holder.findOwnedBy(server)?.services?.presentationBusyTracker?.refreshSource(source) }
     }
     single<AuthoritativeStoreLookup> {
         val holder = get<WorldRuntimeHolder>()

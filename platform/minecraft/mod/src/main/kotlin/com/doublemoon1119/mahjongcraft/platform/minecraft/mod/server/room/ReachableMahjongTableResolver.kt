@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.LocatedMahjongTable
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.LocatedMahjongTable
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.blockInteractionReach
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.DimensionChunkKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.MahjongTableSpace

@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.busy
 
 import kotlin.uuid.Uuid
 

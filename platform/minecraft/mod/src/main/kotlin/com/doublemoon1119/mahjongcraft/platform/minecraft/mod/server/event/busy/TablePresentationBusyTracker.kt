@@ -1,6 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableControllerState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.busy.TableBusyContribution
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.busy.TableBusyKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.busy.TableBusySource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.PresentationMatchLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry

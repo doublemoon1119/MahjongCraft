@@ -1,19 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.location
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.MahjongTableStructureBlock
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.TableControllerRef
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.level.block.state.BlockState
 import kotlin.uuid.Uuid
-
-/**
- * 一張桌子的控制點。
- *
- * @property tableId 桌子 UUID。
- * @property pos 控制方塊位置。
- */
-internal data class TableControllerRef(val tableId: Uuid, val pos: BlockPos)
 
 /** 玩家破壞判斷從世界讀取桌子方塊的方式。 */
 internal interface TableBlockLookup {

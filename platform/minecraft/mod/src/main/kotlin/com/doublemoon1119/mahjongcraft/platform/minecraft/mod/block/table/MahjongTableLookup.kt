@@ -1,11 +1,10 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableControllerState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
 import net.minecraft.core.BlockPos
 import net.minecraft.world.level.BlockGetter
-import net.minecraft.world.level.LevelAccessor
 import net.minecraft.world.level.block.entity.BlockEntity
 import kotlin.uuid.Uuid
 
@@ -51,25 +50,6 @@ internal object MahjongTableLookup {
         controllerPos: BlockPos,
         expectedTableId: Uuid? = null,
     ): LocatedMahjongTable? = world.getBlockEntity(controllerPos)?.let { of(it, expectedTableId) }
-
-    /**
-     * 查詢指定位置 UUID 相符、結構完整的麻將桌控制點。內建桌另外確認整個結構完整；其他控制點只確認控制點本身。
-     *
-     * @param world 查詢的世界。
-     * @param controllerPos 控制方塊位置。
-     * @param expectedTableId 預期的桌子 ID。
-     * @return 位置上是 UUID 相符且結構完整的桌子時回傳桌子，否則為 null。
-     */
-    fun findComplete(
-        world: LevelAccessor,
-        controllerPos: BlockPos,
-        expectedTableId: Uuid,
-    ): LocatedMahjongTable? {
-        val table = find(world, controllerPos, expectedTableId) ?: return null
-        val controllerState = table.blockEntity.blockState
-        val builtInBlock = controllerState.block as? MahjongTableBlock ?: return table
-        return table.takeIf { builtInBlock.isComplete(world, table.pos, controllerState) }
-    }
 
     /**
      * 將方塊實體辨識為麻將桌控制點。

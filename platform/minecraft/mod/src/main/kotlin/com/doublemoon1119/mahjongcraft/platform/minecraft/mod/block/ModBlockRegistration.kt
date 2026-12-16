@@ -6,11 +6,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModRegistra
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.RegisteredEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.MahjongBlockEntityTypes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModBlocks
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.copyBlockProperties
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
+import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.Registries
 import net.minecraft.server.level.ServerLevel
+import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.BlockItem
 import net.minecraft.world.item.Item
 import net.minecraft.world.level.block.Block
@@ -28,9 +29,9 @@ object ModBlockRegistration {
      * 桌子與凳子都強制視為實心：細長或沒有碰撞的部件依形狀推算會被判定為不實心，水流會沖掉不實心的方塊。
      *
      * @param registrar 寫入登記表的方式。
-     * @param seatLookup 以伺服器世界找出所屬存檔的麻將凳乘坐服務。
+     * @param sitOnStool 讓玩家坐上凳子；所屬存檔沒有就緒時不坐下。
      */
-    fun register(registrar: ModRegistrar, seatLookup: (ServerLevel) -> MahjongStoolSeatService?) {
+    fun register(registrar: ModRegistrar, sitOnStool: (ServerLevel, BlockPos, Player) -> Unit) {
         ModBlocks.woodenMahjongTableEntry = registrar.registerTable(
             path = "wooden_mahjong_table",
             design = MahjongTableDesign.FOUR_LEG,
@@ -51,7 +52,7 @@ object ModBlockRegistration {
                     .sound(SoundType.WOOD)
                     .forceSolidOn()
             },
-            seatLookup = seatLookup,
+            sitOnStool = sitOnStool,
         )
         ModBlocks.plasticMahjongStoolEntry = registrar.registerStool(
             path = "plastic_mahjong_stool",
@@ -63,7 +64,7 @@ object ModBlockRegistration {
                     .sound(SoundType.SCAFFOLDING)
                     .forceSolidOn()
             },
-            seatLookup = seatLookup,
+            sitOnStool = sitOnStool,
         )
         ModBlocks.mahjongTableBlockEntityEntry = registrar.register(
             registry = Registries.BLOCK_ENTITY_TYPE,
@@ -105,19 +106,19 @@ object ModBlockRegistration {
      * @param path 方塊 registry 路徑。
      * @param design 麻將凳外觀與碰撞設計。
      * @param settings 建立原版方塊設定的函式。
-     * @param seatLookup 以伺服器世界找出所屬存檔的乘坐服務。
+     * @param sitOnStool 讓玩家坐上凳子。
      * @return 登記完成後可讀取方塊的項目。
      */
     private fun ModRegistrar.registerStool(
         path: String,
         design: MahjongStoolDesign,
         settings: () -> BlockBehaviour.Properties,
-        seatLookup: (ServerLevel) -> MahjongStoolSeatService?,
+        sitOnStool: (ServerLevel, BlockPos, Player) -> Unit,
     ): RegisteredEntry<Block> = registerWithItem(path) {
         MahjongStoolBlock(
             settings = settings(),
             design = design,
-            seatLookup = seatLookup,
+            sitOnStool = sitOnStool,
         )
     }
 

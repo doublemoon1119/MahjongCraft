@@ -9,10 +9,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.RecheckedMa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ServerConfirmedDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ServerConfirmedDisplayEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TableBusyContribution
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TableBusyKind
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TableBusySource
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TableBusySourceEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.busy.TableBusyContribution
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.busy.TableBusyKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.busy.TableBusySource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.busy.TableBusySources
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
@@ -92,7 +92,7 @@ class DiceRollPresentationEntity(
         entityData.set(POINTS, points.joinToString(","))
         entityData.set(REVEAL_GAME_TIME, revealGameTime)
         entityData.set(END_GAME_TIME, endGameTime)
-        TableBusySourceEvents.refresh(this)
+        TableBusySources.refresh(this)
     }
 
     override val busyTableId: Uuid?
@@ -201,7 +201,7 @@ class DiceRollPresentationEntity(
         entityData.set(POINTS, nbt.getString(NBT_KEY_POINTS))
         entityData.set(REVEAL_GAME_TIME, nbt.getLong(NBT_KEY_REVEAL_GAME_TIME))
         entityData.set(END_GAME_TIME, nbt.getLong(NBT_KEY_END_GAME_TIME))
-        TableBusySourceEvents.refresh(this)
+        TableBusySources.refresh(this)
     }
 
     /** 將完整擲骰結果時間線與所屬投擲寫入世界存檔。 */

@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
 import net.minecraft.core.Direction

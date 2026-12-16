@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatService
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.server.level.ServerLevel
@@ -30,12 +29,12 @@ import net.minecraft.world.phys.shapes.VoxelShape
  *
  * @param settings Minecraft 方塊設定。
  * @property design 此方塊 registry ID 對應的固定凳子款式。
- * @property seatLookup 以凳子所在的伺服器世界查找所屬存檔的乘坐服務；查不到時不坐下。
+ * @property sitOnStool 讓玩家坐上這張凳子；所屬存檔沒有就緒時不坐下。
  */
 class MahjongStoolBlock(
     settings: Properties,
     val design: MahjongStoolDesign,
-    private val seatLookup: (ServerLevel) -> MahjongStoolSeatService?,
+    private val sitOnStool: (ServerLevel, BlockPos, Player) -> Unit,
 ) : MahjongBlock(settings),
     SimpleWaterloggedBlock {
     init {
@@ -82,7 +81,7 @@ class MahjongStoolBlock(
         hit: BlockHitResult,
     ): InteractionResult {
         if (player.isShiftKeyDown || player.isPassenger) return InteractionResult.PASS
-        if (world is ServerLevel) seatLookup(world)?.sit(world, pos, player)
+        if (world is ServerLevel) sitOnStool(world, pos, player)
         return InteractionResult.sidedSuccess(world.isClientSide)
     }
 

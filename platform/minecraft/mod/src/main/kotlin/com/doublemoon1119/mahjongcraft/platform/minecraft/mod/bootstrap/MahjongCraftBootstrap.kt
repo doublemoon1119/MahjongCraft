@@ -56,7 +56,9 @@ class MahjongCraftBootstrap(
         val holder = koin.get<WorldRuntimeHolder>()
         MahjongTables.install { level -> holder.findOwnedBy(level.server)?.let(::RuntimeMahjongTableWorld) }
         MahjongRooms.installAdmission { entity -> entity.level().server?.let { holder.find(it, WorldEntryKind.BUSINESS) } != null }
-        ModBlockRegistration.register(registrar = registrar, seatLookup = { level -> holder.find(level.server, WorldEntryKind.BUSINESS)?.services?.stoolSeatService })
+        ModBlockRegistration.register(registrar = registrar, sitOnStool = { level, pos, player ->
+            holder.find(level.server, WorldEntryKind.BUSINESS)?.services?.stoolSeatService?.sit(level, pos, player)
+        })
         ModItemGroups.register(registrar)
 
         WorldRuntimeLifecycle(koin = koin, developmentTools = developmentTools).install(events)

@@ -14,11 +14,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.RecheckedMa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ServerConfirmedDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ServerConfirmedDisplayEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.busy.TableBusyContribution
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.busy.TableBusyKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.busy.TableBusySource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.busy.TableBusySources
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModItems
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TableBusyContribution
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TableBusyKind
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TableBusySource
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TableBusySourceEvents
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.Tag
 import net.minecraft.network.syncher.EntityDataAccessor
@@ -251,7 +251,7 @@ class MahjongDiceEntity(
         managedTableId = tableId
         managedMatchId = matchId
         this.rollKey = rollKey
-        TableBusySourceEvents.refresh(this)
+        TableBusySources.refresh(this)
     }
 
     override val busyTableId: Uuid?
@@ -260,7 +260,7 @@ class MahjongDiceEntity(
     /** 佇列還有步驟時讓所屬牌桌整桌忙碌。 */
     override fun busyContributions(dimensionId: String): List<TableBusyContribution> = if (isAnimating) listOf(TableBusyContribution(TableBusyKind.WHOLE_TABLE, dimensionId)) else emptyList()
 
-    override fun onAnimationQueueChanged() = TableBusySourceEvents.refresh(this)
+    override fun onAnimationQueueChanged() = TableBusySources.refresh(this)
 
     /** 生成時由呈現者確認：呼叫者剛登記這次投擲。 */
     fun confirmDisplay() {
@@ -379,7 +379,7 @@ class MahjongDiceEntity(
         entityData.set(DISPLAY_CONFIRMED, false)
         rolling = false
         readAnimationQueueFromNbt(nbt)
-        TableBusySourceEvents.refresh(this)
+        TableBusySources.refresh(this)
     }
 
     /** 將點數、管理狀態、動畫佇列與投擲動畫本身的參數寫入世界存檔，理由同 [readAdditionalSaveData]。 */
