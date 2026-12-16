@@ -56,7 +56,7 @@ class RiichiWinCelebrationCueResolverTest {
         val result = resultOf(RiichiYakuResult.yakuman(RiichiYakuType.Renhou), RiichiYakuResult.doubleYakuman(RiichiYakuType.Daichisei), RiichiYakuResult.yakuman(RiichiYakuType.IshinoUeSannen))
 
         assertEquals(
-            expected = listOf("mahjongcraft:riichi/yakuman/daichisei", "mahjongcraft:riichi/yakuman/renhou", "mahjongcraft:riichi/yakuman/ishino_ue_sannen"),
+            expected = listOf("mahjongcraft:riichi/yakuman/daichisei", "mahjongcraft:riichi/yakuman/renhou", "mahjongcraft:riichi/yakuman/ishi_no_ue_ni_mo_sannen"),
             actual = registry.resolve(RiichiRuleModuleIds.RIICHI, result),
         )
     }
@@ -67,7 +67,7 @@ class RiichiWinCelebrationCueResolverTest {
         val result = resultOf(RiichiYakuResult.doubleYakuman(RiichiYakuType.KokushiMusou13), RiichiYakuResult.doubleYakuman(RiichiYakuType.ChurenPoto9))
 
         assertEquals(
-            expected = listOf("mahjongcraft:riichi/yakuman/kokushi_musou_13", "mahjongcraft:riichi/yakuman/churen_poto_9"),
+            expected = listOf("mahjongcraft:riichi/yakuman/kokushi_musou_13_wait", "mahjongcraft:riichi/yakuman/junsei_churen_poto"),
             actual = registry.resolve(RiichiRuleModuleIds.RIICHI, result),
         )
     }
