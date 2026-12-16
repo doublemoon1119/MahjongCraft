@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.entity
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationTile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinSettlementMeldSnapshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.WinSettlementMeldSnapshot
 
 /**
  * 把和牌的手牌與副露排成模板使用的牌組。蓋著的牌換成牌背，不把牌面交給模板。

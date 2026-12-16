@@ -9,8 +9,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.executeDeferred
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.nestedDeferredOutcome
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTileEntityIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.ManagedTileEntityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestPacketGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugGameScenarioLoader

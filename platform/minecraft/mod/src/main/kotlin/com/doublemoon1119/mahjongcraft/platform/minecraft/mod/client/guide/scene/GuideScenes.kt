@@ -17,8 +17,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableTileLayo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongStoolBlock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableBlock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableStructure
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongStoolSeatGeometry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTilePose
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongStoolSeatGeometry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModBlocks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongPlayerInfoEntry

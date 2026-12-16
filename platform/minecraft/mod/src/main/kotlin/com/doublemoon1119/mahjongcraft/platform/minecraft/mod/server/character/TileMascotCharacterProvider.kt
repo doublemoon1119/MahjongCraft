@@ -4,7 +4,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharac
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.AiCharacterContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.AiCharacterHandle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.AiCharacterProvider
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongBotEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongBotEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.UNKNOWN_TILE_ASSET_KEY
 import net.minecraft.network.chat.Component
 

@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTileEntityIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.ManagedTileEntityIds
 import net.minecraft.server.level.ServerLevel
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid

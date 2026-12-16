@@ -29,8 +29,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisio
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSubmissionResultDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSubmissionResultKindDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionPromptDto
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTileInteraction
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.ManagedTileInteraction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.ClientRequestIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels

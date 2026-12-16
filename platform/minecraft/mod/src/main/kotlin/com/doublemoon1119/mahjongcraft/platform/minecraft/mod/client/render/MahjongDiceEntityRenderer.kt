@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceRollAnimation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongDiceEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongDiceEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModItems
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.math.Axis

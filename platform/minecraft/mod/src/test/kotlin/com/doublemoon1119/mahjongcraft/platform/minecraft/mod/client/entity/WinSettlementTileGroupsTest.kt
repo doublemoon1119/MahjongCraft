@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.entity
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationTile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinSettlementMeldSnapshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.WinSettlementMeldSnapshot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

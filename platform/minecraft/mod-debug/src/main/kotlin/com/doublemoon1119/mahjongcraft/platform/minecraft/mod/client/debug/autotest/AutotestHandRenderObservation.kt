@@ -4,7 +4,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.development
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.development.HandTileRenderProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.SeatedHandFrame
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import net.minecraft.client.Minecraft
 import java.util.UUID
 import kotlin.uuid.Uuid

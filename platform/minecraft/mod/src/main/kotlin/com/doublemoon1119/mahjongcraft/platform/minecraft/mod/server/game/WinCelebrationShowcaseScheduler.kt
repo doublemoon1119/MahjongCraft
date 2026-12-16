@@ -2,12 +2,12 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ShowcaseCardSnapshot
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ShowcaseSoundSnapshot
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ShowcaseWingSnapshot
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ShowcaseWinningTileSnapshot
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinCelebrationShowcaseEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration.ShowcaseCardSnapshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration.ShowcaseSoundSnapshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration.ShowcaseWingSnapshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration.ShowcaseWinningTileSnapshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration.WinCelebrationShowcaseEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations

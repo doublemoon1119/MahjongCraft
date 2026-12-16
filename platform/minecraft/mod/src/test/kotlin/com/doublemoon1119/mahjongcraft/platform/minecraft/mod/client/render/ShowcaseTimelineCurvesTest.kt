@@ -6,7 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.Show
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ShowcaseTimelineCurves.ELYTRA_FADE_START_TICK
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ShowcaseTimelineCurves.ELYTRA_OPEN_TICK
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ShowcaseTimelineCurves.EQUIPMENT_FADE_END_TICK
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinCelebrationShowcaseEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration.WinCelebrationShowcaseEntity
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.test.Test

@@ -59,7 +59,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.rou
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.round.isDisplayableHistoryFace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.round.toHistoryAssetKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.translationKey
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongStoolSeatGeometry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongStoolSeatGeometry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModBlocks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout

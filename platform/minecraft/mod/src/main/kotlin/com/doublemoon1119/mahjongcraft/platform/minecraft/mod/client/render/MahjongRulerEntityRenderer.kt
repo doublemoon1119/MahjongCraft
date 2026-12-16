@@ -8,7 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.set
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setNormal
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setOverlay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setUv
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongRulerEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongRulerEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ruler.MahjongRulerDimensions
 import com.mojang.blaze3d.vertex.PoseStack
