@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.PendingRobbingReaction
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.action.toTurnStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.GameTurnStatus
 import kotlin.test.Test
 import kotlin.test.assertEquals

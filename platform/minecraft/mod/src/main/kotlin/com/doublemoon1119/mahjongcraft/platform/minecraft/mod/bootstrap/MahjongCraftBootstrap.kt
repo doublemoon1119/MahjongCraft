@@ -14,7 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModItemGr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModItems
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModSounds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigCommand
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.InGameCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.action.InGameCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldCommandLookup

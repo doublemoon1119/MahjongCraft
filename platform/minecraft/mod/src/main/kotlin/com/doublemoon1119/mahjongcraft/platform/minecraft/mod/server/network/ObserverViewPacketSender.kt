@@ -21,9 +21,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecis
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.toDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.DecisionTimerScheduler
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.MinecraftDecisionPrompt
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.ReadinessAnalysisDtoMapper
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.DecisionTimerScheduler
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.MinecraftDecisionPrompt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.ReadinessAnalysisDtoMapper
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.MinecraftObserverConnection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery

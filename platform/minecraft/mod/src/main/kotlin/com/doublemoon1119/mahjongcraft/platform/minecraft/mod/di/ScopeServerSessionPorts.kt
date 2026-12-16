@@ -44,7 +44,7 @@ import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.component.platform.AuthoritativeComponentValidator
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.AiDecisionTimeoutOverrides
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.AiDecisionObservers
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.report.AiDecisionObservers
 import org.koin.core.scope.Scope
 
 /**
