@@ -139,7 +139,7 @@ internal object AutotestScenesStep : AutotestStep {
      * @param playerId 本機玩家。
      * @return 這一刻的標記。
      */
-    private fun Game.turnMarker(playerId: Uuid): Triple<Uuid, Int, Int?> = Triple(id, tableState.roundSerial, tableState.players.firstOrNull { it.id == playerId }?.discardPile?.entries?.size)
+    private fun Game.turnMarker(playerId: Uuid): Triple<Uuid, Int, Int?> = Triple(matchId, tableState.roundSerial, tableState.players.firstOrNull { it.id == playerId }?.discardPile?.entries?.size)
 
     /**
      * 包牌前的碰：上家打出的牌可以碰。
