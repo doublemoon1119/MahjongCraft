@@ -7,9 +7,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.BundledMinecraftMahjongExtensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.literalText
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistryImpl
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileDisplayNameRegistryImpl
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileEmojiRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileDisplayNameRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileEmojiRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
 import net.minecraft.network.chat.contents.TranslatableContents
 import kotlin.test.Test

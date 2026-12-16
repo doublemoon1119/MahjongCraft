@@ -60,10 +60,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.BuiltInWinS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementTextKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftHudKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.BuiltInMinecraftTileAppearances
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.BuiltInMinecraftTileStyles
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileLabelRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.UNKNOWN_TILE_ASSET_KEY
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.BuiltInMinecraftTileAppearances
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.BuiltInMinecraftTileStyles
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileLabelRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.UNKNOWN_TILE_ASSET_KEY
 
 /**
  * MahjongCraft 不屬於任何規則的內建 Minecraft 呈現。所有規則中立的內建登記都寫在這裡。

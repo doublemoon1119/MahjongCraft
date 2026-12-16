@@ -6,7 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongBotA
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongBotEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongStoolSeatGeometry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.BuiltInMinecraftTileAppearances
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.BuiltInMinecraftTileAppearances
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.math.Axis
 import net.minecraft.client.renderer.MultiBufferSource

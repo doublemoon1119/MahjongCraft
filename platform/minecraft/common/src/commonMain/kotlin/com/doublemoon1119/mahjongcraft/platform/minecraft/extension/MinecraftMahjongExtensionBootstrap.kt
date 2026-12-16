@@ -5,10 +5,10 @@ import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ai.AiStrategyDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.extension.MinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileDisplayNameRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileEmojiRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileLabelRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileDisplayNameRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileEmojiRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileLabelRegistry
 
 /**
  * 將內建平台映射、內建規則及第三方 [MinecraftMahjongExtension] 的呈現映射登記至 runtime 實際使用的

@@ -49,11 +49,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.supp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.support.DebugVirtualTableLayoutFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.showcase.WinCelebrationShowcaseRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongMeldTileGroup
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongPlayerAreaLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.STANDARD_TILE_ASSET_KEYS
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.winningHandFaceDownIndices
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.STANDARD_TILE_ASSET_KEYS
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.winningHandFaceDownIndices
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongMeldTileGroup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinCelebrationCueIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinSettlementIds

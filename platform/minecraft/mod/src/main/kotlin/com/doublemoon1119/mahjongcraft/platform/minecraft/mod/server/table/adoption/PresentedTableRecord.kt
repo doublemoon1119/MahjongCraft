@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.ArrangedTile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.ArrangedTile
 import kotlin.uuid.Uuid
 
 /**

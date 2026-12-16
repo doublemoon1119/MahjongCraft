@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPresentationSettlement
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.WinCelebrationInstallRecorder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.WinCelebrationInstallRecorder
 import kotlin.uuid.Uuid
 
 /**

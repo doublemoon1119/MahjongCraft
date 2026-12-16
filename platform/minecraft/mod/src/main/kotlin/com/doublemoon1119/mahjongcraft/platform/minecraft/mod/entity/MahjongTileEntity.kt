@@ -15,11 +15,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.Table
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableBusySourceEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.EntityMahjongTileWallPresenter
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.UNKNOWN_TILE_ASSET_KEY
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.nextTileAssetKey
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.normalizedTileAssetKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.UNKNOWN_TILE_ASSET_KEY
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.nextTileAssetKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.normalizedTileAssetKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers

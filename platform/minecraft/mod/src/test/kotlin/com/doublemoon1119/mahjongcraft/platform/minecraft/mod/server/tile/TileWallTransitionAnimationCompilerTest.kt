@@ -2,11 +2,11 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTilePose
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallPlacement
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileWallMotionPhasePlan
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileWallMotionSegment
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileWallPhaseMotion
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileWallTransitionMotionPlan
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.TileWallMotionPhasePlan
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.TileWallMotionSegment
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.TileWallPhaseMotion
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.TileWallTransitionMotionPlan
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

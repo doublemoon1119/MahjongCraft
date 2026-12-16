@@ -4,8 +4,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongScor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.MahjongScoringStickItem
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModItems
 import com.doublemoon1119.mahjongcraft.platform.minecraft.stick.MahjongScoringStickDenomination
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileMotionAnimation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileMotionAnimationSpec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotionAnimation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotionAnimationSpec
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.math.Axis
 import net.minecraft.client.renderer.MultiBufferSource

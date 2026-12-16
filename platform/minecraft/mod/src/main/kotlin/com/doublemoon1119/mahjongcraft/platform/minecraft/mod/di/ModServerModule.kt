@@ -228,8 +228,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTileSelec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongPlayerAreaPresenter
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallPresenter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaPresenter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPresenter
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.HistoryOutboxWriter
 import net.minecraft.server.MinecraftServer
 import org.koin.core.scope.Scope

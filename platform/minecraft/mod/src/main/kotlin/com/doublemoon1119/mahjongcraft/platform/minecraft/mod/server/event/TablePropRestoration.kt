@@ -12,7 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationReg
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresentationResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresenter
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TableTileArrangement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileArrangement
 import kotlinx.coroutines.CancellationException
 import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer

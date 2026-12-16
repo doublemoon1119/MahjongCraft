@@ -4,10 +4,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.BuiltInAiCharacters
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ModelLoading
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.BuiltInMinecraftTileAppearances
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.allTileAssetKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.tileModelResourceId
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.BuiltInMinecraftTileAppearances
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.allTileAssetKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.tileModelResourceId
 import net.minecraft.client.resources.model.UnbakedModel
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.resources.ResourceManager

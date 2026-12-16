@@ -10,8 +10,8 @@ import com.doublemoon1119.mahjongcraft.logic.base.platform.PublicHandOrder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.ClientAutoSortHandPreferenceService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.ClientAutoSortHandPreferenceUpdateResult
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.ObservedHandOrder
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileDisplayTransform
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.ObservedHandOrder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileDisplayTransform
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanFlowerRuleDecisionIds
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext

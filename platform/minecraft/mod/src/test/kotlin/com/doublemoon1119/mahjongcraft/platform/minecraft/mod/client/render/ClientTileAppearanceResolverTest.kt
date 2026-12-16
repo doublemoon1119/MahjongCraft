@@ -13,7 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.Clien
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.applyGameView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.applyView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.bundledClientRegistries
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory

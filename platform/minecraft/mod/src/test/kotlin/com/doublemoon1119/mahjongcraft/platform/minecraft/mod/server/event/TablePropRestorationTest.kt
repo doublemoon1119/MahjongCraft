@@ -11,7 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropDescrib
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresentationResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresenter
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TableTileLayoutProfileRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileLayoutProfileRegistryImpl
 import net.minecraft.server.MinecraftServer
 import kotlin.test.Test
 import kotlin.test.assertEquals

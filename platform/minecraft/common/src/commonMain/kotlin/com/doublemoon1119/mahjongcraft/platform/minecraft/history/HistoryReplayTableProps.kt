@@ -8,8 +8,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropLayoutResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresentation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.ArrangedTile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TableTileArrangement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.ArrangedTile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileArrangement
 import kotlin.uuid.Uuid
 
 /** 牌譜回放中桌上物件的擺放，與對局中使用同一套位置計算。 */

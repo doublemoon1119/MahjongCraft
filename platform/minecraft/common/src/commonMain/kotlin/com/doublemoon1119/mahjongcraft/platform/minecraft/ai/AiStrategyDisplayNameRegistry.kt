@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.ai
 
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.AiStrategyDisplayNameRegistrar
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 
 /**
  * 登記 AI 策略識別碼對應的名稱翻譯鍵，供聊天、指令與提示文字使用。擴充只透過 [AiStrategyDisplayNameRegistrar] 登記。

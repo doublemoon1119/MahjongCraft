@@ -12,10 +12,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueTileGroup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueTileGroupRole
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistryImpl
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.UNKNOWN_TILE_ASSET_KEY
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.allTileAssetKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.toAssetKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.UNKNOWN_TILE_ASSET_KEY
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.allTileAssetKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanHandValueCalculator
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanHandValueContext
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig

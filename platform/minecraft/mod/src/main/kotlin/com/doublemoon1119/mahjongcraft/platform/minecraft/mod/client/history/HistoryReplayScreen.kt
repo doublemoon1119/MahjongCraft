@@ -50,7 +50,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongStoo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModBlocks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.ArrangedTile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.ArrangedTile
 import com.mojang.authlib.GameProfile
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Tooltip

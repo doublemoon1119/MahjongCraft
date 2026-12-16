@@ -3,9 +3,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModSounds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.allTileAssetKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.nextTileAssetKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.allTileAssetKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.nextTileAssetKey
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult

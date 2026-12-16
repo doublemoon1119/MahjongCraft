@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEnti
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTileEntityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPlacement
 import net.minecraft.server.level.ServerLevel
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid

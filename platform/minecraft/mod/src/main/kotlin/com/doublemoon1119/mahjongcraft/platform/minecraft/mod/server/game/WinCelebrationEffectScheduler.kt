@@ -6,7 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.WinCelebrationEffectSteps
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.WinCelebrationEffectSteps
 import net.minecraft.server.level.ServerLevel
 import kotlin.random.Random
 import kotlin.uuid.Uuid

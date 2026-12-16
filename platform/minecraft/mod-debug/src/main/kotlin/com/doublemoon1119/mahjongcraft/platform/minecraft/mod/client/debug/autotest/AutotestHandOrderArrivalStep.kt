@@ -18,7 +18,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugHeldScenarioShape
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugHeldScenarioWait
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugScenarioFixtureHold
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderSample
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderSample
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import net.minecraft.client.CameraType

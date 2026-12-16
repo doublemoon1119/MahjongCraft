@@ -11,9 +11,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.Ob
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateTicket
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderEntryPayloadDto
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderResetPayloadDto
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrderEntry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderEntryPayloadDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderResetPayloadDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrderEntry
 import net.minecraft.server.level.ServerPlayer
 import kotlin.uuid.Uuid
 

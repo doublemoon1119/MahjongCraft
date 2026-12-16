@@ -4,7 +4,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLin
 import com.doublemoon1119.mahjongcraft.platform.minecraft.guide.MinecraftGuideScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongPlayerInfoEntry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileLean
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileLean
 import net.minecraft.core.BlockPos
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.level.block.state.BlockState

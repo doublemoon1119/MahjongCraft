@@ -3,9 +3,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HandReveal
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.ArrangedTile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandRevealSteps
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.HandRevealSteps
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.ArrangedTile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 
 /**
  * 回放某一步開始攤牌的一家手牌。

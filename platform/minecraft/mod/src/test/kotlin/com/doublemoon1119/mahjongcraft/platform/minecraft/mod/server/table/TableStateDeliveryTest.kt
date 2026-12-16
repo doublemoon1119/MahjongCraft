@@ -28,8 +28,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.Ze
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.promptlessDecisionProjector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrder
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrderEntry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrderEntry
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledNetworkJson
 import com.doublemoon1119.mahjongcraft.rules.testing.testServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher

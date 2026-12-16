@@ -11,7 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.Prese
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableSnapshotAdopter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationEntry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.ArrangedTile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.ArrangedTile
 import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel

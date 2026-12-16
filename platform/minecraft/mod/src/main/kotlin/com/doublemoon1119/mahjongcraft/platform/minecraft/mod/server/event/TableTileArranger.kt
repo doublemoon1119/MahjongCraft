@@ -18,15 +18,15 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableTileLayo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropDescriberRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.cornerWidthsBySeat
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.ArrangedTile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTableWallClearance
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallProjectionContext
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallSideLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TableTileArrangement
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TableTileArrangementInput
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TableTileLayoutProfileRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.toArrangementState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.ArrangedTile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileArrangement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileArrangementInput
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileLayoutProfileRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.toArrangementState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTableWallClearance
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallProjectionContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallSideLayout
 import kotlin.uuid.Uuid
 
 /**

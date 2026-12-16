@@ -11,7 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropPla
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTarget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TableSeatAnchor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TableSeatOffset
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs

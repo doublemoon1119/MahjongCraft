@@ -14,9 +14,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideScenes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.ArrangedTile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileAnimationSample
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileLean
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.ArrangedTile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileLean
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileAnimationSample
 
 /** 把牌譜保存的一份桌況擺成可以轉動的牌桌場景，牌的位置與對局中相同。 */
 internal object HistoryReplayScene {

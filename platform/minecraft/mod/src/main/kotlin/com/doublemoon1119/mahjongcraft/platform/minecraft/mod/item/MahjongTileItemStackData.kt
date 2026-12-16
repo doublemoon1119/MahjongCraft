@@ -2,8 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.storeTileAssetKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.storedTileAssetKey
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileItemData
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MahjongTileItemData
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import net.minecraft.world.item.ItemStack
 import org.koin.core.context.GlobalContext
 

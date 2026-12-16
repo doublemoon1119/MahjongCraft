@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.dice
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSide
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongInitialDealPresentation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongInitialDealPresentation
 import kotlin.uuid.Uuid
 
 /**

@@ -6,7 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.Seated
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderSample
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderSample
 import net.minecraft.client.Minecraft
 import org.koin.core.context.GlobalContext
 import kotlin.math.abs
