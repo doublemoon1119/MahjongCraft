@@ -7,7 +7,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.HiddenDebug
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTableNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TablePresentationEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementRevealTimeline
 import net.minecraft.nbt.CompoundTag
@@ -25,7 +24,7 @@ import kotlin.uuid.Uuid
  * @param world 實體所屬世界。
  */
 class WinSettlementPresentationEntity(
-    type: EntityType<out WinSettlementPresentationEntity> = ModEntities.winSettlementPresentation,
+    type: EntityType<out WinSettlementPresentationEntity>,
     world: Level,
 ) : TablePresentationEntity(type, world),
     HiddenDebugHitboxEntity {

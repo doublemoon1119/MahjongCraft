@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongEnti
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedMatchNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTableNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.BuiltInMinecraftTileAppearances
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.UNKNOWN_TILE_ASSET_KEY
 import net.minecraft.nbt.CompoundTag
@@ -27,7 +26,7 @@ import kotlin.uuid.Uuid
  * @param world 實體所屬世界。
  */
 class TablePropTileEntity(
-    type: EntityType<out TablePropTileEntity> = ModEntities.tablePropTile,
+    type: EntityType<out TablePropTileEntity>,
     world: Level,
 ) : MahjongEntity(type, world),
     MatchOwnedTableProp {

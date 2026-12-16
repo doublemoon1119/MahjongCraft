@@ -9,7 +9,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTabl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.RecheckedManagedEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongRoundInfoEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
@@ -41,7 +40,7 @@ import kotlin.uuid.Uuid
  * @param world 實體所屬世界。
  */
 class MahjongTileSelectionConfirmEntity(
-    type: EntityType<out MahjongTileSelectionConfirmEntity> = ModEntities.mahjongTileSelectionConfirm,
+    type: EntityType<out MahjongTileSelectionConfirmEntity>,
     world: Level,
 ) : AnimatedMahjongEntity<Nothing>(type, world),
     RecheckedManagedEntity {

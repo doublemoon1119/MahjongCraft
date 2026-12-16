@@ -2,7 +2,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.data.MahjongTileItemStackData
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModSounds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.allTileAssetKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.nextTileAssetKey
@@ -56,7 +58,7 @@ class MahjongTileItem(settings: Properties) : Item(settings) {
         }
 
         val world = context.level as ServerLevel
-        val entity = MahjongTileEntity(world = world).apply {
+        val entity = MahjongTileEntity(type = ModEntities.mahjongTile, world = world).apply {
             tileAssetKey = readTileAssetKey(context.itemInHand)
             tilePose = MahjongTilePose.STANDING
             val hitPos = context.clickLocation

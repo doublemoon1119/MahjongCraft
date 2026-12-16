@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.over
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongRoundInfoEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.cleanup.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.EntityMahjongTileWallPresenter
@@ -50,7 +51,7 @@ class EntityMahjongRoundInfoPresenter(
             existing.applyPresentation(presentation)
             existing.moveTo(placement.x, placement.y, placement.z, placement.yaw, 0.0f)
         } else {
-            val display = MahjongRoundInfoEntity(world = world).apply {
+            val display = MahjongRoundInfoEntity(type = ModEntities.mahjongRoundInfo, world = world).apply {
                 applyPresentation(presentation)
                 moveTo(placement.x, placement.y, placement.z, placement.yaw, 0.0f)
                 assignToTable(presentation.tableId, presentation.matchId)

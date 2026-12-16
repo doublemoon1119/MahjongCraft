@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.data
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.storeScoringStickDenomination
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.storedScoringStickDenomination

@@ -34,6 +34,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.Manage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MeldActionPopupTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.TileActionPopupKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.AiCharacterManager
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
@@ -229,7 +230,7 @@ class ServerThreadGamePresentationPublisher(
             controllerZ = resolved.location.z,
             tableFacing = resolved.facing,
         )[actorSeatIndex]
-        val entity = MahjongSoundTimelineEntity(world = resolved.world).apply {
+        val entity = MahjongSoundTimelineEntity(type = ModEntities.mahjongSoundTimeline, world = resolved.world).apply {
             moveTo(seat.x, seat.y + SEATED_HEAD_HEIGHT, seat.z, seat.yaw, 0.0f)
             configure(gameId, sound.soundId, sound.volume, sound.pitch, playAtGameTime)
             bindPresentation(presentationKey)

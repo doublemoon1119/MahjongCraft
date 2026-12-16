@@ -5,23 +5,25 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.readNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.writeNbt
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModBlocks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.toMahjongTableFacing
 import net.minecraft.core.BlockPos
 import net.minecraft.nbt.CompoundTag
+import net.minecraft.world.level.block.entity.BlockEntityType
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.block.state.properties.BlockStateProperties
 
 /**
  * 內建麻將桌的控制方塊實體，位於結構底層中央。
  *
+ * @param type 麻將桌方塊實體型別。
  * @param pos 此方塊實體所在位置。
  * @param state 建立時的方塊狀態。
  */
 class MahjongTableBlockEntity(
+    type: BlockEntityType<out MahjongTableBlockEntity>,
     pos: BlockPos,
     state: BlockState,
-) : MahjongBlockEntity(ModBlocks.mahjongTableBlockEntity, pos, state),
+) : MahjongBlockEntity(type, pos, state),
     MahjongTableController {
     /** 桌子 ID 與呈現時間軸，隨此方塊實體存讀檔。 */
     override val mahjongTableState: MahjongTableControllerState = MahjongTableControllerState(::setChanged)

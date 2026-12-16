@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongRulerEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoptionCapture
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.source.TableSource
@@ -116,7 +117,7 @@ internal object AutotestSaveStep : AutotestStep {
      */
     private fun spawnRulers(server: MinecraftServer, player: ServerPlayer): Pair<UUID, UUID>? {
         val level = server.overworld()
-        fun ruler(): MahjongRulerEntity? = MahjongRulerEntity(world = level).takeIf { ruler ->
+        fun ruler(): MahjongRulerEntity? = MahjongRulerEntity(type = ModEntities.mahjongRuler, world = level).takeIf { ruler ->
             ruler.moveTo(player.x, player.y, player.z + RULER_DISTANCE, 0f, 0f)
             level.addFreshEntity(ruler) && level.getEntity(ruler.uuid) === ruler
         }

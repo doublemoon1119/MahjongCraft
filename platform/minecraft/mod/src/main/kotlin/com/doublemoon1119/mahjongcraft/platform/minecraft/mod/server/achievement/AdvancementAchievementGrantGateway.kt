@@ -2,7 +2,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievemen
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.AchievementGrantExecutor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.PlayerAchievements
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModAchievements
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import net.minecraft.stats.Stats
 

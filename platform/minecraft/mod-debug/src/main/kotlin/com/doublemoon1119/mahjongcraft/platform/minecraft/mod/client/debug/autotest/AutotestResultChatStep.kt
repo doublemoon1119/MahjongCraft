@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.ManagedTileEntityIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTablePresentationGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import net.minecraft.network.chat.Component
@@ -190,7 +191,7 @@ internal object AutotestResultChatStep : AutotestStep {
         val leftover = onServer { server ->
             val level = server.overworld()
             val center = Vec3.atCenterOf(AutotestTable.POSITION)
-            ManagedTileEntityIds.create(level, tableId, ended.matchId, Uuid.random()).also { it.moveTo(center.x, center.y + 1.0, center.z, 0f, 0f) }.takeIf { level.addFreshEntity(it) }
+            ManagedTileEntityIds.create(ModEntities.mahjongTile, level, tableId, ended.matchId, Uuid.random()).also { it.moveTo(center.x, center.y + 1.0, center.z, 0f, 0f) }.takeIf { level.addFreshEntity(it) }
         }
         if (!check("A leftover tile of the ended match is placed on the table", leftover != null)) return null
         val removed = waitUntil { onServer { _ -> checkNotNull(leftover).isRemoved } }

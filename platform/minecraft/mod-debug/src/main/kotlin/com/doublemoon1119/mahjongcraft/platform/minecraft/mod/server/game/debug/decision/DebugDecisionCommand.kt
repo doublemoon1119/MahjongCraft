@@ -31,6 +31,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionP
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPlayerTableScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewEntityLifecycle
@@ -127,7 +128,7 @@ class DebugDecisionCommand(
         debugDecisionGameIds[player.uuid] = gameId
         val analysisTileId = if (preview.isDiscardAnalysis) {
             val direction = player.lookAngle
-            MahjongTileEntity(world = source.level).also { tile ->
+            MahjongTileEntity(type = ModEntities.mahjongTile, world = source.level).also { tile ->
                 tile.setUUID(Uuid.random().toJavaUuid())
                 tile.moveTo(
                     player.x + direction.x * 2.0,

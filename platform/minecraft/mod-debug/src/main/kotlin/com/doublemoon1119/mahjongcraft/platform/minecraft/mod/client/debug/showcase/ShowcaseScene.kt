@@ -26,6 +26,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.Clien
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration.WinCelebrationEffectEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongStoolSeatEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
@@ -531,7 +532,7 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         if (!context.check("The player sits on a stool", seat != null) || seat == null) return false
         val center = Vec3.atBottomCenterOf(site)
         val yaw = Math.toDegrees(atan2(-(center.x - seat.x), center.z - seat.z)).toFloat()
-        val standInSeat = MahjongStoolSeatEntity(world = level).apply { moveTo(seat.x, seat.y, seat.z, yaw, 0f) }
+        val standInSeat = MahjongStoolSeatEntity(type = ModEntities.mahjongStoolSeat, world = level).apply { moveTo(seat.x, seat.y, seat.z, yaw, 0f) }
         addClientOnlyEntity(level, standInSeat)
         val standIn = ShowcaseStandIn(level).apply {
             moveTo(seat.x, seat.y, seat.z, yaw, STAND_IN_PITCH)

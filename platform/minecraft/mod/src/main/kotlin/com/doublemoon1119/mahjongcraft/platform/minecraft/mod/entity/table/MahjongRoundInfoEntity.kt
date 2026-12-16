@@ -12,7 +12,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedOwne
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTableNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.RecheckedManagedEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableOverlayVisibility
@@ -42,7 +41,7 @@ import kotlin.uuid.Uuid
  * @param world 實體所屬世界。
  */
 class MahjongRoundInfoEntity(
-    type: EntityType<out MahjongRoundInfoEntity> = ModEntities.mahjongRoundInfo,
+    type: EntityType<out MahjongRoundInfoEntity>,
     world: Level,
 ) : AnimatedMahjongEntity<Nothing>(type, world),
     HiddenDebugHitboxEntity,

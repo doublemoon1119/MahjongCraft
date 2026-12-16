@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropCon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTarget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.TablePropKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.TablePropTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.BuiltInTablePropDefinitions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
@@ -42,7 +43,7 @@ internal class FaceUpTileTablePropKind(
     override fun create(world: ServerLevel, target: TablePropTarget): Entity? {
         val content = target.content as? TablePropContent.FaceUpTile ?: return null
         val appearance = tileAssets.findAppearanceForRule(target.ruleModuleId) ?: return null
-        return TablePropTileEntity(world = world).apply {
+        return TablePropTileEntity(type = ModEntities.tablePropTile, world = world).apply {
             placementId = target.id
             faceData = faceCodec.encode(content.face)
             assetKey = content.face.toAssetKey(tileAssets)

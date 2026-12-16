@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.level.Level
 
@@ -12,7 +11,7 @@ import net.minecraft.world.level.Level
  * @param world 實體所屬世界。
  */
 class WinCelebrationEffectEntity(
-    type: EntityType<out WinCelebrationEffectEntity> = ModEntities.winCelebrationEffect,
+    type: EntityType<out WinCelebrationEffectEntity>,
     world: Level,
 ) : AnimatedVisualEffectEntity(type, world) {
     companion object {

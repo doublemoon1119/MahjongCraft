@@ -9,7 +9,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.RecheckedMa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ServerConfirmedDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ServerConfirmedDisplayEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TableBusyContribution
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TableBusyKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TableBusySource
@@ -33,7 +32,7 @@ import kotlin.uuid.Uuid
  * @param world 實體所屬世界。
  */
 class DiceRollPresentationEntity(
-    type: EntityType<out DiceRollPresentationEntity> = ModEntities.diceRollPresentation,
+    type: EntityType<out DiceRollPresentationEntity>,
     world: Level,
 ) : MahjongEntity(type, world),
     RecheckedManagedEntity,

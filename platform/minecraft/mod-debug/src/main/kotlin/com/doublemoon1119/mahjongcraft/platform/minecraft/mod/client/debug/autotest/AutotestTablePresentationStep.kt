@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.WinSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongSoundTimelineEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.location.toTableLocation
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiGameActionVoiceSoundIds
@@ -94,7 +95,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
     private fun spawnSound(server: MinecraftServer, tableId: Uuid, key: Uuid, soundId: String, expiresAfterTicks: Long): MahjongSoundTimelineEntity {
         val level = server.overworld()
         val position = server.playerList.players.first().position()
-        val entity = MahjongSoundTimelineEntity(world = level).apply {
+        val entity = MahjongSoundTimelineEntity(type = ModEntities.mahjongSoundTimeline, world = level).apply {
             moveTo(position.x, position.y + 1.0, position.z, 0f, 0f)
             configure(
                 tableId = tableId,
@@ -131,7 +132,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
             val level = server.overworld()
             listOf(staleTable, liveTable).associateWith { table ->
                 val offset = if (table == staleTable) 0.0 else 1.0
-                MahjongSoundTimelineEntity(world = level).apply {
+                MahjongSoundTimelineEntity(type = ModEntities.mahjongSoundTimeline, world = level).apply {
                     moveTo(origin.x + offset, origin.y, origin.z, 0f, 0f)
                     configure(tableId = table, soundId = STALE_SOUND_ID, volume = 1f, pitch = 1f, playAtGameTime = level.gameTime + RETRACK_PLAY_TICKS)
                     bindPresentation(active.previewKey(table))
@@ -190,7 +191,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
         if (!check("The unticked chunk is loaded and ticking before the check", ticking)) return
         val entity = onServer { server ->
             val level = server.overworld()
-            MahjongSoundTimelineEntity(world = level).apply {
+            MahjongSoundTimelineEntity(type = ModEntities.mahjongSoundTimeline, world = level).apply {
                 moveTo(origin.x, origin.y, origin.z, 0f, 0f)
                 configure(tableId = table, soundId = STALE_SOUND_ID, volume = 1f, pitch = 1f, playAtGameTime = level.gameTime + RETRACK_PLAY_TICKS)
                 bindPresentation(active.previewKey(table))
@@ -256,7 +257,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
             services.tableLocationRegistry.put(missingTableId, level.toTableLocation(pos))
             val key = services.activeTablePresentations.previewKey(missingTableId)
             val position = server.playerList.players.first().position()
-            val template = MahjongSoundTimelineEntity(world = level).apply {
+            val template = MahjongSoundTimelineEntity(type = ModEntities.mahjongSoundTimeline, world = level).apply {
                 moveTo(position.x, position.y + 1.0, position.z, 0f, 0f)
                 configure(tableId = missingTableId, soundId = STALE_SOUND_ID, volume = 1f, pitch = 1f, playAtGameTime = level.gameTime + RETRACK_PLAY_TICKS)
                 bindPresentation(key)
@@ -411,7 +412,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
     private fun soundTimelineBoundTo(server: MinecraftServer, tableId: Uuid, key: Uuid): SavedTablePresentation {
         val level = server.overworld()
         val position = server.playerList.players.first().position()
-        val template = MahjongSoundTimelineEntity(world = level).apply {
+        val template = MahjongSoundTimelineEntity(type = ModEntities.mahjongSoundTimeline, world = level).apply {
             moveTo(position.x, position.y + 1.0, position.z, 0f, 0f)
             configure(tableId = tableId, soundId = STALE_SOUND_ID, volume = 1f, pitch = 1f, playAtGameTime = level.gameTime + RETRACK_PLAY_TICKS)
             bindPresentation(key)

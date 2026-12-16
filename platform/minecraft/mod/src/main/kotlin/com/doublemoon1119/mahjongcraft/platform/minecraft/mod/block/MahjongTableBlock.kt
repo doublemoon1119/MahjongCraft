@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.MahjongT
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.MahjongTables
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.entity.MahjongTableBlockEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModBlocks
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.server.level.ServerLevel
@@ -61,7 +62,7 @@ class MahjongTableBlock(
     }
 
     /** 只為 controller part 建立保存穩定 UUID 的方塊實體。 */
-    override fun newBlockEntity(pos: BlockPos, state: BlockState): BlockEntity? = if (state.getValue(PART) == MahjongTablePart.BOTTOM_CENTER) MahjongTableBlockEntity(pos, state) else null
+    override fun newBlockEntity(pos: BlockPos, state: BlockState): BlockEntity? = if (state.getValue(PART) == MahjongTablePart.BOTTOM_CENTER) MahjongTableBlockEntity(ModBlocks.mahjongTableBlockEntity, pos, state) else null
 
     /** 使用普通 block model 顯示目前的多方塊佔位外觀。 */
     override fun getRenderShape(state: BlockState): RenderShape = RenderShape.MODEL

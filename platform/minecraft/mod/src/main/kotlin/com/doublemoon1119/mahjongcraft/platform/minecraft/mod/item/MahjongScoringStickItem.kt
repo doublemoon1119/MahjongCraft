@@ -1,7 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongScoringStickEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.data.MahjongScoringStickItemStackData
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModSounds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.stick.MahjongScoringStickDenomination
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.InteractionHand
@@ -52,7 +54,7 @@ class MahjongScoringStickItem(settings: Properties) : Item(settings) {
         }
 
         val world = context.level as ServerLevel
-        val entity = MahjongScoringStickEntity(world = world).apply {
+        val entity = MahjongScoringStickEntity(type = ModEntities.mahjongScoringStick, world = world).apply {
             denomination = readDenomination(context.itemInHand)
             val hitPos = context.clickLocation
             moveTo(hitPos.x, hitPos.y, hitPos.z, context.rotation + 180.0f, 0.0f)

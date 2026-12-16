@@ -2,7 +2,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModItems
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ruler.MahjongRulerColor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ruler.MahjongRulerDimensions
@@ -31,7 +30,7 @@ import net.minecraft.world.phys.AABB
  * @param world 實體所屬世界。
  */
 class MahjongRulerEntity(
-    type: EntityType<out MahjongRulerEntity> = ModEntities.mahjongRuler,
+    type: EntityType<out MahjongRulerEntity>,
     world: Level,
 ) : MahjongEntity(type, world) {
     /** 牌尺的顏色。 */

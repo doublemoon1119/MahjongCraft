@@ -14,7 +14,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.RecheckedMa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ServerConfirmedDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ServerConfirmedDisplayEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModItems
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TableBusyContribution
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TableBusyKind
@@ -46,7 +45,7 @@ import kotlin.uuid.Uuid
  * @param world 實體所屬世界。
  */
 class MahjongDiceEntity(
-    type: EntityType<out MahjongDiceEntity> = ModEntities.mahjongDice,
+    type: EntityType<out MahjongDiceEntity>,
     world: Level,
 ) : AnimatedMahjongEntity<Nothing>(type, world),
     RecheckedManagedEntity,

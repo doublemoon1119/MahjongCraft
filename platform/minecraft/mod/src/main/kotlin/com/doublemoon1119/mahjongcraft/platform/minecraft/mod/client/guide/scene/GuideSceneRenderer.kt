@@ -22,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongPlayerInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongRoundInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongStoolSeatEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.BuiltInMinecraftTileAppearances
 import com.mojang.blaze3d.platform.Lighting
 import com.mojang.blaze3d.systems.RenderSystem
@@ -701,7 +702,7 @@ internal class GuideSceneRenderer : AutoCloseable {
     private fun seatEntity(world: ClientLevel): Entity {
         seatEntity?.takeIf { it.level() === world }?.let { return it }
         seatEntity?.discard()
-        return MahjongStoolSeatEntity(world = world).also { seatEntity = it }
+        return MahjongStoolSeatEntity(type = ModEntities.mahjongStoolSeat, world = world).also { seatEntity = it }
     }
 
     /**
@@ -713,7 +714,7 @@ internal class GuideSceneRenderer : AutoCloseable {
     private fun figureEntity(world: ClientLevel): MahjongBotEntity {
         figureEntity?.takeIf { it.level() === world }?.let { return it }
         figureEntity?.discard()
-        return MahjongBotEntity(world = world).also { figureEntity = it }
+        return MahjongBotEntity(type = ModEntities.mahjongBot, world = world).also { figureEntity = it }
     }
 
     /**
@@ -725,7 +726,7 @@ internal class GuideSceneRenderer : AutoCloseable {
     private fun roundInfoEntity(world: ClientLevel): MahjongRoundInfoEntity {
         roundInfoEntity?.takeIf { it.level() === world }?.let { return it }
         roundInfoEntity?.discard()
-        return MahjongRoundInfoEntity(world = world).also { roundInfoEntity = it }
+        return MahjongRoundInfoEntity(type = ModEntities.mahjongRoundInfo, world = world).also { roundInfoEntity = it }
     }
 
     /**
@@ -737,7 +738,7 @@ internal class GuideSceneRenderer : AutoCloseable {
     private fun playerInfoEntity(world: ClientLevel): MahjongPlayerInfoEntity {
         playerInfoEntity?.takeIf { it.level() === world }?.let { return it }
         playerInfoEntity?.discard()
-        return MahjongPlayerInfoEntity(world = world).also { playerInfoEntity = it }
+        return MahjongPlayerInfoEntity(type = ModEntities.mahjongPlayerInfo, world = world).also { playerInfoEntity = it }
     }
 
     /** 釋放預覽實體。 */

@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.ExhaustiveDrawSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.action.TileEntityLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
@@ -82,7 +83,7 @@ class ExhaustiveDrawSettlementPresentationScheduler(
                 waitingTileAssetKeys = waitingTileAssetsBySeat[ranking.seatIndex].orEmpty(),
             )
         }
-        val stage = ExhaustiveDrawSettlementPresentationEntity(world = world).apply {
+        val stage = ExhaustiveDrawSettlementPresentationEntity(type = ModEntities.exhaustiveDrawSettlementPresentation, world = world).apply {
             bindPresentation(presentationKey)
             configure(
                 tableId = tableId,

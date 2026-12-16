@@ -2,7 +2,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.UNKNOWN_TILE_ASSET_KEY
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
@@ -22,7 +21,7 @@ import net.minecraft.world.phys.Vec3
  * @param world 所屬世界。
  */
 class MahjongBotEntity(
-    type: EntityType<out MahjongBotEntity> = ModEntities.mahjongBot,
+    type: EntityType<out MahjongBotEntity>,
     world: Level,
 ) : MahjongEntity(type, world) {
     /** 公開角色牌面。不是任何正式牌張的牌面。 */

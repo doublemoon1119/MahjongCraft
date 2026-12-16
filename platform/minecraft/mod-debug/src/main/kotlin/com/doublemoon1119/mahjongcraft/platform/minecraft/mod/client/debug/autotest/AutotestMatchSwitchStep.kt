@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableControllerState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongSoundTimelineEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningWallState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTablePresentationGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.room.DebugRoomCommand
@@ -360,7 +361,7 @@ internal object AutotestMatchSwitchStep : AutotestStep {
      */
     private fun spawnLeftoverPresentation(server: MinecraftServer, tableId: Uuid, key: Uuid): UUID? {
         val level = server.overworld()
-        val entity = MahjongSoundTimelineEntity(world = level).apply {
+        val entity = MahjongSoundTimelineEntity(type = ModEntities.mahjongSoundTimeline, world = level).apply {
             val position = Vec3.atCenterOf(AutotestTable.POSITION)
             moveTo(position.x, position.y + 1.0, position.z, 0f, 0f)
             configure(tableId = tableId, soundId = LEFTOVER_SOUND_ID, volume = 1f, pitch = 1f, playAtGameTime = level.gameTime + STRETCHED_TICKS)

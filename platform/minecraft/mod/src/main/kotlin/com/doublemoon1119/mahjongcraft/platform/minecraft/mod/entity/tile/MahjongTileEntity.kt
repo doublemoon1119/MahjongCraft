@@ -14,8 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.NonBlocking
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.RecheckedManagedEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongDiceEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.MahjongTileItem
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.data.MahjongTileItemStackData
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModItems
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TableBusyContribution
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TableBusyKind
@@ -58,7 +57,7 @@ import kotlin.uuid.toJavaUuid
  * @param world 實體所屬世界。
  */
 class MahjongTileEntity(
-    type: EntityType<out MahjongTileEntity> = ModEntities.mahjongTile,
+    type: EntityType<out MahjongTileEntity>,
     world: Level,
 ) : AnimatedMahjongEntity<MahjongTilePose>(type, world),
     RecheckedManagedEntity,
@@ -507,7 +506,7 @@ class MahjongTileEntity(
 
     /** 建立保留目前牌面 asset key 的麻將牌物品。 */
     private fun asItemStack(): ItemStack = ItemStack(ModItems.MAHJONG_TILE).also {
-        MahjongTileItem.writeTileAssetKey(it, tileAssetKey)
+        MahjongTileItemStackData.write(it, tileAssetKey)
     }
 
     /** 創造模式中鍵複製自由牌。牌局管理中的牌不公開其隱藏牌面。 */

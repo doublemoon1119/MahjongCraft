@@ -10,7 +10,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedOwne
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTableNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.RecheckedManagedEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
 import net.minecraft.core.BlockPos
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
@@ -24,7 +23,7 @@ import kotlin.uuid.Uuid
 
 /** 等待中遊戲的三行公開提示。由 [managedTableId] 管理並在所屬桌子失效時自行銷毀。 */
 class MahjongLobbyInfoEntity(
-    type: EntityType<out MahjongLobbyInfoEntity> = ModEntities.mahjongLobbyInfo,
+    type: EntityType<out MahjongLobbyInfoEntity>,
     world: Level,
 ) : AnimatedMahjongEntity<Nothing>(type, world),
     HiddenDebugHitboxEntity,

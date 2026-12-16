@@ -3,7 +3,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongStoolBlock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
 import net.minecraft.core.BlockPos
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.world.damagesource.DamageSource
@@ -28,7 +27,7 @@ import net.minecraft.world.phys.Vec3
  * @param world 實體所屬世界。
  */
 class MahjongStoolSeatEntity(
-    type: EntityType<out MahjongStoolSeatEntity> = ModEntities.mahjongStoolSeat,
+    type: EntityType<out MahjongStoolSeatEntity>,
     world: Level,
 ) : MahjongEntity(type, world) {
     /** 是否還需要確認同一張凳子沒有其他座位。坐下入口新建的座位在生成前已確認。 */

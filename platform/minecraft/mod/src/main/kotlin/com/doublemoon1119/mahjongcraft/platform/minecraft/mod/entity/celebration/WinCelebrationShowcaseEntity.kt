@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationSte
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTableNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TablePresentationEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
@@ -23,7 +22,7 @@ import kotlin.uuid.Uuid
  * @param world 實體所屬世界。
  */
 class WinCelebrationShowcaseEntity(
-    type: EntityType<out WinCelebrationShowcaseEntity> = ModEntities.winCelebrationShowcase,
+    type: EntityType<out WinCelebrationShowcaseEntity>,
     world: Level,
 ) : TablePresentationEntity(type, world) {
     /** 所屬麻將桌。 */

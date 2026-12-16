@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile
 
 import net.minecraft.server.level.ServerLevel
+import net.minecraft.world.entity.EntityType
 import java.util.UUID
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
@@ -26,13 +27,20 @@ object ManagedTileEntityIds {
     /**
      * 建立一張受管理的牌，尚未加入世界。實體 UUID 由 [matchId] 與 [tileId] 導出。
      *
+     * @param type 麻將牌實體型別。
      * @param level 牌所在的伺服器世界。
      * @param tableId 所屬麻將桌。
      * @param matchId 所屬場次。
      * @param tileId 邏輯牌識別碼。
      * @return 新的牌實體。
      */
-    fun create(level: ServerLevel, tableId: Uuid, matchId: Uuid, tileId: Uuid): MahjongTileEntity = MahjongTileEntity(world = level).apply {
+    fun create(
+        type: EntityType<out MahjongTileEntity>,
+        level: ServerLevel,
+        tableId: Uuid,
+        matchId: Uuid,
+        tileId: Uuid,
+    ): MahjongTileEntity = MahjongTileEntity(type = type, world = level).apply {
         setUUID(entityId(matchId, tileId).toJavaUuid())
         assignToTable(tableId, matchId, tileId)
     }

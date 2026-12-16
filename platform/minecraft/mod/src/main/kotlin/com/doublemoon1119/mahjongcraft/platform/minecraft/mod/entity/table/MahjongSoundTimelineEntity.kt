@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationSte
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTableNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TablePresentationEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
@@ -21,7 +20,7 @@ import kotlin.uuid.Uuid
  * @param world 實體所屬世界。
  */
 class MahjongSoundTimelineEntity(
-    type: EntityType<out MahjongSoundTimelineEntity> = ModEntities.mahjongSoundTimeline,
+    type: EntityType<out MahjongSoundTimelineEntity>,
     world: Level,
 ) : TablePresentationEntity(type, world) {
     /** 所屬麻將桌。 */

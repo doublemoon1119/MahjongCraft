@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigUpdateResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldAdmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
@@ -76,7 +77,7 @@ internal class AutotestCollisionConfig {
         runtime.events.onServerStarted { server ->
             val level = server.overworld()
             val spawn = level.sharedSpawnPos
-            val tile = MahjongTileEntity(world = level).apply { moveTo(spawn.x + 0.5, spawn.y.toDouble(), spawn.z + 0.5, 0f, 0f) }
+            val tile = MahjongTileEntity(type = ModEntities.mahjongTile, world = level).apply { moveTo(spawn.x + 0.5, spawn.y.toDouble(), spawn.z + 0.5, 0f, 0f) }
             val added = level.addFreshEntity(tile)
             lateTile = added to tile.physicalCollisionEnabled
             tile.discard()

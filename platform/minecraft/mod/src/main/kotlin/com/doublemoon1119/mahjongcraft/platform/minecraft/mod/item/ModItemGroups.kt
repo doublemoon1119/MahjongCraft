@@ -1,8 +1,9 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftModMetadata
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.MahjongTileItem
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModBlocks
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModItems
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftItemGroupKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.STANDARD_TILE_ASSET_KEYS

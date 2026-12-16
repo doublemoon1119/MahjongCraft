@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.Mahjon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MeldActionPopupTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.TileActionPopupKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.ActiveDiceRolls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.toMahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.DebugWorldCommands
@@ -103,7 +104,7 @@ class DebugAnimationCommand(
         val endGameTime = revealGameTime + DiceRollAnimationSpec.EXTRA_VIEWING_TICKS
         activeDiceRolls.registerPreview { rollKey ->
             val dice = placements.zip(points).map { (placement, point) ->
-                MahjongDiceEntity(world = world).apply {
+                MahjongDiceEntity(type = ModEntities.mahjongDice, world = world).apply {
                     moveTo(
                         placement.finalPosition.x,
                         placement.finalPosition.y,
@@ -120,7 +121,7 @@ class DebugAnimationCommand(
                     )
                 }.also(world::addFreshEntity)
             }
-            val stage = DiceRollPresentationEntity(world = world).apply {
+            val stage = DiceRollPresentationEntity(type = ModEntities.diceRollPresentation, world = world).apply {
                 moveTo(
                     layout.controllerX + DEBUG_BLOCK_CENTER,
                     layout.controllerY + DEBUG_TABLETOP_HEIGHT + DiceRollPresentationEntity.HEIGHT_ABOVE_TABLETOP,

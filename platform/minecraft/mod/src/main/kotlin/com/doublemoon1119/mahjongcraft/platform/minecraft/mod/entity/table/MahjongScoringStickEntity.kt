@@ -13,8 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.RecheckedMa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.TablePropIdentityNbt
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.MahjongScoringStickItem
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.data.MahjongScoringStickItemStackData
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModItems
 import com.doublemoon1119.mahjongcraft.platform.minecraft.stick.MahjongScoringStickDenomination
 import net.minecraft.nbt.CompoundTag
@@ -42,7 +41,7 @@ import kotlin.uuid.Uuid
  * @param world 實體所屬世界。
  */
 class MahjongScoringStickEntity(
-    type: EntityType<out MahjongScoringStickEntity> = ModEntities.mahjongScoringStick,
+    type: EntityType<out MahjongScoringStickEntity>,
     world: Level,
 ) : AnimatedMahjongEntity<Nothing>(type, world),
     MatchOwnedTableProp,
@@ -232,7 +231,7 @@ class MahjongScoringStickEntity(
 
     /** 建立保留目前面額的點棒物品。 */
     private fun asItemStack(): ItemStack = ItemStack(ModItems.MAHJONG_SCORING_STICK).also {
-        MahjongScoringStickItem.writeDenomination(it, denomination)
+        MahjongScoringStickItemStackData.write(it, denomination)
     }
 
     /** 創造模式中鍵複製自由點棒。牌局管理中的點棒不提供物品。 */

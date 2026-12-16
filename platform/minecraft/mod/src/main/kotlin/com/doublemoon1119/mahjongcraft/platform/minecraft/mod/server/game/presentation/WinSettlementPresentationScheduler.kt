@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.WinSettlementRevealTimingSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.WinSettlementSoundCueSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.WinSettlementWinnerSnapshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.overlay.PersistentTableOverlayCoordinator
@@ -128,7 +129,7 @@ class WinSettlementPresentationScheduler(
             readingTicks = reveal.readingTicks,
         )
         val soundCues = buildSoundCues(winners, reveal, timing, scoreRevealDelayTicks)
-        val stage = WinSettlementPresentationEntity(world = world).apply {
+        val stage = WinSettlementPresentationEntity(type = ModEntities.winSettlementPresentation, world = world).apply {
             bindPresentation(presentationKey)
             configure(
                 tableId = tableId,

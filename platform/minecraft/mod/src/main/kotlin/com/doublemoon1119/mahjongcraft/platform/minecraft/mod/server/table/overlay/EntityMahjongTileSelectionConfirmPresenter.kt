@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.over
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileSelectionConfirmEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.cleanup.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTileSelectionConfirmPresentation
@@ -64,7 +65,7 @@ class EntityMahjongTileSelectionConfirmPresenter(
                 seatIndex = presentation.seatIndex,
                 segmentIndex = segmentIndex,
             )
-            val panel = MahjongTileSelectionConfirmEntity(world = world).apply {
+            val panel = MahjongTileSelectionConfirmEntity(type = ModEntities.mahjongTileSelectionConfirm, world = world).apply {
                 assignToHolder(
                     tableId = presentation.tableId,
                     matchId = presentation.matchId,

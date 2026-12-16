@@ -57,6 +57,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.Mahjon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.ManagedTileEntityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestServerTable.Companion.playerId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomMemberCandidateResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldAssembly
@@ -1209,11 +1210,11 @@ internal class AutotestServerRunner(private val koin: Koin) {
         checkOwnership(server, table, matchId = matchId) { tableId, ownerMatchId ->
             val level = server.overworld()
             listOf(
-                "tile" to ManagedTileEntityIds.create(level, tableId, ownerMatchId, Uuid.random()),
-                "point stick" to MahjongScoringStickEntity(world = level).apply { assignMatchOwner(tableId, ownerMatchId) },
-                "round info" to MahjongRoundInfoEntity(world = level).apply { assignToTable(tableId, ownerMatchId) },
-                "player info" to MahjongPlayerInfoEntity(world = level).apply { assignToTable(tableId, ownerMatchId, table.position) },
-                "tile selection confirm button" to MahjongTileSelectionConfirmEntity(world = level).apply {
+                "tile" to ManagedTileEntityIds.create(ModEntities.mahjongTile, level, tableId, ownerMatchId, Uuid.random()),
+                "point stick" to MahjongScoringStickEntity(type = ModEntities.mahjongScoringStick, world = level).apply { assignMatchOwner(tableId, ownerMatchId) },
+                "round info" to MahjongRoundInfoEntity(type = ModEntities.mahjongRoundInfo, world = level).apply { assignToTable(tableId, ownerMatchId) },
+                "player info" to MahjongPlayerInfoEntity(type = ModEntities.mahjongPlayerInfo, world = level).apply { assignToTable(tableId, ownerMatchId, table.position) },
+                "tile selection confirm button" to MahjongTileSelectionConfirmEntity(type = ModEntities.mahjongTileSelectionConfirm, world = level).apply {
                     assignToHolder(
                         tableId = tableId,
                         matchId = ownerMatchId,
@@ -1286,7 +1287,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
      * @param tableId 指派的牌桌識別碼。
      * @return 房間提示。
      */
-    private fun lobbyInfo(server: MinecraftServer, table: AutotestServerTable, tableId: Uuid): Entity = MahjongLobbyInfoEntity(world = server.overworld()).apply { assignToTable(tableId, table.position) }
+    private fun lobbyInfo(server: MinecraftServer, table: AutotestServerTable, tableId: Uuid): Entity = MahjongLobbyInfoEntity(type = ModEntities.mahjongLobbyInfo, world = server.overworld()).apply { assignToTable(tableId, table.position) }
 
     /** 三張牌桌再開一場，等各桌機器人的決策時間都開始倒數。 */
     private suspend fun AutotestServerContext.startSecondMatch() {

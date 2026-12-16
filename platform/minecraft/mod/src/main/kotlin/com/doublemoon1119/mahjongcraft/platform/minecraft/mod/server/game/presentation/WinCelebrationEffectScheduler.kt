@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration.WinCelebrationEffectEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.action.TileEntityLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.DecisionTimerScheduler
@@ -78,7 +79,7 @@ class WinCelebrationEffectScheduler(
             return
         }
         val targetEntityId = tile.uuid.toKotlinUuid()
-        val effect = WinCelebrationEffectEntity(world = world).apply {
+        val effect = WinCelebrationEffectEntity(type = ModEntities.winCelebrationEffect, world = world).apply {
             bindPresentation(presentationKey)
             configure(
                 tableId = tableId,

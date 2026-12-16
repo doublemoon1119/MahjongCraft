@@ -1,8 +1,7 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.AchievementStatisticIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModRegistrar
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement.MahjongAchievementCriterion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.registerCriterion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import net.minecraft.core.registries.Registries

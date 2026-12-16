@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongDicePoint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongScoringStickEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.ManagedTileEntityIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.server.MinecraftServer
 import net.minecraft.world.entity.Entity
@@ -97,8 +98,8 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
             val level = server.overworld()
             if (!entitySectionManager(level).canPositionTick(chunk)) return@onServer null
             listOf(
-                ManagedTileEntityIds.create(level, tableId, matchId, Uuid.random()),
-                MahjongScoringStickEntity(world = level).apply { assignMatchOwner(tableId, matchId) },
+                ManagedTileEntityIds.create(ModEntities.mahjongTile, level, tableId, matchId, Uuid.random()),
+                MahjongScoringStickEntity(type = ModEntities.mahjongScoringStick, world = level).apply { assignMatchOwner(tableId, matchId) },
             ).mapIndexed { index, entity ->
                 entity.moveTo(origin.x + index, origin.y, origin.z, 0f, 0f)
                 entity.takeIf { level.addFreshEntity(it) }
@@ -211,7 +212,7 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
         check("The client confirmation record has the aborted opening's dice", confirmations.allConfirmed(opening.diceIds), "dice ${opening.diceIds}")
         // 重新載入沿用原本的識別碼，原本的實體曾確認過；客戶端移除原本的骰子與點數面板、過一次同步界線之後才開始另一份紀錄，
         // 只記重新載入的實例。
-        val stageId = onServer { server -> DiceRollPresentationEntity(world = server.overworld()).apply { load(opening.savedStage) }.uuid }
+        val stageId = onServer { server -> DiceRollPresentationEntity(type = ModEntities.diceRollPresentation, world = server.overworld()).apply { load(opening.savedStage) }.uuid }
         val originals = opening.diceIds + stageId
         val gone = awaitSyncBoundary() && waitUntil { originals.none { id -> clientEntity(id) != null } }
         if (!check("The client has removed the aborted opening's dice and result stage before they are reloaded", gone)) return
@@ -389,7 +390,7 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
         rollKey: Uuid,
         position: Vec3 = Vec3.atCenterOf(AutotestTable.POSITION).add(0.0, 1.0, 0.0),
         startDelayTicks: Int = 0,
-    ): MahjongDiceEntity = MahjongDiceEntity(world = server.overworld()).apply {
+    ): MahjongDiceEntity = MahjongDiceEntity(type = ModEntities.mahjongDice, world = server.overworld()).apply {
         moveTo(position.x, position.y, position.z, 0f, 0f)
         assignToTable(tableId = tableId, matchId = matchId, rollKey = rollKey)
         confirmDisplay()
@@ -415,7 +416,7 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
     ): DiceRollPresentationEntity {
         val level = server.overworld()
         val end = level.gameTime + ending
-        return DiceRollPresentationEntity(world = level).apply {
+        return DiceRollPresentationEntity(type = ModEntities.diceRollPresentation, world = level).apply {
             moveTo(position.x, position.y, position.z, 0f, 0f)
             configure(
                 tableId = tableId,
@@ -444,7 +445,7 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
      * @return 加入世界的骰子識別碼。
      */
     private fun reloadDie(server: MinecraftServer, dice: CompoundTag): UUID {
-        val die = MahjongDiceEntity(world = server.overworld()).apply { load(dice) }
+        val die = MahjongDiceEntity(type = ModEntities.mahjongDice, world = server.overworld()).apply { load(dice) }
         die.setUUID(UUID.randomUUID())
         check(server.overworld().addFreshEntity(die)) { "The reloaded ${die.type} was not added" }
         return die.uuid
@@ -461,7 +462,7 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
      */
     private fun reload(server: MinecraftServer, dice: CompoundTag, stage: CompoundTag, fresh: Boolean): List<UUID> {
         val level = server.overworld()
-        return listOf(MahjongDiceEntity(world = level).apply { load(dice) }, DiceRollPresentationEntity(world = level).apply { load(stage) }).map { entity ->
+        return listOf(MahjongDiceEntity(type = ModEntities.mahjongDice, world = level).apply { load(dice) }, DiceRollPresentationEntity(type = ModEntities.diceRollPresentation, world = level).apply { load(stage) }).map { entity ->
             if (fresh) entity.setUUID(UUID.randomUUID())
             check(level.addFreshEntity(entity)) { "The reloaded ${entity.type} was not added" }
             entity.uuid

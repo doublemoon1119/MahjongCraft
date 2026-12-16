@@ -18,7 +18,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.RecheckedMa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.DistinctFailureGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableOverlayVisibility
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerScoreChange
@@ -42,7 +41,7 @@ import kotlin.uuid.Uuid
  * @param world 實體所屬世界。
  */
 class MahjongPlayerInfoEntity(
-    type: EntityType<out MahjongPlayerInfoEntity> = ModEntities.mahjongPlayerInfo,
+    type: EntityType<out MahjongPlayerInfoEntity>,
     world: Level,
 ) : AnimatedMahjongEntity<Nothing>(type, world),
     HiddenDebugHitboxEntity,

@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEnti
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.DiceRollPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongDiceEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongDicePoint
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.cleanup.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
@@ -74,7 +75,7 @@ class EntityMahjongDiceRollPresenter(
             MahjongDiceTableLayout.maxStartDelayTicks(presentation.dice.size) + DiceRollAnimationSpec.DEFAULT_DURATION_TICKS
         val endGameTime = revealGameTime + DiceRollAnimationSpec.EXTRA_VIEWING_TICKS
         val newDice = placements.zip(presentation.dice).map { (placement, dicePresentation) ->
-            MahjongDiceEntity(world = world).apply {
+            MahjongDiceEntity(type = ModEntities.mahjongDice, world = world).apply {
                 setUUID(dicePresentation.entityId.toJavaUuid())
                 moveTo(
                     placement.finalPosition.x,
@@ -94,7 +95,7 @@ class EntityMahjongDiceRollPresenter(
                 )
             }
         }
-        val stage = DiceRollPresentationEntity(world = world).apply {
+        val stage = DiceRollPresentationEntity(type = ModEntities.diceRollPresentation, world = world).apply {
             setUUID(presentation.stageEntityId.toJavaUuid())
             moveTo(
                 controllerPos.x + BLOCK_CENTER,

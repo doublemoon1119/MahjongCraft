@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.MatchSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.WinSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongSoundTimelineEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import net.minecraft.nbt.CompoundTag
@@ -44,12 +45,12 @@ internal class SavedTablePresentation(val create: (Level) -> TablePresentationEn
  */
 internal fun saveTablePresentation(entity: TablePresentationEntity): SavedTablePresentation = SavedTablePresentation(
     create = when (entity) {
-        is WinSettlementPresentationEntity -> { level -> WinSettlementPresentationEntity(world = level) }
-        is ExhaustiveDrawSettlementPresentationEntity -> { level -> ExhaustiveDrawSettlementPresentationEntity(world = level) }
-        is MatchSettlementPresentationEntity -> { level -> MatchSettlementPresentationEntity(world = level) }
-        is WinCelebrationShowcaseEntity -> { level -> WinCelebrationShowcaseEntity(world = level) }
-        is WinCelebrationEffectEntity -> { level -> WinCelebrationEffectEntity(world = level) }
-        is MahjongSoundTimelineEntity -> { level -> MahjongSoundTimelineEntity(world = level) }
+        is WinSettlementPresentationEntity -> { level -> WinSettlementPresentationEntity(type = ModEntities.winSettlementPresentation, world = level) }
+        is ExhaustiveDrawSettlementPresentationEntity -> { level -> ExhaustiveDrawSettlementPresentationEntity(type = ModEntities.exhaustiveDrawSettlementPresentation, world = level) }
+        is MatchSettlementPresentationEntity -> { level -> MatchSettlementPresentationEntity(type = ModEntities.matchSettlementPresentation, world = level) }
+        is WinCelebrationShowcaseEntity -> { level -> WinCelebrationShowcaseEntity(type = ModEntities.winCelebrationShowcase, world = level) }
+        is WinCelebrationEffectEntity -> { level -> WinCelebrationEffectEntity(type = ModEntities.winCelebrationEffect, world = level) }
+        is MahjongSoundTimelineEntity -> { level -> MahjongSoundTimelineEntity(type = ModEntities.mahjongSoundTimeline, world = level) }
         else -> error("Not a known table presentation: ${entity.type}")
     },
     data = CompoundTag().also(entity::saveWithoutId),
@@ -154,7 +155,7 @@ private suspend fun AutotestContext.checkConfirmationControl(confirmations: Auto
     val control = onServer { server ->
         val level = server.overworld()
         val position = server.playerList.players.first().position()
-        val entity = MahjongSoundTimelineEntity(world = level).apply {
+        val entity = MahjongSoundTimelineEntity(type = ModEntities.mahjongSoundTimeline, world = level).apply {
             moveTo(position.x, position.y + 1.0, position.z, 0f, 0f)
             configure(tableId = previewTable, soundId = CONTROL_SOUND_ID, volume = 0f, pitch = 1f, playAtGameTime = level.gameTime + CONTROL_PLAY_TICKS)
             bindPresentation(active.previewKey(previewTable))
