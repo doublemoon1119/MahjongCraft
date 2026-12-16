@@ -209,7 +209,7 @@ internal object AutotestResourcesStep : AutotestStep {
         context.check(
             name = "All ${events.size} merged sound events are known",
             passed = events.isNotEmpty() && unregistered.isEmpty(),
-            detail = unregistered.take(MISSING_SAMPLE_SIZE).joinToString().ifEmpty { null },
+            detail = unregistered.take(MISSING_SAMPLE_SIZE).joinToString().ifEmpty { if (events.isEmpty()) "No merged sound event under $roots" else null },
         )
     }
 
