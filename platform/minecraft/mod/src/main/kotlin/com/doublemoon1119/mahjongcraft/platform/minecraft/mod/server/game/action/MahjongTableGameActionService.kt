@@ -45,8 +45,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decisi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.notification.ImmediatePlayerFeedback
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.PlayerReplyTarget
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldReplyGate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.PlayerReplyTarget
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldReplyGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.canReachEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.GameTurnStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback

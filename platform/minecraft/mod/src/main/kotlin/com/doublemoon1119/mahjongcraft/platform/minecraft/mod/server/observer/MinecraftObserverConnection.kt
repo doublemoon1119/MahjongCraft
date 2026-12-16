@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer
 
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverConnection
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldPacketRoutes
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldPacketRoutes
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.server.network.ServerGamePacketListenerImpl

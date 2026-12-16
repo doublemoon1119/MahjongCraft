@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world
 
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import kotlinx.coroutines.withContext

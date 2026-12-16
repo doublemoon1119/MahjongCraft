@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.environment.MinecraftE
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.animation.DebugAnimationCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.character.DebugSeatedParticipantCommand
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.decision.DebugDecisionCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.history.DebugHistoryCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugPresentationCommand
@@ -20,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldCommandLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.showcase.WinCelebrationShowcaseRegistry
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
@@ -83,7 +83,7 @@ class DebugCommand internal constructor(
     internal fun build(): LiteralArgumentBuilder<CommandSourceStack> {
         val lookup = WorldCommandLookup(holder)
 
-        fun <T> commands(handler: (DebugWorldServices) -> T): DebugWorldCommands<T> = DebugWorldCommands(lookup) { handler(it.debugServices()) }
+        fun <T> commands(handler: (DebugWorldServices) -> T): WorldCommands<T> = lookup.select { handler(it.debugServices()) }
         val presentation = DebugPresentationCommand.Tree(
             commands = commands { it.presentation },
             showcaseRegistry = showcaseRegistry,

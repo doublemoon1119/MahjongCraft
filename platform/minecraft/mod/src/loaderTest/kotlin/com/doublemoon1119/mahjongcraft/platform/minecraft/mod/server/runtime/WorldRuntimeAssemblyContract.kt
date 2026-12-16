@@ -17,13 +17,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.WorldScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap.WorldRuntimeLifecycle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap.WorldStopTimings
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DevelopmentWorldHook
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DevelopmentWorldPreparation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.MahjongCraftDevelopmentEntrypoint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableEndListeners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationHolds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinCelebrationRequestAdjusters
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.provide
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.world.DevelopmentWorldHook
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.world.DevelopmentWorldPreparation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.world.MahjongCraftDevelopmentEntrypoint
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.world.provide
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDirection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
@@ -48,6 +48,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.ent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatProvider
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.StoolSeatServiceLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldPacketRoutes
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldScopeSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryOutboxWriter
 import kotlinx.coroutines.CompletableDeferred

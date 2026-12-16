@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.PlayerReplyTarget
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldReplyGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.PlayerReplyTarget
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldReplyGate
 import net.minecraft.server.network.ServerGamePacketListenerImpl
 import kotlin.test.Test
 import kotlin.test.assertEquals

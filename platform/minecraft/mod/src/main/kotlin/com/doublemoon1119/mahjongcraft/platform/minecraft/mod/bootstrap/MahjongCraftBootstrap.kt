@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.MahjongRooms
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.MahjongTables
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.ModBlockRegistration
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.MahjongCraftDevelopmentEntrypoint
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.world.MahjongCraftDevelopmentEntrypoint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.ModItemGroups
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.ModItemRegistration
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModRegistrar
@@ -54,7 +54,7 @@ class MahjongCraftBootstrap(
         ModEntities.register(registrar)
         ModAchievements.register(registrar)
         val holder = koin.get<WorldRuntimeHolder>()
-        MahjongTables.install { level -> holder.findOwnedBy(level.server) }
+        MahjongTables.install { level -> holder.findOwnedBy(level.server)?.let(::RuntimeMahjongTableWorld) }
         MahjongRooms.installAdmission { entity -> entity.level().server?.let { holder.find(it, WorldEntryKind.BUSINESS) } != null }
         ModBlockRegistration.register(registrar = registrar, seatLookup = { level -> holder.find(level.server, WorldEntryKind.BUSINESS)?.services?.stoolSeatService })
         ModItemGroups.register(registrar)
@@ -62,10 +62,10 @@ class MahjongCraftBootstrap(
         WorldRuntimeLifecycle(koin = koin, developmentTools = developmentTools).install(events)
 
         val commands = WorldCommandLookup(holder)
-        ServerConfigCommand.register(events, commands)
-        HistoryCommand.register(events, commands)
-        RoomCommand.register(events, commands)
-        InGameCommand.register(events, commands)
+        ServerConfigCommand.register(events, commands.select { it.services.configCommand })
+        HistoryCommand.register(events, commands.select { it.services.historyCommand })
+        RoomCommand.register(events, commands.select { it.services.roomCommand })
+        InGameCommand.register(events, commands.select { it.services.inGameCommand })
         developmentTools.forEach { it.initialize(koin, events) }
 
         logger.info(koin.get<RuntimeMetadata>().initializationMessage())

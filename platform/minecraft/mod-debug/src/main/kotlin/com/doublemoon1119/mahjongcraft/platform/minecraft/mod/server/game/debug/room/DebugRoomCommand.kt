@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.room
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
 import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.arguments.StringArgumentType
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
@@ -72,7 +72,7 @@ internal class DebugRoomCommand(
          * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
          * @return `room` 指令節點。
          */
-        fun build(commands: DebugWorldCommands<DebugRoomCommand>): LiteralArgumentBuilder<CommandSourceStack> = literal(ROOM_SUBCOMMAND).then(
+        fun build(commands: WorldCommands<DebugRoomCommand>): LiteralArgumentBuilder<CommandSourceStack> = literal(ROOM_SUBCOMMAND).then(
             literal(START_SUBCOMMAND).then(
                 argument(SEAT_ARGUMENT, IntegerArgumentType.integer(0))
                     .executes { context ->

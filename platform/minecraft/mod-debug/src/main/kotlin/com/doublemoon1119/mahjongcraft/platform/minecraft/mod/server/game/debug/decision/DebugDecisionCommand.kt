@@ -32,10 +32,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.Mahjon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPlayerTableScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewEntityLifecycle
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.suggestAsync
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.suggestAsync
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.decision.DebugDecisionActionIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardReadinessAnalyzer
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RiichiGameAction
@@ -594,7 +594,7 @@ class DebugDecisionCommand(
          * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
          * @return `decision_hud` 指令節點。
          */
-        fun buildDecisionHudCommand(commands: DebugWorldCommands<DebugDecisionCommand>): LiteralArgumentBuilder<CommandSourceStack> = DecisionHudRuleGroup.entries.fold(
+        fun buildDecisionHudCommand(commands: WorldCommands<DebugDecisionCommand>): LiteralArgumentBuilder<CommandSourceStack> = DecisionHudRuleGroup.entries.fold(
             initial = literal(DECISION_HUD_SUBCOMMAND).then(
                 literal(CLEAR_ARGUMENT).executes { context -> commands.execute(context.source) { it.clearDecisionHud(context.source) } },
             ),
@@ -614,7 +614,7 @@ class DebugDecisionCommand(
          * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
          * @return `rule_decision` 指令節點。
          */
-        fun buildRuleDecisionCommand(commands: DebugWorldCommands<DebugDecisionCommand>): LiteralArgumentBuilder<CommandSourceStack> = literal(RULE_DECISION_SUBCOMMAND)
+        fun buildRuleDecisionCommand(commands: WorldCommands<DebugDecisionCommand>): LiteralArgumentBuilder<CommandSourceStack> = literal(RULE_DECISION_SUBCOMMAND)
             .then(
                 literal(START_ARGUMENT)
                     .then(

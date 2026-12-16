@@ -19,8 +19,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.Play
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldScopeSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.AiSeatPlacementService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldScopeSource
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import kotlin.test.AfterTest

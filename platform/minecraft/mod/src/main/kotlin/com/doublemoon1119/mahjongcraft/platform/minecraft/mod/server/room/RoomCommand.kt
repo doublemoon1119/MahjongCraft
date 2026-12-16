@@ -7,8 +7,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.Minecraft
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.LocatedMahjongTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomConfigScreenCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldCommandLookup
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.suggestAsync
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.suggestAsync
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
@@ -339,7 +339,7 @@ class RoomCommand(
          * @param events 提供指令登記時機的伺服器事件來源。
          * @param commands 以指令來源找出所屬存檔的查找。
          */
-        fun register(events: ServerEvents, commands: WorldCommandLookup) {
+        fun register(events: ServerEvents, commands: WorldCommands<RoomCommand>) {
             events.onRegisterCommands { dispatcher ->
                 dispatcher.register(
                     literal(MinecraftModMetadata.MOD_ID)
@@ -349,31 +349,31 @@ class RoomCommand(
                                     literal("join")
                                         .then(
                                             argument(TABLE_ARGUMENT, StringArgumentType.word())
-                                                .suggests { context, builder -> commands.suggest(context.source, builder) { it.services.roomCommand.suggestReachableTables(context, builder) } }
-                                                .executes { context -> commands.execute(context.source) { it.services.roomCommand.join(context) } },
+                                                .suggests { context, builder -> commands.suggest(context.source, builder) { it.suggestReachableTables(context, builder) } }
+                                                .executes { context -> commands.execute(context.source) { it.join(context) } },
                                         ),
                                 )
                                 .then(
                                     literal("leave")
                                         .then(
                                             argument(TABLE_ARGUMENT, StringArgumentType.word())
-                                                .suggests { context, builder -> commands.suggest(context.source, builder) { it.services.roomCommand.suggestReachableTables(context, builder) } }
-                                                .executes { context -> commands.execute(context.source) { it.services.roomCommand.leave(context) } },
+                                                .suggests { context, builder -> commands.suggest(context.source, builder) { it.suggestReachableTables(context, builder) } }
+                                                .executes { context -> commands.execute(context.source) { it.leave(context) } },
                                         ),
                                 )
-                                .then(literal("ready").executes { context -> commands.execute(context.source) { it.services.roomCommand.ready(context.source) } })
-                                .then(literal("start").executes { context -> commands.execute(context.source) { it.services.roomCommand.start(context.source) } })
+                                .then(literal("ready").executes { context -> commands.execute(context.source) { it.ready(context.source) } })
+                                .then(literal("start").executes { context -> commands.execute(context.source) { it.start(context.source) } })
                                 .then(
                                     literal("ai")
                                         .then(
                                             literal("add")
-                                                .executes { context -> commands.execute(context.source) { it.services.roomCommand.addAi(context.source, strategyKey = null) } }
+                                                .executes { context -> commands.execute(context.source) { it.addAi(context.source, strategyKey = null) } }
                                                 .then(
                                                     argument(STRATEGY_ARGUMENT, StringArgumentType.string())
-                                                        .suggests { context, builder -> commands.suggest(context.source, builder) { it.services.roomCommand.suggestAiStrategies(context, builder) } }
+                                                        .suggests { context, builder -> commands.suggest(context.source, builder) { it.suggestAiStrategies(context, builder) } }
                                                         .executes { context ->
                                                             commands.execute(context.source) {
-                                                                it.services.roomCommand.addAi(
+                                                                it.addAi(
                                                                     source = context.source,
                                                                     strategyKey = StringArgumentType.getString(context, STRATEGY_ARGUMENT),
                                                                 )
@@ -385,11 +385,11 @@ class RoomCommand(
                                             literal("strategy")
                                                 .then(
                                                     argument(TARGET_ARGUMENT, StringArgumentType.string())
-                                                        .suggests { context, builder -> commands.suggest(context.source, builder) { it.services.roomCommand.suggestAiTargets(context, builder) } }
+                                                        .suggests { context, builder -> commands.suggest(context.source, builder) { it.suggestAiTargets(context, builder) } }
                                                         .then(
                                                             argument(STRATEGY_ARGUMENT, StringArgumentType.string())
-                                                                .suggests { context, builder -> commands.suggest(context.source, builder) { it.services.roomCommand.suggestAiStrategies(context, builder) } }
-                                                                .executes { context -> commands.execute(context.source) { it.services.roomCommand.changeAiStrategy(context) } },
+                                                                .suggests { context, builder -> commands.suggest(context.source, builder) { it.suggestAiStrategies(context, builder) } }
+                                                                .executes { context -> commands.execute(context.source) { it.changeAiStrategy(context) } },
                                                         ),
                                                 ),
                                         ),
@@ -398,11 +398,11 @@ class RoomCommand(
                                     literal("kick")
                                         .then(
                                             argument(TARGET_ARGUMENT, StringArgumentType.string())
-                                                .suggests { context, builder -> commands.suggest(context.source, builder) { it.services.roomCommand.suggestAllTargets(context, builder) } }
-                                                .executes { context -> commands.execute(context.source) { it.services.roomCommand.kick(context) } },
+                                                .suggests { context, builder -> commands.suggest(context.source, builder) { it.suggestAllTargets(context, builder) } }
+                                                .executes { context -> commands.execute(context.source) { it.kick(context) } },
                                         ),
                                 )
-                                .then(literal("config").executes { context -> commands.execute(context.source) { it.services.roomCommand.showConfig(context.source) } }),
+                                .then(literal("config").executes { context -> commands.execute(context.source) { it.showConfig(context.source) } }),
                         ),
                 )
             }

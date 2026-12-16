@@ -19,11 +19,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MeldAc
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.TileActionPopupKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.toMahjongTableFacing
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewDefaults
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewEntityLifecycle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugTilePreviewSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.TileAnimationSteps
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.support.DebugVirtualTableLayoutFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
@@ -410,7 +410,7 @@ class DebugAnimationCommand(
          * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
          * @return `dice` 指令節點。
          */
-        internal fun buildDiceCommand(commands: DebugWorldCommands<DebugAnimationCommand>): LiteralArgumentBuilder<CommandSourceStack> = literal(DICE_SUBCOMMAND)
+        internal fun buildDiceCommand(commands: WorldCommands<DebugAnimationCommand>): LiteralArgumentBuilder<CommandSourceStack> = literal(DICE_SUBCOMMAND)
             .executes { ctx -> commands.execute(ctx.source) { it.previewDice(ctx.source, DEFAULT_DEBUG_DICE_COUNT) } }
             .then(literal(TWO_DICE_ARGUMENT).executes { ctx -> commands.execute(ctx.source) { it.previewDice(ctx.source, 2) } })
             .then(literal(THREE_DICE_ARGUMENT).executes { ctx -> commands.execute(ctx.source) { it.previewDice(ctx.source, 3) } })
@@ -423,7 +423,7 @@ class DebugAnimationCommand(
          * @param tilePreview 提供牌面補全的共用支援。
          * @return `deal` 指令節點。
          */
-        internal fun buildDealCommand(commands: DebugWorldCommands<DebugAnimationCommand>, tilePreview: DebugTilePreviewSupport): LiteralArgumentBuilder<CommandSourceStack> = tilePreview.withOptionalTileArgument(literal(DEAL_SUBCOMMAND)) { source, tile -> commands.execute(source) { it.previewDeal(source, tile) } }
+        internal fun buildDealCommand(commands: WorldCommands<DebugAnimationCommand>, tilePreview: DebugTilePreviewSupport): LiteralArgumentBuilder<CommandSourceStack> = tilePreview.withOptionalTileArgument(literal(DEAL_SUBCOMMAND)) { source, tile -> commands.execute(source) { it.previewDeal(source, tile) } }
 
         /**
          * 建立 `draw [tile]` 子指令。
@@ -432,7 +432,7 @@ class DebugAnimationCommand(
          * @param tilePreview 提供牌面補全的共用支援。
          * @return `draw` 指令節點。
          */
-        internal fun buildDrawCommand(commands: DebugWorldCommands<DebugAnimationCommand>, tilePreview: DebugTilePreviewSupport): LiteralArgumentBuilder<CommandSourceStack> = tilePreview.withOptionalTileArgument(literal(DRAW_SUBCOMMAND)) { source, tile -> commands.execute(source) { it.previewDraw(source, tile) } }
+        internal fun buildDrawCommand(commands: WorldCommands<DebugAnimationCommand>, tilePreview: DebugTilePreviewSupport): LiteralArgumentBuilder<CommandSourceStack> = tilePreview.withOptionalTileArgument(literal(DRAW_SUBCOMMAND)) { source, tile -> commands.execute(source) { it.previewDraw(source, tile) } }
 
         /**
          * 建立 `discard [tile]` 子指令。
@@ -441,7 +441,7 @@ class DebugAnimationCommand(
          * @param tilePreview 提供牌面補全的共用支援。
          * @return `discard` 指令節點。
          */
-        internal fun buildDiscardCommand(commands: DebugWorldCommands<DebugAnimationCommand>, tilePreview: DebugTilePreviewSupport): LiteralArgumentBuilder<CommandSourceStack> = tilePreview.withOptionalTileArgument(literal(DISCARD_SUBCOMMAND)) { source, tile -> commands.execute(source) { it.previewDiscard(source, tile) } }
+        internal fun buildDiscardCommand(commands: WorldCommands<DebugAnimationCommand>, tilePreview: DebugTilePreviewSupport): LiteralArgumentBuilder<CommandSourceStack> = tilePreview.withOptionalTileArgument(literal(DISCARD_SUBCOMMAND)) { source, tile -> commands.execute(source) { it.previewDiscard(source, tile) } }
 
         /**
          * 建立 `meld <chi|pon|kan|added_kan> [tile]` 子指令。
@@ -450,7 +450,7 @@ class DebugAnimationCommand(
          * @param tilePreview 提供牌面補全的共用支援。
          * @return `meld` 指令節點。
          */
-        internal fun buildMeldCommand(commands: DebugWorldCommands<DebugAnimationCommand>, tilePreview: DebugTilePreviewSupport): LiteralArgumentBuilder<CommandSourceStack> = literal(MELD_SUBCOMMAND)
+        internal fun buildMeldCommand(commands: WorldCommands<DebugAnimationCommand>, tilePreview: DebugTilePreviewSupport): LiteralArgumentBuilder<CommandSourceStack> = literal(MELD_SUBCOMMAND)
             .then(
                 tilePreview.withOptionalTileArgument(literal(CHI_ARGUMENT)) { source, tile ->
                     commands.execute(source) { it.previewMeld(source, MeldType.Chi, tile) }

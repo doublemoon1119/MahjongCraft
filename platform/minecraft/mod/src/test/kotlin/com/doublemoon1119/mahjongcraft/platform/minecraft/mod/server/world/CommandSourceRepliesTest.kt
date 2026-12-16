@@ -1,5 +1,7 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.get
 import net.minecraft.commands.CommandSource
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.network.chat.Component

@@ -3,9 +3,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.debug.StressDebugKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.debugOptionsArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.parseDebugOptions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.scenario.HeadlessHistoryScenarios
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.STRESS_MAX_TABLES
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressRampPlan
@@ -144,7 +144,7 @@ class DebugStressCommand(
          * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
          * @return 壓力測試指令節點。
          */
-        fun build(commands: DebugWorldCommands<DebugStressCommand>): LiteralArgumentBuilder<CommandSourceStack> = literal(STRESS_SUBCOMMAND)
+        fun build(commands: WorldCommands<DebugStressCommand>): LiteralArgumentBuilder<CommandSourceStack> = literal(STRESS_SUBCOMMAND)
             .then(
                 literal(FIXED_SUBCOMMAND).then(
                     scenarioArgument().then(
@@ -173,7 +173,7 @@ class DebugStressCommand(
          * @return 接好執行器與選項引數的原節點。
          */
         private fun <T : ArgumentBuilder<CommandSourceStack, T>> withOptions(
-            commands: DebugWorldCommands<DebugStressCommand>,
+            commands: WorldCommands<DebugStressCommand>,
             node: T,
             mode: (CommandContext<CommandSourceStack>) -> StressTestMode,
         ): T = node

@@ -179,10 +179,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomMe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.TableOccupancyReplies
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEventRouter
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldOpenCheck
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldReplyGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldScopeSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.AiSeatPlacementService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.EntityMahjongSeatingPresenter
@@ -234,6 +231,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.Server
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.TickMonotonicClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.WorldSimulationTicks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.WorldTickWaiter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.OpenWorlds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldOpenCheck
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldReplyGate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldScopeSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTileSelectionConfirmPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoPresenter
@@ -274,7 +275,7 @@ val modServerModule = module {
     single<CoreExtensionRegistries>()
     single<NativeExtensionRegistries>()
 
-    single<WorldRuntimeHolder>()
+    single<WorldRuntimeHolder>() bind OpenWorlds::class
     single<WorldEventRouter>()
     // 程序常駐的座位 provider 只保存查找，每次解析時才以世界找出所屬存檔的乘坐服務。
     single<StoolSeatServiceLookup> {

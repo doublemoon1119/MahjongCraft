@@ -9,7 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigUpdateResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.retentionPolicy
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldOpenCheck
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldOpenCheck
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock

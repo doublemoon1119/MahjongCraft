@@ -4,8 +4,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldCommandLookup
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.suggestAsync
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.suggestAsync
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.toDisplayText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
@@ -254,33 +254,33 @@ class InGameCommand(
          * @param events 提供指令登記時機的伺服器事件來源。
          * @param commands 以指令來源找出所屬存檔的查找。
          */
-        fun register(events: ServerEvents, commands: WorldCommandLookup) {
+        fun register(events: ServerEvents, commands: WorldCommands<InGameCommand>) {
             events.onRegisterCommands { dispatcher ->
                 dispatcher.register(
                     literal(MinecraftModMetadata.MOD_ID)
                         .then(
                             literal("game")
-                                .then(literal("hand").executes { context -> commands.execute(context.source) { it.services.inGameCommand.hand(context.source) } })
+                                .then(literal("hand").executes { context -> commands.execute(context.source) { it.hand(context.source) } })
                                 .then(
                                     literal("discard")
                                         .then(
                                             argument(TILE_ARGUMENT, StringArgumentType.string())
-                                                .suggests { context, builder -> commands.suggest(context.source, builder) { it.services.inGameCommand.suggestHandTiles(context, builder) } }
-                                                .executes { context -> commands.execute(context.source) { it.services.inGameCommand.discard(context) } },
+                                                .suggests { context, builder -> commands.suggest(context.source, builder) { it.suggestHandTiles(context, builder) } }
+                                                .executes { context -> commands.execute(context.source) { it.discard(context) } },
                                         ),
                                 )
                                 .then(
                                     literal("action")
                                         .then(
                                             argument(ACTION_ARGUMENT, StringArgumentType.string())
-                                                .suggests { context, builder -> commands.suggest(context.source, builder) { it.services.inGameCommand.suggestActions(context, builder) } }
-                                                .executes { context -> commands.execute(context.source) { it.services.inGameCommand.act(context, emptyList()) } }
+                                                .suggests { context, builder -> commands.suggest(context.source, builder) { it.suggestActions(context, builder) } }
+                                                .executes { context -> commands.execute(context.source) { it.act(context, emptyList()) } }
                                                 .then(
                                                     argument(ACTION_TILES_ARGUMENT, StringArgumentType.greedyString())
-                                                        .suggests { context, builder -> commands.suggest(context.source, builder) { it.services.inGameCommand.suggestActionTiles(context, builder) } }
+                                                        .suggests { context, builder -> commands.suggest(context.source, builder) { it.suggestActionTiles(context, builder) } }
                                                         .executes { context ->
                                                             commands.execute(context.source) {
-                                                                it.services.inGameCommand.act(context, parseTileTokens(context, ACTION_TILES_ARGUMENT))
+                                                                it.act(context, parseTileTokens(context, ACTION_TILES_ARGUMENT))
                                                             }
                                                         },
                                                 ),

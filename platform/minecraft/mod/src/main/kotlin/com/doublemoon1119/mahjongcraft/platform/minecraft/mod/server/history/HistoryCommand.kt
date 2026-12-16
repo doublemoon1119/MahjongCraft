@@ -9,7 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.history.storage.cachedSnapsho
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftConfigCommandKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldCommandLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.historyCleanupPreviewMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.historyCleanupReportMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.historyStatusMessage
@@ -220,7 +220,7 @@ class HistoryCommand(
          * @param events 提供指令登記時機的伺服器事件來源。
          * @param commands 以指令來源找出所屬存檔的查找。
          */
-        fun register(events: ServerEvents, commands: WorldCommandLookup) {
+        fun register(events: ServerEvents, commands: WorldCommands<HistoryCommand>) {
             events.onRegisterCommands { dispatcher ->
                 dispatcher.register(
                     literal(MinecraftModMetadata.MOD_ID)
@@ -229,29 +229,29 @@ class HistoryCommand(
                                 .requires { source -> source.hasPermission(REQUIRED_PERMISSION_LEVEL) }
                                 .then(
                                     literal(STATUS_SUBCOMMAND).executes { context ->
-                                        commands.execute(context.source) { it.services.historyCommand.status(context.source) }
+                                        commands.execute(context.source) { it.status(context.source) }
                                     },
                                 )
                                 .then(
                                     literal(RETRY_SUBCOMMAND).executes { context ->
-                                        commands.execute(context.source) { it.services.historyCommand.retry(context.source) }
+                                        commands.execute(context.source) { it.retry(context.source) }
                                     },
                                 )
                                 .then(
                                     literal(STORAGE_SUBCOMMAND).executes { context ->
-                                        commands.execute(context.source) { it.services.historyCommand.storage(context.source) }
+                                        commands.execute(context.source) { it.storage(context.source) }
                                     },
                                 )
                                 .then(
                                     literal(CLEANUP_SUBCOMMAND)
                                         .then(
                                             literal(PREVIEW_SUBCOMMAND).executes { context ->
-                                                commands.execute(context.source) { it.services.historyCommand.cleanupPreview(context.source) }
+                                                commands.execute(context.source) { it.cleanupPreview(context.source) }
                                             },
                                         )
                                         .then(
                                             literal(RUN_SUBCOMMAND).executes { context ->
-                                                commands.execute(context.source) { it.services.historyCommand.cleanupRun(context.source) }
+                                                commands.execute(context.source) { it.cleanupRun(context.source) }
                                             },
                                         ),
                                 ),

@@ -8,12 +8,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tickrate.AutotestObservationPauses
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tickrate.AutotestTickRateOwners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DecisionTimerHolds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DevelopmentWorldHook
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DevelopmentWorldPreparation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.EntitySpawnRefusals
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.HumanCommandObservers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.InitialDealProbes
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.MahjongCraftDevelopmentEntrypoint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.RemovedMatchClearListeners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.ReturnToRoomHolds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableEndListeners
@@ -21,7 +18,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableP
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationSettlementListeners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinCelebrationRequestAdjusters
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPresentationProbes
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.provide
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.world.DevelopmentWorldHook
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.world.DevelopmentWorldPreparation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.world.MahjongCraftDevelopmentEntrypoint
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.world.provide
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.ServerStopRunner.StopStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestPacketGate

@@ -10,8 +10,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftModMetadata
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPlayerTableScope
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiMatchProgressionPolicy
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
@@ -183,7 +183,7 @@ class DebugProgressionCommand(
          * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
          * @return 包含各預覽情境的指令節點。
          */
-        fun buildMatchProgressionCommand(commands: DebugWorldCommands<DebugProgressionCommand>): LiteralArgumentBuilder<CommandSourceStack> = literal(MATCH_PROGRESSION_SUBCOMMAND).then(
+        fun buildMatchProgressionCommand(commands: WorldCommands<DebugProgressionCommand>): LiteralArgumentBuilder<CommandSourceStack> = literal(MATCH_PROGRESSION_SUBCOMMAND).then(
             MatchProgressionPreview.entries.fold(literal(RIICHI_ARGUMENT)) { node, preview ->
                 node.then(
                     literal(preview.commandName).executes { context ->

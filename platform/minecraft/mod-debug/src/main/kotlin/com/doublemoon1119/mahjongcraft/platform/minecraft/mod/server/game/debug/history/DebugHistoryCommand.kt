@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.debug.HistoryDebugKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.DebugWorldCommands
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.prefixedConfigMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HistoryGenerationStartResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixtures
@@ -142,7 +142,7 @@ class DebugHistoryCommand(
          * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
          * @return 歷史指令節點。
          */
-        fun build(commands: DebugWorldCommands<DebugHistoryCommand>): LiteralArgumentBuilder<CommandSourceStack> = literal(HISTORY_SUBCOMMAND)
+        fun build(commands: WorldCommands<DebugHistoryCommand>): LiteralArgumentBuilder<CommandSourceStack> = literal(HISTORY_SUBCOMMAND)
             .then(
                 literal(GENERATE_SUBCOMMAND)
                     .then(

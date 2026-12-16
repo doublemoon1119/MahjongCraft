@@ -1,5 +1,6 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue

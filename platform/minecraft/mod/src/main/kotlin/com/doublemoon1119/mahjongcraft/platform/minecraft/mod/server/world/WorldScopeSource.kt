@@ -1,7 +1,8 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world
 
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.WinRoundContinuationResolution
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.get
 import net.minecraft.server.MinecraftServer
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
@@ -30,7 +31,7 @@ class WorldScopeSource(val server: MinecraftServer) {
 
     /** 組裝完成、發布前綁定的執行環境。綁定前為 null，綁定後不再改變。 */
     @Volatile
-    var runtime: WorldRuntime? = null
+    var runtime: OpenWorld? = null
         private set
 
     /**
@@ -38,7 +39,7 @@ class WorldScopeSource(val server: MinecraftServer) {
      *
      * @param runtime 這次開啟的執行環境。
      */
-    internal fun bindRuntime(runtime: WorldRuntime) {
+    internal fun bindRuntime(runtime: OpenWorld) {
         check(this.runtime == null) { "The runtime of this world is already bound" }
         this.runtime = runtime
     }

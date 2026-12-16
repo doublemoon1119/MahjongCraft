@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldAdmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.OpenWorlds
 import net.minecraft.server.MinecraftServer
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
@@ -20,7 +21,7 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
  */
 @OptIn(ExperimentalAtomicApi::class)
 @MahjongCraftPlatformApi
-class WorldRuntimeHolder {
+class WorldRuntimeHolder : OpenWorlds {
     /** 目前的執行環境。沒有開啟存檔時為 null。 */
     private val current = AtomicReference<WorldRuntime?>(null)
 
@@ -31,7 +32,7 @@ class WorldRuntimeHolder {
      * @param kind 入口的種類。
      * @return 目前的執行環境屬於 [server] 而且收到 [kind] 時回傳它；否則為 null。
      */
-    fun find(server: MinecraftServer, kind: WorldEntryKind): WorldRuntime? = findOwnedBy(server)?.takeIf { it.admits(kind) }
+    override fun find(server: MinecraftServer, kind: WorldEntryKind): WorldRuntime? = findOwnedBy(server)?.takeIf { it.admits(kind) }
 
     /**
      * 取得屬於這個伺服器實例的執行環境，不看准入階段。
@@ -39,7 +40,7 @@ class WorldRuntimeHolder {
      * @param server 生命週期事件、清理或診斷的伺服器。
      * @return 目前發布的執行環境正是這個伺服器開啟的時候回傳它；否則為 null。
      */
-    fun findOwnedBy(server: MinecraftServer): WorldRuntime? = current.load()?.takeIf { it.server === server }
+    override fun findOwnedBy(server: MinecraftServer): WorldRuntime? = current.load()?.takeIf { it.server === server }
 
     /**
      * 取得目前發布的執行環境，不比對伺服器、不看階段。只給開啟流程撤除上一次的殘留。

@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world
 
 import com.doublemoon1119.mahjongcraft.flow.server.game.preference.HandSortPreferenceUpdateMode
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
@@ -51,9 +51,9 @@ internal object WorldPacketRoutes {
      * 為每個頻道向載入器註冊轉送到所屬存檔的接收器。
      *
      * @param json 線路序列化設定。
-     * @param holder 保存目前執行環境的 [WorldRuntimeHolder]。
+     * @param holder 找出開啟中存檔的 [OpenWorlds]。
      */
-    fun install(json: NetworkJson, holder: WorldRuntimeHolder) {
+    fun install(json: NetworkJson, holder: OpenWorlds) {
         serverChannels.forEach { channel -> route(channel, json, holder) }
     }
 
@@ -63,9 +63,9 @@ internal object WorldPacketRoutes {
      * @param T 頻道的線路 DTO 型別。
      * @param channel 頻道。
      * @param json 線路序列化設定。
-     * @param holder 保存目前執行環境的 [WorldRuntimeHolder]。
+     * @param holder 找出開啟中存檔的 [OpenWorlds]。
      */
-    private fun <T> route(channel: C2SChannel<T>, json: NetworkJson, holder: WorldRuntimeHolder) {
+    private fun <T> route(channel: C2SChannel<T>, json: NetworkJson, holder: OpenWorlds) {
         channel.registerServerReceiver(json) { server, listener, playerId ->
             val runtime = holder.find(server, WorldEntryKind.BUSINESS)
             if (runtime == null) {
@@ -80,7 +80,7 @@ internal object WorldPacketRoutes {
      * 在主執行緒重驗後把解碼後的封包交給收件時的存檔處理。
      *
      * @param T 頻道的線路 DTO 型別。
-     * @param holder 保存目前執行環境的 [WorldRuntimeHolder]。
+     * @param holder 找出開啟中存檔的 [OpenWorlds]。
      * @param runtime 收件時找到的執行環境。
      * @param channel 頻道。
      * @param server 收到封包的伺服器。
@@ -90,8 +90,8 @@ internal object WorldPacketRoutes {
      * @return 重驗通過、存檔有處理並已呼叫時為 `true`。
      */
     internal fun <T> deliver(
-        holder: WorldRuntimeHolder,
-        runtime: WorldRuntime,
+        holder: OpenWorlds,
+        runtime: OpenWorld,
         channel: C2SChannel<T>,
         server: MinecraftServer,
         listener: ServerGamePacketListenerImpl,

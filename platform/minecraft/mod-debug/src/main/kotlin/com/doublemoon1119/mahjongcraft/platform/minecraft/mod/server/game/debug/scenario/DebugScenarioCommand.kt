@@ -5,8 +5,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatch
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomError
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.ManagedTileEntityIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioLoadResult
 import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
@@ -212,7 +212,7 @@ class DebugScenarioCommand(
          * @param registry 可供列舉與補全的除錯情境。
          * @return 情境指令節點。
          */
-        internal fun build(commands: DebugWorldCommands<DebugScenarioCommand>, registry: DebugGameScenarioRegistry): LiteralArgumentBuilder<CommandSourceStack> = literal(SCENARIO_SUBCOMMAND)
+        internal fun build(commands: WorldCommands<DebugScenarioCommand>, registry: DebugGameScenarioRegistry): LiteralArgumentBuilder<CommandSourceStack> = literal(SCENARIO_SUBCOMMAND)
             .then(literal(LIST_SUBCOMMAND).executes { context -> listScenarios(context, registry) })
             .then(
                 literal(LOAD_SUBCOMMAND).then(

@@ -3,8 +3,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.playSpaceCells
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldAdmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.location.TableControllerRef
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.MahjongTableSpace
@@ -27,7 +25,7 @@ object MahjongTables {
 
     /** MahjongCraft 初始化時提供、以伺服器世界找出這個伺服器所屬存檔（不看准入階段）的查找。初始化前為 null。 */
     @Volatile
-    private var lookup: ((ServerLevel) -> WorldRuntime?)? = null
+    private var lookup: ((ServerLevel) -> MahjongTableWorld?)? = null
 
     /**
      * 右鍵桌子任何一格時呼叫，開啟房間畫面。取代方塊 `use` 的內容。
@@ -54,8 +52,8 @@ object MahjongTables {
     ): InteractionResult {
         if (world.isClientSide) return InteractionResult.SUCCESS
         val level = world as? ServerLevel ?: return InteractionResult.FAIL
-        val services = requireLookup()(level)?.takeIf { it.admits(WorldEntryKind.BUSINESS) }?.services
-        if (services == null) {
+        val tables = requireLookup()(level)?.takeIf { it.admits(WorldEntryKind.BUSINESS) }
+        if (tables == null) {
             logger.trace("Ignored interaction with Mahjong table block at {}: no world runtime is ready", pos)
             return InteractionResult.PASS
         }
@@ -67,8 +65,7 @@ object MahjongTables {
             logger.warn("Rejected interaction with Mahjong table block at {}: no controller at {}", pos, controllerPos)
             return InteractionResult.FAIL
         }
-        services.tableLocationValidation.ensureRegistered(level, table)
-        services.roomService.openRoomScreen(table, serverPlayer)
+        tables.openRoomScreen(level, table, serverPlayer)
         return InteractionResult.SUCCESS
     }
 
@@ -95,9 +92,9 @@ object MahjongTables {
         controllerPos: BlockPos,
     ) {
         if (world !is ServerLevel) return
-        val runtime = requireLookup()(world)
-        val stopping = runtime?.admission == WorldAdmission.STOPPING && runtime.authorityLoaded
-        if (runtime == null || !(runtime.admits(WorldEntryKind.BUSINESS) || stopping)) {
+        val tables = requireLookup()(world)
+        val stopping = tables?.stoppingWithAuthority == true
+        if (tables == null || !(tables.admits(WorldEntryKind.BUSINESS) || stopping)) {
             logger.debug("Skipped Mahjong table removal at {}: no world runtime is ready", controllerPos)
             return
         }
@@ -108,9 +105,9 @@ object MahjongTables {
             return
         }
         if (stopping) {
-            runtime.services.replacedTableWorldCleanup.clear(world, table.tableId, table.pos)
+            tables.clearReplacedTable(world, table.tableId, table.pos)
         } else {
-            runtime.services.tableLifecycle.onBlockReplaced(world, TableControllerRef(table.tableId, table.pos.immutable()))
+            tables.onTableReplaced(world, TableControllerRef(table.tableId, table.pos.immutable()))
         }
     }
 
@@ -130,10 +127,10 @@ object MahjongTables {
      *
      * @param lookup 以伺服器世界找出這個伺服器所屬存檔的查找，不看准入階段。
      */
-    internal fun install(lookup: (ServerLevel) -> WorldRuntime?) {
+    internal fun install(lookup: (ServerLevel) -> MahjongTableWorld?) {
         this.lookup = lookup
     }
 
     /** @return 已安裝的查找。MahjongCraft 尚未初始化時拋出例外。 */
-    private fun requireLookup(): (ServerLevel) -> WorldRuntime? = checkNotNull(lookup) { "MahjongCraft has not initialized its table services yet" }
+    private fun requireLookup(): (ServerLevel) -> MahjongTableWorld? = checkNotNull(lookup) { "MahjongCraft has not initialized its table services yet" }
 }

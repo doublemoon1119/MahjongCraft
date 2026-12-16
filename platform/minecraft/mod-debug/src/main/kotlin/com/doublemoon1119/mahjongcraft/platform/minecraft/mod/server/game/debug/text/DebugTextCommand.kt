@@ -10,8 +10,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocab
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftConfigCommandKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigManager
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewDefaults
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.buildMatchResultChatText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.buildRoundResultChatText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.configShowMessage
@@ -216,7 +216,7 @@ class DebugTextCommand(
          * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
          * @return 可掛入 debug 指令樹的節點。
          */
-        fun buildHoveredTextCommand(commands: DebugWorldCommands<DebugTextCommand>): LiteralArgumentBuilder<CommandSourceStack> = literal(HOVERED_TEXT_SUBCOMMAND)
+        fun buildHoveredTextCommand(commands: WorldCommands<DebugTextCommand>): LiteralArgumentBuilder<CommandSourceStack> = literal(HOVERED_TEXT_SUBCOMMAND)
             .then(
                 literal(EXHAUSTIVE_DRAW_SETTLEMENT_ARGUMENT)
                     .executes { context -> commands.execute(context.source) { it.previewExhaustiveDrawSettlementHoveredText(context.source) } },
