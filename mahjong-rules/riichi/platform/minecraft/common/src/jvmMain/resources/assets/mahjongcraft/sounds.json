@@ -1,0 +1,30 @@
+{
+  "voice.riichi.chii": {
+    "subtitle": "subtitles.mahjongcraft.voice.riichi.chii",
+    "sounds": ["mahjongcraft:voice/riichi/chii"]
+  },
+  "voice.riichi.kan": {
+    "subtitle": "subtitles.mahjongcraft.voice.riichi.kan",
+    "sounds": ["mahjongcraft:voice/riichi/kan"]
+  },
+  "voice.riichi.pon": {
+    "subtitle": "subtitles.mahjongcraft.voice.riichi.pon",
+    "sounds": ["mahjongcraft:voice/riichi/pon"]
+  },
+  "voice.riichi.pull_north": {
+    "subtitle": "subtitles.mahjongcraft.voice.riichi.pull_north",
+    "sounds": ["mahjongcraft:voice/riichi/pull_north"]
+  },
+  "voice.riichi.riichi": {
+    "subtitle": "subtitles.mahjongcraft.voice.riichi.riichi",
+    "sounds": ["mahjongcraft:voice/riichi/riichi"]
+  },
+  "voice.riichi.ron": {
+    "subtitle": "subtitles.mahjongcraft.voice.riichi.ron",
+    "sounds": ["mahjongcraft:voice/riichi/ron"]
+  },
+  "voice.riichi.tsumo": {
+    "subtitle": "subtitles.mahjongcraft.voice.riichi.tsumo",
+    "sounds": ["mahjongcraft:voice/riichi/tsumo"]
+  }
+}

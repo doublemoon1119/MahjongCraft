@@ -4,20 +4,21 @@ import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.platform.minecraft.action.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionVocabulary
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionVocabularyDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftMahjongExtensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.BundledMinecraftMahjongExtensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.literalText
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileEmojiRegistryImpl
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.contents.TranslatableContents
 import kotlin.test.Test
@@ -28,12 +29,12 @@ import kotlin.uuid.Uuid
 class GameActionDisplayTextTest {
 
     private val displayNameRegistry = TileDisplayNameRegistryImpl().apply { BundledMinecraftMahjongExtensions.all.forEach { it.registerTileDisplayNames(this) } }
-    private val ruleModuleId = BuiltInRuleModuleIds.RIICHI
+    private val ruleModuleId = RiichiRuleModuleIds.RIICHI
     private val actionVocabulary = GameActionVocabularyRegistryImpl().apply {
         BuiltInMinecraftMahjongExtension.registerGameActionVocabulary(this)
-        BundledRiichiMinecraftExtension.registerGameActionVocabulary(this)
+        RiichiMinecraftMahjongExtension.registerGameActionVocabulary(this)
     }
-    private val exhaustiveDrawReasonDisplayNameRegistry = ExhaustiveDrawReasonDisplayNameRegistryImpl().apply { BundledRiichiMinecraftExtension.registerExhaustiveDrawReasonDisplayNames(this) }
+    private val exhaustiveDrawReasonDisplayNameRegistry = ExhaustiveDrawReasonDisplayNameRegistryImpl().apply { RiichiMinecraftMahjongExtension.registerExhaustiveDrawReasonDisplayNames(this) }
     private val assetRegistry = MinecraftTileAssetRegistryImpl().apply { BundledMinecraftMahjongExtensions.all.forEach { it.registerTileAssets(this) } }
     private val emojiRegistry = TileEmojiRegistryImpl().apply {
         BuiltInMinecraftMahjongExtension.registerTileEmojis(this)
@@ -102,7 +103,7 @@ class GameActionDisplayTextTest {
     fun `a rule overrides the default wording of an action`() {
         actionVocabulary.register(
             definition = GameActionVocabularyDefinition(
-                ruleModuleId = BuiltInRuleModuleIds.TAIWAN,
+                ruleModuleId = TaiwanRuleModuleIds.TAIWAN,
                 actionId = BuiltInGameActionIds.RON,
                 vocabulary = GameActionVocabulary(labelKey = "example.hud.win", messageKey = "example.message.win"),
             ),
@@ -110,7 +111,7 @@ class GameActionDisplayTextTest {
 
         val taiwanKey = (
             GameAction.Ron(Uuid.random())
-                .toDisplayText(fiveDot, BuiltInRuleModuleIds.TAIWAN, actionVocabulary, displayNameRegistry, assetRegistry, emojiRegistry, exhaustiveDrawReasonDisplayNameRegistry).contents as TranslatableContents
+                .toDisplayText(fiveDot, TaiwanRuleModuleIds.TAIWAN, actionVocabulary, displayNameRegistry, assetRegistry, emojiRegistry, exhaustiveDrawReasonDisplayNameRegistry).contents as TranslatableContents
             ).key
         val riichiKey = (
             GameAction.Ron(Uuid.random())

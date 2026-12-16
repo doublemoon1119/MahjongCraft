@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftMahjongExtensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftTestExtensions
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -10,7 +10,7 @@ class MahjongTileItemDataTest {
     /** 測試用的內建牌面 registry。 */
     private val registry: MinecraftTileAssetRegistry = MinecraftTileAssetRegistryImpl().apply {
         BuiltInMinecraftMahjongExtension.registerTileAssets(this)
-        BundledMinecraftMahjongExtensions.all.forEach { it.registerTileAssets(this) }
+        BundledMinecraftTestExtensions.all.forEach { it.registerTileAssets(this) }
         freeze()
     }
 

@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.buildlogic.verification
 
 import com.doublemoon1119.mahjongcraft.buildlogic.KOTLIN_API_VERSION_ALIAS
 import com.doublemoon1119.mahjongcraft.buildlogic.catalogVersion
+import com.doublemoon1119.mahjongcraft.buildlogic.isRuleTestFixturesModule
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTarget
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTargetCatalog
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.VerifyProvidedVersionsTask
@@ -47,6 +48,19 @@ class RepositoryVerificationPlugin : Plugin<Project> {
                 },
             )
         }
+        val verifySerialNames = project.tasks.register(
+            "verifySerialNames",
+            VerifySerialNamesTask::class.java,
+        ) {
+            group = "verification"
+            description = "Fails if a @Serializable declaration in a format module has no @SerialName."
+            this.rootDirectory.set(rootDirectory)
+            formatProjectDirectories.set(
+                project.provider {
+                    project.rootProject.allprojects.filter { it.path in FORMAT_PROJECT_PATHS }.map { it.projectDir }
+                },
+            )
+        }
         val verifyProjectVersionPolicy = project.tasks.register(
             "verifyProjectVersionPolicy",
             VerifyProjectVersionPolicyTask::class.java,
@@ -57,6 +71,22 @@ class RepositoryVerificationPlugin : Plugin<Project> {
             projectVersions.set(project.provider { project.rootProject.allprojects.associate { it.path to it.version.toString() } })
             projectDirectories.set(project.provider { project.rootProject.allprojects.associate { it.path to it.projectDir } })
             releaseTrainVersions.set(project.provider { releaseTrainVersions(project) })
+        }
+        val verifyModuleDependencies = project.tasks.register(
+            "verifyModuleDependencies",
+            VerifyModuleDependenciesTask::class.java,
+        ) {
+            group = "verification"
+            description = "Fails if a module depends on a built-in rule or a test fixture module against the architecture rules."
+            productionDependencies.set(project.provider { project.declaredProjectDependencies(production = true) })
+            allDependencies.set(project.provider { project.declaredProjectDependencies(production = false) })
+            testFixtureProjects.set(
+                project.provider {
+                    project.rootProject.allprojects
+                        .filter { it.path.startsWith(":testing:") || it.isRuleTestFixturesModule() }
+                        .mapTo(sortedSetOf()) { it.path }
+                },
+            )
         }
         val verifyModuleReadmes = project.tasks.register("verifyModuleReadmes", VerifyModuleReadmesTask::class.java) {
             group = "verification"
@@ -107,7 +137,9 @@ class RepositoryVerificationPlugin : Plugin<Project> {
             dependsOn(
                 verifyNoDocsTempReferences,
                 verifyJsonFormatBoundary,
+                verifySerialNames,
                 verifyProjectVersionPolicy,
+                verifyModuleDependencies,
                 verifyModuleReadmes,
                 verifyMarkdownLinks,
                 verifyProvidedVersions,
@@ -124,15 +156,18 @@ private const val MINECRAFT_LANG_DIRECTORY: String = "platform/minecraft/common/
 /** 開發專用 debug 模組的語系檔目錄，相對於 root project。 */
 private const val DEBUG_MINECRAFT_LANG_DIRECTORY: String = "platform/minecraft/common-debug/src/jvmMain/resources/assets/mahjongcraft/lang"
 
-/** 依 key 排序的語系檔目錄：MahjongCraft 本體與開發專用 debug 模組，相對於 root project。 */
-private val SORTED_MINECRAFT_LANG_DIRECTORIES: List<String> = listOf(MINECRAFT_LANG_DIRECTORY, DEBUG_MINECRAFT_LANG_DIRECTORY)
+/** 內建規則的 Minecraft 顯示模組的語系檔目錄，相對於 root project。 */
+private val RULE_MINECRAFT_LANG_DIRECTORIES: List<String> = listOf("riichi", "taiwan").map { rule ->
+    "mahjong-rules/$rule/platform/minecraft/common/src/jvmMain/resources/assets/mahjongcraft/lang"
+}
 
-/** 檢查 key 是否有使用的語系檔目錄：MahjongCraft 本體、開發專用 debug 模組與範例擴充，相對於 root project。 */
-private val MINECRAFT_LANG_DIRECTORIES: List<String> = listOf(
-    MINECRAFT_LANG_DIRECTORY,
-    DEBUG_MINECRAFT_LANG_DIRECTORY,
-    "example/platform/minecraft/common/src/jvmMain/resources/assets/mahjongcraft_example/lang",
-)
+/** 依 key 排序的語系檔目錄：MahjongCraft 本體、內建規則與開發專用 debug 模組，相對於 root project。 */
+private val SORTED_MINECRAFT_LANG_DIRECTORIES: List<String> =
+    listOf(MINECRAFT_LANG_DIRECTORY) + RULE_MINECRAFT_LANG_DIRECTORIES + DEBUG_MINECRAFT_LANG_DIRECTORY
+
+/** 檢查 key 是否有使用的語系檔目錄：MahjongCraft 本體、內建規則、開發專用 debug 模組與範例擴充，相對於 root project。 */
+private val MINECRAFT_LANG_DIRECTORIES: List<String> = SORTED_MINECRAFT_LANG_DIRECTORIES +
+    "example/platform/minecraft/common/src/jvmMain/resources/assets/mahjongcraft_example/lang"
 
 /** 正式程式碼不得使用 JSON 型別的 project。序列化格式只屬於存檔、網路 DTO 與平台轉接層。 */
 private val JSON_FREE_PROJECT_PATHS: Set<String> = setOf(
@@ -140,10 +175,20 @@ private val JSON_FREE_PROJECT_PATHS: Set<String> = setOf(
     ":mahjong-ai",
     ":mahjong-flow:mahjong-flow-common",
     ":mahjong-flow:mahjong-flow-server",
+    ":mahjong-flow:mahjong-flow-server-api",
     ":mahjong-flow:mahjong-flow-client",
     ":mahjong-extension-api",
-    ":mahjong-bundled-extensions",
-    ":example:example-mahjong-extension",
+    ":mahjong-rules:riichi:mahjong-rules-riichi",
+    ":mahjong-rules:taiwan:mahjong-rules-taiwan",
+    ":example:example-rule",
+)
+
+/** 資料格式模組；其中每個 `@Serializable` 宣告都要有明確的 `@SerialName`。 */
+private val FORMAT_PROJECT_PATHS: Set<String> = setOf(
+    ":mahjong-format:mahjong-format-protocol",
+    ":mahjong-format:mahjong-format-persistence",
+    ":mahjong-rules:riichi:mahjong-rules-riichi",
+    ":mahjong-rules:taiwan:mahjong-rules-taiwan",
 )
 
 /** version policy 使用的 release train 版本名稱。 */
@@ -151,9 +196,11 @@ private val RELEASE_TRAIN_VERSION_NAMES: List<String> = listOf(
     "minecraft-mod-version",
     "logic-version",
     "flow-version",
+    "format-version",
     "ai-version",
     "extension-api-version",
-    "bundled-extensions-version",
+    "rules-version",
+    "storage-version",
 )
 
 /**

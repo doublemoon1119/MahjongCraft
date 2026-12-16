@@ -5,8 +5,8 @@ import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
 import com.doublemoon1119.mahjongcraft.ai.RandomAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.RegisteredAiStrategyServices
 import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
-import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.ai.registerBuiltInAiStrategies
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
@@ -22,9 +22,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverBase
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.state.AuthoritativeStatePersistenceCodec
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionExecutor
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiTurnDriver
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomaticGameCommandResolver
@@ -47,52 +46,52 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DrawTileUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.GetLegalActionsUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RespondToDiscardUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RespondToRobbingUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateCleaner
-import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateRestorer
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.observer.DefaultObserverViewProjector
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverRole
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.JoinRoomUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.session.ServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeRuntimeEndedException
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.time.MonotonicClockImpl
+import com.doublemoon1119.mahjongcraft.format.persistence.state.AuthoritativeStatePersistenceCodec
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.component.internal.initializeRuleComponents
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiTableComponents
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiWallProgress
+import com.doublemoon1119.mahjongcraft.logic.component.platform.initializeRuleComponents
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInMatchEndReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile.DiscardEntry
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.PendingRobbingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
-import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializer
+import com.doublemoon1119.mahjongcraft.logic.table.platform.GameInitializer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.FakeServerThread
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.FakeTickScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationAdmissionHistory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.TablePresentationQueue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.TablePresentationSessionState
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledComponentValidator
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledWinCelebrationCueResolverRegistry
+import com.doublemoon1119.mahjongcraft.rules.riichi.extension.RiichiMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiWallProgress
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledComponentValidator
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledWinCelebrationCueResolverRegistry
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.failOnSkippedHistoryEvent
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBuiltInAiStrategies
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.testRoundRandomness
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -790,7 +789,7 @@ class AuthoritativeStateRecoveryIntegrationTest {
         )
 
         /** 日麻規則 registry。 */
-        private val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        private val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
 
         /** 全新 server session 的權威 store。 */
         val store = AuthoritativeStateStore()
@@ -799,7 +798,7 @@ class AuthoritativeStateRecoveryIntegrationTest {
         val roomRepository = RoomRepositoryImpl(store)
 
         /** 恢復後使用的 Game repository。 */
-        val gameRepository = componentValidatedGameRepository(store)
+        val gameRepository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
 
         /** 恢復後使用的 membership repository。 */
         val memberships = PlayerMembershipRepositoryImpl()
@@ -822,9 +821,9 @@ class AuthoritativeStateRecoveryIntegrationTest {
         /** 重新排定決策後同步場地的出口，測試可在同步時觀察還原到一半的狀態。 */
         val venueSync = RecordingObserverVenueSynchronizer()
 
-        /** 衍生 session 狀態恢復服務。 */
-        private val restorer = ServerSessionStateRestorer(
-            stateStore = store,
+        /** 這個 session 的權威狀態入口，以正式的恢復與清除元件讀入存檔與清除衍生狀態。 */
+        private val authority = ServerSessionAuthority(
+            store = store,
             memberships = memberships,
             decisionTimerManager = timerManager,
             decisionAvailabilityService = GameDecisionAvailabilityService(
@@ -832,6 +831,7 @@ class AuthoritativeStateRecoveryIntegrationTest {
                 timerManager = timerManager,
                 synchronizer = venueSync,
             ),
+            offlineMatchPause = OfflineMatchPause(gameRepository, PlayerPresence.ALWAYS_ONLINE, clock),
         )
 
         /** 讀不到資料時回報的麻將資料狀態。 */
@@ -840,14 +840,7 @@ class AuthoritativeStateRecoveryIntegrationTest {
         /** 以正式還原與清除流程接上保存容器的持久化。 */
         val persistence = AuthoritativeStatePersistence(
             codec = codec,
-            store = store,
-            stateRestorer = restorer,
-            stateCleaner = ServerSessionStateCleaner(
-                stateStore = store,
-                membershipRepository = memberships,
-                decisionTimerManager = timerManager,
-                offlineMatchPause = OfflineMatchPause(gameRepository, PlayerPresence.ALWAYS_ONLINE, clock),
-            ),
+            authority = authority,
             characterRegistry = testCharacterRegistry(),
             dataStatus = dataStatus,
             presentationAdmission = presentationAdmission,
@@ -903,10 +896,10 @@ class AuthoritativeStateRecoveryIntegrationTest {
                 services = RegisteredAiStrategyServices(
                     moduleRegistry = moduleRegistry,
                     extensionActionRegistry = ExtensionGameActionAiRegistry(moduleRegistry),
-                    opponentModelRegistry = OpponentModelRegistry().apply { BundledRiichiExtension.registerOpponentModels(this) },
+                    opponentModelRegistry = OpponentModelRegistry().apply { RiichiMahjongExtension.registerOpponentModels(this) },
                 ),
             ).apply {
-                registerBuiltInAiStrategies()
+                registerBuiltInAiStrategies(this)
             },
             visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
             moduleRegistry = moduleRegistry,
@@ -923,8 +916,7 @@ class AuthoritativeStateRecoveryIntegrationTest {
             val savedState = MahjongAuthoritativeSavedData.create(codec, testCharacterRegistry()).apply { update(source) }
             val nbt = savedState.writeData(CompoundTag())
             val restored = MahjongAuthoritativeSavedData.fromNbt(nbt, codec, testCharacterRegistry()).snapshot
-            store.load(restored)
-            restorer.restore(restored)
+            authority.installLoadedState(restored)
         }
 
         /**
@@ -996,7 +988,7 @@ class AuthoritativeStateRecoveryIntegrationTest {
             winPresentationHandoff = WinPresentationHandoff(),
             winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
             winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply {
-                BundledRiichiExtension.registerWinSettlementDetailResolvers(this)
+                RiichiMahjongExtension.registerWinSettlementDetailResolvers(this)
                 freeze()
             },
             postActionExhaustiveDrawResolverRegistry = PostActionExhaustiveDrawResolverRegistry().apply { freeze() },
@@ -1022,7 +1014,7 @@ class AuthoritativeStateRecoveryIntegrationTest {
             winPresentationHandoff = WinPresentationHandoff(),
             winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
             winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply {
-                BundledRiichiExtension.registerWinSettlementDetailResolvers(this)
+                RiichiMahjongExtension.registerWinSettlementDetailResolvers(this)
                 freeze()
             },
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,

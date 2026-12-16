@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.model
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.applyTo
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.applyTo
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory

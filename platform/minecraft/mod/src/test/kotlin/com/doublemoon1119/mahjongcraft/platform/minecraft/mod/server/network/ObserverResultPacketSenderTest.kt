@@ -1,9 +1,7 @@
-@file:OptIn(MahjongCraftInternalApi::class)
-
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchResultPlayer
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundResult
@@ -11,7 +9,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundResultKind
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPlayer
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverResultSendOutcome
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDirection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
@@ -25,7 +22,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Wor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.FakeTableStateDeliveryEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateTicket
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledNetworkJson
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledNetworkJson
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import net.minecraft.network.FriendlyByteBuf

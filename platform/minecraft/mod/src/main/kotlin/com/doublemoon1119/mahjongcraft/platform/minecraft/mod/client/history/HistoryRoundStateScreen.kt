@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryParticipantSummaryDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayPlayerStateDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundPositionDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundStateDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryWinDetailValueDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryParticipantSummaryDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayPlayerStateDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundPositionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryWinDetailValueDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CycleButtonInput

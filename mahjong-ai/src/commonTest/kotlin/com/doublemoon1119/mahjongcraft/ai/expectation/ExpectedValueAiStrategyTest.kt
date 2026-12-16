@@ -20,9 +20,7 @@ import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.reacti
 import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.s
 import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.strategy
 import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.table
-import com.doublemoon1119.mahjongcraft.ai.riichi.RiichiOpponentModel
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiGameCommand
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTileSnapshot
@@ -30,26 +28,28 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileValue
 import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenCalculator
 import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenResult
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.PositionRules
 import com.doublemoon1119.mahjongcraft.logic.module.PositionView
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_GAME_ACTION
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.tile.RiichiTileComponents
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.tile.RiichiTileValues
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWallSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.rules.riichi.ai.RiichiOpponentModel
+import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiGameCommand
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RIICHI_GAME_ACTION
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.toRiichiSnapshotForTests
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.toRiichiSnapshotForTests
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -270,7 +270,7 @@ class ExpectedValueAiStrategyTest {
      */
     @Test
     fun `pulling a north values the extra pulled north dora`() {
-        val module = ThreePlayerRiichiRuleModule(BuiltInRuleModuleIds.RIICHI_THREE_PLAYER, ThreePlayerRiichiRuleConfig())
+        val module = ThreePlayerRiichiRuleModule(RiichiRuleModuleIds.THREE_PLAYER, ThreePlayerRiichiRuleConfig())
         val self = player(
             wind = Wind.SOUTH,
             hand = hand(
@@ -278,7 +278,7 @@ class ExpectedValueAiStrategyTest {
                 drawn = Tile.Honor.North,
             ),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = listOf(player(Wind.EAST), self, player(Wind.WEST)),
             config = ThreePlayerRiichiRuleConfig(),
             components = riichiTableComponents(potPoints = 0),

@@ -2,8 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile
 
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
-import com.doublemoon1119.mahjongcraft.logic.base.internal.PublicHandOrder
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
+import com.doublemoon1119.mahjongcraft.logic.base.platform.PublicHandOrder
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPosition
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallSideArrangement
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallSideReference
@@ -12,8 +11,10 @@ import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePoseState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSide
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MahjongTileDimensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableTileLayoutProfile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftMahjongExtensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftTestExtensions
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.test.Test
@@ -342,8 +343,8 @@ class MahjongPlayerAreaLayoutTest {
 
     /** @return 內建台麻登記的桌面牌位配置。 */
     private fun taiwanTileLayout(): TableTileLayoutProfile = TableTileLayoutProfileRegistryImpl().apply {
-        BundledMinecraftMahjongExtensions.all.forEach { it.registerTableTileLayoutProfiles(this) }
-    }.profileFor(BuiltInRuleModuleIds.TAIWAN)
+        BundledMinecraftTestExtensions.all.forEach { it.registerTableTileLayoutProfiles(this) }
+    }.profileFor(TaiwanRuleModuleIds.TAIWAN)
 
     /**
      * 逐一產生測試用的牌區並計算位置。

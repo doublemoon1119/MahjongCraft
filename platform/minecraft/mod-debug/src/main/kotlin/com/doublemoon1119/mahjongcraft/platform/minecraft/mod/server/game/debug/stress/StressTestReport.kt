@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.stress
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryWriterStage
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryWriterStage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.GcTotals
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressHistoryMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressStepStage

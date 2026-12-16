@@ -2,8 +2,8 @@ package com.doublemoon1119.mahjongcraft.flow.common.observer.model
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSnapshot
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.HandReadinessSnapshot
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.HandReadinessSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import kotlin.uuid.Uuid
 

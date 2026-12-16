@@ -6,10 +6,10 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.ExhaustedWallRecording
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaimScope
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionWriteSource
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleFailureLedger
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.DepartedMatchListener

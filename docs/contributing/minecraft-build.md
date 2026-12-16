@@ -60,7 +60,10 @@ modules. General Gradle configuration, targets, examples and CI are in [Build](b
 - Loader modules call `includeSourcesOf` from build-logic to compile another project's sources and resources with
   their own, and for a module in a Minecraft version folder also the matching shared folder.
   `includeResourcesOf` packages only another project's resources, such as the textures and translations in
-  `:minecraft_common`. `includeTestSourcesOf` adds a test folder that only loader modules compile, such as
+  `:minecraft_common` and in the built-in rules' Minecraft modules. Language files and `sounds.json` exist in
+  several of these projects at the same path, so `mergeMinecraftJsonResources` merges them into one file per
+  path and fails when two projects define the same key; `verifyPackagedMinecraftJsonResources` checks that the
+  mod JAR contains every key. `includeTestSourcesOf` adds a test folder that only loader modules compile, such as
   the debug assembly test shared by the loader debug modules.
 - Modules that use the version mod module's access transformer, such as Forge modules, debug modules and the
   example's version module, read it through `minecraftModAccessTransformer()`. Forge and NeoForge modules call

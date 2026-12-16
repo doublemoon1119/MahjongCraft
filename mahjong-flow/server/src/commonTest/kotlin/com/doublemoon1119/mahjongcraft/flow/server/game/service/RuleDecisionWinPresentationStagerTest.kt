@@ -1,27 +1,27 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.service
 
-import com.doublemoon1119.mahjongcraft.bundled.BundledTaiwanExtension
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionWinOutcome
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailValue
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.TaiwanRoundOutcomeIds
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.TaiwanSpecialFlowerWinDetail
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.TaiwanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionWin
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaims
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionCredential
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanPlayerTileAreaIds
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tai.TaiwanTaiType
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tai.flower.calculateTaiwanSevenFlowers
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tile.TaiwanTileTypes
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.rules.taiwan.extension.TaiwanMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanRoundOutcomeIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanSpecialFlowerWinDetail
+import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinSettlementIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanPlayerTileAreaIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.flower.calculateTaiwanSevenFlowers
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -62,9 +62,9 @@ class RuleDecisionWinPresentationStagerTest {
             },
         )
         val winningFlowerId = robbedFlower.id
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val detailResolvers = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply {
-            BundledTaiwanExtension.registerWinSettlementDetailResolvers(this)
+            TaiwanMahjongExtension.registerWinSettlementDetailResolvers(this)
             freeze()
         }
         val handoff = WinPresentationHandoff()

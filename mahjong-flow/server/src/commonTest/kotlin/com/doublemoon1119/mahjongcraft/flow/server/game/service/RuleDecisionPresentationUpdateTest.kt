@@ -3,12 +3,12 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.service
 import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -19,7 +19,7 @@ class RuleDecisionPresentationUpdateTest {
     /** 桌況完全相同、也沒有中間步驟時，不送出任何步驟。 */
     @Test
     fun `unchanged table publishes no steps`() {
-        val table = FakeTableStateFactory.create(config = RiichiRuleConfig())
+        val table = FakeRiichiTableStateFactory.create(config = RiichiRuleConfig())
         val publisher = FakeGamePresentationPublisher()
 
         RuleDecisionPresentationUpdate(MATCH_ID, OPENING_GENERATION, table, table).publish(publisher)
@@ -72,7 +72,7 @@ class RuleDecisionPresentationUpdateTest {
     private fun exchange() = run {
         val handTile = FakeIdentifiedTileFactory.create(Tile.Honor.East)
         val wallTile = FakeIdentifiedTileFactory.create(Tile.Honor.South)
-        val previous = FakeTableStateFactory.create(
+        val previous = FakeRiichiTableStateFactory.create(
             config = RiichiRuleConfig(),
             players = listOf(FakeMahjongPlayerFactory.create(hand = Hand(tiles = listOf(handTile)))),
             tileWall = TileWall(listOf(wallTile)),

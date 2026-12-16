@@ -1,7 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.forge
 
-import com.doublemoon1119.mahjongcraft.extension.CoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.extension.platform.CoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.platform.forge.client.MahjongCraftForgeClient
 import com.doublemoon1119.mahjongcraft.platform.forge.development.MahjongCraftDevelopmentTools
 import com.doublemoon1119.mahjongcraft.platform.forge.di.forgeServerModule
 import com.doublemoon1119.mahjongcraft.platform.forge.loader.ForgeExtensionDiscovery
@@ -9,9 +10,9 @@ import com.doublemoon1119.mahjongcraft.platform.forge.loader.ForgeLoaderPlatform
 import com.doublemoon1119.mahjongcraft.platform.forge.loader.ForgeModRegistrar
 import com.doublemoon1119.mahjongcraft.platform.forge.loader.ForgePacketTransport
 import com.doublemoon1119.mahjongcraft.platform.forge.loader.ForgeServerEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.environment.MinecraftEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftPresentationRegistries
-import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap.MahjongCraftBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.di.modClientModule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.MahjongCraftExtensions

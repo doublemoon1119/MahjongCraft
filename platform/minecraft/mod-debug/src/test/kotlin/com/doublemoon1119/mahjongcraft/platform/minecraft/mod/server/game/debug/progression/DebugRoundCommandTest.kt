@@ -4,12 +4,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ForcedRoundEndResult
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.ForcedRoundEndDeclaration
 import com.doublemoon1119.mahjongcraft.logic.table.ForcedRoundEndParameter
 import com.doublemoon1119.mahjongcraft.logic.table.ForcedRoundEndParameterValues
@@ -19,10 +16,14 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.DebugOptionCandidate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.DebugOptionParse
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -49,11 +50,11 @@ class DebugRoundCommandTest {
      *
      * @param registerModules 註冊這個測試使用的規則模組。
      */
-    private class Fixtures(registerModules: MahjongModuleRegistryImpl.() -> Unit = { registerBundledRuleModules() }) {
+    private class Fixtures(registerModules: MahjongModuleRegistryImpl.() -> Unit = { registerBundledRuleModules(this) }) {
         val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true)
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val moduleRegistry = MahjongModuleRegistryImpl().apply(registerModules)
-        val table: TableState = FakeTableStateFactory.create(
+        val table: TableState = FakeRiichiTableStateFactory.create(
             players = listOf(Wind.EAST, Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(initialSeat = it) },
             config = RiichiRuleConfig(),
         )
@@ -87,7 +88,7 @@ class DebugRoundCommandTest {
     /** 日麻宣告的參數依列出順序成為選項，補全列出可選名稱與範圍，解析出對應的參數值。 */
     @Test
     fun `riichi parameters become options`() {
-        val declaration = RiichiRuleModule(BuiltInRuleModuleIds.RIICHI, RiichiRuleConfig()).forcedRoundEndDeclaration()
+        val declaration = RiichiRuleModule(RiichiRuleModuleIds.RIICHI, RiichiRuleConfig()).forcedRoundEndDeclaration()
         val options = ForcedRoundEndOptions.of(declaration)
 
         assertEquals(
@@ -173,7 +174,7 @@ class DebugRoundCommandTest {
         assertEquals(false, failed.ended)
         val reported = assertNotNull(failed.ruleFailure)
         assertEquals(matchId, reported.matchId)
-        assertEquals(BuiltInRuleModuleIds.RIICHI, reported.ruleModuleId)
+        assertEquals(RiichiRuleModuleIds.RIICHI, reported.ruleModuleId)
         assertSame(failure, reported.failure)
     }
 

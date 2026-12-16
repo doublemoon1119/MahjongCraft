@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room
 
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomSnapshot
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
@@ -11,7 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenR
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScrollState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScrollbarLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.VerticalScrollbar
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.tickCursor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.tickCursor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.ExcludedParticipantIdentity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
 import net.minecraft.client.gui.GuiGraphics

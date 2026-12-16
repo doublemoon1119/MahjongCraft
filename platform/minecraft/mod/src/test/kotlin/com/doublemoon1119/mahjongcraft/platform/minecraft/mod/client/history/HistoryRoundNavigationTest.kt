@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayIdentityDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayTransactionDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundEventsDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundPositionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayIdentityDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayTransactionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundPositionDto
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

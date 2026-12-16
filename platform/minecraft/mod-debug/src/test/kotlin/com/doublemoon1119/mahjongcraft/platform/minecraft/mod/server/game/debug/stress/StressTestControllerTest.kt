@@ -2,10 +2,10 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
-import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryScenario
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.LinkageIsolatingExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.StressTestHistorySource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HeadlessHistoryScenarios
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.RegisteredHistoryGenerationRuntimeFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressTestMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressTestStartResult
@@ -188,7 +188,7 @@ class StressTestControllerTest {
 
     private companion object {
         /** 開始指令使用的對局情境。 */
-        val SCENARIO: String = HeadlessHistoryScenario.entries.first().identifier
+        val SCENARIO: String = HeadlessHistoryScenarios.all.first().identifier
 
         /** 配置略過建構的物件。 */
         val unsafe: Unsafe = Unsafe::class.java.getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null) as Unsafe

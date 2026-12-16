@@ -1,20 +1,16 @@
-@file:OptIn(MahjongCraftInternalApi::class)
-
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network
 
+import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
-import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlResyncReplyDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlResyncRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlSnapshotDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.toDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.automaticControlSnapshotFor
-import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverDecisionProjector
-import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.session.ServerSessionAuthority
+import com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlResyncReplyDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlResyncRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlSnapshotDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.toDto
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.ClientRequestIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry
@@ -32,21 +28,25 @@ import kotlin.uuid.Uuid
  *   識別碼不是 UUID。客戶端據此結束等待，不改動它保存的自動操作狀態。
  * - 請求識別碼本身無效（空白或過長）時不回覆，因為回覆要原樣帶回它。
  *
- * @property stateStore 提供已發布的權威對局。
- * @property memberships 確認玩家仍屬於請求的桌。
+ * @param authority 這個世界 session 的權威狀態與玩家佔用關係；兩者一定屬於同一個 session。
  * @property tableStateDelivery 以請求時的桌子來源送出，並記下收件連線。
  * @property connections 玩家目前的連線。
  * @property moduleRegistry 解析規則支援的自動操作項目。
  * @property json 序列化網路訊息的設定。
  */
 class AutomaticControlResyncReplySender(
-    private val stateStore: AuthoritativeStateStore,
-    private val memberships: PlayerMembershipRepository,
+    authority: ServerSessionAuthority,
     private val tableStateDelivery: TableStateDelivery,
     private val connections: ObserverConnectionRegistry,
     private val moduleRegistry: MahjongModuleRegistry,
     private val json: NetworkJson,
 ) {
+    /** [authority] 的權威狀態儲存。 */
+    private val stateStore = authority.store
+
+    /** [authority] 的玩家佔用關係。 */
+    private val memberships = authority.memberships
+
     /**
      * 回覆一次重新同步請求。
      *

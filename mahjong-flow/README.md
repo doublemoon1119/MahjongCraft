@@ -3,7 +3,8 @@
 ## Purpose
 
 `mahjong-flow` groups the application-layer modules that connect domain rules to
-clients, servers, transport, and persistence.
+clients and servers. The data formats for transport and persistence live in
+[mahjong-format](../mahjong-format/README.md).
 
 ## Modules
 
@@ -11,15 +12,14 @@ clients, servers, transport, and persistence.
 | --- | --- |
 | [common](common/README.md) | Shared application state, events, snapshots, timing, and presentation requests. |
 | [client](client/README.md) | Client-side state derived from authoritative updates. |
+| [server-api](server-api/README.md) | Extension points and registrars of the authoritative server. |
 | [server](server/README.md) | Authoritative use cases, orchestration, visibility, AI driving, and lifecycle. |
-| [network-dto](network-dto/README.md) | Serializable transport DTOs and domain mappings. |
-| [persistence-format](persistence-format/README.md) | Serializable persisted state, codecs, and migrations. |
 
 ## Dependency direction
 
 The common module builds on `mahjong-logic`. Client and server consume common
-contracts. DTO modules translate between common/domain state and serialization
-formats. Platform adapters compose the modules without moving platform code into
+contracts. The server API holds only the server's extension points, so extensions
+can depend on it without seeing the server itself. Platform adapters compose the modules without moving platform code into
 them.
 
 The `core` selection includes these modules; it selects a project graph, not a

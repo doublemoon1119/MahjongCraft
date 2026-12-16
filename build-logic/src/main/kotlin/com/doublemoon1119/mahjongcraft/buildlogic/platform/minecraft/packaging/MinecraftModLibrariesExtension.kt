@@ -52,16 +52,22 @@ abstract class MinecraftModLibrariesExtension(private val project: Project) {
     private companion object {
         /** 本專案的模組。 */
         val PROJECT_LIBRARIES: List<String> = listOf(
+            ":minecraft_api",
             ":minecraft_common",
             ":mahjong-logic",
             ":mahjong-ai",
             ":mahjong-flow:mahjong-flow-common",
             ":mahjong-flow:mahjong-flow-client",
             ":mahjong-flow:mahjong-flow-server",
-            ":mahjong-flow:mahjong-flow-network-dto",
-            ":mahjong-flow:mahjong-flow-persistence-format",
+            ":mahjong-flow:mahjong-flow-server-api",
+            ":mahjong-format:mahjong-format-protocol",
+            ":mahjong-format:mahjong-format-persistence",
             ":mahjong-extension-api",
-            ":mahjong-bundled-extensions",
+            ":mahjong-storage:history:mahjong-storage-history-sqlite",
+            ":mahjong-rules:riichi:mahjong-rules-riichi",
+            ":mahjong-rules:taiwan:mahjong-rules-taiwan",
+            ":mahjong-rules:riichi:mahjong-rules-riichi-minecraft-common",
+            ":mahjong-rules:taiwan:mahjong-rules-taiwan-minecraft-common",
         )
 
         /**

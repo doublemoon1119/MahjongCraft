@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.observer
 
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.isIsolatableInSynchronousCall
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.isIsolatableInSynchronousCall
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundResult
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverResultSendOutcome
@@ -41,17 +41,17 @@ import kotlin.uuid.Uuid
  * - 逐筆送出前，確認捕捉的場地來源仍是同一個（已換成別的時越過），而且場地沒有待交付的失效。
  *
  * 排程：
- * - [deliver] 只把場地排進待處理場地，實際送出都在 [tick]。揭曉、收下終局、以及場地目前的一場改變時自動排入；場地消失時
+ * - [deliver] 只把場地排進待處理場地，實際送出都在 [drain]。揭曉、收下終局、以及場地目前的一場改變時自動排入；場地消失時
  *   直接移除它的結果與位置。
- * - [tick] 先把待處理場地的每條帳本排進待重試（每刻至多 [EXPANSION_LIMIT] 條，每個場地每次至多 [EXPANSION_TURN_LIMIT] 條，
- *   輪流進行），再檢查可以移除的場次（每刻至多 [RETIREMENT_CHECK_LIMIT] 次），最後依序處理待重試項目（每刻至多
- *   [TICK_VISIT_LIMIT] 個事件、[TICK_PACKET_LIMIT] 個封包、[TICK_ITEM_LIMIT] 個項目）。
+ * - [drain] 先把待處理場地的每條帳本排進待重試（每次至多 [EXPANSION_LIMIT] 條，每個場地每次至多 [EXPANSION_TURN_LIMIT] 條，
+ *   輪流進行），再檢查可以移除的場次（每次至多 [RETIREMENT_CHECK_LIMIT] 次），最後依序處理待重試項目（每次至多
+ *   [DRAIN_VISIT_LIMIT] 個事件、[DRAIN_PACKET_LIMIT] 個封包、[DRAIN_ITEM_LIMIT] 個項目）。
  * - 新登記的連線直接排進待重試。
  * - 一場不是場地目前一場、終局已收下或確定沒有，而且所有連線的位置都已越過它時移除。
  *
  * 載入代數改變時清掉所有結果與各連線的位置；連線與它們的截止值保留，從載入後的結果重新開始。
  *
- * 所有方法都由平台在主執行緒呼叫，不掛起；[tick] 由平台每刻呼叫。權威提交可在其他執行緒進行；每次呼叫讀到的權威樣本不會比之前呼叫讀到的舊。
+ * 所有方法都由平台在主執行緒呼叫，不掛起；[drain] 由平台定期呼叫，例如 Minecraft 每刻一次。權威提交可在其他執行緒進行；每次呼叫讀到的權威樣本不會比之前呼叫讀到的舊。
  *
  * @property store 房間與對局的權威狀態，也提供待取用的終局事實。
  * @property audience 平台提供的玩家目前連線。
@@ -166,7 +166,7 @@ class ObserverResultDelivery(
         /** 還有要送或要等的事件，排回最後。 */
         WAIT,
 
-        /** 封包數不夠，本刻停止交付。這一項排在最前面，下一刻先處理；已因此優先處理過的項目改排到最後。 */
+        /** 封包數不夠，這次停止交付。這一項排在最前面，下一次先處理；已因此優先處理過的項目改排到最後。 */
         BUDGET_SHORT,
     }
 
@@ -202,7 +202,7 @@ class ObserverResultDelivery(
     }
 
     /**
-     * 一刻交付的剩餘上限。
+     * 一次交付的剩餘上限。
      *
      * @property visits 剩餘可看的事件數。
      * @property packets 剩餘可排出的封包數。
@@ -242,7 +242,7 @@ class ObserverResultDelivery(
     /** 以場地索引的 [expansions] 成員。 */
     private val expansionsByVenue = mutableMapOf<Uuid, Expansion>()
 
-    /** 上一刻因封包數不夠而排在最前面的項目。它在這一刻已優先處理過，再次不夠時排到最後。 */
+    /** 上一次因封包數不夠而排在最前面的項目。它在這一次已優先處理過，再次不夠時排到最後。 */
     private var budgetPriority: RetryKey? = null
 
     /** 移除檢查下一個要看的場地在場地清單中的位置。 */
@@ -390,7 +390,7 @@ class ObserverResultDelivery(
     }
 
     /**
-     * 把場地排進待處理場地，由之後的 [tick] 在每刻上限內處理。
+     * 把場地排進待處理場地，由之後的 [drain] 在每次上限內處理。
      *
      * @param venueId 場地。
      */
@@ -404,14 +404,14 @@ class ObserverResultDelivery(
     }
 
     /** 展開待處理場地、檢查可移除的場次，再處理待重試項目，規則見類別說明。 */
-    fun tick() {
+    fun drain() {
         val published = synchronize()
         expand()
         retire(published)
-        val budget = Budget(visits = TICK_VISIT_LIMIT, packets = TICK_PACKET_LIMIT)
+        val budget = Budget(visits = DRAIN_VISIT_LIMIT, packets = DRAIN_PACKET_LIMIT)
         val prioritized = budgetPriority
         budgetPriority = null
-        repeat(minOf(TICK_ITEM_LIMIT, retries.size)) {
+        repeat(minOf(DRAIN_ITEM_LIMIT, retries.size)) {
             if (budget.visits <= 0 || budget.packets <= 0) return
             val key = retries.removeFirstOrNull() ?: return
             val disposition = try {
@@ -545,8 +545,8 @@ class ObserverResultDelivery(
      * 處理一個待重試項目：從帳本位置往後逐一處理事件，直到追上、需要等待或上限用完。
      *
      * @param key 待重試項目。
-     * @param published 這一刻讀到的權威狀態。
-     * @param budget 本刻剩餘的上限，直接扣除。
+     * @param published 這一次讀到的權威狀態。
+     * @param budget 這一次剩餘的上限，直接扣除。
      * @return 這一項的去向。
      */
     private fun process(key: RetryKey, published: PublishedAuthoritativeState, budget: Budget): Disposition {
@@ -615,7 +615,7 @@ class ObserverResultDelivery(
      *
      * @param venueId 場地。
      * @param source 結果捕捉的場地來源。
-     * @param budget 本刻剩餘的上限。
+     * @param budget 這一次剩餘的上限。
      * @param dispatch 以剩餘封包數送出這筆結果。
      * @return 送出的結果：
      *   - 來源已換成別的：[ObserverResultSendOutcome.Skipped]。
@@ -688,7 +688,7 @@ class ObserverResultDelivery(
     /**
      * 檢查可以移除的場次，每次看一個場地最舊的一場，不論結果都換下一個場地，各場地輪流。連續看過所有場地都沒有可移除的場次時提早結束。
      *
-     * @param published 這一刻讀到的權威狀態。
+     * @param published 這一次讀到的權威狀態。
      */
     private fun retire(published: PublishedAuthoritativeState) {
         val venueIds = histories.keys.toMutableList()
@@ -721,7 +721,7 @@ class ObserverResultDelivery(
      *
      * @param venueId 場地。
      * @param match 場次。
-     * @param published 這一刻讀到的權威狀態。
+     * @param published 這一次讀到的權威狀態。
      * @return 可以移除時為 true。
      */
     private fun isRetirable(venueId: Uuid, match: MatchEntry, published: PublishedAuthoritativeState): Boolean {
@@ -823,7 +823,7 @@ class ObserverResultDelivery(
         if (budgetPriority?.let { key -> removed.any { it === key.ledger } } == true) budgetPriority = null
     }
 
-    /** 事件種類與每刻上限。 */
+    /** 事件種類與每次上限。 */
     internal companion object {
         /** 局結算的事件種類，排在同一場的終局之前。 */
         private const val ROUND_PHASE = 0
@@ -831,22 +831,22 @@ class ObserverResultDelivery(
         /** 終局的事件種類。 */
         private const val FINAL_PHASE = 1
 
-        /** 每刻最多展開的帳本數。 */
+        /** 每次最多展開的帳本數。 */
         const val EXPANSION_LIMIT = 64
 
         /** 每個場地每次輪到時最多展開的帳本數。 */
         const val EXPANSION_TURN_LIMIT = 16
 
-        /** 每刻最多檢查的可移除場次數。 */
+        /** 每次最多檢查的可移除場次數。 */
         const val RETIREMENT_CHECK_LIMIT = 16
 
-        /** 每刻最多看的事件數。 */
-        const val TICK_VISIT_LIMIT = 256
+        /** 每次最多看的事件數。 */
+        const val DRAIN_VISIT_LIMIT = 256
 
-        /** 每刻最多排出的封包數。 */
-        const val TICK_PACKET_LIMIT = 64
+        /** 每次最多排出的封包數。 */
+        const val DRAIN_PACKET_LIMIT = 64
 
-        /** 每刻最多處理的待重試項目數。 */
-        const val TICK_ITEM_LIMIT = 256
+        /** 每次最多處理的待重試項目數。 */
+        const val DRAIN_ITEM_LIMIT = 256
     }
 }

@@ -1,19 +1,20 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render
 
+import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPlayer
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPresentation
-import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.BuiltInExhaustiveDrawReasonTranslationKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTileSetAppearanceDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.cameraFacingRotation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setColor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ExhaustiveDrawSettlementPlayerSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ExhaustiveDrawSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.addVertex
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.cameraFacingRotation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.finishVertex
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.setColor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ScoreRankingAnimation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.exhaustiveDrawSettlementStatusTranslationKey
@@ -512,7 +513,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         reasonDisplayNames.find(reasonId)?.let(Component::translatable)
     } ?: run {
         if (warnedUnknownReasonIds.add(reasonId)) logger.warn("Unknown exhaustive-draw reason display name: {}", reasonId)
-        Component.translatable(MinecraftMessageKeys.EXHAUSTIVE_DRAW_REASON_NORMAL)
+        Component.translatable(BuiltInExhaustiveDrawReasonTranslationKeys.NORMAL)
     }
 
     /**

@@ -1,5 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.di
 
+import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlRequestSender
+import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlStateStore
+import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlUpdateCoordinator
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterClientStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.flowClientModule
@@ -11,8 +14,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.C
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.ClientAutoSortHandPreferenceService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.ClientAutomaticControlCommandService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.ClientAutomaticControlRequestPacketSender
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.ClientAutomaticControlRequestSender
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.ClientAutomaticControlUpdateCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue.RuleCatalogueScreenCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue.RuleCatalogueScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.ClientAiCharacterPreviewRegistry
@@ -24,6 +25,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.Clie
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongHudPreviewRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.development.ClientResultObservers
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.development.HandTileRenderProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.ClientDecisionPromptStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.DecisionTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.DecisionTimerDisplay
@@ -45,6 +48,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryQueryTransport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.IrisShadowPassProbe
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ShadowPassProbe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerProfileResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ClientTileAppearanceResolver
@@ -52,7 +57,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.Mahj
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.PlayerPortraitRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.PublicPlayerIndicatorTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomConfigScreenCommand
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientAutomaticControlStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.ClientTableSpaceObstructionStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.TableSpaceObstructionRenderer
@@ -67,8 +71,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.Matchi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.TileLabelCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.time.PauseAwareClientMonotonicClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.ClientDisplayConfirmationObservers
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.ClientResultObservers
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.HandTileRenderProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.LoaderPlatform
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -84,6 +86,7 @@ import org.koin.plugin.module.dsl.single
 val modClientModule = module {
     includes(flowClientModule, modCommonModule)
 
+    single<ShadowPassProbe> { IrisShadowPassProbe(get()) }
     single<AutomaticControlDisplayResolver>()
     single<AutomaticControlStatusHudRenderer>()
     single<ClientAutoSortHandPreferenceService>()

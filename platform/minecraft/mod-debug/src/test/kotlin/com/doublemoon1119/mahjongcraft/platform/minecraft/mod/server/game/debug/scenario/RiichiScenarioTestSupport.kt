@@ -8,21 +8,21 @@ import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionContext
 import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionValidator
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleModule
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
-import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializer
+import com.doublemoon1119.mahjongcraft.logic.table.platform.GameInitializer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioContext
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.table.testRoundRandomness
 import kotlin.uuid.Uuid
 
@@ -30,7 +30,7 @@ import kotlin.uuid.Uuid
  * 情境測試共用的規則模組登錄表，包含內建規則與開發用的自動拔北三人日麻。建立後即凍結，供合法動作查詢使用。
  */
 internal val scenarioModuleRegistry: MahjongModuleRegistry = MahjongModuleRegistryImpl().apply {
-    registerBundledRuleModules()
+    registerBundledRuleModules(this)
     DebugMahjongExtension().registerRuleModules(this)
     freeze()
 }
@@ -46,7 +46,7 @@ internal fun createRiichiScenarioContext(
     aiOpponentCount: Int = 3,
     config: RiichiRuleConfig = RiichiRuleConfig(),
 ): DebugGameScenarioContext = createScenarioContext(
-    module = RiichiRuleModule(BuiltInRuleModuleIds.RIICHI, config),
+    module = RiichiRuleModule(RiichiRuleModuleIds.RIICHI, config),
     playerCount = 4,
     aiOpponentCount = aiOpponentCount,
 )
@@ -60,7 +60,7 @@ internal fun createRiichiScenarioContext(
 internal fun createThreePlayerRiichiScenarioContext(
     config: ThreePlayerRiichiRuleConfig = ThreePlayerRiichiRuleConfig(),
 ): DebugGameScenarioContext = createScenarioContext(
-    module = ThreePlayerRiichiRuleModule(BuiltInRuleModuleIds.RIICHI_THREE_PLAYER, config),
+    module = ThreePlayerRiichiRuleModule(RiichiRuleModuleIds.THREE_PLAYER, config),
     playerCount = 3,
     aiOpponentCount = 2,
 )

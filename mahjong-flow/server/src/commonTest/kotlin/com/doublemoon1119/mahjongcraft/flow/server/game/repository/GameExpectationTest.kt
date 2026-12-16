@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
@@ -83,7 +84,7 @@ class GameExpectationTest {
     @Test
     fun `a decision scope that writes nothing checks the decision on return`() = runTest {
         val (store, reading) = seeded()
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
 
         store.change { it.copy(remainingReserveByPlayerId = it.remainingReserveByPlayerId.mapValues { (_, reserve) -> reserve + 1.seconds }) }
         assertEquals(ExpectedGameResult.Applied(Unit), repository.withExpectedDecision(reading) {})
@@ -101,7 +102,7 @@ class GameExpectationTest {
         val store = AuthoritativeStateStore()
         val game = game()
         store.load(AuthoritativeStateSnapshot(games = mapOf(game.id to game)))
-        return store to assertNotNull(componentValidatedGameRepository(store).readGame(game.id))
+        return store to assertNotNull(componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry).readGame(game.id))
     }
 
     /**

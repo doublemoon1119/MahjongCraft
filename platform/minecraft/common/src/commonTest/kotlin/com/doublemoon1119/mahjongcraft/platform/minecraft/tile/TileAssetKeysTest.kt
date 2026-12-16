@@ -3,14 +3,14 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentViewSet
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.tile.RiichiTileValues
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tile.TaiwanTileTypes
-import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.BuiltInTileComponentViews
+import com.doublemoon1119.mahjongcraft.logic.tile.component.platform.BuiltInTileComponentViews
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTileAssetDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTileResources
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.standardAssetKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftMahjongExtensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftTestExtensions
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -21,7 +21,7 @@ class TileAssetKeysTest {
     /** 只登記內建 extension 映射並凍結的 registry。供本檔所有測試共用。 */
     private val registry: MinecraftTileAssetRegistry = MinecraftTileAssetRegistryImpl().apply {
         BuiltInMinecraftMahjongExtension.registerTileAssets(this)
-        BundledMinecraftMahjongExtensions.all.forEach { it.registerTileAssets(this) }
+        BundledMinecraftTestExtensions.all.forEach { it.registerTileAssets(this) }
         freeze()
     }
 
@@ -109,7 +109,7 @@ class TileAssetKeysTest {
     fun `all tile asset keys include third-party registrations`() {
         val thirdPartyRegistry = MinecraftTileAssetRegistryImpl().apply {
             BuiltInMinecraftMahjongExtension.registerTileAssets(this)
-            BundledMinecraftMahjongExtensions.all.forEach { it.registerTileAssets(this) }
+            BundledMinecraftTestExtensions.all.forEach { it.registerTileAssets(this) }
             register(MinecraftTileAssetDefinition(TileTypeId.parse("example:animal/cat"), "animal_cat"))
             freeze()
         }
@@ -138,7 +138,7 @@ class TileAssetKeysTest {
         val thirdPartyId = TileTypeId.parse("example:animal/cat")
         val thirdPartyRegistry = MinecraftTileAssetRegistryImpl().apply {
             BuiltInMinecraftMahjongExtension.registerTileAssets(this)
-            BundledMinecraftMahjongExtensions.all.forEach { it.registerTileAssets(this) }
+            BundledMinecraftTestExtensions.all.forEach { it.registerTileAssets(this) }
             register(MinecraftTileAssetDefinition(thirdPartyId, "animal_cat"))
         }
 
@@ -170,7 +170,7 @@ class TileAssetKeysTest {
         val thirdPartyId = TileTypeId.parse("example:animal/cat")
         val thirdPartyRegistry = MinecraftTileAssetRegistryImpl().apply {
             BuiltInMinecraftMahjongExtension.registerTileAssets(this)
-            BundledMinecraftMahjongExtensions.all.forEach { it.registerTileAssets(this) }
+            BundledMinecraftTestExtensions.all.forEach { it.registerTileAssets(this) }
             register(MinecraftTileAssetDefinition(thirdPartyId, "animal_cat"))
         }
 

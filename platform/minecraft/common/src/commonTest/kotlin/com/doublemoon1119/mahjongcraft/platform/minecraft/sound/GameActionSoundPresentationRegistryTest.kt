@@ -1,12 +1,14 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.sound
 
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameAction
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.BuiltInGameActionSoundIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.GameActionSoundDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.GameActionSoundPresentation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiGameActionVoiceSoundIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameAction
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiGameActionVoiceSoundIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -18,25 +20,25 @@ class GameActionSoundPresentationRegistryTest {
     @Test
     fun `built-in riichi actions resolve their voice sounds`() {
         val registry = GameActionSoundPresentationRegistryImpl().apply {
-            BundledRiichiMinecraftExtension.registerGameActionSounds(this)
+            RiichiMinecraftMahjongExtension.registerGameActionSounds(this)
             freeze()
         }
 
         assertEquals(
             expected = RiichiGameActionVoiceSoundIds.RIICHI,
-            actual = registry.find(BuiltInRuleModuleIds.RIICHI, GameAction.Extension(RiichiGameAction.Riichi))?.soundId,
+            actual = registry.find(RiichiRuleModuleIds.RIICHI, GameAction.Extension(RiichiGameAction.Riichi))?.soundId,
         )
         assertEquals(
             expected = RiichiGameActionVoiceSoundIds.TSUMO,
-            actual = registry.find(BuiltInRuleModuleIds.RIICHI, GameAction.Tsumo)?.soundId,
+            actual = registry.find(RiichiRuleModuleIds.RIICHI, GameAction.Tsumo)?.soundId,
         )
         val pullNorth = GameAction.Extension(RiichiGameAction.PullNorth)
         assertEquals(
             expected = RiichiGameActionVoiceSoundIds.PULL_NORTH,
-            actual = registry.find(BuiltInRuleModuleIds.RIICHI_THREE_PLAYER, pullNorth)?.soundId,
+            actual = registry.find(RiichiRuleModuleIds.THREE_PLAYER, pullNorth)?.soundId,
         )
-        assertNull(registry.find(BuiltInRuleModuleIds.RIICHI, pullNorth))
-        assertNull(registry.find(BuiltInRuleModuleIds.TAIWAN, GameAction.Tsumo))
+        assertNull(registry.find(RiichiRuleModuleIds.RIICHI, pullNorth))
+        assertNull(registry.find(TaiwanRuleModuleIds.TAIWAN, GameAction.Tsumo))
     }
 
     /** 重複映射與凍結後新增映射都必須立即失敗。 */

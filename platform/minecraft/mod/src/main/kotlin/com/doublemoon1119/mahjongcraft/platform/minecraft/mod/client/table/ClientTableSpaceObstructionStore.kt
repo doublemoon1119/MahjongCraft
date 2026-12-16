@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table
 
-import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
+import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTableSpace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSpaceCellDto

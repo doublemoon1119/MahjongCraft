@@ -8,17 +8,17 @@ import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionContext
 import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionValidator
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -68,7 +68,7 @@ class AutomaticGameCommandResolverTest {
         val discarder = FakeMahjongPlayerFactory.create(
             discardPile = FakeDiscardPile().discardTile(discardedTile),
         )
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             config = RiichiRuleConfig(),
             players = listOf(
                 discarder,
@@ -95,7 +95,7 @@ class AutomaticGameCommandResolverTest {
         val discarder = FakeMahjongPlayerFactory.create(
             discardPile = FakeDiscardPile().discardTile(discardedTile),
         )
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             config = RiichiRuleConfig(),
             players = listOf(discarder, FakeMahjongPlayerFactory.create(id = eligible)),
             pendingReaction = PendingReaction(
@@ -111,7 +111,7 @@ class AutomaticGameCommandResolverTest {
     }
 
     /** 建立剛鳴牌後、需要直接捨牌的測試桌況。 */
-    private fun ownTurnState(player: MahjongPlayer): TableState = FakeTableStateFactory.create(
+    private fun ownTurnState(player: MahjongPlayer): TableState = FakeRiichiTableStateFactory.create(
         config = RiichiRuleConfig(),
         players = listOf(player, FakeMahjongPlayerFactory.create()),
         currentPlayerIndex = 0,

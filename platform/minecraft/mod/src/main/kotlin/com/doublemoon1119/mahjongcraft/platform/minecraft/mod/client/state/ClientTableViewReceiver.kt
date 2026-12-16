@@ -1,16 +1,18 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state
 
+import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuidOrNull
+import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlUpdateCoordinator
 import com.doublemoon1119.mahjongcraft.flow.client.game.ClientDecisionTimerStateStore
-import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
-import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverAutomaticControlDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverBaseDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverViewPayloadDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverAutomaticControlDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverBaseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverViewPayloadDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.toDomainOrNull
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterClientStateStore
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.ClientAutomaticControlUpdateCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.ClientDecisionPromptStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ClientTileAppearanceResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.ClientTableSpaceObstructionStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto
 import kotlin.uuid.Uuid
 
@@ -45,6 +47,9 @@ class ClientTableViewReceiver(
     private val decisionPrompts: ClientDecisionPromptStore,
     private val screens: ClientTableScreens,
 ) {
+    /** 記錄被忽略的無效資料。 */
+    private val logger = mahjongCraftLogger(ClientTableViewReceiver::class)
+
     /**
      * 套用一份觀察者視圖。
      *
@@ -61,7 +66,14 @@ class ClientTableViewReceiver(
         when (val control = payload.automaticControl) {
             null -> Unit
             ObserverAutomaticControlDto.None -> automaticControl.clearTable(tableId)
-            is ObserverAutomaticControlDto.Active -> automaticControl.applyViewSnapshot(control.snapshot)
+            is ObserverAutomaticControlDto.Active -> {
+                val snapshot = control.snapshot.toDomainOrNull()
+                if (snapshot == null) {
+                    logger.warn("Ignored the automatic control state of table {} with an invalid ID", tableId)
+                } else {
+                    automaticControl.applyViewSnapshot(snapshot)
+                }
+            }
         }
         if (stateStore.takePendingOpen(tableId)) screens.openRoom(tableId)
     }

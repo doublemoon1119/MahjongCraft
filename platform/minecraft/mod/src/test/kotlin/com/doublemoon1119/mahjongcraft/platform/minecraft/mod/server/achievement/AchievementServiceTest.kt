@@ -1,17 +1,15 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement
 
 import com.doublemoon1119.mahjongcraft.flow.api.event.CommittedMatchEventBatch
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventProjector
+import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinDetails
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRoundOutcomeIds
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.AchievementCondition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.AchievementGrantExecutor
@@ -22,11 +20,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.PlayerAchi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.StatisticThreshold
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.achievement.GameAchievementResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.LinkageIsolatingExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.TestCoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.createTestAppCoroutineScope
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -41,7 +41,7 @@ import kotlin.uuid.Uuid
 class AchievementServiceTest {
     /** 提供四個座位與預設立直規則的測試對局。 */
     private val game = Game(
-        tableState = FakeTableStateFactory.create(
+        tableState = FakeRiichiTableStateFactory.create(
             players = listOf(Wind.EAST, Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(initialSeat = it) },
             config = RiichiRuleConfig(),
         ),
@@ -95,7 +95,7 @@ class AchievementServiceTest {
             register(
                 resolver = object : GameAchievementResolver {
                     /** 測試使用的日麻規則模組識別碼。 */
-                    override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+                    override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
 
                     /** 提供一項規則成果，與通用自摸成果合併。 */
                     override fun resolve(batch: CommittedMatchEventBatch): Map<Uuid, Set<String>> = mapOf(
@@ -127,7 +127,7 @@ class AchievementServiceTest {
             register(
                 resolver = object : GameAchievementResolver {
                     /** 測試使用的日麻規則模組識別碼。 */
-                    override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+                    override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
 
                     /** 回傳可變的測試成果集合。 */
                     override fun resolve(batch: CommittedMatchEventBatch): Map<Uuid, Set<String>> = mapOf(winner.id to ruleAchievements)
@@ -207,7 +207,7 @@ class AchievementServiceTest {
             register(
                 resolver = object : GameAchievementResolver {
                     /** 此測試使用的立直規則模組識別碼。 */
-                    override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+                    override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
 
                     /** 計算呼叫次數並回傳空的成果集合。 */
                     override fun resolve(batch: CommittedMatchEventBatch): Map<Uuid, Set<String>> = emptyMap<Uuid, Set<String>>().also { resolverCalls++ }
@@ -239,7 +239,7 @@ class AchievementServiceTest {
             register(
                 resolver = object : GameAchievementResolver {
                     /** 此測試使用的立直規則模組識別碼。 */
-                    override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+                    override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
 
                     /** 依測試狀態模擬判定失敗或回傳空的成果集合。 */
                     override fun resolve(batch: CommittedMatchEventBatch): Map<Uuid, Set<String>> = if (failing) fail() else emptyMap()
@@ -311,7 +311,7 @@ class AchievementServiceTest {
 
     /** 將測試交易投影成成果服務使用的公開事件批次。 */
     private fun project(facts: CommittedGameFacts): CommittedMatchEventBatch? = GameEventProjector(
-        moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
+        moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
     ).projectBatch(facts)
 
     /**

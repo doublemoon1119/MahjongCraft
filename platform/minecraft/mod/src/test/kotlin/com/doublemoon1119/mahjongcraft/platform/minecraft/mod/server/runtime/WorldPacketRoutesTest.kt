@@ -1,25 +1,22 @@
-@file:OptIn(MahjongCraftInternalApi::class)
-
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlResyncRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryArchiveStatusRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryListRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryPageDirectionDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryQueryFiltersDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryQueryScopeDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundEventsRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundPositionDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundStateRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRuleSettingsRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistorySortDirectionDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistorySortFieldDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistorySummaryRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.RoomActionDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.HandSortPreferenceUpdateMode
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlResyncRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlUpdateRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryArchiveStatusRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryListRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryPageDirectionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryFiltersDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryScopeDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundPositionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRuleSettingsRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortDirectionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortFieldDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySummaryRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.RoomActionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ManagedTileClickDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionKindDto
@@ -31,7 +28,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.C2SChannel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.C2SRateLimit
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.ConnectionRequestRateLimiter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledNetworkJson
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledNetworkJson
 import io.netty.buffer.Unpooled
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.serializer

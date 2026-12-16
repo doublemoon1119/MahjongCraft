@@ -16,7 +16,7 @@ import kotlin.math.sin
  * @property minZ 前側邊界。
  * @property maxZ 後側邊界。
  */
-internal data class TablePropBounds(
+data class TablePropBounds(
     val minX: Double,
     val maxX: Double,
     val minY: Double,

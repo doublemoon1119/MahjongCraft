@@ -8,9 +8,9 @@ import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCo
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandHandlerDefinition
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -106,7 +106,7 @@ class ExtensionGameCommandExecutorTest {
     /** 建立一個獨立執行環境的流程服務。 */
     private fun context(): ExtensionGameCommandContext {
         val gameRepository = FakeGameRepository()
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val handSortPreferenceStore = HandSortPreferenceStore()
         val resolverRegistry = PostActionExhaustiveDrawResolverRegistry()
         val presentationPublisher = FakeGamePresentationPublisher()

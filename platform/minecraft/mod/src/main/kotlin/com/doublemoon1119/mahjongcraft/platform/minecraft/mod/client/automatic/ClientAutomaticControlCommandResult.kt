@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigUpdateResult
+import kotlin.uuid.Uuid
 
 /** Client 指令在本地送出階段取得的結果。 */
 sealed interface ClientAutomaticControlCommandResult {
@@ -37,7 +38,7 @@ sealed interface ClientAutomaticControlCommandResult {
      * @property enabled 要求的狀態。
      */
     data class Submitted(
-        val requestId: String,
+        val requestId: Uuid,
         val controlId: String,
         val previousEnabled: Boolean,
         val enabled: Boolean,

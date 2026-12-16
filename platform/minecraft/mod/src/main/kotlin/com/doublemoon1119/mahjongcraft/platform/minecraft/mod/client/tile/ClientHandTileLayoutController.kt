@@ -1,8 +1,7 @@
-@file:OptIn(MahjongCraftInternalApi::class)
-
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile
 
-import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
@@ -10,11 +9,11 @@ import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayerSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.MatchRoundPosition
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MahjongTileDimensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.development.HandTileRenderProbe
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.development.HandTileRenderProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.HandTileRenderProbe
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.HandTileRenderProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderEntryPayloadDto
@@ -22,7 +21,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderResetPay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderSample
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderTimelines
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.LocalHandRelease
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileDimensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.ObservedHandOrder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrder
@@ -209,7 +207,7 @@ class ClientHandTileLayoutController(
      * @param time 世界時間，包含部分 tick。
      * @return 排列與來源。本人不在這張桌子的對局快照中，或桌子還沒有對局的場次時為 null。
      */
-    @MahjongCraftInternalApi
+    @MahjongCraftPlatformApi
     fun seatedHandOrderSample(tableId: Uuid, localId: Uuid, time: Double): HandOrderSample? {
         val player = stateStore.gameSnapshot(tableId)?.players?.firstOrNull { it.id == localId } ?: return null
         return seatedSample(tableId, player, time)
@@ -221,7 +219,7 @@ class ClientHandTileLayoutController(
      * @param tableId 桌子。
      * @return 本幀擺放本人在這張桌子的手牌依據的資料。本幀沒有擺放本人在這張桌子的手牌時為 null。
      */
-    @MahjongCraftInternalApi
+    @MahjongCraftPlatformApi
     fun seatedHandFrame(tableId: Uuid): SeatedHandFrame? = seatedFrame?.takeIf { it.tableId == tableId }
 
     /**
@@ -231,7 +229,7 @@ class ClientHandTileLayoutController(
      * @param matchId 場次。
      * @return 保留的時間軸的開局世代。
      */
-    @MahjongCraftInternalApi
+    @MahjongCraftPlatformApi
     fun handOrderTimelineGenerations(tableId: Uuid, matchId: Uuid): Set<Long> = timelines.openingGenerations(tableId, matchId)
 
     /**

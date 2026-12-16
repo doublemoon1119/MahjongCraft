@@ -10,20 +10,20 @@ import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentPatch
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardComponents
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPlayerTileAreaIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.isRiichiDeclaration
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile.DiscardEntry
 import com.doublemoon1119.mahjongcraft.logic.table.PlayerTileAreas
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.TileComponentChange
 import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.applyTileComponentChange
-import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.resolveTileAreas
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.logic.tile.component.platform.resolveTileAreas
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPlayerTileAreaIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.isRiichiDeclaration
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -72,7 +72,7 @@ class TileComponentMovementTest {
                 TileRegion.SET_ASIDE -> player.copy(components = riichiDeclarationComponents(), tileAreas = PlayerTileAreas.EMPTY.withArea(RiichiPlayerTileAreaIds.NORTH, listOf(tile)))
                 else -> player
             }
-            val before = FakeTableStateFactory.create(config = config, players = listOf(beforePlayer)).copy(
+            val before = FakeRiichiTableStateFactory.create(config = config, players = listOf(beforePlayer)).copy(
                 tileWall = TileWall(if (region == TileRegion.WALL) listOf(tile) else emptyList()),
                 reservedWallTiles = if (region == TileRegion.RESERVED) listOf(tile) else emptyList(),
             )

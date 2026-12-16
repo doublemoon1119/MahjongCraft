@@ -14,27 +14,13 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetai
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuantity
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementWinnerPresentation
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInExhaustiveDrawSettlementStatusIds
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiRoundOutcomeIds
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiWinCelebrationCueIds
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiWinSettlementIds
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.TaiwanRoundOutcomeIds
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.TaiwanWinSettlementIds
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInExhaustiveDrawSettlementStatusIds
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInPaymentReasonIds
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.yaku.RiichiYakuType
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tai.TaiwanTaiResult
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tai.TaiwanTaiType
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tai.flower.calculateTaiwanEightFlowers
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tai.flower.calculateTaiwanSevenFlowers
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
@@ -68,6 +54,21 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongPlayerArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.STANDARD_TILE_ASSET_KEYS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.winningHandFaceDownIndices
+import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiRoundOutcomeIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinCelebrationCueIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinSettlementIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
+import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanRoundOutcomeIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinSettlementIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiResult
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.flower.calculateTaiwanEightFlowers
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.flower.calculateTaiwanSevenFlowers
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.arguments.StringArgumentType
 import com.mojang.brigadier.builder.ArgumentBuilder
@@ -582,7 +583,7 @@ class DebugPresentationCommand(
         val scores = listOf(120_000, 45_000, 25_000, -12_000).take(playerCount)
         val playerIds = List(playerCount) { index -> if (index == 0) player.uuid.toKotlinUuid() else Uuid.random() }
         val request = MatchSettlementPresentationRequest(
-            ruleModuleId = BuiltInRuleModuleIds.RIICHI,
+            ruleModuleId = RiichiRuleModuleIds.RIICHI,
             players = List(playerCount) { seatIndex ->
                 MatchSettlementPlayerPresentation(
                     playerId = playerIds[seatIndex],
@@ -749,7 +750,7 @@ class DebugPresentationCommand(
                 BuiltInRoundOutcomeIds.RON
             },
             // preview 只示範日麻的兩種一般胡牌與流局滿貫，平台依規則選用日麻模板。
-            ruleModuleId = BuiltInRuleModuleIds.RIICHI,
+            ruleModuleId = RiichiRuleModuleIds.RIICHI,
             isTsumo = preview == WinSettlementPreview.TSUMO,
             winners = winners,
             ranking = ranking,
@@ -866,7 +867,7 @@ class DebugPresentationCommand(
                 TaiwanWinSettlementPreview.EIGHT_FLOWERS -> TaiwanRoundOutcomeIds.EIGHT_FLOWERS
                 TaiwanWinSettlementPreview.SEVEN_FLOWERS -> TaiwanRoundOutcomeIds.SEVEN_FLOWERS
             },
-            ruleModuleId = BuiltInRuleModuleIds.TAIWAN,
+            ruleModuleId = TaiwanRuleModuleIds.TAIWAN,
             isTsumo = isTsumo,
             winners = listOf(
                 element = WinSettlementWinnerPresentation(

@@ -3,12 +3,11 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftConfigCommandKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.CLIENT_COMMAND_ROOT
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.command.ClientCommandFeedback
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.TileLabelCommand
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ClientCommand
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigCommand
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.clientConfigEntries
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.configReloadFailureMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.configShowMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.prefixedConfigMessage

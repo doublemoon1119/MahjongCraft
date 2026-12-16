@@ -180,7 +180,7 @@ class GuideContentLayoutTest {
     fun `buttons and panels use their measured sizes`() {
         val button = measure(GuideBlock.Button(Component.literal("Open"), GuideAction.HISTORY)).elements.single() as GuideElement.ActionButton
         val wide = measure(GuideBlock.Button(Component.literal("x".repeat(40)), GuideAction.CLIENT_CONFIG)).elements.single() as GuideElement.ActionButton
-        val panel = measure(GuideBlock.DecisionPanel(previewPrompt(triggerTileAssetKey = "m1", fromLeftPlayer = false, actions = emptyList())))
+        val panel = measure(GuideBlock.DecisionPanel(previewPrompt(triggerTileAssetKey = "m1", fromLeftPlayer = false, actions = emptyList(), ruleModuleId = null)))
 
         assertEquals(GuideContentLayout.MINIMUM_BUTTON_WIDTH, button.width)
         assertEquals(40 * CHARACTER_WIDTH + GuideContentLayout.BUTTON_PADDING, wide.width)

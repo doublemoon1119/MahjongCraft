@@ -1,28 +1,27 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.text
 
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.BuiltInAutomaticControlTranslationKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigEditorSpec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.automatic.AutomaticControlDisplayRegistryImpl
-import com.doublemoon1119.mahjongcraft.platform.minecraft.automatic.BuiltInAutomaticControlTranslationKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftConfigCommandKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftMahjongExtensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftTestExtensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.guide.MinecraftGuideScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.handbook.MinecraftHandbookScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.SharedGameFlowConfigTranslationKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiShowcaseTranslationKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiTranslationKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiYakuTranslationKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan.TaiwanTaiTranslationKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan.TaiwanTranslationKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementTextKeys
-import kotlinx.serialization.json.Json
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiShowcaseTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiYakuTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanTaiTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanTranslationKeys
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.lang.reflect.Modifier
@@ -290,7 +289,7 @@ class MinecraftLanguageFilesTest {
     fun `all built-in automatic control displays have translations in every language`() {
         val registry = AutomaticControlDisplayRegistryImpl().apply {
             BuiltInMinecraftMahjongExtension.registerAutomaticControlDisplays(this)
-            BundledMinecraftMahjongExtensions.all.forEach { it.registerAutomaticControlDisplays(this) }
+            BundledMinecraftTestExtensions.all.forEach { it.registerAutomaticControlDisplays(this) }
             freeze()
         }
         // 規則專屬顯示的登記鍵為「規則 ID/control ID」，預設顯示為 control ID。
@@ -341,7 +340,7 @@ class MinecraftLanguageFilesTest {
      */
     private fun builtInGameConfigTranslationKeys(): Set<String> {
         val registry = GameConfigPresentationRegistryImpl(RuleDecisionResolverRegistry()).apply {
-            BundledMinecraftMahjongExtensions.all.forEach { it.registerGameConfigPresentations(this) }
+            BundledMinecraftTestExtensions.all.forEach { it.registerGameConfigPresentations(this) }
             freeze()
         }
 
@@ -386,12 +385,5 @@ class MinecraftLanguageFilesTest {
      * @param locale Minecraft 語系代碼。
      * @return 語系資源的 JSON object。
      */
-    private fun loadTranslations(locale: String): JsonObject {
-        val resourcePath = "/assets/mahjongcraft/lang/$locale.json"
-        val content = checkNotNull(javaClass.getResourceAsStream(resourcePath)) {
-            "Language resource not found: $resourcePath"
-        }.bufferedReader().use { it.readText() }
-
-        return assertIs<JsonObject>(Json.parseToJsonElement(content), "Language resource must be a JSON object: $resourcePath")
-    }
+    private fun loadTranslations(locale: String): JsonObject = mergedJsonResource("assets/mahjongcraft/lang/$locale.json")
 }

@@ -2,25 +2,26 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.ReplayPresentationNotes
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessFlowHistoryRuntime
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryRunLimits
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionExecutor
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetentionCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistoryConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryOutboxWriter
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryRetentionCoordinator
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.retentionPolicy
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.storageSettings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HistoryGenerationRuntimeFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HistoryGenerationStartResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixtureRuntimeFactory
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledHeadlessHistoryRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledHeadlessHistoryRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.HistoryOutboxWriter
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -255,11 +256,11 @@ class HistoryGenerationControllerTest {
         store = store,
         registries = bundledPersistenceRegistries(),
         dispatchers = TestDispatchers,
-        moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
-        locations = TableLocationRegistry(),
+        moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
+        venueDimension = { null },
         presentationNotes = ReplayPresentationNotes.NONE,
-        configState = configState,
-        retentionCoordinator = HistoryRetentionCoordinator(),
+        settings = { configState.current.history.storageSettings() },
+        retentionCoordinator = HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy()),
         shutdownFlushTimeout = Duration.INFINITE,
         timeSource = TestTimeSource(),
     )

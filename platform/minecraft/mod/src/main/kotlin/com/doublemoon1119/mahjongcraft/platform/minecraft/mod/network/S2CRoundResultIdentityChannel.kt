@@ -1,13 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDirection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import io.netty.buffer.Unpooled
-import net.minecraft.client.Minecraft
-import net.minecraft.client.multiplayer.ClientPacketListener
 import net.minecraft.network.FriendlyByteBuf
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerPlayer
@@ -26,7 +24,7 @@ class S2CRoundResultIdentityChannel(id: String) {
     val channelId: ResourceLocation = resourceId(MinecraftModMetadata.MOD_ID, id).also { ModPackets.transport.declareChannel(it, ChannelDirection.TO_CLIENT) }
 
     /** 記錄丟棄的封包。 */
-    private val logger = mahjongCraftLogger(S2CRoundResultIdentityChannel::class)
+    internal val logger = mahjongCraftLogger(S2CRoundResultIdentityChannel::class)
 
     /**
      * 編碼一筆局結算的身分。
@@ -44,29 +42,6 @@ class S2CRoundResultIdentityChannel(id: String) {
      */
     fun send(player: ServerPlayer, payload: FriendlyByteBuf) {
         ModPackets.transport.sendToPlayer(player, channelId, payload)
-    }
-
-    /**
-     * 註冊客戶端接收器。同步讀取 buffer 後交回主執行緒，只在收包的連線仍是目前的連線時處理。格式不符的封包丟棄。
-     *
-     * @param handler 主執行緒上的接收處理，收到收包的連線與身分。
-     */
-    fun registerClientReceiver(handler: (ClientPacketListener, RoundResultKey) -> Unit) {
-        ModPackets.clientTransport.registerClientReceiver(channelId) { connection, buf ->
-            val key = try {
-                readRoundResultIdentity(buf)
-            } catch (error: RuntimeException) {
-                // 長度不足時 Netty 丟出的是 RuntimeException。
-                logger.debug("Dropped an unreadable message on {}", channelId, error)
-                return@registerClientReceiver
-            }
-            if (key == null) {
-                logger.debug("Dropped a malformed message on {}", channelId)
-                return@registerClientReceiver
-            }
-            val client = Minecraft.getInstance()
-            client.execute { if (client.connection === connection) handler(connection, key) }
-        }
     }
 }
 

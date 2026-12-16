@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawHandDisclosure
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPlayerPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPresentationRequest
@@ -21,8 +21,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnaps
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.MatchResultFactSink
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.ResultMatchKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
@@ -31,10 +30,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.Ob
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.FakeTableStateDeliveryEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateTicket
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
@@ -52,7 +52,7 @@ class ObserverResultPublicationTest {
 
     /** 對局。 */
     private val game = Game(
-        tableState = FakeTableStateFactory.create(
+        tableState = FakeRiichiTableStateFactory.create(
             players = listOf(FakeMahjongPlayerFactory.create(seatWind = Wind.EAST, id = hostId), FakeMahjongPlayerFactory.create(seatWind = Wind.SOUTH)),
             config = RiichiRuleConfig(),
         ),
@@ -67,7 +67,7 @@ class ObserverResultPublicationTest {
         val identity = assertNotNull(fixture.publication.capture(game.id, game.matchId, game.openingGeneration, game.tableState.roundSerial))
 
         fixture.publication.revealDraw(identity, fixture.ticket(), game, drawRequest())
-        fixture.delivery.tick()
+        fixture.delivery.drain()
 
         assertEquals(listOf("round 0"), fixture.sender.sent)
         assertNotNull(fixture.names.find(game.id, ResultMatchKey(identity.loadGeneration, game.matchId)))
@@ -85,7 +85,7 @@ class ObserverResultPublicationTest {
         fixture.publication.revealDraw(null, fixture.ticket(), game, drawRequest())
         fixture.publication.revealDraw(otherOpening, fixture.ticket(), game, drawRequest())
         fixture.publication.revealDraw(otherRound, fixture.ticket(), game, drawRequest())
-        fixture.delivery.tick()
+        fixture.delivery.drain()
 
         assertTrue(fixture.sender.sent.isEmpty())
         assertNull(fixture.names.find(game.id, ResultMatchKey(identity.loadGeneration, game.matchId)))
@@ -101,12 +101,12 @@ class ObserverResultPublicationTest {
         fixture.environment.addTable(game.id)
 
         fixture.publication.revealDraw(identity, stale, game, drawRequest())
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertTrue(fixture.sender.sent.isEmpty())
         assertNull(fixture.names.find(game.id, ResultMatchKey(identity.loadGeneration, game.matchId)))
 
         fixture.publication.revealDraw(identity, fixture.ticket(), game, drawRequest())
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(listOf("round 0"), fixture.sender.sent)
     }
 
@@ -117,7 +117,7 @@ class ObserverResultPublicationTest {
         fixture.endMatch()
 
         fixture.publication.drain()
-        repeat(2) { fixture.delivery.tick() }
+        repeat(2) { fixture.delivery.drain() }
 
         assertEquals(listOf("match"), fixture.sender.sent)
         assertNotNull(fixture.names.find(game.id, fixture.matchKey()))
@@ -131,7 +131,7 @@ class ObserverResultPublicationTest {
         fixture.endMatch()
 
         fixture.publication.drain()
-        fixture.delivery.tick()
+        fixture.delivery.drain()
 
         assertEquals(listOf("match"), fixture.sender.sent)
         assertEquals(emptyList(), assertNotNull(fixture.names.find(game.id, fixture.matchKey())).players)
@@ -146,7 +146,7 @@ class ObserverResultPublicationTest {
         fixture.environment.addTable(game.id)
 
         fixture.publication.drain()
-        repeat(2) { fixture.delivery.tick() }
+        repeat(2) { fixture.delivery.drain() }
 
         assertTrue(fixture.sender.sent.isEmpty())
         assertNull(fixture.names.find(game.id, fixture.matchKey()))
@@ -161,7 +161,7 @@ class ObserverResultPublicationTest {
         replaced.environment.removeTable(game.id)
         replaced.environment.addTable(game.id)
         replaced.publication.drain()
-        replaced.delivery.tick()
+        replaced.delivery.drain()
         assertTrue(replaced.sender.sent.isEmpty())
         assertNull(replaced.store.oldestPendingMatchResult(game.id))
 
@@ -181,13 +181,13 @@ class ObserverResultPublicationTest {
         assertTrue(fixture.tables.beginRemoval(removal))
 
         fixture.publication.drain()
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertTrue(fixture.sender.sent.isEmpty())
         assertNotNull(fixture.store.oldestPendingMatchResult(game.id))
 
         fixture.tables.finishRemoval(removal)
         fixture.publication.drain()
-        repeat(2) { fixture.delivery.tick() }
+        repeat(2) { fixture.delivery.drain() }
         assertEquals(listOf("match"), fixture.sender.sent)
     }
 
@@ -205,7 +205,7 @@ class ObserverResultPublicationTest {
         fixture.endMatch()
 
         fixture.publication.drain()
-        fixture.delivery.tick()
+        fixture.delivery.drain()
 
         assertTrue(fixture.sender.sent.isEmpty())
         assertNull(fixture.store.oldestPendingMatchResult(game.id))
@@ -236,7 +236,7 @@ class ObserverResultPublicationTest {
             delivery = delivery,
             names = names,
             tableStateDelivery = tables,
-            moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
+            moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
             serverHolder = ServerHolder(),
             failurePolicy = ExtensionFailurePolicy.Default,
         )

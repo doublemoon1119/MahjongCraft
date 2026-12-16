@@ -213,12 +213,6 @@ object MinecraftClientConfigScreenKeys {
     /** 鳴牌預覽情境。 */
     const val HUD_LAYOUT_SCENARIO_CALL: String = "mahjongcraft.hud_layout.scenario.call"
 
-    /** 立直預覽情境。 */
-    const val HUD_LAYOUT_SCENARIO_RIICHI: String = "mahjongcraft.hud_layout.scenario.riichi"
-
-    /** 九種九牌預覽情境。 */
-    const val HUD_LAYOUT_SCENARIO_ABORTIVE_DRAW: String = "mahjongcraft.hud_layout.scenario.abortive_draw"
-
     /** HUD 選擇器上方的標籤。 */
     const val HUD_LAYOUT_SELECTOR_HUD: String = "mahjongcraft.hud_layout.selector.hud"
 

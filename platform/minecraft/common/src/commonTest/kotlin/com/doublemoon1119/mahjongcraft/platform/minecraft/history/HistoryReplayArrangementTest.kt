@@ -2,23 +2,21 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableResult
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryOutboxEvent
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryOutboxEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundPosition
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundState
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.toDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.DefaultNetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.HistoryRecordingPersistenceMapper
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.CompactReplayCodec
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.CompactReplayRoundReader
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.ReplayReadResult
+import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceMapper
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayCodec
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayRoundReader
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadResult
+import com.doublemoon1119.mahjongcraft.format.protocol.message.toDto
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
-import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializer
+import com.doublemoon1119.mahjongcraft.logic.table.platform.GameInitializer
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
@@ -35,8 +33,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TableTileArrangem
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TableTileArrangementInput
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TableTileLayoutProfileRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.toArrangementState
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledNetworkDtos
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledNetworkDtos
 import com.doublemoon1119.mahjongcraft.testing.logic.table.testRoundRandomness
 import kotlinx.coroutines.test.runTest
 import kotlin.math.round
@@ -79,7 +79,7 @@ class HistoryReplayArrangementTest {
             register(MahjongModuleDefinition(RiichiRuleConfig::class, RULE_MODULE_ID) { config, id -> RiichiRuleModule(id, config) })
         }
         val profiles = TableTileLayoutProfileRegistryImpl().apply { register(TableTileLayoutProfileDefinition(RULE_MODULE_ID, profile)) }
-        val networkRegistries = DefaultNetworkDtoRegistries().apply { registerBundledNetworkDtos() }
+        val networkRegistries = DefaultNetworkDtoRegistries().also(::registerBundledNetworkDtos)
         val recorder = ReplayTableNotesRecorder(modules, profiles, TablePropDescriberRegistryImpl(), RoundInfoLineDisplayRegistryImpl(), ComponentRegistryImpl(), networkRegistries)
         val table = GameInitializer.initialize(Uuid.random(), List(PLAYERS) { Uuid.random() }, module, randomness = testRoundRandomness()).tableState
         val discarder = table.currentPlayer

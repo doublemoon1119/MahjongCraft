@@ -15,31 +15,31 @@ import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionContext
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_GAME_ACTION
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_STICK_POINTS
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiSupplementalDrawPolicy
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiTableComponents
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiDeclaration
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiPotPoints
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiWallProgress
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawContext
 import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawDecision
-import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializer
 import com.doublemoon1119.mahjongcraft.logic.table.layout.PhysicalWallLayoutTransitionContext
 import com.doublemoon1119.mahjongcraft.logic.table.layout.PhysicalWallLayoutTransitionDecision
-import com.doublemoon1119.mahjongcraft.logic.table.layout.internal.resolveTransitionValidated
+import com.doublemoon1119.mahjongcraft.logic.table.layout.platform.resolveTransitionValidated
 import com.doublemoon1119.mahjongcraft.logic.table.opening.WallOpening
+import com.doublemoon1119.mahjongcraft.logic.table.platform.GameInitializer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenario
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioPresentationPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioResult
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RIICHI_GAME_ACTION
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RIICHI_STICK_POINTS
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameLength
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiSupplementalDrawPolicy
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiDeclaration
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiPotPoints
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiWallProgress
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.table.testRoundRandomness
@@ -500,7 +500,7 @@ class DebugGameScenarioTest {
             aiPlayerStrategyKeys = playerIds.drop(1).associateWith { "mahjongcraft:random" },
         )
         val moduleRegistry = MahjongModuleRegistryImpl().apply {
-            registerBundledRuleModules()
+            registerBundledRuleModules(this)
             freeze()
         }
         val context = DebugGameScenarioContext(game, playerIds.first(), bundledCoreExtensionRegistries().componentRegistry)
@@ -572,7 +572,7 @@ class DebugGameScenarioTest {
             override fun build(context: DebugGameScenarioContext): DebugGameScenarioResult = built.copy(game = context.currentGame)
         }
 
-        componentValidatedGameRepository(store).updateGame(current.id) { game ->
+        componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry).updateGame(current.id) { game ->
             identical.buildReplacement(
                 context = DebugGameScenarioContext(requireNotNull(game), fixture.context.invokingPlayerId, bundledCoreExtensionRegistries().componentRegistry),
                 validator = fixture.validator,
@@ -600,7 +600,7 @@ class DebugGameScenarioTest {
             initializeVenueWrites { load(AuthoritativeStateSnapshot(games = mapOf(current.id to current))) }
             openVenueWrites()
         }
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val clock = object : MonotonicClock {
             var now = Duration.ZERO
 

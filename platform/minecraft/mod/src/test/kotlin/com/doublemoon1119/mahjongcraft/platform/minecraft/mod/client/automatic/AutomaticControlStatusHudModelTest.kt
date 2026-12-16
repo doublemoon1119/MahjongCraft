@@ -1,12 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlSnapshotDto
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.PlayerAutomaticControlSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.automatic.AutomaticControlDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.automatic.BuiltInMinecraftAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
 
 /** 驗證常駐 HUD 僅使用本機已保存偏好與本局權威快照。 */
 class AutomaticControlStatusHudModelTest {
@@ -22,7 +23,7 @@ class AutomaticControlStatusHudModelTest {
     @Test
     fun `auto sort is first and round controls use authoritative state`() {
         val rows = automaticControlStatusRows(
-            activeGameId = "game-a",
+            activeGameId = GAME_A,
             snapshot = snapshot(
                 supported = setOf("mahjongcraft:auto_tsumogiri", "mahjongcraft:auto_win", "example:custom"),
                 enabled = setOf("mahjongcraft:auto_win", "example:custom"),
@@ -47,9 +48,9 @@ class AutomaticControlStatusHudModelTest {
     /** 缺少快照、快照屬於舊對局或沒有本局控制項時隱藏整個 HUD。 */
     @Test
     fun `missing stale or unsupported snapshot hides entire hud`() {
-        assertTrue(automaticControlStatusRows("game-a", null, true, displays).isEmpty())
-        assertTrue(automaticControlStatusRows("game-b", snapshot(), true, displays).isEmpty())
-        assertTrue(automaticControlStatusRows("game-a", snapshot(supported = emptySet()), true, displays).isEmpty())
+        assertTrue(automaticControlStatusRows(GAME_A, null, true, displays).isEmpty())
+        assertTrue(automaticControlStatusRows(Uuid.random(), snapshot(), true, displays).isEmpty())
+        assertTrue(automaticControlStatusRows(GAME_A, snapshot(supported = emptySet()), true, displays).isEmpty())
     }
 
     /**
@@ -57,17 +58,22 @@ class AutomaticControlStatusHudModelTest {
      *
      * @param supported 伺服器支援的控制項 ID。
      * @param enabled 伺服器目前啟用的控制項 ID。
-     * @return 固定屬於 `game-a` 的快照。
+     * @return 固定屬於 [GAME_A] 的快照。
      */
     private fun snapshot(
         supported: Set<String> = setOf("mahjongcraft:auto_win"),
         enabled: Set<String> = emptySet(),
-    ) = AutomaticControlSnapshotDto(
-        gameId = "game-a",
-        matchId = "match-a",
+    ) = PlayerAutomaticControlSnapshot(
+        gameId = GAME_A,
+        matchId = Uuid.random(),
         ruleModuleId = "mahjongcraft:riichi",
         revision = 1,
         supportedControlIds = supported,
         enabledControlIds = enabled,
     )
+
+    private companion object {
+        /** 目前顯示中的對局。 */
+        val GAME_A = Uuid.random()
+    }
 }

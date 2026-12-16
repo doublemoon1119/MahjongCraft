@@ -1,13 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario
 
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomError
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
-import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.session.ServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.GameEventExclusions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.room.DebugRoomCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioLoadResult
@@ -30,8 +29,7 @@ import kotlin.uuid.Uuid
  *
  * @property loader 換上情境。
  * @property registry 受理時確認情境存在。
- * @property stateStore 受理時讀牌桌已發布的狀態。
- * @property membershipRepository 每次改動前確認呼叫者仍在這張桌。
+ * @param authority 這個世界 session 的權威狀態與玩家佔用關係；兩者一定屬於同一個 session。
  * @property gameRepository 讀牌桌上的對局。
  * @property roomRepository 讀牌桌上的房間。
  * @property exclusions 重開的場次預先排除成就與事件。
@@ -40,13 +38,18 @@ import kotlin.uuid.Uuid
 class DebugScenarioRecovery(
     private val loader: DebugGameScenarioLoader,
     private val registry: DebugGameScenarioRegistry,
-    private val stateStore: AuthoritativeStateStore,
-    private val membershipRepository: PlayerMembershipRepository,
+    authority: ServerSessionAuthority,
     private val gameRepository: GameRepository,
     private val roomRepository: RoomRepository,
     private val exclusions: GameEventExclusions,
     private val clock: MonotonicClock,
 ) {
+    /** [authority] 的權威狀態儲存。 */
+    private val stateStore = authority.store
+
+    /** [authority] 的玩家佔用關係。 */
+    private val membershipRepository = authority.memberships
+
     /**
      * 在伺服器主執行緒受理一次恢復載入。
      *

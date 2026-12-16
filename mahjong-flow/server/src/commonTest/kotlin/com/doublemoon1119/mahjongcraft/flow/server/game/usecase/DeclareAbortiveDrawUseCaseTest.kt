@@ -11,20 +11,20 @@ import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -59,7 +59,7 @@ class DeclareAbortiveDrawUseCaseTest {
      */
     private class Fixtures {
         val gameRepo = FakeGameRepository()
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val presentationPublisher = FakeGamePresentationPublisher()
         val useCase = DeclareAbortiveDrawUseCase(gameRepo, moduleRegistry, presentationPublisher, ExhaustiveDrawSettlementPresentationService(presentationPublisher, moduleRegistry))
 
@@ -117,7 +117,7 @@ class DeclareAbortiveDrawUseCaseTest {
         val others = listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map {
             FakeMahjongPlayerFactory.create(initialSeat = it, discardPile = RiichiDiscardPile()).copy(score = 25000)
         }
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(declarer) + others,
             config = RiichiRuleConfig(),
@@ -147,7 +147,7 @@ class DeclareAbortiveDrawUseCaseTest {
             discardPile = RiichiDiscardPile(),
         )
         val other = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH, discardPile = RiichiDiscardPile())
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(declarer, other),
             config = RiichiRuleConfig(),
@@ -176,7 +176,7 @@ class DeclareAbortiveDrawUseCaseTest {
             hand = handWithDrawnTile(nonYaochuuTile),
             discardPile = RiichiDiscardPile(),
         )
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(declarer), config = RiichiRuleConfig(), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(declarer), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table)
 
         val result = fixtures.useCase(gameId, playerId, RiichiExhaustiveDrawReason.KyuushuKyuuhai)
@@ -198,7 +198,7 @@ class DeclareAbortiveDrawUseCaseTest {
             hand = handWithDrawnTile(ninthYaochuuTile),
             discardPile = alreadyDiscarded,
         )
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(declarer), config = RiichiRuleConfig(), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(declarer), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table)
 
         val result = fixtures.useCase(gameId, playerId, RiichiExhaustiveDrawReason.KyuushuKyuuhai)
@@ -214,7 +214,7 @@ class DeclareAbortiveDrawUseCaseTest {
     fun `test declare kyuushu kyuuhai fails when player has not drawn yet`() = runTest {
         val fixtures = Fixtures()
         val declarer = FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST, discardPile = RiichiDiscardPile())
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(declarer), config = RiichiRuleConfig(), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(declarer), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table)
 
         val result = fixtures.useCase(gameId, playerId, RiichiExhaustiveDrawReason.KyuushuKyuuhai)
@@ -236,7 +236,7 @@ class DeclareAbortiveDrawUseCaseTest {
             hand = handWithDrawnTile(ninthYaochuuTile),
             discardPile = RiichiDiscardPile(),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, declarer),
             config = RiichiRuleConfig(),
@@ -257,7 +257,7 @@ class DeclareAbortiveDrawUseCaseTest {
     fun `test declare kyuushu kyuuhai fails when player not in game`() = runTest {
         val fixtures = Fixtures()
         val declarer = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST, discardPile = RiichiDiscardPile())
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(declarer), config = RiichiRuleConfig())
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(declarer), config = RiichiRuleConfig())
         fixtures.gameRepo.setTableState(table)
 
         val result = fixtures.useCase(gameId, playerId, RiichiExhaustiveDrawReason.KyuushuKyuuhai)
@@ -292,7 +292,7 @@ class DeclareAbortiveDrawUseCaseTest {
             discardPile = RiichiDiscardPile(),
         )
         val others = listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(initialSeat = it, discardPile = RiichiDiscardPile()) }
-        return FakeTableStateFactory.create(id = gameId, players = listOf(declarer) + others, config = RiichiRuleConfig(), currentPlayerIndex = 0)
+        return FakeRiichiTableStateFactory.create(id = gameId, players = listOf(declarer) + others, config = RiichiRuleConfig(), currentPlayerIndex = 0)
     }
 
     /** 宣告被採用時，流局呈現在交易鎖釋放之後、預備釋放之前排入一次。 */

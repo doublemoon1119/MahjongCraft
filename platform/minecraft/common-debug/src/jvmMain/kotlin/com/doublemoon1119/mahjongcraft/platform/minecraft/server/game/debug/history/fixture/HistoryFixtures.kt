@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryScenario
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HeadlessHistoryScenarios
 
 /** 內建的測試牌譜，每一份涵蓋幾種要在牌譜與回放中檢查的情況。 */
 object HistoryFixtures {
@@ -14,7 +14,7 @@ object HistoryFixtures {
      */
     val RIICHI_PON_RIICHI_IPPATSU_TSUMO = HistoryFixture(
         id = "mahjongcraft:riichi/pon_riichi_ippatsu_tsumo",
-        scenario = HeadlessHistoryScenario.RIICHI_EAST,
+        scenario = HeadlessHistoryScenarios.RIICHI_EAST,
         rounds = listOf(
             element = HistoryFixtureRound(
                 dice = listOf(3, 4),
@@ -44,7 +44,7 @@ object HistoryFixtures {
      */
     val RIICHI_RON_THEN_EXHAUSTIVE_DRAW = HistoryFixture(
         id = "mahjongcraft:riichi/ron_then_exhaustive_draw",
-        scenario = HeadlessHistoryScenario.RIICHI_EAST,
+        scenario = HeadlessHistoryScenarios.RIICHI_EAST,
         rounds = listOf(
             HistoryFixtureRound(
                 dice = listOf(2, 5),
@@ -83,7 +83,7 @@ object HistoryFixtures {
      */
     val RIICHI_CALLS_AND_KANS = HistoryFixture(
         id = "mahjongcraft:riichi/calls_and_kans",
-        scenario = HeadlessHistoryScenario.RIICHI_EAST,
+        scenario = HeadlessHistoryScenarios.RIICHI_EAST,
         rounds = listOf(
             element = HistoryFixtureRound(
                 dice = listOf(3, 5),
@@ -119,7 +119,7 @@ object HistoryFixtures {
      */
     val RIICHI_DOUBLE_RON_PAO_KYUUSHU = HistoryFixture(
         id = "mahjongcraft:riichi/double_ron_pao_kyuushu",
-        scenario = HeadlessHistoryScenario.RIICHI_EAST,
+        scenario = HeadlessHistoryScenarios.RIICHI_EAST,
         rounds = listOf(
             HistoryFixtureRound(
                 dice = listOf(4, 2),
@@ -180,7 +180,7 @@ object HistoryFixtures {
      */
     val THREE_PLAYER_RIICHI_PULL_NORTH_TSUMO = HistoryFixture(
         id = "mahjongcraft:riichi_three_player/pull_north_tsumo",
-        scenario = HeadlessHistoryScenario.THREE_PLAYER_RIICHI_EAST,
+        scenario = HeadlessHistoryScenarios.THREE_PLAYER_RIICHI_EAST,
         rounds = listOf(
             element = HistoryFixtureRound(
                 dice = listOf(2, 6),
@@ -246,7 +246,7 @@ object HistoryFixtures {
      */
     val TAIWAN_FLOWERS_TSUMO_RON_DRAW = HistoryFixture(
         id = "mahjongcraft:taiwan/flowers_tsumo_ron_draw",
-        scenario = HeadlessHistoryScenario.TAIWAN_EAST,
+        scenario = HeadlessHistoryScenarios.TAIWAN_EAST,
         rounds = listOf(
             TAIWAN_FLOWERS_TSUMO_ROUND,
             TAIWAN_RON_ROUND,
@@ -275,7 +275,7 @@ object HistoryFixtures {
      */
     val TAIWAN_EIGHT_FLOWERS_AND_ROBBING = HistoryFixture(
         id = "mahjongcraft:taiwan/eight_flowers_and_robbing",
-        scenario = HeadlessHistoryScenario.TAIWAN_EAST,
+        scenario = HeadlessHistoryScenarios.TAIWAN_EAST,
         rounds = listOf(
             HistoryFixtureRound(
                 dice = listOf(6, 2, 1),

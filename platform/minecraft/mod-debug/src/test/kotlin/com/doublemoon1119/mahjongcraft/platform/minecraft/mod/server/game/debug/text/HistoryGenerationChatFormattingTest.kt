@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.text
 
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryDiskUsage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.history.HistoryGenerationFailure
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.history.HistoryGenerationProgress
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryDiskUsage
 import net.minecraft.ChatFormatting
 import kotlin.test.Test
 import kotlin.test.assertTrue

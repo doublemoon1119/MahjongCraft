@@ -1,16 +1,16 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryListRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryListResponseDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundEventsRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundEventsResponseDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundPositionDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundStateRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundStateResponseDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRuleSettingsRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRuleSettingsResponseDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistorySummaryRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistorySummaryResponseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryListRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryListResponseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsResponseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundPositionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateResponseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRuleSettingsRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRuleSettingsResponseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySummaryRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySummaryResponseDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.RejectedReply
 import kotlinx.coroutines.flow.MutableStateFlow

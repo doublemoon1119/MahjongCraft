@@ -3,12 +3,12 @@ package com.doublemoon1119.mahjongcraft.logic.table
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.internal.drawFromLiveWall
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -30,12 +30,12 @@ class TurnPhaseTest {
 
         listOf(TurnPhase.AwaitingDraw, TurnPhase.AwaitingDiscard).forEach { phase ->
             assertFailsWith<IllegalArgumentException> {
-                FakeTableStateFactory.create(players = listOf(holder, other), turnPhase = phase)
+                FakeRiichiTableStateFactory.create(players = listOf(holder, other), turnPhase = phase)
             }
         }
         assertEquals(
             expected = TurnPhase.AwaitingAction,
-            actual = FakeTableStateFactory.create(players = listOf(holder, other), turnPhase = TurnPhase.AwaitingAction).turnPhase,
+            actual = FakeRiichiTableStateFactory.create(players = listOf(holder, other), turnPhase = TurnPhase.AwaitingAction).turnPhase,
         )
     }
 
@@ -58,15 +58,15 @@ class TurnPhaseTest {
             id = Uuid.random(),
         )
 
-        val discardWaiting = FakeTableStateFactory.create(players = players, turnPhase = TurnPhase.AwaitingDiscardReaction(reaction))
+        val discardWaiting = FakeRiichiTableStateFactory.create(players = players, turnPhase = TurnPhase.AwaitingDiscardReaction(reaction))
         assertEquals(reaction, discardWaiting.pendingReaction)
         assertNull(discardWaiting.pendingRobbingReaction)
 
-        val robbingWaiting = FakeTableStateFactory.create(players = players, turnPhase = TurnPhase.AwaitingRobbingReaction(robbing))
+        val robbingWaiting = FakeRiichiTableStateFactory.create(players = players, turnPhase = TurnPhase.AwaitingRobbingReaction(robbing))
         assertEquals(robbing, robbingWaiting.pendingRobbingReaction)
         assertNull(robbingWaiting.pendingReaction)
 
-        val drawing = FakeTableStateFactory.create(players = players, turnPhase = TurnPhase.AwaitingDraw)
+        val drawing = FakeRiichiTableStateFactory.create(players = players, turnPhase = TurnPhase.AwaitingDraw)
         assertNull(drawing.pendingReaction)
         assertNull(drawing.pendingRobbingReaction)
     }
@@ -74,7 +74,7 @@ class TurnPhaseTest {
     /** 從活牌摸牌後，牌進摸牌位、記下摸牌，階段改為等行動。 */
     @Test
     fun `drawing from the live wall moves the turn to awaiting action`() {
-        val state = FakeTableStateFactory.create(turnPhase = TurnPhase.AwaitingDraw)
+        val state = FakeRiichiTableStateFactory.create(turnPhase = TurnPhase.AwaitingDraw)
 
         val draw = assertNotNull(state.drawFromLiveWall(state.currentPlayer.id))
 
@@ -101,17 +101,17 @@ class TurnPhaseTest {
             TurnPhase.AwaitingDiscardReaction(reaction),
             TurnPhase.RoundOver(RoundConclusion.AbortiveDraw(TestExhaustiveDrawReason)),
         ).forEach { phase ->
-            val state = FakeTableStateFactory.create(players = players, turnPhase = phase)
+            val state = FakeRiichiTableStateFactory.create(players = players, turnPhase = phase)
             assertFailsWith<IllegalArgumentException>("$phase") { state.drawFromLiveWall(state.currentPlayer.id) }
         }
-        val awaiting = FakeTableStateFactory.create(players = players, turnPhase = TurnPhase.AwaitingDraw)
+        val awaiting = FakeRiichiTableStateFactory.create(players = players, turnPhase = TurnPhase.AwaitingDraw)
         assertFailsWith<IllegalArgumentException> { awaiting.drawFromLiveWall(players[1].id) }
     }
 
     /** 莊家開門摸牌只在莊家等摸牌時發生。莊家已經摸過時不再摸第二張。 */
     @Test
     fun `dealer opening draw happens once while the dealer awaits a draw`() {
-        val state = FakeTableStateFactory.create(config = module.config, turnPhase = TurnPhase.AwaitingDraw)
+        val state = FakeRiichiTableStateFactory.create(config = module.config, turnPhase = TurnPhase.AwaitingDraw)
 
         val draw = assertNotNull(state.drawDealerOpeningTile(module))
 

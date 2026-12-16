@@ -1,18 +1,18 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
-import com.doublemoon1119.mahjongcraft.flow.network.dto.config.toDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HandReadinessAnalysisDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverAutomaticControlDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverBaseDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverViewPayloadDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.DefaultNetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot.toDto
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomSnapshot
+import com.doublemoon1119.mahjongcraft.format.protocol.config.toDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HandReadinessAnalysisDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverAutomaticControlDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverBaseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverViewPayloadDto
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.DefaultNetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.toDto
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledNetworkDtos
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledNetworkDtos
 import kotlin.uuid.Uuid
 
 /** 測試以視圖寫入客戶端桌況時使用的同步輪次。 */
@@ -22,7 +22,7 @@ internal const val TEST_EPOCH: Long = 1L
 internal val TEST_MATCH_ID: Uuid = Uuid.parse("00000000-0000-0000-0000-0000000000a1")
 
 /** 登記內建規則的網路轉換集合。 */
-internal fun bundledClientRegistries(): NetworkDtoRegistries = DefaultNetworkDtoRegistries().apply { registerBundledNetworkDtos() }
+internal fun bundledClientRegistries(): NetworkDtoRegistries = DefaultNetworkDtoRegistries().also(::registerBundledNetworkDtos)
 
 /**
  * 送出一份視圖。還沒有同步輪次時先開始 [TEST_EPOCH]。

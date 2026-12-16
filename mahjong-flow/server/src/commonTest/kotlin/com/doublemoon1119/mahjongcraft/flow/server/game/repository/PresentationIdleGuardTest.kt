@@ -3,11 +3,12 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.repository
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.PresentationReservation
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -18,7 +19,7 @@ import kotlin.uuid.Uuid
 /** [PresentationIdleGuard] 在權威交易內擋下推進對局的寫入的測試。 */
 class PresentationIdleGuardTest {
     /** 測試用倉庫。 */
-    private val repository = componentValidatedGameRepository(AuthoritativeStateStore())
+    private val repository = componentValidatedGameRepository(AuthoritativeStateStore(), componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
 
     /** 每一種寫入都在交易內以讀到的對局核對；忙碌時這筆寫入不生效。 */
     @Test
@@ -105,7 +106,7 @@ class PresentationIdleGuardTest {
      * @return 存入的對局。
      */
     private suspend fun seed(): Game {
-        val table = FakeTableStateFactory.create(players = Wind.entries.map { FakeMahjongPlayerFactory.create(it) }, config = RiichiRuleConfig())
+        val table = FakeRiichiTableStateFactory.create(players = Wind.entries.map { FakeMahjongPlayerFactory.create(it) }, config = RiichiRuleConfig())
         repository.setTableState(table)
         return checkNotNull(repository.getGame(table.id))
     }

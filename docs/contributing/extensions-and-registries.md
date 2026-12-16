@@ -426,9 +426,22 @@ is a promise to extensions. Everything else may change without notice.
 - Each module lists its protected packages in `publicApiAbi.includedNames`, normally as whole packages
   (`package.**`; a single `*` does not reach nested classes). `publicApiAbi.excludedNames` leaves out
   subpackages that are not part of the promise.
-- `internal` subpackages are never protected, even inside a protected package. Public types that
-  MahjongCraft modules share with each other but extensions must not use live there, for example
-  `logic.module.internal.MahjongModuleRegistryImpl`.
+- Public declarations in the core modules fall into three layers:
+  - **Extension API**: the protected packages. Extensions and MahjongCraft's own modules both use them.
+  - **Platform API**: `platform` subpackages, for example `flow.common.room.model.platform.Room`. They
+    hold what a platform that assembles MahjongCraft needs from the core but extensions must not use,
+    such as rooms, game initialization, history recording contracts and the network and save codecs.
+    Every public declaration there carries `@MahjongCraftPlatformApi`, an error-level opt-in marker, and
+    the reference signatures leave marked declarations out, so they may change without notice.
+    MahjongCraft's own modules opt in for the whole module through the build logic. The built-in
+    rules and the examples opt in only for their tests, so their production
+    code cannot use the platform API. The marker does not cover other public declarations outside the
+    protected packages; for the built-in rules and the examples, `verifyPublicApiUsage` below checks
+    that.
+  - **Internal**: `internal` subpackages, shared only between the core modules. They are never
+    protected, even inside a protected package, and platform code does not import them.
+- A nested class or companion object of a platform API declaration needs its own marker; without one it
+  falls back into the reference signatures, which `checkKotlinAbi` reports.
 - Where a type lives depends on what it is:
   - Extension points, such as the definitions, resolvers, handlers and converters an extension
     registers, live in the module's `api` packages: `api.registration` for registrars, `api.extension`
@@ -436,8 +449,8 @@ is a promise to extensions. Everything else may change without notice.
     original packages also hold internal code, so whole-package protection would promise too much.
   - Match data that rules read and produce, such as tiles, hands, tables, rounds and history, stays in
     its own packages, for example `logic.base` and `flow.common.game.model`, and those packages are
-    protected as a whole. Public types in them that extensions do not need move to an `internal`
-    subpackage.
+    protected as a whole. Public types in them that extensions do not need move to a `platform`
+    subpackage when a platform uses them, otherwise to an `internal` one.
 - When adding a public type, decide which kind it is and place it accordingly.
 
 Platform adapters list their protected packages in their own guides. For example, see the
@@ -469,8 +482,9 @@ in its own guide rather than extending this shared policy with platform-specific
   only in type arguments:
   - `verifyPublicApiReferences`, in each protected module, fails when a protected signature uses a
     MahjongCraft type that no module's reference signatures list.
-  - `verifyPublicApiUsage`, in each example module, fails when example code uses a MahjongCraft type
-    outside the protected API. Examples show what third parties can do, so they follow the same limit.
+  - `verifyPublicApiUsage`, in each built-in rule module and each example module, fails when their
+    code uses a MahjongCraft type outside the protected API. Built-in rules are held to what third
+    parties can do, and examples show it, so both follow the same limit.
     It reads the compiled classes, including the annotations they keep, and checks types, not members.
     It cannot see what the compiler leaves out of the classes: an annotation with `SOURCE` retention,
     and code copied into the example without a reference to its owner, such as the value of a

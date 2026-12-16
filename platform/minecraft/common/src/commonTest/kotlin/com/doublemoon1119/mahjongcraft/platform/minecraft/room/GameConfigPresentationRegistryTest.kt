@@ -10,23 +10,25 @@ import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionRes
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigCategoryDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigEditorSpec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigFieldDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationValue
-import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftMahjongExtensions
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiGameConfigIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiGameConfigTranslationKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan.TaiwanGameConfigIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan.TaiwanGameConfigTranslationKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftTestExtensions
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiGameConfigIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiGameConfigTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanGameConfigIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanGameConfigTranslationKeys
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
@@ -179,7 +181,7 @@ class GameConfigPresentationRegistryTest {
     fun `built-in schemas expose editable Riichi and Taiwan rules`() {
         val registry = GameConfigPresentationRegistryImpl(RuleDecisionResolverRegistry())
 
-        BundledMinecraftMahjongExtensions.all.forEach { it.registerGameConfigPresentations(registry) }
+        BundledMinecraftTestExtensions.all.forEach { it.registerGameConfigPresentations(registry) }
 
         val riichi = assertNotNull(registry.find("mahjongcraft:riichi"))
         val taiwan = assertNotNull(registry.find("mahjongcraft:taiwan"))
@@ -209,11 +211,11 @@ class GameConfigPresentationRegistryTest {
         val doubleWinResolution = taiwan.fields.single { it.id == TaiwanGameConfigIds.DOUBLE_WIN_RESOLUTION }
         assertEquals(
             expected = listOf(TaiwanGameConfigIds.DOUBLE_WIN_RESOLUTION_NEAREST_WINNER, TaiwanGameConfigIds.DOUBLE_WIN_RESOLUTION_ALL_WINNERS),
-            actual = (doubleWinResolution.editor as GameConfigEditorSpec.SingleChoice).optionIds,
+            actual = assertIs<GameConfigEditorSpec.SingleChoice>(doubleWinResolution.editor).optionIds,
         )
         assertEquals(
             expected = TaiwanGameConfigTranslationKeys.OPTION_NEAREST_WINNER,
-            actual = doubleWinResolution.editor.translationKeyFor(TaiwanGameConfigIds.DOUBLE_WIN_RESOLUTION_NEAREST_WINNER),
+            actual = assertIs<GameConfigEditorSpec.SingleChoice>(doubleWinResolution.editor).translationKeyFor(TaiwanGameConfigIds.DOUBLE_WIN_RESOLUTION_NEAREST_WINNER),
         )
     }
 
@@ -222,9 +224,9 @@ class GameConfigPresentationRegistryTest {
     fun `built-in rule fields live under their rule path`() {
         val registry = builtInRegistry()
         val rulePaths = mapOf(
-            BuiltInRuleModuleIds.RIICHI to "riichi",
-            BuiltInRuleModuleIds.RIICHI_THREE_PLAYER to "riichi",
-            BuiltInRuleModuleIds.TAIWAN to "taiwan",
+            RiichiRuleModuleIds.RIICHI to "riichi",
+            RiichiRuleModuleIds.THREE_PLAYER to "riichi",
+            TaiwanRuleModuleIds.TAIWAN to "taiwan",
         )
 
         rulePaths.forEach { (ruleModuleId, rule) ->
@@ -451,7 +453,7 @@ class GameConfigPresentationRegistryTest {
 
     /** 登記全部內建擴充的設定呈現並凍結。 */
     private fun builtInRegistry(): GameConfigPresentationRegistryImpl = GameConfigPresentationRegistryImpl(RuleDecisionResolverRegistry()).apply {
-        BundledMinecraftMahjongExtensions.all.forEach { it.registerGameConfigPresentations(this) }
+        BundledMinecraftTestExtensions.all.forEach { it.registerGameConfigPresentations(this) }
         freeze()
     }
 }

@@ -1,14 +1,11 @@
-@file:OptIn(MahjongCraftInternalApi::class)
-
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
 import com.doublemoon1119.mahjongcraft.flow.client.game.ClientDecisionTimerState
 import com.doublemoon1119.mahjongcraft.flow.client.game.ClientDecisionTimerStateStore
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.DecisionTimeStatus
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.DecisionTimeStatus
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.ActivePlayerDecisionStatus
-import com.doublemoon1119.mahjongcraft.platform.minecraft.action.BuiltInGameActionIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.autotestPollPause
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.executeDeferred
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.performCommand

@@ -4,32 +4,32 @@ import com.doublemoon1119.mahjongcraft.flow.api.event.MatchEndedEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundCompletedEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettledEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.WinMethod
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventProjectionReporter
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventProjector
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventPublicMarkerResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventProjectionReporter
+import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventProjector
+import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventPublicMarkerResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryActionResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinDetails
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailEntry
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailField
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailValue
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -42,7 +42,7 @@ import kotlin.uuid.Uuid
 /** 驗證公開事件新增能力，不透過成就消費端猜測投影是否正確。 */
 class GameEventCapabilitiesTest {
     /** 這組測試使用的來源對局。 */
-    private val game = Game(FakeTableStateFactory.create(config = RiichiRuleConfig()), GameFlowConfig())
+    private val game = Game(FakeRiichiTableStateFactory.create(config = RiichiRuleConfig()), GameFlowConfig())
 
     /** 贏家識別碼。 */
     private val winner = game.tableState.players.first().id
@@ -113,7 +113,7 @@ class GameEventCapabilitiesTest {
     @Test
     fun `completed round uses previous round rather than new round`() {
         val summary = summary()
-        val next = game.copy(tableState = FakeTableStateFactory.create(id = game.id, players = game.tableState.players, config = RiichiRuleConfig(), roundNumber = 2))
+        val next = game.copy(tableState = FakeRiichiTableStateFactory.create(id = game.id, players = game.tableState.players, config = RiichiRuleConfig(), roundNumber = 2))
         val submitted = CommittedGameFacts(game.id, game, next, listOf(HistoryEventDraft(null, HistoryFact.RoundCompleted(summary))))
         val events = projector().project(submitted)
         assertEquals(1, events.filterIsInstance<RoundCompletedEvent>().single().roundContext.roundNumber)

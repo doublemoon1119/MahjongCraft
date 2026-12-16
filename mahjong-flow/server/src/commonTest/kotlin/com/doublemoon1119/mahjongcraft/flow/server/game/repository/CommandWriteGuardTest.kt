@@ -10,13 +10,14 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.PresentationReservation
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.isSameRoundAs
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.logic.component.internal.AuthoritativeComponentValidator
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.component.platform.AuthoritativeComponentValidator
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlin.test.Test
@@ -235,7 +236,7 @@ class CommandWriteGuardTest {
     /** 直接寫入桌況、移除對局與清空全部都和一般寫入一樣受守門（包括決策已改變），被拒絕時都沒有發生；兩種倉庫實作都一樣。 */
     @Test
     fun `direct writes and removals are guarded`() = runTest {
-        val repositories = listOf(FakeGameRepository(), componentValidatedGameRepository(AuthoritativeStateStore()))
+        val repositories = listOf(FakeGameRepository(), componentValidatedGameRepository(AuthoritativeStateStore(), componentRegistry = bundledCoreExtensionRegistries().componentRegistry))
         repositories.forEach { repository ->
             val game = inRound()
             repository.setTableState(game.tableState)
@@ -430,7 +431,7 @@ class CommandWriteGuardTest {
      *
      * @return 測試倉庫與正式倉庫。
      */
-    private fun repositories(): List<GameRepository> = listOf(FakeGameRepository(), componentValidatedGameRepository(AuthoritativeStateStore()))
+    private fun repositories(): List<GameRepository> = listOf(FakeGameRepository(), componentValidatedGameRepository(AuthoritativeStateStore(), componentRegistry = bundledCoreExtensionRegistries().componentRegistry))
 
     /**
      * 寫入一場本局進行中的對局。
@@ -491,7 +492,7 @@ class CommandWriteGuardTest {
      * @return 對局。
      */
     private fun inRound(): Game = Game(
-        tableState = FakeTableStateFactory.create(players = Wind.entries.map { FakeMahjongPlayerFactory.create(it) }, config = RiichiRuleConfig()),
+        tableState = FakeRiichiTableStateFactory.create(players = Wind.entries.map { FakeMahjongPlayerFactory.create(it) }, config = RiichiRuleConfig()),
         flowConfig = GameFlowConfig(),
         matchSeed = testMatchSeed(0),
     )

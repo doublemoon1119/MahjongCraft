@@ -4,14 +4,14 @@ import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
-import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.resolveTileComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiComponentRegistryForTests
+import com.doublemoon1119.mahjongcraft.logic.tile.component.platform.resolveTileComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiComponentRegistryForTests
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -29,9 +29,9 @@ class TransparentTileComponentsTest {
         val config = RiichiRuleConfig(transparentTiles = true, buildsWall = false, redDoraCount = 0)
         val owner = FakeMahjongPlayerFactory.create(hand = Hand(tiles = listOf(inHand, plain)))
         val other = FakeMahjongPlayerFactory.create(hand = Hand())
-        val table = FakeTableStateFactory.create(players = listOf(owner, other), config = config)
+        val table = FakeRiichiTableStateFactory.create(players = listOf(owner, other), config = config)
             .copy(tileWall = TileWall(listOf(inWall)), reservedWallTiles = listOf(inReserve))
-        val module = RiichiRuleModule(BuiltInRuleModuleIds.RIICHI, config)
+        val module = RiichiRuleModule(RiichiRuleModuleIds.RIICHI, config)
 
         val resolved = module.resolveTileComponents(table, riichiComponentRegistryForTests()).associateBy { it.area.tile.id }
 

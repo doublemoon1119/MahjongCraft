@@ -1,12 +1,9 @@
-@file:OptIn(MahjongCraftInternalApi::class)
-
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.development.HandTileRenderProbe
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.development.HandTileRenderProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.SeatedHandFrame
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.HandTileRenderProbe
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.HandTileRenderProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import net.minecraft.client.Minecraft
 import java.util.UUID

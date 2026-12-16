@@ -1,8 +1,6 @@
-@file:OptIn(MahjongCraftInternalApi::class)
-
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationEntry
 import net.minecraft.core.BlockPos
@@ -22,7 +20,7 @@ import kotlin.uuid.Uuid
  * @property entities 清除桌子在世界中的實體。
  * @property locations 停止期間可用的位置索引。沒有可用的索引時為 null。
  */
-@MahjongCraftInternalApi
+@MahjongCraftPlatformApi
 class ReplacedTableWorldCleanup(
     private val entities: TableWorldEntities,
     private val locations: () -> Map<Uuid, TableLocationEntry>?,

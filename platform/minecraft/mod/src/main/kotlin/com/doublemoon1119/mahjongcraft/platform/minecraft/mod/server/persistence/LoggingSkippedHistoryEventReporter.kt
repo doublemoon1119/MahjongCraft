@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence
 
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.SkippedHistoryEventReporter
+import com.doublemoon1119.mahjongcraft.format.persistence.history.SkippedHistoryEventReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import kotlin.uuid.Uuid
 

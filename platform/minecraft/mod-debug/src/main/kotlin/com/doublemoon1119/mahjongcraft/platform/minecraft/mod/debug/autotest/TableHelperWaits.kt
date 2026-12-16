@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomError
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomError
 import kotlinx.coroutines.CancellationException
 import kotlin.uuid.Uuid
 

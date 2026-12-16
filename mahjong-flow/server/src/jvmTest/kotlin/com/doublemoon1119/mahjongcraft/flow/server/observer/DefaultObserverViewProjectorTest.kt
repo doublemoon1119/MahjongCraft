@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.flow.server.observer
 
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSnapshot
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverBase
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverView
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.toSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.toSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.HandReadinessVisibilityPolicy
@@ -14,12 +14,12 @@ import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.conservativeSnapsho
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.mapTiles
-import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.resolveTileAreas
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.logic.tile.component.platform.resolveTileAreas
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -41,7 +41,7 @@ class DefaultObserverViewProjectorTest {
     private val secondId = Uuid.random()
 
     /** 內建規則的觀看政策。 */
-    private val real: GameVisibilityPolicy = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }.let { registry ->
+    private val real: GameVisibilityPolicy = MahjongModuleRegistryImpl().also(::registerBundledRuleModules).let { registry ->
         GameVisibilityPolicyImpl(registry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
     }
 
@@ -55,7 +55,7 @@ class DefaultObserverViewProjectorTest {
     private var analysisFailure: Throwable? = null
 
     /** 內建規則，建立手牌分析器時可插入失敗。 */
-    private val analysisModules: MahjongModuleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }.let { registry ->
+    private val analysisModules: MahjongModuleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules).let { registry ->
         object : MahjongModuleRegistry by registry {
             override fun <T : MahjongRuleConfig> getModule(config: T): MahjongRuleModule<T> {
                 val module = registry.getModule(config)

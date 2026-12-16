@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 
 /**
  * 一次開啟存檔的准入階段，依序推進、不會倒退。只由伺服器執行緒上的生命週期轉送改變；其他執行緒只讀。
@@ -13,7 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftIntern
  *
  * 每個階段收到哪些入口見 [admits]。
  */
-@MahjongCraftInternalApi
+@MahjongCraftPlatformApi
 enum class WorldAdmission {
     /** 初始階段，尚未就緒。 */
     EARLY,

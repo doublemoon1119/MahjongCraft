@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.decision
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.DiscardReadinessAnalysisDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.WaitingTileAvailabilityDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.model.SuitDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.model.TileDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.DiscardReadinessAnalysisDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.WaitingTileAvailabilityDto
+import com.doublemoon1119.mahjongcraft.format.protocol.model.SuitDto
+import com.doublemoon1119.mahjongcraft.format.protocol.model.TileDto
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryParticipantSummaryDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayFactDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayIdentityDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundEventsDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundPositionDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.model.TileFaceViewDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryParticipantSummaryDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayFactDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayIdentityDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundPositionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout

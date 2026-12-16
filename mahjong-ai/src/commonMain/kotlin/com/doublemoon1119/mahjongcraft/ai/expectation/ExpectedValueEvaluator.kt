@@ -8,7 +8,7 @@ import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
 import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionPhase
 import com.doublemoon1119.mahjongcraft.ai.api.extension.AiStrategyServices
 import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModel
-import com.doublemoon1119.mahjongcraft.ai.toOwnHand
+import com.doublemoon1119.mahjongcraft.ai.api.extension.toOwnHand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand

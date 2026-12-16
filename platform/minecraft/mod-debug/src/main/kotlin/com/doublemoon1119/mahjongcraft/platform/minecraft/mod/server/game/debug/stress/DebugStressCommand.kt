@@ -2,11 +2,11 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
-import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryScenario
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.debug.StressDebugKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.debugOptionsArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.parseDebugOptions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HeadlessHistoryScenarios
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.STRESS_MAX_TABLES
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressRampPlan
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressTestClearResult
@@ -161,7 +161,7 @@ class DebugStressCommand(
 
         /** 情境引數，提供所有情境的 tab 補全。 */
         private fun scenarioArgument() = argument(SCENARIO_ARGUMENT, ResourceLocationArgument.id())
-            .suggests { _, builder -> SharedSuggestionProvider.suggest(HeadlessHistoryScenario.entries.map { it.identifier }, builder) }
+            .suggests { _, builder -> SharedSuggestionProvider.suggest(HeadlessHistoryScenarios.all.map { it.identifier }, builder) }
 
         /**
          * 讓 [node] 本身可以執行，並接上選用的具名選項文字。

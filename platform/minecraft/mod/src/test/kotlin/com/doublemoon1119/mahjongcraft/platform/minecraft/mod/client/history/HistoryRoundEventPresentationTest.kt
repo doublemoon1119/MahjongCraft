@@ -1,24 +1,22 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryFactTypeKeys
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryFactTypeKeys
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryActionTypeKeys
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayFactDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayIdentityDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayPlayerIdentityDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayTransactionDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundEventsDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundOutcomeDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.model.RuleDecisionTimingDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.model.SuitDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.model.TileDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.model.TileFaceViewDto
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayFactDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayIdentityDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayPlayerIdentityDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayTransactionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundOutcomeDto
+import com.doublemoon1119.mahjongcraft.format.protocol.model.RuleDecisionTimingDto
+import com.doublemoon1119.mahjongcraft.format.protocol.model.SuitDto
+import com.doublemoon1119.mahjongcraft.format.protocol.model.TileDto
+import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInMatchEndReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
-import com.doublemoon1119.mahjongcraft.platform.minecraft.action.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.MinecraftKanActionTokenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionVocabulary
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionVocabularyDefaultDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.history.HistoryTileReplacementDisplayDefinition
@@ -30,14 +28,16 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionD
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryTileSetAsideDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiTranslationKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.testsupport.mergedJsonResource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundOutcomeDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.RuleWordingRegistryImpl
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import kotlinx.serialization.json.jsonPrimitive
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.contents.TranslatableContents
@@ -70,8 +70,7 @@ class HistoryRoundEventPresentationTest {
             MinecraftHistoryScreenKeys.RULE_DECISION_STEP to 1,
         )
         listOf("en_us", "zh_tw", "zh_cn", "ja_jp").forEach { language ->
-            val resource = checkNotNull(javaClass.getResourceAsStream("/assets/mahjongcraft/lang/$language.json"))
-            val entries = resource.bufferedReader().use { Json.parseToJsonElement(it.readText()).jsonObject }
+            val entries = mergedJsonResource("assets/mahjongcraft/lang/$language.json")
             counts.forEach { (key, expected) ->
                 val value = checkNotNull(entries[key]).jsonPrimitive.content
                 assertEquals(expected, Regex("%s").findAll(value).count(), "$language argument count for $key")
@@ -226,13 +225,13 @@ class HistoryRoundEventPresentationTest {
             setAsideDisplays = HistoryTileSetAsideDisplayRegistryImpl(),
             ruleWordings = RuleWordingRegistryImpl().apply {
                 BuiltInMinecraftMahjongExtension.registerRuleWordings(this)
-                BundledRiichiMinecraftExtension.registerRuleWordings(this)
+                RiichiMinecraftMahjongExtension.registerRuleWordings(this)
             },
         )
         val kan = events(HistoryReplayFactDto.KnownAction(HistoryFactTypeKeys.ACTION_ACCEPTED, null, HistoryActionTypeKeys.KAN, emptyList(), emptyList(), null))
 
-        assertEquals(RiichiTranslationKeys.HISTORY_ACTION_KAN, presenter.present(kan, BuiltInRuleModuleIds.RIICHI).transactions.single().facts.single().text.string)
-        assertEquals(MinecraftHistoryScreenKeys.ROUND_ACTION_KAN, presenter.present(kan, BuiltInRuleModuleIds.TAIWAN).transactions.single().facts.single().text.string)
+        assertEquals(RiichiTranslationKeys.HISTORY_ACTION_KAN, presenter.present(kan, RiichiRuleModuleIds.RIICHI).transactions.single().facts.single().text.string)
+        assertEquals(MinecraftHistoryScreenKeys.ROUND_ACTION_KAN, presenter.present(kan, TaiwanRuleModuleIds.TAIWAN).transactions.single().facts.single().text.string)
     }
 
     /** 槓牌簡寫與 namespaced 動作 ID 都應解析至相同的槓牌用語。 */

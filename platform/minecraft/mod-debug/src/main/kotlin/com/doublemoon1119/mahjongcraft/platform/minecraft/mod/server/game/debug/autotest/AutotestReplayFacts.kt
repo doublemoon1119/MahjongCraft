@@ -1,15 +1,12 @@
-@file:OptIn(MahjongCraftInternalApi::class)
-
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryFactTypeKeys
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryFactTypeKeys
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryActionTypeKeys
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.RoundCompletionClassificationPersistenceDto
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.CompactReplayCodec
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.DecodedReplayTransaction
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.ReplayReadLimits
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.ReplayRoundVisitor
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.format.persistence.game.RoundCompletionClassificationPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayCodec
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.DecodedReplayTransaction
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadLimits
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayRoundVisitor
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive

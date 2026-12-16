@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import net.minecraft.server.MinecraftServer
 import java.util.concurrent.ConcurrentHashMap
@@ -19,7 +19,7 @@ import kotlin.concurrent.withLock
  * @property events 這個存檔的伺服器事件登記。
  * @property packets 這個存檔的客戶端→伺服器封包處理。
  */
-@MahjongCraftInternalApi
+@MahjongCraftPlatformApi
 class WorldRuntime(
     val server: MinecraftServer,
     val services: WorldEntryServices,

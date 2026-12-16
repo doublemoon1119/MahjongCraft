@@ -1,8 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlSnapshotDto
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.PlayerAutomaticControlSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.automatic.BuiltInMinecraftAutomaticControlIds
 import net.minecraft.network.chat.Component
+import kotlin.uuid.Uuid
 
 /**
  * 一列只反映已確認設定或權威快照的自動操作狀態。
@@ -27,8 +28,8 @@ internal data class AutomaticControlStatusRow(
  * @return 可顯示的自動操作列。對局不符或無本局控制項時為空。
  */
 internal fun automaticControlStatusRows(
-    activeGameId: String?,
-    snapshot: AutomaticControlSnapshotDto?,
+    activeGameId: Uuid?,
+    snapshot: PlayerAutomaticControlSnapshot?,
     autoSortHandEnabled: Boolean,
     displays: AutomaticControlDisplayResolver,
 ): List<AutomaticControlStatusRow> {

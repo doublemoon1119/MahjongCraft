@@ -3,8 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.EntitySpawnRefusals
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationHolds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationSettlementListeners
@@ -23,8 +22,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.Table
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioPresentationPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.DisposableHandle
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -84,7 +84,7 @@ class DebugGameScenarioPresentationSynchronizerTest {
      * @return 固定場地上的對局。
      */
     private fun game(matchId: Uuid, openingGeneration: Long) = Game(
-        tableState = FakeTableStateFactory.create(id = VENUE_ID, config = RiichiRuleConfig()),
+        tableState = FakeRiichiTableStateFactory.create(id = VENUE_ID, config = RiichiRuleConfig()),
         flowConfig = GameFlowConfig(),
         matchId = matchId,
         openingGeneration = openingGeneration,

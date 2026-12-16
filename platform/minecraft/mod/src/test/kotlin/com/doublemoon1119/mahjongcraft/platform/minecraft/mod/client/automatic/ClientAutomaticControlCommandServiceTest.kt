@@ -1,15 +1,18 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic
 
+import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlRequestSender
+import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlResultKind
+import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlStateStore
+import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlUpdateCoordinator
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.AutomaticControlResyncRequest
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.AutomaticControlUpdateRequest
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.AutomaticControlUpdateResult
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.AutomaticControlUpdateResultKind
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.PlayerAutomaticControlSnapshot
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlResyncRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlSnapshotDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateResultDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateResultKindDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.automatic.BuiltInMinecraftAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigUpdateResult
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientAutomaticControlStateStore
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Comparator
@@ -20,6 +23,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlin.uuid.Uuid
 
 /** [ClientAutomaticControlCommandService] 的控制路由、集合替換與 ACK 配對測試。 */
 class ClientAutomaticControlCommandServiceTest {
@@ -126,15 +130,15 @@ class ClientAutomaticControlCommandServiceTest {
             enabled = setOf("test:auto_win"),
         )
         fixture.coordinator.applyResult(
-            result = AutomaticControlUpdateResultDto(
+            result = AutomaticControlUpdateResult(
                 requestId = submitted.requestId,
                 gameId = acceptedSnapshot.gameId,
-                result = AutomaticControlUpdateResultKindDto.ACCEPTED,
+                result = AutomaticControlUpdateResultKind.ACCEPTED,
                 snapshot = acceptedSnapshot,
             ),
         )
 
-        assertNull(fixture.service.takeCompletion("another-request", "test:auto_win"))
+        assertNull(fixture.service.takeCompletion(Uuid.random(), "test:auto_win"))
         val completion = fixture.service.takeCompletion(submitted.requestId, "test:auto_win")!!
         assertEquals(ClientAutomaticControlResultKind.ACCEPTED, completion.result)
         assertEquals(true, completion.enabled)
@@ -191,11 +195,11 @@ class ClientAutomaticControlCommandServiceTest {
 
     /** 建立權威本局快照。 */
     private fun snapshot(
-        gameId: String = "00000000-0000-0000-0000-000000000001",
+        gameId: Uuid = Uuid.parse("00000000-0000-0000-0000-000000000001"),
         revision: Long = 1L,
         supported: Set<String> = emptySet(),
         enabled: Set<String> = emptySet(),
-    ): AutomaticControlSnapshotDto = AutomaticControlSnapshotDto(gameId, "00000000-0000-0000-0000-00000000000a", "mahjongcraft:riichi", revision, supported, enabled)
+    ): PlayerAutomaticControlSnapshot = PlayerAutomaticControlSnapshot(gameId, Uuid.parse("00000000-0000-0000-0000-00000000000a"), "mahjongcraft:riichi", revision, supported, enabled)
 
     /** 刪除測試暫存目錄。 */
     private fun deleteRecursively(path: Path) {
@@ -242,14 +246,14 @@ class ClientAutomaticControlCommandServiceTest {
      */
     private class RecordingRoundSender(private val failure: RuntimeException?) : ClientAutomaticControlRequestSender {
         /** 成功交給 sender 的 requests。 */
-        val requests = mutableListOf<AutomaticControlUpdateRequestDto>()
+        val requests = mutableListOf<AutomaticControlUpdateRequest>()
 
         /** 記錄 [request] 或拋出指定錯誤。 */
-        override fun send(request: AutomaticControlUpdateRequestDto) {
+        override fun send(request: AutomaticControlUpdateRequest) {
             failure?.let { throw it }
             requests += request
         }
 
-        override fun requestResync(request: AutomaticControlResyncRequestDto) = Unit
+        override fun requestResync(request: AutomaticControlResyncRequest) = Unit
     }
 }

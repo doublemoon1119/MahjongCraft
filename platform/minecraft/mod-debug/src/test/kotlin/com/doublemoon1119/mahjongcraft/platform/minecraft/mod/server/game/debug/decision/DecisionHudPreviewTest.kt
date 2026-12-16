@@ -1,13 +1,14 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.decision
 
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanDiscardReadinessAnalyzer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugMahjongExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.decision.DebugDecisionActionIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanDiscardReadinessAnalyzer
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -17,7 +18,7 @@ class DecisionHudPreviewTest {
     /** 預覽情境所需的內建動作用語登記表。 */
     private val vocabulary = GameActionVocabularyRegistryImpl().apply {
         BuiltInMinecraftMahjongExtension.registerGameActionVocabulary(this)
-        BundledRiichiMinecraftExtension.registerGameActionVocabulary(this)
+        RiichiMinecraftMahjongExtension.registerGameActionVocabulary(this)
         DebugMahjongExtension().registerGameActionVocabulary(this)
     }
 
@@ -40,7 +41,7 @@ class DecisionHudPreviewTest {
     fun `pull north preview uses the three player rule`() {
         val prompt = DebugDecisionCommand.DecisionHudPreview.PULL_NORTH.prompt(decisionKey = "preview", analysisTileId = null)
 
-        assertEquals(BuiltInRuleModuleIds.RIICHI_THREE_PLAYER, prompt.ruleModuleId)
+        assertEquals(RiichiRuleModuleIds.THREE_PLAYER, prompt.ruleModuleId)
         assertEquals(listOf("north"), prompt.actions.single().previewTileAssetKeys)
         assertNotNull(vocabulary.find(prompt.ruleModuleId, prompt.actions.single().actionId)?.descriptionKey)
     }
@@ -67,7 +68,7 @@ class DecisionHudPreviewTest {
             .filter { it.ruleGroup == DebugDecisionCommand.DecisionHudRuleGroup.TAIWAN }
 
         previews.forEach { preview ->
-            assertEquals(BuiltInRuleModuleIds.TAIWAN, preview.prompt("preview", "tile").ruleModuleId)
+            assertEquals(TaiwanRuleModuleIds.TAIWAN, preview.prompt("preview", "tile").ruleModuleId)
         }
         val passed = DebugDecisionCommand.DecisionHudPreview.TAIWAN_DISCARD_PASSED_WIN
             .prompt("preview", "tile").discardAnalyses.single()

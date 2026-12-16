@@ -1,0 +1,60 @@
+package com.doublemoon1119.mahjongcraft.rules.testing
+
+import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.OfflineMatchPause
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionTimerFactory
+import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerPresence
+import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
+import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.server.session.ServerSessionAuthority
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
+import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
+import kotlin.time.Duration
+
+/**
+ * 以 [store] 與 [memberships] 建立測試用的 [ServerSessionAuthority]。
+ *
+ * 遊戲倉庫以內建規則的組件定義驗證桌況。決策計時、可用狀態同步與離線暫停用不會自行前進的測試零件：時鐘停在零、展示從不忙碌、所有玩家都在線、觀戰同步只記錄。
+ * 需要控制這些零件的測試直接組裝 [ServerSessionAuthority]。
+ *
+ * @param store 測試的權威狀態儲存。
+ * @param memberships 測試的玩家成員資格。
+ * @return 綁定 [store] 與 [memberships] 的權威狀態入口。
+ */
+fun testServerSessionAuthority(
+    store: AuthoritativeStateStore,
+    memberships: PlayerMembershipRepository = PlayerMembershipRepositoryImpl(),
+): ServerSessionAuthority {
+    val clock = object : MonotonicClock {
+        override fun now(): Duration = Duration.ZERO
+    }
+    val gameRepository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
+    val timerManager = GameDecisionTimerManager(
+        gameRepository = gameRepository,
+        authorityResolver = GameDecisionAuthorityResolver(),
+        timerFactory = PlayerDecisionTimerFactory(clock),
+        clock = clock,
+    )
+    val offlinePause = OfflineMatchPause(
+        gameRepository = gameRepository,
+        presence = PlayerPresence { true },
+        clock = clock,
+    )
+    return ServerSessionAuthority(
+        store = store,
+        memberships = memberships,
+        decisionTimerManager = timerManager,
+        decisionAvailabilityService = GameDecisionAvailabilityService(
+            busyGate = FakeGamePresentationBusyGate(),
+            timerManager = timerManager,
+            synchronizer = RecordingObserverVenueSynchronizer(),
+            offlinePause = offlinePause,
+        ),
+        offlineMatchPause = offlinePause,
+    )
+}

@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryReplayTransactionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayTransactionDto
 
 /**
  * 牌譜瀏覽目前的狀態，供開發工具判斷畫面是否已經載入完成。

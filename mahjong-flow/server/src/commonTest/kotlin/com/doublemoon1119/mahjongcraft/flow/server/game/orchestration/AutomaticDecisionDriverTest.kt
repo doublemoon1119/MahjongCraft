@@ -11,18 +11,18 @@ import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -50,7 +50,7 @@ class AutomaticDecisionDriverTest {
     /** 啟用不吃碰槓且只剩鳴牌或放過時，立即經共用 mapper 提交放過。 */
     @Test
     fun `test decline calls maps automatic pass through reaction context`() = runTest {
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val contextResolver = PlayerActionContextResolver()
         val evaluator = AutomaticDecisionEvaluator(moduleRegistry, GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry), contextResolver)
         val driver = AutomaticDecisionDriver(
@@ -67,7 +67,7 @@ class AutomaticDecisionDriverTest {
             hand = Hand(tiles = matchingTiles + FakeIdentifiedTileFactory.create(Tile.Honor.North)),
             components = riichiDeclarationComponents(),
         )
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             players = listOf(discarder, respondent),
             config = RiichiRuleConfig(),
             pendingReaction = PendingReaction(discarder.id, discarded.id, setOf(respondent.id), ronPlayerIds = setOf(respondent.id), id = Uuid.random()),
@@ -99,7 +99,7 @@ class AutomaticDecisionDriverTest {
             discardPile = FakeDiscardPile().discardTile(FakeIdentifiedTileFactory.create(Tile.Honor.South)),
             components = riichiDeclarationComponents(),
         )
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             players = listOf(discarder, winner),
             config = RiichiRuleConfig(),
             pendingReaction = PendingReaction(discarder.id, winningTile.id, setOf(winner.id), ronPlayerIds = setOf(winner.id), id = Uuid.random()),
@@ -126,7 +126,7 @@ class AutomaticDecisionDriverTest {
             components = riichiDeclarationComponents(),
         )
         val opponent = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             players = listOf(winner, opponent),
             config = RiichiRuleConfig(),
         )
@@ -148,7 +148,7 @@ class AutomaticDecisionDriverTest {
             components = riichiDeclarationComponents(),
         )
         val opponent = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)
-        val state = FakeTableStateFactory.create(players = listOf(player, opponent), config = RiichiRuleConfig())
+        val state = FakeRiichiTableStateFactory.create(players = listOf(player, opponent), config = RiichiRuleConfig())
         val driver = createDriver(
             state = state,
             enabledControlIds = mapOf(player.id to setOf(BuiltInAutomaticControlIds.AUTO_TSUMOGIRI)),
@@ -168,7 +168,7 @@ class AutomaticDecisionDriverTest {
             components = riichiDeclarationComponents(),
         )
         val opponent = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)
-        val state = FakeTableStateFactory.create(players = listOf(player, opponent), config = RiichiRuleConfig())
+        val state = FakeRiichiTableStateFactory.create(players = listOf(player, opponent), config = RiichiRuleConfig())
         val driver = createDriver(
             state = state,
             enabledControlIds = mapOf(player.id to setOf(BuiltInAutomaticControlIds.AUTO_TSUMOGIRI)),
@@ -191,7 +191,7 @@ class AutomaticDecisionDriverTest {
             discardPile = FakeDiscardPile().discardTile(FakeIdentifiedTileFactory.create(Tile.Honor.South)),
             components = riichiDeclarationComponents(),
         )
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             players = listOf(discarder, winner),
             config = RiichiRuleConfig(),
             pendingReaction = PendingReaction(discarder.id, winningTile.id, setOf(winner.id), ronPlayerIds = setOf(winner.id), id = Uuid.random()),
@@ -242,7 +242,7 @@ class AutomaticDecisionDriverTest {
         state: TableState,
         enabledControlIds: Map<Uuid, Set<String>>,
     ): DriverForGame {
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val contextResolver = PlayerActionContextResolver()
         return DriverForGame(
             driver = AutomaticDecisionDriver(

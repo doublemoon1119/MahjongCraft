@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.showcase
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.AutotestContext
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.createFreshWorld
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.leaveWorld
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.createFreshWorld
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.leaveWorld
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.TitleScreen

@@ -2,11 +2,11 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.api.event.MatchEndedEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettledEvent
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.internal.GameEventProjector
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
@@ -14,8 +14,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransit
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolution
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
@@ -50,18 +50,19 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteKind
 import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.flow.server.state.updateVenue
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.server.game.service.RecordingGameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -1111,10 +1112,10 @@ class AbortGameUseCaseTest {
         /** 需要事先知道場地時使用的桌子。 */
         val venueId: Uuid = Uuid.random()
         val store = AuthoritativeStateStore(historyRecordingEnabled = historyRecordingEnabled, maxPendingHistoryEvents = 10_000, enforcesVenueWriteProofs = !reloadable)
-        val gameRepo = componentValidatedGameRepository(store)
+        val gameRepo = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val diagnostics = RecordingGameFailureDiagnosticsReporter()
         val presentation = FakeGamePresentationPublisher()
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
 
         val useCase = AbortGameUseCase(
             store = store,
@@ -1130,7 +1131,7 @@ class AbortGameUseCaseTest {
             tableId: Uuid = Uuid.random(),
             matchId: Uuid = Uuid.random(),
         ): Game {
-            val table = FakeTableStateFactory.create(id = tableId, config = RiichiRuleConfig())
+            val table = FakeRiichiTableStateFactory.create(id = tableId, config = RiichiRuleConfig())
             val scoredTable = table.copy(
                 players = table.players.mapIndexed { index, player ->
                     player.copy(score = 25_000 + index * 1_000)
@@ -1281,7 +1282,7 @@ private val roundEnd = PendingGameTransition.BeginRoundEndDecision(instance = 3L
  */
 private suspend fun AbortGameUseCaseTest.Fixtures.seedRoundEnd(): Game {
     val game = Game(
-        tableState = FakeTableStateFactory.create(config = RiichiRuleConfig()).copy(roundSerial = 2),
+        tableState = FakeRiichiTableStateFactory.create(config = RiichiRuleConfig()).copy(roundSerial = 2),
         flowConfig = GameFlowConfig(),
         pendingTransition = roundEnd,
         decisionRevision = roundEnd.instance,
@@ -1311,7 +1312,7 @@ private fun AbortGameUseCaseTest.Fixtures.schedule(
 
 /** 在任何時間點都只建立自動步驟的規則選擇流程。 */
 private object AutoWindowResolver : RuleDecisionResolver {
-    override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+    override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
 
     override fun begin(timing: RuleDecisionTiming, tableState: TableState, ruleModule: MahjongRuleModule<*>) = RuleDecisionStep(
         stepId = "test:auto_${timing.name.lowercase()}",
@@ -1336,7 +1337,7 @@ private class RecordingWindowResolver : RuleDecisionResolver by AutoWindowResolv
 
 /** 開窗時丟出可隔離失敗的規則選擇流程。 */
 private object FailingWindowResolver : RuleDecisionResolver {
-    override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+    override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
 
     override fun begin(timing: RuleDecisionTiming, tableState: TableState, ruleModule: MahjongRuleModule<*>): RuleDecisionStep = throw IllegalStateException("broken window")
 

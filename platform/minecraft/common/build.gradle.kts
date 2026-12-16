@@ -2,14 +2,6 @@ plugins {
     alias(libs.plugins.mahjongcraft.kotlin.multiplatform)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.koin.compiler)
-    alias(libs.plugins.mahjongcraft.public.api.abi)
-}
-
-publicApiAbi {
-    includedNames.addAll(
-        "com.doublemoon1119.mahjongcraft.platform.minecraft.api.**",
-        "com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftMahjongExtension",
-    )
 }
 
 kotlin {
@@ -18,13 +10,14 @@ kotlin {
     sourceSets {
         commonMain {
             dependencies {
+                api(project(":minecraft_api"))
                 implementation(project(":mahjong-logic"))
                 implementation(project(":mahjong-ai"))
                 implementation(project(":mahjong-flow:mahjong-flow-common"))
-                implementation(project(":mahjong-flow:mahjong-flow-network-dto"))
+                implementation(project(":mahjong-format:mahjong-format-protocol"))
                 implementation(project(":mahjong-flow:mahjong-flow-client"))
                 implementation(project(":mahjong-flow:mahjong-flow-server"))
-                implementation(project(":mahjong-flow:mahjong-flow-persistence-format"))
+                implementation(project(":mahjong-format:mahjong-format-persistence"))
                 implementation(project.dependencies.platform(libs.koin.bom))
                 implementation(libs.koin.core)
                 implementation(libs.ktoml.core)
@@ -37,7 +30,12 @@ kotlin {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
             implementation(project(":testing:testing-mahjong-logic"))
+            implementation(project(":mahjong-rules:mahjong-rules-testing"))
+            implementation(project(":mahjong-rules:riichi:mahjong-rules-riichi-testing"))
             implementation(project(":testing:testing-mahjong-flow"))
+            // 用內建規則的呈現確認 registry 與資源檔的整體結果。
+            implementation(project(":mahjong-rules:riichi:mahjong-rules-riichi-minecraft-common"))
+            implementation(project(":mahjong-rules:taiwan:mahjong-rules-taiwan-minecraft-common"))
         }
 
         jvmTest {

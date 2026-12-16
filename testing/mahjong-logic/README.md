@@ -18,7 +18,10 @@ Its helpers must not become an alternate domain API.
 
 ## Dependencies
 
-It depends directly on [mahjong-logic](../../mahjong-logic/README.md).
+It depends only on [mahjong-logic](../../mahjong-logic/README.md) and on no rule, so a core test that needs a
+built-in rule has to declare it. The fake table has no rule-specific defaults; the
+[Riichi test fixtures](../../mahjong-rules/riichi/testing/README.md) add Riichi's default table components.
+Rule-specific fixtures live with their rule, not here.
 
 ## Testing
 

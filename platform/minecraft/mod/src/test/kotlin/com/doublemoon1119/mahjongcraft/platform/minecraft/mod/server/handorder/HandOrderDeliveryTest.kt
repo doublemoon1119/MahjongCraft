@@ -6,7 +6,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDirection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
@@ -23,9 +22,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderEntryPay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderResetPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrderEntry
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledNetworkJson
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledNetworkJson
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -555,7 +555,7 @@ class HandOrderDeliveryTest {
         playerIds: List<Uuid> = listOf(playerId, otherId),
         aiPlayerIds: Set<Uuid> = emptySet(),
     ): Game = Game(
-        tableState = FakeTableStateFactory.create(
+        tableState = FakeRiichiTableStateFactory.create(
             id = venueId,
             players = playerIds.zip(listOf(Wind.EAST, Wind.SOUTH)) { id, wind -> FakeMahjongPlayerFactory.create(id = id, initialSeat = wind) },
             config = RiichiRuleConfig(),

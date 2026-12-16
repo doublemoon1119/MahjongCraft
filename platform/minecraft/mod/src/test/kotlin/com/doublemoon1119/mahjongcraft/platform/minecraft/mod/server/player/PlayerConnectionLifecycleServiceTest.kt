@@ -1,10 +1,8 @@
-@file:OptIn(MahjongCraftInternalApi::class)
-
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverConnection
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
@@ -12,9 +10,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewRequeste
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.LeaveRoomUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.DisconnectedPlayerPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
@@ -26,6 +22,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.Ob
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.PlayerReplyTarget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldReplyGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.TestCoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
@@ -261,7 +260,7 @@ class PlayerConnectionLifecycleServiceTest {
 
         fixture.roomRepository.removeRoom(fixture.tableId)
         fixture.gameRepository.setTableState(
-            state = FakeTableStateFactory.create(id = fixture.tableId, players = fixture.players, config = RiichiRuleConfig()),
+            state = FakeRiichiTableStateFactory.create(id = fixture.tableId, players = fixture.players, config = RiichiRuleConfig()),
         )
         fixture.service.onSnapshotRequested(fixture.reply)
         advanceUntilIdle()
@@ -287,7 +286,7 @@ class PlayerConnectionLifecycleServiceTest {
     fun `test active game always keeps disconnected player membership`() = runTest {
         val fixture = createFixture(DisconnectedPlayerPolicy.LEAVE_IMMEDIATELY)
         fixture.roomRepository.removeRoom(fixture.tableId)
-        fixture.gameRepository.setTableState(FakeTableStateFactory.create(id = fixture.tableId, config = RiichiRuleConfig()))
+        fixture.gameRepository.setTableState(FakeRiichiTableStateFactory.create(id = fixture.tableId, config = RiichiRuleConfig()))
 
         fixture.service.onDisconnected(fixture.playerId)
         advanceUntilIdle()
@@ -360,7 +359,7 @@ class PlayerConnectionLifecycleServiceTest {
         val scope = ServerLifecycleAppCoroutineScope(dispatchers)
         val store = AuthoritativeStateStore()
         val roomRepository = RoomRepositoryImpl(store)
-        val gameRepository = componentValidatedGameRepository(store)
+        val gameRepository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val memberships = PlayerMembershipRepositoryImpl()
         val tableId = Uuid.random()
         val hostId = Uuid.random()

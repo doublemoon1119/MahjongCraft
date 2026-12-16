@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.logic.base
 
-import com.doublemoon1119.mahjongcraft.logic.base.internal.PublicHandOrder
 import com.doublemoon1119.mahjongcraft.logic.base.internal.toSnapshot
+import com.doublemoon1119.mahjongcraft.logic.base.platform.PublicHandOrder
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.forge.mixin;
 
-import com.doublemoon1119.mahjongcraft.platform.forge.loader.ForgeItemRenderers;
+import com.doublemoon1119.mahjongcraft.platform.forge.client.loader.ForgeItemRenderers;
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.MahjongTileItem;
 import java.util.function.Consumer;
 import net.minecraft.world.item.Item;

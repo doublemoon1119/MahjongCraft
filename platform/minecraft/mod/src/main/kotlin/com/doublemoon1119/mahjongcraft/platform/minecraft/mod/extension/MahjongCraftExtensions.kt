@@ -1,8 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension
 
-import com.doublemoon1119.mahjongcraft.bundled.BuiltInMahjongExtension
-import com.doublemoon1119.mahjongcraft.bundled.BundledMahjongExtensions
-import com.doublemoon1119.mahjongcraft.extension.CoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.extension.ExtensionRegistrationCategory
 import com.doublemoon1119.mahjongcraft.extension.ExtensionRegistrationReport
 import com.doublemoon1119.mahjongcraft.extension.ExtensionRegistrationReportFormatter
@@ -10,11 +7,12 @@ import com.doublemoon1119.mahjongcraft.extension.ExtensionRegistrationSource
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtensionBootstrap
 import com.doublemoon1119.mahjongcraft.extension.mergeRegistrationSources
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftMahjongExtensions
-import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftMahjongExtension
+import com.doublemoon1119.mahjongcraft.extension.platform.CoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.extension.MinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftMahjongExtensionBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftPresentationRegistries
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.BundledMinecraftMahjongExtensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatProvider
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RulePresentationRequirements
@@ -22,7 +20,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RulePresentationR
 /**
  * 依序登記規則、Minecraft 呈現與原生整合三層擴充，與載入器無關。第三方擴充由載入器找出後傳入。
  *
- * 1. 規則中立的 [BuiltInMahjongExtension] 先完成登記。
+ * 1. [MahjongExtensionBootstrap] 先登記規則中立的內建整合。
  * 2. [BundledMahjongExtensions] 與第三方 extension 依序經由同一組回呼登記，取得 runtime 實際使用的同一批 registry。
  * 3. 全部成功後由 [MahjongExtensionBootstrap] 凍結 registry。
  *
@@ -100,7 +98,6 @@ internal object MahjongCraftExtensions {
                 addAll(discoveredExtensions)
             },
             registries = coreRegistries,
-            builtIn = BuiltInMahjongExtension(),
             failurePolicy = failurePolicy,
         )
 

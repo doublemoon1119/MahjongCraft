@@ -9,8 +9,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatingPolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatorHandVisibility
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.revealHandsOf
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
@@ -27,45 +27,45 @@ import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentType
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentViewType
-import com.doublemoon1119.mahjongcraft.logic.component.internal.initializeRuleComponents
+import com.doublemoon1119.mahjongcraft.logic.component.platform.initializeRuleComponents
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiFamilyRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPendingKanDoraReveal
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPlayerComponentViews
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPlayerComponents
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPlayerTileAreaIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiTableComponentViews
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiWallProgress
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.registerRiichiTableComponents
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiDeclaration
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.tile.RiichiTileInterpretationPolicy
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleModule
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.PlayerTileAreas
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializer
+import com.doublemoon1119.mahjongcraft.logic.table.platform.GameInitializer
 import com.doublemoon1119.mahjongcraft.logic.table.visibleTiles
 import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponents
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileComponentDescription
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileFaceAccess
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePoseState
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiFamilyRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPendingKanDoraReveal
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPlayerComponentViews
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPlayerComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPlayerTileAreaIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiTableComponentViews
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiWallProgress
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.registerRiichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiDeclaration
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileInterpretationPolicy
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModule
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.testRoundRandomness
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -86,7 +86,7 @@ class GameVisibilityPolicyTest {
             timing = RuleDecisionTiming.WIN_CONTINUES,
         )
         val game = Game(
-            tableState = FakeTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create(id = playerId))),
+            tableState = FakeRiichiTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create(id = playerId))),
             flowConfig = GameFlowConfig(),
             pendingRuleDecision = window,
         )
@@ -96,7 +96,7 @@ class GameVisibilityPolicyTest {
     }
 
     /** 使用內建規則建立快照的受測政策。 */
-    private val policy = GameVisibilityPolicyImpl(MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
+    private val policy = GameVisibilityPolicyImpl(MahjongModuleRegistryImpl().also(::registerBundledRuleModules), componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
 
     /** 副露的私人值僅本人取得。旁觀者與未獲准觀察者不能藉由快照讀取。 */
     @Test
@@ -161,7 +161,7 @@ class GameVisibilityPolicyTest {
             )
         }
         val subject = GameVisibilityPolicyImpl(
-            moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
+            moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
             componentRegistry = components,
         )
         val ownerSnapshot = subject.snapshotFor(game, ownerId).players.single { it.id == ownerId }.hand.melds.single()
@@ -279,7 +279,7 @@ class GameVisibilityPolicyTest {
         val puller = FakeMahjongPlayerFactory.create(components = riichiDeclarationComponents(), tileAreas = PlayerTileAreas.EMPTY.withArea(RiichiPlayerTileAreaIds.NORTH, listOf(north)))
         val others = List(2) { FakeMahjongPlayerFactory.create(components = riichiDeclarationComponents()) }
         val game = Game(
-            tableState = FakeTableStateFactory.create(players = listOf(puller) + others, config = ThreePlayerRiichiRuleConfig()),
+            tableState = FakeRiichiTableStateFactory.create(players = listOf(puller) + others, config = ThreePlayerRiichiRuleConfig()),
             flowConfig = GameFlowConfig(),
         )
 
@@ -323,7 +323,7 @@ class GameVisibilityPolicyTest {
             components = riichiDeclarationComponents(),
         )
         val baseGame = Game(
-            tableState = FakeTableStateFactory.create(
+            tableState = FakeRiichiTableStateFactory.create(
                 players = listOf(
                     FakeMahjongPlayerFactory.create(id = observerId, hand = Hand(mutableListOf(observerTile))),
                     hiddenPlayer,
@@ -536,7 +536,7 @@ class GameVisibilityPolicyTest {
             faceDownTileIds = emptySet(),
         )
         val game = Game(
-            tableState = FakeTableStateFactory.create(
+            tableState = FakeRiichiTableStateFactory.create(
                 players = listOf(
                     FakeMahjongPlayerFactory.create(id = observerId),
                     FakeMahjongPlayerFactory.create(id = otherId, hand = hand),
@@ -568,7 +568,7 @@ class GameVisibilityPolicyTest {
         val observerId = Uuid.random()
         val otherId = Uuid.random()
         val game = Game(
-            tableState = FakeTableStateFactory.create(
+            tableState = FakeRiichiTableStateFactory.create(
                 players = listOf(
                     FakeMahjongPlayerFactory.create(id = observerId),
                     FakeMahjongPlayerFactory.create(
@@ -594,7 +594,7 @@ class GameVisibilityPolicyTest {
         val playerId = Uuid.random()
         val otherPlayerId = Uuid.random()
         val game = Game(
-            tableState = FakeTableStateFactory.create(
+            tableState = FakeRiichiTableStateFactory.create(
                 players = listOf(
                     FakeMahjongPlayerFactory.create(
                         id = playerId,
@@ -741,7 +741,7 @@ class GameVisibilityPolicyTest {
         vararg playerIds: Uuid,
         flowConfig: GameFlowConfig = GameFlowConfig(),
     ): Game = Game(
-        tableState = FakeTableStateFactory.create(
+        tableState = FakeRiichiTableStateFactory.create(
             players = playerIds.map {
                 FakeMahjongPlayerFactory.create(
                     id = it,

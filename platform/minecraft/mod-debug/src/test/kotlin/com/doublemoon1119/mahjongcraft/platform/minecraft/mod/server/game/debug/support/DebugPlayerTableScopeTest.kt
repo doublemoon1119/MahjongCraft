@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingDecision
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameplayAdmission
@@ -10,6 +10,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerM
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.GameEventExclusions
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.testServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.TestCoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.createTestAppCoroutineScope
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
@@ -38,10 +40,9 @@ class DebugPlayerTableScopeTest {
             )
         }
         val playerTableScope = DebugPlayerTableScope(
-            membershipRepository = PlayerMembershipRepositoryImpl(),
-            gameRepository = componentValidatedGameRepository(store),
+            authority = testServerSessionAuthority(store, PlayerMembershipRepositoryImpl()),
+            gameRepository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry),
             exclusions = GameEventExclusions(),
-            stateStore = store,
             scope = createTestAppCoroutineScope(TestCoroutineDispatchers()),
             dispatchers = TestCoroutineDispatchers(),
             gameplayAdmission = GameplayAdmission.ALWAYS,
@@ -59,7 +60,7 @@ class DebugPlayerTableScopeTest {
     @Test
     fun `a gameplay command changes nothing while the world is paused`() = runTest {
         val store = AuthoritativeStateStore()
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val game = Game(FakeTableStateFactory.create(), GameFlowConfig())
         repository.updateGame(game.id) { game to Unit }
         var open = false
@@ -97,10 +98,9 @@ class DebugPlayerTableScopeTest {
         }
         var open = false
         val playerTableScope = DebugPlayerTableScope(
-            membershipRepository = PlayerMembershipRepositoryImpl(),
-            gameRepository = componentValidatedGameRepository(store),
+            authority = testServerSessionAuthority(store, PlayerMembershipRepositoryImpl()),
+            gameRepository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry),
             exclusions = GameEventExclusions(),
-            stateStore = store,
             scope = createTestAppCoroutineScope(TestCoroutineDispatchers()),
             dispatchers = TestCoroutineDispatchers(),
             gameplayAdmission = object : GameplayAdmission {

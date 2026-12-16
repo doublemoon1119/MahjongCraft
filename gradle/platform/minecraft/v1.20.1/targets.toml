@@ -8,6 +8,11 @@ java-release = 17
 # ModDevGradle 準備 Minecraft 的工具至少需要 Java 21。
 additional-java-toolchains = [21]
 modules = [
+    "platform/minecraft/api",
+    "mahjong-rules/riichi/platform/minecraft/common",
+    "mahjong-rules/taiwan/platform/minecraft/common",
+    "mahjong-rules/riichi/platform/minecraft/v1.20.1",
+    "mahjong-rules/taiwan/platform/minecraft/v1.20.1",
     "platform/minecraft/common",
     "platform/minecraft/common-debug",
     "platform/minecraft/v1.20.1/mod",
@@ -16,7 +21,7 @@ modules = [
     "platform/minecraft/v1.20.1/fabric-debug",
 ]
 example-modules = [
-    "example/mahjong-extension",
+    "example/rule",
     "example/platform/minecraft/common",
     "example/platform/minecraft/v1.20.1/mod",
     "example/platform/minecraft/v1.20.1/fabric",
@@ -40,6 +45,11 @@ java-release = 17
 # ModDevGradle 準備 Minecraft 的工具至少需要 Java 21。
 additional-java-toolchains = [21]
 modules = [
+    "platform/minecraft/api",
+    "mahjong-rules/riichi/platform/minecraft/common",
+    "mahjong-rules/taiwan/platform/minecraft/common",
+    "mahjong-rules/riichi/platform/minecraft/v1.20.1",
+    "mahjong-rules/taiwan/platform/minecraft/v1.20.1",
     "platform/minecraft/common",
     "platform/minecraft/common-debug",
     "platform/minecraft/v1.20.1/mod",
@@ -48,7 +58,7 @@ modules = [
     "platform/minecraft/v1.20.1/forge-debug",
 ]
 example-modules = [
-    "example/mahjong-extension",
+    "example/rule",
     "example/platform/minecraft/common",
     "example/platform/minecraft/v1.20.1/mod",
     "example/platform/minecraft/v1.20.1/forge",

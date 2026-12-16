@@ -1,13 +1,10 @@
-@file:OptIn(MahjongCraftInternalApi::class)
-
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongRoundInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestBotPlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestServerTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestServerTable.Companion.playerId
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import net.minecraft.core.BlockPos
@@ -29,7 +26,7 @@ internal object AutotestOfflinePauseStep : AutotestStep {
     override val id: String = "offline-pause"
 
     override suspend fun run(context: AutotestContext) {
-        val table = AutotestServerTable(rule = BuiltInRuleModuleIds.RIICHI, botName = BOT_NAME, position = TABLE_POSITION, seedNumbers = listOf(1))
+        val table = AutotestServerTable(rule = RiichiRuleModuleIds.RIICHI, botName = BOT_NAME, position = TABLE_POSITION, seedNumbers = listOf(1))
         val bot = context.onServer { server -> AutotestBotPlayer.join(server, BOT_NAME) }
         val tableId = context.onServer { table.place(bot) }
         if (!context.check("The bot places a table", tableId != null)) return

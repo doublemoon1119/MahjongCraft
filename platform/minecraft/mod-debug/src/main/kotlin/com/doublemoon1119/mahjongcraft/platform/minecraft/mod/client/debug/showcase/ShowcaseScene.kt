@@ -1,15 +1,12 @@
-@file:OptIn(MahjongCraftInternalApi::class)
-
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.showcase
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.RoomActionDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
-import com.doublemoon1119.mahjongcraft.platform.minecraft.action.BuiltInGameActionIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
+import com.doublemoon1119.mahjongcraft.format.protocol.message.RoomActionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.BuiltInGameActionIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.entity.MahjongTableBlockEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.AutotestTable
@@ -20,19 +17,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.submit
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.waitForAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.waitUntilTableIdle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.addClientOnlyEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.hasRenderedAllTerrain
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.sendToServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTableOccupancyKind
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.showcase.ShowcaseColumn
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.showcase.ShowcasePosition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.showcase.ShowcaseRaise
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.showcase.ShowcaseShot
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.showcase.ShowcaseSite
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.showcase.ShowcaseSiteChooser
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.showcase.ShowcaseSiteSurvey
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.showcase.ShowcaseSunlight
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.addClientOnlyEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.hasRenderedAllTerrain
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongStoolSeatEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinCelebrationEffectEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels

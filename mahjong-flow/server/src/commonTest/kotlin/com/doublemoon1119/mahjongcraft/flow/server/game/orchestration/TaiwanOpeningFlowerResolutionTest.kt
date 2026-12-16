@@ -7,26 +7,26 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputS
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.TileReplacementRemoval
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.TileReplacementRound
-import com.doublemoon1119.mahjongcraft.flow.server.game.taiwan.TaiwanFlowerRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TAIWAN_REVEAL_FLOWER_ACTION
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanDiscardPile
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanFlowerRuleDecisionIds
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanPendingFlowerFollowUp
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanPlayerTileAreaIds
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanTableComponents
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
+import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.server.TaiwanFlowerRuleDecisionResolver
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TAIWAN_REVEAL_FLOWER_ACTION
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanFlowerRuleDecisionIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanPendingFlowerFollowUp
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanPlayerTileAreaIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModule
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanTableComponents
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -44,7 +44,7 @@ class TaiwanOpeningFlowerResolutionTest {
     @Test
     fun `the eight flowers choice shows the flowers on the win option`() {
         val flowers = TaiwanTileTypes.ALL.map { FakeIdentifiedTileFactory.create(Tile.Extension(it)) }
-        val module = TaiwanRuleModule(BuiltInRuleModuleIds.TAIWAN, TaiwanRuleConfig())
+        val module = TaiwanRuleModule(TaiwanRuleModuleIds.TAIWAN, TaiwanRuleConfig())
         val players = Wind.entries.mapIndexed { index, wind ->
             val hand = if (index == 0) flowers + List(8) { ordinary() } else List(16) { ordinary() }
             FakeMahjongPlayerFactory.create(wind, hand = Hand(tiles = hand), discardPile = TaiwanDiscardPile())
@@ -73,7 +73,7 @@ class TaiwanOpeningFlowerResolutionTest {
         val flowers = TaiwanTileTypes.ALL.map { FakeIdentifiedTileFactory.create(Tile.Extension(it)) }
         val openingTile = ordinary()
         val replacements = listOf(flowers[3]) + List(3) { ordinary() }
-        val module = TaiwanRuleModule(BuiltInRuleModuleIds.TAIWAN, TaiwanRuleConfig())
+        val module = TaiwanRuleModule(TaiwanRuleModuleIds.TAIWAN, TaiwanRuleConfig())
         val players = Wind.entries.mapIndexed { index, wind ->
             val hand = when (index) {
                 0 -> listOf(flowers[0], flowers[1]) + List(14) { ordinary() }
@@ -137,7 +137,7 @@ class TaiwanOpeningFlowerResolutionTest {
         val drawnFlower = flowers[0]
         val chainedFlower = flowers[1]
         val finalReplacement = ordinary()
-        val module = TaiwanRuleModule(BuiltInRuleModuleIds.TAIWAN, TaiwanRuleConfig())
+        val module = TaiwanRuleModule(TaiwanRuleModuleIds.TAIWAN, TaiwanRuleConfig())
         val players = Wind.entries.mapIndexed { index, wind ->
             val player = FakeMahjongPlayerFactory.create(wind, hand = Hand(tiles = List(16) { ordinary() }), discardPile = TaiwanDiscardPile())
             if (index == 0) player.copy(tileAreas = player.tileAreas.withArea(TaiwanPlayerTileAreaIds.FLOWERS, listOf(drawnFlower))) else player

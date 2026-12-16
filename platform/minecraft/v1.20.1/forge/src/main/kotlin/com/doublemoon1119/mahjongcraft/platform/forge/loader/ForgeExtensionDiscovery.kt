@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.forge.loader
 
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.NativeMahjongClientExtension
 
 /** 以各 mod 在 `mods.toml` 的 `modproperties` 宣告找出第三方擴充，屬性名稱與 Fabric 的 entrypoint 名稱相同。 */

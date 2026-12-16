@@ -1,7 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.table
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoArgument
@@ -11,10 +10,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLin
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLineProvider
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLineProviderDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoMessageDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -25,7 +25,7 @@ class RoundInfoLineDisplayRegistryTest {
     @Test
     fun `built-in and third-party keys resolve registered displays`() {
         val registry = RoundInfoLineDisplayRegistryImpl().apply {
-            BundledRiichiMinecraftExtension.registerRoundInfoPresentations(this)
+            RiichiMinecraftMahjongExtension.registerRoundInfoPresentations(this)
             register(RoundInfoLineDisplayDefinition("example:custom", RoundInfoLineDisplay("example.message.custom")))
             register(RoundInfoMessageDefinition("example:rule_text", "example.round_info.rule_text"))
         }
@@ -41,14 +41,14 @@ class RoundInfoLineDisplayRegistryTest {
     /** 日麻呈現端依桌況建立完整三行，不再要求 logic 模組組裝面板內容。 */
     @Test
     fun `riichi provider builds ordered lines from table state`() {
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             tileWall = TileWall(List(50) { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 5)) }),
             prevalentWind = Wind.SOUTH,
             roundNumber = 2,
             comboCount = 1,
             components = riichiTableComponents(potPoints = 2000),
         )
-        val registry = RoundInfoLineDisplayRegistryImpl().apply { BundledRiichiMinecraftExtension.registerRoundInfoPresentations(this) }
+        val registry = RoundInfoLineDisplayRegistryImpl().apply { RiichiMinecraftMahjongExtension.registerRoundInfoPresentations(this) }
 
         assertEquals(
             expected = listOf(
@@ -63,14 +63,14 @@ class RoundInfoLineDisplayRegistryTest {
                 RoundInfoLine("mahjongcraft:riichi/stick_pot", listOf(RoundInfoArgument.Number(2))),
                 RoundInfoLine("mahjongcraft:riichi/wall_remaining", listOf(RoundInfoArgument.Number(50))),
             ),
-            actual = registry.buildLines(BuiltInRuleModuleIds.RIICHI, state),
+            actual = registry.buildLines(RiichiRuleModuleIds.RIICHI, state),
         )
     }
 
     /** 未註冊的規則沒有局況行。第三方 provider 可自行決定行與順序。 */
     @Test
     fun `custom and missing providers are independent of riichi`() {
-        val state = FakeTableStateFactory.create()
+        val state = FakeRiichiTableStateFactory.create()
         val registry = RoundInfoLineDisplayRegistryImpl().apply {
             register(RoundInfoLineDisplayDefinition("example:custom", RoundInfoLineDisplay("example.message.custom")))
             register(RoundInfoLineProviderDefinition("example:rule", RoundInfoLineProvider { listOf(RoundInfoLine("example:custom", listOf(RoundInfoArgument.Number(it.comboCount)))) }))

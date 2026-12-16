@@ -18,8 +18,9 @@ Its Gradle project path is `:minecraft_common`; the source directory remains `pl
 
 ## Language files
 
-`src/jvmMain/resources/assets/mahjongcraft/lang` holds the bundled translations for every supported
-locale. Name new keys as described in
+`src/jvmMain/resources/assets/mahjongcraft/lang` holds the rule-neutral translations for every supported
+locale. Each built-in rule's translations live in its own Minecraft module, and the loaders merge them into
+one language file per locale. Name new keys as described in
 [Translation keys](../../../docs/contributing/minecraft-presentation.md#translation-keys).
 
 ## Selectable rules
@@ -186,7 +187,7 @@ layer, such as a table rim, even when waterlogged, but must not cover where tile
 block or fluid in the play layer blocks a waiting room from starting.
 
 The state keeps the table ID and two presentation timelines that only ever extend. Integrations
-read it but never change it: extending and restoring are marked `MahjongCraftInternalApi`, and the
+read it but never change it: extending and restoring are marked `MahjongCraftPlatformApi` and hidden from Java, and the
 loader adapter provides the save and load functions. Loader modules also provide the block-side
 contract, interaction and removal hooks, because they need native world types.
 
@@ -228,8 +229,8 @@ It depends on [mahjong-logic](../../../mahjong-logic/README.md),
 [mahjong-flow-common](../../../mahjong-flow/common/README.md),
 [mahjong-flow-client](../../../mahjong-flow/client/README.md),
 [mahjong-flow-server](../../../mahjong-flow/server/README.md),
-[network DTOs](../../../mahjong-flow/network-dto/README.md),
-[persistence format](../../../mahjong-flow/persistence-format/README.md),
+[network DTOs](../../../mahjong-format/protocol/README.md),
+[persistence format](../../../mahjong-format/persistence/README.md),
 coroutines, Koin, KToml, and Kotlin Serialization.
 
 ## Dependency injection

@@ -1,11 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientModPackets
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientPacketTransport
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.sendToServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDirection
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ClientPacketTransport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PreparedPacket
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledNetworkJson
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledNetworkJson
 import kotlinx.serialization.builtins.serializer
 import net.minecraft.client.multiplayer.ClientPacketListener
 import net.minecraft.network.FriendlyByteBuf
@@ -31,7 +33,7 @@ class ChannelTransportTest {
     @BeforeTest
     fun installTransports() {
         ModPackets.install(transport)
-        ModPackets.installClient(clientTransport)
+        ClientModPackets.install(clientTransport)
     }
 
     /** 頻道建立時就向收送方式宣告自己與封包的方向。 */

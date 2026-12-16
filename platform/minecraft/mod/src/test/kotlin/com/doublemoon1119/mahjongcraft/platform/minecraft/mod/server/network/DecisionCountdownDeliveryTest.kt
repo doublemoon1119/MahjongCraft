@@ -1,18 +1,14 @@
-@file:OptIn(MahjongCraftInternalApi::class)
-
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network
 
 import com.doublemoon1119.mahjongcraft.flow.client.game.ClientDecisionTimerStateStore
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionTimer
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.PlayerDecisionTimer
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverAudienceSource
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverConnection
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.BeginEpochPayloadDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.HandReadinessVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.ActiveDecisionTimer
@@ -23,12 +19,12 @@ import com.doublemoon1119.mahjongcraft.flow.server.observer.DefaultObserverViewP
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewReplicator
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.format.protocol.message.BeginEpochPayloadDto
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.ClientDecisionPromptStore
@@ -56,13 +52,14 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.FakeT
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.TickMonotonicClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.WorldSimulationTicks
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledNetworkJson
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledNetworkDtos
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledNetworkJson
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledNetworkDtos
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import com.mojang.authlib.GameProfile
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -122,7 +119,7 @@ class DecisionCountdownDeliveryTest {
     private val store = AuthoritativeStateStore()
 
     /** 內建規則。 */
-    private val modules = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+    private val modules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
 
     /** 內建規則的觀看政策。 */
     private val visibility = GameVisibilityPolicyImpl(modules, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
@@ -178,7 +175,7 @@ class DecisionCountdownDeliveryTest {
             playerIdentities = PlayerIdentitySender(ServerPlayerIdentityStore(serverHolder), serverHolder, ImmediateDispatchers, networkJson),
             characterSnapshots = AuthorizedCharacters,
             json = networkJson,
-            networkRegistries = DefaultNetworkDtoRegistries().apply { registerBundledNetworkDtos() },
+            networkRegistries = DefaultNetworkDtoRegistries().also(::registerBundledNetworkDtos),
             handOrders = HandOrderDelivery(HandOrderLogs(), store, delivery, connections, serverHolder, networkJson),
             simulationTicks = ticks,
         ),
@@ -336,7 +333,7 @@ class DecisionCountdownDeliveryTest {
      * @return 對局。
      */
     private fun game(): Game = Game(
-        tableState = FakeTableStateFactory.create(
+        tableState = FakeRiichiTableStateFactory.create(
             id = venueId,
             players = playerIds.zip(Wind.entries) { id, wind ->
                 val hand = if (wind == Wind.EAST) FakeHandFactory.create(lastDrawn = Tile.Honor.East) else Hand()
@@ -350,7 +347,7 @@ class DecisionCountdownDeliveryTest {
     /** 用戶端的同步輪次與決策倒數，照正式的接收方式套用封包。 */
     private inner class ClientModel {
         /** 同步輪次。 */
-        private val state = ClientMahjongStateStore(DefaultNetworkDtoRegistries().apply { registerBundledNetworkDtos() })
+        private val state = ClientMahjongStateStore(DefaultNetworkDtoRegistries().also(::registerBundledNetworkDtos))
 
         /** 決策倒數。 */
         private val timers = ClientDecisionTimerStateStore(

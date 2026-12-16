@@ -34,6 +34,7 @@ Requires [Kotlin for Forge](https://github.com/thedarkcolour/KotlinForForge).
 
 | Layer | Responsibility |
 | --- | --- |
+| [Minecraft API](api/README.md) | The public API that extensions use to present a rule in Minecraft, shared across supported versions. |
 | [Cross-version common](common/README.md) | Minecraft-facing contracts, assets, configuration, layout, and presentation models shared across supported versions. |
 | [Shared Minecraft mod sources](mod/README.md) | Code, resources and tests that are the same for every supported Minecraft version; each version's mod module compiles them. |
 | [Minecraft 1.20.1 mod](v1.20.1/mod/README.md) | Minecraft 1.20.1 adapters and version-specific files, compiled with the shared sources against vanilla Minecraft. |
@@ -67,7 +68,7 @@ Run commands from the repository root; quote the target property, including on P
 ./gradlew detektAll "-PmahjongcraftTarget=minecraft-v1.20.1-fabric"
 ```
 
-Each target loads the cross-version common layer, its Minecraft version's mod module, one loader adapter
+Each target loads the Minecraft API, the cross-version common layer, its Minecraft version's mod module, one loader adapter
 and their debug tools. It does not validate other Minecraft versions or loaders. Several targets can be
 selected together, as described in [Build](../../docs/contributing/build.md).
 

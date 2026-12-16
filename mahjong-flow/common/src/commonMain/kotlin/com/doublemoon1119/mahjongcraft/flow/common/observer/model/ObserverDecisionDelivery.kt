@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.common.observer.model
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.DecisionTimeStatus
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.DecisionTimeStatus
 
 /** 送到客戶端的決策元件。 */
 sealed interface ObserverDecisionDelivery {

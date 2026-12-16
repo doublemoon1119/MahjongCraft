@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import org.koin.core.Koin
 import org.koin.core.module.Module
@@ -41,6 +41,6 @@ interface MahjongCraftDevelopmentEntrypoint {
      * @param preparation 這次存檔的準備入口。
      * @return 這次存檔的第二段組裝。
      */
-    @MahjongCraftInternalApi
+    @MahjongCraftPlatformApi
     fun prepareWorld(preparation: DevelopmentWorldPreparation): DevelopmentWorldHook
 }

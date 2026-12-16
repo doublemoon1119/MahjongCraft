@@ -1,12 +1,14 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.text
 
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.text.BuiltInRuleWordingIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.text.RuleWordingDefaultDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.text.RuleWordingDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -18,15 +20,15 @@ class RuleWordingRegistryImplTest {
     fun `rules override the neutral wording only for their own tables`() {
         val registry = RuleWordingRegistryImpl().apply {
             BuiltInMinecraftMahjongExtension.registerRuleWordings(this)
-            BundledRiichiMinecraftExtension.registerRuleWordings(this)
+            RiichiMinecraftMahjongExtension.registerRuleWordings(this)
         }
 
-        assertEquals(RiichiTranslationKeys.WALL_EXHAUSTED, registry.find(BuiltInRuleModuleIds.RIICHI, BuiltInRuleWordingIds.WALL_EXHAUSTED))
-        assertEquals(RiichiTranslationKeys.HISTORY_ACTION_KAN, registry.find(BuiltInRuleModuleIds.RIICHI_THREE_PLAYER, BuiltInRuleWordingIds.HISTORY_KAN))
-        assertEquals(MinecraftMessageKeys.WALL_EXHAUSTED, registry.find(BuiltInRuleModuleIds.TAIWAN, BuiltInRuleWordingIds.WALL_EXHAUSTED))
+        assertEquals(RiichiTranslationKeys.WALL_EXHAUSTED, registry.find(RiichiRuleModuleIds.RIICHI, BuiltInRuleWordingIds.WALL_EXHAUSTED))
+        assertEquals(RiichiTranslationKeys.HISTORY_ACTION_KAN, registry.find(RiichiRuleModuleIds.THREE_PLAYER, BuiltInRuleWordingIds.HISTORY_KAN))
+        assertEquals(MinecraftMessageKeys.WALL_EXHAUSTED, registry.find(TaiwanRuleModuleIds.TAIWAN, BuiltInRuleWordingIds.WALL_EXHAUSTED))
         assertEquals(MinecraftHistoryScreenKeys.ROUND_ACTION_KAN, registry.find("example:rule", BuiltInRuleWordingIds.HISTORY_KAN))
         assertEquals(MinecraftMessageKeys.WALL_EXHAUSTED, registry.find(null, BuiltInRuleWordingIds.WALL_EXHAUSTED))
-        assertNull(registry.find(BuiltInRuleModuleIds.RIICHI, "example:unregistered"))
+        assertNull(registry.find(RiichiRuleModuleIds.RIICHI, "example:unregistered"))
     }
 
     /** 同一段文字的中立用語或同一規則的說法只能登記一次。凍結後拒絕登記。 */

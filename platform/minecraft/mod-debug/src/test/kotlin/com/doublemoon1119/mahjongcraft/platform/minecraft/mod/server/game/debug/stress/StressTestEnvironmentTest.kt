@@ -1,23 +1,23 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.stress
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.ReplayPresentationNotes
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.HistoryTilePresentationResolverImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessFlowHistoryRuntime
-import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryScenario
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionExecutor
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryManagementResult
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryWriterStage
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryManagementResult
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryWriterStage
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HeadlessHistoryScenarios
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressHistoryMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledHeadlessHistoryRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledHeadlessHistoryRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -90,7 +90,7 @@ class StressTestEnvironmentTest {
         val environment = assertNotNull(factory().openAt(databasePath(), StressHistoryMode.ENCODE))
         try {
             val runtime = HeadlessFlowHistoryRuntime.create(
-                scenario = HeadlessHistoryScenario.RIICHI_EAST,
+                scenario = HeadlessHistoryScenarios.RIICHI_EAST,
                 registries = bundledHeadlessHistoryRegistries(),
                 store = environment.store,
                 decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default),
@@ -178,7 +178,7 @@ class StressTestEnvironmentTest {
     @Test
     fun `discarding a running table keeps its pending history`() = runBlocking {
         val store = AuthoritativeStateStore(historyRecordingEnabled = true)
-        val runtime = HeadlessFlowHistoryRuntime.create(HeadlessHistoryScenario.RIICHI_EAST, bundledHeadlessHistoryRegistries(), store, decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default))
+        val runtime = HeadlessFlowHistoryRuntime.create(HeadlessHistoryScenarios.RIICHI_EAST, bundledHeadlessHistoryRegistries(), store, decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default))
         repeat(RUNNING_STEPS) { runtime.step() }
         val matchId = runtime.matchId()
         val pending = store.snapshot().historyRecordingState.pendingEvents.count { it.matchId == matchId }
@@ -195,7 +195,7 @@ class StressTestEnvironmentTest {
     @Test
     fun `discarding several running tables ends every match`() = runBlocking {
         val store = AuthoritativeStateStore(historyRecordingEnabled = true)
-        val runtimes = List(2) { HeadlessFlowHistoryRuntime.create(HeadlessHistoryScenario.RIICHI_EAST, bundledHeadlessHistoryRegistries(), store, decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default)) }
+        val runtimes = List(2) { HeadlessFlowHistoryRuntime.create(HeadlessHistoryScenarios.RIICHI_EAST, bundledHeadlessHistoryRegistries(), store, decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default)) }
         runtimes.forEach { runtime -> repeat(RUNNING_STEPS) { runtime.step() } }
 
         discardStressTables(store, runtimes.map { it.venueId })
@@ -218,7 +218,7 @@ class StressTestEnvironmentTest {
         val registries = bundledHeadlessHistoryRegistries()
         val runtimes = List(count) { index ->
             HeadlessFlowHistoryRuntime.create(
-                scenario = HeadlessHistoryScenario.THREE_PLAYER_RIICHI_EAST,
+                scenario = HeadlessHistoryScenarios.THREE_PLAYER_RIICHI_EAST,
                 registries = registries,
                 store = environment.store,
                 stepTimer = environment.historyTimer,
@@ -278,7 +278,7 @@ class StressTestEnvironmentTest {
 
         /** @return 使用內建規則、測試排程器與獨立位置索引的環境工廠。 */
         internal fun factory(): StressTestEnvironmentFactory {
-            val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+            val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
             return StressTestEnvironmentFactory(
                 registries = bundledPersistenceRegistries(),
                 dispatchers = TestDispatchers,

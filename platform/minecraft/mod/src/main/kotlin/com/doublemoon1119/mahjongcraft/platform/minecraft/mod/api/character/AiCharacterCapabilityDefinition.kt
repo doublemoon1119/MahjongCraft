@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftResourceIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftResourceIds
 
 /**
  * 讓角色外觀的 worldCapabilityId 對應到原生角色提供者。

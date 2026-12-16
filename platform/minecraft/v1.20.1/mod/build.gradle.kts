@@ -57,5 +57,10 @@ dependencies {
     testImplementation(kotlin("test"))
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(project(":testing:testing-mahjong-logic"))
+    testImplementation(project(":mahjong-rules:mahjong-rules-testing"))
+    testImplementation(project(":mahjong-rules:riichi:mahjong-rules-riichi-testing"))
     testImplementation(project(":testing:testing-mahjong-flow"))
+    // 內建規則這個版本格式的進度，讓資源測試看得到完整的進度。
+    testImplementation(project(":mahjong-rules:riichi:mahjong-rules-riichi-minecraft-v1.20.1"))
+    testImplementation(project(":mahjong-rules:taiwan:mahjong-rules-taiwan-minecraft-v1.20.1"))
 }

@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.addVertex
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.finishVertex
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.renderToBuffer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.setColor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.renderToBuffer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setColor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexConsumer

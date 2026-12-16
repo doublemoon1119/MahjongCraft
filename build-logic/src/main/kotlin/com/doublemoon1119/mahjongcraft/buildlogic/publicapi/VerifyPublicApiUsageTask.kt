@@ -26,11 +26,11 @@ import org.objectweb.asm.signature.SignatureVisitor
 import java.io.File
 
 /**
- * 驗證範例模組的正式程式只使用 MahjongCraft 承諾給擴充的型別。
+ * 驗證扮演第三方擴充的模組（範例與內建規則）的正式程式只使用 MahjongCraft 承諾給擴充的型別。
  *
  * - 讀取 class 檔中所有用到的型別：父型別、成員簽章、程式中呼叫或建立的型別與常數，以及註解與註解裡的值。
  * - 名稱以 [referencePackagePrefix] 開頭的型別必須列在某個模組的 ABI 基準中，或屬於 [allowedPackagePrefixes]
- *   （範例自己的套件）或本模組自己的 class 檔。
+ *   （例如範例或規則自己的套件）或本模組自己的 class 檔。
  * - 只檢查型別，不檢查呼叫的成員是否受保護。
  * - 編譯時展開的內容不留下擁有者型別，因此查不到，例如 `const val` 的值與內聯函式的本體。
  */
@@ -49,7 +49,7 @@ abstract class VerifyPublicApiUsageTask : DefaultTask() {
     @get:Input
     abstract val referencePackagePrefix: Property<String>
 
-    /** 不必受保護也可以使用的型別名稱前綴，以 `/` 分隔，例如範例自己的套件。 */
+    /** 不必受保護也可以使用的型別名稱前綴，以 `/` 分隔，例如範例或規則自己的套件。 */
     @get:Input
     abstract val allowedPackagePrefixes: ListProperty<String>
 
@@ -71,7 +71,7 @@ abstract class VerifyPublicApiUsageTask : DefaultTask() {
         }
         if (violations.isNotEmpty()) {
             throw GradleException(
-                "Example code uses MahjongCraft types outside the public API:\n" +
+                "Extension-side code uses MahjongCraft types outside the public API:\n" +
                     violations.joinToString("\n") { (owner, type) -> "  - $owner: $type" } +
                     "\nUse a protected API type instead, or protect the type if extensions need it.",
             )

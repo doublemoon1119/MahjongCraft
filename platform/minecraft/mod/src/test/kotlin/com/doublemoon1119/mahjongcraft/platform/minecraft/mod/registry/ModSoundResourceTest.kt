@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.MahjongAnimationSounds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiGameActionVoiceSoundIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan.TaiwanGameActionVoiceSoundIds
-import kotlinx.serialization.json.Json
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.testsupport.mergedJsonResource
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiGameActionVoiceSoundIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanGameActionVoiceSoundIds
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -16,9 +16,7 @@ class ModSoundResourceTest {
     /** 驗證每個自訂事件恰好引用一個實際存在的 OGG 資源。 */
     @Test
     fun `custom sound events reference one existing ogg resource`() {
-        val soundsJson = checkNotNull(javaClass.getResourceAsStream("/assets/mahjongcraft/sounds.json"))
-            .bufferedReader()
-            .use { Json.parseToJsonElement(it.readText()).jsonObject }
+        val soundsJson = mergedJsonResource("assets/mahjongcraft/sounds.json")
         assertEquals(expectedSounds.keys.map { it.substringAfter(':') }.toSet(), soundsJson.keys)
 
         expectedSounds.forEach { (soundId, resourcePath) ->

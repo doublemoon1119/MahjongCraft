@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.rule
 
 import com.doublemoon1119.mahjongcraft.logic.module.ActionScoringPolicy
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiFamilyRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.DrawFollowUpPolicy
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.rule.DebugAutoNorthDrawFollowUpPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.rule.DebugAutoNorthRiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiFamilyRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleModule
 
 /**
  * 只在開發環境登記的三人日麻變體：摸到北時自動拔北並補牌，拔北與槓牌成立當下收付點數，其餘規則與

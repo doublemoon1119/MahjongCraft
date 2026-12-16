@@ -1,9 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
-import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.CommandFollowUp
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.DecisionSubmissionOutcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameCommandResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSubmissionResultKindDto
 import kotlinx.coroutines.CancellationException
@@ -81,25 +80,21 @@ internal fun isolatedFailureResult(accepted: Boolean): PlayerDecisionSubmissionR
 }
 
 /**
- * 命令結果對應的提交結果：
- *
- * - 對局已接受命令（已有生效的寫入，或命令合法成功）→ [PlayerDecisionSubmissionResultKindDto.ACCEPTED]。
- * - 命令沒有生效，而且送出時的那一場已被取代 → [PlayerDecisionSubmissionResultKindDto.STALE]。
- * - 其他 → [PlayerDecisionSubmissionResultKindDto.REJECTED]。
+ * 命令結果對應的回覆種類，見 [GameCommandResult.submissionOutcome]。
  *
  * @return 回覆給客戶端的提交結果種類。
  */
-internal fun GameCommandResult.toSubmissionResultKind(): PlayerDecisionSubmissionResultKindDto = when {
-    accepted -> PlayerDecisionSubmissionResultKindDto.ACCEPTED
-    (outcome as? Outcome.Error)?.error is GameError.Superseded -> PlayerDecisionSubmissionResultKindDto.STALE
-    else -> PlayerDecisionSubmissionResultKindDto.REJECTED
+internal fun GameCommandResult.toSubmissionResultKind(): PlayerDecisionSubmissionResultKindDto = when (submissionOutcome) {
+    DecisionSubmissionOutcome.ACCEPTED -> PlayerDecisionSubmissionResultKindDto.ACCEPTED
+    DecisionSubmissionOutcome.STALE -> PlayerDecisionSubmissionResultKindDto.STALE
+    DecisionSubmissionOutcome.REJECTED -> PlayerDecisionSubmissionResultKindDto.REJECTED
 }
 
 /**
  * 依已取得的命令結果做提交後的處理，再回傳這個結果對應的提交結果：
  *
- * - 命令沒有被接受時以 [publishRejection] 告訴玩家，見 [rejectionFeedback]。
- * - 依 [requestsAdvance] 請求推進一次。
+ * - 命令沒有被接受時以 [publishRejection] 告訴玩家，見 [GameCommandResult.rejectionFeedback]。
+ * - 依 [GameCommandResult.requestsAdvance] 請求推進一次。
  * - 這兩項各自發生可以隔離的失敗時交給 [onFailure]，不影響另一項，也不改變回傳的提交結果。協程取消與無法隔離的失敗原樣往外傳。
  *
  * @param result 命令結果。
@@ -116,8 +111,8 @@ internal suspend fun completeCommandSubmission(
     publishRejection: suspend (GameError) -> Unit,
     requestAdvance: suspend () -> Unit,
 ): PlayerDecisionSubmissionResultKindDto {
-    result.rejectionFeedback()?.let { error -> isolating(failurePolicy, onFailure) { publishRejection(error) } }
-    if (result.requestsAdvance()) isolating(failurePolicy, onFailure) { requestAdvance() }
+    result.rejectionFeedback?.let { error -> isolating(failurePolicy, onFailure) { publishRejection(error) } }
+    if (result.requestsAdvance) isolating(failurePolicy, onFailure) { requestAdvance() }
     return result.toSubmissionResultKind()
 }
 
@@ -137,29 +132,4 @@ private suspend fun isolating(failurePolicy: ExtensionFailurePolicy, onFailure: 
         if (!failurePolicy.isIsolatable(throwable)) throw throwable
         onFailure(throwable)
     }
-}
-
-/** 命令或它的銜接是否已中止這一場。 */
-private val GameCommandResult.abortedMatch: Boolean
-    get() = (outcome as? Outcome.Error)?.error is GameError.MatchAborted || followUp is CommandFollowUp.Aborted
-
-/**
- * 要另外告訴送出的玩家的拒絕：命令沒有被接受，而且這一場沒有中止。中止已通知全部參與者與觀察者，不再重複。
- *
- * @return 拒絕的原因。不需要告訴玩家時為 null。
- */
-internal fun GameCommandResult.rejectionFeedback(): GameError? = (outcome as? Outcome.Error)?.error?.takeUnless { accepted || abortedMatch }
-
-/**
- * 命令之後是否要請求推進：即使命令被拒絕，其他 AI 或強制自動操作的玩家仍然可能有動作要做。
- *
- * - 這一場已中止時不請求。
- * - 強制自動操作中的玩家送出的命令沒有被接受時，視為完全沒發生過，不請求。
- * - 命令因局面已被取代或決策已改變（[GameError.Superseded]）而沒有被接受時不請求：命令沒有執行，改變局面的一方負責推進。
- *
- * @return 要請求推進時為 true。
- */
-internal fun GameCommandResult.requestsAdvance(): Boolean {
-    val error = (outcome as? Outcome.Error)?.error
-    return !abortedMatch && (accepted || (error !is GameError.ForcedAutoPlayActive && error !is GameError.Superseded))
 }

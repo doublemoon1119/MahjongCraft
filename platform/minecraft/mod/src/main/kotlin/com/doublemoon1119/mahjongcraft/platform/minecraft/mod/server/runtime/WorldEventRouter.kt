@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.MahjongTableStructureBlock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
@@ -33,7 +33,7 @@ import net.minecraft.world.level.block.state.BlockState
  *
  * @property holder 保存目前執行環境的 [WorldRuntimeHolder]。
  */
-@MahjongCraftInternalApi
+@MahjongCraftPlatformApi
 class WorldEventRouter(private val holder: WorldRuntimeHolder) {
     /** 記錄破壞判斷觀察者的失敗。 */
     private val logger = mahjongCraftLogger(WorldEventRouter::class)

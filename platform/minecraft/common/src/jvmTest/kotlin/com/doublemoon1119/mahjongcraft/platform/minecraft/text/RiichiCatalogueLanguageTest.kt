@@ -1,14 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.text
 
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.catalogue.RiichiCatalogueProvider
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.catalogue.RiichiCatalogueProvider
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
-import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /** 驗證日麻目錄實際引用的四語文字，不以 enum 名稱代替翻譯。 */
@@ -18,7 +15,7 @@ class RiichiCatalogueLanguageTest {
     fun `all four locales cover every referenced catalogue key`() {
         val fourPlayer = RiichiCatalogueProvider()
         val threePlayer = RiichiCatalogueProvider(
-            ruleModuleId = BuiltInRuleModuleIds.RIICHI_THREE_PLAYER,
+            ruleModuleId = RiichiRuleModuleIds.THREE_PLAYER,
             configClass = ThreePlayerRiichiRuleConfig::class,
             defaultConfig = ::ThreePlayerRiichiRuleConfig,
         )
@@ -49,9 +46,7 @@ class RiichiCatalogueLanguageTest {
             }
         }
         listOf("en_us", "ja_jp", "zh_cn", "zh_tw").forEach { locale ->
-            val resource = "/assets/mahjongcraft/lang/$locale.json"
-            val text = checkNotNull(javaClass.getResourceAsStream(resource)) { "Language resource not found: $resource" }.bufferedReader().use { it.readText() }
-            val translations = assertIs<JsonObject>(Json.parseToJsonElement(text))
+            val translations = mergedJsonResource("assets/mahjongcraft/lang/$locale.json")
             keys.forEach { key ->
                 assertTrue(translations[key]?.jsonPrimitive?.content?.isNotBlank() == true, "$locale is missing catalogue key: $key")
             }

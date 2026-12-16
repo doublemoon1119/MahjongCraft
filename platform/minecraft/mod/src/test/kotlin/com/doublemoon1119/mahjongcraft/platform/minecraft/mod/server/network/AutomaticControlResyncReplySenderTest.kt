@@ -1,20 +1,16 @@
-@file:OptIn(MahjongCraftInternalApi::class)
-
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlResyncReplyDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlResyncRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.toDto
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.automaticControlSnapshotFor
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlResyncReplyDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlResyncRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.toDto
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDirection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
@@ -28,11 +24,14 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Wor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldScopeSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.FakeTableStateDeliveryEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledNetworkJson
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledNetworkJson
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.testing.testServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -78,7 +77,7 @@ class AutomaticControlResyncReplySenderTest {
     private val delivery = TableStateDelivery(ImmediateDispatchers, environment, connections)
 
     /** 規則模組。 */
-    private val bundledModules = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+    private val bundledModules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
 
     /** 下一次查詢規則模組時執行一次的動作。快照在最後來源確認之後、記錄送出之前查詢規則模組。 */
     private var onNextModuleLookup: (() -> Unit)? = null
@@ -96,8 +95,7 @@ class AutomaticControlResyncReplySenderTest {
 
     /** 受測的回覆送出器。 */
     private val sender = AutomaticControlResyncReplySender(
-        stateStore = store,
-        memberships = memberships,
+        authority = testServerSessionAuthority(store, memberships),
         tableStateDelivery = delivery,
         connections = connections,
         moduleRegistry = modules,
@@ -124,12 +122,12 @@ class AutomaticControlResyncReplySenderTest {
 
     /** 建立請求者在座的對局，並讓請求者屬於這一桌。回傳對局的場次。 */
     private fun seatRequester(): Uuid = runBlocking {
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             id = tableId,
             players = listOf(FakeMahjongPlayerFactory.create(id = playerId)),
             config = RiichiRuleConfig(),
         )
-        componentValidatedGameRepository(store).setTableState(state)
+        componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry).setTableState(state)
         assertTrue(memberships.claim(playerId, tableId))
         checkNotNull(store.state.value.games[tableId]).matchId
     }

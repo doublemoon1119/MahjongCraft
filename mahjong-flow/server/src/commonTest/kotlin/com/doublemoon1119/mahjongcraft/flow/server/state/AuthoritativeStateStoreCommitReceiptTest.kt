@@ -2,8 +2,8 @@ package com.doublemoon1119.mahjongcraft.flow.server.state
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingPolicy
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.CommittedGameFacts
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingPolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchResult

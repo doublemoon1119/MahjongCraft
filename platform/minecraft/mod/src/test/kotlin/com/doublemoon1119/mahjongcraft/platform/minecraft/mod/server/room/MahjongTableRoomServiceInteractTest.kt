@@ -4,7 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.MembershipClaimResult
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
@@ -12,7 +12,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerM
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableControllerState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
@@ -23,6 +23,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Wor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.testServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
@@ -178,13 +180,16 @@ class MahjongTableRoomServiceInteractTest {
             scope = TestAppScope(testScope),
             persistence = allocate(),
             roomRepository = RoomRepositoryImpl(store),
-            gameRepository = componentValidatedGameRepository(store),
-            membershipRepository = object : PlayerMembershipRepository by memberships {
-                override suspend fun claimIf(playerId: Uuid, venueId: Uuid, isStillValid: () -> Boolean): MembershipClaimResult {
-                    beforeClaim()
-                    return memberships.claimIf(playerId, venueId, isStillValid)
-                }
-            },
+            gameRepository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry),
+            authority = testServerSessionAuthority(
+                store = store,
+                memberships = object : PlayerMembershipRepository by memberships {
+                    override suspend fun claimIf(playerId: Uuid, venueId: Uuid, isStillValid: () -> Boolean): MembershipClaimResult {
+                        beforeClaim()
+                        return memberships.claimIf(playerId, venueId, isStillValid)
+                    }
+                },
+            ),
             defaultGameConfigProvider = { error("A seated player does not create a room") },
             createRoom = allocate(),
             joinRoom = allocate(),
@@ -206,7 +211,6 @@ class MahjongTableRoomServiceInteractTest {
             advanceManager = allocate(),
             serverHolder = ServerHolder(),
             tableStateDelivery = allocate(),
-            authoritativeStateStore = store,
             dispatchers = unused(),
             json = allocate(),
             networkRegistries = unused(),

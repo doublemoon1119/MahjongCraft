@@ -1,16 +1,16 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryQueryScopeDto
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.ReplayPresentationNotes
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetentionCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
-import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.ManualTimeSource
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryScopeDto
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistoryConfig
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.HistoryOutboxWriter
+import com.doublemoon1119.mahjongcraft.testing.flow.time.ManualTimeSource
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlin.test.Test
@@ -62,11 +62,11 @@ class HistoryDataSourceTest {
                 store = store,
                 registries = bundledPersistenceRegistries(),
                 dispatchers = TestDispatchers,
-                moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
-                locations = TableLocationRegistry(),
+                moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
+                venueDimension = { null },
                 presentationNotes = ReplayPresentationNotes.NONE,
-                configState = MinecraftServerConfigState(MinecraftServerConfig()),
-                retentionCoordinator = HistoryRetentionCoordinator(),
+                settings = { MinecraftHistoryConfig().storageSettings() },
+                retentionCoordinator = HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy()),
                 shutdownFlushTimeout = Duration.INFINITE,
                 timeSource = ManualTimeSource(),
             ),

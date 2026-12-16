@@ -19,8 +19,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideViewer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.MahjongTileFaceRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.gameProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.toNameText
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.gameProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileDisplayNameRegistry
@@ -67,7 +67,7 @@ internal class GuideScreen(
     private val onTabChanged: (GuideTab) -> Unit,
 ) : MahjongScreen(Component.translatable(MinecraftGuideScreenKeys.TITLE)) {
     /** 目前頁籤的區塊。切換頁籤時重新建立。 */
-    private var blocks: List<GuideBlock> = GuidePages.blocks(tab, viewer())
+    private var blocks: List<GuideBlock> = GuidePages.blocks(tab, viewer(), hudPreview.declarationTileChoiceExample)
 
     /** 目前的畫面版面。 */
     private var layout = GuideScreenLayout.of(width = 1, height = 1)
@@ -240,7 +240,7 @@ internal class GuideScreen(
         if (next == tab) return
         tab = next
         onTabChanged(next)
-        blocks = GuidePages.blocks(next, viewer())
+        blocks = GuidePages.blocks(next, viewer(), hudPreview.declarationTileChoiceExample)
         yawOffsets.clear()
         draggingScene = null
         scroll.reset()

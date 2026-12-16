@@ -1,12 +1,11 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
-import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
 import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResolverDefinition
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailField
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistryImpl
@@ -27,33 +26,34 @@ import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.TileValue
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.judgment.HandValueResult
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_STICK_POINTS
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPaoLiability
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPaoYaku
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPendingKanDoraReveal
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPlayerComponents
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiWallProgress
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiPotPoints
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiWallProgress
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledWinCelebrationCueResolverRegistry
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.extension.RiichiMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RIICHI_STICK_POINTS
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPaoLiability
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPaoYaku
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPendingKanDoraReveal
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPlayerComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiWallProgress
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiPotPoints
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiWallProgress
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledWinCelebrationCueResolverRegistry
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.DeclaredGameActionContext
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -85,14 +85,14 @@ class DeclareTsumoUseCaseTest {
         val failsDetails: Boolean = false,
     ) {
         val gameRepo = FakeGameRepository()
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val presentationPublisher = FakeGamePresentationPublisher()
         val winPresentationHandoff = WinPresentationHandoff()
         val winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply {
             if (failsDetails) {
                 register(
                     definition = WinSettlementDetailResolverDefinition(
-                        ruleModuleId = BuiltInRuleModuleIds.RIICHI,
+                        ruleModuleId = RiichiRuleModuleIds.RIICHI,
                         resolver = object : WinSettlementDetailResolver {
                             override fun resolve(
                                 state: TableState,
@@ -105,7 +105,7 @@ class DeclareTsumoUseCaseTest {
                     ),
                 )
             } else {
-                BundledRiichiExtension.registerWinSettlementDetailResolvers(this)
+                RiichiMahjongExtension.registerWinSettlementDetailResolvers(this)
             }
             freeze()
         }
@@ -159,7 +159,7 @@ class DeclareTsumoUseCaseTest {
         val south = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH).copy(score = 25000)
         val west = FakeMahjongPlayerFactory.create(initialSeat = Wind.WEST).copy(score = 25000)
         val north = FakeMahjongPlayerFactory.create(initialSeat = Wind.NORTH).copy(score = 25000)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(winner, south, west, north),
             config = RiichiRuleConfig(),
@@ -209,7 +209,7 @@ class DeclareTsumoUseCaseTest {
         ).copy(score = 25000)
         val others = listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(initialSeat = it).copy(score = 25000) }
         fixtures.gameRepo.setTableState(
-            state = FakeTableStateFactory.create(
+            state = FakeRiichiTableStateFactory.create(
                 id = gameId,
                 players = listOf(winner) + others,
                 config = RiichiRuleConfig(),
@@ -246,7 +246,7 @@ class DeclareTsumoUseCaseTest {
         ).copy(score = 25000)
         val west = FakeMahjongPlayerFactory.create(initialSeat = Wind.WEST).copy(score = 25000)
         val north = FakeMahjongPlayerFactory.create(initialSeat = Wind.NORTH).copy(score = 25000)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(dealer, winner, west, north),
             config = RiichiRuleConfig(),
@@ -281,7 +281,7 @@ class DeclareTsumoUseCaseTest {
         val other1 = FakeMahjongPlayerFactory.create(initialSeat = Wind.WEST).copy(score = 25000)
         val other2 = FakeMahjongPlayerFactory.create(initialSeat = Wind.NORTH).copy(score = 25000)
         // paoPlayer 排在 winner 前一位（座位順序），故對 winner 而言方位為 Left，與上方宣告的包牌責任相符
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(paoPlayer, winner, other1, other2),
             config = RiichiRuleConfig(),
@@ -312,7 +312,7 @@ class DeclareTsumoUseCaseTest {
             discardPile = priorDiscardPile(),
             components = riichiDeclarationComponents(),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(winner) + listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(initialSeat = it) },
             config = RiichiRuleConfig(),
@@ -343,7 +343,7 @@ class DeclareTsumoUseCaseTest {
         )
         val west = FakeMahjongPlayerFactory.create(initialSeat = Wind.WEST)
         val north = FakeMahjongPlayerFactory.create(initialSeat = Wind.NORTH)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(dealer, winner, west, north),
             config = RiichiRuleConfig(),
@@ -381,7 +381,7 @@ class DeclareTsumoUseCaseTest {
         ).copy(score = 25000)
         val west = FakeMahjongPlayerFactory.create(initialSeat = Wind.WEST).copy(score = 25000)
         val north = FakeMahjongPlayerFactory.create(initialSeat = Wind.NORTH).copy(score = 25000)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(dealer, winner, west, north),
             config = RiichiRuleConfig(),
@@ -419,7 +419,7 @@ class DeclareTsumoUseCaseTest {
             components = riichiDeclarationComponents(),
         )
         val dealer = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(dealer, winner) + listOf(Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(initialSeat = it) },
             config = RiichiRuleConfig(),
@@ -446,7 +446,7 @@ class DeclareTsumoUseCaseTest {
     fun `test declare tsumo uses explicitly injected celebration resolver`() = runTest {
         val expectedCues = listOf("test:custom_tsumo")
         val registry = WinCelebrationCueResolverRegistryImpl(ExtensionFailurePolicy.Default, WinCelebrationCueFailureReporter.NONE).apply {
-            register(WinCelebrationCueResolverDefinition(ruleModuleId = BuiltInRuleModuleIds.RIICHI, resolver = { expectedCues }))
+            register(WinCelebrationCueResolverDefinition(ruleModuleId = RiichiRuleModuleIds.RIICHI, resolver = { expectedCues }))
             freeze()
         }
         val fixtures = Fixtures(registry)
@@ -459,7 +459,7 @@ class DeclareTsumoUseCaseTest {
         )
         val dealer = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST)
         fixtures.gameRepo.setTableState(
-            state = FakeTableStateFactory.create(
+            state = FakeRiichiTableStateFactory.create(
                 id = gameId,
                 players = listOf(dealer, winner) + listOf(Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(initialSeat = it) },
                 config = RiichiRuleConfig(),
@@ -478,7 +478,7 @@ class DeclareTsumoUseCaseTest {
     @Test
     fun `a failing celebration resolver still stages the win without cues`() = runTest {
         val registry = WinCelebrationCueResolverRegistryImpl(ExtensionFailurePolicy.Default, WinCelebrationCueFailureReporter.NONE).apply {
-            register(WinCelebrationCueResolverDefinition(ruleModuleId = BuiltInRuleModuleIds.RIICHI, resolver = { error("resolver failed") }))
+            register(WinCelebrationCueResolverDefinition(ruleModuleId = RiichiRuleModuleIds.RIICHI, resolver = { error("resolver failed") }))
             freeze()
         }
         val fixtures = Fixtures(registry)
@@ -491,7 +491,7 @@ class DeclareTsumoUseCaseTest {
         )
         val dealer = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST)
         fixtures.gameRepo.setTableState(
-            state = FakeTableStateFactory.create(
+            state = FakeRiichiTableStateFactory.create(
                 id = gameId,
                 players = listOf(dealer, winner) + listOf(Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(initialSeat = it) },
                 config = RiichiRuleConfig(),
@@ -527,7 +527,7 @@ class DeclareTsumoUseCaseTest {
     fun `test declare tsumo fails when player not in game`() = runTest {
         val fixtures = Fixtures()
         val winner = FakeMahjongPlayerFactory.create(id = winnerId, initialSeat = Wind.EAST, hand = daisangenHand())
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(winner), config = RiichiRuleConfig())
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(winner), config = RiichiRuleConfig())
         fixtures.gameRepo.setTableState(table)
         val strangerId = Uuid.random()
 
@@ -548,7 +548,7 @@ class DeclareTsumoUseCaseTest {
             hand = Hand(lastDrawn = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 1))),
         )
         val winner = FakeMahjongPlayerFactory.create(id = winnerId, initialSeat = Wind.SOUTH, hand = daisangenHand())
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, winner),
             config = RiichiRuleConfig(),
@@ -569,7 +569,7 @@ class DeclareTsumoUseCaseTest {
     fun `test declare tsumo fails when player has not drawn yet`() = runTest {
         val fixtures = Fixtures()
         val winner = FakeMahjongPlayerFactory.create(id = winnerId, initialSeat = Wind.EAST)
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(winner), config = RiichiRuleConfig(), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(winner), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table)
 
         val result = fixtures.useCase(gameId, winnerId)
@@ -589,7 +589,7 @@ class DeclareTsumoUseCaseTest {
             initialSeat = Wind.EAST,
             hand = Hand(lastDrawn = winningTile),
         )
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(winner), config = RiichiRuleConfig(), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(winner), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table)
 
         val result = fixtures.useCase(gameId, winnerId)
@@ -605,7 +605,7 @@ class DeclareTsumoUseCaseTest {
     fun `test declare tsumo fails for a ruleset without tsumo support`() = runTest {
         val fixtures = Fixtures()
         val winner = FakeMahjongPlayerFactory.create(id = winnerId, initialSeat = Wind.EAST, hand = daisangenHand())
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(winner), config = TaiwanRuleConfig(), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(winner), config = TaiwanRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table)
 
         val result = fixtures.useCase(gameId, winnerId)

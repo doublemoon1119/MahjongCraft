@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.DiscardReadinessAnalysisDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.WaitingTileAvailabilityDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.model.TileDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.DiscardReadinessAnalysisDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.WaitingTileAvailabilityDto
+import com.doublemoon1119.mahjongcraft.format.protocol.model.TileDto
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardReadinessAnalyzer
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardReadinessAnalyzer
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import net.minecraft.network.chat.contents.TranslatableContents
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -22,7 +22,7 @@ class DiscardAnalysisPresentationTest {
     /** 每張等待牌各一格，並帶自己的剩餘張數。 */
     @Test
     fun `builds one cell per waiting tile`() {
-        val content = discardAnalysisContent(texts, BuiltInRuleModuleIds.RIICHI, analysisOf(waiting("a", 4), waiting("b", 2)))
+        val content = discardAnalysisContent(texts, RiichiRuleModuleIds.RIICHI, analysisOf(waiting("a", 4), waiting("b", 2)))
 
         assertEquals(listOf(tile("a"), tile("b")), content.cells.map { it.tile })
         assertEquals(
@@ -34,7 +34,7 @@ class DiscardAnalysisPresentationTest {
     /** 剩餘張數越少顏色越醒目。 */
     @Test
     fun `colours the count by how few tiles remain`() {
-        val content = discardAnalysisContent(texts, BuiltInRuleModuleIds.RIICHI, analysisOf(waiting("a", 0), waiting("b", 1), waiting("c", 3)))
+        val content = discardAnalysisContent(texts, RiichiRuleModuleIds.RIICHI, analysisOf(waiting("a", 0), waiting("b", 1), waiting("c", 3)))
 
         assertEquals(3, content.cells.map { it.countColor }.distinct().size)
     }
@@ -42,7 +42,7 @@ class DiscardAnalysisPresentationTest {
     /** 沒有狀態指示與特殊和牌資格時沒有狀態列。 */
     @Test
     fun `builds no status line for a plain analysis`() {
-        assertEquals(emptyList(), discardAnalysisContent(texts, BuiltInRuleModuleIds.RIICHI, analysisOf(waiting("a", 4))).statusTexts)
+        assertEquals(emptyList(), discardAnalysisContent(texts, RiichiRuleModuleIds.RIICHI, analysisOf(waiting("a", 4))).statusTexts)
     }
 
     /** 分析本身的狀態指示佔一行狀態列。 */
@@ -50,7 +50,7 @@ class DiscardAnalysisPresentationTest {
     fun `puts the status indicator on its own line`() {
         val content = discardAnalysisContent(
             texts = texts,
-            ruleModuleId = BuiltInRuleModuleIds.RIICHI,
+            ruleModuleId = RiichiRuleModuleIds.RIICHI,
             analysis = analysisOf(waiting("a", 4), statusIndicatorId = RiichiDiscardReadinessAnalyzer.StatusIds.DISCARD_FURITEN),
         )
 
@@ -65,7 +65,7 @@ class DiscardAnalysisPresentationTest {
     fun `lifts a shared availability into the status line`() {
         val content = discardAnalysisContent(
             texts = texts,
-            ruleModuleId = BuiltInRuleModuleIds.RIICHI,
+            ruleModuleId = RiichiRuleModuleIds.RIICHI,
             analysis = analysisOf(waiting("a", 4, RiichiDiscardReadinessAnalyzer.StatusIds.WIN_NO_YAKU), waiting("b", 2, RiichiDiscardReadinessAnalyzer.StatusIds.WIN_NO_YAKU)),
         )
 
@@ -80,7 +80,7 @@ class DiscardAnalysisPresentationTest {
     /** 全部等待牌都沒有特殊限制時不顯示任何和牌資格。 */
     @Test
     fun `shows no availability while every tile is unrestricted`() {
-        val content = discardAnalysisContent(texts, BuiltInRuleModuleIds.RIICHI, analysisOf(waiting("a", 4), waiting("b", 2)))
+        val content = discardAnalysisContent(texts, RiichiRuleModuleIds.RIICHI, analysisOf(waiting("a", 4), waiting("b", 2)))
 
         assertEquals(emptyList(), content.statusTexts)
         assertFalse(content.hasAvailabilityRow)
@@ -91,7 +91,7 @@ class DiscardAnalysisPresentationTest {
     fun `marks each restricted tile when the availability differs`() {
         val content = discardAnalysisContent(
             texts = texts,
-            ruleModuleId = BuiltInRuleModuleIds.RIICHI,
+            ruleModuleId = RiichiRuleModuleIds.RIICHI,
             analysis = analysisOf(waiting("a", 4, RiichiDiscardReadinessAnalyzer.StatusIds.WIN_TSUMO_ONLY), waiting("b", 2, WaitingTileAvailabilityIds.WIN_AVAILABLE)),
         )
 
@@ -109,7 +109,7 @@ class DiscardAnalysisPresentationTest {
     fun `stacks the status indicator above a shared availability`() {
         val content = discardAnalysisContent(
             texts = texts,
-            ruleModuleId = BuiltInRuleModuleIds.RIICHI,
+            ruleModuleId = RiichiRuleModuleIds.RIICHI,
             analysis = analysisOf(waiting("a", 4, RiichiDiscardReadinessAnalyzer.StatusIds.WIN_NO_YAKU), statusIndicatorId = RiichiDiscardReadinessAnalyzer.StatusIds.TEMPORARY_FURITEN),
         )
 

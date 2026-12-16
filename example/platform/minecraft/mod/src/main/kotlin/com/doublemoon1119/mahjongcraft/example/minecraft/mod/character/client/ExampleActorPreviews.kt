@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.example.minecraft.mod.character.client
 
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.character.ExampleActors
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.AiCharacterPreviewHandle
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.AiCharacterPreviewProvider
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.client.AiCharacterPreviewProvider
 import net.minecraft.world.entity.Entity
 
 /** 只從公開描述建立獨立人偶。不搜尋世界本人、不加入世界或執行 tick。 */

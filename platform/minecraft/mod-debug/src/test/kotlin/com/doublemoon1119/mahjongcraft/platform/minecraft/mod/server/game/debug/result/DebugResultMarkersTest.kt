@@ -6,13 +6,13 @@ import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverConn
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverRoundDeliveryState
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestMarker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.completionCause
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.ResultMatchKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.RoundResultKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateTicket
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import net.minecraft.SharedConstants
@@ -35,7 +35,7 @@ class DebugResultMarkersTest {
 
     /** 場地的對局。 */
     private val game = Game(
-        tableState = FakeTableStateFactory.create(id = venueId, config = RiichiRuleConfig()),
+        tableState = FakeRiichiTableStateFactory.create(id = venueId, config = RiichiRuleConfig()),
         flowConfig = GameFlowConfig(),
         matchId = Uuid.random(),
         openingGeneration = 2,

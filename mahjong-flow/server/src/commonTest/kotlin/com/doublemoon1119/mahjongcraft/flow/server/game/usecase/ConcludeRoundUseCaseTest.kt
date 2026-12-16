@@ -13,7 +13,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionWinOutcome
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundContinuationContext
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.GameAbortReasonIds
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolution
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.WinRoundContinuationResolver
@@ -22,16 +22,10 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundCo
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ConcludeRoundUseCase.Result
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionContext
@@ -39,9 +33,15 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -53,7 +53,7 @@ import kotlin.uuid.Uuid
 /** [ConcludeRoundUseCase] 補上本局結算摘要與和牌後續局判定的測試。 */
 class ConcludeRoundUseCaseTest {
     /** 已註冊內建規則的模組註冊中心。 */
-    private val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+    private val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
 
     /** 測試規則模組的識別碼。 */
     private val ruleModuleId = moduleRegistry.getModule(RiichiRuleConfig()).id
@@ -82,7 +82,7 @@ class ConcludeRoundUseCaseTest {
     @Test
     fun `a round without a supplemental tile gets an abortive draw summary`() = runTest {
         val repository = FakeGameRepository()
-        val table = FakeTableStateFactory.create(id = testGameId, config = TaiwanRuleConfig()).copy(roundSerial = 2)
+        val table = FakeRiichiTableStateFactory.create(id = testGameId, config = TaiwanRuleConfig()).copy(roundSerial = 2)
         val game = concludedGame(
             conclusion = RoundConclusion.AbortiveDraw(TaiwanExhaustiveDrawReason.NoSupplementalTile),
             winBasis = null,
@@ -511,7 +511,7 @@ class ConcludeRoundUseCaseTest {
         val testGameId: Uuid = Uuid.random()
 
         /** 結束前的日麻桌況。 */
-        val baseTable: TableState = FakeTableStateFactory.create(
+        val baseTable: TableState = FakeRiichiTableStateFactory.create(
             id = testGameId,
             players = Wind.entries.map { FakeMahjongPlayerFactory.create(it) },
             config = RiichiRuleConfig(),
@@ -519,7 +519,7 @@ class ConcludeRoundUseCaseTest {
 
         /** 不需要玩家輸入、立即可推進的規則選擇。 */
         object AutoResolver : RuleDecisionResolver {
-            override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+            override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
 
             override fun begin(timing: RuleDecisionTiming, tableState: TableState, ruleModule: MahjongRuleModule<*>) = RuleDecisionStep(
                 stepId = "test:auto_${timing.name.lowercase()}",
@@ -536,7 +536,7 @@ class ConcludeRoundUseCaseTest {
          * @property participantId 要確認的玩家。
          */
         class InputResolver(private val participantId: Uuid) : RuleDecisionResolver {
-            override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+            override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
 
             override fun begin(timing: RuleDecisionTiming, tableState: TableState, ruleModule: MahjongRuleModule<*>) = RuleDecisionStep(
                 stepId = "test:confirm_${timing.name.lowercase()}",

@@ -11,13 +11,13 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryRes
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryRuleSettings
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistorySortField
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
-import com.doublemoon1119.mahjongcraft.flow.network.dto.config.toDomain
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryQueryErrorCodeDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.DefaultNetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledNetworkJson
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledNetworkDtos
+import com.doublemoon1119.mahjongcraft.format.protocol.config.toDomain
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.DefaultNetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledNetworkJson
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledNetworkDtos
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -30,7 +30,7 @@ class HistoryQueryResponseBudgetTest {
     /** 規則設定回應通過正式 registry，大小超限時移除整份設定而不截斷欄位。 */
     @Test
     fun `rule settings budget keeps complete config or returns safe error`() {
-        val registries = DefaultNetworkDtoRegistries().apply { registerBundledNetworkDtos() }
+        val registries = DefaultNetworkDtoRegistries().also(::registerBundledNetworkDtos)
         val json = NetworkJson(registries)
         val config = GameConfig(RiichiRuleConfig())
         val response = boundedHistoryRuleSettings("rules", HistoryRuleSettings(config), registries, json, ::failOnConversion)

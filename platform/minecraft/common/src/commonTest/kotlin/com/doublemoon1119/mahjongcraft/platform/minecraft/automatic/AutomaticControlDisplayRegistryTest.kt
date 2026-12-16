@@ -1,14 +1,16 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.automatic
 
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.AutomaticControlDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.AutomaticControlDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.AutomaticControlRuleDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.BuiltInAutomaticControlTranslationKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -58,18 +60,18 @@ class AutomaticControlDisplayRegistryTest {
     fun `rules override automatic control names only for their own tables`() {
         val registry = AutomaticControlDisplayRegistryImpl().apply {
             BuiltInMinecraftMahjongExtension.registerAutomaticControlDisplays(this)
-            BundledRiichiMinecraftExtension.registerAutomaticControlDisplays(this)
+            RiichiMinecraftMahjongExtension.registerAutomaticControlDisplays(this)
         }
 
-        val riichi = assertNotNull(registry.find(BuiltInRuleModuleIds.RIICHI_THREE_PLAYER, BuiltInAutomaticControlIds.AUTO_TSUMOGIRI))
-        val neutral = assertNotNull(registry.find(BuiltInRuleModuleIds.TAIWAN, BuiltInAutomaticControlIds.AUTO_TSUMOGIRI))
+        val riichi = assertNotNull(registry.find(RiichiRuleModuleIds.THREE_PLAYER, BuiltInAutomaticControlIds.AUTO_TSUMOGIRI))
+        val neutral = assertNotNull(registry.find(TaiwanRuleModuleIds.TAIWAN, BuiltInAutomaticControlIds.AUTO_TSUMOGIRI))
         assertEquals(RiichiTranslationKeys.AUTOMATIC_CONTROL_TSUMOGIRI, riichi.labelTranslationKey)
         assertEquals(BuiltInAutomaticControlTranslationKeys.AUTO_TSUMOGIRI, neutral.labelTranslationKey)
         assertEquals(neutral.displayOrder, riichi.displayOrder)
         assertEquals(neutral, registry.find(null, BuiltInAutomaticControlIds.AUTO_TSUMOGIRI))
         assertEquals(neutral, registry.find("example:rule", BuiltInAutomaticControlIds.AUTO_TSUMOGIRI))
         assertFailsWith<IllegalArgumentException> {
-            registry.register(AutomaticControlRuleDisplayDefinition(BuiltInRuleModuleIds.RIICHI, BuiltInAutomaticControlIds.AUTO_TSUMOGIRI, riichi))
+            registry.register(AutomaticControlRuleDisplayDefinition(RiichiRuleModuleIds.RIICHI, BuiltInAutomaticControlIds.AUTO_TSUMOGIRI, riichi))
         }
     }
 }

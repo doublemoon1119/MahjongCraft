@@ -33,7 +33,8 @@ The module depends on [mahjong-logic](../mahjong-logic/README.md) and
 
 Tests cover registry behavior, legal decision selection, opponent-model
 behavior, and deterministic rule decision behavior. Shared logic fixtures are
-supplied by [testing-mahjong-logic](../testing/mahjong-logic/README.md).
+supplied by [testing-mahjong-logic](../testing/mahjong-logic/README.md), and Riichi fixtures by
+[the Riichi test fixtures](../mahjong-rules/riichi/testing/README.md).
 
 From the repository root, run
 `./gradlew :mahjong-ai:check "-PmahjongcraftTarget=core"`. See

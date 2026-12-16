@@ -27,9 +27,10 @@ what the compatibility promise covers and how it is checked.
 
 ## Finding the API
 
-Extensions may use public types in the packages below. Anything else, including every `internal`
-subpackage, is MahjongCraft's own code and may change without notice. Package names are relative to
-`com.doublemoon1119.mahjongcraft`.
+Extensions may use public types in the packages below. Anything else, including every `internal` and
+`platform` subpackage, is MahjongCraft's own code and may change without notice. Declarations in
+`platform` subpackages carry `@MahjongCraftPlatformApi`, so using them is a compile error unless the
+module opts in. Package names are relative to `com.doublemoon1119.mahjongcraft`.
 
 - To add a rule, start from `MahjongExtension` in this module. Each callback receives a registrar from
   the owning module's `api.registration` package.
@@ -44,8 +45,8 @@ subpackage, is MahjongCraft's own code and may change without notice. Package na
     `AiStrategyServices`, which give the match's rule module, the opponent models and the commands for
     rule-specific actions. To reuse the built-in expected-value strategy with other settings, use
     `ai.api.expectation`.
-  - Network and save formats for extension data use `flow.network.dto.api.extension` and
-    `flow.persistence.format.api.extension`.
+  - Network and save formats for extension data use `format.protocol.api.extension` and
+    `format.persistence.api.extension`.
   - Round, history and event data that resolvers receive live in `flow.common.game.model`,
     `flow.common.game.history` and `flow.common.game.event`; presentation steps live in
     `flow.api.extension`.
@@ -57,8 +58,10 @@ subpackage, is MahjongCraft's own code and may change without notice. Package na
 ## Dependencies
 
 This facade exposes APIs from [mahjong-logic](../mahjong-logic/README.md),
-[mahjong-ai](../mahjong-ai/README.md), and the common, server, network DTO, and
-persistence format parts of [mahjong-flow](../mahjong-flow/README.md).
+[mahjong-ai](../mahjong-ai/README.md), the protocol and persistence formats in
+[mahjong-format](../mahjong-format/README.md), and the common and server API parts of
+[mahjong-flow](../mahjong-flow/README.md). It uses the flow server only as an implementation
+dependency, so extensions see its extension points but not its use cases, coordinators or repositories.
 
 ## Testing
 

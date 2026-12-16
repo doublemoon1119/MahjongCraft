@@ -1,16 +1,17 @@
 package com.doublemoon1119.mahjongcraft.platform.neoforge
 
-import com.doublemoon1119.mahjongcraft.extension.CoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.extension.platform.CoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.environment.MinecraftEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftPresentationRegistries
-import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap.MahjongCraftBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.di.modClientModule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.MahjongCraftExtensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.NativeExtensionRegistries
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatProvider
+import com.doublemoon1119.mahjongcraft.platform.neoforge.client.MahjongCraftNeoForgeClient
 import com.doublemoon1119.mahjongcraft.platform.neoforge.development.MahjongCraftDevelopmentTools
 import com.doublemoon1119.mahjongcraft.platform.neoforge.di.neoForgeServerModule
 import com.doublemoon1119.mahjongcraft.platform.neoforge.loader.NeoForgeChannelPayloads

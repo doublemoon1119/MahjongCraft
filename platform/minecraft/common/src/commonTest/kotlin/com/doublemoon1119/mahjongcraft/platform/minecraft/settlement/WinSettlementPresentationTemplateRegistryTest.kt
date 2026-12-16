@@ -1,7 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.settlement
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.RiichiWinSettlementIds
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.BuiltInWinSettlementFieldIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.ExtensionPresentationField
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.FallbackWinSettlementDetailTextFormatter
@@ -21,8 +19,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSett
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementPresentationFieldSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementPresentationTemplate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementRuleTemplateBindingDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiWinSettlementTemplates
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan.TaiwanWinSettlementTemplates
+import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinSettlementIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiWinSettlementTemplates
+import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanWinSettlementTemplates
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -235,7 +235,7 @@ class WinSettlementPresentationTemplateRegistryTest {
         val registry = WinSettlementPresentationTemplateRegistryImpl()
         registry.registerBundledWinSettlementTemplates()
 
-        assertEquals(RiichiWinSettlementTemplates.RIICHI_KEY, registry.findTemplateForRule(BuiltInRuleModuleIds.RIICHI)?.key)
+        assertEquals(RiichiWinSettlementTemplates.RIICHI_KEY, registry.findTemplateForRule(RiichiRuleModuleIds.RIICHI)?.key)
         assertEquals(BuiltInWinSettlementTemplateKeys.GENERIC, registry.findTemplateForRule("custom:rule")?.key)
     }
 
@@ -252,7 +252,7 @@ class WinSettlementPresentationTemplateRegistryTest {
         assertFailsWith<IllegalArgumentException> {
             registry.register(WinSettlementDetailTextFormatterDefinition(RiichiWinSettlementIds.YAKU_FIELD, FallbackWinSettlementDetailTextFormatter))
         }
-        assertFailsWith<IllegalArgumentException> { registry.register(WinSettlementRuleTemplateBindingDefinition(BuiltInRuleModuleIds.RIICHI, "example:other")) }
+        assertFailsWith<IllegalArgumentException> { registry.register(WinSettlementRuleTemplateBindingDefinition(RiichiRuleModuleIds.RIICHI, "example:other")) }
     }
 
     @Test

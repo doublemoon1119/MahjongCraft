@@ -1,8 +1,6 @@
-@file:OptIn(MahjongCraftInternalApi::class)
-
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.di
 
-import com.doublemoon1119.mahjongcraft.extension.CoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.extension.platform.CoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.DefaultGameConfigProvider
@@ -23,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortEffects
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerPresence
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetentionCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverDecisionPromptProjector
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverResultDeliveryListener
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverVenueSynchronizer
@@ -30,8 +29,10 @@ import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewProjecti
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewReplicator
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatProvider
+import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshotCodec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistoryConfig
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.WorldScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.flowServerModule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.minecraftServerModule
@@ -125,11 +126,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinSet
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderLogs
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryCommand
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryOutboxWriter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryQueryService
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryRetentionCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.LoggingAuthoritativeStateFailureReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.StressTestHistorySource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.retentionPolicy
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.storageSettings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AiCharacterSnapshotDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AiCharacterSnapshotSender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AutomaticControlResyncReplySender
@@ -224,10 +225,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeating
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongPlayerInfoPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongRoundInfoPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTileSelectionConfirmPresenter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongPlayerAreaPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallPresenter
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.HistoryOutboxWriter
 import net.minecraft.server.MinecraftServer
 import org.koin.core.scope.Scope
 import org.koin.dsl.bind
@@ -381,21 +384,23 @@ val modServerModule = module {
         // 量測用 observer 只在壓力測試另建的實例傳入，正式組裝不提供。最後寫入的上限取自這次存檔的停止時限。
         scoped {
             val persistence = get<AuthoritativeStatePersistence>()
+            val configState = get<MinecraftServerConfigState>()
+            val locations = get<TableLocationRegistry>()
             HistoryOutboxWriter(
                 store = get(),
                 registries = get(),
                 dispatchers = get(),
                 moduleRegistry = get(),
-                locations = get(),
+                venueDimension = { venueId -> locations.get(venueId)?.location?.dimensionId },
                 presentationNotes = get(),
-                configState = get(),
+                settings = { configState.current.history.storageSettings() },
                 retentionCoordinator = get(),
-                characterAppearance = { matchId, playerId -> persistence.characterSnapshot()?.characters?.matchPlayers(matchId)?.get(playerId) },
+                characterAppearance = { matchId, playerId -> persistence.characterSnapshot()?.characters?.matchPlayers(matchId)?.get(playerId)?.let(AiCharacterSnapshotCodec()::encode) },
                 shutdownFlushTimeout = checkNotNull(getSource<WorldScopeSource>()).prepared(WorldStopTimings::class).historyFinalWrite,
             )
         }
         scoped<HistoryQueryService>()
-        scoped<HistoryRetentionCoordinator>()
+        scoped { HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy()) }
         scoped<StressTestHistorySource>()
 
         scoped<AutomaticControlResyncReplySender>()

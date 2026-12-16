@@ -13,24 +13,39 @@
 - Apply visibility policy, publish snapshots to players and observers, and manage server-session lifecycle.
 - Track which venue each player belongs to.
 - Record history events, answer history queries, and run headless history generation.
-- Host extensible outcome, continuation, and rule decision registries.
+- Define the history storage contract (`HistoryStore`) and the storage-neutral services built on it:
+  the retention policy and cleanup, the retention policy coordinator and the storage usage query. It also
+  holds the storage-neutral values a backend reports and accepts: storage settings, writer stage and status,
+  archive status, generation receipts, retry and management results, and the writer observer and probe.
+- Host extensible outcome, continuation, and rule decision registries. Their extension points and
+  registrars live in [mahjong-flow-server-api](../server-api/README.md).
 
 ## Boundaries
 
 The server module is platform-neutral. It does not render Minecraft entities,
-parse Minecraft commands, or choose a concrete persistence backend.
+parse Minecraft commands, or choose a concrete persistence backend. The SQLite history storage
+implements its storage contract in a separate module.
 
 ## Dependencies
 
 It depends on [mahjong-logic](../../mahjong-logic/README.md),
 [mahjong-ai](../../mahjong-ai/README.md), [mahjong-flow-common](../common/README.md),
-and coroutines.
+[mahjong-flow-server-api](../server-api/README.md), and coroutines.
 
 ## Dependency injection
 
-The module does not depend on a DI framework; platform composition registers its services, see
-[Minecraft common](../../platform/minecraft/common/README.md). Use cases remain factories; registries remain singles shared with
-extension bootstrap.
+The module does not depend on a DI framework. `ServerSession` builds the services of one world
+session from `ServerSessionPorts`, the interfaces and frozen registries the platform provides:
+
+- Each service is created on first use and shared for the rest of the session. Every dependency that
+  has a platform implementation is passed explicitly, so no constructor default silently replaces it.
+  The AI decision executor's time source and the store's history clock keep their built-in defaults.
+- `ServerSessionAuthority` is the only way to load saved state, clear derived state and release
+  memberships. It builds its restore and cleanup parts from its own store and memberships. Its
+  constructor still takes the decision timers, availability and offline pause separately, so platform
+  code takes the authority from `ServerSession.authority` instead of building one.
+- The platform's DI hands the session's services to platform code; see
+  [Minecraft common](../../platform/minecraft/common/README.md).
 
 ## Testing
 

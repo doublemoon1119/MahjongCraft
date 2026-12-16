@@ -1,12 +1,13 @@
-@file:OptIn(MahjongCraftInternalApi::class)
-
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryManagementResult
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetryResult
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStorageSnapshot
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.cachedSnapshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftConfigCommandKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldCommandLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.historyCleanupPreviewMessage
@@ -15,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.historyStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.historyStorageMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.prefixedConfigMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.readableBy
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.HistoryOutboxWriter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.minecraft.ChatFormatting
@@ -60,7 +62,7 @@ class HistoryCommand(
     internal fun retry(source: CommandSourceStack): Int {
         val session = writer.currentSessionId
         val server = source.server
-        launchSessionBound(session, { writer.retry(server, session) }) { result ->
+        launchSessionBound(session, { writer.retry(HistoryDatabasePath.resolve(server), world = server, expectedSessionId = session) }) { result ->
             when (result) {
                 HistoryRetryResult.Reconnected -> source.sendSuccess(
                     { prefixedConfigMessage(Component.translatable(MinecraftConfigCommandKeys.HISTORY_RECONNECTED), ChatFormatting.GREEN) },

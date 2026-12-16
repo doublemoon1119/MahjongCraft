@@ -1,13 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryAiFilter
+import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryIntegrityFilter
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryListPage
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryListRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryMatchDetail
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryMatchSummary
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryOutcomeFilter
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryPageDirection
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryParticipantSummary
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryAccess
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryCursor
@@ -15,21 +14,29 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQue
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryErrorCode
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryRepository
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryResult
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryScope
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryResultSummary
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryRoundEventsRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryRoundStateRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryRoundSummary
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryRuleSettings
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryRuleSettingsRequest
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistorySortDirection
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistorySortField
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistorySortValue
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistorySummaryRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundEvents
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundState
-import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryManagementResult
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStoredMatchState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerPlayerIdentityStore
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.query.HISTORY_REPLAY_QUERY_BYTES
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.query.SqliteHistoryCursor
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.query.SqliteHistoryMatchOutcome
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.query.SqliteHistoryQueryEntry
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.HistoryOutboxWriter
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.queryList
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.queryRoundEvents
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.queryRoundStates
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.querySummary
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.readRuleSettings
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.uuid.Uuid
 
@@ -130,62 +137,6 @@ internal class WorldSessionHistoryQueryRepository(
             .mapQueryResult(::HistoryRuleSettings)
     }
 }
-
-/**
- * 將已授權要求映射為資料庫明確的查詢條件。
- *
- * @param access 可信查詢身分。
- * @param excluded 仍在進行或轉移中的對局。
- * @param participantIds 名稱解析出的玩家 UUID。null 不限，空集合不匹配任何對局。
- * @return 同時含身分限制與游標的 SQL 要求。
- */
-internal fun HistoryListRequest.toSqliteQuery(
-    access: HistoryQueryAccess,
-    excluded: Set<String>,
-    participantIds: Set<String>? = null,
-): SqliteHistoryQuery = SqliteHistoryQuery(
-    playerId = access.principalId.toString(),
-    includeAll = scope == HistoryQueryScope.ALL,
-    sortField = when (sortField) {
-        HistorySortField.ENDED_AT -> SqliteHistorySortField.ENDED_AT
-        HistorySortField.DURATION -> SqliteHistorySortField.DURATION
-        HistorySortField.OWN_RANK -> SqliteHistorySortField.OWN_RANK
-        HistorySortField.OWN_SCORE -> SqliteHistorySortField.OWN_SCORE
-    },
-    sortDirection = when (sortDirection) {
-        HistorySortDirection.ASC -> SqliteHistorySortDirection.ASC
-        HistorySortDirection.DESC -> SqliteHistorySortDirection.DESC
-    },
-    ruleId = filters.ruleId,
-    outcome = when (filters.outcome) {
-        HistoryOutcomeFilter.COMPLETED -> SqliteHistoryOutcomeFilter.NORMAL_COMPLETED
-        HistoryOutcomeFilter.INTERRUPTED -> SqliteHistoryOutcomeFilter.INTERRUPTED
-        null -> null
-    },
-    aiFilter = when (filters.ai) {
-        HistoryAiFilter.CONTAINS_AI -> SqliteHistoryAiFilter.CONTAINS_AI
-        HistoryAiFilter.NO_AI -> SqliteHistoryAiFilter.NO_AI
-        null -> null
-    },
-    integrityFilter = when (filters.integrity) {
-        HistoryIntegrityFilter.COMPLETE -> SqliteHistoryIntegrityFilter.COMPLETE
-        HistoryIntegrityFilter.INCOMPLETE -> SqliteHistoryIntegrityFilter.INCOMPLETE
-        null -> null
-    },
-    endedAtLowerInclusive = filters.endedAtFromEpochMillis,
-    endedAtUpperExclusive = filters.endedAtBeforeEpochMillis,
-    minimumRank = filters.ownRank?.minimum,
-    maximumRank = filters.ownRank?.maximum,
-    pageSize = pageSize,
-    cursor = cursor?.let { SqliteHistoryCursor(it.sortValue.numericValue, it.matchId.toString(), it.sortValue.nullBucket) },
-    direction = when (direction) {
-        HistoryPageDirection.AFTER -> SqliteHistoryPageDirection.AFTER
-        HistoryPageDirection.BEFORE -> SqliteHistoryPageDirection.BEFORE
-    },
-    excludedMatchIds = excluded,
-    matchId = filters.matchId?.let { Uuid.parse(it).toString() },
-    participantIds = participantIds,
-)
 
 /**
  * 保存下一頁的完整查詢上下文。

@@ -1,19 +1,19 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.history.generation
 
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryOutboxEvent
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryOutboxEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.core.persistenceJson
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.GameRuntimeStatePersistenceDto
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.game.toRuntimeStatePersistenceDto
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.HistoryOutboxEventPersistenceDto
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.HistoryRecordingPersistenceMapper
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.CompactReplayCodec
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.ReplayPresentationNotes
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionExecutor
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.seededRandomMoveHeadlessHistoryRegistries
+import com.doublemoon1119.mahjongcraft.format.persistence.core.persistenceJson
+import com.doublemoon1119.mahjongcraft.format.persistence.game.GameRuntimeStatePersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.game.toRuntimeStatePersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryOutboxEventPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceMapper
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayCodec
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.seededRandomMoveHeadlessHistoryRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import kotlinx.coroutines.test.runTest
 import java.util.Base64
@@ -33,7 +33,7 @@ class MatchSeedConfidentialityTest {
         val seed = testMatchSeed(SEED)
         val forms = seedForms(seed)
         val runtime = HeadlessFlowHistoryRuntime.create(
-            scenario = HeadlessHistoryScenario.RIICHI_EAST,
+            scenario = TestHeadlessHistoryScenarios.RIICHI_EAST,
             registries = seededRandomMoveHeadlessHistoryRegistries(SEED),
             decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default),
             matchSeed = seed,

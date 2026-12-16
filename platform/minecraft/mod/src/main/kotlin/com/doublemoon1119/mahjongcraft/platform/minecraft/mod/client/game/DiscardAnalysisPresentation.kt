@@ -1,9 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.DiscardReadinessAnalysisDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HandReadinessAnalysisDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.WaitingTileAvailabilityDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.model.TileDto
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.HandReadinessSnapshot
+import com.doublemoon1119.mahjongcraft.format.protocol.message.DiscardReadinessAnalysisDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.WaitingTileAvailabilityDto
+import com.doublemoon1119.mahjongcraft.format.protocol.model.TileDto
+import com.doublemoon1119.mahjongcraft.format.protocol.model.toDto
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hudCoordinate
@@ -56,7 +57,7 @@ internal sealed interface HandAnalysisSelection {
      *
      * @property analysis 目前手牌的權威分析。
      */
-    data class Current(val analysis: HandReadinessAnalysisDto) : HandAnalysisSelection
+    data class Current(val analysis: HandReadinessSnapshot) : HandAnalysisSelection
 }
 
 /**
@@ -72,7 +73,7 @@ internal fun selectHandAnalysis(
     prompt: PlayerDecisionPromptDto?,
     activeActionToken: String?,
     pointedTileId: String?,
-    currentAnalysis: HandReadinessAnalysisDto?,
+    currentAnalysis: HandReadinessSnapshot?,
 ): HandAnalysisSelection? {
     val afterDiscard = pointedTileId?.let { tileId ->
         prompt?.discardAnalysesForAction(activeActionToken)
@@ -111,12 +112,14 @@ internal fun discardAnalysisContent(
  */
 internal fun handAnalysisContent(
     texts: DecisionTextResolver,
-    analysis: HandReadinessAnalysisDto,
+    analysis: HandReadinessSnapshot,
 ): DiscardAnalysisContent = readinessAnalysisContent(
     texts = texts,
     ruleModuleId = analysis.ruleModuleId,
-    waitingTiles = analysis.waitingTiles,
-    statusIndicatorId = analysis.statusIndicatorId,
+    waitingTiles = analysis.analysis.waitingTiles.map { waiting ->
+        WaitingTileAvailabilityDto(tile = waiting.tile.toDto(), remainingCount = waiting.remainingCount, winAvailability = waiting.winAvailability)
+    },
+    statusIndicatorId = analysis.analysis.statusIndicatorId,
 )
 
 /**

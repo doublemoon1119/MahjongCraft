@@ -8,13 +8,13 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQue
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryRuleSettings
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistorySortField
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistorySortValue
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryListResponseDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryQueryErrorCodeDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRuleSettingsResponseDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistorySummaryResponseDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.toDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryListResponseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRuleSettingsResponseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySummaryResponseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.toDto
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.HistoryQueryLimits
 import kotlin.uuid.Uuid
 

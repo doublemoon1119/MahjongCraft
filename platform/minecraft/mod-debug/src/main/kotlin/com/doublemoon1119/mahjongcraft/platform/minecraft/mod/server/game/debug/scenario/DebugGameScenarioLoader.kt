@@ -7,8 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.BeginRuleDecisionUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
-import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.session.ServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
@@ -53,13 +52,12 @@ import kotlin.uuid.Uuid
  * @property minecraftEnvironment 判斷是否允許使用開發情境。
  * @property registry 查詢可載入的情境。
  * @property validator 驗證情境產生的權威狀態。
- * @property membershipRepository 查詢玩家所在的牌桌。
+ * @param authority 這個世界 session 的權威狀態與玩家佔用關係；兩者一定屬於同一個 session。
  * @property gameRepository 原子更新目前對局。
  * @property busyTracker 查詢牌桌呈現是否仍在執行，壓力重播期間也以它讓牌桌保持忙碌。
  * @property presentationSynchronizer 提交情境的整批桌面呈現。
  * @property decisionAvailabilityService 更新可操作狀態與計時。
  * @property exclusions 成就與事件掛勾共用的 debug 場次排除名單。
- * @property stateStore 持有場地寫入並停止情境場次的歷史記錄。
  * @property moduleRegistry 取得情境載入後使用的規則模組。
  * @property gameConfigPresentationRegistry 依情境載入後的規則整理流程設定，例如規則選擇時間。
  * @property beginRuleDecisionUseCase 完整開局情境呈現後開啟局首的規則選擇。
@@ -71,13 +69,12 @@ class DebugGameScenarioLoader(
     private val minecraftEnvironment: MinecraftEnvironment,
     private val registry: DebugGameScenarioRegistry,
     private val validator: DebugGameScenarioValidator,
-    private val membershipRepository: PlayerMembershipRepository,
+    authority: ServerSessionAuthority,
     private val gameRepository: GameRepository,
     private val busyTracker: TablePresentationBusyTracker,
     private val presentationSynchronizer: DebugGameScenarioPresenter,
     private val decisionAvailabilityService: GameDecisionAvailabilityService,
     private val exclusions: GameEventExclusions,
-    private val stateStore: AuthoritativeStateStore,
     private val moduleRegistry: MahjongModuleRegistry,
     private val gameConfigPresentationRegistry: GameConfigPresentationRegistry,
     private val beginRuleDecisionUseCase: BeginRuleDecisionUseCase,
@@ -85,6 +82,12 @@ class DebugGameScenarioLoader(
     private val clock: MonotonicClock,
     private val presentationPublisher: GamePresentationPublisher,
 ) {
+    /** [authority] 的權威狀態儲存。 */
+    private val stateStore = authority.store
+
+    /** [authority] 的玩家佔用關係。 */
+    private val membershipRepository = authority.memberships
+
     /** 情境載入失敗的專用 logger。 */
     private val logger = mahjongCraftLogger(DebugGameScenarioLoader::class)
 

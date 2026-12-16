@@ -1,12 +1,10 @@
-@file:OptIn(MahjongCraftInternalApi::class)
-
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.internal.WinRoundContinuationChain
+import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.platform.WinRoundContinuationChain
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigUpdateResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.WorldScope
@@ -25,7 +23,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.hist
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.MahjongTileCollisionService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationAwareDrain
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryDatabasePath
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryOutboxWriter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataLoadCause
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataProblem
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataSource
@@ -42,6 +39,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Wor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeResources
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldScopeSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.hasNoOtherLiveConnection
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.HistoryOutboxWriter
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -69,7 +67,7 @@ import kotlin.uuid.toKotlinUuid
  * @property stopTimings 停止世界時各段等待的預設時限。開發工具在準備存檔時提供 [WorldStopTimings] 時，那次存檔改用它。
  * @property beforePublish 發布前呼叫，只供測試在發布前放入競爭者。
  */
-@MahjongCraftInternalApi
+@MahjongCraftPlatformApi
 class WorldRuntimeLifecycle(
     private val koin: Koin,
     private val developmentTools: List<MahjongCraftDevelopmentEntrypoint>,
@@ -330,7 +328,7 @@ class WorldRuntimeLifecycle(
                 services.authoritativeStore.applyHistoryRecordingPolicy(services.configManager.current.historyRecordingPolicy())
                 tableLocationPersistence.attach(server)
                 services.tableAdoptionPersistence.attach(server)
-                if (!historyWriter.attach(server)) {
+                if (!historyWriter.attach(HistoryDatabasePath.resolve(server), world = server)) {
                     dataStatus.report(
                         problem = MahjongDataProblem(
                             source = MahjongDataSource.HISTORY_DATABASE,
@@ -348,7 +346,7 @@ class WorldRuntimeLifecycle(
                     historyWriter.detach()
                     tableLocationPersistence.detach()
                     services.tableAdoptionPersistence.detach()
-                    services.stateCleaner.clearIfDrained()
+                    services.statePersistence.authority.clearDerivedStateIfDrained()
                 }
             },
         )
@@ -642,7 +640,7 @@ class WorldRuntimeLifecycle(
      * @param services 這次開啟的世界服務。
      */
     private suspend fun clearSessionStateIfDrained(services: WorldEntryServices) {
-        services.stateCleaner.clearIfDrained()
+        services.statePersistence.authority.clearDerivedStateIfDrained()
     }
 
     /**

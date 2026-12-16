@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import kotlinx.coroutines.withContext
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
@@ -20,7 +20,7 @@ import kotlin.uuid.toKotlinUuid
  * @property server 收到請求的伺服器。
  * @property listener 收件的連線處理器。
  */
-@MahjongCraftInternalApi
+@MahjongCraftPlatformApi
 class PlayerReplyTarget internal constructor(
     private val gate: WorldReplyGate,
     private val server: MinecraftServer,

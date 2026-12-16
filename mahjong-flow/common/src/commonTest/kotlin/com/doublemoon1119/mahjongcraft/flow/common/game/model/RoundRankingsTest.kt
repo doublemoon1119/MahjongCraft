@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.model
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.roundRanksByPlayer
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.uuid.Uuid
@@ -21,7 +21,7 @@ class RoundRankingsTest {
         val westId = Uuid.random()
         val northId = Uuid.random()
         // 兩名同分玩家的起家座位與本局座位刻意相反；誤用起家座位時兩人的名次會對調。
-        val state = FakeTableStateFactory.create(
+        val state = FakeRiichiTableStateFactory.create(
             players = listOf(
                 FakeMahjongPlayerFactory.create(id = eastId, initialSeat = Wind.EAST).copy(score = 25_000, seatWind = Wind.SOUTH),
                 FakeMahjongPlayerFactory.create(id = southId, initialSeat = Wind.WEST).copy(score = 25_000, seatWind = Wind.EAST),

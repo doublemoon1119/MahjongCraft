@@ -19,10 +19,10 @@ private const val TESTING_PROJECT_PATH: String = ":testing"
  * 在開啟 [COVERAGE_PROPERTY] 時，讓 Kotlin 模組套用 Kover。
  *
  * - Kover 讓模組的每個測試任務都帶著量測 agent，測試因此變慢。沒有開啟時不套用，平常的建置與測試不受影響。
- * - [TESTING_PROJECT_PATH] 底下的測試輔助模組不套用。
+ * - [TESTING_PROJECT_PATH] 底下的測試輔助模組與規則的測試輔助模組不套用。
  */
 internal fun Project.configureCoverage() {
-    if (coverageEnabled() && !isTestingSupportProject()) pluginManager.apply(KOVER_PLUGIN_ID)
+    if (coverageEnabled() && !isTestingSupportProject() && !isRuleTestFixturesModule()) pluginManager.apply(KOVER_PLUGIN_ID)
 }
 
 /**

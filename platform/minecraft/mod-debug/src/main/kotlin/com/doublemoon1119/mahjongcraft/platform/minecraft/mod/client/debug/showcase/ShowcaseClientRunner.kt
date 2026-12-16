@@ -4,15 +4,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.Mahj
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigUpdateResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongPresentationVisibilityConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.AutotestContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestCheck
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPendingWaits
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReportRetention
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestStatus
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.showcase.ShowcaseImages
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.showcase.ShowcaseManifest
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.showcase.ShowcaseMode
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.showcase.ShowcasePosition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope

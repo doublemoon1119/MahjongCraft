@@ -2,24 +2,24 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingDecision
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryRecordingTerminal
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryTransferResult
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingDecision
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingTerminal
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryTransferResult
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryMatchRunner
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryMatchRuntime
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryProgress
-import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryScenario
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryGenerationReceipt
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryManagementResult
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryGenerationReceipt
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryManagementResult
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryOutboxWriter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HeadlessHistoryScenarios
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HistoryGenerationRuntimeFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HistoryGenerationStartResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixtureRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixtureRuntimeFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixtures
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.HistoryOutboxWriter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -96,7 +96,7 @@ class HistoryGenerationController(
      */
     suspend fun start(scenarioId: String, count: Int, expectedSessionId: Uuid? = writer.currentSessionId): HistoryGenerationStartResult {
         require(count in 1..MAX_MATCHES) { "History generation count must be between 1 and 100" }
-        val scenario = HeadlessHistoryScenario.entries.firstOrNull { it.identifier == scenarioId }
+        val scenario = HeadlessHistoryScenarios.find(scenarioId)
             ?: return HistoryGenerationStartResult.InvalidScenario
         return startBatch(scenario.identifier, count, expectedSessionId, create = { runtimeFactory.create(scenario) }, verify = {})
     }
@@ -221,7 +221,8 @@ class HistoryGenerationController(
      * @param create 建立一場隔離對局。
      * @param verify 整場打完、封存之前的額外檢查。
      */
-    @Suppress("SuspendFunSwallowedCancellation") // 協程被取消時先做收尾，再把取消往外丟，取消沒有被吞掉。
+    // 只有這一批自己的時間上限到期（TimeoutCancellationException）記為逾時後結束；外部的取消記下失敗後照樣往外丟。
+    @Suppress("SuspendFunSwallowedCancellation")
     private suspend fun runBatch(
         count: Int,
         session: Uuid,

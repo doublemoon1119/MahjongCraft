@@ -1,13 +1,14 @@
 package com.doublemoon1119.mahjongcraft.logic.table
 
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleModule
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModule
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -16,7 +17,7 @@ import kotlin.test.assertNull
 
 /** 強制結束本局的參數宣告、驗證與內建規則的換算。 */
 class ForcedRoundEndDeclarationTest {
-    private val state = FakeTableStateFactory.create()
+    private val state = FakeRiichiTableStateFactory.create()
 
     /** 參數名稱與可選名稱必須是小寫英文字母開頭的識別字，可選名稱不能是空的或重複，整數範圍不能是空範圍。 */
     @Test
@@ -104,9 +105,9 @@ class ForcedRoundEndDeclarationTest {
     @Test
     fun `built-in rules declare the dealer and combo parameters`() {
         val modules = listOf(
-            RiichiRuleModule(BuiltInRuleModuleIds.RIICHI, RiichiRuleConfig()),
-            ThreePlayerRiichiRuleModule(BuiltInRuleModuleIds.RIICHI_THREE_PLAYER, ThreePlayerRiichiRuleConfig()),
-            TaiwanRuleModule(BuiltInRuleModuleIds.TAIWAN, TaiwanRuleConfig()),
+            RiichiRuleModule(RiichiRuleModuleIds.RIICHI, RiichiRuleConfig()),
+            ThreePlayerRiichiRuleModule(RiichiRuleModuleIds.THREE_PLAYER, ThreePlayerRiichiRuleConfig()),
+            TaiwanRuleModule(TaiwanRuleModuleIds.TAIWAN, TaiwanRuleConfig()),
         )
 
         modules.forEach { module ->

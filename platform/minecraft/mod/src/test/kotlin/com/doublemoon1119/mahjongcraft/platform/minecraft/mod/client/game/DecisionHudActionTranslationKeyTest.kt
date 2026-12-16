@@ -2,17 +2,16 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game
 
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardReadinessAnalyzer
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.vocabularyActionId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionStatusDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.testsupport.mergedJsonResource
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardReadinessAnalyzer
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameAction
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
 import kotlin.test.Test
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -30,13 +29,13 @@ class DecisionHudActionTranslationKeyTest {
     /** 包含內建與日麻動作詞彙的測試 registry。 */
     private val vocabulary = GameActionVocabularyRegistryImpl().apply {
         BuiltInMinecraftMahjongExtension.registerGameActionVocabulary(this)
-        BundledRiichiMinecraftExtension.registerGameActionVocabulary(this)
+        RiichiMinecraftMahjongExtension.registerGameActionVocabulary(this)
     }
 
     /** 包含內建與日麻狀態顯示名稱的測試 registry。 */
     private val statusDisplayNames = DecisionStatusDisplayNameRegistryImpl().apply {
         BuiltInMinecraftMahjongExtension.registerDecisionStatusDisplayNames(this)
-        BundledRiichiMinecraftExtension.registerDecisionStatusDisplayNames(this)
+        RiichiMinecraftMahjongExtension.registerDecisionStatusDisplayNames(this)
     }
 
     /** 每一個內建與日麻動作的短名稱、訊息文字與說明都必須在所有語系檔中有對應翻譯。 */
@@ -46,7 +45,7 @@ class DecisionHudActionTranslationKeyTest {
 
         builtInActions().forEach { action ->
             val actionId = action.vocabularyActionId()
-            val entry = assertNotNull(vocabulary.find(BuiltInRuleModuleIds.RIICHI, actionId), "no vocabulary registered for $action")
+            val entry = assertNotNull(vocabulary.find(RiichiRuleModuleIds.RIICHI, actionId), "no vocabulary registered for $action")
             listOfNotNull(entry.labelKey, entry.messageKey, entry.descriptionKey).forEach { key ->
                 translationsByLocale.forEach { (locale, translations) ->
                     assertTrue(key in translations, "$locale is missing $key for $action (actionId=$actionId)")
@@ -70,7 +69,7 @@ class DecisionHudActionTranslationKeyTest {
         )
 
         statusIds.forEach { statusId ->
-            val key = assertNotNull(statusDisplayNames.find(BuiltInRuleModuleIds.RIICHI, statusId), "no display name registered for $statusId")
+            val key = assertNotNull(statusDisplayNames.find(RiichiRuleModuleIds.RIICHI, statusId), "no display name registered for $statusId")
             translationsByLocale.forEach { (locale, translations) ->
                 assertTrue(key in translations, "$locale is missing $key for $statusId")
             }
@@ -102,11 +101,5 @@ class DecisionHudActionTranslationKeyTest {
      * @param locale 語系代碼。
      * @return 語系檔中宣告的 translation key 集合。
      */
-    private fun loadTranslations(locale: String): Set<String> {
-        val resource = checkNotNull(javaClass.classLoader.getResourceAsStream("assets/mahjongcraft/lang/$locale.json")) {
-            "missing language file: $locale"
-        }
-        val content = resource.bufferedReader().use { it.readText() }
-        return (Json.parseToJsonElement(content) as JsonObject).keys
-    }
+    private fun loadTranslations(locale: String): Set<String> = mergedJsonResource("assets/mahjongcraft/lang/$locale.json").keys
 }

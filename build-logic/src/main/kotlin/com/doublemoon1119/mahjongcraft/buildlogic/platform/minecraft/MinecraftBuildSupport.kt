@@ -1,10 +1,14 @@
 package com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft
 
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotest.AutotestRun
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.resources.MERGED_MINECRAFT_JSON_RESOURCE_PATTERNS
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.resources.MergeMinecraftJsonResourcesTask
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.resources.VerifyPackagedMinecraftJsonResourcesTask
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.artifacts.dsl.RepositoryHandler
 import org.gradle.api.tasks.SourceSetContainer
+import org.gradle.language.jvm.tasks.ProcessResources
 import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.maven
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
@@ -120,13 +124,16 @@ internal fun isAutotestEnabled(value: String?): Boolean {
  * - `mahjongcraftAutotestAccelerate` 為 `true` 時，用戶端報告記錄這一輪是加速的一輪。沒有指定時為原速。
  * - `mahjongcraftAutotestPlayEntry` 與 `mahjongcraftAutotestPlayFault` 選擇 `play` 步驟的情境，見 [AUTOTEST_PLAY_OPTIONS]；
  *   沒有指定時由 debug 模組使用預設情境。
+ * - 另外傳入 [modProjects] 合併後的語系檔與聲音清單所在的資料夾（[AUTOTEST_MERGED_RESOURCES_PROPERTY]），遊戲據此檢查
+ *   實際載入的翻譯與聲音完整。
  * - 自動測試沒有開啟時（[isAutotestEnabled]）為空，開發執行與平常相同。
  *
+ * @param modProjects 這次開發執行載入的 MahjongCraft 本體 mod 模組。範例模組的執行要指定它載入的本體。
  * @return 系統屬性名稱與值。
  * @throws GradleException `mahjongcraftAutotestKeep` 不是正整數、`mahjongcraftAutotestAccelerate` 不是 true／false，
  *   或 `play` 步驟的情境不是可用的值時拋出。
  */
-fun Project.autotestSystemProperties(): Map<String, String> {
+fun Project.autotestSystemProperties(modProjects: List<Project> = listOf(this)): Map<String, String> {
     val selection = providers.gradleProperty("mahjongcraftAutotest").orNull?.takeIf(::isAutotestEnabled) ?: return emptyMap()
     val play = AUTOTEST_PLAY_OPTIONS.mapNotNull { (gradleProperty, option) ->
         providers.gradleProperty(gradleProperty).orNull?.let { value ->
@@ -134,8 +141,20 @@ fun Project.autotestSystemProperties(): Map<String, String> {
             option.first to value
         }
     }
-    return autotestProperties(selection) + listOfNotNull(("mahjongcraft.autotest.accelerate" to "true").takeIf { autotestAccelerate() }) + play
+    val mergedResources = modProjects.joinToString(File.pathSeparator) { it.mergedMinecraftJsonResourcesDirectory().absolutePath }
+    return autotestProperties(selection) + listOfNotNull(("mahjongcraft.autotest.accelerate" to "true").takeIf { autotestAccelerate() }) + play +
+        (AUTOTEST_MERGED_RESOURCES_PROPERTY to mergedResources)
 }
+
+/** 傳給遊戲的系統屬性：合併後的語系檔與聲音清單所在的資料夾，以路徑分隔字元隔開。 */
+private const val AUTOTEST_MERGED_RESOURCES_PROPERTY: String = "mahjongcraft.autotest.mergedResources"
+
+/**
+ * 模組合併後的語系檔與聲音清單所在的資料夾，見 [includeResourcesOf]。
+ *
+ * @return 資料夾。
+ */
+private fun Project.mergedMinecraftJsonResourcesDirectory(): File = layout.buildDirectory.dir("generated/mergedMinecraftJsonResources").get().asFile
 
 /**
  * `play` 步驟的情境選項：Gradle 屬性對應到轉送的系統屬性與可用的值。
@@ -328,15 +347,56 @@ const val AUTOTEST_SERVER_RESUME: String = "resume"
 /**
  * 把另一個專案的資源一起打包進這個模組，例如跨版本共用模組的材質與翻譯。
  *
+ * - 語系檔與聲音清單在不同模組有同路徑的檔案，由 [MergeMinecraftJsonResourcesTask] 與這個模組自己的資源合併後打包；
+ *   兩個模組有相同的 key 時建置失敗。
+ * - 其他資源原樣打包。
+ *
  * @param projectPath 提供資源的專案路徑。
  * @param sourceDirectory 相對於該專案的原始碼資料夾，例如 Kotlin 多平台模組的 `src/jvmMain`。
  */
 fun Project.includeResourcesOf(projectPath: String, sourceDirectory: String) {
-    val directory = project(projectPath).projectDir.resolve(sourceDirectory)
+    val directory = project(projectPath).projectDir.resolve(sourceDirectory).resolve("resources")
+    mergedMinecraftJsonResources()
     extensions.getByType<SourceSetContainer>().named("main").configure {
-        resources.srcDir(directory.resolve("resources"))
+        resources.srcDir(directory)
     }
 }
+
+/**
+ * 註冊合併這個模組語系檔與聲音清單的任務，並讓打包改從合併結果取這些檔案。已註冊時不做任何事。
+ */
+private fun Project.mergedMinecraftJsonResources() {
+    if (MERGE_MINECRAFT_JSON_RESOURCES_TASK in tasks.names) return
+    val main = extensions.getByType<SourceSetContainer>().named("main")
+    val merge = tasks.register(MERGE_MINECRAFT_JSON_RESOURCES_TASK, MergeMinecraftJsonResourcesTask::class.java) {
+        group = "build"
+        description = "Merges the Minecraft language files and sound lists of the modules packaged into this mod."
+        // 這個模組的所有資源資料夾，包括以 includeResourcesOf 加入的。
+        resourceDirectories.from(main.map { it.resources.srcDirs })
+        outputDirectory.set(mergedMinecraftJsonResourcesDirectory())
+    }
+    main.configure { resources.exclude(MERGED_MINECRAFT_JSON_RESOURCE_PATTERNS) }
+    tasks.named(main.get().processResourcesTaskName, ProcessResources::class.java).configure { from(merge) }
+    val verify = tasks.register(VERIFY_PACKAGED_MINECRAFT_JSON_RESOURCES_TASK, VerifyPackagedMinecraftJsonResourcesTask::class.java) {
+        group = "verification"
+        description = "Verifies the mod JAR contains every key of the merged Minecraft language files and sound lists."
+        // 檢查實際發布的 JAR：Fabric 是重新映射後的 remapJar，Forge 是 reobfJar，NeoForge 是 jar。
+        // 載入器外掛可能在這段設定之後才登記任務，所以在任務設定時才挑選。
+        val modJarTask = MOD_JAR_TASKS.firstOrNull { it in tasks.names } ?: "jar"
+        modJar.fileProvider(tasks.named(modJarTask).map { it.outputs.files.singleFile })
+        resourceDirectories.from(main.map { it.resources.srcDirs })
+    }
+    tasks.named("check").configure { dependsOn(verify) }
+}
+
+/** 產生載入器實際發布 JAR 的任務，依優先順序：Fabric 的 remapJar、Forge 的 reobfJar。都沒有時用 jar。 */
+private val MOD_JAR_TASKS: List<String> = listOf("remapJar", "reobfJar")
+
+/** 驗證 mod JAR 含有完整語系檔與聲音清單的任務名稱。 */
+private const val VERIFY_PACKAGED_MINECRAFT_JSON_RESOURCES_TASK: String = "verifyPackagedMinecraftJsonResources"
+
+/** 合併語系檔與聲音清單的任務名稱。 */
+private const val MERGE_MINECRAFT_JSON_RESOURCES_TASK: String = "mergeMinecraftJsonResources"
 
 /**
  * 這個 Minecraft 版本的 mod 模組所用的 access transformer，例如 `:minecraft_v1.20.1_mod` 的那份。

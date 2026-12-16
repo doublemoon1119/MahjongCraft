@@ -16,15 +16,15 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.CommitCallback
 import com.doublemoon1119.mahjongcraft.flow.server.state.installRecordingSaveTarget
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -63,7 +63,7 @@ class GameDecisionTimeoutServiceTest {
         )
         val playerId = Uuid.random()
         val game = Game(
-            tableState = FakeTableStateFactory.create(
+            tableState = FakeRiichiTableStateFactory.create(
                 players = listOf(FakeMahjongPlayerFactory.create(id = playerId)),
                 pendingReaction = PendingReaction(discarderId = Uuid.random(), tileId = Uuid.random(), eligiblePlayerIds = setOf(playerId), ronPlayerIds = setOf(playerId), id = Uuid.random()),
             ),
@@ -374,7 +374,7 @@ class GameDecisionTimeoutServiceTest {
         val failing = object : GameVisibilityPolicy by GameVisibilityPolicyImpl(MahjongModuleRegistryImpl(), componentRegistry = bundledCoreExtensionRegistries().componentRegistry) {
             override fun snapshotFor(game: Game, observerId: Uuid): TableStateSnapshot = throw IllegalStateException("evaluation failed")
         }
-        val modules = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val modules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val resolver = GameDecisionAuthorityResolver(automaticDecisionEvaluator = AutomaticDecisionEvaluator(modules, failing))
         val timers = GameDecisionTimerManager(repository, resolver, PlayerDecisionTimerFactory(clock), clock)
         val requested = mutableListOf<Uuid>()
@@ -422,10 +422,10 @@ class GameDecisionTimeoutServiceTest {
      * @param config 規則設定。
      * @return 對局。
      */
-    private fun reactionGame(config: MahjongRuleConfig = FakeTableStateFactory.create().config): Game {
+    private fun reactionGame(config: MahjongRuleConfig = FakeRiichiTableStateFactory.create().config): Game {
         val playerId = Uuid.random()
         return Game(
-            tableState = FakeTableStateFactory.create(
+            tableState = FakeRiichiTableStateFactory.create(
                 players = listOf(FakeMahjongPlayerFactory.create(id = playerId)),
                 config = config,
                 pendingReaction = PendingReaction(discarderId = Uuid.random(), tileId = Uuid.random(), eligiblePlayerIds = setOf(playerId), ronPlayerIds = setOf(playerId), id = Uuid.random()),

@@ -1,0 +1,17 @@
+package com.doublemoon1119.mahjongcraft.format.protocol.config
+
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionConfig
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlin.time.Duration
+
+/**
+ * [RuleDecisionConfig] 的網路 DTO。
+ *
+ * @property base 每次玩家規則選擇可使用的基本時間。
+ */
+@Serializable
+@SerialName("rule_decision_config")
+data class RuleDecisionConfigDto(
+    val base: Duration,
+)

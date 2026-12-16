@@ -17,7 +17,7 @@ class ExampleModPackagingTest {
     @Test
     fun `development runtime includes main mod implementation dependencies`() {
         listOf(
-            "com/doublemoon1119/mahjongcraft/bundled/BundledMahjongExtensions.class",
+            "com/doublemoon1119/mahjongcraft/rules/riichi/extension/RiichiMahjongExtension.class",
             "org/koin/core/Koin.class",
             "com/akuleshov7/ktoml/Toml.class",
             "org/sqlite/JDBC.class",

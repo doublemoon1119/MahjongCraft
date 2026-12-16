@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.config.GameConfigDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.config.toDomain
+import com.doublemoon1119.mahjongcraft.format.protocol.config.GameConfigDto
+import com.doublemoon1119.mahjongcraft.format.protocol.config.toDomain
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigEditorSpec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigFieldDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationValue

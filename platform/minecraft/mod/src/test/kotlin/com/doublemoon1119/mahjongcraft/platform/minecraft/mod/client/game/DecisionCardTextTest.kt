@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game
 
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionVocabulary
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionVocabularyDefinition
@@ -9,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisio
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistryImpl
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import net.minecraft.network.chat.contents.TranslatableContents
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -24,7 +24,7 @@ class DecisionCardTextTest {
             actionVocabulary = GameActionVocabularyRegistryImpl().apply {
                 register(
                     definition = GameActionVocabularyDefinition(
-                        ruleModuleId = BuiltInRuleModuleIds.RIICHI,
+                        ruleModuleId = RiichiRuleModuleIds.RIICHI,
                         actionId = "sample:declare",
                         vocabulary = GameActionVocabulary(
                             labelKey = "sample.declare",
@@ -57,7 +57,7 @@ class DecisionCardTextTest {
     private fun promptOf(vararg actionIds: String) = PlayerDecisionPromptDto(
         matchId = null,
         decisionKey = "card-text-decision",
-        ruleModuleId = BuiltInRuleModuleIds.RIICHI,
+        ruleModuleId = RiichiRuleModuleIds.RIICHI,
         actions = actionIds.map {
             PlayerDecisionActionDto(
                 token = "token-$it",

@@ -1110,6 +1110,12 @@ public final class com/doublemoon1119/mahjongcraft/logic/judgment/StandardMeldSe
 	public final fun meldShanten ([II)I
 }
 
+public final class com/doublemoon1119/mahjongcraft/logic/judgment/SwapCallRestriction {
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/logic/judgment/SwapCallRestriction;
+	public final fun forbiddenAfterLastClaim (Lcom/doublemoon1119/mahjongcraft/logic/table/MahjongPlayer;)Ljava/util/Set;
+	public final fun forbiddenTiles (Lcom/doublemoon1119/mahjongcraft/logic/base/Tile;Ljava/util/List;Z)Ljava/util/Set;
+}
+
 public final class com/doublemoon1119/mahjongcraft/logic/judgment/TileSelectionRequirement {
 	public fun <init> (Ljava/util/Set;II)V
 	public synthetic fun <init> (Ljava/util/Set;IIILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -1244,13 +1250,6 @@ public final class com/doublemoon1119/mahjongcraft/logic/module/BuiltInAutomatic
 public final class com/doublemoon1119/mahjongcraft/logic/module/BuiltInPaymentReasonIds {
 	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/logic/module/BuiltInPaymentReasonIds;
 	public final fun getPAO ()Ljava/lang/String;
-}
-
-public final class com/doublemoon1119/mahjongcraft/logic/module/BuiltInRuleModuleIds {
-	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/logic/module/BuiltInRuleModuleIds;
-	public final fun getRIICHI ()Ljava/lang/String;
-	public final fun getRIICHI_THREE_PLAYER ()Ljava/lang/String;
-	public final fun getTAIWAN ()Ljava/lang/String;
 }
 
 public final class com/doublemoon1119/mahjongcraft/logic/module/DeclarationDiscardEffect {
@@ -2277,6 +2276,10 @@ public abstract interface class com/doublemoon1119/mahjongcraft/logic/table/Rank
 	public abstract fun getSeatWind ()Lcom/doublemoon1119/mahjongcraft/logic/table/Wind;
 }
 
+public final class com/doublemoon1119/mahjongcraft/logic/table/ReservedWallSupplementKt {
+	public static final fun drawFromReservedWall (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;)Lcom/doublemoon1119/mahjongcraft/logic/table/SupplementalDrawDecision$Completed;
+}
+
 public final class com/doublemoon1119/mahjongcraft/logic/table/RoundAdvancementResult {
 	public fun <init> (Ljava/util/List;Lkotlin/uuid/Uuid;IILcom/doublemoon1119/mahjongcraft/logic/table/Wind;Lcom/doublemoon1119/mahjongcraft/logic/table/MatchRoundPosition;I)V
 	public synthetic fun <init> (Ljava/util/List;Lkotlin/uuid/Uuid;IILcom/doublemoon1119/mahjongcraft/logic/table/Wind;Lcom/doublemoon1119/mahjongcraft/logic/table/MatchRoundPosition;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -3092,8 +3095,32 @@ public final class com/doublemoon1119/mahjongcraft/logic/table/layout/PhysicalWa
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/doublemoon1119/mahjongcraft/logic/table/layout/ReplenishingReservedWallPhysicalLayoutPolicy : com/doublemoon1119/mahjongcraft/logic/table/layout/PhysicalWallLayoutPolicy {
+	public fun <init> (ILcom/doublemoon1119/mahjongcraft/logic/table/layout/ReservedWallInitialShape;Lcom/doublemoon1119/mahjongcraft/logic/table/layout/ReservedWallTrackScope;IIDLkotlin/jvm/functions/Function1;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public fun createInitialLayout (Lcom/doublemoon1119/mahjongcraft/logic/table/layout/InitialPhysicalWallLayoutContext;)Lcom/doublemoon1119/mahjongcraft/logic/table/layout/InitialPhysicalWallLayoutDecision;
+	public final fun resolveSupplementalTransition (Lcom/doublemoon1119/mahjongcraft/logic/table/layout/PhysicalWallLayoutTransitionContext;I)Lcom/doublemoon1119/mahjongcraft/logic/table/layout/PhysicalWallLayoutTransitionDecision;
+	public fun resolveTransition (Lcom/doublemoon1119/mahjongcraft/logic/table/layout/PhysicalWallLayoutTransitionContext;)Lcom/doublemoon1119/mahjongcraft/logic/table/layout/PhysicalWallLayoutTransitionDecision;
+	public fun roundReach (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;)Ljava/util/Set;
+}
+
+public final class com/doublemoon1119/mahjongcraft/logic/table/layout/ReservedWallInitialShape : java/lang/Enum {
+	public static final field SPLIT_FIRST_TWO Lcom/doublemoon1119/mahjongcraft/logic/table/layout/ReservedWallInitialShape;
+	public static final field STACKED Lcom/doublemoon1119/mahjongcraft/logic/table/layout/ReservedWallInitialShape;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/logic/table/layout/ReservedWallInitialShape;
+	public static fun values ()[Lcom/doublemoon1119/mahjongcraft/logic/table/layout/ReservedWallInitialShape;
+}
+
 public abstract interface class com/doublemoon1119/mahjongcraft/logic/table/layout/ReservedWallTrack {
 	public abstract fun position (II)Lcom/doublemoon1119/mahjongcraft/logic/table/layout/TileWallPosition;
+}
+
+public final class com/doublemoon1119/mahjongcraft/logic/table/layout/ReservedWallTrackScope : java/lang/Enum {
+	public static final field CIRCULAR Lcom/doublemoon1119/mahjongcraft/logic/table/layout/ReservedWallTrackScope;
+	public static final field SINGLE_SIDE Lcom/doublemoon1119/mahjongcraft/logic/table/layout/ReservedWallTrackScope;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/logic/table/layout/ReservedWallTrackScope;
+	public static fun values ()[Lcom/doublemoon1119/mahjongcraft/logic/table/layout/ReservedWallTrackScope;
 }
 
 public final class com/doublemoon1119/mahjongcraft/logic/table/layout/SingleSideReservedWallTrack : com/doublemoon1119/mahjongcraft/logic/table/layout/ReservedWallTrack {
@@ -3219,6 +3246,13 @@ public final class com/doublemoon1119/mahjongcraft/logic/table/layout/TileWallSi
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/logic/table/layout/TileWallSideReference;
 	public static fun values ()[Lcom/doublemoon1119/mahjongcraft/logic/table/layout/TileWallSideReference;
+}
+
+public final class com/doublemoon1119/mahjongcraft/logic/table/layout/WallRingLayoutSupport {
+	public static final field FOUR_SIDE_COUNT I
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/logic/table/layout/WallRingLayoutSupport;
+	public final fun resolve (Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/table/opening/WallOpening;III)Lcom/doublemoon1119/mahjongcraft/logic/table/layout/TileWallLayoutResult;
+	public static synthetic fun resolve$default (Lcom/doublemoon1119/mahjongcraft/logic/table/layout/WallRingLayoutSupport;Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/table/opening/WallOpening;IIIILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/table/layout/TileWallLayoutResult;
 }
 
 public final class com/doublemoon1119/mahjongcraft/logic/table/opening/DiceRollResult {
@@ -3568,5 +3602,19 @@ public final class com/doublemoon1119/mahjongcraft/logic/tile/component/TileRegi
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/logic/tile/component/TileRegion;
 	public static fun values ()[Lcom/doublemoon1119/mahjongcraft/logic/tile/component/TileRegion;
+}
+
+public final class com/doublemoon1119/mahjongcraft/logic/util/TileExtensionsKt {
+	public static final fun getSuit (Lcom/doublemoon1119/mahjongcraft/logic/base/Tile;)Lcom/doublemoon1119/mahjongcraft/logic/base/Tile$Suit;
+	public static final fun isHonor (Lcom/doublemoon1119/mahjongcraft/logic/base/Tile;)Z
+	public static final fun isTerminal (Lcom/doublemoon1119/mahjongcraft/logic/base/Tile;)Z
+	public static final fun isWind (Lcom/doublemoon1119/mahjongcraft/logic/base/Tile;)Z
+}
+
+public final class com/doublemoon1119/mahjongcraft/metadata/MahjongCraftMetadata {
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/metadata/MahjongCraftMetadata;
+	public static final field PROJECT_DISPLAY_NAME Ljava/lang/String;
+	public static final field PROJECT_ID Ljava/lang/String;
+	public final fun id (Ljava/lang/String;)Ljava/lang/String;
 }
 

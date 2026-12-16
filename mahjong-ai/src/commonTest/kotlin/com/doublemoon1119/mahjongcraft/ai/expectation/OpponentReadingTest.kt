@@ -17,16 +17,8 @@ import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentViewSet
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.PositionView
 import com.doublemoon1119.mahjongcraft.logic.module.internal.NeutralPositionRules
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardComponents
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.tile.RiichiTileComponentViews
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.tile.RiichiTileInterpretationPolicy
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.tile.RiichiTileValues
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile.DiscardEntry
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayerSnapshot
@@ -34,14 +26,22 @@ import com.doublemoon1119.mahjongcraft.logic.table.TileWallSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.logic.tile.internal.IdentityTileInterpretationPolicy
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileComponentViews
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileInterpretationPolicy
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.toRiichiSnapshotForTests
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeMeldFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.toRiichiSnapshotForTests
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -51,7 +51,7 @@ import kotlin.uuid.Uuid
 /** 驗證所有規則共用的讀牌：各種跡象的判斷與倍率。 */
 class OpponentReadingTest {
     private val reading = OpponentReading(interpretation = IdentityTileInterpretationPolicy, rules = NeutralPositionRules)
-    private val riichiRules = RiichiRuleModule(BuiltInRuleModuleIds.RIICHI, RiichiRuleConfig()).createPositionRules()
+    private val riichiRules = RiichiRuleModule(RiichiRuleModuleIds.RIICHI, RiichiRuleConfig()).createPositionRules()
     private val riichiReading = OpponentReading(interpretation = RiichiTileInterpretationPolicy, rules = riichiRules)
 
     /** 早打四萬時，緊鄰的三萬、二萬折扣較強，較遠的一萬折扣較弱。內側的五萬與四萬本身不受影響。 */
@@ -205,7 +205,7 @@ class OpponentReadingTest {
     fun `rules without bonus tiles never raise danger`() {
         val self = FakeMahjongPlayerFactory.create(Wind.SOUTH)
         val view = PositionView(
-            snapshot = FakeTableStateFactory.create(players = listOf(self)).toSnapshot(setOf(self.id)),
+            snapshot = FakeRiichiTableStateFactory.create(players = listOf(self)).toSnapshot(setOf(self.id)),
             evaluatorId = self.id,
         )
 
@@ -221,7 +221,7 @@ class OpponentReadingTest {
         )
         val self = FakeMahjongPlayerFactory.create(Wind.SOUTH)
         val view = PositionView(
-            snapshot = FakeTableStateFactory.create(players = listOf(opponent, self)).toSnapshot(setOf(self.id)),
+            snapshot = FakeRiichiTableStateFactory.create(players = listOf(opponent, self)).toSnapshot(setOf(self.id)),
             evaluatorId = self.id,
         )
 
@@ -269,7 +269,7 @@ class OpponentReadingTest {
      */
     private fun riichiView(players: List<MahjongPlayer>, doraIndicators: List<Tile> = emptyList()): PositionView {
         val self = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH, components = riichiDeclarationComponents())
-        val snapshot = FakeTableStateFactory.create(
+        val snapshot = FakeRiichiTableStateFactory.create(
             players = players + self,
             config = RiichiRuleConfig(),
             components = riichiTableComponents(potPoints = 0),
@@ -290,7 +290,7 @@ class OpponentReadingTest {
      */
     private fun snapshotOf(player: MahjongPlayer): MahjongPlayerSnapshot {
         val self = FakeMahjongPlayerFactory.create(Wind.SOUTH)
-        return FakeTableStateFactory.create(players = listOf(player, self))
+        return FakeRiichiTableStateFactory.create(players = listOf(player, self))
             .toSnapshot(setOf(self.id))
             .players
             .first { it.id == player.id }

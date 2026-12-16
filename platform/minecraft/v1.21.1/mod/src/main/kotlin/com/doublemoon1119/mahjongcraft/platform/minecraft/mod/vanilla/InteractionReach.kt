@@ -1,16 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla
 
-import net.minecraft.client.Minecraft
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.Entity
-
-/**
- * 本機玩家能與方塊互動的距離。
- *
- * @param client 目前客戶端。
- * @return 距離。沒有進行中的遊戲時為 null。
- */
-fun blockInteractionReach(client: Minecraft): Double? = client.player?.blockInteractionRange()
 
 /**
  * 伺服器上這位玩家能與方塊互動的距離。
@@ -19,14 +10,6 @@ fun blockInteractionReach(client: Minecraft): Double? = client.player?.blockInte
  * @return 距離，以方塊為單位。
  */
 fun blockInteractionReach(player: ServerPlayer): Double = player.blockInteractionRange()
-
-/**
- * 本機玩家能與實體互動的距離。
- *
- * @param client 目前客戶端。
- * @return 距離。沒有進行中的遊戲時為 null。
- */
-fun entityInteractionReach(client: Minecraft): Double? = client.player?.entityInteractionRange()
 
 /**
  * 伺服器上這位玩家是否在原版允許的實體互動距離內，與原版處理實體互動封包時的判斷相同。

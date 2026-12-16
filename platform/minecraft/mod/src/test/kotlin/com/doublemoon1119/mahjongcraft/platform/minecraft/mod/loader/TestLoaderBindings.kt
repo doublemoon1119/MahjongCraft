@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader
 
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import org.koin.core.module.Module
 import org.koin.dsl.module
 import java.nio.file.Path
@@ -21,5 +21,4 @@ internal val testLoaderModule: Module = module {
     single<LoaderPlatform> { TestLoaderPlatform }
     single<ExtensionFailurePolicy> { ExtensionFailurePolicy.Default }
     single<BlockUseInterception> { BlockUseInterception { _, _, _, _ -> true } }
-    single<ShadowPassProbe> { ShadowPassProbe { false } }
 }

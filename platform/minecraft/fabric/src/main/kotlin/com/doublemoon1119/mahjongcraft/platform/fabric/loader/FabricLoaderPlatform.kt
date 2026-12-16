@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.fabric.loader
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftModMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.LoaderPlatform
 import net.fabricmc.api.EnvType
 import net.fabricmc.loader.api.FabricLoader

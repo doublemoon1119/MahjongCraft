@@ -3,18 +3,21 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievemen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.AchievementStatisticIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.BuiltInAchievementIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.MinecraftTestBootstrap
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.testsupport.mergedJsonResource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.DataPackLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.achievement.RiichiAchievementIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.taiwan.achievement.TaiwanAchievementIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.achievement.RiichiAchievementIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.achievement.TaiwanAchievementIds
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
-import java.io.File
+import java.net.URL
+import java.nio.file.FileSystems
+import java.nio.file.Files
+import java.nio.file.Path
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
-import kotlin.test.fail
 
 /** 驗證內建進度 JSON 與成果、統計、語系資料彼此一致，並驗證條件 JSON 的解析。 */
 class MahjongAchievementResourcesTest {
@@ -139,20 +142,46 @@ class MahjongAchievementResourcesTest {
     }
 
     /**
-     * 以 `mahjongcraft:<相對路徑>` 為鍵載入全部內建進度。
+     * 以 `mahjongcraft:<相對路徑>` 為鍵載入全部內建進度，包括各規則模組提供的進度。
+     *
+     * - classpath 上每個提供進度資料夾的位置都讀取，資料夾與 JAR 皆可。
+     * - 同一個進度出現在多個位置時內容必須相同，例如載入器測試同時看得到打包的資源與規則模組的 JAR。
      *
      * @return 進度識別碼與 JSON 的對照。找不到資源或內容為空時使測試失敗。
      */
     private fun loadAdvancements(): Map<String, JsonObject> {
-        val root = javaClass.classLoader.getResource(DataPackLayout.ADVANCEMENTS) ?: fail("Missing ${DataPackLayout.ADVANCEMENTS}")
-        val directory = File(root.toURI())
-        return directory.walkTopDown()
-            .filter { it.isFile && it.extension == "json" }
-            .associate { file ->
-                val path = file.relativeTo(directory).invariantSeparatorsPath.removeSuffix(".json")
-                "mahjongcraft:$path" to JsonParser.parseString(file.readText()).asJsonObject
+        val roots = javaClass.classLoader.getResources(DataPackLayout.ADVANCEMENTS).toList()
+        assertTrue(roots.isNotEmpty(), "Missing ${DataPackLayout.ADVANCEMENTS}")
+        val advancements = linkedMapOf<String, JsonObject>()
+        roots.forEach { root ->
+            withResourceDirectory(root) { directory ->
+                Files.walk(directory).use { paths ->
+                    paths.filter { Files.isRegularFile(it) && it.fileName.toString().endsWith(".json") }.forEach { file ->
+                        val id = "mahjongcraft:" + directory.relativize(file).joinToString("/").removeSuffix(".json")
+                        val json = JsonParser.parseString(Files.readString(file)).asJsonObject
+                        val existing = advancements.putIfAbsent(id, json)
+                        assertTrue(existing == null || existing == json, "Conflicting advancement $id in $root")
+                    }
+                }
             }
-            .also { assertTrue(it.isNotEmpty(), "No advancements found") }
+        }
+        return advancements.also { assertTrue(it.isNotEmpty(), "No advancements found") }
+    }
+
+    /**
+     * 以檔案系統路徑讀取 classpath 上的資料夾，資料夾在 JAR 內時暫時開啟該 JAR。
+     *
+     * @param root 資料夾的資源 URL。
+     * @param action 讀取資料夾的動作。
+     */
+    private fun withResourceDirectory(root: URL, action: (Path) -> Unit) {
+        if (root.protocol != "jar") {
+            action(Path.of(root.toURI()))
+            return
+        }
+        FileSystems.newFileSystem(root.toURI(), emptyMap<String, Any>()).use { fileSystem ->
+            action(fileSystem.getPath(root.toURI().toString().substringAfter("!")))
+        }
     }
 
     /**
@@ -161,10 +190,7 @@ class MahjongAchievementResourcesTest {
      * @param locale 語言資源名稱。
      * @return 該語言檔的所有翻譯鍵。找不到檔案時使測試失敗。
      */
-    private fun loadTranslations(locale: String): Set<String> {
-        val resource = javaClass.classLoader.getResource("assets/mahjongcraft/lang/$locale.json") ?: fail("Missing $locale language file")
-        return JsonParser.parseString(resource.readText()).asJsonObject.keySet()
-    }
+    private fun loadTranslations(locale: String): Set<String> = mergedJsonResource("assets/mahjongcraft/lang/$locale.json").keys
 
     private companion object {
         /** 內建進度可以使用的原版觸發條件：取得物品，以及用牌尺打中其他玩家。 */

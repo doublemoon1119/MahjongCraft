@@ -7,10 +7,10 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuth
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.OfflineMatchPause
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.SetHandSortPreferenceUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateCleaner
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetentionCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.AiCharacterManager
@@ -38,9 +38,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.Mahjon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.PlayerDecisionPromptFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinCelebrationEffectScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryCommand
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryOutboxWriter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryQueryService
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryRetentionCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AiCharacterSnapshotSender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AutomaticControlResyncReplySender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.ObserverViewPacketSender
@@ -73,6 +71,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.WorldS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.WorldTickWaiter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.HistoryOutboxWriter
 
 /**
  * 一個存檔中，入口與生命週期需要的伺服器端服務。
@@ -89,8 +88,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFe
  * @property backgroundScope 不需要等待的背景工作。
  * @property dispatchers 伺服器執行緒與背景執行緒的 dispatcher。
  * @property advanceManager 自動推進。
- * @property stateCleaner 清除 session 狀態。
- * @property statePersistence 權威狀態的保存接線。
+ * @property statePersistence 權威狀態的保存接線；權威狀態、讀檔與清除都經由它的 session，見 [authoritativeStore]。
  * @property historyWriter 牌譜寫入器。
  * @property decisionTimerManager 決策計時器。
  * @property decisionAuthorityResolver 解析玩家目前的決策與計時資格。
@@ -113,7 +111,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFe
  * @property observerViewSender 觀察者視圖與桌子移除的送出。
  * @property committedFactsDispatcher 已提交事實的分派。
  * @property dataStatus 麻將資料的可用狀態。
- * @property authoritativeStore 權威狀態。
  * @property gameRepository 對局查詢。
  * @property roomRepository 房間查詢。
  * @property offlineMatchPause 離線暫停。
@@ -156,7 +153,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFe
  * @property historyCommand 牌譜指令的處理。
  * @property configCommand 設定指令的處理。
  */
-@MahjongCraftInternalApi
+@MahjongCraftPlatformApi
 class WorldEntryServices internal constructor(
     val serverHolder: ServerHolder,
     val playerIdentityStore: ServerPlayerIdentityStore,
@@ -164,7 +161,6 @@ class WorldEntryServices internal constructor(
     val backgroundScope: SessionBackgroundScope,
     val dispatchers: ServerThreadCoroutineDispatchers,
     val advanceManager: AutomatedAdvanceManager,
-    val stateCleaner: ServerSessionStateCleaner,
     val statePersistence: AuthoritativeStatePersistence,
     val historyWriter: HistoryOutboxWriter,
     val decisionTimerManager: GameDecisionTimerManager,
@@ -188,7 +184,6 @@ class WorldEntryServices internal constructor(
     val observerViewSender: ObserverViewPacketSender,
     val committedFactsDispatcher: CommittedFactsDispatcher,
     val dataStatus: MahjongDataStatus,
-    val authoritativeStore: AuthoritativeStateStore,
     val gameRepository: GameRepository,
     val roomRepository: RoomRepository,
     val offlineMatchPause: OfflineMatchPause,
@@ -233,4 +228,7 @@ class WorldEntryServices internal constructor(
 ) {
     /** 與 [appScope] 相同的物件，以 flow 的介面型別提供。 */
     val coroutineScope: AppCoroutineScope get() = appScope
+
+    /** [statePersistence] 所屬 session 的權威狀態。 */
+    val authoritativeStore: AuthoritativeStateStore get() = statePersistence.authority.store
 }

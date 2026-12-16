@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ClientEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 
 /**
  * 計算用戶端開始繪製世界的幀數，讓步驟能等到下一次世界繪製開始，見 [AutotestContext.waitForWorldRenderStart]；

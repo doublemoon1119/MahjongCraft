@@ -6,16 +6,16 @@ import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.RevealedHandSettlement
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.uuid.Uuid
@@ -26,7 +26,7 @@ class ExhaustiveDrawSettlementPresentationServiceTest {
     private val publisher = FakeGamePresentationPublisher().apply { holdsExhaustiveDrawPreparations = true }
 
     /** 記下查詢規則模組次數的內建規則註冊中心。 */
-    private val modules = CountingModuleRegistry(MahjongModuleRegistryImpl().apply { registerBundledRuleModules() })
+    private val modules = CountingModuleRegistry(MahjongModuleRegistryImpl().also(::registerBundledRuleModules))
 
     /** 受測服務。 */
     private val service = ExhaustiveDrawSettlementPresentationService(publisher, modules)
@@ -90,7 +90,7 @@ class ExhaustiveDrawSettlementPresentationServiceTest {
      *
      * @return 每位玩家各有一張立牌的桌況。
      */
-    private fun tableState() = FakeTableStateFactory.create(
+    private fun tableState() = FakeRiichiTableStateFactory.create(
         players = Wind.entries.mapIndexed { index, wind ->
             FakeMahjongPlayerFactory.create(
                 initialSeat = wind,

@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.table
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftResourceIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftResourceIds
 
 /**
  * Minecraft 世界內麻將桌的版本無關位置。

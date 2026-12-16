@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryListRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryPageDirectionDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryQueryFiltersDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryQueryScopeDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistorySortDirectionDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistorySortFieldDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryListRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryPageDirectionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryFiltersDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryScopeDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortDirectionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortFieldDto
 
 /**
  * 客戶端歷史瀏覽清單目前使用的查詢條件。

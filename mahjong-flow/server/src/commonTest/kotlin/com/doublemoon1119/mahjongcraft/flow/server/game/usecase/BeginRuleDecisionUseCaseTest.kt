@@ -21,13 +21,13 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.MatchReplaced
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -174,7 +174,7 @@ class BeginRuleDecisionUseCaseTest {
     fun `disabled rule decision rejects stale timing configuration`() = runTest {
         val repository = FakeGameRepository()
         val game = Game(
-            tableState = FakeTableStateFactory.create(
+            tableState = FakeRiichiTableStateFactory.create(
                 id = testGameId,
                 config = RiichiRuleConfig(redDoraCount = 0),
             ),
@@ -216,7 +216,7 @@ class BeginRuleDecisionUseCaseTest {
         timing: RuleDecisionTiming = RuleDecisionTiming.ROUND_START,
         expectedBasis: RoundDecisionBasis? = null,
     ): Outcome<Boolean, GameError> {
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         return BeginRuleDecisionUseCase(
             gameRepository = repository,
             moduleRegistry = moduleRegistry,
@@ -232,7 +232,7 @@ class BeginRuleDecisionUseCaseTest {
      * @return 測試用對局。
      */
     private fun game(flowConfig: GameFlowConfig = GameFlowConfig()): Game = Game(
-        tableState = FakeTableStateFactory.create(id = testGameId, config = RiichiRuleConfig()),
+        tableState = FakeRiichiTableStateFactory.create(id = testGameId, config = RiichiRuleConfig()),
         flowConfig = flowConfig,
     )
 
@@ -242,7 +242,7 @@ class BeginRuleDecisionUseCaseTest {
 
         /** 只建立自動步驟的測試解析器。 */
         object AutoResolver : RuleDecisionResolver {
-            override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+            override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
 
             override fun begin(timing: RuleDecisionTiming, tableState: TableState, ruleModule: MahjongRuleModule<*>) = RuleDecisionStep(
                 stepId = "test:auto",
@@ -255,7 +255,7 @@ class BeginRuleDecisionUseCaseTest {
 
         /** 建立需要玩家輸入的測試解析器。 */
         object PlayerResolver : RuleDecisionResolver {
-            override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+            override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
 
             override fun ruleDecisionConfig(ruleConfig: MahjongRuleConfig): RuleDecisionConfig? = if ((ruleConfig as? RiichiRuleConfig)?.redDoraCount == 3) RuleDecisionConfig(30.seconds) else null
 
@@ -270,7 +270,7 @@ class BeginRuleDecisionUseCaseTest {
 
         /** 建立比照一般遊戲動作計時的玩家選擇。 */
         object ActionTimedResolver : RuleDecisionResolver {
-            override val ruleModuleId: String = BuiltInRuleModuleIds.RIICHI
+            override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
 
             override fun begin(timing: RuleDecisionTiming, tableState: TableState, ruleModule: MahjongRuleModule<*>) = RuleDecisionStep(
                 stepId = "test:action_timed",

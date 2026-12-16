@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftResourceIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftResourceIds
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.Tag
 

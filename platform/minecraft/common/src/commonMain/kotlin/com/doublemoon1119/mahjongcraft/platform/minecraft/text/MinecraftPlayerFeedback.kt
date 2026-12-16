@@ -186,7 +186,7 @@ sealed interface MinecraftPlayerFeedback {
     /**
      * 已變更遊戲設定。呈現端可以將 [oldConfigJson]／[newConfigJson] 解析、轉換成 hover 顯示 TOML、
      * 點擊複製 JSON 的可互動文字。攜帶已序列化字串而非設定領域物件，是因為序列化需要的
-     * `NetworkDtoRegistries`／`Json` 屬於 network-dto 層，這個模組不依賴該層。
+     * `NetworkDtoRegistries`／`Json` 屬於協定格式模組（`mahjong-format-protocol`），這個模組不依賴該層。
      *
      * @property oldConfigJson 變更前設定的 JSON 序列化文字。
      * @property newConfigJson 變更後設定的 JSON 序列化文字。

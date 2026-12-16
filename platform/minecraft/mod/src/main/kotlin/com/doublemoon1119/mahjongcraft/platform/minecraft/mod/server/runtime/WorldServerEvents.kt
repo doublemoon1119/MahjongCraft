@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.mojang.brigadier.CommandDispatcher
 import net.minecraft.commands.CommandSourceStack
@@ -27,7 +27,7 @@ import java.util.concurrent.CopyOnWriteArrayList
  * - started、stopping、stopped 不分種類，轉送時全部執行。
  * - [onRegisterCommands] 與 [onServerAboutToStart] 不經存檔登記，呼叫時丟例外。
  */
-@MahjongCraftInternalApi
+@MahjongCraftPlatformApi
 class WorldServerEvents private constructor(
     private val listeners: Listeners,
     private val kind: WorldEntryKind,

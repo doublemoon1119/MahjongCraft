@@ -1,13 +1,14 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.table
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftResourceIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TableLayoutConstants
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropKindDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTarget
-import com.doublemoon1119.mahjongcraft.platform.minecraft.metadata.MinecraftResourceIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileDimensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MahjongTileDimensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallPlacement
 import kotlin.math.abs
@@ -94,8 +95,8 @@ data class TablePropPresentation(
             val halfX = size.maxX
             val halfZ = size.maxZ
             if (halfX > CENTER_HALF_EXTENT || halfZ > CENTER_HALF_EXTENT) return TablePropLayoutResult.Invalid(TablePropLayoutFailure.NO_SPACE, "No center space for ${placement.id}")
-            val xs = candidates(halfX, occupied.flatMap { listOf(it.minX - CENTER_GAP - halfX, it.maxX + CENTER_GAP + halfX) })
-            val zs = candidates(halfZ, occupied.flatMap { listOf(it.minZ - CENTER_GAP - halfZ, it.maxZ + CENTER_GAP + halfZ) })
+            val xs = candidates(halfX, occupied.flatMap { listOf(it.minX - TableLayoutConstants.CENTER_PROP_GAP - halfX, it.maxX + TableLayoutConstants.CENTER_PROP_GAP + halfX) })
+            val zs = candidates(halfZ, occupied.flatMap { listOf(it.minZ - TableLayoutConstants.CENTER_PROP_GAP - halfZ, it.maxZ + TableLayoutConstants.CENTER_PROP_GAP + halfZ) })
             var attempts = 0
             var selected: TablePropTarget? = null
             search@ for (z in zs) {
@@ -103,7 +104,7 @@ data class TablePropPresentation(
                     if (++attempts > MAX_CENTER_CANDIDATES) return TablePropLayoutResult.Invalid(TablePropLayoutFailure.LIMIT_EXCEEDED, "Too many center candidates for ${placement.id}")
                     val candidate = origin.copy(x = x, z = z)
                     // 中央物件與所有已占用範圍都保持最小間距，不只避免重疊。
-                    val spaced = TablePropBounds.of(candidate, dimensions).expandedHorizontally(CENTER_GAP)
+                    val spaced = TablePropBounds.of(candidate, dimensions).expandedHorizontally(TableLayoutConstants.CENTER_PROP_GAP)
                     if (occupied.none { it.overlaps(spaced) }) {
                         selected = candidate
                         break@search
@@ -195,9 +196,6 @@ data class TablePropPresentation(
     companion object {
         /** 從四面牌河第一排內緣推導的中央區域半邊長。 */
         const val CENTER_HALF_EXTENT = MahjongTileTableLayout.DISCARD_ROW_BASE_OFFSET - MahjongTileDimensions.TILE_HEIGHT / 2.0
-
-        /** 中央物件與其他物件邊緣之間的最小留白。 */
-        internal const val CENTER_GAP = 0.01
 
         /** 單次呈現處理的物件數保護上限，不代表可放置容量。 */
         private const val MAX_PLACEMENTS = 256

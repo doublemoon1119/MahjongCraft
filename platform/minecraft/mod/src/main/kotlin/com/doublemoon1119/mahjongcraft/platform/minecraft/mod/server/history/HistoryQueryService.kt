@@ -1,45 +1,44 @@
-@file:OptIn(MahjongCraftInternalApi::class)
-
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
+import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryAccess
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryPolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryScope
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistorySummaryRequest
-import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
-import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuidOrNull
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryArchiveStatusDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryArchiveStatusRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryArchiveStatusResponseDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryListRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryListResponseDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryQueryErrorCodeDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryQueryScopeDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundEventsRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundEventsResponseDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundStateRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundStateResponseDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRuleSettingsRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRuleSettingsResponseDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistorySummaryRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistorySummaryResponseDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.decodeHistoryCursor
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.encode
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.toDomain
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.toDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkJson
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.GetHistoryRoundEventsUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.GetHistoryRoundStatesUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.GetHistoryRuleSettingsUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.GetHistorySummaryUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.ListHistoryUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryManagementResult
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryArchiveStatusDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryArchiveStatusRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryArchiveStatusResponseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryListRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryListResponseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryScopeDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsResponseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateResponseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRuleSettingsRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRuleSettingsResponseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySummaryRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySummaryResponseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.decodeHistoryCursor
+import com.doublemoon1119.mahjongcraft.format.protocol.message.encode
+import com.doublemoon1119.mahjongcraft.format.protocol.message.toDomain
+import com.doublemoon1119.mahjongcraft.format.protocol.message.toDto
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterHistoryPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshotCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.toNetworkDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
@@ -58,6 +57,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Wor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldPacketHandlers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldReplyGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.hasNoOtherLiveConnection
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.HistoryOutboxWriter
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.archiveStatus
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.confirmRoundPublication
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.encodedCharacterAppearances
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
@@ -98,6 +102,24 @@ class HistoryQueryService(
 ) {
     /** 不向玩家傳送原始查詢例外的診斷 logger。 */
     private val logger = mahjongCraftLogger(HistoryQueryService::class)
+
+    /**
+     * 解碼一場牌譜保存的角色外觀。單一玩家的外觀無法解碼時略過該玩家並記錄警告，不影響其他玩家與牌譜內容。
+     *
+     * @param matchId 外觀所屬的場次。
+     * @param encoded 依玩家 ID 排列的已編碼外觀。
+     * @return 成功解碼的外觀。
+     */
+    private fun decodeCharacterAppearances(matchId: Uuid, encoded: Map<String, String>): Map<String, AiCharacterSnapshot> = encoded.mapNotNull { (player, text) ->
+        try {
+            player to AiCharacterSnapshotCodec().decode(text)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (cause: Exception) {
+            logger.warn("Historical character appearance is unavailable matchId={} playerId={}", matchId, player, cause)
+            null
+        }
+    }.toMap()
 
     /** 每連線最多一份待執行工作，不累積查詢佇列。測試讀取它，確認玩家離線時清除紀錄。 */
     internal val admission = HistoryQueryAdmission(limits = {
@@ -319,7 +341,7 @@ class HistoryQueryService(
                 try {
                     val matchId = parseCanonicalUuid(request.matchId)
                     when (val result = writer.archiveStatus(access, matchId, sessionId)) {
-                        is HistoryManagementResult.Success -> HistoryArchiveStatusResponseDto(request.requestId, result.value, errorCode = null)
+                        is HistoryManagementResult.Success -> HistoryArchiveStatusResponseDto(request.requestId, result.value.toDto(), errorCode = null)
                         else -> HistoryArchiveStatusResponseDto(request.requestId, HistoryArchiveStatusDto.MISSING, result.queryErrorCode())
                     }
                 } catch (_: IllegalArgumentException) {
@@ -407,9 +429,9 @@ class HistoryQueryService(
                 var remainingBytes = AiCharacterSyncPayload.MAX_BYTES
                 for (entry in response.entries) {
                     val domain = HistorySummaryRequest(parseCanonicalUuid(entry.matchId), request.scope.toDomain())
-                    val result = source.writer.characterAppearances(access, domain, sessionId)
+                    val result = source.writer.encodedCharacterAppearances(access, domain, sessionId)
                     val snapshots = when (result) {
-                        is HistoryManagementResult.Success -> result.value
+                        is HistoryManagementResult.Success -> decodeCharacterAppearances(domain.matchId, result.value)
                         else -> emptyMap()
                     }
                     val allowed = entry.participants.map { it.playerId }.toSet()
@@ -527,8 +549,8 @@ class HistoryQueryService(
                 }
                 val appearances = if (response.detail != null) {
                     val domain = HistorySummaryRequest(parseCanonicalUuid(request.matchId), request.scope.toDomain())
-                    when (val appearanceResult = source.writer.characterAppearances(access, domain, sessionId)) {
-                        is HistoryManagementResult.Success -> appearanceResult.value
+                    when (val appearanceResult = source.writer.encodedCharacterAppearances(access, domain, sessionId)) {
+                        is HistoryManagementResult.Success -> decodeCharacterAppearances(domain.matchId, appearanceResult.value)
                         else -> emptyMap()
                     }
                 } else {

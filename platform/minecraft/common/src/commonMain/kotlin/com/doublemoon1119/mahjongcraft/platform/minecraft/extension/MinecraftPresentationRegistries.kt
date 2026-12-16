@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionStatu
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryDiscardMarkerDisplayRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryTileSetAsideDisplayRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.hud.HudPreviewScenarioRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerPortraitSourceRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PublicPlayerIndicatorDisplayRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistry
@@ -65,6 +66,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileLabelRegistry
  * @property roomMemberAppearanceSourceRegistry 房間成員外觀來源 registry。
  * @property gameConfigPresentationRegistry 遊戲設定呈現 registry。
  * @property gameAchievementResolverRegistry 規則專屬對局成果判定 registry。
+ * @property hudPreviewScenarioRegistry HUD 位置編輯器的操作面板預覽情境。
  */
 class MinecraftPresentationRegistries(
     // 牌面呈現
@@ -101,6 +103,8 @@ class MinecraftPresentationRegistries(
     val gameConfigPresentationRegistry: GameConfigPresentationRegistry,
     // 對局成果
     val gameAchievementResolverRegistry: GameAchievementResolverRegistry,
+    // HUD
+    val hudPreviewScenarioRegistry: HudPreviewScenarioRegistry,
 ) {
     /**
      * 取得目前所有 Minecraft presentation registry 的不可變診斷快照。
@@ -141,6 +145,7 @@ class MinecraftPresentationRegistries(
             snapshotCategory(MinecraftExtensionRegistrationCategoryIds.ROOM_MEMBER_APPEARANCE_SOURCE, "Room Member Appearance Source", roomMemberAppearanceSourceRegistry.registrationKeys),
             snapshotCategory(MinecraftExtensionRegistrationCategoryIds.GAME_CONFIG_PRESENTATION, "Game Config Presentation", gameConfigPresentationRegistry.registrationKeys),
             snapshotCategory(MinecraftExtensionRegistrationCategoryIds.GAME_ACHIEVEMENT_RESOLVER, "Game Achievement Resolver", gameAchievementResolverRegistry.registrationKeys),
+            snapshotCategory(MinecraftExtensionRegistrationCategoryIds.HUD_PREVIEW_SCENARIO, "HUD Preview Scenario", hudPreviewScenarioRegistry.registrationKeys),
         ),
     )
 
@@ -175,6 +180,7 @@ class MinecraftPresentationRegistries(
         roomMemberAppearanceSourceRegistry.freeze()
         gameConfigPresentationRegistry.freeze()
         gameAchievementResolverRegistry.freeze()
+        hudPreviewScenarioRegistry.freeze()
     }
 }
 

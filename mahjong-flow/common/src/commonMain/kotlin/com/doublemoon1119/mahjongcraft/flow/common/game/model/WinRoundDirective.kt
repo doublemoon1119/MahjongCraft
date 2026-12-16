@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.model
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.applyTo
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.applyTo
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid
 /** 一次胡牌即時結算完成後，本局後續應採取的權威決策。 */

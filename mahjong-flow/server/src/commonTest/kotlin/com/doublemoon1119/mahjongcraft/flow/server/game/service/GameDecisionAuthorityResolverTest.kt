@@ -16,17 +16,17 @@ import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.PendingRobbingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.uuid.Uuid
@@ -65,7 +65,7 @@ class GameDecisionAuthorityResolverTest {
         val playerId = Uuid.random()
         val robbedTile = IdentifiedTile(Uuid.random(), Tile.Honor.White)
         val game = Game(
-            tableState = FakeTableStateFactory.create(
+            tableState = FakeRiichiTableStateFactory.create(
                 players = listOf(FakeMahjongPlayerFactory.create(id = playerId)),
                 pendingRobbingReaction = PendingRobbingReaction(
                     declarerId = Uuid.random(),
@@ -97,7 +97,7 @@ class GameDecisionAuthorityResolverTest {
             hand = Hand(lastDrawn = IdentifiedTile(Uuid.random(), Tile.Honor.East)),
         )
         val game = Game(
-            tableState = FakeTableStateFactory.create(players = listOf(player)),
+            tableState = FakeRiichiTableStateFactory.create(players = listOf(player)),
             flowConfig = GameFlowConfig(),
         )
 
@@ -114,7 +114,7 @@ class GameDecisionAuthorityResolverTest {
         val player = FakeMahjongPlayerFactory.create(id = playerId)
             .recordAction(GameAction.Pon(Uuid.random(), emptyList()))
         val game = Game(
-            tableState = FakeTableStateFactory.create(players = listOf(player), turnPhase = TurnPhase.AwaitingDiscard),
+            tableState = FakeRiichiTableStateFactory.create(players = listOf(player), turnPhase = TurnPhase.AwaitingDiscard),
             flowConfig = GameFlowConfig(),
         )
 
@@ -141,7 +141,7 @@ class GameDecisionAuthorityResolverTest {
             hand = Hand(lastDrawn = IdentifiedTile(Uuid.random(), Tile.Honor.East)),
         )
         val game = Game(
-            tableState = FakeTableStateFactory.create(players = listOf(player)),
+            tableState = FakeRiichiTableStateFactory.create(players = listOf(player)),
             flowConfig = GameFlowConfig(),
             pendingTransition = PendingGameTransition.AdvanceRound,
         )
@@ -164,7 +164,7 @@ class GameDecisionAuthorityResolverTest {
             timing = RuleDecisionTiming.ROUND_END,
         ).copy(submissionsByPlayerId = mapOf(submittedId to RuleDecisionSubmission.Confirmed))
         val game = Game(
-            tableState = FakeTableStateFactory.create(players = players),
+            tableState = FakeRiichiTableStateFactory.create(players = players),
             flowConfig = GameFlowConfig(),
             pendingTransition = PendingGameTransition.AdvanceRound,
             pendingRuleDecision = window,
@@ -182,7 +182,7 @@ class GameDecisionAuthorityResolverTest {
             step = RuleDecisionStep(stepId = "test:continue", stepIndex = 0, inputSpecsByPlayerId = mapOf(playerId to RuleDecisionInputSpec.Confirmation)),
             timing = RuleDecisionTiming.WIN_CONTINUES,
         )
-        val game = Game(tableState = FakeTableStateFactory.create(players = players), flowConfig = GameFlowConfig())
+        val game = Game(tableState = FakeRiichiTableStateFactory.create(players = players), flowConfig = GameFlowConfig())
         val wait = PendingGameTransition.AwaitContinuationPresentation(instance = 1L)
 
         assertEquals(mapOf(playerId to PlayerDecisionPhase.RULE_DECISION), phasesOf(game.copy(pendingRuleDecision = window)))
@@ -205,7 +205,7 @@ class GameDecisionAuthorityResolverTest {
             timing = RuleDecisionTiming.DRAW_FOLLOW_UP,
         )
         val game = Game(
-            tableState = FakeTableStateFactory.create(players = listOf(player)),
+            tableState = FakeRiichiTableStateFactory.create(players = listOf(player)),
             flowConfig = GameFlowConfig(),
             pendingRuleDecision = window,
         )
@@ -222,7 +222,7 @@ class GameDecisionAuthorityResolverTest {
             hand = Hand(lastDrawn = IdentifiedTile(Uuid.random(), Tile.Honor.East)),
         )
         val game = Game(
-            tableState = FakeTableStateFactory.create(players = listOf(player)),
+            tableState = FakeRiichiTableStateFactory.create(players = listOf(player)),
             flowConfig = GameFlowConfig(),
             forcedAutoPlayPlayerIds = setOf(playerId),
         )
@@ -234,7 +234,7 @@ class GameDecisionAuthorityResolverTest {
     /** 驗證能由本局自動控制立即完成的決策不會建立思考計時。 */
     @Test
     fun `test immediate automatic decision is excluded from authority`() {
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val contextResolver = PlayerActionContextResolver()
         val automaticResolver = GameDecisionAuthorityResolver(
             actionContextResolver = contextResolver,
@@ -247,7 +247,7 @@ class GameDecisionAuthorityResolverTest {
             components = riichiDeclarationComponents(),
         )
         val game = Game(
-            tableState = FakeTableStateFactory.create(
+            tableState = FakeRiichiTableStateFactory.create(
                 players = listOf(discarder, respondent),
                 config = RiichiRuleConfig(),
                 pendingReaction = PendingReaction(discarder.id, discarded.id, setOf(respondent.id), ronPlayerIds = setOf(respondent.id), id = Uuid.random()),
@@ -271,7 +271,7 @@ class GameDecisionAuthorityResolverTest {
             hand = Hand(lastDrawn = IdentifiedTile(Uuid.random(), Tile.Honor.East)),
         )
         val game = Game(
-            tableState = FakeTableStateFactory.create(players = listOf(aiPlayer)),
+            tableState = FakeRiichiTableStateFactory.create(players = listOf(aiPlayer)),
             flowConfig = GameFlowConfig(),
             aiPlayerStrategyKeys = mapOf(playerId to "example-strategy"),
         )
@@ -285,7 +285,7 @@ class GameDecisionAuthorityResolverTest {
         val aiId = Uuid.random()
         val humanId = Uuid.random()
         val game = Game(
-            tableState = FakeTableStateFactory.create(
+            tableState = FakeRiichiTableStateFactory.create(
                 players = listOf(
                     FakeMahjongPlayerFactory.create(id = aiId),
                     FakeMahjongPlayerFactory.create(id = humanId),
@@ -320,7 +320,7 @@ class GameDecisionAuthorityResolverTest {
         playerIds: List<Uuid>,
         pendingReaction: PendingReaction? = null,
     ): Game = Game(
-        tableState = FakeTableStateFactory.create(
+        tableState = FakeRiichiTableStateFactory.create(
             players = playerIds.map { FakeMahjongPlayerFactory.create(id = it) },
             pendingReaction = pendingReaction,
         ),

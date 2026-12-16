@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.AutotestContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.liveClientTimer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.deferredOutcome
@@ -10,7 +11,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tic
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tickrate.TickLeaseResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tickrate.TickLeaseState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.integratedTickRateControl
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.liveClientTimer
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext

@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.logic.component.internal.applyPatch
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
+import com.doublemoon1119.mahjongcraft.logic.tile.component.platform.resolveTileAreas
 /**
  * 在當前持有位置套用一張牌的組件變更，舊桌況與歷史參照保持不變。
  *

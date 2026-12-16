@@ -4,21 +4,21 @@ import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenResult
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanFlowerFlow
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanPaoHand
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanPaoLiability
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanPlayerComponents
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanPlayerTileAreaIds
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanShantenCalculator
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tai.TaiwanTaiType
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileReplacementRounds
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.drawDealerOpeningTile
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanFlowerFlow
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanPaoHand
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanPaoLiability
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanPlayerComponents
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanPlayerTileAreaIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModule
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanShantenCalculator
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -37,7 +37,7 @@ class TaiwanDebugGameScenariosTest {
     fun `flower replacement scenario chains opening and mid-game replacements`() {
         val (state) = build("mahjongcraft:taiwan/debug/flower_replacement")
         val dealer = state.dealerIndex
-        val module = TaiwanRuleModule(BuiltInRuleModuleIds.TAIWAN, state.config as TaiwanRuleConfig)
+        val module = TaiwanRuleModule(TaiwanRuleModuleIds.TAIWAN, state.config as TaiwanRuleConfig)
         val drawn = assertNotNull(state.drawDealerOpeningTile(module))
 
         val opened = assertIs<TaiwanFlowerFlow.Result.Completed>(TaiwanFlowerFlow.process(drawn.tableState, openingOrder(state)))
@@ -161,7 +161,7 @@ class TaiwanDebugGameScenariosTest {
         )
         assertTrue(state.tileWall.getAllTiles().takeLast(TaiwanTileTypes.ALL.size).all { TaiwanTileTypes.isFlower(it.tile) })
 
-        val module = TaiwanRuleModule(BuiltInRuleModuleIds.TAIWAN, config)
+        val module = TaiwanRuleModule(TaiwanRuleModuleIds.TAIWAN, config)
         val direction = state.relativeDirectionOf(invokerId, discarder.id)
         val liability = module.beforeDiscardClaimed(invoker, MeldType.Pon, calledTile, direction)
             .applyTo(invoker.components, BuiltInComponentOwners.PLAYER)[TaiwanPlayerComponents.PAO_LIABILITY]
@@ -183,7 +183,7 @@ class TaiwanDebugGameScenariosTest {
         assertEquals(Tile.Honor.White, calledTile.tile)
         assertEquals(calledTile.id, reaction.tileId)
         assertEquals(2, invoker.hand.tiles.count { it.tile == Tile.Honor.White })
-        assertEquals(null, TaiwanRuleModule(BuiltInRuleModuleIds.TAIWAN, state.config as TaiwanRuleConfig).resolveFourKans(state))
+        assertEquals(null, TaiwanRuleModule(TaiwanRuleModuleIds.TAIWAN, state.config as TaiwanRuleConfig).resolveFourKans(state))
         assertTrue(state.players.filterNot { it.id == invokerId }.none { TaiwanShantenCalculator().calculate(it.hand) is ShantenResult.Tenpai })
     }
 
@@ -208,7 +208,7 @@ class TaiwanDebugGameScenariosTest {
      * @return 局首補花的結果。
      */
     private fun processOpening(state: TableState): TaiwanFlowerFlow.Result {
-        val module = TaiwanRuleModule(BuiltInRuleModuleIds.TAIWAN, state.config as TaiwanRuleConfig)
+        val module = TaiwanRuleModule(TaiwanRuleModuleIds.TAIWAN, state.config as TaiwanRuleConfig)
         val drawn = assertNotNull(state.drawDealerOpeningTile(module))
         return TaiwanFlowerFlow.process(drawn.tableState, openingOrder(state))
     }

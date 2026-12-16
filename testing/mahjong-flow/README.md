@@ -10,7 +10,6 @@ Its Gradle project path is `:testing:testing-mahjong-flow`.
 
 - Supply fake event and presentation publishers, repositories, clocks, and state services.
 - Construct deterministic flow scenarios for server and platform integration tests.
-- Provide registries filled by the bundled extensions, so tests use the same registrations as the running mod.
 
 ## Boundaries
 
@@ -20,8 +19,12 @@ This module is test-only and does not define production behavior or authoritativ
 
 It depends on [mahjong-logic](../../mahjong-logic/README.md),
 [mahjong-flow-common](../../mahjong-flow/common/README.md),
-[mahjong-bundled-extensions](../../mahjong-bundled-extensions/README.md),
-coroutines, coroutine test utilities, and Kotlin Serialization JSON.
+[mahjong-flow-server](../../mahjong-flow/server/README.md),
+[mahjong-ai](../../mahjong-ai/README.md), the protocol and persistence formats in
+[mahjong-format](../../mahjong-format/README.md),
+[mahjong-extension-api](../../mahjong-extension-api/README.md), coroutines, coroutine test utilities, and Kotlin
+Serialization JSON. It does not depend on any rule: registries filled with the built-in rules and other fixtures that
+need them are in the [built-in rule test registrations](../../mahjong-rules/testing/README.md).
 
 ## Testing
 

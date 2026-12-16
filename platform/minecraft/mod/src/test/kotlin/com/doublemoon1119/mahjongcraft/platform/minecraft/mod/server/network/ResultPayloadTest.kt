@@ -11,7 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultKindDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultPlayerDto
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledNetworkJson
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledNetworkJson
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.uuid.Uuid

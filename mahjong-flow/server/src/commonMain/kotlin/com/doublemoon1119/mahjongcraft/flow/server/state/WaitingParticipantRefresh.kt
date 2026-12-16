@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.state
 
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 
 /**
  * 不等待地在權威交易鎖內，確認 [expected] 的場地仍是同一個等待房間時執行 [refresh]，例如存檔前更新等候中玩家的外觀。

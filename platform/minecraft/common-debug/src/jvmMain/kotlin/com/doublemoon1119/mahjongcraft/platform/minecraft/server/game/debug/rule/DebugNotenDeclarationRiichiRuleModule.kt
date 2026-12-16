@@ -2,10 +2,10 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.rul
 
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.module.ExhaustiveDrawSettlementResult
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiFamilyRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiFamilyRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 
 /**
  * 只在開發環境登記的四人日麻變體：沒有立直的聽牌玩家可以在一般流局結算前宣告不聽，其餘規則與 [RiichiRuleModule] 相同。

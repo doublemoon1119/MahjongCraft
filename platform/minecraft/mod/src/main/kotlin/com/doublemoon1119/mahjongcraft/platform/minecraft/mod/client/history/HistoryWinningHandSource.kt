@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundStateDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateDto
 
 /** 結算卡片畫出和牌手牌所需的那一筆交易後牌面。 */
 internal sealed interface HistoryWinningHandSource {

@@ -8,13 +8,6 @@ import com.doublemoon1119.mahjongcraft.logic.base.Meld
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TAIWAN_REVEAL_FLOWER_ACTION
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanDiscardPile
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanPlayerTileAreaIds
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
@@ -27,6 +20,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.formalFirstRoundKeepingSeats
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.scenarioDiscardOrder
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TAIWAN_REVEAL_FLOWER_ACTION
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanPlayerTileAreaIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModule
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import kotlin.uuid.Uuid
 
 /**
@@ -205,7 +205,7 @@ private object TaiwanBeforePaoPonScenario : DebugGameScenario {
 
     override fun build(context: DebugGameScenarioContext): DebugGameScenarioResult {
         val baseModule = taiwanScenarioModule(context.currentGame)
-        val module = TaiwanRuleModule(BuiltInRuleModuleIds.TAIWAN, baseModule.config.copy(paoLiability = true))
+        val module = TaiwanRuleModule(TaiwanRuleModuleIds.TAIWAN, baseModule.config.copy(paoLiability = true))
         val initialization = formalFirstRoundKeepingSeats(context, module)
         val initial = initialization.tableState
         val invokerIndex = initial.seatOf(context.invokingPlayerId)
@@ -437,7 +437,7 @@ private fun taiwanScenarioModule(currentGame: Game): TaiwanRuleModule {
     require(currentGame.tableState.players.size == PLAYER_COUNT) { "Taiwan debug scenarios require four players" }
     val config = currentGame.tableState.config as? TaiwanRuleConfig ?: TaiwanRuleConfig()
     require(config.useFlowerTiles) { "Taiwan debug scenarios require flower tiles" }
-    return TaiwanRuleModule(BuiltInRuleModuleIds.TAIWAN, config)
+    return TaiwanRuleModule(TaiwanRuleModuleIds.TAIWAN, config)
 }
 
 /**

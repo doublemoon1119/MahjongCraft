@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.stress
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryWriterObserver
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryWriterStage
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryWriterObserver
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryWriterStage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.TimingAccumulator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.TimingSummary
 import kotlin.time.Duration

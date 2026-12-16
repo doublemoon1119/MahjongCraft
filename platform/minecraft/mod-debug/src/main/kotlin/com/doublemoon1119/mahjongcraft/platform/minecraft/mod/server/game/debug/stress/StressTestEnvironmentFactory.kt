@@ -1,29 +1,28 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.stress
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.HistoryRecordingPersistenceMapper
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.ReplayPresentationNotes
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.registry.PersistenceRegistries
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.HistoryTilePresentationResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessStepTimer
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetentionCoordinator
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryWriterStage
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceMapper
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
+import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRegistries
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistoryConfig
-import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
-import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HISTORY_SHUTDOWN_FLUSH_TIMEOUT
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HISTORY_WRITER_IDLE_POLL_INTERVAL
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HISTORY_WRITE_BATCH_SIZE
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryDatabasePath
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryOutboxWriter
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryRetentionCoordinator
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryWriterStage
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.encodePendingRecord
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.retentionPolicy
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.storageSettings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressHistoryMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.archive.encodePendingRecord
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.HISTORY_SHUTDOWN_FLUSH_TIMEOUT
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.HISTORY_WRITER_IDLE_POLL_INTERVAL
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.HISTORY_WRITE_BATCH_SIZE
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.HistoryOutboxWriter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -192,15 +191,15 @@ class StressTestEnvironmentFactory(
         shutdownFlushTimeout: Duration,
         closeTimeout: Duration,
     ): StressHistorySink.Database? {
-        val retention = HistoryRetentionCoordinator().apply { apply(STRESS_HISTORY_CONFIG.retentionPolicy()) }
+        val retention = HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy()).apply { apply(STRESS_HISTORY_CONFIG.retentionPolicy()) }
         val writer = HistoryOutboxWriter(
             store = store,
             registries = registries,
             dispatchers = dispatchers,
             moduleRegistry = moduleRegistry,
-            locations = locations,
+            venueDimension = { venueId -> locations.get(venueId)?.location?.dimensionId },
             presentationNotes = presentationNotes,
-            configState = MinecraftServerConfigState(MinecraftServerConfig(history = STRESS_HISTORY_CONFIG)),
+            settings = { STRESS_HISTORY_CONFIG.storageSettings() },
             retentionCoordinator = retention,
             observer = writerTimer,
             shutdownFlushTimeout = shutdownFlushTimeout,

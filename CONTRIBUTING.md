@@ -40,9 +40,10 @@ kind of change you are making; the rules in them apply even when this file does 
   bugs such as unnecessary null checks or formatting that depends on the system locale). `build` does not
   run detekt, and detekt does not auto-fix; fix the reported code, or suppress an intentional exception at
   the declaration with `@Suppress("RuleName")` and a comment stating the reason.
-- `./gradlew build` also verifies the Minecraft language files (`platform/minecraft/common/.../lang/`)
-  are sorted by translation key. If it fails, run `./gradlew sortMinecraftLangFiles` to auto-fix instead
-  of reordering entries by hand. This check reads that fixed directory directly and always runs
+- `./gradlew build` also verifies the Minecraft language files (`platform/minecraft/common/.../lang/`,
+  each built-in rule's `platform/minecraft/common/.../lang/` and the debug module's) are sorted by
+  translation key. If it fails, run `./gradlew sortMinecraftLangFiles` to auto-fix instead
+  of reordering entries by hand. This check reads those fixed directories directly and always runs
   regardless of the currently loaded target, unlike the per-module checks above.
 - "Currently loaded module" means the core modules plus whichever platform targets are active per
   `local.dev.properties`, `-PmahjongcraftTarget`, or `MAHJONGCRAFT_TARGET`; several targets can be selected

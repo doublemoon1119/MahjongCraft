@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryArchiveStatusDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryArchiveStatusRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryArchiveStatusResponseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryArchiveStatusDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryArchiveStatusRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryArchiveStatusResponseDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

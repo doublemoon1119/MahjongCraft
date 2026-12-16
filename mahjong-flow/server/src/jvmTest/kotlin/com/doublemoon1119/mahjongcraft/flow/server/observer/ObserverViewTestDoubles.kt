@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.flow.server.observer
 
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerDecisionTimer
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.PlayerDecisionTimer
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverDecisionDelivery
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverDecisionPrompt
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverView
@@ -12,7 +12,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverAudi
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverConnection
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverVenueSource
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverViewSender
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.Room
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.HandReadinessVisibilityPolicy
@@ -24,14 +24,14 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnaps
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlin.time.Duration
@@ -248,7 +248,7 @@ internal class CountingProjector(private val delegate: ObserverViewProjector) : 
 
 /** 以內建規則建立的預設投影。降級時直接拋出，測試不應出現降級。 */
 internal fun defaultProjector(): DefaultObserverViewProjector {
-    val registry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+    val registry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
     val visibility = GameVisibilityPolicyImpl(registry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
     return DefaultObserverViewProjector(
         visibilityPolicy = visibility,
@@ -347,7 +347,7 @@ internal fun testRoom(id: Uuid, hostId: Uuid, members: List<Uuid> = emptyList(),
  * @return 測試對局。
  */
 internal fun testGame(id: Uuid, hostId: Uuid, secondId: Uuid = Uuid.random(), secondIsAi: Boolean = false): Game = Game(
-    tableState = FakeTableStateFactory.create(
+    tableState = FakeRiichiTableStateFactory.create(
         id = id,
         players = listOf(
             FakeMahjongPlayerFactory.create(seatWind = Wind.EAST, id = hostId),
@@ -369,7 +369,7 @@ internal fun testGame(id: Uuid, hostId: Uuid, secondId: Uuid = Uuid.random(), se
  * @return 測試對局。
  */
 internal fun timedGame(id: Uuid, hostId: Uuid, secondId: Uuid = Uuid.random()): Game = testGame(id, hostId, secondId).copy(
-    tableState = FakeTableStateFactory.create(
+    tableState = FakeRiichiTableStateFactory.create(
         id = id,
         players = listOf(
             FakeMahjongPlayerFactory.create(seatWind = Wind.EAST, id = hostId, hand = FakeHandFactory.create(lastDrawn = Tile.Honor.East)),

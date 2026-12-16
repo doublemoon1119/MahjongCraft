@@ -9,17 +9,18 @@ import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerM
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.joinAll
@@ -52,7 +53,7 @@ class SetHandSortPreferenceUseCaseTest {
         val gameRepo = FakeGameRepository()
 
         /** 已註冊內建規則的模組註冊中心。 */
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
 
         /** 保存玩家手牌排序偏好的測試儲存。 */
         val preferenceStore = HandSortPreferenceStore()
@@ -99,7 +100,7 @@ class SetHandSortPreferenceUseCaseTest {
             initialSeat = Wind.EAST,
             hand = Hand(tiles = unsortedTiles),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(player),
             config = RiichiRuleConfig(),
@@ -135,7 +136,7 @@ class SetHandSortPreferenceUseCaseTest {
             initialSeat = Wind.EAST,
             hand = Hand(tiles = unsortedTiles),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(player),
             config = RiichiRuleConfig(),
@@ -168,7 +169,7 @@ class SetHandSortPreferenceUseCaseTest {
             initialSeat = Wind.EAST,
             hand = Hand(tiles = organizedTiles),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(player),
             config = RiichiRuleConfig(),
@@ -199,7 +200,7 @@ class SetHandSortPreferenceUseCaseTest {
             hand = Hand(tiles = unsortedTiles),
         )
         fixtures.seat(
-            state = FakeTableStateFactory.create(
+            state = FakeRiichiTableStateFactory.create(
                 id = gameId,
                 players = listOf(player),
                 config = RiichiRuleConfig(),
@@ -220,7 +221,7 @@ class SetHandSortPreferenceUseCaseTest {
             initialSeat = Wind.EAST,
             hand = Hand(tiles = unsortedTiles, lastDrawn = sortedLastTile),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(player),
             config = RiichiRuleConfig(),
@@ -249,7 +250,7 @@ class SetHandSortPreferenceUseCaseTest {
                 val fixtures = Fixtures()
                 fixtures.preferenceStore.set(playerId, !enabled)
                 fixtures.seat(
-                    state = FakeTableStateFactory.create(
+                    state = FakeRiichiTableStateFactory.create(
                         id = gameId,
                         players = listOf(FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST, hand = Hand(tiles = unsortedTiles))),
                         config = RiichiRuleConfig(),
@@ -285,7 +286,7 @@ class SetHandSortPreferenceUseCaseTest {
         val oldVenue = Uuid.random()
         fixtures.memberships.claim(playerId, oldVenue)
         fixtures.gameRepo.setTableState(
-            state = FakeTableStateFactory.create(
+            state = FakeRiichiTableStateFactory.create(
                 id = gameId,
                 players = listOf(FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST, hand = Hand(tiles = unsortedTiles))),
                 config = RiichiRuleConfig(),
@@ -318,7 +319,7 @@ class SetHandSortPreferenceUseCaseTest {
         val oldVenue = Uuid.random()
         fixtures.memberships.claim(playerId, oldVenue)
         fixtures.seat(
-            state = FakeTableStateFactory.create(
+            state = FakeRiichiTableStateFactory.create(
                 id = gameId,
                 players = listOf(FakeMahjongPlayerFactory.create(id = playerId, initialSeat = Wind.EAST, hand = Hand(tiles = unsortedTiles))),
                 config = RiichiRuleConfig(),
@@ -394,13 +395,13 @@ class SetHandSortPreferenceUseCaseTest {
     @OptIn(ExperimentalCoroutinesApi::class)
     fun `two queued sorts adopt and present one at a time in their order`() = runTest {
         val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true)
-        val repository = componentValidatedGameRepository(store)
+        val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
         val publisher = FakeGamePresentationPublisher()
         val preferences = HandSortPreferenceStore()
         val memberships = PlayerMembershipRepositoryImpl()
         val useCase = SetHandSortPreferenceUseCase(
             gameRepository = repository,
-            moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
+            moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
             preferenceStore = preferences,
             presentationPublisher = publisher,
             store = store,
@@ -412,7 +413,7 @@ class SetHandSortPreferenceUseCaseTest {
             FakeMahjongPlayerFactory.create(id = secondPlayerId, initialSeat = Wind.SOUTH, hand = Hand(tiles = unsortedTiles.map { FakeIdentifiedTileFactory.create(it.tile) })),
         )
         val game = Game(
-            tableState = FakeTableStateFactory.create(id = gameId, players = players, config = RiichiRuleConfig(), tileWall = TileWall(emptyList())),
+            tableState = FakeRiichiTableStateFactory.create(id = gameId, players = players, config = RiichiRuleConfig(), tileWall = TileWall(emptyList())),
             flowConfig = GameFlowConfig(),
         )
         repository.updateGame(gameId) { game to Unit }

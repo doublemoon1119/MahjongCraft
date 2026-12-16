@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.mojang.brigadier.suggestion.Suggestions
 import com.mojang.brigadier.suggestion.SuggestionsBuilder
@@ -20,7 +20,7 @@ import java.util.concurrent.CompletableFuture
  *
  * @property holder 保存目前執行環境的 [WorldRuntimeHolder]。
  */
-@MahjongCraftInternalApi
+@MahjongCraftPlatformApi
 class WorldCommandLookup(private val holder: WorldRuntimeHolder) {
     /**
      * 取得指令來源所屬存檔的執行環境。

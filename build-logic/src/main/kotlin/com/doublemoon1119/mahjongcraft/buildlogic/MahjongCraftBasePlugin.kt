@@ -22,5 +22,6 @@ class MahjongCraftBasePlugin : Plugin<Project> {
         }
         configureKoinCompilerPlugin()
         configureRawAuthoritativeWriteOptIn()
+        configurePlatformApiOptIn()
     }
 }

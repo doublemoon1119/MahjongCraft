@@ -1,12 +1,7 @@
-@file:OptIn(MahjongCraftInternalApi::class)
-
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableControllerState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongSoundTimelineEntity
@@ -16,6 +11,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.room.DebugRoomCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigVariantResolver
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import net.minecraft.server.MinecraftServer
@@ -220,7 +217,7 @@ internal object AutotestMatchSwitchStep : AutotestStep {
     private suspend fun AutotestContext.configureWalls(tableId: Uuid, buildsWall: Boolean): Boolean {
         val current = checkNotNull(AutotestWorldServices.services().roomRepository.getRoom(tableId)).gameConfig
         if (!check("The table plays riichi", current.ruleConfig is RiichiRuleConfig, current.ruleConfig::class.simpleName)) return false
-        val definition = checkNotNull(GlobalContext.get().get<GameConfigPresentationRegistry>().find(BuiltInRuleModuleIds.RIICHI))
+        val definition = checkNotNull(GlobalContext.get().get<GameConfigPresentationRegistry>().find(RiichiRuleModuleIds.RIICHI))
         val config = GameConfigVariantResolver.options(definition)
             .map { variant -> GameConfigVariantResolver.apply(definition, current, variant.id) }
             .firstOrNull { (it.ruleConfig as RiichiRuleConfig).buildsWall == buildsWall }

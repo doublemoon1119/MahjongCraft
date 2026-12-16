@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
@@ -18,17 +18,9 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferen
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.MatchAbsenceSettings
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanDiscardPile
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanGameLength
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.ForcedRoundEndDeclaration
 import com.doublemoon1119.mahjongcraft.logic.table.ForcedRoundEndParameter
 import com.doublemoon1119.mahjongcraft.logic.table.ForcedRoundEndParameterValues
@@ -42,15 +34,23 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameLength
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanGameLength
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.server.emptyRuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -67,7 +67,7 @@ class ForceEndRoundUseCaseTest {
      * @property resolverRegistry 規則選擇流程。
      */
     private class Fixtures(
-        registerModules: MahjongModuleRegistryImpl.() -> Unit = { registerBundledRuleModules() },
+        registerModules: MahjongModuleRegistryImpl.() -> Unit = { registerBundledRuleModules(this) },
         val resolverRegistry: RuleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
     ) {
         val gameId = Uuid.random()
@@ -468,7 +468,7 @@ class ForceEndRoundUseCaseTest {
 
     private companion object {
         /** 內建日麻規則的模組 ID。 */
-        val BUNDLED_RIICHI_ID: String = BuiltInRuleModuleIds.RIICHI
+        val BUNDLED_RIICHI_ID: String = RiichiRuleModuleIds.RIICHI
 
         /**
          * 以第三方規則取代日麻設定使用的規則，只換掉強制結束參數。
@@ -492,7 +492,7 @@ class ForceEndRoundUseCaseTest {
          * @param riichiSticks 桌上的立直棒支數。
          * @return 桌況。
          */
-        fun riichiTable(gameId: Uuid, comboCount: Int = 0, riichiSticks: Int = 0): TableState = FakeTableStateFactory.create(
+        fun riichiTable(gameId: Uuid, comboCount: Int = 0, riichiSticks: Int = 0): TableState = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(Wind.EAST, Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(initialSeat = it).copy(score = 25_000) },
             config = RiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -510,7 +510,7 @@ class ForceEndRoundUseCaseTest {
          */
         fun finalRoundTable(gameId: Uuid, scores: List<Int>): TableState {
             val players = listOf(Wind.EAST, Wind.SOUTH, Wind.WEST, Wind.NORTH).zip(scores) { wind, score -> FakeMahjongPlayerFactory.create(initialSeat = wind).copy(score = score) }
-            return FakeTableStateFactory.create(
+            return FakeRiichiTableStateFactory.create(
                 id = gameId,
                 players = players,
                 dealerPlayerId = players[3].id,
@@ -527,7 +527,7 @@ class ForceEndRoundUseCaseTest {
          * @param gameId 牌桌識別碼。
          * @return 桌況。
          */
-        fun threePlayerTable(gameId: Uuid): TableState = FakeTableStateFactory.create(
+        fun threePlayerTable(gameId: Uuid): TableState = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(Wind.EAST, Wind.SOUTH, Wind.WEST).map { FakeMahjongPlayerFactory.create(initialSeat = it).copy(score = 35_000) },
             config = ThreePlayerRiichiRuleConfig(gameLength = RiichiGameLength.East),
@@ -541,7 +541,7 @@ class ForceEndRoundUseCaseTest {
          * @param gameId 牌桌識別碼。
          * @return 桌況。
          */
-        fun taiwanTable(gameId: Uuid): TableState = FakeTableStateFactory.create(
+        fun taiwanTable(gameId: Uuid): TableState = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(Wind.EAST, Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(initialSeat = it, discardPile = TaiwanDiscardPile()).copy(score = 25_000) },
             config = TaiwanRuleConfig(gameLength = TaiwanGameLength.East),

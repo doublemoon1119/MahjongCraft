@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game
 
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionActionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionActionTileSelectionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionPromptDto
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameAction
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import net.minecraft.network.chat.contents.TranslatableContents
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -85,7 +85,7 @@ class DecisionEntryTest {
         val prompt = PlayerDecisionPromptDto(
             matchId = null,
             decisionKey = DECISION_KEY,
-            ruleModuleId = BuiltInRuleModuleIds.RIICHI,
+            ruleModuleId = RiichiRuleModuleIds.RIICHI,
             actions = listOf(
                 PlayerDecisionActionDto(token = "token-chi", actionId = "mahjongcraft:chi", referenceTileAssetKey = null, previewTileAssetKeys = emptyList(), claimedTileIndex = null, tileSelection = null),
                 PlayerDecisionActionDto(token = "token-riichi", actionId = RiichiGameAction.Riichi.id, referenceTileAssetKey = null, previewTileAssetKeys = emptyList(), claimedTileIndex = null, tileSelection = null),
@@ -241,7 +241,7 @@ class DecisionEntryTest {
     private fun promptOf(vararg actionIds: String) = PlayerDecisionPromptDto(
         matchId = null,
         decisionKey = DECISION_KEY,
-        ruleModuleId = BuiltInRuleModuleIds.RIICHI,
+        ruleModuleId = RiichiRuleModuleIds.RIICHI,
         actions = actionIds.map { PlayerDecisionActionDto(token = "token-$it", actionId = it, referenceTileAssetKey = null, previewTileAssetKeys = emptyList(), claimedTileIndex = null, tileSelection = null) },
         triggerTileAssetKey = null,
         triggerPlayerId = null,
@@ -261,7 +261,7 @@ class DecisionEntryTest {
     private fun ruleDecisionPrompt(ruleDecision: RuleDecisionPromptDto) = PlayerDecisionPromptDto(
         matchId = null,
         decisionKey = DECISION_KEY,
-        ruleModuleId = BuiltInRuleModuleIds.RIICHI,
+        ruleModuleId = RiichiRuleModuleIds.RIICHI,
         ruleDecision = ruleDecision,
         actions = emptyList(),
         triggerTileAssetKey = null,

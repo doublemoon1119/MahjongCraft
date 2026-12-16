@@ -17,9 +17,11 @@ kotlin {
                 implementation(project(":mahjong-ai"))
                 implementation(project(":mahjong-flow:mahjong-flow-common"))
                 implementation(project(":mahjong-flow:mahjong-flow-server"))
-                implementation(project(":mahjong-flow:mahjong-flow-network-dto"))
-                implementation(project(":mahjong-flow:mahjong-flow-persistence-format"))
+                implementation(project(":mahjong-format:mahjong-format-protocol"))
+                implementation(project(":mahjong-format:mahjong-format-persistence"))
                 implementation(project(":mahjong-extension-api"))
+                implementation(project(":mahjong-rules:riichi:mahjong-rules-riichi"))
+                implementation(project(":mahjong-rules:taiwan:mahjong-rules-taiwan"))
                 implementation(libs.kotlinx.serialization.json)
             }
         }
@@ -28,6 +30,8 @@ kotlin {
             dependencies {
                 implementation(kotlin("test"))
                 implementation(project(":testing:testing-mahjong-logic"))
+                implementation(project(":mahjong-rules:mahjong-rules-testing"))
+                implementation(project(":mahjong-rules:riichi:mahjong-rules-riichi-testing"))
                 implementation(project(":testing:testing-mahjong-flow"))
                 implementation(libs.kotlinx.coroutines.test)
             }

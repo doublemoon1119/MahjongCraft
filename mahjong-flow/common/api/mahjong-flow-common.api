@@ -217,6 +217,12 @@ public final class com/doublemoon1119/mahjongcraft/flow/api/event/WinMethod : ja
 	public static fun values ()[Lcom/doublemoon1119/mahjongcraft/flow/api/event/WinMethod;
 }
 
+public final class com/doublemoon1119/mahjongcraft/flow/api/extension/CanonicalUuidKt {
+	public static final fun isCanonicalUuid (Ljava/lang/String;)Z
+	public static final fun parseCanonicalUuid (Ljava/lang/String;)Lkotlin/uuid/Uuid;
+	public static final fun parseCanonicalUuidOrNull (Ljava/lang/String;)Lkotlin/uuid/Uuid;
+}
+
 public final class com/doublemoon1119/mahjongcraft/flow/api/extension/MeldPresentation {
 	public fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/base/MeldType;Ljava/util/List;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/RelativeDirection;ZLjava/util/Set;)V
 	public final fun component1 ()Lcom/doublemoon1119/mahjongcraft/logic/base/MeldType;

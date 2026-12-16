@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render
 
+import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPlayer
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPresentation
-import com.doublemoon1119.mahjongcraft.flow.common.internal.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.EntryEmphasis
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.ExtensionPresentationField
@@ -14,18 +14,19 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.Present
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationTimelineAnchor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationValue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.StandardWinSettlementLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementPresentationFieldSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTileSetAppearanceDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.entity.winSettlementTileGroups
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.cameraFacingRotation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setColor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinSettlementRankingSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinSettlementWinnerSnapshot
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.winSettlementTileGroups
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.addVertex
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.cameraFacingRotation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.finishVertex
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.setColor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.BuiltInWinSettlementTemplateKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationLayoutSolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationLayoutSolver.Companion.anchorOffset
@@ -36,7 +37,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.Presentatio
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationNodeSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationTextMeasurer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ScoreRankingAnimation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.StandardWinSettlementLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementTextKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistry
@@ -368,7 +368,7 @@ class WinSettlementPresentationEntityRenderer(
                 val (titleRgb, trailingRgb) = when (entry.emphasis) {
                     EntryEmphasis.NORMAL -> 0xFFFFFF to 0xFFE08A
                     EntryEmphasis.HIGHLIGHTED -> 0xFFD45A to 0xFF8C42
-                    EntryEmphasis.CONDITIONAL -> (StandardWinSettlementLayout.CONDITIONAL_ARGB and 0xFFFFFF) to (StandardWinSettlementLayout.CONDITIONAL_TRAILING_ARGB and 0xFFFFFF)
+                    EntryEmphasis.CONDITIONAL -> (StandardWinSettlementLayout.CONDITIONAL_ARGB and 0xFFFFFF) to (CONDITIONAL_TRAILING_ARGB and 0xFFFFFF)
                 }
                 draw(title, rowX, titleY, Align.LEFT, color(titleRgb, alpha * reveal), titleScale, matrices, consumers)
                 if (trailing != null) draw(trailing, x + (column + 1) * columnWidth - 5f, trailingY, Align.RIGHT, color(trailingRgb, alpha * reveal), entryScale, matrices, consumers)
@@ -972,6 +972,9 @@ class WinSettlementPresentationEntityRenderer(
     }
 
     private companion object {
+        /** 只適用於部分付款者的條目右側數值顏色。 */
+        const val CONDITIONAL_TRAILING_ARGB: Int = 0xFF5FB8F0.toInt()
+
         const val SCALE = 0.02f
         const val PANEL_PADDING = 12f
         const val MIN_VISIBLE_ALPHA = 0.02f

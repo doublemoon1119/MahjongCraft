@@ -6,13 +6,13 @@ import com.doublemoon1119.mahjongcraft.ai.api.extension.ExtensionGameActionAiDef
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -21,7 +21,7 @@ import kotlin.test.assertNull
 import kotlin.uuid.Uuid
 /** 驗證擴充動作 AI handler 收到的規則模組與這一局的設定一致。 */
 class ExtensionGameActionAiRegistryTest {
-    private val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+    private val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
 
     /** handler 收到的規則模組依決策情境的對局設定解析，不同規則的對局各自拿到自己的模組。 */
     @Test
@@ -80,7 +80,7 @@ class ExtensionGameActionAiRegistryTest {
      */
     private fun contextWith(config: MahjongRuleConfig): AiDecisionContext {
         val selfId = Uuid.random()
-        val table = FakeTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create(id = selfId)), config = config)
+        val table = FakeRiichiTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create(id = selfId)), config = config)
         return AiDecisionContext(
             snapshot = table.toSnapshot(setOf(selfId)),
             selfId = selfId,

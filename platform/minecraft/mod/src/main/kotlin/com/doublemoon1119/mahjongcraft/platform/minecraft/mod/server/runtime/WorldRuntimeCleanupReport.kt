@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 
 /**
  * 一次開啟存檔清理完成時的結果，只含純值。
@@ -11,7 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftIntern
  * @property failures 補償與 scope 關閉失敗的摘要，依發生順序。
  * @property lifecycleFailures 同一次生命週期處理中、清理之前已收集的失敗摘要，例如停止步驟的失敗，依發生順序。
  */
-@MahjongCraftInternalApi
+@MahjongCraftPlatformApi
 data class WorldRuntimeCleanupReport(
     val scopeId: String?,
     val removedFromHolder: Boolean,

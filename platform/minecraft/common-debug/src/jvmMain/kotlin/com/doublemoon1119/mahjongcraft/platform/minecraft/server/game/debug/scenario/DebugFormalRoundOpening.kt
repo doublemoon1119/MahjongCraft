@@ -2,11 +2,11 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.sce
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
-import com.doublemoon1119.mahjongcraft.logic.component.internal.initializeRuleComponents
+import com.doublemoon1119.mahjongcraft.logic.component.platform.initializeRuleComponents
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.RoundAdvancementResult
-import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializationResult
-import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializer
+import com.doublemoon1119.mahjongcraft.logic.table.platform.GameInitializationResult
+import com.doublemoon1119.mahjongcraft.logic.table.platform.GameInitializer
 import kotlin.uuid.Uuid
 
 /**

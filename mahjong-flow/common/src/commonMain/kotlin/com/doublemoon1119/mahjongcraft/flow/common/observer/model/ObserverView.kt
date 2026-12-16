@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.common.observer.model
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.PlayerAutomaticControlSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.PlayerAutomaticControlSnapshot
 
 /**
  * 一位觀察者在一個場地目前應看到的內容。決策提示與倒數另以 [ObserverDecision] 同步。

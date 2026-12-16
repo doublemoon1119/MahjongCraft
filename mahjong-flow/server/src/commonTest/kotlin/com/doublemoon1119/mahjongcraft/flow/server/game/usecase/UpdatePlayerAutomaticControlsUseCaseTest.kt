@@ -5,12 +5,13 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -29,7 +30,7 @@ class UpdatePlayerAutomaticControlsUseCaseTest {
         val gameRepository = FakeGameRepository()
 
         /** 包含內建規則的 module registry。 */
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
 
         /** 本次受測 use case。 */
         val useCase = UpdatePlayerAutomaticControlsUseCase(gameRepository, moduleRegistry)
@@ -52,7 +53,7 @@ class UpdatePlayerAutomaticControlsUseCaseTest {
                 FakeMahjongPlayerFactory.create(id = id)
             }
             val game = Game(
-                tableState = FakeTableStateFactory.create(
+                tableState = FakeRiichiTableStateFactory.create(
                     players = players,
                     config = RiichiRuleConfig(),
                 ),
@@ -122,7 +123,7 @@ class UpdatePlayerAutomaticControlsUseCaseTest {
     /** 權威儲存要求寫入證明時，合法變更經場地寫入提交並保存。 */
     @Test
     fun `an accepted change commits under enforced venue write proofs`() = runTest {
-        val repository = componentValidatedGameRepository(AuthoritativeStateStore(enforcesVenueWriteProofs = true))
+        val repository = componentValidatedGameRepository(AuthoritativeStateStore(enforcesVenueWriteProofs = true), componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
         val source = Fixtures()
         val (game, playerId) = source.createGame()
         repository.updateGame(game.id) { game to Unit }

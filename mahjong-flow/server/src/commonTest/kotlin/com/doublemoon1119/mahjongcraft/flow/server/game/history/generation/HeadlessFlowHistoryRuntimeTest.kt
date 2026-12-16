@@ -1,14 +1,14 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.history.generation
 
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionExecutor
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanGameLength
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanPlayerTileAreaIds
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.tile.TaiwanTileTypes
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledHeadlessHistoryRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.seededRandomMoveHeadlessHistoryRegistries
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanGameLength
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanPlayerTileAreaIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledHeadlessHistoryRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.seededRandomMoveHeadlessHistoryRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -33,7 +33,7 @@ class HeadlessFlowHistoryRuntimeTest {
     /** 驗證東風戰可由四個隨機出牌 AI 自動完成。流程測試不需要 AI 思考，對局與 AI 選擇都由固定種子決定。 */
     @Test
     fun `east match completes through cold history flow`() = runTest {
-        val runtime = HeadlessFlowHistoryRuntime.create(HeadlessHistoryScenario.RIICHI_EAST, seededRandomMoveHeadlessHistoryRegistries(MATCH_SEED), decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default), matchSeed = testMatchSeed(MATCH_SEED))
+        val runtime = HeadlessFlowHistoryRuntime.create(TestHeadlessHistoryScenarios.RIICHI_EAST, seededRandomMoveHeadlessHistoryRegistries(MATCH_SEED), decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default), matchSeed = testMatchSeed(MATCH_SEED))
         var terminal = false
         runtimeFlow(runtime) { terminal = it }
         assertTrue(terminal)
@@ -46,7 +46,7 @@ class HeadlessFlowHistoryRuntimeTest {
     /** 驗證半莊戰可由四個隨機出牌 AI 自動完成。 */
     @Test
     fun `hanchan match completes through cold history flow`() = runTest {
-        val runtime = HeadlessFlowHistoryRuntime.create(HeadlessHistoryScenario.RIICHI_HANCHAN, seededRandomMoveHeadlessHistoryRegistries(MATCH_SEED), decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default), matchSeed = testMatchSeed(MATCH_SEED))
+        val runtime = HeadlessFlowHistoryRuntime.create(TestHeadlessHistoryScenarios.RIICHI_HANCHAN, seededRandomMoveHeadlessHistoryRegistries(MATCH_SEED), decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default), matchSeed = testMatchSeed(MATCH_SEED))
         var terminal = false
         runtimeFlow(runtime) { terminal = it }
         assertTrue(terminal)
@@ -55,7 +55,7 @@ class HeadlessFlowHistoryRuntimeTest {
     /** 驗證三人東風戰與三人半莊戰可由三個隨機出牌 AI 自動完成。 */
     @Test
     fun `three player matches complete through cold history flow`() = runTest {
-        listOf(HeadlessHistoryScenario.THREE_PLAYER_RIICHI_EAST, HeadlessHistoryScenario.THREE_PLAYER_RIICHI_HANCHAN).forEach { scenario ->
+        listOf(TestHeadlessHistoryScenarios.THREE_PLAYER_RIICHI_EAST, TestHeadlessHistoryScenarios.THREE_PLAYER_RIICHI_HANCHAN).forEach { scenario ->
             val runtime = HeadlessFlowHistoryRuntime.create(scenario, seededRandomMoveHeadlessHistoryRegistries(MATCH_SEED), decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default), matchSeed = testMatchSeed(MATCH_SEED))
             var terminal = false
             runtimeFlow(runtime) { terminal = it }
@@ -69,7 +69,7 @@ class HeadlessFlowHistoryRuntimeTest {
      */
     @Test
     fun `taiwan match completes through cold history flow`() = runTest {
-        val runtime = HeadlessFlowHistoryRuntime.create(HeadlessHistoryScenario.TAIWAN_EAST, bundledHeadlessHistoryRegistries(), decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default), matchSeed = testMatchSeed(MATCH_SEED))
+        val runtime = HeadlessFlowHistoryRuntime.create(TestHeadlessHistoryScenarios.TAIWAN_EAST, bundledHeadlessHistoryRegistries(), decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default), matchSeed = testMatchSeed(MATCH_SEED))
         var terminal = false
         var flowersSetAside = false
         HeadlessHistoryMatchRunner(runtime).events().collect { progress ->
@@ -84,7 +84,7 @@ class HeadlessFlowHistoryRuntimeTest {
         assertTrue(terminal)
         assertTrue(flowersSetAside, "Some flowers must reach a flower area during the match")
         assertEquals(4, runtime.store.snapshot().rooms.getValue(runtime.venueId).aiPlayerIds.size)
-        assertEquals(TaiwanGameLength.FourWinds, (HeadlessHistoryScenario.TAIWAN_FOUR_WINDS.ruleConfig as TaiwanRuleConfig).gameLength)
+        assertEquals(TaiwanGameLength.FourWinds, (TestHeadlessHistoryScenarios.TAIWAN_FOUR_WINDS.ruleConfig as TaiwanRuleConfig).gameLength)
     }
 
     /** 驗證計時器量到 AI 決策與歷史記錄，歸零後重新累計。 */
@@ -92,7 +92,7 @@ class HeadlessFlowHistoryRuntimeTest {
     fun `step timer measures each stage`() = runTest {
         val timer = HeadlessStepTimer()
         val store = AuthoritativeStateStore(historyRecordingEnabled = true, historyRecordingObserver = timer)
-        val runtime = HeadlessFlowHistoryRuntime.create(HeadlessHistoryScenario.RIICHI_EAST, bundledHeadlessHistoryRegistries(), store, timer, decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default))
+        val runtime = HeadlessFlowHistoryRuntime.create(TestHeadlessHistoryScenarios.RIICHI_EAST, bundledHeadlessHistoryRegistries(), store, timer, decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default))
         assertTrue(timer.historyEvents > 0, "Opening the match must record history events.")
 
         timer.reset()
@@ -113,7 +113,7 @@ class HeadlessFlowHistoryRuntimeTest {
     /** 驗證未確認整批事件時，流程不會推進下一個權威步驟。 */
     @Test
     fun `cold flow requires complete batch acknowledgement`() = runTest {
-        val runtime = HeadlessFlowHistoryRuntime.create(HeadlessHistoryScenario.RIICHI_EAST, bundledHeadlessHistoryRegistries(), decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default))
+        val runtime = HeadlessFlowHistoryRuntime.create(TestHeadlessHistoryScenarios.RIICHI_EAST, bundledHeadlessHistoryRegistries(), decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default))
         val pendingBefore = runtime.store.snapshot().historyRecordingState.pendingEvents.size
         var failed = false
         var message = ""
@@ -131,7 +131,7 @@ class HeadlessFlowHistoryRuntimeTest {
     /** 驗證 collector 尚未完成確認時，流程會停在同一批事件而不推進權威步驟。 */
     @Test
     fun `cold flow waits for collector before advancing`() = runTest {
-        val runtime = HeadlessFlowHistoryRuntime.create(HeadlessHistoryScenario.RIICHI_EAST, bundledHeadlessHistoryRegistries(), decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default))
+        val runtime = HeadlessFlowHistoryRuntime.create(TestHeadlessHistoryScenarios.RIICHI_EAST, bundledHeadlessHistoryRegistries(), decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default))
         val entered = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
         val before = runtime.store.snapshot().historyRecordingState.pendingEvents.size
@@ -152,7 +152,7 @@ class HeadlessFlowHistoryRuntimeTest {
     /** 驗證步數上限在初始交易確認後仍會阻止無界推進。 */
     @Test
     fun `runner enforces maximum steps`() = runTest {
-        val runtime = HeadlessFlowHistoryRuntime.create(HeadlessHistoryScenario.RIICHI_EAST, bundledHeadlessHistoryRegistries(), decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default))
+        val runtime = HeadlessFlowHistoryRuntime.create(TestHeadlessHistoryScenarios.RIICHI_EAST, bundledHeadlessHistoryRegistries(), decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default))
         var failed = false
         try {
             HeadlessHistoryMatchRunner(runtime, HeadlessHistoryRunLimits(maxSteps = 1)).events().collect { progress ->
@@ -167,7 +167,7 @@ class HeadlessFlowHistoryRuntimeTest {
     /** 驗證收集端超過保存等待期限時，來源批次仍然保留。 */
     @Test
     fun `runner times out a stalled collector without dropping events`() = runTest {
-        val runtime = HeadlessFlowHistoryRuntime.create(HeadlessHistoryScenario.RIICHI_EAST, bundledHeadlessHistoryRegistries(), decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default))
+        val runtime = HeadlessFlowHistoryRuntime.create(TestHeadlessHistoryScenarios.RIICHI_EAST, bundledHeadlessHistoryRegistries(), decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default))
         val before = runtime.store.snapshot().historyRecordingState.pendingEvents.size
         var timedOut = false
         try {
@@ -203,7 +203,7 @@ class HeadlessFlowHistoryRuntimeTest {
     @Test
     fun `taiwan random moves advance without aborting`() = runTest {
         val runtime = HeadlessFlowHistoryRuntime.create(
-            scenario = HeadlessHistoryScenario.TAIWAN_EAST,
+            scenario = TestHeadlessHistoryScenarios.TAIWAN_EAST,
             registries = seededRandomMoveHeadlessHistoryRegistries(MATCH_SEED),
             store = AuthoritativeStateStore(historyRecordingEnabled = false),
             decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default),
@@ -219,7 +219,7 @@ class HeadlessFlowHistoryRuntimeTest {
     /** 驗證收集取消不會確認或刪除尚未完成的來源批次。 */
     @Test
     fun `runner cancellation retains pending events`() = runTest {
-        val runtime = HeadlessFlowHistoryRuntime.create(HeadlessHistoryScenario.RIICHI_EAST, bundledHeadlessHistoryRegistries(), decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default))
+        val runtime = HeadlessFlowHistoryRuntime.create(TestHeadlessHistoryScenarios.RIICHI_EAST, bundledHeadlessHistoryRegistries(), decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default))
         val before = runtime.store.snapshot().historyRecordingState.pendingEvents.size
         val entered = CompletableDeferred<Unit>()
         val job = launch {
@@ -242,7 +242,7 @@ class HeadlessFlowHistoryRuntimeTest {
      */
     private suspend fun recordMatch(seed: Int): List<String> {
         val runtime = HeadlessFlowHistoryRuntime.create(
-            scenario = HeadlessHistoryScenario.RIICHI_EAST,
+            scenario = TestHeadlessHistoryScenarios.RIICHI_EAST,
             registries = seededRandomMoveHeadlessHistoryRegistries(seed),
             decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default),
             matchSeed = testMatchSeed(seed),
@@ -266,7 +266,7 @@ class HeadlessFlowHistoryRuntimeTest {
      * @return 依摸牌順序排列的牌張 ID。
      */
     private suspend fun openingWall(seed: Int): List<Uuid> = HeadlessFlowHistoryRuntime.create(
-        scenario = HeadlessHistoryScenario.RIICHI_EAST,
+        scenario = TestHeadlessHistoryScenarios.RIICHI_EAST,
         registries = bundledHeadlessHistoryRegistries(),
         decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default),
         matchSeed = testMatchSeed(seed),

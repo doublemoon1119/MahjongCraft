@@ -6,9 +6,9 @@ import com.doublemoon1119.mahjongcraft.ai.api.expectation.ExpectationParameters
 import com.doublemoon1119.mahjongcraft.ai.api.expectation.ExpectedValueAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.api.expectation.InformationLevel
 import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinition
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameLength
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBuiltInAiStrategies
+import com.doublemoon1119.mahjongcraft.ai.registerBuiltInAiStrategies
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameLength
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -54,7 +54,7 @@ class StrategyCalibrationTest {
         val parallelism = (System.getenv(PARALLELISM_VARIABLE)?.toIntOrNull() ?: Runtime.getRuntime().availableProcessors())
             .coerceIn(1, matches.coerceAtLeast(1))
         val simulator = MatchSimulator(RiichiRuleConfig(gameLength = RiichiGameLength.East)) { registry, _ ->
-            registry.registerBuiltInAiStrategies()
+            registerBuiltInAiStrategies(registry)
             CANDIDATES.forEach { candidate ->
                 registry.register(
                     definition = MahjongAiStrategyDefinition(candidate.key) { services ->

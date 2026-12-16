@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.extension
 
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.GameAchievementResolverRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistryImpl
@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionStatu
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryDiscardMarkerDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryTileSetAsideDisplayRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.hud.HudPreviewScenarioRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerPortraitSourceRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PublicPlayerIndicatorDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistryImpl
@@ -60,6 +61,7 @@ class MinecraftPresentationRegistriesTest {
         assertTrue(registries.ruleDecisionDisplayNameRegistry.isFrozen)
         assertTrue(registries.roundInfoLineDisplayRegistry.isFrozen)
         assertTrue(registries.winCelebrationShowcaseRegistry.isFrozen)
+        assertTrue(registries.hudPreviewScenarioRegistry.isFrozen)
         assertTrue(registries.winSettlementTemplateRegistry.isFrozen)
         assertTrue(registries.aiStrategyDisplayNameRegistry.isFrozen)
         assertTrue(registries.ruleModuleDisplayNameRegistry.isFrozen)
@@ -144,5 +146,6 @@ class MinecraftPresentationRegistriesTest {
             ruleDecisionResolvers = RuleDecisionResolverRegistry(),
         ),
         gameAchievementResolverRegistry = GameAchievementResolverRegistryImpl(),
+        hudPreviewScenarioRegistry = HudPreviewScenarioRegistryImpl(),
     )
 }

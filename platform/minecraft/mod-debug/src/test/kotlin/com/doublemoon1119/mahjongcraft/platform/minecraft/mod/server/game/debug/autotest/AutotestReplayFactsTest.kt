@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest
 
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.ReplayReadLimits
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadLimits
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import kotlin.test.Test
 import kotlin.test.assertEquals

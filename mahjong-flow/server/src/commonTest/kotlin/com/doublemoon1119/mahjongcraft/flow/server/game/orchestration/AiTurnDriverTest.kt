@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
 import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionPhase
 import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinition
-import com.doublemoon1119.mahjongcraft.flow.common.error.internal.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
@@ -20,22 +20,22 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.GetLegalActionsU
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.tile.RiichiTileComponentViews
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.tile.RiichiTileValues
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.PendingRobbingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.emptyAiStrategyServices
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileComponentViews
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.emptyAiStrategyServices
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -113,7 +113,7 @@ class AiTurnDriverTest {
         observer: AiDecisionObserver? = null,
     ) {
         val gameRepo = FakeGameRepository()
-        val moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val strategy = FakeMahjongAiStrategy(strategyCommand, strategyHangs, strategyGate)
         val strategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = STRATEGY_KEY, services = emptyAiStrategyServices()).apply {
             register(MahjongAiStrategyDefinition(STRATEGY_KEY) { strategy })
@@ -174,7 +174,7 @@ class AiTurnDriverTest {
             hand = Hand(tiles = listOf(FakeIdentifiedTileFactory.create(Tile.Honor.South))),
             components = riichiDeclarationComponents(),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(declarer, ai),
             config = RiichiRuleConfig(),
@@ -206,7 +206,7 @@ class AiTurnDriverTest {
         val kanAction = GameAction.Kan(GameAction.KanType.ADDED_KAN, robbedTile.id, emptyList())
         val declarer = FakeMahjongPlayerFactory.create(id = declarerId, initialSeat = Wind.EAST)
         val human = FakeMahjongPlayerFactory.create(id = humanId, initialSeat = Wind.SOUTH)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(declarer, human),
             config = RiichiRuleConfig(),
@@ -233,7 +233,7 @@ class AiTurnDriverTest {
         val kanAction = GameAction.Kan(GameAction.KanType.ADDED_KAN, robbedTile.id, emptyList())
         val declarer = FakeMahjongPlayerFactory.create(id = declarerId, initialSeat = Wind.EAST)
         val ai = FakeMahjongPlayerFactory.create(id = aiId, initialSeat = Wind.SOUTH)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(declarer, ai),
             config = RiichiRuleConfig(),
@@ -278,7 +278,7 @@ class AiTurnDriverTest {
             hand = Hand(tiles = listOf(matchingTileA, matchingTileB) + FakeIdentifiedTileFactory.create(Tile.Honor.North)),
             components = riichiDeclarationComponents(),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(discarder, ai),
             config = RiichiRuleConfig(),
@@ -320,7 +320,7 @@ class AiTurnDriverTest {
             discardPile = FakeDiscardPile().discardTile(discardedTile),
         )
         val human = FakeMahjongPlayerFactory.create(id = humanId, initialSeat = Wind.SOUTH)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(discarder, human),
             config = RiichiRuleConfig(),
@@ -345,7 +345,7 @@ class AiTurnDriverTest {
         val fixtures = Fixtures()
         val aiId = Uuid.random()
         val ai = FakeMahjongPlayerFactory.create(id = aiId, initialSeat = Wind.EAST)
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(ai), config = RiichiRuleConfig(), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(ai), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table, mapOf(aiId to strategyKey))
 
         val result = fixtures.resolveNextAction(gameId)
@@ -360,7 +360,7 @@ class AiTurnDriverTest {
         val fixtures = Fixtures()
         val aiId = Uuid.random()
         val ai = FakeMahjongPlayerFactory.create(id = aiId, initialSeat = Wind.EAST)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(ai),
             config = RiichiRuleConfig(),
@@ -401,7 +401,7 @@ class AiTurnDriverTest {
             hand = Hand(lastDrawn = lastDrawn),
             components = riichiDeclarationComponents(),
         )
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(ai), config = RiichiRuleConfig(), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(ai), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table, mapOf(aiId to strategyKey))
 
         val result = fixtures.resolveNextAction(gameId)
@@ -426,7 +426,7 @@ class AiTurnDriverTest {
             components = riichiDeclarationComponents(),
         )
         val other = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH, hand = Hand(tiles = listOf(otherRedFive)))
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(ai, other), config = RiichiRuleConfig(), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(ai, other), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table, mapOf(aiId to strategyKey))
 
         fixtures.resolveNextAction(gameId)
@@ -453,7 +453,7 @@ class AiTurnDriverTest {
             hand = Hand(lastDrawn = lastDrawn),
             components = riichiDeclarationComponents(declarationTile = riichiTile),
         )
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(ai), config = RiichiRuleConfig(), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(ai), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table, mapOf(aiId to strategyKey))
 
         fixtures.resolveNextAction(gameId)
@@ -473,7 +473,7 @@ class AiTurnDriverTest {
         val remainingTile = FakeIdentifiedTileFactory.create(Tile.Honor.East)
         val ai = FakeMahjongPlayerFactory.create(id = aiId, initialSeat = Wind.EAST, hand = Hand(tiles = listOf(remainingTile)))
             .recordAction(GameAction.Pon(Uuid.random(), emptyList()))
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(ai), config = RiichiRuleConfig(), currentPlayerIndex = 0, turnPhase = TurnPhase.AwaitingDiscard)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(ai), config = RiichiRuleConfig(), currentPlayerIndex = 0, turnPhase = TurnPhase.AwaitingDiscard)
         fixtures.gameRepo.setTableState(table, mapOf(aiId to strategyKey))
 
         val result = fixtures.resolveNextAction(gameId)
@@ -490,7 +490,7 @@ class AiTurnDriverTest {
         val fixtures = Fixtures()
         val humanId = Uuid.random()
         val human = FakeMahjongPlayerFactory.create(id = humanId, initialSeat = Wind.EAST)
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(human), config = RiichiRuleConfig(), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(human), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table)
 
         val result = fixtures.resolveNextAction(gameId)
@@ -523,7 +523,7 @@ class AiTurnDriverTest {
             initialSeat = Wind.EAST,
             hand = Hand(lastDrawn = FakeIdentifiedTileFactory.create(Tile.Honor.East)),
         )
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(ai), config = RiichiRuleConfig(), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(ai), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table, mapOf(aiId to strategyKey))
 
         val result = assertNotNull(fixtures.resolveNextAction(gameId))
@@ -542,7 +542,7 @@ class AiTurnDriverTest {
         val aiId = Uuid.random()
         val lastDrawn = FakeIdentifiedTileFactory.create(Tile.Honor.East)
         val ai = FakeMahjongPlayerFactory.create(id = aiId, initialSeat = Wind.EAST, hand = Hand(lastDrawn = lastDrawn))
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(ai), config = RiichiRuleConfig(), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(ai), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table, mapOf(aiId to strategyKey))
 
         val result = assertNotNull(fixtures.resolveNextAction(gameId))
@@ -563,7 +563,7 @@ class AiTurnDriverTest {
         val fixtures = Fixtures(strategyCommand = strategyCommand)
         val aiId = Uuid.random()
         val ai = FakeMahjongPlayerFactory.create(id = aiId, initialSeat = Wind.EAST, hand = Hand(lastDrawn = FakeIdentifiedTileFactory.create(Tile.Honor.East)))
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(ai), config = RiichiRuleConfig(), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(ai), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table, mapOf(aiId to strategyKey))
         val game = assertNotNull(fixtures.gameRepo.getGame(gameId))
         val reads = fixtures.gameRepo.getGameCallCount
@@ -588,7 +588,7 @@ class AiTurnDriverTest {
         val aiId = Uuid.random()
         val lastDrawn = FakeIdentifiedTileFactory.create(Tile.Honor.East)
         val ai = FakeMahjongPlayerFactory.create(id = aiId, initialSeat = Wind.EAST, hand = Hand(lastDrawn = lastDrawn))
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(ai), config = RiichiRuleConfig(), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(ai), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table, mapOf(aiId to strategyKey))
         val request = assertNotNull(fixtures.driver.capture(assertNotNull(fixtures.gameRepo.getGame(gameId))))
         fixtures.gameRepo.removeTableState(gameId)
@@ -611,7 +611,7 @@ class AiTurnDriverTest {
         val fixtures = Fixtures(strategyCommand = GameCommand.Discard(Uuid.random()), strategyGate = gate, observer = { _, matchId, outcome, _ -> observed += matchId to outcome })
         val aiId = Uuid.random()
         val ai = FakeMahjongPlayerFactory.create(id = aiId, initialSeat = Wind.EAST, hand = Hand(lastDrawn = FakeIdentifiedTileFactory.create(Tile.Honor.East)))
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(ai), config = RiichiRuleConfig(), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(ai), config = RiichiRuleConfig(), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table, mapOf(aiId to strategyKey))
         val requested = assertNotNull(fixtures.gameRepo.getGame(gameId))
         val request = assertNotNull(fixtures.driver.capture(requested))

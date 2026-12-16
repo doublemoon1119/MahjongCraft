@@ -1,13 +1,13 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryOutboxEvent
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryOutboxEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -82,7 +82,7 @@ class HistoryResultProjectorTest {
      * @param secondScore 起家南位玩家分數。
      * @return 指定分數的兩人測試桌況。
      */
-    private fun tableWithScores(firstScore: Int, secondScore: Int): TableState = FakeTableStateFactory.create(
+    private fun tableWithScores(firstScore: Int, secondScore: Int): TableState = FakeRiichiTableStateFactory.create(
         config = RiichiRuleConfig(),
         players = listOf(
             FakeMahjongPlayerFactory.create().copy(score = firstScore),

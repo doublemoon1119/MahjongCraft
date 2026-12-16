@@ -14,10 +14,8 @@ publicApiAbi {
         "com.doublemoon1119.mahjongcraft.flow.common.result.**",
         "com.doublemoon1119.mahjongcraft.flow.common.error.**",
     )
-    // 規則專屬的資料與牌譜查詢、重播不屬於擴充使用的牌局資料。
+    // 牌譜查詢與重播不屬於擴充使用的牌局資料。
     excludedNames.addAll(
-        "com.doublemoon1119.mahjongcraft.flow.common.game.model.riichi.**",
-        "com.doublemoon1119.mahjongcraft.flow.common.game.model.taiwan.**",
         "com.doublemoon1119.mahjongcraft.flow.common.game.history.query.**",
         "com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.**",
     )
@@ -35,9 +33,13 @@ kotlin {
         }
 
         commonTest.dependencies {
+            // 用內建規則跑完整對局的測試。
+            implementation(project(":mahjong-rules:riichi:mahjong-rules-riichi"))
+            implementation(project(":mahjong-rules:taiwan:mahjong-rules-taiwan"))
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
             implementation(project(":testing:testing-mahjong-logic"))
+            implementation(project(":mahjong-rules:riichi:mahjong-rules-riichi-testing"))
             implementation(project(":testing:testing-mahjong-flow"))
         }
     }

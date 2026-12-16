@@ -1,0 +1,44 @@
+package com.doublemoon1119.mahjongcraft.extension
+
+import com.doublemoon1119.mahjongcraft.ai.api.registration.MahjongAiStrategyRegistrar
+import com.doublemoon1119.mahjongcraft.ai.registerBuiltInAiStrategies
+import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.PersistenceRegistrars
+import com.doublemoon1119.mahjongcraft.format.persistence.component.registerBuiltInComponentPersistence
+import com.doublemoon1119.mahjongcraft.format.persistence.component.registerBuiltInComponentViewPersistence
+import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.NetworkDtoRegistrars
+import com.doublemoon1119.mahjongcraft.format.protocol.component.registerBuiltInComponentViewNetworkDtos
+import com.doublemoon1119.mahjongcraft.logic.api.registration.ComponentRegistrar
+import com.doublemoon1119.mahjongcraft.logic.api.registration.MahjongModuleRegistrar
+import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
+import com.doublemoon1119.mahjongcraft.logic.tile.component.registerBuiltInTileComponents
+import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
+
+/**
+ * MahjongCraft 不屬於任何規則的內建整合，所有規則中立的內建登記都寫在這裡。
+ *
+ * - [MahjongExtensionBootstrap.registerAndFreeze] 一律先登記它，啟動報告將它的登記列為內建來源。
+ * - 登記方式與其他 extension 相同，不能覆寫，也不能繞過重複 key 的驗證。
+ */
+internal class BuiltInMahjongExtension : MahjongExtension {
+    override val id: String = MahjongCraftMetadata.id("builtin")
+
+    override fun registerRuleModules(registry: MahjongModuleRegistrar) = Unit
+
+    override fun registerNetworkDtos(registries: NetworkDtoRegistrars) {
+        registerBuiltInComponentViewNetworkDtos(registries.componentViews)
+    }
+
+    override fun registerPersistenceDtos(registries: PersistenceRegistrars) {
+        registerBuiltInComponentPersistence(registries.components)
+        registerBuiltInComponentViewPersistence(registries.componentViews)
+    }
+
+    override fun registerComponents(registry: ComponentRegistrar) {
+        BuiltInComponentOwners.ALL.forEach(registry::registerOwner)
+        registerBuiltInTileComponents(registry)
+    }
+
+    override fun registerAiStrategies(registry: MahjongAiStrategyRegistrar) {
+        registerBuiltInAiStrategies(registry)
+    }
+}

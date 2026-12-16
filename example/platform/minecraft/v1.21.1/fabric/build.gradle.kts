@@ -73,7 +73,7 @@ loom {
             // -PmahjongcraftAutotest 時，debug 模組在遊戲啟動後自動執行測試並關閉遊戲，與本體的開發執行相同。
             environmentVars.putAll(autotestClientEnvironment())
             programArguments.addAll(autotestClientArguments())
-            systemProperties.putAll(autotestSystemProperties())
+            systemProperties.putAll(autotestSystemProperties(modProjects = listOf(project(":minecraft_v1.21.1_fabric"))))
         }
         named("server") {
             // 範例沒有伺服器自動測試，伺服器不帶自動測試開關，平常的開發世界不受影響。
@@ -95,9 +95,9 @@ dependencies {
     runtimeOnly(project(path = ":minecraft_v1.21.1_fabric", configuration = "namedRuntimeElements"))
     implementation(project(":mahjong-extension-api"))
     implementation(project(":minecraft_common"))
-    implementation(project(":example:example-mahjong-extension"))
+    implementation(project(":example:example-rule"))
     implementation(project(":example-minecraft_common"))
-    exampleLibraries(project(":example:example-mahjong-extension"))
+    exampleLibraries(project(":example:example-rule"))
     exampleLibraries(project(":example-minecraft_common"))
     mainModArtifact(project(path = ":minecraft_v1.21.1_fabric", configuration = "runtimeElements"))
     // 開發專用的 debug 模組只在開發執行時載入，讓範例也能使用 debug 指令與自動測試；不進入測試、不打包。

@@ -1,15 +1,14 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryAiFilterDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryArchiveStatusDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryIntegrityFilterDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryOutcomeFilterDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryQueryScopeDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistorySortDirectionDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistorySortFieldDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryAiFilterDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryArchiveStatusDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryIntegrityFilterDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryOutcomeFilterDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryScopeDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortDirectionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortFieldDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.testsupport.mergedJsonResource
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -36,10 +35,7 @@ class HistoryScreenTranslationKeysTest {
             addAll(HistoryArchiveStatusDto.entries.mapNotNull { it.translationKey })
         }
         listOf("en_us", "ja_jp", "zh_cn", "zh_tw").forEach { locale ->
-            val resource = checkNotNull(javaClass.classLoader.getResourceAsStream("assets/mahjongcraft/lang/$locale.json")) {
-                "Missing language resource: $locale"
-            }
-            val translations = Json.parseToJsonElement(resource.bufferedReader().use { it.readText() }).jsonObject
+            val translations = mergedJsonResource("assets/mahjongcraft/lang/$locale.json")
             keys.forEach { key -> assertTrue(key in translations, "$locale is missing $key") }
         }
     }
@@ -76,10 +72,7 @@ class HistoryScreenTranslationKeysTest {
             MinecraftHistoryScreenKeys.RULE_SETTINGS_UNAVAILABLE,
         )
         listOf("en_us", "ja_jp", "zh_cn", "zh_tw").forEach { locale ->
-            val resource = checkNotNull(javaClass.classLoader.getResourceAsStream("assets/mahjongcraft/lang/$locale.json")) {
-                "Missing language resource: $locale"
-            }
-            val translations = Json.parseToJsonElement(resource.bufferedReader().use { it.readText() }).jsonObject
+            val translations = mergedJsonResource("assets/mahjongcraft/lang/$locale.json")
             keys.forEach { key -> assertTrue(key in translations, "$locale is missing $key") }
         }
     }

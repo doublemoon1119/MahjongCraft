@@ -1,13 +1,24 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryIntegrityFilterDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryListResponseDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryMatchSummaryDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryOutcomeFilterDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryParticipantSummaryDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryQueryErrorCodeDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryResultSummaryDto
+import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStoredMatchState
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryIntegrityFilterDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryListResponseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryMatchSummaryDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryOutcomeFilterDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryParticipantSummaryDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryResultSummaryDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryReplayPayloadCodec
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.SqliteHistoryStore
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.query.SqliteHistoryMatchOutcome
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.query.SqliteHistoryQuery
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.query.SqliteHistoryQueryEntry
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.query.SqliteHistorySortDirection
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.query.SqliteHistorySortField
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.query.readHistoryQueryPage
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.PendingHistoryRecord
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.appendPending
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -111,7 +122,7 @@ class HistoryQueryLoadMeasurementTest {
      * @return 正式量測的統計結果。暖機結果不應被使用。
      */
     private suspend fun runLoad(
-        database: SqliteHistoryDatabase,
+        database: SqliteHistoryStore,
         configuration: LoadConfiguration,
         repetition: Int,
         collect: Boolean,
@@ -138,7 +149,7 @@ class HistoryQueryLoadMeasurementTest {
      * @return 該組設定的量測結果。
      */
     private suspend fun runLoadOnServer(
-        database: SqliteHistoryDatabase,
+        database: SqliteHistoryStore,
         configuration: LoadConfiguration,
         repetition: Int,
         collect: Boolean,
@@ -219,7 +230,7 @@ class HistoryQueryLoadMeasurementTest {
      * @param collect 是否收集成功查詢延遲。
      */
     private suspend fun executeRequest(
-        database: SqliteHistoryDatabase,
+        database: SqliteHistoryStore,
         admission: HistoryQueryAdmission,
         managementLease: Mutex,
         policyLease: Mutex,
@@ -513,9 +524,9 @@ class HistoryQueryLoadMeasurementTest {
      *
      * @return 已開啟的 SQLite 資料庫。
      */
-    private fun openFixture(): SqliteHistoryDatabase {
+    private fun openFixture(): SqliteHistoryStore {
         val path = createTempDirectory("mahjongcraft-history-query-load-").resolve("history.sqlite")
-        val database = SqliteHistoryDatabase.open(path)
+        val database = SqliteHistoryStore.open(path)
         val storedEmptyReplay = HistoryReplayPayloadCodec.compress("{}")
         DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
             connection.autoCommit = false

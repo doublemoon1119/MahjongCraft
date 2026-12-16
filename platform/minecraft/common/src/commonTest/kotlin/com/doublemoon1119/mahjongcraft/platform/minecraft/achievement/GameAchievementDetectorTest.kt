@@ -5,22 +5,23 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryActionRes
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinDetails
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.CommittedGameFacts
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.BuiltInRoundOutcomeIds
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.achievement.GameAchievementResolver
-import com.doublemoon1119.mahjongcraft.testing.flow.common.game.history.bundledMatchRanks
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledMatchRanks
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -353,8 +354,8 @@ class GameAchievementDetectorTest {
         val game = fourPlayerGame()
         val (winner) = game.tableState.players
         val registry = GameAchievementResolverRegistryImpl().apply {
-            register(resolver(BuiltInRuleModuleIds.RIICHI) { mapOf(winner.id to setOf("example:rule_win")) })
-            register(resolver(BuiltInRuleModuleIds.TAIWAN) { error("Only the game rule's resolver may run") })
+            register(resolver(RiichiRuleModuleIds.RIICHI) { mapOf(winner.id to setOf("example:rule_win")) })
+            register(resolver(TaiwanRuleModuleIds.TAIWAN) { error("Only the game rule's resolver may run") })
         }
 
         val result = detector(registry).detect(facts(game, HistoryFact.WinSettled(BuiltInRoundOutcomeIds.TSUMO, listOf(winDetails(winner.id)))))
@@ -363,7 +364,7 @@ class GameAchievementDetectorTest {
             expected = setOf(BuiltInAchievementIds.WIN, BuiltInAchievementIds.SELF_DRAW_WIN, "example:rule_win"),
             actual = result.single().achievementIds,
         )
-        assertEquals(BuiltInRuleModuleIds.RIICHI, result.single().ruleModuleId)
+        assertEquals(RiichiRuleModuleIds.RIICHI, result.single().ruleModuleId)
         assertEquals(game.matchId, result.single().matchId)
     }
 
@@ -406,7 +407,7 @@ class GameAchievementDetectorTest {
      * @param players 對局玩家。
      * @return 測試對局。
      */
-    private fun gameOf(players: List<MahjongPlayer>): Game = Game(FakeTableStateFactory.create(players = players, config = RiichiRuleConfig()), GameFlowConfig())
+    private fun gameOf(players: List<MahjongPlayer>): Game = Game(FakeRiichiTableStateFactory.create(players = players, config = RiichiRuleConfig()), GameFlowConfig())
 
     /**
      * 將歷史事實包裝成成果 detector 輸入。

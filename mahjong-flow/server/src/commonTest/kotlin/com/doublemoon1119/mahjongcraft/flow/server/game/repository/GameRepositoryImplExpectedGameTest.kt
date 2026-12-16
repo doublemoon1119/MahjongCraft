@@ -2,14 +2,15 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.repository
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.RuleFailureLedger
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -28,7 +29,7 @@ class GameRepositoryImplExpectedGameTest {
     private val store = AuthoritativeStateStore()
 
     /** 使用真實權威儲存區驗證條件式交易的儲存庫。 */
-    private val repository = componentValidatedGameRepository(store)
+    private val repository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
 
     /** 第一次寫入改變了這一局時，違約的依據是第一次寫入後的對局與版本。 */
     @Test
@@ -275,7 +276,7 @@ class GameRepositoryImplExpectedGameTest {
     fun `invalid components keep the validation failure as the cause`() = runTest {
         val invalid = IllegalArgumentException("invalid component")
         val rejecting = GameRepositoryImpl(AuthoritativeStateStore()) { throw invalid }
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = Uuid.random(),
             players = listOf(FakeMahjongPlayerFactory.create()),
             config = RiichiRuleConfig(),
@@ -292,7 +293,7 @@ class GameRepositoryImplExpectedGameTest {
      * @return 已寫入儲存庫的遊戲。
      */
     private suspend fun createGame(): Game {
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = Uuid.random(),
             players = listOf(FakeMahjongPlayerFactory.create()),
             config = RiichiRuleConfig(),

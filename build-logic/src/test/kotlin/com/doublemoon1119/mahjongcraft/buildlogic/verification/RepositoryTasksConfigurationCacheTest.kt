@@ -146,9 +146,11 @@ class RepositoryTasksConfigurationCacheTest {
             minecraft-mod-version = "1.0.0"
             logic-version = "1.0.0"
             flow-version = "1.0.0"
+            format-version = "1.0.0"
             ai-version = "1.0.0"
             extension-api-version = "1.0.0"
-            bundled-extensions-version = "1.0.0"
+            rules-version = "1.0.0"
+            storage-version = "1.0.0"
             core-java-toolchain = "17"
             kotlin-api-version = "2.4"
             """.trimIndent() + "\n",
@@ -228,6 +230,7 @@ class RepositoryTasksConfigurationCacheTest {
             ":verifyNoDocsTempReferences",
             ":verifyJsonFormatBoundary",
             ":verifyProjectVersionPolicy",
+            ":verifyModuleDependencies",
             ":verifyModuleReadmes",
             ":verifyMarkdownLinks",
             ":verifyMinecraftLangFileKeyOrder",

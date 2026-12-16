@@ -1,14 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.di
 
-import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
-import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandContext
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaims
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.HistoryTilePresentationResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.HistoryTilePresentationResolverImpl
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionExecutor
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiTurnDriver
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomaticDecisionDriver
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomaticGameCommandResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.DefaultExtensionGameCommandContext
@@ -24,7 +20,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPol
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.HandReadinessVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
-import com.doublemoon1119.mahjongcraft.flow.server.game.riichi.DeclareRiichiUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.AutomaticDecisionEvaluator
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerHold
 import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSampleSource
@@ -66,8 +61,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.SetHandSortPrefe
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.StartGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.SubmitRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.UpdatePlayerAutomaticControlsUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateCleaner
-import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateRestorer
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.observer.DefaultObserverViewProjector
@@ -89,7 +82,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.KickPlayerUseCas
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.LeaveRoomUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.ToggleReadyUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.UpdateConfigUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.session.ServerSession
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.ConfiguredMatchAbsenceSettings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
@@ -110,127 +103,98 @@ import org.koin.plugin.module.dsl.scoped
  *   依賴，其他模組讀入的定義不帶 scope 資訊。
  * - scope 內一律使用 `scoped`：同一個存檔中每個型別一份。編譯期檢查把 scope 內的 `factory` 當成沒有 scope 的需求，看不到
  *   scope 內的提供者；這些物件沒有實例狀態，每個存檔一份與每次取用新建的行為相同。
- * - 胡牌後續判定（`WinRoundContinuationResolution`）由平台在每次開啟存檔時組成，用例取得那一份。
+ * - flow server 的服務由每個存檔一份的 [ServerSession] 建立，這裡的定義只把它們交給平台取用；[ServerSession] 需要的平台
+ *   介面由 [ScopeServerSessionPorts] 從同一個 scope 取得。
+ * - 胡牌後續判定（`WinRoundContinuationResolution`）由平台在每次開啟存檔時組成，[ServerSession] 取得那一份。
  * - 設定狀態以預設的有效設定作為初值。
- * - AI 決策執行器的容量依 runtime 平行度計算，同時存在的策略工作上限為 AI 執行緒數的 [AiDecisionExecutor.CAPACITY_PER_THREAD] 倍。
- *   等待上限由 [AiDecisionTimeoutOverrides] 依對局換掉；沒有換掉時使用執行器的上限。
- * - 單局推進管理器以 [AutomatedAdvanceManager.forCoordinator] 將協調器組成推進 callback，
- *   在目前執行階段的作用域與權威狀態調度器上推進遊戲。
+ * - AI 決策的等待上限由 [AiDecisionTimeoutOverrides] 依對局換掉；沒有換掉時使用執行器的上限。
  */
 val worldScopeModule: Module = module {
     scope<WorldScope> {
+        scoped { ServerSession(ScopeServerSessionPorts(this)) }
         scoped<AiDecisionObservers>()
         scoped<AiDecisionTimeoutOverrides>()
-        scoped {
-            val dispatchers = get<CoroutineDispatchers>()
-            AiDecisionExecutor(
-                dispatcher = dispatchers.aiDecision,
-                capacity = dispatchers.aiDecisionParallelism * AiDecisionExecutor.CAPACITY_PER_THREAD,
-                reporter = get(),
-                failurePolicy = get(),
-                observer = get<AiDecisionObservers>(),
-                timeouts = get<AiDecisionTimeoutOverrides>(),
-            )
-        }
-        scoped {
-            AutomatedAdvanceManager.forCoordinator(
-                scope = get<AppCoroutineScope>(),
-                dispatcher = get<CoroutineDispatchers>().main,
-                coordinator = get(),
-                followUp = get(),
-                failureReporter = get(),
-            )
-        }
+        scoped { get<ServerSession>().aiDecisionExecutor }
+        scoped { get<ServerSession>().automatedAdvanceManager }
 
-        scoped<AiTurnDriver>()
-        scoped<AutomaticDecisionDriver>()
-        scoped<AutomaticGameCommandResolver>()
-        scoped<AbortGameUseCase>() bind GameAbortHandler::class
-        scoped<DefaultExtensionGameCommandContext>() bind ExtensionGameCommandContext::class
-        scoped<ExtensionGameCommandExecutor>()
-        scoped<ForcedAutoPlayDriver>()
-        scoped<GameActionCommandMapper>()
-        scoped<GameActionRouter>()
-        scoped<GameFlowCoordinator>()
-        scoped<RuleDecisionAiDriver>()
-        scoped<RoundConclusionFollowUp>()
-        scoped<GameVisibilityPolicyImpl>() bind GameVisibilityPolicy::class
-        scoped<HandReadinessVisibilityPolicy>()
-        scoped<GameRepositoryImpl>() bind GameRepository::class
-        scoped<DeclareRiichiUseCase>()
-        scoped<DeclareAndDiscardUseCase>()
-        scoped<AutomaticDecisionEvaluator>()
-        scoped<ExhaustiveDrawSettlementPresentationService>()
-        scoped<GameDecisionAuthorityResolver>()
-        scoped<GameDecisionAvailabilityService>()
+        scoped<AiTurnDriver> { get<ServerSession>().aiTurnDriver }
+        scoped<AutomaticDecisionDriver> { get<ServerSession>().automaticDecisionDriver }
+        scoped<AutomaticGameCommandResolver> { get<ServerSession>().automaticGameCommandResolver }
+        scoped<AbortGameUseCase> { get<ServerSession>().abortGameUseCase } bind GameAbortHandler::class
+        scoped<DefaultExtensionGameCommandContext> { get<ServerSession>().extensionGameCommandContext } bind ExtensionGameCommandContext::class
+        scoped<ExtensionGameCommandExecutor> { get<ServerSession>().extensionGameCommandExecutor }
+        scoped<ForcedAutoPlayDriver> { get<ServerSession>().forcedAutoPlayDriver }
+        scoped<GameActionCommandMapper> { get<ServerSession>().gameActionCommandMapper }
+        scoped<GameActionRouter> { get<ServerSession>().gameActionRouter }
+        scoped<GameFlowCoordinator> { get<ServerSession>().gameFlowCoordinator }
+        scoped<RuleDecisionAiDriver> { get<ServerSession>().ruleDecisionAiDriver }
+        scoped<RoundConclusionFollowUp> { get<ServerSession>().roundConclusionFollowUp }
+        scoped<GameVisibilityPolicyImpl> { get<ServerSession>().gameVisibilityPolicy } bind GameVisibilityPolicy::class
+        scoped<HandReadinessVisibilityPolicy> { get<ServerSession>().handReadinessVisibilityPolicy }
+        scoped<GameRepositoryImpl> { get<ServerSession>().gameRepository } bind GameRepository::class
+        scoped<DeclareAndDiscardUseCase> { get<ServerSession>().declareAndDiscardUseCase }
+        scoped<AutomaticDecisionEvaluator> { get<ServerSession>().automaticDecisionEvaluator }
+        scoped<ExhaustiveDrawSettlementPresentationService> { get<ServerSession>().exhaustiveDrawSettlementPresentationService }
+        scoped<GameDecisionAuthorityResolver> { get<ServerSession>().gameDecisionAuthorityResolver }
+        scoped<GameDecisionAvailabilityService> { get<ServerSession>().gameDecisionAvailabilityService }
         scoped<DecisionTimerHolds>() bind DecisionTimerHold::class
-        scoped<GameDecisionTimeoutService>()
-        scoped<GameDecisionTimerManager>() bind DecisionTimerSampleSource::class
-        scoped<HandSortPreferenceStore>()
-        scoped<OfflineMatchPause>()
-        scoped<OfflinePauseExpiryService>()
-        scoped<PlayerActionContextResolver>()
-        scoped<PlayerDecisionTimerFactory>()
-        scoped<WinPresentationHandoff>()
-        scoped<RoundConclusionClaims>()
-        scoped<RuleDecisionWinPresentationStager>()
-        scoped<AdvanceAutomaticRuleDecisionUseCase>()
-        scoped<AdvanceRoundUseCase>()
-        scoped<ScheduleRoundConclusionStepUseCase>()
-        scoped<BeginRuleDecisionUseCase>()
-        scoped<DeclareAbortiveDrawUseCase>()
-        scoped<DeclareExhaustiveDrawUseCase>()
-        scoped<DeclareKanUseCase>()
-        scoped<DeclareTsumoUseCase>()
-        scoped<DiscardTileUseCase>()
-        scoped<DrawTileUseCase>()
-        scoped<GetLegalActionsUseCase>()
-        scoped<GetPlayerDecisionOptionsUseCase>()
-        scoped<ResolvePostReactionRoundOutcomeUseCase>()
-        scoped<ConcludeRoundUseCase>()
-        scoped<EndContinuationPresentationWaitUseCase>()
-        scoped<RespondToDiscardUseCase>()
-        scoped<RespondToRobbingUseCase>()
-        scoped<ReturnToRoomUseCase>()
-        scoped<SetHandSortPreferenceUseCase>()
-        scoped<StartGameUseCase>()
-        scoped<SubmitRuleDecisionUseCase>()
-        scoped<UpdatePlayerAutomaticControlsUseCase>()
+        scoped<GameDecisionTimeoutService> { get<ServerSession>().gameDecisionTimeoutService }
+        scoped<GameDecisionTimerManager> { get<ServerSession>().gameDecisionTimerManager } bind DecisionTimerSampleSource::class
+        scoped<HandSortPreferenceStore> { get<ServerSession>().handSortPreferenceStore }
+        scoped<OfflineMatchPause> { get<ServerSession>().offlineMatchPause }
+        scoped<OfflinePauseExpiryService> { get<ServerSession>().offlinePauseExpiryService }
+        scoped<PlayerActionContextResolver> { get<ServerSession>().playerActionContextResolver }
+        scoped<PlayerDecisionTimerFactory> { get<ServerSession>().playerDecisionTimerFactory }
+        scoped<WinPresentationHandoff> { get<ServerSession>().winPresentationHandoff }
+        scoped<RoundConclusionClaims> { get<ServerSession>().roundConclusionClaims }
+        scoped<RuleDecisionWinPresentationStager> { get<ServerSession>().ruleDecisionWinPresentationStager }
+        scoped<AdvanceAutomaticRuleDecisionUseCase> { get<ServerSession>().advanceAutomaticRuleDecisionUseCase }
+        scoped<AdvanceRoundUseCase> { get<ServerSession>().advanceRoundUseCase }
+        scoped<ScheduleRoundConclusionStepUseCase> { get<ServerSession>().scheduleRoundConclusionStepUseCase }
+        scoped<BeginRuleDecisionUseCase> { get<ServerSession>().beginRuleDecisionUseCase }
+        scoped<DeclareAbortiveDrawUseCase> { get<ServerSession>().declareAbortiveDrawUseCase }
+        scoped<DeclareExhaustiveDrawUseCase> { get<ServerSession>().declareExhaustiveDrawUseCase }
+        scoped<DeclareKanUseCase> { get<ServerSession>().declareKanUseCase }
+        scoped<DeclareTsumoUseCase> { get<ServerSession>().declareTsumoUseCase }
+        scoped<DiscardTileUseCase> { get<ServerSession>().discardTileUseCase }
+        scoped<DrawTileUseCase> { get<ServerSession>().drawTileUseCase }
+        scoped<GetLegalActionsUseCase> { get<ServerSession>().getLegalActionsUseCase }
+        scoped<GetPlayerDecisionOptionsUseCase> { get<ServerSession>().getPlayerDecisionOptionsUseCase }
+        scoped<ResolvePostReactionRoundOutcomeUseCase> { get<ServerSession>().resolvePostReactionRoundOutcomeUseCase }
+        scoped<ConcludeRoundUseCase> { get<ServerSession>().concludeRoundUseCase }
+        scoped<EndContinuationPresentationWaitUseCase> { get<ServerSession>().endContinuationPresentationWaitUseCase }
+        scoped<RespondToDiscardUseCase> { get<ServerSession>().respondToDiscardUseCase }
+        scoped<RespondToRobbingUseCase> { get<ServerSession>().respondToRobbingUseCase }
+        scoped<ReturnToRoomUseCase> { get<ServerSession>().returnToRoomUseCase }
+        scoped<SetHandSortPreferenceUseCase> { get<ServerSession>().setHandSortPreferenceUseCase }
+        scoped<StartGameUseCase> { get<ServerSession>().startGameUseCase }
+        scoped<SubmitRuleDecisionUseCase> { get<ServerSession>().submitRuleDecisionUseCase }
+        scoped<UpdatePlayerAutomaticControlsUseCase> { get<ServerSession>().updatePlayerAutomaticControlsUseCase }
 
-        scoped<ServerSessionStateCleaner>()
-        scoped<ServerSessionStateRestorer>()
+        scoped { get<ServerSession>().authority }
 
-        scoped<PlayerMembershipRepositoryImpl>() bind PlayerMembershipRepository::class
+        scoped<PlayerMembershipRepositoryImpl> { get<ServerSession>().playerMembershipRepository } bind PlayerMembershipRepository::class
 
-        scoped<DefaultObserverViewProjector>() bind ObserverViewProjector::class
-        scoped<ObserverViewReplicator>() bind ObserverViewRequester::class
+        scoped<DefaultObserverViewProjector> { get<ServerSession>().observerViewProjector } bind ObserverViewProjector::class
+        scoped<ObserverViewReplicator> { get<ServerSession>().observerViewReplicator } bind ObserverViewRequester::class
         scoped<ObserverVenueInvalidations> { get<ObserverViewReplicator>() }
-        scoped<ObserverResultDelivery>()
-        scoped<ObserverDecisionProjector>()
+        scoped<ObserverResultDelivery> { get<ServerSession>().observerResultDelivery }
+        scoped<ObserverDecisionProjector> { get<ServerSession>().observerDecisionProjector }
 
-        scoped<RoomRepositoryImpl>() bind RoomRepository::class
-        scoped<JoinExternalRoomParticipantUseCase>()
-        scoped<AllowRoomParticipantUseCase>()
-        scoped<AddAiPlayerUseCase>()
-        scoped<ChangeAiStrategyUseCase>()
-        scoped<CreateRoomUseCase>()
-        scoped<JoinRoomUseCase>()
-        scoped<KickPlayerUseCase>()
-        scoped<LeaveRoomUseCase>()
-        scoped<ToggleReadyUseCase>()
-        scoped<UpdateConfigUseCase>()
+        scoped<RoomRepositoryImpl> { get<ServerSession>().roomRepository } bind RoomRepository::class
+        scoped<JoinExternalRoomParticipantUseCase> { get<ServerSession>().joinExternalRoomParticipantUseCase }
+        scoped<AllowRoomParticipantUseCase> { get<ServerSession>().allowRoomParticipantUseCase }
+        scoped<AddAiPlayerUseCase> { get<ServerSession>().addAiPlayerUseCase }
+        scoped<ChangeAiStrategyUseCase> { get<ServerSession>().changeAiStrategyUseCase }
+        scoped<CreateRoomUseCase> { get<ServerSession>().createRoomUseCase }
+        scoped<JoinRoomUseCase> { get<ServerSession>().joinRoomUseCase }
+        scoped<KickPlayerUseCase> { get<ServerSession>().kickPlayerUseCase }
+        scoped<LeaveRoomUseCase> { get<ServerSession>().leaveRoomUseCase }
+        scoped<ToggleReadyUseCase> { get<ServerSession>().toggleReadyUseCase }
+        scoped<UpdateConfigUseCase> { get<ServerSession>().updateConfigUseCase }
 
-        // 使用建構子的預設設定；記錄政策由伺服器啟動流程套用。
-        scoped<HistoryTilePresentationResolverImpl>() bind HistoryTilePresentationResolver::class
-        scoped {
-            AuthoritativeStateStore(
-                tilePresentationResolver = get(),
-                failureReporter = get(),
-                failurePolicy = get(),
-                enforcesVenueWriteProofs = true,
-                startsInitializing = true,
-            )
-        }
+        scoped<HistoryTilePresentationResolverImpl> { get<ServerSession>().historyTilePresentationResolver } bind HistoryTilePresentationResolver::class
+        scoped { get<ServerSession>().authoritativeStateStore }
 
         scoped { MinecraftServerConfigState(MinecraftServerConfig()) }
         scoped<ConfiguredMatchAbsenceSettings>() bind MatchAbsenceSettings::class

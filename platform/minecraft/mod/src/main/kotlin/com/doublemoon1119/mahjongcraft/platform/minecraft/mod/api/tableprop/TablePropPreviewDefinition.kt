@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropKindDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.client.TablePropPreviewProvider
 
 /**
  * 客戶端初始化時登記的一種桌上物件預覽。

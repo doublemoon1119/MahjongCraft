@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.table
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TableLayoutConstants
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropContent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropDimensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropKindDefinition
@@ -189,14 +190,14 @@ class TablePropLayoutTest {
         val touching = seatBlockerLocalBounds(offset, definitions)
         val atCenter = TablePropBounds.of(TablePropTarget("example:center", "example:rule", "example:center", TablePropContent.CustomVariant("default"), 0.0, 0.0, 0.0, 0f), definitions.getValue("example:center").dimensions)
         assertFalse(touching.overlaps(atCenter))
-        assertTrue(touching.overlaps(atCenter.expandedHorizontally(TablePropPresentation.CENTER_GAP)))
+        assertTrue(touching.overlaps(atCenter.expandedHorizontally(TableLayoutConstants.CENTER_PROP_GAP)))
 
         val result = assertIs<TablePropLayoutResult.Success>(presentation(seat, placement("example:center", 0)).targets(definitions))
 
         val center = local(result.targets.single { it.id == "example:center" })
         val centerBounds = TablePropBounds.of(center, definitions.getValue("example:center").dimensions)
         assertTrue(center.x != 0.0 || center.z != 0.0)
-        assertFalse(touching.overlaps(centerBounds.expandedHorizontally(TablePropPresentation.CENTER_GAP)))
+        assertFalse(touching.overlaps(centerBounds.expandedHorizontally(TableLayoutConstants.CENTER_PROP_GAP)))
     }
 
     /** 垂直分層的物件可上下相接而不重疊。 */

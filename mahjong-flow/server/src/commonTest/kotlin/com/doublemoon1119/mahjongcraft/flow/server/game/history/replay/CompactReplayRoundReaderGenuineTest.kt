@@ -6,8 +6,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableResu
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTileAudience
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTilePresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinDetails
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryFactTypeKeys
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.internal.HistoryOutboxEvent
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryFactTypeKeys
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryOutboxEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryActionTypeKeys
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryReplayFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundEvents
@@ -23,14 +23,14 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetai
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailField
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailValue
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuantity
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.HistoryRecordingPersistenceMapper
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.CompactReplayCodec
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.CompactReplayDictionary
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.CompactReplayRoundReader
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.ReplayPresentationNotes
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.ReplayReadError
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.ReplayReadLimits
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.ReplayReadResult
+import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceMapper
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayCodec
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayDictionary
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayRoundReader
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadError
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadLimits
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadResult
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
@@ -39,16 +39,6 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentViewSet
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardComponents
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiHistoryDiscardMarkerIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPlayerTileAreaIds
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.threeplayer.ThreePlayerRiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.tile.RiichiTileComponentViews
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.tile.RiichiTileValues
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile.DiscardEntry
 import com.doublemoon1119.mahjongcraft.logic.table.MatchRoundPosition
 import com.doublemoon1119.mahjongcraft.logic.table.PlayerTileAreas
@@ -59,14 +49,24 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.logic.table.internal.GameInitializer
+import com.doublemoon1119.mahjongcraft.logic.table.platform.GameInitializer
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiHistoryDiscardMarkerIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPlayerTileAreaIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileComponentViews
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeMeldFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.testRoundRandomness
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -126,7 +126,7 @@ class CompactReplayRoundReaderGenuineTest {
     fun `reader projects pulled norths into their tile area`() = runTest {
         val north = FakeIdentifiedTileFactory.create(Tile.Honor.North)
         val kept = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 1))
-        val base = FakeTableStateFactory.create(
+        val base = FakeRiichiTableStateFactory.create(
             players = listOf(
                 FakeMahjongPlayerFactory.create(
                     hand = Hand(tiles = listOf(kept, north)),
@@ -182,7 +182,7 @@ class CompactReplayRoundReaderGenuineTest {
     fun `reader maps replacement rounds and chosen rule decision options`() = runTest {
         val firstRemoved = listOf(FakeIdentifiedTileFactory.create(Tile.Honor.East), FakeIdentifiedTileFactory.create(Tile.Honor.South))
         val secondRemoved = listOf(FakeIdentifiedTileFactory.create(Tile.Honor.West))
-        val base = FakeTableStateFactory.create(
+        val base = FakeRiichiTableStateFactory.create(
             players = listOf(
                 FakeMahjongPlayerFactory.create(hand = Hand(firstRemoved), discardPile = RiichiDiscardPile(), components = riichiDeclarationComponents()),
                 FakeMahjongPlayerFactory.create(hand = Hand(secondRemoved), discardPile = RiichiDiscardPile(), components = riichiDeclarationComponents()),
@@ -278,7 +278,7 @@ class CompactReplayRoundReaderGenuineTest {
         val redFive = FakeIdentifiedTileFactory.create(RiichiTileValues.redFive(Tile.Suit.Dot))
         val kanTiles = List(4) { FakeIdentifiedTileFactory.create(Tile.Honor.White) }
         val closedKan = FakeMeldFactory.create(type = MeldType.ClosedKan, tiles = kanTiles)
-        val base = FakeTableStateFactory.create(
+        val base = FakeRiichiTableStateFactory.create(
             players = listOf(
                 FakeMahjongPlayerFactory.create(hand = Hand(tiles = listOf(redFive), melds = listOf(closedKan)), discardPile = RiichiDiscardPile()),
                 FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile()),
@@ -328,7 +328,7 @@ class CompactReplayRoundReaderGenuineTest {
             tiles = (1..3).map { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, it)) },
             sourceDirection = RelativeDirection.Left,
         )
-        val base = FakeTableStateFactory.create(
+        val base = FakeRiichiTableStateFactory.create(
             players = listOf(
                 FakeMahjongPlayerFactory.create(hand = Hand(tiles = listOf(ponTiles.last()) + chi.tiles, melds = listOf(pon)), discardPile = RiichiDiscardPile()),
                 FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile()),
@@ -733,7 +733,7 @@ class CompactReplayRoundReaderGenuineTest {
         val declared = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Character, 3))
         val taken = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Character, 4))
         val pair = List(2) { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Character, 4)) }
-        val base = FakeTableStateFactory.create(
+        val base = FakeRiichiTableStateFactory.create(
             players = listOf(
                 FakeMahjongPlayerFactory.create(
                     discardPile = RiichiDiscardPile(
@@ -836,7 +836,7 @@ class CompactReplayRoundReaderGenuineTest {
      */
     @Test
     fun `reader selects each round by order when the dealer repeats`() = runTest {
-        val base = FakeTableStateFactory.create(
+        val base = FakeRiichiTableStateFactory.create(
             players = listOf(FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile()), FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile())),
             config = RiichiRuleConfig(),
         )
@@ -891,7 +891,7 @@ class CompactReplayRoundReaderGenuineTest {
 
     /** 建立由正式 [CompactReplayCodec] 產生的重播文件。 */
     private fun fixture(): Fixture {
-        val base = FakeTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile()), FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile())), currentPlayerIndex = 1, config = RiichiRuleConfig())
+        val base = FakeRiichiTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile()), FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile())), currentPlayerIndex = 1, config = RiichiRuleConfig())
         val table = base.copy(players = base.players.reversed())
         val newTile = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 5))
         val changed = table.copy(players = table.players.mapIndexed { index, player -> if (index == 0) player.copy(score = player.score + 100, hand = player.hand.copy(lastDrawn = newTile)) else player })
@@ -918,7 +918,7 @@ class CompactReplayRoundReaderGenuineTest {
     private fun exhaustiveDrawFixture(scores: List<Int>, intermediateScores: List<Int>? = null): Fixture {
         require(scores.size == 2)
         require(intermediateScores == null || intermediateScores.size == 2)
-        val base = FakeTableStateFactory.create(
+        val base = FakeRiichiTableStateFactory.create(
             players = listOf(
                 FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile()),
                 FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile()),
@@ -989,7 +989,7 @@ class CompactReplayRoundReaderGenuineTest {
     private fun terminalCompletionFixture(classification: RoundCompletionClassification): Fixture {
         val concealed = List(2) { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Character, 5)) }
         val discarded = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Character, 9))
-        val base = FakeTableStateFactory.create(
+        val base = FakeRiichiTableStateFactory.create(
             players = listOf(
                 FakeMahjongPlayerFactory.create(hand = Hand(tiles = concealed), discardPile = RiichiDiscardPile()),
                 FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile(_entries = listOf(DiscardEntry(tile = discarded)))),
@@ -1032,7 +1032,7 @@ class CompactReplayRoundReaderGenuineTest {
 
     /** 建立語意上對應反應完成後才成立途中流局的正式 Replay 文件。 */
     private fun postReactionAbortiveDrawFixture(): Fixture {
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             players = List(4) { FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile()) },
             currentPlayerIndex = 1,
             config = RiichiRuleConfig(),
@@ -1092,7 +1092,7 @@ class CompactReplayRoundReaderGenuineTest {
      * @return 正式編碼的測試 Replay fixture。
      */
     private fun continuingWinFixture(useWinRuleEffect: Boolean = false, recordWinSettlement: Boolean = true): Fixture {
-        val base = FakeTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile()), FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile())), currentPlayerIndex = 1, config = RiichiRuleConfig())
+        val base = FakeRiichiTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile()), FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile())), currentPlayerIndex = 1, config = RiichiRuleConfig())
         val table = base.reversedScores(25000)
         val winner = table.players.first()
         val beforeWin = table.copy(players = table.players.map { player -> player.copy(score = 24000) })

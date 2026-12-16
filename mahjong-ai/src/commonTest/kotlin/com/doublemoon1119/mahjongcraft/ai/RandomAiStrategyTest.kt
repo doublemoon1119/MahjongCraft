@@ -12,15 +12,15 @@ import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RIICHI_GAME_ACTION
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RIICHI_GAME_ACTION
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.random.Random
 import kotlin.test.Test
@@ -71,7 +71,7 @@ class RandomAiStrategyTest {
         discardReactionCommands: List<GameCommand.RespondToDiscard> = emptyList(),
     ): AiDecisionContext {
         val self = FakeMahjongPlayerFactory.create(id = selfId, hand = hand)
-        val table = FakeTableStateFactory.create(players = listOf(self))
+        val table = FakeRiichiTableStateFactory.create(players = listOf(self))
         return AiDecisionContext(
             snapshot = table.toSnapshot(setOf(selfId)),
             selfId = selfId,
@@ -308,7 +308,7 @@ class RandomAiStrategyTest {
     /** 驗證策略會使用明確注入的 registry 將第三方動作轉成命令。 */
     @Test
     fun `test own turn uses explicitly injected extension action handler`() = runTest {
-        val registry = ExtensionGameActionAiRegistry(MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }).apply {
+        val registry = ExtensionGameActionAiRegistry(MahjongModuleRegistryImpl().also(::registerBundledRuleModules)).apply {
             register(ExtensionGameActionAiDefinition(TestExtensionAction::class) { _, _, _ -> listOf(ExtensionCommandCandidate(GameCommand.Extension(TestExtensionCommand))) })
             freeze()
         }

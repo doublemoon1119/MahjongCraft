@@ -673,10 +673,12 @@ Third-party seat providers create public identity and geometry values. MahjongCr
 requests through its internal factories. Preserve those constructor and factory boundaries when
 extending the seating API.
 
-`MahjongCraftInternalApi` marks public declarations needed only between MahjongCraft's own modules.
-It requires explicit opt-in at error level. Opt in at the calling file, not across a whole module;
-example integrations do not opt in. The signature remains in the ABI reference, but its internal
-behavior is outside the compatibility promise.
+Public declarations needed only between MahjongCraft's own modules carry the core's
+`@MahjongCraftPlatformApi` marker. It requires opt-in at error level; MahjongCraft's own modules opt in
+through the build, and built-in rules and example integrations do not. Marked declarations are left out of
+the ABI reference and are outside the compatibility promise. Members of an extension-visible class that
+only MahjongCraft may call, such as the table controller state's presentation timelines, are also hidden
+from Java with `@JvmSynthetic`.
 
 Check shared changes against every affected Minecraft target. For example, a Fabric 1.20.1 check covers
 its loaded common modules and Fabric adapter; it does not verify another loader's native types.

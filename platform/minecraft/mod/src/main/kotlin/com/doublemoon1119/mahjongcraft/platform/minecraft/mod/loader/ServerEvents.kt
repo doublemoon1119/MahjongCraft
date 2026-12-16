@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.MahjongCraftInternalApi
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import com.mojang.brigadier.CommandDispatcher
 import net.minecraft.commands.CommandSourceStack
@@ -164,6 +164,6 @@ interface ServerEvents {
      * @param kind 之後登記的監聽器的種類。
      * @return 以 [kind] 登記的事件來源。
      */
-    @MahjongCraftInternalApi
+    @MahjongCraftPlatformApi
     fun withEntryKind(kind: WorldEntryKind): ServerEvents = this
 }

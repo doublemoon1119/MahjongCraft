@@ -1,23 +1,23 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state
 
+import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlRequestSender
+import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlStateStore
+import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlUpdateCoordinator
 import com.doublemoon1119.mahjongcraft.flow.client.game.ClientDecisionTimerStateStore
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.internal.RoomSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.AutomaticControlResyncRequest
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.AutomaticControlUpdateRequest
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomSnapshot
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
-import com.doublemoon1119.mahjongcraft.flow.network.dto.config.toDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlResyncRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlSnapshotDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateRequestDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverAutomaticControlDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverBaseDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverViewPayloadDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.flow.network.dto.snapshot.toDto
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiGameAction
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.format.protocol.config.toDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlSnapshotDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverAutomaticControlDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverBaseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverViewPayloadDto
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.toDto
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftRuleTileAppearanceDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTileSetAppearanceDefinition
@@ -26,8 +26,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionActionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionActionTileSelectionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.ClientAutomaticControlRequestSender
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.ClientAutomaticControlUpdateCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.ClientDecisionPromptStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ClientTileAppearanceResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.ClientTableSpaceObstructionStore
@@ -36,9 +34,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSpaceCellDt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSpaceObstructionPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.BuiltInMinecraftTileAppearances
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistryImpl
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameAction
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -67,10 +68,10 @@ class ClientTableViewReceiverTest {
     /** 牌組外觀。 */
     private val tileAppearances = ClientTileAppearanceResolver(
         stateStore = stateStore,
-        moduleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
+        moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
         tileAssetRegistry = MinecraftTileAssetRegistryImpl().apply {
             register(MinecraftTileSetAppearanceDefinition(id = RIICHI_APPEARANCE, coverTextureId = "example:tile/cover", unknownFaceTextureId = "example:tile/hidden"))
-            register(MinecraftRuleTileAppearanceDefinition(BuiltInRuleModuleIds.RIICHI, RIICHI_APPEARANCE))
+            register(MinecraftRuleTileAppearanceDefinition(RiichiRuleModuleIds.RIICHI, RIICHI_APPEARANCE))
         },
     )
 
@@ -111,7 +112,7 @@ class ClientTableViewReceiverTest {
         assertNotNull(characters.find(TABLE_B))
         assertTrue(obstructions.isObstructed(TABLE_B))
         assertEquals(RIICHI_APPEARANCE, tileAppearances.resolve(TABLE_B).id)
-        assertEquals(TABLE_B.toString(), automaticControl.snapshot()?.gameId)
+        assertEquals(TABLE_B, automaticControl.snapshot()?.gameId)
         assertEquals(TABLE_B, decisionTimers.state?.gameId)
         assertEquals(TABLE_B, decisionPrompts.gameId)
     }
@@ -248,10 +249,35 @@ class ClientTableViewReceiverTest {
     fun `views apply the automatic control component`() {
         stateStore.beginEpoch(EPOCH)
         receiver.receive(view(TABLE_A, base = null, automaticControl = ObserverAutomaticControlDto.Active(controlSnapshot(TABLE_A))))
-        assertEquals(TABLE_A.toString(), automaticControl.snapshot()?.gameId)
+        assertEquals(TABLE_A, automaticControl.snapshot()?.gameId)
 
         receiver.receive(view(TABLE_A, base = null, automaticControl = ObserverAutomaticControlDto.None))
         assertNull(automaticControl.snapshot())
+    }
+
+    /** 舊輪次的視圖附帶識別碼無效的自動操作設定時，照樣先被丟棄，不拋出。 */
+    @Test
+    fun `a stale view with an invalid automatic control id is dropped without throwing`() {
+        stateStore.beginEpoch(EPOCH)
+        val invalid = controlSnapshot(TABLE_A).copy(gameId = "not-a-uuid")
+
+        receiver.receive(view(TABLE_A, ObserverBaseDto.Vacant, epoch = EPOCH - 1, automaticControl = ObserverAutomaticControlDto.Active(invalid)))
+
+        assertNull(automaticControl.snapshot())
+    }
+
+    /** 目前輪次的視圖附帶識別碼無效的自動操作設定時，只略過自動操作設定，視圖其餘部分照常套用。 */
+    @Test
+    fun `an invalid automatic control id skips only the control component`() {
+        stateStore.beginEpoch(EPOCH)
+        receiver.receive(view(TABLE_A, base = null, automaticControl = ObserverAutomaticControlDto.Active(controlSnapshot(TABLE_A))))
+        receiver.receive(open(TABLE_A))
+        val invalid = controlSnapshot(TABLE_A).copy(matchId = "not-a-uuid")
+
+        receiver.receive(view(TABLE_A, ObserverBaseDto.Vacant, automaticControl = ObserverAutomaticControlDto.Active(invalid)))
+
+        assertEquals(TABLE_A, automaticControl.snapshot()?.gameId)
+        assertEquals(listOf(TABLE_A), screens.opened)
     }
 
     /** 填好一張桌子在本機的所有資料：對局視圖、開啟位置、角色外觀、阻擋標示、牌外觀、自動操作、計時與提示。 */
@@ -285,7 +311,7 @@ class ClientTableViewReceiverTest {
 
     /** 一人對局的內容。 */
     private fun game(tableId: Uuid): ObserverBaseDto.Game {
-        val snapshot = FakeTableStateFactory.create(id = tableId, players = listOf(FakeMahjongPlayerFactory.create()), config = RiichiRuleConfig())
+        val snapshot = FakeRiichiTableStateFactory.create(id = tableId, players = listOf(FakeMahjongPlayerFactory.create()), config = RiichiRuleConfig())
             .toSnapshot(visibleHandPlayerIds = emptySet())
         return ObserverBaseDto.Game(
             matchId = Uuid.random().toString(),
@@ -345,7 +371,7 @@ class ClientTableViewReceiverTest {
     )
 
     /** 本人自動操作的快照。 */
-    private fun controlSnapshot(tableId: Uuid) = AutomaticControlSnapshotDto(tableId.toString(), "match-1", "mahjongcraft:riichi", 1L, emptySet(), emptySet())
+    private fun controlSnapshot(tableId: Uuid) = AutomaticControlSnapshotDto(tableId.toString(), MATCH_ID.toString(), "mahjongcraft:riichi", 1L, emptySet(), emptySet())
 
     /** 記錄開關的畫面動作。 */
     private class RecordingScreens : ClientTableScreens {
@@ -366,9 +392,9 @@ class ClientTableViewReceiverTest {
 
     /** 不送出任何要求的自動操作送出端。 */
     private object IgnoringRequestSender : ClientAutomaticControlRequestSender {
-        override fun send(request: AutomaticControlUpdateRequestDto) = Unit
+        override fun send(request: AutomaticControlUpdateRequest) = Unit
 
-        override fun requestResync(request: AutomaticControlResyncRequestDto) = Unit
+        override fun requestResync(request: AutomaticControlResyncRequest) = Unit
     }
 
     /** 固定時間。 */
@@ -388,6 +414,9 @@ class ClientTableViewReceiverTest {
 
         /** 另一張測試桌。 */
         val TABLE_B: Uuid = Uuid.parse("00000000-0000-0000-0000-0000000000b1")
+
+        /** 自動操作快照所屬的場次。 */
+        val MATCH_ID: Uuid = Uuid.parse("00000000-0000-0000-0000-0000000000c1")
 
         /** 第三張測試桌。 */
         val TABLE_C: Uuid = Uuid.parse("00000000-0000-0000-0000-0000000000c1")

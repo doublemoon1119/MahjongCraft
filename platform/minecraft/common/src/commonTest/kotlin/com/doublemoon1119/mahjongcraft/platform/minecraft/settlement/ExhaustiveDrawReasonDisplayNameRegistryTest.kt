@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.settlement
 
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.BuiltInExhaustiveDrawReasonTranslationKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.ExhaustiveDrawReasonDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.ExhaustiveDrawSettlementStatusLabels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.ExhaustiveDrawSettlementStatusLabelsDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.RiichiTranslationKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiTranslationKeys
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -18,9 +18,9 @@ class ExhaustiveDrawReasonDisplayNameRegistryTest {
     fun `registers every built-in riichi reason with a stable translation key`() {
         val registry = ExhaustiveDrawReasonDisplayNameRegistryImpl()
 
-        BundledRiichiMinecraftExtension.registerExhaustiveDrawReasonDisplayNames(registry)
+        RiichiMinecraftMahjongExtension.registerExhaustiveDrawReasonDisplayNames(registry)
 
-        assertEquals(MinecraftMessageKeys.EXHAUSTIVE_DRAW_REASON_NORMAL, registry.find(RiichiExhaustiveDrawReason.Normal.id))
+        assertEquals(BuiltInExhaustiveDrawReasonTranslationKeys.NORMAL, registry.find(RiichiExhaustiveDrawReason.Normal.id))
         assertEquals(RiichiTranslationKeys.ACTION_KYUUSHU_KYUUHAI, registry.find(RiichiExhaustiveDrawReason.KyuushuKyuuhai.id))
         assertEquals(RiichiTranslationKeys.EXHAUSTIVE_DRAW_SUUFON_RENDA, registry.find(RiichiExhaustiveDrawReason.SuufonRenda.id))
         assertEquals(RiichiTranslationKeys.EXHAUSTIVE_DRAW_SUUKAN_NAGARE, registry.find(RiichiExhaustiveDrawReason.SuukanNagare.id))

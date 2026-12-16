@@ -1,13 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.ObserverBaseDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.rule.internal.NetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverBaseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInRuleModuleIds
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.taiwan.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftRuleTileAppearanceDefinition
@@ -17,9 +14,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.apply
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.applyView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.bundledClientRegistries
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistryImpl
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.uuid.Uuid
@@ -134,12 +135,12 @@ class ClientTileAppearanceResolverTest {
     /** 建立不依賴 Minecraft client 的 resolver 測試 fixture。 */
     private fun fixture(): Pair<ClientTileAppearanceResolver, ClientMahjongStateStore> {
         val store = ClientMahjongStateStore(registries)
-        val modules = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() }
+        val modules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val assets = MinecraftTileAssetRegistryImpl().apply {
             register(riichiAppearance())
             register(taiwanAppearance())
-            register(MinecraftRuleTileAppearanceDefinition(BuiltInRuleModuleIds.RIICHI, RIICHI_APPEARANCE))
-            register(MinecraftRuleTileAppearanceDefinition(BuiltInRuleModuleIds.TAIWAN, TAIWAN_APPEARANCE))
+            register(MinecraftRuleTileAppearanceDefinition(RiichiRuleModuleIds.RIICHI, RIICHI_APPEARANCE))
+            register(MinecraftRuleTileAppearanceDefinition(TaiwanRuleModuleIds.TAIWAN, TAIWAN_APPEARANCE))
         }
         return ClientTileAppearanceResolver(store, modules, assets) to store
     }
@@ -149,12 +150,12 @@ class ClientTileAppearanceResolverTest {
         tableId: Uuid,
         config: MahjongRuleConfig,
     ): TableStateSnapshot = when (config) {
-        is RiichiRuleConfig -> FakeTableStateFactory.create(
+        is RiichiRuleConfig -> FakeRiichiTableStateFactory.create(
             id = tableId,
             players = listOf(FakeMahjongPlayerFactory.create()),
             config = config,
         ).toSnapshot(visibleHandPlayerIds = emptySet())
-        is TaiwanRuleConfig -> FakeTableStateFactory.create(
+        is TaiwanRuleConfig -> FakeRiichiTableStateFactory.create(
             id = tableId,
             players = listOf(FakeMahjongPlayerFactory.create()),
             config = config,

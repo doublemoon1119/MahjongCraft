@@ -15,7 +15,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
  * @property decisionTimerManager 對局決策計時器管理器。
  * @property offlineMatchPause 全員離線暫停的計時紀錄。
  */
-class ServerSessionStateCleaner(
+internal class ServerSessionStateCleaner(
     private val stateStore: AuthoritativeStateStore,
     private val membershipRepository: PlayerMembershipRepository,
     private val decisionTimerManager: GameDecisionTimerManager,

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.table
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.BuiltInTablePropKinds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropContent
@@ -141,8 +142,8 @@ class TablePropSyncTest {
             seatLayout = MahjongTableSeatLayout.FOUR_PLAYER,
             seatIndex = 2,
             anchor = TableSeatAnchor.MELD_CORNER,
-            offset = (placement.location as TablePropLocation.Seat).offset,
-            yawOffset = placement.location.yawOffset,
+            offset = assertIs<TablePropLocation.Seat>(placement.location).offset,
+            yawOffset = assertIs<TablePropLocation.Seat>(placement.location).yawOffset,
         )
         val result = assertIs<TablePropLayoutResult.Success>(
             value = presentation.targets(

@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryListResponseDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundEventsResponseDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRoundStateResponseDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistoryRuleSettingsResponseDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.HistorySummaryResponseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryListResponseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsResponseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateResponseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRuleSettingsResponseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySummaryResponseDto
 
 /** 客戶端歷史查詢的載入與配對結果。 */
 sealed interface ClientHistoryQueryState {

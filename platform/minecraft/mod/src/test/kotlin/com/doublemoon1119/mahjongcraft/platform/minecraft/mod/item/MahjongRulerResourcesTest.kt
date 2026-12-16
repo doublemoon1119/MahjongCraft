@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.testsupport.mergedJsonResource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.DataPackLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ruler.MahjongRulerColor
 import kotlinx.serialization.json.Json
@@ -55,7 +56,7 @@ class MahjongRulerResourcesTest {
             "advancements.mahjongcraft.mahjong.ruler_hit.description",
         )
         LOCALES.forEach { locale ->
-            val translations = resource("assets/mahjongcraft/lang/$locale.json").jsonObject
+            val translations = mergedJsonResource("assets/mahjongcraft/lang/$locale.json")
             keys.forEach { key -> assertTrue(key in translations, "$locale is missing $key") }
         }
     }

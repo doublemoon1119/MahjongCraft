@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.guide.MinecraftGuideScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.previewPrompt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideViewer
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.contents.TranslatableContents
@@ -13,7 +14,7 @@ import kotlin.uuid.Uuid
 /** 驗證「麻將基礎」頁的牌例前後一致。 */
 class GuidePagesTest {
     /** 「麻將基礎」頁的區塊。 */
-    private val basics = GuidePages.blocks(GuideTab.BASICS, GuideViewer(id = Uuid.fromLongs(0L, 1L), name = "Viewer"))
+    private val basics = GuidePages.blocks(GuideTab.BASICS, GuideViewer(id = Uuid.fromLongs(0L, 1L), name = "Viewer"), declarationTileChoiceExample = null)
 
     /** 摸到東、打出北之後，手牌仍是 13 張，而且正好是開始的手牌換掉北、加上東。 */
     @Test
@@ -105,4 +106,16 @@ class GuidePagesTest {
      * @return 翻譯鍵。
      */
     private fun key(text: Component): String = (text.contents as TranslatableContents).key
+
+    /** 有宣告選牌範例時「對局中的操作」介紹這種宣告並附上範例；沒有時整段略過。 */
+    @Test
+    fun `the declaration section follows the registered example`() {
+        val example = previewPrompt(triggerTileAssetKey = "m1", fromLeftPlayer = false, actions = emptyList(), ruleModuleId = null)
+
+        val section = GuidePages.declarationTileChoice(example)
+
+        assertEquals(4, section.size)
+        assertEquals(GuideBlock.DecisionPanel(example), section.last())
+        assertTrue(GuidePages.declarationTileChoice(null).isEmpty())
+    }
 }

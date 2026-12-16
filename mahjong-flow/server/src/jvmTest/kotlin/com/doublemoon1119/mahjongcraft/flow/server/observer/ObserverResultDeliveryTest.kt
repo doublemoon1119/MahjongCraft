@@ -44,12 +44,12 @@ class ObserverResultDeliveryTest {
         fixture.reveal()
         val connection = fixture.connect(hostId)
 
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertTrue(fixture.sender.sent.isEmpty())
 
         assertEquals(1, fixture.reveal())
         assertTrue(fixture.sender.sent.isEmpty())
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(listOf<Sent>(Sent.Round(connection, game.matchId, 1)), fixture.sender.sent)
     }
 
@@ -63,11 +63,11 @@ class ObserverResultDeliveryTest {
         fixture.reveal()
         fixture.finish()
 
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertTrue(fixture.sender.sent.isEmpty(), "Results wait while the match's own final is still pending")
 
         assertEquals(1, fixture.drain())
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(
             expected = listOf(Sent.Round(connection, game.matchId, 0), Sent.Round(connection, game.matchId, 1), Sent.Match(connection, game.matchId)),
             actual = fixture.sender.sent,
@@ -85,11 +85,11 @@ class ObserverResultDeliveryTest {
         fixture.reveal()
         fixture.sender.outcomes += ObserverResultSendOutcome.Deferred(packets = 0)
 
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertTrue(fixture.sender.sent.isEmpty())
 
         fixture.sender.outcomes += ObserverResultSendOutcome.Skipped
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(listOf<Sent>(Sent.Round(connection, game.matchId, 1), Sent.Round(connection, game.matchId, 2)), fixture.sender.sent)
     }
 
@@ -104,7 +104,7 @@ class ObserverResultDeliveryTest {
         fixture.finish()
         fixture.drain()
 
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(listOf(Sent.Round(host, game.matchId, 0), Sent.Match(host, game.matchId)), fixture.sender.sent)
     }
 
@@ -147,7 +147,7 @@ class ObserverResultDeliveryTest {
         val guest = fixture.connect(guestId)
         fixture.drain()
 
-        repeat(3) { fixture.delivery.tick() }
+        repeat(3) { fixture.delivery.drain() }
         assertEquals(listOf<Sent>(Sent.Match(host, game.matchId)), fixture.sender.sent)
         assertTrue(fixture.sender.attempts.none { it.connection === guest })
     }
@@ -162,7 +162,7 @@ class ObserverResultDeliveryTest {
         val guest = fixture.audience.connect(guestId).also { fixture.delivery.register(it, watermark) }
         fixture.drain()
 
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(listOf<Sent>(Sent.Match(guest, game.matchId)), fixture.sender.sent)
     }
 
@@ -177,11 +177,11 @@ class ObserverResultDeliveryTest {
         val second = fixture.start(game())
         fixture.reveal()
 
-        repeat(2) { fixture.delivery.tick() }
+        repeat(2) { fixture.delivery.drain() }
         assertTrue(fixture.sender.sent.isEmpty())
 
         fixture.drain()
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(
             expected = listOf(Sent.Round(host, first.matchId, 0), Sent.Match(host, first.matchId), Sent.Round(host, second.matchId, 0)),
             actual = fixture.sender.sent,
@@ -197,11 +197,11 @@ class ObserverResultDeliveryTest {
         fixture.finish()
         val second = fixture.start(game())
         fixture.reveal()
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertTrue(fixture.sender.sent.isEmpty())
 
         fixture.store.acknowledgeMatchResult(fixture.store.pendingMatchResultFacts(1).single().sequence)
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(listOf<Sent>(Sent.Round(host, second.matchId, 0)), fixture.sender.sent)
     }
 
@@ -215,11 +215,11 @@ class ObserverResultDeliveryTest {
         val fact = fixture.store.pendingMatchResultFacts(1).single()
         assertTrue(fixture.delivery.admitMatch(fact, fixture.source))
 
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertTrue(fixture.sender.sent.isEmpty())
 
         fixture.store.acknowledgeMatchResult(fact.sequence)
-        repeat(2) { fixture.delivery.tick() }
+        repeat(2) { fixture.delivery.drain() }
         assertEquals(listOf<Sent>(Sent.Match(host, game.matchId)), fixture.sender.sent)
     }
 
@@ -231,14 +231,14 @@ class ObserverResultDeliveryTest {
         val host = fixture.connect(hostId)
         fixture.reveal()
         fixture.sender.outcomes += ObserverResultSendOutcome.Deferred(packets = 0)
-        fixture.delivery.tick()
+        fixture.delivery.drain()
 
         val next = fixture.start(game())
         fixture.reveal()
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(listOf<Sent>(Sent.Round(host, aborted.matchId, 0), Sent.Round(host, next.matchId, 0)), fixture.sender.sent)
 
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(listOf(aborted.matchId), fixture.listener.retired)
     }
 
@@ -253,11 +253,11 @@ class ObserverResultDeliveryTest {
         fixture.reveal()
         fixture.finish()
         fixture.drain()
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         val host = fixture.connect(hostId)
 
         assertEquals(1, fixture.reveal())
-        repeat(2) { fixture.delivery.tick() }
+        repeat(2) { fixture.delivery.drain() }
         assertEquals(
             expected = listOf(Sent.Round(guest, game.matchId, 0), Sent.Match(guest, game.matchId), Sent.Round(host, game.matchId, 1)),
             actual = fixture.sender.sent,
@@ -273,18 +273,18 @@ class ObserverResultDeliveryTest {
         fixture.reveal()
         fixture.finish()
         fixture.drain()
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertTrue(fixture.listener.retired.isEmpty(), "The current match is kept")
 
         fixture.store.putRoom(venueId, testRoom(venueId, hostId, listOf(guestId)).copy(lastMatchId = game.matchId))
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(listOf(game.matchId), fixture.listener.retired)
 
         val empty = Fixture()
         val unattended = empty.start(game())
         empty.reveal()
         empty.store.putRoom(venueId, testRoom(venueId, hostId, listOf(guestId)))
-        empty.delivery.tick()
+        empty.delivery.drain()
         assertEquals(listOf(unattended.matchId), empty.listener.retired)
     }
 
@@ -299,16 +299,16 @@ class ObserverResultDeliveryTest {
             fixture.start(game()).also {
                 fixture.finish()
                 fixture.drain()
-                fixture.delivery.tick()
+                fixture.delivery.drain()
             }
         }
         fixture.store.putRoom(venueId, testRoom(venueId, hostId, listOf(guestId)))
-        repeat(3) { fixture.delivery.tick() }
+        repeat(3) { fixture.delivery.drain() }
         assertEquals(matches.map<Game, Sent> { Sent.Match(host, it.matchId) }, fixture.sender.sent)
         assertTrue(fixture.listener.retired.isEmpty())
 
         fixture.sender.script = { null }
-        repeat(3) { fixture.delivery.tick() }
+        repeat(3) { fixture.delivery.drain() }
         assertEquals(matches.map<Game, Sent> { Sent.Match(guest, it.matchId) }, fixture.sender.sent.filter { it.connection === guest })
         assertEquals(matches.map { it.matchId }, fixture.listener.retired)
     }
@@ -323,14 +323,14 @@ class ObserverResultDeliveryTest {
         val ended = game.copy(isMatchOver = true, matchResult = fixture.matchResult(game))
 
         fixture.store.load(AuthoritativeStateSnapshot(games = mapOf(venueId to ended)))
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertTrue(fixture.sender.sent.isEmpty())
         assertEquals(listOf(game.matchId), fixture.listener.retired)
         assertEquals(0, fixture.store.pendingMatchResultFacts(1).size)
 
         fixture.store.load(AuthoritativeStateSnapshot(games = mapOf(venueId to game)))
         assertEquals(0, fixture.reveal())
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(listOf<Sent>(Sent.Round(host, game.matchId, 0)), fixture.sender.sent)
         assertEquals(fixture.store.published.value.loadGeneration, fixture.sender.loadGenerations.single())
     }
@@ -344,20 +344,20 @@ class ObserverResultDeliveryTest {
         fixture.reveal()
         fixture.invalidated += venueId
 
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertTrue(fixture.sender.attempts.isEmpty())
 
         fixture.invalidated.clear()
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(listOf<Sent>(Sent.Round(host, game.matchId, 0)), fixture.sender.sent)
 
         fixture.reveal()
         fixture.invalidated += venueId
         fixture.sender.replaced += fixture.source
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         fixture.invalidated.clear()
         fixture.sender.replaced.clear()
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(1, fixture.sender.attempts.size)
     }
 
@@ -376,7 +376,7 @@ class ObserverResultDeliveryTest {
 
         assertEquals(ObserverRoundDeliveryState.PENDING, state(old, 0))
         fixture.sender.outcomes += ObserverResultSendOutcome.Skipped
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(ObserverRoundDeliveryState.PASSED, state(old, 0), "A permanently skipped round is passed")
         assertEquals(ObserverRoundDeliveryState.PASSED, state(old, 1))
         assertEquals(ObserverRoundDeliveryState.PASSED, state(guest, 1))
@@ -402,24 +402,24 @@ class ObserverResultDeliveryTest {
 
         fixture.reveal()
         fixture.sender.outcomes += ObserverResultSendOutcome.BudgetShort
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(ObserverRoundDeliveryState.PENDING, state(0), "Short of packets")
         fixture.sender.outcomes += ObserverResultSendOutcome.Deferred(packets = 1)
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(ObserverRoundDeliveryState.PENDING, state(0), "Deferred after a partial send")
         fixture.invalidated += venueId
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(ObserverRoundDeliveryState.PENDING, state(0), "A pending invalidation")
         fixture.invalidated.clear()
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(ObserverRoundDeliveryState.PASSED, state(0))
 
         fixture.reveal()
         fixture.finish()
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(ObserverRoundDeliveryState.PENDING, state(1), "Paused by the match's unacknowledged final")
         fixture.drain()
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(ObserverRoundDeliveryState.PASSED, state(1))
     }
 
@@ -431,12 +431,12 @@ class ObserverResultDeliveryTest {
         val host = fixture.connect(hostId)
         fixture.reveal()
         val generation = fixture.store.published.value.loadGeneration
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(ObserverRoundDeliveryState.PASSED, fixture.delivery.roundDeliveryState(host, venueId, generation, game.matchId, 0))
 
         fixture.store.load(AuthoritativeStateSnapshot(games = mapOf(venueId to game)))
         assertEquals(ObserverRoundDeliveryState.GONE, fixture.delivery.roundDeliveryState(host, venueId, generation, game.matchId, 0), "Before the delivery has synchronised")
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(ObserverRoundDeliveryState.GONE, fixture.delivery.roundDeliveryState(host, venueId, generation, game.matchId, 0))
     }
 
@@ -451,11 +451,11 @@ class ObserverResultDeliveryTest {
         val replacement = fixture.connect(hostId)
         fixture.delivery.unregister(guest)
 
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertTrue(fixture.sender.attempts.isEmpty())
 
         fixture.reveal()
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(listOf<Sent>(Sent.Round(replacement, game.matchId, 1)), fixture.sender.sent)
         assertTrue(fixture.sender.attempts.none { it.connection === old || it.connection === guest })
     }
@@ -468,9 +468,9 @@ class ObserverResultDeliveryTest {
         val connections = List(40) { fixture.connect(if (it == 0) hostId else Uuid.random()) }
         fixture.reveal(result = fixture.roundResult(game).copy(ranking = connections.map { it.observerId }.toRanking()))
 
-        fixture.delivery.tick()
-        assertTrue(fixture.sender.packets <= ObserverResultDelivery.TICK_PACKET_LIMIT)
-        fixture.delivery.tick()
+        fixture.delivery.drain()
+        assertTrue(fixture.sender.packets <= ObserverResultDelivery.DRAIN_PACKET_LIMIT)
+        fixture.delivery.drain()
         assertEquals(connections.toSet(), fixture.sender.sent.map { it.connection }.toSet())
         assertEquals(connections.size, fixture.sender.sent.size)
     }
@@ -480,14 +480,14 @@ class ObserverResultDeliveryTest {
     fun `a result short of packets is retried first on the next tick`() = runTest {
         val fixture = Fixture()
         val game = fixture.start(game())
-        val failing = List(ObserverResultDelivery.TICK_PACKET_LIMIT - 1) { fixture.connect(Uuid.random()) }
+        val failing = List(ObserverResultDelivery.DRAIN_PACKET_LIMIT - 1) { fixture.connect(Uuid.random()) }
         val healthy = fixture.connect(hostId)
         fixture.sender.script = { call -> ObserverResultSendOutcome.Deferred(packets = 1).takeIf { call.connection in failing } }
         fixture.reveal(result = fixture.roundResult(game).copy(ranking = (failing + healthy).map { it.observerId }.toRanking()))
 
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertTrue(fixture.sender.sent.isEmpty())
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(listOf<Sent>(Sent.Round(healthy, game.matchId, 0)), fixture.sender.sent)
     }
 
@@ -498,12 +498,12 @@ class ObserverResultDeliveryTest {
         val game = fixture.start(game())
         val host = fixture.connect(hostId)
         repeat(BACKLOG_ROUNDS) { fixture.reveal() }
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         val guest = fixture.connect(guestId)
         fixture.finish()
         fixture.drain()
 
-        repeat(2) { fixture.delivery.tick() }
+        repeat(2) { fixture.delivery.drain() }
         assertTrue(Sent.Match(guest, game.matchId) in fixture.sender.sent)
         assertTrue(Sent.Match(host, game.matchId) !in fixture.sender.sent, "The host still has a backlog")
     }
@@ -521,9 +521,9 @@ class ObserverResultDeliveryTest {
             null
         }
 
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         fixture.drain()
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(listOf<Sent>(Sent.Round(host, game.matchId, 0), Sent.Match(host, game.matchId)), fixture.sender.sent)
     }
 
@@ -538,10 +538,10 @@ class ObserverResultDeliveryTest {
         fixture.drain()
         fixture.sender.outcomes += ObserverResultSendOutcome.Sent(ROUND_PACKETS)
         fixture.sender.outcomes += ObserverResultSendOutcome.Skipped
-        fixture.delivery.tick()
+        fixture.delivery.drain()
 
         fixture.reveal()
-        repeat(2) { fixture.delivery.tick() }
+        repeat(2) { fixture.delivery.drain() }
         assertEquals(listOf<Sent>(Sent.Round(host, game.matchId, 0), Sent.Match(host, game.matchId)), fixture.sender.attempts)
         assertEquals(listOf(game.matchId), fixture.listener.lateRounds)
     }
@@ -555,17 +555,17 @@ class ObserverResultDeliveryTest {
         fixture.reveal()
         fixture.finish()
         fixture.drain()
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         fixture.store.putRoom(venueId, testRoom(venueId, hostId, listOf(guestId)))
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(listOf(first.matchId), fixture.listener.retired)
         assertFalse(fixture.delivery.hasVenueState(venueId))
 
         val second = fixture.start(game())
         fixture.reveal()
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         fixture.store.putRoom(venueId, null)
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(Sent.Round(host, second.matchId, 0), fixture.sender.sent.last())
         assertEquals(listOf(first.matchId, second.matchId), fixture.listener.retired)
     }
@@ -582,13 +582,13 @@ class ObserverResultDeliveryTest {
                 fixture.start(game(id)).also {
                     fixture.finish()
                     fixture.drain()
-                    fixture.delivery.tick()
+                    fixture.delivery.drain()
                 }.matchId
             }.also { fixture.store.putRoom(id, testRoom(id, hostId, listOf(guestId))) }
         }
         fixture.delivery.unregister(host)
 
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         val half = ObserverResultDelivery.RETIREMENT_CHECK_LIMIT / 2
         assertEquals(checkNotNull(matches[venueId]).take(half), fixture.listener.retired.filter { it in checkNotNull(matches[venueId]) })
         assertEquals(checkNotNull(matches[otherVenueId]).take(half), fixture.listener.retired.filter { it in checkNotNull(matches[otherVenueId]) })
@@ -610,7 +610,7 @@ class ObserverResultDeliveryTest {
         fixture.finish()
         fixture.drain()
 
-        repeat(4) { fixture.delivery.tick() }
+        repeat(4) { fixture.delivery.drain() }
         assertEquals(listOf<Sent>(Sent.Match(guest, last.matchId)), fixture.sender.sent)
     }
 
@@ -624,12 +624,12 @@ class ObserverResultDeliveryTest {
         fixture.sender.script = { call -> if (call.connection === host) error("send failure") else null }
         fixture.reveal()
 
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(listOf<Sent>(Sent.Round(guest, game.matchId, 0)), fixture.sender.sent)
         assertEquals(listOf(hostId), fixture.listener.failures)
 
         fixture.sender.script = { null }
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(listOf<Sent>(Sent.Round(guest, game.matchId, 0), Sent.Round(host, game.matchId, 0)), fixture.sender.sent)
     }
 
@@ -644,27 +644,27 @@ class ObserverResultDeliveryTest {
         fixture.sender.script = { call -> if (call.connection === host) throw failure else null }
         fixture.reveal()
 
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertSame(failure, fixture.delivery.deliveryFailure(host, venueId))
         assertNull(fixture.delivery.deliveryFailure(guest, venueId), "Another connection")
         assertNull(fixture.delivery.deliveryFailure(host, Uuid.random()), "Another venue")
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertSame(failure, fixture.delivery.deliveryFailure(host, venueId), "A repeated failure stays reported")
 
         fixture.sender.script = { null }
         val deferredFailure = IllegalStateException("identity dispatch failure")
         fixture.sender.outcomes += ObserverResultSendOutcome.Deferred(packets = 1, failure = deferredFailure)
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertSame(deferredFailure, fixture.delivery.deliveryFailure(host, venueId), "A failure the sender attached to a deferral")
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertNull(fixture.delivery.deliveryFailure(host, venueId), "Cleared once the round is sent")
 
         fixture.sender.script = { throw failure }
         fixture.reveal()
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertSame(failure, fixture.delivery.deliveryFailure(host, venueId))
         fixture.store.load(AuthoritativeStateSnapshot(games = mapOf(venueId to game)))
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertNull(fixture.delivery.deliveryFailure(host, venueId), "Cleared by a reload")
     }
 
@@ -677,9 +677,9 @@ class ObserverResultDeliveryTest {
         fixture.sender.script = { throw OutOfMemoryError("fatal") }
         fixture.reveal()
 
-        assertFailsWith<OutOfMemoryError> { fixture.delivery.tick() }
+        assertFailsWith<OutOfMemoryError> { fixture.delivery.drain() }
         fixture.sender.script = { null }
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(listOf<Sent>(Sent.Round(host, game.matchId, 0)), fixture.sender.sent)
     }
 
@@ -691,7 +691,7 @@ class ObserverResultDeliveryTest {
         val connections = List(CROWD) { fixture.connect(if (it == 0) hostId else Uuid.random()) }
         fixture.reveal(result = fixture.roundResult(game).copy(ranking = connections.map { it.observerId }.toRanking()))
 
-        repeat(CROWD * ROUND_PACKETS / ObserverResultDelivery.TICK_PACKET_LIMIT + 2) { fixture.delivery.tick() }
+        repeat(CROWD * ROUND_PACKETS / ObserverResultDelivery.DRAIN_PACKET_LIMIT + 2) { fixture.delivery.drain() }
         assertEquals(connections, fixture.sender.sent.map { it.connection })
     }
 
@@ -703,10 +703,10 @@ class ObserverResultDeliveryTest {
         fixture.connect(hostId)
         fixture.reveal()
         fixture.sender.outcomes += ObserverResultSendOutcome.Deferred(packets = 0)
-        fixture.delivery.tick()
+        fixture.delivery.drain()
 
         fixture.store.putRoom(venueId, null)
-        fixture.delivery.tick()
+        fixture.delivery.drain()
         assertEquals(listOf(game.matchId), fixture.listener.retired)
         assertEquals(1, fixture.sender.attempts.size)
     }

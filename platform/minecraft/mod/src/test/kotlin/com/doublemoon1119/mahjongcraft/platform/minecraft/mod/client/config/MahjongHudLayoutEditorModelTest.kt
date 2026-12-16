@@ -1,8 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.riichi.BundledRiichiMinecraftExtension
+import com.doublemoon1119.mahjongcraft.platform.minecraft.hud.HudPreviewScenarioRegistryImpl
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameAction
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -207,10 +211,10 @@ class MahjongHudLayoutEditorModelTest {
     fun `every preview scenario action is registered for its rule`() {
         val vocabulary = GameActionVocabularyRegistryImpl().apply {
             BuiltInMinecraftMahjongExtension.registerGameActionVocabulary(this)
-            BundledRiichiMinecraftExtension.registerGameActionVocabulary(this)
+            RiichiMinecraftMahjongExtension.registerGameActionVocabulary(this)
         }
 
-        HudPreviewScenario.entries.forEach { scenario ->
+        SCENARIOS.forEach { scenario ->
             scenario.prompt.actions.forEach { action ->
                 assertNotNull(vocabulary.find(scenario.prompt.ruleModuleId, action.actionId), "$scenario uses an unregistered action ${action.actionId}")
             }
@@ -224,7 +228,7 @@ class MahjongHudLayoutEditorModelTest {
         val model = model()
             .withMeasuredSize(HudElement.DECISION, measured)
             .withMeasuredSize(HudElement.COMPACT, measured)
-            .selectScenario(HudPreviewScenario.RIICHI)
+            .selectScenario(SCENARIOS[1])
 
         assertEquals(mapOf(HudElement.COMPACT to measured), model.measuredSizes)
     }
@@ -267,7 +271,7 @@ class MahjongHudLayoutEditorModelTest {
                 screenHeight = narrowScreenHeight,
             )
 
-        HudPreviewScenario.entries.forEach { scenario ->
+        SCENARIOS.forEach { scenario ->
             val bounds = atBottom.selectScenario(scenario).bounds(
                 element = HudElement.DECISION,
                 screenWidth = narrowScreenWidth,
@@ -284,7 +288,7 @@ class MahjongHudLayoutEditorModelTest {
     /** 操作面板的預覽框與實際操作面板在同一畫面上的寬度與群組高度一致。 */
     @Test
     fun `decision preview matches the real panel size`() {
-        HudPreviewScenario.entries.forEach { scenario ->
+        SCENARIOS.forEach { scenario ->
             val size = model().selectScenario(scenario).previewSize(
                 element = HudElement.DECISION,
                 screenWidth = SCREEN_WIDTH,
@@ -511,6 +515,38 @@ class MahjongHudLayoutEditorModelTest {
         assertEquals(outside, snap(outside))
     }
 
+    /** 內建的鳴牌情境在最前，之後依登記順序排列規則登記的情境。 */
+    @Test
+    fun `scenarios list the built-in call first and then registered scenarios in order`() {
+        assertEquals(
+            expected = listOf("mahjongcraft:call", "mahjongcraft:riichi/riichi", "mahjongcraft:riichi/kyuushu_kyuuhai"),
+            actual = SCENARIOS.map { it.id },
+        )
+        assertEquals(listOf(HudPreviewScenario.CALL), HudPreviewScenario.all(HudPreviewScenarioRegistryImpl()))
+    }
+
+    /** 登記的情境轉成預覽提示時保留觸發牌與動作卡，最後加上跳過。 */
+    @Test
+    fun `a registered scenario becomes a prompt ending with pass`() {
+        val prompt = SCENARIOS[1].prompt
+
+        assertEquals(RiichiRuleModuleIds.RIICHI, prompt.ruleModuleId)
+        assertEquals("m1", prompt.triggerTileAssetKey)
+        assertNull(prompt.triggerPlayerRelation)
+        assertEquals(BuiltInGameActionIds.PASS, prompt.actions.last().actionId)
+        assertEquals(4, prompt.actions.size)
+    }
+
+    /** 宣告選牌範例取第一個帶宣告選牌動作的情境，只留那張卡與跳過；沒有這種情境時沒有範例。 */
+    @Test
+    fun `declaration tile choice example uses the first marked scenario`() {
+        val example = assertNotNull(HudPreviewScenario.declarationTileChoiceExample(registry()))
+
+        assertEquals(listOf(RiichiGameAction.Riichi.id, BuiltInGameActionIds.PASS), example.actions.map { it.actionId })
+        assertEquals(RiichiRuleModuleIds.RIICHI, example.ruleModuleId)
+        assertNull(HudPreviewScenario.declarationTileChoiceExample(HudPreviewScenarioRegistryImpl()))
+    }
+
     /**
      * 建立以預設配置為基準的編輯器狀態。
      *
@@ -525,5 +561,11 @@ class MahjongHudLayoutEditorModelTest {
 
         /** 測試使用的最小支援畫面高度。 */
         const val SCREEN_HEIGHT = 480
+
+        /** 只有日麻登記的情境。 */
+        fun registry(): HudPreviewScenarioRegistryImpl = HudPreviewScenarioRegistryImpl().apply { RiichiMinecraftMahjongExtension.registerHudPreviewScenarios(this) }
+
+        /** 內建情境加上日麻登記的情境。 */
+        val SCENARIOS: List<HudPreviewScenario> = HudPreviewScenario.all(registry())
     }
 }

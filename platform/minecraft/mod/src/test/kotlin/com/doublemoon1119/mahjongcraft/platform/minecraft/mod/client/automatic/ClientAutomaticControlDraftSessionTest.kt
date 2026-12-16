@@ -1,7 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic
 
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlSnapshotDto
-import com.doublemoon1119.mahjongcraft.flow.network.dto.message.AutomaticControlUpdateRequestDto
+import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlCompletion
+import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlResultKind
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.AutomaticControlUpdateRequest
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.PlayerAutomaticControlSnapshot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -122,7 +124,7 @@ class ClientAutomaticControlDraftSessionTest {
         val session = ClientAutomaticControlDraftSession(initial)
         val request = request(initial, emptySet())
         assertTrue(session.markSubmitted(request, closeAfterAcceptance = false))
-        val unrelated = request.copy(requestId = Uuid.random().toString())
+        val unrelated = request.copy(requestId = Uuid.random())
 
         assertNull(session.applyCompletion(completion(unrelated, ClientAutomaticControlResultKind.ACCEPTED, initial)))
         assertTrue(session.state().pending)
@@ -154,11 +156,11 @@ class ClientAutomaticControlDraftSessionTest {
      * @return 支援 `test:auto` 的權威快照。
      */
     private fun snapshot(
-        gameId: String = Uuid.random().toString(),
-        matchId: String = MATCH_ID,
+        gameId: Uuid = Uuid.random(),
+        matchId: Uuid = MATCH_ID,
         revision: Long = 1L,
         enabled: Set<String> = emptySet(),
-    ): AutomaticControlSnapshotDto = AutomaticControlSnapshotDto(
+    ): PlayerAutomaticControlSnapshot = PlayerAutomaticControlSnapshot(
         gameId = gameId,
         matchId = matchId,
         ruleModuleId = "mahjongcraft:riichi",
@@ -174,8 +176,8 @@ class ClientAutomaticControlDraftSessionTest {
      * @param enabled 請求欲啟用的控制項 ID。
      * @return 使用該快照對局與版本的更新請求。
      */
-    private fun request(snapshot: AutomaticControlSnapshotDto, enabled: Set<String>): AutomaticControlUpdateRequestDto = AutomaticControlUpdateRequestDto(
-        requestId = Uuid.random().toString(),
+    private fun request(snapshot: PlayerAutomaticControlSnapshot, enabled: Set<String>): AutomaticControlUpdateRequest = AutomaticControlUpdateRequest(
+        requestId = Uuid.random(),
         gameId = snapshot.gameId,
         matchId = snapshot.matchId,
         expectedRevision = snapshot.revision,
@@ -191,9 +193,9 @@ class ClientAutomaticControlDraftSessionTest {
      * @return 與請求 ID 和對局 ID 配對的完成事件。
      */
     private fun completion(
-        request: AutomaticControlUpdateRequestDto,
+        request: AutomaticControlUpdateRequest,
         kind: ClientAutomaticControlResultKind,
-        snapshot: AutomaticControlSnapshotDto?,
+        snapshot: PlayerAutomaticControlSnapshot?,
     ): ClientAutomaticControlCompletion = ClientAutomaticControlCompletion(
         sequence = 1L,
         requestId = request.requestId,
@@ -204,6 +206,6 @@ class ClientAutomaticControlDraftSessionTest {
 
     private companion object {
         /** 測試預設使用的場次識別碼。 */
-        const val MATCH_ID = "match-1"
+        val MATCH_ID = Uuid.random()
     }
 }

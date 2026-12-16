@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.usecase
 
-import com.doublemoon1119.mahjongcraft.bundled.BundledRiichiExtension
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostActionExhaustiveDrawResolverRegistry
@@ -17,17 +16,7 @@ import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionContext
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
-import com.doublemoon1119.mahjongcraft.logic.module.internal.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardComponents
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiDiscardPile
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPendingKanDoraReveal
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiPlayerComponents
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiRuleModule
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.RiichiWallProgress
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiDeclaration
-import com.doublemoon1119.mahjongcraft.logic.rules.riichi.riichiWallProgress
+import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile.DiscardEntry
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.PendingRobbingReaction
@@ -37,14 +26,25 @@ import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.bundled.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.riichi.extension.RiichiMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPendingKanDoraReveal
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPlayerComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiWallProgress
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiDeclaration
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiWallProgress
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiDeclarationComponents
-import com.doublemoon1119.mahjongcraft.testing.logic.rules.riichi.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
-import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.tileRegion
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -73,12 +73,12 @@ class DiscardTileUseCaseTest {
      * @property moduleRegistry 測試使用的規則模組註冊表。
      */
     private class Fixtures(
-        val moduleRegistry: MahjongModuleRegistry = MahjongModuleRegistryImpl().apply { registerBundledRuleModules() },
+        val moduleRegistry: MahjongModuleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
     ) {
         val gameRepo = FakeGameRepository()
         val handSortPreferenceStore = HandSortPreferenceStore()
         val postActionExhaustiveDrawResolverRegistry = PostActionExhaustiveDrawResolverRegistry().apply {
-            BundledRiichiExtension.registerPostActionExhaustiveDrawResolvers(this)
+            RiichiMahjongExtension.registerPostActionExhaustiveDrawResolvers(this)
             freeze()
         }
         val presentationPublisher = FakeGamePresentationPublisher()
@@ -107,7 +107,7 @@ class DiscardTileUseCaseTest {
             hand = Hand(tiles = listOf(handTile), lastDrawn = drawnTile),
         )
         val otherPlayer = FakeMahjongPlayerFactory.create(id = otherPlayerId, initialSeat = Wind.SOUTH)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, otherPlayer),
             config = RiichiRuleConfig(),
@@ -146,7 +146,7 @@ class DiscardTileUseCaseTest {
             hand = Hand(tiles = listOf(handTile), lastDrawn = drawnTile),
         )
         val otherPlayer = FakeMahjongPlayerFactory.create(id = otherPlayerId, initialSeat = Wind.SOUTH)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, otherPlayer),
             config = RiichiRuleConfig(),
@@ -185,7 +185,7 @@ class DiscardTileUseCaseTest {
             hand = Hand(tiles = listOf(handTile), lastDrawn = drawnTile),
         )
         val otherPlayer = FakeMahjongPlayerFactory.create(id = otherPlayerId, initialSeat = Wind.SOUTH)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, otherPlayer),
             config = RiichiRuleConfig(),
@@ -222,7 +222,7 @@ class DiscardTileUseCaseTest {
             hand = Hand(lastDrawn = drawnTile),
             discardPile = alreadyDiscarded,
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer),
             config = RiichiRuleConfig(),
@@ -249,7 +249,7 @@ class DiscardTileUseCaseTest {
             initialSeat = Wind.EAST,
             hand = Hand(tiles = listOf(handTile), lastDrawn = drawnTile),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer),
             config = RiichiRuleConfig(),
@@ -280,7 +280,7 @@ class DiscardTileUseCaseTest {
             hand = Hand(tiles = listOf(handTile), lastDrawn = drawnTile),
             components = riichiDeclarationComponents(declarationTile = FakeIdentifiedTileFactory.create(Tile.Honor.East)),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer),
             config = RiichiRuleConfig(),
@@ -307,7 +307,7 @@ class DiscardTileUseCaseTest {
             hand = Hand(tiles = listOf(handTile), lastDrawn = drawnTile),
             components = riichiDeclarationComponents(declarationTile = FakeIdentifiedTileFactory.create(Tile.Honor.East)),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer),
             config = RiichiRuleConfig(),
@@ -338,7 +338,7 @@ class DiscardTileUseCaseTest {
             initialSeat = Wind.SOUTH,
             components = riichiDeclarationComponents(declarationTile = FakeIdentifiedTileFactory.create(Tile.Honor.South), isIppatsu = true),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, otherPlayer),
             config = RiichiRuleConfig(),
@@ -390,7 +390,7 @@ class DiscardTileUseCaseTest {
             ),
             components = riichiDeclarationComponents(declarationTile = FakeIdentifiedTileFactory.create(Tile.Honor.East)),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer),
             config = RiichiRuleConfig(),
@@ -488,7 +488,7 @@ class DiscardTileUseCaseTest {
                 ),
             ),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, otherPlayer),
             config = RiichiRuleConfig(),
@@ -548,7 +548,7 @@ class DiscardTileUseCaseTest {
             initialSeat = Wind.SOUTH,
             hand = Hand(tiles = ronTankiWaitTiles().map { FakeIdentifiedTileFactory.create(it) }),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, otherPlayer),
             config = RiichiRuleConfig(),
@@ -607,7 +607,7 @@ class DiscardTileUseCaseTest {
                 ),
             ),
         ).copy(score = 25000)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, ronPlayer1, ronPlayer2, northPlayer),
             config = RiichiRuleConfig(
@@ -655,7 +655,7 @@ class DiscardTileUseCaseTest {
             initialSeat = Wind.WEST,
             hand = Hand(tiles = ronTankiWaitTiles().map { FakeIdentifiedTileFactory.create(it) }),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, ronPlayer1, ronPlayer2),
             config = RiichiRuleConfig(),
@@ -701,7 +701,7 @@ class DiscardTileUseCaseTest {
             initialSeat = Wind.WEST,
             hand = Hand(tiles = ronTankiWaitTiles().map { FakeIdentifiedTileFactory.create(it) }),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, nearestPlayer, fartherPlayer),
             config = RiichiRuleConfig(
@@ -756,7 +756,7 @@ class DiscardTileUseCaseTest {
             initialSeat = Wind.NORTH,
             hand = Hand(tiles = ronTankiWaitTiles().map { FakeIdentifiedTileFactory.create(it) }),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, south, west, north),
             config = RiichiRuleConfig(),
@@ -804,7 +804,7 @@ class DiscardTileUseCaseTest {
             initialSeat = Wind.NORTH,
             hand = Hand(tiles = ronTankiWaitTiles().map { FakeIdentifiedTileFactory.create(it) }),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, south, west, north),
             config = RiichiRuleConfig(
@@ -853,7 +853,7 @@ class DiscardTileUseCaseTest {
             initialSeat = Wind.EAST,
             hand = Hand(lastDrawn = drawnTile),
         )
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(currentPlayer))
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(currentPlayer))
         fixtures.gameRepo.setTableState(table)
         val strangerId = Uuid.random()
 
@@ -879,7 +879,7 @@ class DiscardTileUseCaseTest {
             initialSeat = Wind.SOUTH,
             hand = Hand(lastDrawn = handTile),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, otherPlayer),
             currentPlayerIndex = 0,
@@ -903,7 +903,7 @@ class DiscardTileUseCaseTest {
             initialSeat = Wind.EAST,
             hand = Hand(tiles = listOf(handTile)),
         )
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(currentPlayer), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(currentPlayer), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table)
 
         val result = fixtures.useCase(gameId, currentPlayerId, handTile.id)
@@ -930,7 +930,7 @@ class DiscardTileUseCaseTest {
             initialSeat = Wind.EAST,
             hand = Hand(tiles = listOf(handTile)),
         ).recordAction(GameAction.Pon(tileId = Uuid.random(), withTiles = emptyList()))
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             turnPhase = TurnPhase.AwaitingDiscard,
             id = gameId,
             players = listOf(currentPlayer),
@@ -955,7 +955,7 @@ class DiscardTileUseCaseTest {
             initialSeat = Wind.EAST,
             hand = Hand(lastDrawn = drawnTile),
         )
-        val table = FakeTableStateFactory.create(id = gameId, players = listOf(currentPlayer), currentPlayerIndex = 0)
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(currentPlayer), currentPlayerIndex = 0)
         fixtures.gameRepo.setTableState(table)
         val unknownTileId = Uuid.random()
 
@@ -988,7 +988,7 @@ class DiscardTileUseCaseTest {
             initialSeat = Wind.NORTH,
             hand = Hand(lastDrawn = winningTile),
         ).copy(score = 25000)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(east, south, west, north),
             config = RiichiRuleConfig(),
@@ -1027,7 +1027,7 @@ class DiscardTileUseCaseTest {
             initialSeat = Wind.NORTH,
             hand = Hand(lastDrawn = winningTile),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(east, south, west, north),
             config = RiichiRuleConfig(),
@@ -1074,7 +1074,7 @@ class DiscardTileUseCaseTest {
             initialSeat = Wind.NORTH,
             hand = Hand(lastDrawn = winningTile),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(east, south, west, north),
             config = RiichiRuleConfig(),
@@ -1119,7 +1119,7 @@ class DiscardTileUseCaseTest {
         )
         val nextActivePlayerId = Uuid.random()
         val nextActivePlayer = FakeMahjongPlayerFactory.create(id = nextActivePlayerId, initialSeat = Wind.WEST)
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, finishedPlayer, nextActivePlayer),
             config = RiichiRuleConfig(),
@@ -1157,7 +1157,7 @@ class DiscardTileUseCaseTest {
             initialSeat = Wind.SOUTH,
             hand = Hand(tiles = ronTankiWaitTiles().map { FakeIdentifiedTileFactory.create(it) }),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, finishedPlayer),
             config = RiichiRuleConfig(),
@@ -1187,7 +1187,7 @@ class DiscardTileUseCaseTest {
         )
         val otherPlayer = FakeMahjongPlayerFactory.create(id = otherPlayerId, initialSeat = Wind.SOUTH)
         val deadWall = List(14) { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 2)) }
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(currentPlayer, otherPlayer),
             config = RiichiRuleConfig(),
@@ -1223,7 +1223,7 @@ class DiscardTileUseCaseTest {
      * @param hand 目前玩家的手牌。
      * @return 只有目前玩家的日麻桌況。
      */
-    private fun singlePlayerTable(hand: Hand) = FakeTableStateFactory.create(
+    private fun singlePlayerTable(hand: Hand) = FakeRiichiTableStateFactory.create(
         id = gameId,
         players = listOf(FakeMahjongPlayerFactory.create(id = currentPlayerId, initialSeat = Wind.EAST, hand = hand)),
         config = RiichiRuleConfig(),
@@ -1327,7 +1327,7 @@ class DiscardTileUseCaseTest {
             ),
             components = riichiDeclarationComponents(),
         )
-        val table = FakeTableStateFactory.create(
+        val table = FakeRiichiTableStateFactory.create(
             id = gameId,
             players = listOf(
                 FakeMahjongPlayerFactory.create(

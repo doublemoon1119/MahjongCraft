@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest
 
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.CompactReplayCodec
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.DecodedReplayHeader
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.DecodedReplayTransaction
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.ReplayReadLimits
-import com.doublemoon1119.mahjongcraft.flow.persistence.format.history.replay.ReplayRoundVisitor
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayCodec
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.DecodedReplayHeader
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.DecodedReplayTransaction
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadLimits
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayRoundVisitor
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
