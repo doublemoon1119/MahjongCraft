@@ -1,8 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionHudController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiGameActionVoiceSoundIds
@@ -11,6 +14,7 @@ import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.Entity
 import org.koin.core.context.GlobalContext
+import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
 /**
@@ -88,6 +92,7 @@ internal object AutotestScenesStep : AutotestStep {
      * - 點擊經過遊戲的實體互動，與玩家在遊戲中右鍵相同。
      * - 點擊期間停住決策計時，打出的必定是點的那張，不會是逾時自動打牌。
      * - 停住計時後等本機提示與伺服器為這位玩家建立的提示相同，點擊帶的就是伺服器會核對的決策鍵。
+     * - 對局不見了、換了一局，或本機玩家的牌河在等待期間變了（這一巡已經過去），就不可能再等到，等待以失敗結束。
      *
      * @param context 步驟環境。
      */
@@ -100,12 +105,22 @@ internal object AutotestScenesStep : AutotestStep {
         debug.decisionTimerHold.open(tableId).use {
             // 停住之後校正一次：之前讀到「沒有停住」的校正都已結束，它們建立的計時在這次校正暫停。
             withContext(services.dispatchers.main) { debug.decisionAvailability.reconcile(tableId) }
-            val synced = context.waitUntil {
+            val start = services.gameRepository.getGame(tableId)?.turnMarker(playerId)
+            val synced = context.awaitOutcome("The local player's discard prompt matches the server's") {
                 val key = context.currentPrompt?.decisionKey
                 val game = services.gameRepository.getGame(tableId)
-                key != null && game != null && key == services.decisionPromptFactory.create(game, playerId, PlayerDecisionPhase.OWN_TURN)?.decisionKey
+                val serverKey = game?.let { services.decisionPromptFactory.create(it, playerId, PlayerDecisionPhase.OWN_TURN)?.decisionKey }
+                val marker = game?.turnMarker(playerId)
+                if (key != null && key == serverKey) {
+                    AutotestWaitOutcome.Ready(Unit)
+                } else if (start == null || marker != start) {
+                    AutotestWaitOutcome.Failed("The local player's turn passed or the game changed while waiting: $start -> $marker, client $key")
+                } else {
+                    AutotestWaitOutcome.Pending("client $key, server own turn $serverKey, server timers ${services.decisionTimerManager.getStatuses(tableId)[playerId]}")
+                }
             }
-            if (!context.check("The local player's discard is prompted", synced, context.offeredActions())) return
+            val detail = (synced as? AutotestWaitResult.Failed)?.reason ?: context.offeredActions()
+            if (!context.check("The local player's discard is prompted", synced is AutotestWaitResult.Ready, detail)) return
             val drawn = services.gameRepository.getGame(tableId)?.tableState?.players?.firstOrNull { it.id == playerId }?.hand?.lastDrawn
             if (!context.check("The local player has a drawn tile", drawn != null) || drawn == null) return
             val tile = currentMatchTiles(context.client, tableId)[drawn.id]
@@ -117,6 +132,14 @@ internal object AutotestScenesStep : AutotestStep {
             context.check("Clicking the drawn tile discards it", discarded)
         }
     }
+
+    /**
+     * 判斷本機玩家這一巡是否已經過去用的標記：場次、局序與本機玩家牌河的張數。
+     *
+     * @param playerId 本機玩家。
+     * @return 這一刻的標記。
+     */
+    private fun Game.turnMarker(playerId: Uuid): Triple<Uuid, Int, Int?> = Triple(id, tableState.roundSerial, tableState.players.firstOrNull { it.id == playerId }?.discardPile?.entries?.size)
 
     /**
      * 包牌前的碰：上家打出的牌可以碰。
