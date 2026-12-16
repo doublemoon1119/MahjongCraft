@@ -13,15 +13,20 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import net.minecraft.core.registries.BuiltInRegistries
+import net.minecraft.locale.Language
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.resources.ResourceManager
 import net.minecraft.world.item.Items
 import net.minecraft.world.item.crafting.Ingredient
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.Path
 
 /**
- * 檢查本 mod 的資源：物品與方塊模型、實體繪製器、配方、進度、物品標籤、方塊戰利品表、聲音與自訂著色器。
+ * 檢查本 mod 的資源：物品與方塊模型、實體繪製器、配方、進度、物品標籤、方塊戰利品表、聲音、翻譯與自訂著色器。
  *
- * 語言檔的鍵由建置時的檢查負責，這裡不重複。
+ * - 發布的 JAR 含有完整的語系檔與聲音清單，由建置時的檢查負責。
+ * - 這裡檢查遊戲實際載入的翻譯與聲音，涵蓋開發執行時同名的資源檔互相遮蓋的情況。
  */
 internal object AutotestResourcesStep : AutotestStep {
     override val id: String = "resources"
@@ -31,6 +36,7 @@ internal object AutotestResourcesStep : AutotestStep {
         checkEntityRenderers(context)
         checkServerData(context)
         checkSounds(context)
+        checkMergedResources(context)
         context.check("Translucent figure shader is loaded", SceneEntityTranslucency.isShaderLoaded)
     }
 
@@ -176,6 +182,57 @@ internal object AutotestResourcesStep : AutotestStep {
         }
         context.check("All ${files.size} sound files exist", missingFiles.isEmpty(), missingFiles.joinToString().ifEmpty { null })
     }
+
+    /**
+     * 建置合併的語系檔與聲音清單，每一個鍵在遊戲裡都找得到：英文翻譯都已載入，聲音事件都已登記。
+     *
+     * - 合併結果所在的資料夾由系統屬性 [MERGED_RESOURCES_PROPERTY] 指定，見建置的 `autotestSystemProperties`。
+     * - 自動測試的遊戲語言是英文，所以只比對 `en_us.json`。
+     *
+     * @param context 步驟環境。
+     */
+    private fun checkMergedResources(context: AutotestContext) {
+        val roots = System.getProperty(MERGED_RESOURCES_PROPERTY)?.split(File.pathSeparator)?.map(Path::of).orEmpty()
+        val languageFiles = roots.flatMap { root -> mergedFiles(root, "lang/en_us.json") }
+        val keys = languageFiles.flatMap { (_, file) -> JSON.parseToJsonElement(Files.readString(file)).jsonObject.keys }
+        val language = Language.getInstance()
+        val untranslated = keys.filterNot(language::has)
+        context.check(
+            name = "All ${keys.size} merged English translations are loaded",
+            passed = keys.isNotEmpty() && untranslated.isEmpty(),
+            detail = untranslated.take(MISSING_SAMPLE_SIZE).joinToString().ifEmpty { if (keys.isEmpty()) "No merged language file under $roots" else null },
+        )
+        val events = roots.flatMap { root -> mergedFiles(root, "sounds.json") }.flatMap { (namespace, file) ->
+            JSON.parseToJsonElement(Files.readString(file)).jsonObject.keys.map { resourceId(namespace, it) }
+        }
+        val unregistered = events.filter { context.client.soundManager.getSoundEvent(it) == null }.map(ResourceLocation::toString)
+        context.check(
+            name = "All ${events.size} merged sound events are known",
+            passed = events.isNotEmpty() && unregistered.isEmpty(),
+            detail = unregistered.take(MISSING_SAMPLE_SIZE).joinToString().ifEmpty { null },
+        )
+    }
+
+    /**
+     * 合併結果資料夾中每個命名空間的某個資源檔。
+     *
+     * @param root 合併結果所在的資料夾。
+     * @param path 相對於命名空間資料夾的路徑，例如 `lang/en_us.json`。
+     * @return 命名空間與檔案。
+     */
+    private fun mergedFiles(root: Path, path: String): List<Pair<String, Path>> {
+        val assets = root.resolve("assets")
+        if (!Files.isDirectory(assets)) return emptyList()
+        return Files.list(assets).use { namespaces ->
+            namespaces.toList().map { it.fileName.toString() to it.resolve(path) }.filter { Files.isRegularFile(it.second) }
+        }
+    }
+
+    /** 建置傳入的系統屬性：合併後的語系檔與聲音清單所在的資料夾，以路徑分隔字元隔開。 */
+    private const val MERGED_RESOURCES_PROPERTY: String = "mahjongcraft.autotest.mergedResources"
+
+    /** 報告中最多列出幾個缺少的鍵。 */
+    private const val MISSING_SAMPLE_SIZE: Int = 20
 
     /** 本 mod 的命名空間。 */
     private const val NAMESPACE: String = MinecraftModMetadata.MOD_ID

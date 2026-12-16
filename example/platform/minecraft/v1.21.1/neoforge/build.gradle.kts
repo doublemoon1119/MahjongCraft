@@ -93,7 +93,7 @@ neoForge {
             client()
             gameDirectory.set(layout.projectDirectory.dir(clientRunDirectory()))
             // -PmahjongcraftAutotest 時，debug 模組在遊戲啟動後自動執行測試並關閉遊戲，與本體的開發執行相同。
-            autotestSystemProperties().forEach { (name, value) -> systemProperty(name, value) }
+            autotestSystemProperties(modProjects = listOf(mainMod)).forEach { (name, value) -> systemProperty(name, value) }
             autotestClientEnvironment().forEach { (name, value) -> environment(name, value) }
             autotestClientArguments().forEach(::programArgument)
         }
