@@ -4,7 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.isDrawWindowOpenFor
 import com.doublemoon1119.mahjongcraft.flow.server.game.command.GameFlowCoordinator
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TablePresentationBusyTracker
 import kotlin.uuid.Uuid
 
 /**

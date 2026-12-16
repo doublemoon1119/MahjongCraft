@@ -27,6 +27,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.event.GameEven
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.LinkageIsolatingExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement.AchievementGrantGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement.AchievementService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.SnapshotGameEventLocationSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry

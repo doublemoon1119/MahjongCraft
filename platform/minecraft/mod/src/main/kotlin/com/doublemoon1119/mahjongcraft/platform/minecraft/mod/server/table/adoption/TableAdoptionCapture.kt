@@ -4,12 +4,12 @@ import com.doublemoon1119.mahjongcraft.format.persistence.state.TableStateSnapsh
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.managedVenueOf
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.OutstandingVenueWork
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationMatchLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentedTables
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableActivations
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableContextResolver
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePropRestoreDebts
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.PresentationMatchLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.TableContextResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ownership.OutstandingVenueWork
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.restore.TablePropRestoreDebts
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.source.TableSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.source.TableSourceRegistry

@@ -17,11 +17,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.MahjongTileItem
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModItems
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableBusyContribution
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableBusyKind
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableBusySource
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableBusySourceEvents
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TableBusyContribution
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TableBusyKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TableBusySource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TableBusySourceEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TablePresentationBusyTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.EntityMahjongTileWallPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.UNKNOWN_TILE_ASSET_KEY

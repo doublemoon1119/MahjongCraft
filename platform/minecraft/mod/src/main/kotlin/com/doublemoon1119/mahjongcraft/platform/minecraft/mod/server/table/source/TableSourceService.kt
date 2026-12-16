@@ -7,12 +7,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.MatchSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.MatchSettlementReplay
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.OutstandingVenueWork
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentationMatchLookup
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableContextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableSnapshotPresenter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.PresentationMatchLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.TableContextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningControls
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ownership.OutstandingVenueWork
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement.MatchSettlementReplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.MatchSettlementReplays
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoption
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoptionStep

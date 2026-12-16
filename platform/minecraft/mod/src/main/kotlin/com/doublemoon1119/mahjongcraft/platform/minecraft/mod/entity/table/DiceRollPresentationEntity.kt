@@ -10,10 +10,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ServerConfi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ServerConfirmedDisplayEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableBusyContribution
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableBusyKind
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableBusySource
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableBusySourceEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TableBusyContribution
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TableBusyKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TableBusySource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TableBusySourceEvents
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers

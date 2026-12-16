@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ownership.TablePresentationOwnership
 import kotlin.uuid.Uuid
 
 /** 場地桌面目前以哪一次重建為準，見 [TablePresentationOwnership]。 */
