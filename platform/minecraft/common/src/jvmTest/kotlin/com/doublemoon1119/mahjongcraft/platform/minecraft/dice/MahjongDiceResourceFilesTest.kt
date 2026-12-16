@@ -24,7 +24,7 @@ class MahjongDiceResourceFilesTest {
         assertEquals(listOf(3.0, 0.0, 3.0), element.coordinates("from"))
         assertEquals(listOf(13.0, 10.0, 13.0), element.coordinates("to"))
         assertEquals(setOf("down", "up", "north", "south", "west", "east"), faces.keys)
-        assertEquals("mahjongcraft:item/dice/dice", model.texture("dice"))
+        assertEquals("mahjongcraft:item/mahjong_dice", model.texture("dice"))
         assertEquals(listOf(64.0, 64.0), model.coordinates("texture_size"))
         assertEquals(listOf(0.0, 0.0, 4.0, 4.0), faces.faceUv("north"))
         assertEquals(listOf(4.0, 0.0, 8.0, 4.0), faces.faceUv("south"))
@@ -44,7 +44,7 @@ class MahjongDiceResourceFilesTest {
     /** 驗證六面共用的 atlas 提供每面 16×16 有效像素。 */
     @Test
     fun `dice texture has the validated dimensions`() {
-        val resourcePath = "/assets/mahjongcraft/textures/item/dice/dice.png"
+        val resourcePath = "/assets/mahjongcraft/textures/item/mahjong_dice.png"
         val image = javaClass.getResourceAsStream(resourcePath)?.use(ImageIO::read)
 
         assertNotNull(image, "Resource is not a readable image: $resourcePath")
@@ -55,7 +55,7 @@ class MahjongDiceResourceFilesTest {
     /** 驗證六個 atlas 區塊包含正確數量且彼此分離的點數。 */
     @Test
     fun `dice texture preserves every physical face value`() {
-        val resourcePath = "/assets/mahjongcraft/textures/item/dice/dice.png"
+        val resourcePath = "/assets/mahjongcraft/textures/item/mahjong_dice.png"
         val image = javaClass.getResourceAsStream(resourcePath)?.use(ImageIO::read)
 
         assertNotNull(image, "Resource is not a readable image: $resourcePath")

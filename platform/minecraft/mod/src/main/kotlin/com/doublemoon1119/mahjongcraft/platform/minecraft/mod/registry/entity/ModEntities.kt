@@ -179,7 +179,7 @@ object ModEntities {
         }
         mahjongSoundTimelineEntry = registrar.register(
             registry = Registries.ENTITY_TYPE,
-            id = resourceId(MinecraftModMetadata.MOD_ID, "mahjong_sound_timeline"),
+            id = resourceId(MinecraftModMetadata.MOD_ID, "sound_timeline"),
         ) {
             MahjongEntityTypes.create(
                 factory = ::MahjongSoundTimelineEntity,
@@ -239,7 +239,7 @@ object ModEntities {
         }
         mahjongTileSelectionConfirmEntry = registrar.register(
             registry = Registries.ENTITY_TYPE,
-            id = resourceId(MinecraftModMetadata.MOD_ID, "mahjong_tile_selection_confirm"),
+            id = resourceId(MinecraftModMetadata.MOD_ID, "tile_selection_confirm"),
         ) {
             MahjongEntityTypes.create(
                 factory = ::MahjongTileSelectionConfirmEntity,
@@ -275,7 +275,7 @@ object ModEntities {
         }
         mahjongRoundInfoEntry = registrar.register(
             registry = Registries.ENTITY_TYPE,
-            id = resourceId(MinecraftModMetadata.MOD_ID, "mahjong_round_info"),
+            id = resourceId(MinecraftModMetadata.MOD_ID, "round_info"),
         ) {
             MahjongEntityTypes.create(
                 factory = ::MahjongRoundInfoEntity,
@@ -287,7 +287,7 @@ object ModEntities {
         }
         mahjongPlayerInfoEntry = registrar.register(
             registry = Registries.ENTITY_TYPE,
-            id = resourceId(MinecraftModMetadata.MOD_ID, "mahjong_player_info"),
+            id = resourceId(MinecraftModMetadata.MOD_ID, "player_info"),
         ) {
             MahjongEntityTypes.create(
                 factory = ::MahjongPlayerInfoEntity,
@@ -299,7 +299,7 @@ object ModEntities {
         }
         mahjongLobbyInfoEntry = registrar.register(
             registry = Registries.ENTITY_TYPE,
-            id = resourceId(MinecraftModMetadata.MOD_ID, "mahjong_lobby_info"),
+            id = resourceId(MinecraftModMetadata.MOD_ID, "lobby_info"),
         ) {
             MahjongEntityTypes.create(
                 factory = ::MahjongLobbyInfoEntity,
