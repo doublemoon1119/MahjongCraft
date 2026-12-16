@@ -20,8 +20,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.RoundResul
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.MinecraftObserverConnection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateTicket
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateDelivery
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateTicket
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchResultPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchResultPlayerDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultKindDto

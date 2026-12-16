@@ -9,6 +9,14 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableE
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataStatus
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.cleanup.OrphanedTableCleanupResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.cleanup.OrphanedTableCleanupService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.cleanup.TableCleanupQueue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.cleanup.TableWorldEntities
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.location.TableBlockLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.location.TableControllerRef
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.location.toTableLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.source.TableSourceEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry

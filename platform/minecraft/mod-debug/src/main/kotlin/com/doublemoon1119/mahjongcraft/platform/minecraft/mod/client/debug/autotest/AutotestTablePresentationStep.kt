@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.WinSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongSoundTimelineEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.toTableLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.location.toTableLocation
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiGameActionVoiceSoundIds
 import kotlinx.coroutines.CompletableDeferred

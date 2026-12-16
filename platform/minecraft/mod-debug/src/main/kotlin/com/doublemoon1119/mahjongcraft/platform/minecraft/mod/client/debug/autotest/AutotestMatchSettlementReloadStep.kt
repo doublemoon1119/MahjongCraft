@@ -4,8 +4,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.MatchSettlementPresentationEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePresentationCleaner
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.cleanup.TablePresentationCleaner
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.source.TableSource
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RiichiGameAction

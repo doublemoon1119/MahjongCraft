@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCra
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.LoadedManagedEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningControls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.WinCelebrationEffectScheduler
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePresentationCleaner
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.cleanup.TablePresentationCleaner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresenter
 import kotlinx.coroutines.CancellationException
 import kotlin.uuid.Uuid

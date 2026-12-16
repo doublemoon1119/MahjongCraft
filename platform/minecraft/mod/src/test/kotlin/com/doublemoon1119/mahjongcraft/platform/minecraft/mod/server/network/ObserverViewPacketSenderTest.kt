@@ -38,9 +38,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.Ob
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerPlayerIdentityStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.RecordingServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.FakeTableStateDeliveryEnvironment
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateTicket
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.FakeTableStateDeliveryEnvironment
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateDelivery
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateTicket
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.WorldSimulationTicks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrderEntry

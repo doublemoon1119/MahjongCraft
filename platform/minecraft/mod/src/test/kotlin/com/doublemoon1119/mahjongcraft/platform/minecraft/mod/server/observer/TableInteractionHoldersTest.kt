@@ -7,9 +7,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTrans
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PreparedPacket
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.FakeTableStateDeliveryEnvironment
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateTicket
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.FakeTableStateDeliveryEnvironment
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateDelivery
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateTicket
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import net.minecraft.network.FriendlyByteBuf

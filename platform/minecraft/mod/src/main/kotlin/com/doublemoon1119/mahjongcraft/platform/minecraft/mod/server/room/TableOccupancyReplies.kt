@@ -10,8 +10,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolde
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.MinecraftObserverConnection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.TableInteractionHolders
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateTicket
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateDelivery
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateTicket
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto
 import net.minecraft.server.level.ServerPlayer
 import kotlin.uuid.Uuid

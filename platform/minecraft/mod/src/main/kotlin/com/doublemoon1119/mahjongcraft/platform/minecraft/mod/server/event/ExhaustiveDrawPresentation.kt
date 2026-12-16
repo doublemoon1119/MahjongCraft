@@ -9,7 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPre
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.RoundResultKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationServerThread
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateTicket
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateTicket
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlin.uuid.Uuid

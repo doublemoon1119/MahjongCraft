@@ -4,8 +4,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.Minecraft
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongRulerEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldServices
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoptionCapture
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.source.TableSource
 import net.minecraft.client.Minecraft
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.server.MinecraftServer

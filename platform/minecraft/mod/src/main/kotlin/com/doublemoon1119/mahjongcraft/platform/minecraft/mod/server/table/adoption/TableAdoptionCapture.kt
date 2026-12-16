@@ -11,8 +11,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.Table
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableContextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePropRestoreDebts
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSource
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSourceRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.source.TableSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.source.TableSourceRegistry
 import net.minecraft.core.BlockPos
 import net.minecraft.core.SectionPos
 import net.minecraft.server.MinecraftServer
