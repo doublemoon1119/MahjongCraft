@@ -92,6 +92,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.conte
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.StorePresentationMatchLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.TableContextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningControls
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningDiceRolls
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningLifecycle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ownership.TablePresentationOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.MinecraftPresentationServerThread
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.MinecraftTablePresentationQueue
@@ -322,6 +324,8 @@ val modServerModule = module {
         scoped<ObserverResultPublication>()
         scoped<ResultRetentionListener>() bind ObserverResultDeliveryListener::class
         scoped<OpeningControls>()
+        scoped<OpeningLifecycle>()
+        scoped<OpeningDiceRolls>()
         scoped<PresentedTables>()
         scoped<TablePropRestoreDebts>()
         scoped<TableContextResolver>()

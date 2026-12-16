@@ -28,10 +28,6 @@ import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.WinCelebrationShowcaseDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDicePresentation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPresentation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPresentationResult
-import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollTimeline
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPresentationProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongSoundTimelineEntity
@@ -42,18 +38,17 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.TileAc
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.AiCharacterManager
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.ActiveDiceRolls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TablePresentationBusyTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.ResolvedTableContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.TableContextResolver
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.CenterReservationRelease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.DiceOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningAdmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningControl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningControls
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningDiceRolls
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningLifecycle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.RetirementObligation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.RolledDice
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.SeatOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.WallOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ownership.PendingLeaseReservation
@@ -94,7 +89,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.cornerWidthsBySeat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.settlement.findTile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.CenterReservation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrderEntry
@@ -128,7 +122,6 @@ import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.phys.Vec3
 import java.util.concurrent.atomic.AtomicReference
-import kotlin.random.Random
 import kotlin.uuid.Uuid
 
 /**
@@ -147,7 +140,6 @@ import kotlin.uuid.Uuid
  * @property characters 世界角色的名冊收斂入口。
  * @property aiDisplayNames 以當場角色描述及房間順序解析 AI 名稱。
  * @property seatingPresenter 開局座位傳送的實際呈現邏輯。
- * @property diceRollPresenter 正式擲骰的實際呈現邏輯。
  * @property tileWallPresenter 正式牌牆的實際呈現邏輯。
  * @property playerAreaPresenter 手牌、摸牌位、副露與另置牌的呈現元件。
  * @property tablePropPresenter 規則桌面物件（例如點棒）的差量同步邏輯。
@@ -164,8 +156,9 @@ import kotlin.uuid.Uuid
  * @property busyTracker 查詢／標記該桌是否呈現動畫播放中，供輸入分派入口與自動操作心跳擋下操作，見
  *   [TablePresentationBusyTracker] KDoc。
  * @property openingControls 各場地開局的座位、牌牆、擲骰、發牌之間的依賴與共用資料。
+ * @property openingLifecycle 開局控制的取得與確認，以及開局結束時的桌中央預約與骰子清除。
+ * @property openingDiceRolls 開局的擲骰項目。
  * @property presentedTables 各桌最後一次呈現的場次、桌況與擺放。
- * @property activeDiceRolls 仍有效的投擲。開局每次投擲擺出骰子之前登記。
  * @property activeTablePresentations 各張桌子目前的表演識別碼。一次性的表演工作在加入佇列時擷取，生成前確認仍有效。
  * @property restoreDebts 桌中央預約移除物件後欠重擺的桌子。
  * @property spawnGateway 主執行緒實體生成閘道。
@@ -187,7 +180,6 @@ class ServerThreadGamePresentationPublisher(
     private val characters: AiCharacterManager,
     private val aiDisplayNames: ServerAiPlayerDisplayNameResolver,
     private val seatingPresenter: MahjongSeatingPresenter,
-    private val diceRollPresenter: MahjongDiceRollPresenter,
     private val tileWallPresenter: MahjongTileWallPresenter,
     private val playerAreaPresenter: MahjongPlayerAreaPresenter,
     private val tablePropPresenter: TablePropPresenter,
@@ -203,8 +195,9 @@ class ServerThreadGamePresentationPublisher(
     private val playerIdentities: ServerPlayerIdentityStore,
     private val busyTracker: TablePresentationBusyTracker,
     private val openingControls: OpeningControls,
+    private val openingLifecycle: OpeningLifecycle,
+    private val openingDiceRolls: OpeningDiceRolls,
     private val presentedTables: PresentedTables,
-    private val activeDiceRolls: ActiveDiceRolls,
     private val activeTablePresentations: ActiveTablePresentations,
     private val restoreDebts: TablePropRestoreDebts,
     private val spawnGateway: EntitySpawnGateway,
@@ -315,283 +308,13 @@ class ServerThreadGamePresentationPublisher(
 
     override fun publishMatchSettlement(gameId: Uuid, matchId: Uuid, request: MatchSettlementPresentationRequest) = settlementPanels.publishMatch(gameId, matchId, request)
 
-    /**
-     * 加入開局的擲骰項目，並把牌牆落地的等待時間加入骰子動畫。沒有擲骰時不加入。
-     *
-     * - 加入時同一個開局必須已有牌牆項目，且還沒有擲骰項目；否則不加入。
-     * - 等 holds 與牌牆結果，再確認仍是這個開局：
-     *   - 實體牌牆：以牌牆開始時間為錨點，先等落地。
-     *   - 沒有實體牌牆：以清牆完成的時間為錨點，不等落地。
-     *   - 牌牆失敗：不擲骰。
-     * - 每次等待之後確認仍是這個開局，不符就停止。
-     * - 每次投擲擺出之前產生投擲識別碼與實體識別碼，記到控制上並登記為有效，見 [runOpeningRolls]。
-     * - 結算時擲骰結果尚未設定就記為失敗；關閉桌中央預約槽並履行其中的預約（先清除這個開局的骰子再釋放）；再履行清除骰子的資源。
-     *   兩者都只作用於這個開局記下的投擲，已轉移或已履行時不重複。
-     */
     override fun publishOpeningRolls(
         gameId: Uuid,
         matchId: Uuid,
         openingGeneration: Long,
         roundSerial: Int,
         rolls: List<OpeningDiceRoll>,
-    ) {
-        if (serverHolder.current() == null) {
-            logger.debug("Skipped a table presentation for game {} because the server is not running (step: publishOpeningRolls)", gameId)
-            return
-        }
-        if (rolls.isEmpty()) return
-        val diceResource = AtomicReference<RetirementObligation?>()
-        ownership.submitOpening(gameId, matchId, "publishOpeningRolls", blocksTable = true) {
-            val control = openingControls.find(gameId, matchId, openingGeneration, roundSerial)?.takeIf { it.wallAdmitted && !it.diceAdmitted }
-            if (control == null) {
-                logger.warn("Skipped opening dice without a wall of the same opening: gameId={} generation={}", gameId, openingGeneration)
-                return@submitOpening null
-            }
-            OpeningAdmission(
-                body = { context, awaitHolds ->
-                    try {
-                        runOpeningRolls(context, control, rolls, diceResource, awaitHolds)
-                    } finally {
-                        control.dice.compareAndSet(null, DiceOutcome.Failed)
-                    }
-                },
-                settlement = listOf(
-                    PresentationSettlementAction("fail the dice outcome", worldAffine = false) { control.dice.compareAndSet(null, DiceOutcome.Failed) },
-                    PresentationSettlementAction("close the center reservation", worldAffine = true) {
-                        openingControls.closeReservation(control)?.let { reservation -> openingControls.fulfil(control, reservation) }
-                    },
-                    PresentationSettlementAction("clear the opening dice", worldAffine = true) {
-                        diceResource.get()?.let { resource -> openingControls.fulfil(control, resource) }
-                    },
-                ),
-                publish = { openingControls.admit(control) { diceAdmitted = true } },
-            )
-        }
-    }
-
-    /**
-     * 擲骰項目的本體。
-     *
-     * - 每次投擲擺出之前產生投擲識別碼與骰子、結果舞台的實體識別碼，記到控制上（第一次一併發布清除骰子的資源），再登記為有效。
-     *   控制已不是目前的開局時不記也不擺，結束項目。
-     * - 下一次投擲擺出之前，前一次投擲改為無效；骰子呈現器也會替換前一次的骰子與結果舞台。
-     * - 每次投擲的記錄與擺出、最後記為成功各在一個效果區段內，條件是仍是這個開局；等待之間只讀確認。
-     *
-     * @param context 項目的佇列環境。
-     * @param control 開局控制。
-     * @param rolls 依順序的擲骰。
-     * @param diceResource 第一次記錄投擲時建立的清除骰子資源，結算時履行。
-     * @param awaitHolds 等待 holds。
-     */
-    private suspend fun runOpeningRolls(
-        context: PresentationEntryContext<MinecraftPresentationServerThread>,
-        control: OpeningControl,
-        rolls: List<OpeningDiceRoll>,
-        diceResource: AtomicReference<RetirementObligation?>,
-        awaitHolds: suspend () -> Unit,
-    ) {
-        val gameId = control.venueId
-        awaitHolds()
-        val wall = control.wall.await()
-        val game = ownedOpening(control) ?: return
-        val (timelineAnchor, landingTicks) = when (wall) {
-            is WallOutcome.Started -> wall.time to control.wallDropTicks
-            is WallOutcome.NoWall -> wall.time to 0
-            is WallOutcome.Failed -> return
-        }
-        val resolved = tableContexts.resolve(context.world.server, gameId, "publishOpeningRolls") ?: return
-        val timeline = MahjongDiceRollTimeline.segments(rolls.map { it.dice.values.size }, landingTicks)
-        val state = game.tableState
-        val seatLayout = MahjongTableSeatLayout.forPlayerCount(state.players.size)
-        var previousRollKey: Uuid? = null
-        rolls.zip(timeline).forEach { (roll, segment) ->
-            worldTickWaiter.await(resolved.world, timelineAnchor + segment.startOffsetTicks)
-            var recorded = false
-            ownedOpeningEffect(context, control) {
-                recorded = presentRoll(control, resolved, state, seatLayout, roll, diceResource, previousRollKey)?.also { previousRollKey = it } != null
-            }
-            if (!recorded) return
-            worldTickWaiter.await(resolved.world, timelineAnchor + segment.endOffsetTicks)
-            if (!mayContinue(control)) return
-        }
-        ownedOpeningEffect(context, control) { control.dice.compareAndSet(null, DiceOutcome.Succeeded) }
-    }
-
-    /**
-     * 記錄並擺出一次投擲，見 [runOpeningRolls]。在效果區段內呼叫。
-     *
-     * @param control 開局控制。
-     * @param resolved 已解析的桌子與世界。
-     * @param state 開局的桌況。
-     * @param seatLayout 座位配置。
-     * @param roll 這一次投擲。
-     * @param diceResource 第一次記錄投擲時建立的清除骰子資源。
-     * @param previousRollKey 前一次投擲的識別碼。第一次投擲時為 null。
-     * @return 這一次投擲的識別碼。控制已不是目前的開局而沒有記錄時為 null。
-     */
-    private fun presentRoll(
-        control: OpeningControl,
-        resolved: ResolvedTableContext,
-        state: TableState,
-        seatLayout: MahjongTableSeatLayout,
-        roll: OpeningDiceRoll,
-        diceResource: AtomicReference<RetirementObligation?>,
-        previousRollKey: Uuid?,
-    ): Uuid? {
-        val gameId = control.venueId
-        val actorSeatIndex = state.players.indexOfFirst { it.id == roll.playerId }
-        check(actorSeatIndex >= 0) { "Opening dice roll actor is not seated: ${roll.playerId}" }
-        val rollKey = Uuid.random()
-        val stageEntityId = Uuid.random()
-        val dice = roll.dice.values.map { point ->
-            MahjongDicePresentation(
-                point = point,
-                animationSeed = Random.nextLong(),
-                entityId = Uuid.random(),
-            )
-        }
-        val rolled = RolledDice(rollKey = rollKey, location = resolved.location, entityIds = dice.map(MahjongDicePresentation::entityId) + stageEntityId)
-        val recorded = openingControls.recordRoll(control, rolled) {
-            openingDiceResource(control).also(diceResource::set)
-        }
-        if (!recorded) return null
-        previousRollKey?.let(activeDiceRolls::invalidate)
-        activeDiceRolls.registerFormal(rollKey = rollKey, tableId = gameId, matchId = control.matchId)
-        val presentation = MahjongDiceRollPresentation(
-            tableId = gameId,
-            matchId = control.matchId,
-            tableLocation = resolved.location,
-            tableFacing = resolved.facing,
-            throwSide = seatLayout.sideOf(actorSeatIndex),
-            rollSequence = openingControls.rollSequence(control, roll.rollIndex),
-            dice = dice,
-            rollKey = rollKey,
-            stageEntityId = stageEntityId,
-            extraLeadDelayTicks = 0,
-        )
-        val result = diceRollPresenter.present(presentation)
-        if (result == MahjongDiceRollPresentationResult.SPAWN_FAILED) {
-            error("Dice roll presentation failed to spawn")
-        }
-        return rollKey
-    }
-
-    /**
-     * 開局第一個項目（座位或牌牆）取得開局控制。開局已不是場地權威狀態中的開局、又沒有同一個開局的控制時不加入，
-     * 所以較晚才送達的舊開局不會取代較新的開局。
-     *
-     * @param gameId 桌子識別碼。
-     * @param matchId 開局所屬場次。
-     * @param openingGeneration 開局世代。
-     * @param roundSerial 開局的局。
-     * @return 開局控制。不加入時為 null。
-     */
-    private fun installOpening(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int): OpeningControl? {
-        val control = openingControls.joinOrInstall(gameId, matchId, openingGeneration, roundSerial) {
-            ownership.ownedGame(gameId, matchId, openingGeneration)?.tableState?.roundSerial == roundSerial
-        }
-        if (control == null) {
-            logger.debug("Skipped a late opening item of a replaced opening: gameId={} generation={} roundSerial={}", gameId, openingGeneration, roundSerial)
-        }
-        return control
-    }
-
-    /**
-     * 開局項目在掛起後恢復時是否可以繼續：場地仍是這一場這個開局世代的這一局，且控制仍是場地目前的開局。
-     *
-     * @param control 開局控制。
-     * @return 可以繼續時為 true。
-     */
-    private fun mayContinue(control: OpeningControl): Boolean = ownedOpening(control) != null
-
-    /**
-     * 場地目前的對局，只在仍是 [control] 這個開局（場次、開局世代與局都相同）、且控制沒有被取代或失效時採用。
-     *
-     * @param control 開局控制。
-     * @return 確認過的對局。不符時為 null。
-     */
-    private fun ownedOpening(control: OpeningControl): Game? = ownership.ownedGame(control.venueId, control.matchId, control.openingGeneration)
-        ?.takeIf { it.tableState.roundSerial == control.roundSerial && openingControls.isCurrent(control) }
-
-    /**
-     * 在效果區段內確認仍是 [control] 這個開局（見 [ownedOpening]），再以確認時取得的對局執行 [block]。
-     *
-     * @param context 開局項目的佇列環境。
-     * @param control 開局控制。
-     * @param block 不掛起的寫入，收到確認過的對局。
-     * @return 已執行時為 true。佇列已不允許寫入或已不是這個開局時為 false。
-     */
-    private fun ownedOpeningEffect(
-        context: PresentationEntryContext<MinecraftPresentationServerThread>,
-        control: OpeningControl,
-        block: (Game) -> Unit,
-    ): Boolean {
-        var game: Game? = null
-        return context.effect(condition = { ownedOpening(control)?.also { game = it } != null }) { block(checkNotNull(game)) }
-    }
-
-    /**
-     * 釋放 [control] 這個開局的桌中央預約的義務，依序兩個步驟、各自隔離失敗：
-     *
-     * - 清除這個開局的骰子，見 [clearOpeningDice]。排在釋放之前，所以重擺出的桌中央物件不會與這個開局的骰子同時出現。
-     * - 釋放預約；確實釋放時依場地目前的對局重擺桌上物件，見 [CenterReservationRelease]。
-     *
-     * @param control 開局控制。
-     * @param server 建立義務的項目擷取的伺服器，重擺使用。
-     * @return 義務。
-     */
-    private fun centerReservation(control: OpeningControl, server: MinecraftServer): RetirementObligation {
-        val gameId = control.venueId
-        val controlId = control.controlId
-        val center = centerReservationOf(control)
-        val step = CenterReservationRelease(
-            // 釋放的是這一場最後一份生效中的預約時先標成待重擺，下面的重擺被中斷時由之後的 tick 補畫。
-            release = { tablePropPresenter.releaseCenter(center).also { last -> if (last) restoreDebts.markRepaintDue(gameId, control.matchId) } },
-            repaint = { tableProps.repaintOwned(server, gameId, control.matchId, "centerReservation", scheduleRetry = true) },
-        )
-        return RetirementObligation(
-            name = "center reservation $controlId",
-            matchId = control.matchId,
-            steps = listOf(
-                "clear the opening dice" to { clearOpeningDice(control) },
-                "release the center reservation" to step::run,
-            ),
-        )
-    }
-
-    /**
-     * 只清除 [control] 這個開局骰子的資源，讓沒有桌中央預約的開局也會清除骰子。擲骰項目第一次記錄投擲時發布。
-     *
-     * @param control 開局控制。
-     * @return 資源。
-     */
-    private fun openingDiceResource(control: OpeningControl): RetirementObligation = RetirementObligation(
-        name = "opening dice ${control.controlId}",
-        matchId = control.matchId,
-        steps = listOf(element = "clear the opening dice" to { clearOpeningDice(control) }),
-    )
-
-    /**
-     * 清除 [control] 記下的每一次投擲：先把投擲改為無效，再以識別碼移除已載入的骰子與結果舞台，與位置索引無關。
-     *
-     * - 沒有載入的實體之後載入時因投擲已無效而在顯示之前移除。
-     * - 可重試：只作用於同一批識別碼，不會碰到之後開局的骰子。
-     *
-     * @param control 開局控制。
-     */
-    private fun clearOpeningDice(control: OpeningControl) {
-        val rolled = openingControls.rolledDice(control)
-        rolled.forEach { roll -> activeDiceRolls.invalidate(roll.rollKey) }
-        rolled.forEach { roll -> diceRollPresenter.discard(roll.location, roll.entityIds) }
-    }
-
-    /**
-     * [control] 這個開局的桌中央預約。一個開局控制最多一份預約，所以沿用在 session 內唯一的控制識別碼。
-     *
-     * @param control 開局控制。
-     * @return 預約。
-     */
-    private fun centerReservationOf(control: OpeningControl): CenterReservation = CenterReservation(control.venueId, control.matchId, control.controlId)
+    ) = openingDiceRolls.publish(gameId, matchId, openingGeneration, roundSerial, rolls)
 
     /** 以一張待執行 lease 預備開局呈現；開局呈現排入時各自取得 lease，之後才釋放這一張。 */
     override fun reserveOpening(gameId: Uuid, matchId: Uuid): PresentationReservation = PendingLeaseReservation(busyTracker.beginPending(gameId, matchId, "opening reservation"))
@@ -685,7 +408,7 @@ class ServerThreadGamePresentationPublisher(
         val reservation = AtomicReference<RetirementObligation?>()
         var admitted: OpeningControl? = null
         val accepted = ownership.submitOpening(gameId, matchId, "publishWallStructure", blocksTable = true) {
-            val control = installOpening(gameId, matchId, openingGeneration, roundSerial) ?: return@submitOpening null
+            val control = openingLifecycle.install(gameId, matchId, openingGeneration, roundSerial) ?: return@submitOpening null
             if (control.wallAdmitted) {
                 logger.warn("Skipped a second opening wall of the same opening: gameId={} generation={}", gameId, openingGeneration)
                 return@submitOpening null
@@ -745,24 +468,24 @@ class ServerThreadGamePresentationPublisher(
         awaitHolds: suspend () -> Unit,
     ) {
         val server = context.world.server
-        val started = ownedOpeningEffect(context, control) {
+        val started = openingLifecycle.ownedEffect(context, control) {
             if (!control.seatAdmitted) control.seat.complete(SeatOutcome.None)
             if (content != null) {
                 control.wallDropTicks = MahjongTileTableLayout.wallDropAnimationTicks(content.stacksPerSide)
                 if (content.openingDiceCounts.isNotEmpty()) {
-                    val release = centerReservation(control, server)
+                    val release = openingLifecycle.centerReservation(control, server)
                     if (openingControls.publishResource(control, release)) {
                         reservation.set(release)
-                        tablePropPresenter.reserveCenterPending(centerReservationOf(control))
+                        tablePropPresenter.reserveCenterPending(openingLifecycle.centerReservationOf(control))
                     }
                 }
             }
         }
         if (!started) return
         control.seat.await()
-        if (ownedOpening(control) == null) return
+        if (openingLifecycle.ownedOpening(control) == null) return
         awaitHolds()
-        ownedOpeningEffect(context, control) { game -> presentOpeningWall(server, control, game, content, reservation) }
+        openingLifecycle.ownedEffect(context, control) { game -> presentOpeningWall(server, control, game, content, reservation) }
     }
 
     /**
@@ -792,7 +515,7 @@ class ServerThreadGamePresentationPublisher(
         if (reservation.get() != null) {
             // 生效會移除桌中央的物件，先記下這張桌子欠一次重擺。
             restoreDebts.owe(gameId, control.matchId)
-            tablePropPresenter.activateCenter(centerReservationOf(control))
+            tablePropPresenter.activateCenter(openingLifecycle.centerReservationOf(control))
         }
         val wallStartGameTime = resolved.world.gameTime
         val presentation = wallPresentation(gameId, control.matchId, resolved, game.tableState, content, animateOpening = true)
@@ -1335,7 +1058,7 @@ class ServerThreadGamePresentationPublisher(
         awaitHolds()
         val wall = control.wall.await()
         val server = context.world.server
-        ownedOpeningEffect(context, control) { presentInitialDeal(server, control, deal, wall) }
+        openingLifecycle.ownedEffect(context, control) { presentInitialDeal(server, control, deal, wall) }
     }
 
     /**
@@ -1632,7 +1355,7 @@ class ServerThreadGamePresentationPublisher(
     private fun publishSeats(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, seatedPlayerIds: List<Uuid>, operation: String) {
         if (serverHolder.current() == null) return
         ownership.submitOpening(gameId, matchId, operation, blocksTable = false) {
-            val control = installOpening(gameId, matchId, openingGeneration, roundSerial) ?: return@submitOpening null
+            val control = openingLifecycle.install(gameId, matchId, openingGeneration, roundSerial) ?: return@submitOpening null
             if (control.seatAdmitted || control.wallAdmitted) {
                 logger.warn("Skipped seats published after the wall or twice: gameId={} generation={}", gameId, openingGeneration)
                 return@submitOpening null
@@ -1642,7 +1365,7 @@ class ServerThreadGamePresentationPublisher(
                     var outcome = SeatOutcome.Cancelled
                     try {
                         awaitHolds()
-                        val presented = ownedOpeningEffect(context, control) {
+                        val presented = openingLifecycle.ownedEffect(context, control) {
                             seatingPresenter.present(gameId, seatedPlayerIds)
                             characters.reconcile(gameId)
                         }
