@@ -19,6 +19,8 @@ import java.io.File
  * 檢查模組正式程式的套件之間沒有循環相依：A 套件用到 B 套件時，B 套件與它用到的套件都不能再用回 A。
  *
  * - 讀的是編譯後的 class 檔，Kotlin 推斷出的型別也算在內。只看模組自己的套件，其他模組的型別不算。
+ * - 同一個功能的開放層級子套件 `internal`、`platform` 與上層套件算同一個套件（見 [featurePackage]），三者之間
+ *   互用不算循環；跨功能時照常計算。
  * - 暫時清單（[PACKAGE_CYCLE_BASELINE]）列出還沒修掉的循環中的相依。清單外的循環相依會失敗；清單上已不在循環中的
  *   相依也會失敗，提醒把它從清單刪掉，清單只會縮小。
  */
@@ -45,10 +47,11 @@ abstract class VerifyPackageCyclesTask : DefaultTask() {
         val ownPackages = classFiles.mapTo(mutableSetOf()) { (path, _) -> path.substringBeforeLast('/', "") }
         val dependencies = mutableMapOf<String, MutableSet<String>>()
         classFiles.forEach { (path, file) ->
-            val from = path.substringBeforeLast('/', "")
+            val from = featurePackage(path.substringBeforeLast('/', ""))
             referencedTypes(file.readBytes()).forEach { type ->
-                val to = type.substringBeforeLast('/', "")
-                if (to != from && to in ownPackages) dependencies.getOrPut(from) { mutableSetOf() } += to
+                val target = type.substringBeforeLast('/', "")
+                val to = featurePackage(target)
+                if (to != from && target in ownPackages) dependencies.getOrPut(from) { mutableSetOf() } += to
             }
         }
         val cyclic = cyclicPackageEdges(dependencies).mapTo(sortedSetOf()) { (from, to) -> packageEdge(from, to) }
@@ -72,6 +75,20 @@ abstract class VerifyPackageCyclesTask : DefaultTask() {
         )
     }
 }
+
+/**
+ * 把開放層級子套件併回它所屬的功能套件：結尾是 `internal` 或 `platform` 的套件視為上層套件。
+ *
+ * @param packageName JVM 內部名稱的套件，以 `/` 分隔。
+ * @return 功能套件；不是開放層級子套件時原樣傳回。
+ */
+internal fun featurePackage(packageName: String): String {
+    val last = packageName.substringAfterLast('/')
+    return if (last in ACCESS_TIER_PACKAGES && '/' in packageName) packageName.substringBeforeLast('/') else packageName
+}
+
+/** 表示開放層級的子套件名稱。 */
+private val ACCESS_TIER_PACKAGES = setOf("internal", "platform")
 
 /**
  * 找出落在循環中的套件相依：兩端在同一個強連通群（彼此可以互相走到）裡的相依。

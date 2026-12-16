@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.buildlogic.verification
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** [cyclicPackageEdges] 與 [baselineEdges] 的測試。 */
+/** [cyclicPackageEdges]、[featurePackage] 與 [baselineEdges] 的測試。 */
 class PackageCycleVerificationTest {
     /** 只有落在循環中的相依會回報；單向相依不回報。 */
     @Test
@@ -52,5 +52,14 @@ class PackageCycleVerificationTest {
     @Test
     fun `formats edges with dotted package names`() {
         assertEquals("com.x.a -> com.x.b", packageEdge("com/x/a", "com/x/b"))
+    }
+
+    /** `internal` 與 `platform` 子套件併回上層套件；其他子套件與只有一層的名稱不變。 */
+    @Test
+    fun `merges access tier packages into their feature package`() {
+        assertEquals("com/x/table", featurePackage("com/x/table/internal"))
+        assertEquals("com/x/table", featurePackage("com/x/table/platform"))
+        assertEquals("com/x/table/layout", featurePackage("com/x/table/layout"))
+        assertEquals("internal", featurePackage("internal"))
     }
 }
