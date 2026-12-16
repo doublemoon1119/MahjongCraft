@@ -97,6 +97,61 @@ class ClientConfigFieldRestorerTest {
         assertEquals(emptyList(), restored.addedKeys)
     }
 
+    /** 寫在別的段落的同名鍵不算數：欄位仍補進它所屬的段落，別段的那一行不動。 */
+    @Test
+    fun `a key written in another section does not count as present`() {
+        val content = """
+            |top = 1
+            |
+            |[first]
+            |a = 1
+            |b = 2
+            |c = 9
+            |
+        """.trimMargin()
+
+        val restored = restoreMissingClientConfigFields(content, TEMPLATE, FIELDS)
+
+        assertEquals(
+            expected = """
+                |top = 1
+                |
+                |[first]
+                |a = 1
+                |b = 2
+                |c = 9
+                |
+                |# Second section.
+                |[second]
+                |c = 3
+                |
+            """.trimMargin(),
+            actual = restored.content,
+        )
+        assertEquals(listOf("c"), restored.addedKeys)
+    }
+
+    /** 替換只改欄位所屬段落中的那一行，別段的同名鍵與換行方式不變。 */
+    @Test
+    fun `replacing a field touches only its own section`() {
+        val content = "top = 1\r\n\r\n[first]\r\nc = 9\r\n\r\n[second]\r\nc = 3 # note\r\n"
+        val line = Regex("""(?m)^(\s*c\s*=\s*)\S+(\s*(?:#.*)?)$""")
+
+        val replaced = replaceFieldInSection(content, "second", line) { it.groupValues[1] + "5" + it.groupValues[2] }
+
+        assertEquals("top = 1\r\n\r\n[first]\r\nc = 9\r\n\r\n[second]\r\nc = 5 # note\r\n", replaced)
+    }
+
+    /** 段落不存在，或段落中沒有這個欄位時，替換回傳 null。 */
+    @Test
+    fun `replacing a field outside its section reports it missing`() {
+        val line = Regex("""(?m)^(\s*c\s*=\s*)\S+(\s*(?:#.*)?)$""")
+        val content = "top = 1\n\n[first]\nc = 9\n"
+
+        assertEquals(null, replaceFieldInSection(content, "second", line) { it.value })
+        assertEquals(null, replaceFieldInSection(content, null, line) { it.value })
+    }
+
     /** 範本中沒有的受控欄位是程式錯誤，直接失敗。 */
     @Test
     fun `a field missing from the template fails`() {

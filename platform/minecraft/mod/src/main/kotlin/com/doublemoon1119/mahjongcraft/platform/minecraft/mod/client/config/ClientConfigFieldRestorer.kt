@@ -22,7 +22,8 @@ internal data class RestoredClientConfig(val content: String, val addedKeys: Lis
  * - 缺少的欄位取範本中那一行，連同緊接在上方的說明註解，插入設定檔中對應段落的末尾。
  * - 整個段落都缺少時，把範本中的整段（段落上方的說明註解、段落標題與所有欄位）補在檔案末尾。
  * - 最上層的欄位插入在第一個段落之前，以免落進段落裡。
- * - 檔案中已有同一個鍵的一行（即使值寫錯）就不補，避免重複的鍵。
+ * - 欄位所屬段落中已有同一個鍵的一行（即使值寫錯）就不補，避免重複的鍵。寫在別的段落的同名鍵不算，
+ *   欄位仍補進它所屬的段落。
  *
  * @param content 設定檔目前的內容。
  * @param template 內附的帶註解範本。
@@ -39,7 +40,7 @@ internal fun restoreMissingClientConfigFields(
     val lines = content.split(newline).toMutableList()
     val templateLines = template.replace("\r\n", "\n").split("\n")
     val added = mutableListOf<String>()
-    fields.filterNot { hasKey(lines, it.key) }.groupBy { it.section }.forEach { (section, missing) ->
+    fields.filterNot { hasKeyInSection(lines, it) }.groupBy { it.section }.forEach { (section, missing) ->
         if (section != null && headerIndex(lines, section) == null) {
             appendSection(lines, templateLines, section)
             added += missing.map { it.key }
@@ -55,15 +56,53 @@ internal fun restoreMissingClientConfigFields(
 }
 
 /**
- * 判斷內容中是否已有指定鍵的一行。
+ * 判斷欄位所屬的段落中是否已有這個鍵的一行。
  *
  * @param lines 設定檔的各行。
- * @param key 欄位鍵。
- * @return 有時為 true。
+ * @param field 欄位。
+ * @return 有時為 true；段落不存在時為 false。
  */
-private fun hasKey(lines: List<String>, key: String): Boolean {
-    val pattern = Regex("""^\s*${Regex.escape(key)}\s*=""")
-    return lines.any(pattern::containsMatchIn)
+private fun hasKeyInSection(lines: List<String>, field: ControlledClientConfigField): Boolean {
+    val range = sectionLineRange(lines, field.section) ?: return false
+    val pattern = Regex("""^\s*${Regex.escape(field.key)}\s*=""")
+    return range.any { pattern.containsMatchIn(lines[it]) }
+}
+
+/**
+ * 只在欄位所屬的段落中替換欄位那一行，其他段落的同名鍵不動。
+ *
+ * @param content 設定檔內容。
+ * @param section 段落名稱。最上層時為 null。
+ * @param lineRegex 比對欄位那一行的比對式，以多行模式比對。
+ * @param replacement 由比對結果產生替換內容。
+ * @return 替換後的內容；段落不存在或段落中沒有這一行時為 null。
+ */
+internal fun replaceFieldInSection(
+    content: String,
+    section: String?,
+    lineRegex: Regex,
+    replacement: (MatchResult) -> CharSequence,
+): String? {
+    val newline = if ("\r\n" in content) "\r\n" else "\n"
+    val lines = content.split(newline)
+    val range = sectionLineRange(lines, section)?.takeUnless(IntRange::isEmpty) ?: return null
+    val body = lines.subList(range.first, range.last + 1).joinToString(newline)
+    if (!lineRegex.containsMatchIn(body)) return null
+    val replaced = lineRegex.replace(body, replacement)
+    return (lines.subList(0, range.first) + replaced + lines.subList(range.last + 1, lines.size)).joinToString(newline)
+}
+
+/**
+ * 段落內容所在的行：段落標題的下一行到下一個段落標題之前。最上層是第一個段落標題之前的各行。
+ *
+ * @param lines 設定檔的各行。
+ * @param section 段落名稱。最上層時為 null。
+ * @return 行號範圍；段落不存在時為 null。
+ */
+private fun sectionLineRange(lines: List<String>, section: String?): IntRange? {
+    val start = if (section == null) 0 else (headerIndex(lines, section) ?: return null) + 1
+    val end = (start until lines.size).firstOrNull { isHeader(lines[it]) } ?: lines.size
+    return start until end
 }
 
 /**
