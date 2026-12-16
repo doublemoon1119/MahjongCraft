@@ -233,6 +233,16 @@ class ClientHandTileLayoutController(
     fun handOrderTimelineGenerations(tableId: Uuid, matchId: Uuid): Set<Long> = timelines.openingGenerations(tableId, matchId)
 
     /**
+     * 供自動測試確認伺服器送出的手牌排列項目是否都已收到，見 [HandOrderTimelines.nextSequence]。
+     *
+     * @param tableId 桌子。
+     * @param logId 伺服器的排列紀錄。
+     * @return 下一個待收序號。沒有保存這份紀錄時為 null。
+     */
+    @MahjongCraftPlatformApi
+    fun handOrderNextSequence(tableId: Uuid, logId: Uuid): Long? = timelines.nextSequence(tableId, logId)
+
+    /**
      * 取得這一家的布局。換回合（包含連莊）時清除上一輪的暫存。
      *
      * @param key 桌子與玩家。

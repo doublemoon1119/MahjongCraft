@@ -119,6 +119,15 @@ class HandOrderTimelines {
      */
     fun openingGenerations(venueId: Uuid, matchId: Uuid): Set<Long> = tables[venueId].orEmpty().filter { it.key.matchId == matchId }.mapTo(mutableSetOf()) { it.key.openingGeneration }
 
+    /**
+     * 一份紀錄下一個待收的序號，也就是已收到的項目數加上開頭的序號。
+     *
+     * @param venueId 桌子。
+     * @param logId 紀錄。
+     * @return 下一個待收序號。這張桌子沒有保存這份紀錄時為 null。
+     */
+    fun nextSequence(venueId: Uuid, logId: Uuid): Long? = tables[venueId]?.firstOrNull { it.logId == logId }?.nextSequence
+
     /** 清除所有桌子的時間軸。 */
     fun clear() {
         tables.clear()

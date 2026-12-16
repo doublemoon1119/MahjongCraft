@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -141,6 +142,20 @@ class HandOrderTimelinesTest {
         timelines.reset(Uuid.random(), matchId, openingGeneration = 4L, logId = Uuid.random(), firstSequence = 0L, backfill = false)
 
         assertEquals(setOf(1L, 2L), timelines.openingGenerations(venueId, matchId))
+    }
+
+    @Test
+    fun `the next sequence counts from the log's first sequence and follows received entries`() {
+        val log = Uuid.random()
+        assertTrue(timelines.reset(venueId, matchId, openingGeneration = 0L, logId = log, firstSequence = 4L, backfill = true))
+        assertEquals(4L, timelines.nextSequence(venueId, log))
+
+        timelines.entry(venueId, log, 4L, PrivateHandOrderEntry(1L, order(Uuid.random())))
+        timelines.entry(venueId, log, 6L, PrivateHandOrderEntry(2L, order(Uuid.random())))
+
+        assertEquals(7L, timelines.nextSequence(venueId, log))
+        assertNull(timelines.nextSequence(venueId, Uuid.random()))
+        assertNull(timelines.nextSequence(Uuid.random(), log))
     }
 
     /**

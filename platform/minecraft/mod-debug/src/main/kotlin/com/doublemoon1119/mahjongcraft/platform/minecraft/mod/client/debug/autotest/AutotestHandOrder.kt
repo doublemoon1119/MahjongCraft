@@ -3,6 +3,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.SeatedHandFrame
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderSample
 import net.minecraft.client.Minecraft
@@ -15,7 +17,8 @@ import kotlin.uuid.toKotlinUuid
 /**
  * 在桌面靜止、本人沒有待生效的手牌排列時，比對本人手牌的排列與實際牌位。以下都以畫出牌位的那一幀依據的排列、快照與場次檢查，
  * 等到那一份排列在那一幀的世界時間沒有待生效的項目、立牌與摸牌位和那一幀的快照相同、[requireTimeline] 時取自時間軸為止，
- * 見 [checkTilePositions]。快照可能比記錄同一次摸牌的時間軸項目早一幀送達，所以等到兩者一致才比對：
+ * 見 [checkTilePositions]。快照可能比記錄同一次摸牌的時間軸項目早一幀送達，所以等到兩者一致才比對。兩者不再可能一致時等待以失敗結束，
+ * 見 [handOrderMismatchSettled]：
  *
  * - 排列的立牌（不含空格）與摸牌位，與快照中本人的立牌與摸牌位相同。
  * - 排列來自伺服器送來的時間軸時，時間軸屬於那一幀的場次；[requireTimeline] 時必須來自時間軸。
@@ -35,9 +38,11 @@ internal suspend fun AutotestContext.checkHandOrderAtRest(
     if (!check("The table is idle ($label)", waitUntilTableIdle())) return null
     val settled = waitUntil { handOrderSample(tableId)?.let { isSettledAt(it, worldTime().toDouble()) } ?: true }
     if (!check("The hand order has no pending entry ($label)", settled, handOrderSample(tableId).toString())) return null
-    val frame = checkTilePositions(label, tableId) {
-        isSettledAt(it.sample, it.worldTime) && (!requireTimeline || it.sample.fromTimeline) && holdsSnapshotTiles(it) && accept(it)
-    } ?: return null
+    val frame = checkTilePositions(
+        label = label,
+        tableId = tableId,
+        rejection = { handOrderMismatchSettled(tableId, it) },
+    ) { isSettledAt(it.sample, it.worldTime) && (!requireTimeline || it.sample.fromTimeline) && holdsSnapshotTiles(it) && accept(it) } ?: return null
     val sample = frame.sample
     val drawnId = frame.player.hand.lastDrawn?.id
     var passed = check(
@@ -50,6 +55,35 @@ internal suspend fun AutotestContext.checkHandOrderAtRest(
         passed = check("The hand order timeline belongs to the current match ($label)", sample.timelineMatchId == frame.matchId, sample.toString()) && passed
     }
     return frame.takeIf { passed }
+}
+
+/**
+ * 判斷一幀依據的排列與快照的不一致是否已不會再改變，也就是之後不會再有資料讓兩者一致：
+ *
+ * - 那一幀的排列在那一幀的世界時間沒有待生效的項目。
+ * - 那一幀快照中本人的立牌與摸牌，和伺服器對局中本人的立牌與摸牌相同，快照已是最新。
+ * - 伺服器這張桌子的排列紀錄屬於那一幀的場次，而且用戶端已收到這份紀錄中本人的每一個項目；伺服器沒有這份紀錄時，排列只能取自快照。
+ *
+ * @param tableId 本人所坐的桌子。
+ * @param frame 畫出牌位的那一幀依據的資料。
+ * @return 不一致已不會再改變時為原因，否則為 null。
+ */
+private suspend fun AutotestContext.handOrderMismatchSettled(tableId: Uuid, frame: SeatedHandFrame): String? {
+    if (holdsSnapshotTiles(frame) || !isSettledAt(frame.sample, frame.worldTime)) return null
+    val playerId = frame.player.id
+    val hand = AutotestWorldServices.services().gameRepository.getGame(tableId)?.tableState?.players?.firstOrNull { it.id == playerId }?.hand
+    val serverHand = hand?.let { it.standingTiles.map { tile -> tile.id }.toSet() to it.lastDrawn?.id }
+    val (logId, serverEnd) = onServer { server ->
+        val log = AutotestWorldServices.debug(server).handOrderLogs[tableId]?.takeIf { it.matchId == frame.matchId }
+        log?.logId to log?.endSequence(playerId)
+    }
+    val clientHand = frame.player.hand.let { hand -> hand.standingTiles.map { it.id }.toSet() to hand.lastDrawn?.id }
+    if (serverHand != clientHand) return null
+    val received = logId?.let { GlobalContext.get().get<ClientHandTileLayoutController>().handOrderNextSequence(tableId, it) }
+    if (logId != null && (received == null || serverEnd == null || received < serverEnd)) return null
+    return "The hand order still differs from the up-to-date snapshot after every server entry arrived " +
+        "(log $logId, server entries end at $serverEnd, client received up to $received): " +
+        "order ${frame.sample.order}, snapshot standing ${clientHand.first} drawn ${clientHand.second}"
 }
 
 /**
@@ -73,33 +107,37 @@ private fun holdsSnapshotTiles(frame: SeatedHandFrame): Boolean {
  * 等用戶端畫出一幀，其中擺放本人手牌依據的資料符合 [accept]、排列中每一張牌都有擺放位置，再比對那一幀的擺放位置與那份排列。
  *
  * - 擺放位置與依據的資料都在每一幀開始繪製時算出，讀取的是同一幀記下的結果，見 [ClientHandTileLayoutController.seatedHandFrame]。
- * - 每次都等新的一幀畫出後再讀，直到符合條件或逾時。
+ * - 每次都等新的一幀畫出後再讀，直到符合條件；[rejection] 判定不會再符合，或世界、連線、整合伺服器已不在時以失敗結束。
  *
  * @param label 檢查名稱中標示時機的文字。
  * @param tableId 本人所坐的桌子。
+ * @param rejection 不符合 [accept] 的一幀是否已不可能再等到符合的一幀。不可能時為原因，否則為 null。
  * @param accept 這一幀依據的資料必須符合的條件。
  * @return 畫出那一幀依據的資料。沒等到或位置不符時為 null，失敗已記錄。
  */
 internal suspend fun AutotestContext.checkTilePositions(
     label: String,
     tableId: Uuid,
+    rejection: suspend (SeatedHandFrame) -> String? = { null },
     accept: (SeatedHandFrame) -> Boolean = { true },
 ): SeatedHandFrame? {
     val controller = GlobalContext.get().get<ClientHandTileLayoutController>()
-    var rendered: SeatedHandFrame? = null
-    var detail = "no frame rendered"
-    val ready = waitUntil {
-        if (!waitForWorldRenderStart()) return@waitUntil false
+    val name = "The client renders a frame whose hand order is accepted and places every tile ($label)"
+    val result = awaitOutcome(name) {
+        if (!waitForWorldRenderStart()) return@awaitOutcome AutotestWaitOutcome.Pending("no frame rendered")
         val inspected = controller.seatedHandFrame(tableId)
         val tiles = tileEntities()
         val unplaced = inspected?.sample?.tileIds().orEmpty().filter { id -> tiles[id]?.let(controller::display) == null }
         val accepted = inspected != null && accept(inspected)
-        detail = "frame ${inspected?.sample}, accepted $accepted, without display position $unplaced"
-        rendered = inspected?.takeIf { accepted && unplaced.isEmpty() }
-        rendered != null
+        val rejected = inspected?.takeUnless { accepted }?.let { rejection(it) }
+        when {
+            rejected != null -> AutotestWaitOutcome.Failed(rejected)
+            accepted && unplaced.isEmpty() -> AutotestWaitOutcome.Ready(inspected)
+            else -> AutotestWaitOutcome.Pending("frame ${inspected?.sample}, accepted $accepted, without display position $unplaced")
+        }
     }
-    val frame = rendered.takeIf { ready }
-    if (!check("The client renders a frame whose hand order is accepted and places every tile ($label)", frame != null, detail) || frame == null) return null
+    val frame = (result as? AutotestWaitResult.Ready)?.value
+    if (!check(name, frame != null, (result as? AutotestWaitResult.Failed)?.reason.orEmpty()) || frame == null) return null
     return frame.takeIf { checkLayout(label, it.sample) }
 }
 

@@ -37,6 +37,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.stress.StressTestController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewEntityLifecycle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.text.DebugTextCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderLogs
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeAttachmentKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
@@ -89,6 +90,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresent
  * @property configPresentations 讓自動測試以與房間畫面相同的審查準備房間設定。
  * @property moduleRegistry 讓自動測試以與房間畫面相同的審查準備房間設定。
  * @property gameplayAdmission 讓自動測試在伺服器端送出命令與執行恢復流程時，等到准許遊戲推進，見 [runAdmitted]。
+ * @property handOrderLogs 讓自動測試確認用戶端已收到伺服器送出的每一個手牌排列項目。
  */
 internal class DebugWorldServices(
     val historyGeneration: HistoryGenerationController,
@@ -131,6 +133,7 @@ internal class DebugWorldServices(
     val configPresentations: GameConfigPresentationRegistry,
     val moduleRegistry: MahjongModuleRegistry,
     val gameplayAdmission: GameplayAdmission,
+    val handOrderLogs: HandOrderLogs,
 ) {
     /** 附加在 [WorldRuntime] 上的鍵。 */
     companion object {
