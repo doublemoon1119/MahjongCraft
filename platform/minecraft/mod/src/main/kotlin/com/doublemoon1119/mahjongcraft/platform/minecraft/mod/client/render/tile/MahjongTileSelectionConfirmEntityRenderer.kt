@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionHudController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.MahjongPlayerInfoEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.WorldPanelDeferral
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.WorldPanelRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.TileSelectionConfirmability
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileSelectionConfirmEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftHudKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
@@ -36,7 +36,7 @@ import kotlin.uuid.toKotlinUuid
  * - 半透明黑底風格與其他世界空間面板（局況顯示、玩家資訊等）一致。
  * - 文字左右的 `>`／`<` 標記只在準心正對這組面板任一個 instance（見 [isHovered]）時畫出，表示現在可以互動。
  * - 背景與可點擊寬度的量測一律把標記算進去（`measurementLabel`），標記出現或消失時背景寬度不會跳動。
- * - 文字顏色依 [PlayerDecisionHudController.isTileSelectionConfirmable] 表示已選數量是否在合法範圍內：
+ * - 文字顏色依 [TileSelectionConfirmability] 表示已選數量是否在合法範圍內：
  *   綠色代表右鍵會送出，灰色代表還選得太少。這與標記是否顯示是不同的資訊，分開判斷。
  * - 不寫「右鍵」文字，避免用特定輸入裝置的動作名稱描述互動。
  *
@@ -80,7 +80,7 @@ class MahjongTileSelectionConfirmEntityRenderer(
 
         if (!entity.isPrimary) return
 
-        val confirmable = PlayerDecisionHudController.isTileSelectionConfirmable() == true
+        val confirmable = TileSelectionConfirmability.current() == true
         val widthPx = (neededWidthBlocks / TEXT_SCALE).toFloat()
         val drawLabel = if (hovered) measurementLabel else baseText
 

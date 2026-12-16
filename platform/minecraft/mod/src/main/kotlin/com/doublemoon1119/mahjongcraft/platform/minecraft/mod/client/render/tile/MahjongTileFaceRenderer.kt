@@ -6,7 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileLabelText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionTileOrientationDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.model.MahjongTileModelLoadingPlugin
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement.ExhaustiveDrawSettlementTileFaceRenderType
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ExhaustiveDrawSettlementTileFaceRenderType
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setColor

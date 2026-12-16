@@ -1,6 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.browse
 
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseFailure
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.toBrowseFailure
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

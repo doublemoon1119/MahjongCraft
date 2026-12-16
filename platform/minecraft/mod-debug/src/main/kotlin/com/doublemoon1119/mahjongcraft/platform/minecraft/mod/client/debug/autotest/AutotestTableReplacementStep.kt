@@ -15,9 +15,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterC
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.OrphanedTablePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.MahjongTables
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.ClientDecisionPromptStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.sendToServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomScreen
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientDecisionPromptStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.ClientTableSpaceObstructionStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity

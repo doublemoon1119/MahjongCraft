@@ -3,6 +3,11 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.ro
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryTileNote
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryTileNoteKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.historyTileTooltip
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.isLinkedClaimHighlight
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.toHistoryNameText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.BundledMinecraftMahjongExtensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes

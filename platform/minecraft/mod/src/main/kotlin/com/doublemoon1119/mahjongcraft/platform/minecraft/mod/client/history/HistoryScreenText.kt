@@ -4,7 +4,6 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryMatchSumma
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryOutcomeFilterDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryParticipantSummaryDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.HistoryArchiveStatusView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
 import net.minecraft.network.chat.Component
 import java.time.Instant
@@ -16,19 +15,6 @@ import kotlin.time.Duration.Companion.milliseconds
 
 /** 歷史列表的安全文字格式化工具。未知值一律保留為未知，不補造資料。 */
 internal object HistoryScreenText {
-    /**
-     * 將單場保存狀態轉為畫面提示。已保存狀態不額外佔用列表空間。
-     *
-     * @param value 目前保存狀態。
-     * @return 應顯示的提示文字。無需提示時為 null。
-     */
-    fun archiveStatus(value: HistoryArchiveStatusView): Component? = when (value) {
-        HistoryArchiveStatusView.Idle -> null
-        is HistoryArchiveStatusView.Resolved -> value.status.translationKey?.let(Component::translatable)
-        is HistoryArchiveStatusView.Pending -> Component.translatable(MinecraftHistoryScreenKeys.ARCHIVE_STATUS_PENDING)
-        is HistoryArchiveStatusView.Failed -> Component.translatable(MinecraftHistoryScreenKeys.ARCHIVE_UNAVAILABLE)
-    }
-
     /**
      * 將對局起訖時間格式化為精確到秒的本地時間。
      *

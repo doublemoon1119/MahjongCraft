@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.browse.HistoryBrowseFailure
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.browse.HistoryBrowseStatus
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseFailure
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.translationKey
 import kotlin.test.Test
 import kotlin.test.assertEquals

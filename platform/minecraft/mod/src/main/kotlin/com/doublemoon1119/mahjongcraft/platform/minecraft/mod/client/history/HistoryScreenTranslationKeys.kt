@@ -8,9 +8,6 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryScope
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortDirectionDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortFieldDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.browse.HistoryBrowseFailure
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.browse.HistoryBrowseFilterError
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.browse.HistoryBrowseFilterField
 
 /** 結果篩選選項的顯示文字翻譯鍵。 */
 internal val HistoryOutcomeFilterDto.translationKey: String

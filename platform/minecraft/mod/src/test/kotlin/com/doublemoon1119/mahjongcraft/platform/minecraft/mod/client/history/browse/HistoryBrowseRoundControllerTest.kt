@@ -36,9 +36,13 @@ import com.doublemoon1119.mahjongcraft.format.protocol.model.WindDto
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.MatchRoundPhaseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.MatchRoundPositionDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowsePage
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseQuery
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseStatus
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryRoundNavigation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.ClientHistoryQueryState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.HistoryQueryTransport
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.round.HistoryRoundNavigation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryBrowseController
 import com.doublemoon1119.mahjongcraft.rules.riichi.format.protocol.RiichiRedDoraViewDto
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledNetworkJson

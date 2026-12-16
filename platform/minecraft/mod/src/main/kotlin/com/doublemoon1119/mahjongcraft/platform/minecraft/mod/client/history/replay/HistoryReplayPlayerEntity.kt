@@ -2,8 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.re
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerProfileResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.CustomSkinPlayer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.SkinTextures
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.modelPartShown
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.SkinTextures
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.defaultSkinTextures
 import com.mojang.authlib.GameProfile
 import net.minecraft.client.multiplayer.ClientLevel

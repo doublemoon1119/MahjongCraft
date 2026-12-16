@@ -16,7 +16,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryWinDetailV
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryWinnerDetailsDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileDto
 import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.round.isDisplayableHistoryFace
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.isDisplayableHistoryFace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.HistoryQueryLimits
 
 /** 單局歷史回覆的可接受結果。 */
