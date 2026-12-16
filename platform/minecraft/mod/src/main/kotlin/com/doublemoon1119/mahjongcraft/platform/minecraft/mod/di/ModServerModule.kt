@@ -94,6 +94,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.conte
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningControls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningDiceRolls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningLifecycle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningWallPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ownership.TablePresentationOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.MinecraftPresentationServerThread
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.MinecraftTablePresentationQueue
@@ -326,6 +327,7 @@ val modServerModule = module {
         scoped<OpeningControls>()
         scoped<OpeningLifecycle>()
         scoped<OpeningDiceRolls>()
+        scoped<OpeningWallPresentation>()
         scoped<PresentedTables>()
         scoped<TablePropRestoreDebts>()
         scoped<TableContextResolver>()
