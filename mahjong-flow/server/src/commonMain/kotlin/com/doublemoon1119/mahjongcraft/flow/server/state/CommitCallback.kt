@@ -1,5 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.server.state
 
+import com.doublemoon1119.mahjongcraft.flow.server.state.result.DepartedMatchListener
+import com.doublemoon1119.mahjongcraft.flow.server.state.result.MatchResultFactSink
+
 /** 權威交易提交時呼叫的通知。執行順序見 [AuthoritativeStateStore.update]。 */
 enum class CommitCallback {
     /** 採用新狀態之前，替終局寫入擷取事實需要的資料，見 [MatchResultFactSink.capture]。 */

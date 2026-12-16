@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.rulecall
 
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.VenueWorkSupersededException
-import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VersionedGame
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext

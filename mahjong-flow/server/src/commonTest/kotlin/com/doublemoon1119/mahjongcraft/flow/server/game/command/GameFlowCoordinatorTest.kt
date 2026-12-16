@@ -136,10 +136,10 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.start.singleResolverRegi
 import com.doublemoon1119.mahjongcraft.flow.server.game.turn.DiscardTileUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.turn.DrawTileUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.flow.server.state.VenueCommitReceipt
-import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteKind
-import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
-import com.doublemoon1119.mahjongcraft.flow.server.state.collectingCommitReceipts
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueCommitReceipt
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueWriteKind
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VersionedGame
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.collectingCommitReceipts
 import com.doublemoon1119.mahjongcraft.format.persistence.state.AuthoritativeStatePersistenceCodec
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction

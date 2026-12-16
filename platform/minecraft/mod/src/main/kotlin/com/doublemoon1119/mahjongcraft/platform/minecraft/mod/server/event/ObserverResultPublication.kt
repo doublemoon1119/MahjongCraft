@@ -9,8 +9,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundResultKind
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverResultDelivery
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.flow.server.state.MatchResultFact
-import com.doublemoon1119.mahjongcraft.flow.server.state.MatchResultFactSink
+import com.doublemoon1119.mahjongcraft.flow.server.state.result.MatchResultFact
+import com.doublemoon1119.mahjongcraft.flow.server.state.result.MatchResultFactSink
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.ResultMatchKey

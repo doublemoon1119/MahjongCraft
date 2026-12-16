@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.ProgressionChainBrokenException
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
-import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VersionedGame
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest

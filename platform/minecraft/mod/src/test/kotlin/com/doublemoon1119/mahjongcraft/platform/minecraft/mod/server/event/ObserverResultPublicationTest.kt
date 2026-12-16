@@ -20,7 +20,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverResultDelive
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
-import com.doublemoon1119.mahjongcraft.flow.server.state.MatchResultFactSink
+import com.doublemoon1119.mahjongcraft.flow.server.state.result.MatchResultFactSink
 import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.ResultMatchKey

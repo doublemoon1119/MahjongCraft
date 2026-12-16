@@ -13,8 +13,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverResu
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverVenueSource
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.flow.server.state.MatchResultFact
-import com.doublemoon1119.mahjongcraft.flow.server.state.MatchResultFactSink
+import com.doublemoon1119.mahjongcraft.flow.server.state.result.MatchResultFact
+import com.doublemoon1119.mahjongcraft.flow.server.state.result.MatchResultFactSink
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals

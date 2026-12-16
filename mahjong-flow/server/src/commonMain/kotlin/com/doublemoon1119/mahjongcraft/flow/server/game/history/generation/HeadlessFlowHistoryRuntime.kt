@@ -76,8 +76,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositor
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.AddAiPlayerUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.CreateRoomUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.flow.server.state.RawAuthoritativeWrite
-import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.RawAuthoritativeWrite
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VersionedGame
 import com.doublemoon1119.mahjongcraft.flow.server.time.MonotonicClockImpl
 import com.doublemoon1119.mahjongcraft.logic.component.platform.AuthoritativeComponentValidatorImpl
 import com.doublemoon1119.mahjongcraft.logic.table.TableState

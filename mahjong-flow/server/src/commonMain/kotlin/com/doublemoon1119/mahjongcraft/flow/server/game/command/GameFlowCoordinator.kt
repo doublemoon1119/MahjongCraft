@@ -79,12 +79,12 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisio
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionCapture
 import com.doublemoon1119.mahjongcraft.flow.server.game.start.ReturnToRoomHold
 import com.doublemoon1119.mahjongcraft.flow.server.game.start.ReturnToRoomUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.state.VenueCommitReceipt
-import com.doublemoon1119.mahjongcraft.flow.server.state.VenueLocks
-import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteKind
-import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
-import com.doublemoon1119.mahjongcraft.flow.server.state.collectingCommitReceipts
 import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueCommitReceipt
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueLocks
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueWriteKind
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VersionedGame
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.collectingCommitReceipts
 import kotlinx.coroutines.CancellationException
 import kotlin.uuid.Uuid
 

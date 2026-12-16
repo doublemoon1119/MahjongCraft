@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.repository
 
-import com.doublemoon1119.mahjongcraft.flow.server.state.VenueUnavailableException
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueUnavailableException
 import kotlin.uuid.Uuid
 
 /**

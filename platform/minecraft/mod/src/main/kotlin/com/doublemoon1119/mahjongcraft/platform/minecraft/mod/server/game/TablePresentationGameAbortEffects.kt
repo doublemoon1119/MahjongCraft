@@ -7,7 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.GameAbortEffects
 import com.doublemoon1119.mahjongcraft.flow.server.game.cleanup.CleanupSteps
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.flow.server.state.MatchOrigin
+import com.doublemoon1119.mahjongcraft.flow.server.state.result.MatchOrigin
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.notification.ImmediatePlayerFeedback

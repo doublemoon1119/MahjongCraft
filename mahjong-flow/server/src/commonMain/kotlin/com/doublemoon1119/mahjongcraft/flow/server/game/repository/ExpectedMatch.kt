@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.repository
 
-import com.doublemoon1119.mahjongcraft.flow.server.state.VenueGameVersion
-import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueGameVersion
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VersionedGame
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.AbstractCoroutineContextElement

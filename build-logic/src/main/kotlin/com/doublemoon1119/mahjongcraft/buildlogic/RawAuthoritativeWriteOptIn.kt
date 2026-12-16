@@ -19,7 +19,7 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 
 /** 直接寫入權威狀態的 opt-in 標記的完整名稱。 */
-internal const val RAW_AUTHORITATIVE_WRITE_MARKER: String = "com.doublemoon1119.mahjongcraft.flow.server.state.RawAuthoritativeWrite"
+internal const val RAW_AUTHORITATIVE_WRITE_MARKER: String = "com.doublemoon1119.mahjongcraft.flow.server.state.venue.RawAuthoritativeWrite"
 
 /** 檢查原始寫入 opt-in 只出現在允許的編譯的任務名稱。 */
 internal const val VERIFY_RAW_AUTHORITATIVE_WRITE_OPT_IN_TASK_NAME: String = "verifyRawAuthoritativeWriteOptIn"

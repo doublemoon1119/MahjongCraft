@@ -11,11 +11,11 @@ class RawAuthoritativeWriteOptInRuleTest {
     fun `reports opting in through OptIn`() {
         val findings = RawAuthoritativeWriteOptInRule().lint(
             content = """
-            @file:OptIn(com.doublemoon1119.mahjongcraft.flow.server.state.RawAuthoritativeWrite::class)
+            @file:OptIn(com.doublemoon1119.mahjongcraft.flow.server.state.venue.RawAuthoritativeWrite::class)
 
             package sample.platform
 
-            import com.doublemoon1119.mahjongcraft.flow.server.state.RawAuthoritativeWrite as Raw
+            import com.doublemoon1119.mahjongcraft.flow.server.state.venue.RawAuthoritativeWrite as Raw
 
             @OptIn(Raw::class)
             fun write() = Unit
@@ -41,7 +41,7 @@ class RawAuthoritativeWriteOptInRuleTest {
             content = """
             package sample.platform
 
-            import com.doublemoon1119.mahjongcraft.flow.server.state.RawAuthoritativeWrite
+            import com.doublemoon1119.mahjongcraft.flow.server.state.venue.RawAuthoritativeWrite
 
             @RawAuthoritativeWrite
             fun write() = Unit

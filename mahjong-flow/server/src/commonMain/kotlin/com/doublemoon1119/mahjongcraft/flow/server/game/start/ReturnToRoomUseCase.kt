@@ -19,8 +19,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.round.AdvanceRoundUseCas
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
-import com.doublemoon1119.mahjongcraft.flow.server.state.TransactionVersions
 import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.TransactionVersions
 import kotlin.uuid.Uuid
 
 /**

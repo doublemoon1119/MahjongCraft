@@ -27,8 +27,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositor
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
-import com.doublemoon1119.mahjongcraft.flow.server.state.UnavailableVenueWrite
-import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.UnavailableVenueWrite
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueWriteProof
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.platform.minecraft.environment.MinecraftEnvironment

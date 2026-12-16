@@ -10,8 +10,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.isDecisionPro
 import com.doublemoon1119.mahjongcraft.flow.server.game.rulecall.RuleFailureLedger
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.AutomatedRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionCapture
-import com.doublemoon1119.mahjongcraft.flow.server.state.VenueCommitReceipt
-import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueCommitReceipt
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VersionedGame
 import kotlin.uuid.Uuid
 
 // GameFlowCoordinator 自動推進三段之間傳遞的結果型別。

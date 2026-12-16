@@ -4,10 +4,10 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.PresentationReservation
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.isSameRoundAs
-import com.doublemoon1119.mahjongcraft.flow.server.state.VenueCommitReceipt
-import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteKind
 import com.doublemoon1119.mahjongcraft.flow.server.state.assignGameIdentity
-import com.doublemoon1119.mahjongcraft.flow.server.state.collectingCommitReceipts
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueCommitReceipt
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueWriteKind
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.collectingCommitReceipts
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.AbstractCoroutineContextElement

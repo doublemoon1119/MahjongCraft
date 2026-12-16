@@ -12,11 +12,11 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusi
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionWriteSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.rulecall.RuleFailureLedger
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
-import com.doublemoon1119.mahjongcraft.flow.server.state.DepartedMatchListener
-import com.doublemoon1119.mahjongcraft.flow.server.state.RawAuthoritativeWrite
-import com.doublemoon1119.mahjongcraft.flow.server.state.UnavailableVenueWrite
-import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteKind
-import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
+import com.doublemoon1119.mahjongcraft.flow.server.state.result.DepartedMatchListener
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.RawAuthoritativeWrite
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.UnavailableVenueWrite
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueWriteKind
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueWriteProof
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid
 

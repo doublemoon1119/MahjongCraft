@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentation
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.server.game.cleanup.CleanupSteps
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.flow.server.state.MatchOrigin
+import com.doublemoon1119.mahjongcraft.flow.server.state.result.MatchOrigin
 
 /**
  * 權威中止完成後，由執行環境通知參與者。被移除那一場的呈現清理已先交給

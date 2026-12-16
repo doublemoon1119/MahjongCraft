@@ -3,8 +3,8 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.conclusion
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.state.VenueGameVersion
-import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueGameVersion
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VersionedGame
 import kotlin.uuid.Uuid
 
 /**

@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionTim
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.flow.server.state.RawAuthoritativeWrite
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.RawAuthoritativeWrite
 import kotlin.uuid.Uuid
 
 /**

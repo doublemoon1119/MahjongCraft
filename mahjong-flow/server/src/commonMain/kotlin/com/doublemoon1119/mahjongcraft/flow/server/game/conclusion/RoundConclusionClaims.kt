@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.conclusion
 import com.doublemoon1119.mahjongcraft.flow.common.concurrent.internal.concurrentMutableMap
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
-import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VersionedGame
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import kotlin.uuid.Uuid

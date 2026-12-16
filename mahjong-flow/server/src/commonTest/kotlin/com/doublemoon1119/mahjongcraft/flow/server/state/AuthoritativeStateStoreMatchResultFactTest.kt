@@ -7,6 +7,10 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchResultPlayer
+import com.doublemoon1119.mahjongcraft.flow.server.state.result.CommittedFactsListener
+import com.doublemoon1119.mahjongcraft.flow.server.state.result.MatchResultFact
+import com.doublemoon1119.mahjongcraft.flow.server.state.result.MatchResultFactSink
+import com.doublemoon1119.mahjongcraft.flow.server.state.result.MatchResultInbox
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart

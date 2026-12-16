@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.repository
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
-import com.doublemoon1119.mahjongcraft.flow.server.state.VenueGameVersion
-import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueGameVersion
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VersionedGame
 
 /**
  * 同一刻讀到的一局權威對局，以及讀取時它在權威狀態中的位置。

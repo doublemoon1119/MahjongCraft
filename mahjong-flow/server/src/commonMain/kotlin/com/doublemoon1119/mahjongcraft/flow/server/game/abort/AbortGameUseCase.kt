@@ -20,12 +20,12 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.start.RemovedMatchClear
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
-import com.doublemoon1119.mahjongcraft.flow.server.state.MatchOrigin
-import com.doublemoon1119.mahjongcraft.flow.server.state.TransactionVersions
-import com.doublemoon1119.mahjongcraft.flow.server.state.UnavailableVenueWrite
-import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
-import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
 import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
+import com.doublemoon1119.mahjongcraft.flow.server.state.result.MatchOrigin
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.TransactionVersions
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.UnavailableVenueWrite
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueWriteProof
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VersionedGame
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext

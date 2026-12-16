@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.repository
 
-import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VersionedGame
 import kotlin.uuid.Uuid
 
 /**

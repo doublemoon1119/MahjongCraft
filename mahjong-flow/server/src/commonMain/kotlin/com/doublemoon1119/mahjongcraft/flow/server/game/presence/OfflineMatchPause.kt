@@ -10,9 +10,9 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.getGameVersio
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.holdingVenue
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withProgressionChain
-import com.doublemoon1119.mahjongcraft.flow.server.state.DepartedMatch
-import com.doublemoon1119.mahjongcraft.flow.server.state.DepartedMatchListener
-import com.doublemoon1119.mahjongcraft.flow.server.state.UnavailableVenueWrite
+import com.doublemoon1119.mahjongcraft.flow.server.state.result.DepartedMatch
+import com.doublemoon1119.mahjongcraft.flow.server.state.result.DepartedMatchListener
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.UnavailableVenueWrite
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.time.Duration

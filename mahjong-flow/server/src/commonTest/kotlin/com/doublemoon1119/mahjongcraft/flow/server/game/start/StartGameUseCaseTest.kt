@@ -21,8 +21,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisio
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
-import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
-import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteSequenceClosedException
+import com.doublemoon1119.mahjongcraft.flow.server.state.result.CommittedFactsListener
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueWriteSequenceClosedException
 import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentEffectContext
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
