@@ -90,9 +90,11 @@ internal object AutotestScenesStep : AutotestStep {
      * 輪到本機玩家打牌時，以玩家右鍵的方式點剛摸到的牌，等伺服器把它打進牌河。
      *
      * - 點擊經過遊戲的實體互動，與玩家在遊戲中右鍵相同。
-     * - 點擊期間停住決策計時，打出的必定是點的那張，不會是逾時自動打牌。
-     * - 停住計時後等本機提示與伺服器為這位玩家建立的提示相同，點擊帶的就是伺服器會核對的決策鍵。
-     * - 對局不見了、換了一局，或本機玩家的牌河在等待期間變了（這一巡已經過去），就不可能再等到，等待以失敗結束。
+     * - 先等本機提示與伺服器為這位玩家建立的提示相同，點擊帶的就是伺服器會核對的決策鍵。提示隨決策計時送出，停住計時時伺服器不建立
+     *   新的計時，所以要在停住之前收到。
+     * - 收到之後停住決策計時，打出的必定是點的那張，不會是逾時自動打牌；客戶端保留已收到的提示。
+     * - 對局不見了、換了一局，或本機玩家的牌河在等待期間變了（這一巡已經過去），就不可能再等到，等待以失敗結束。停住計時之後
+     *   本機沒有提示、伺服器也沒有這位玩家的計時時，提示不會再送來，等待同樣以失敗結束。
      *
      * @param context 步驟環境。
      */
@@ -102,25 +104,16 @@ internal object AutotestScenesStep : AutotestStep {
         val playerId = player.uuid.toKotlinUuid()
         val services = AutotestWorldServices.services()
         val debug = AutotestWorldServices.debug()
+        val start = services.gameRepository.getGame(tableId)?.turnMarker(playerId)
+        val prompted = awaitOwnTurnPrompt(context, tableId, playerId, start, held = false)
+        val promptedDetail = (prompted as? AutotestWaitResult.Failed)?.reason ?: context.offeredActions()
+        if (!context.check("The local player's discard is prompted", prompted is AutotestWaitResult.Ready, promptedDetail)) return
         debug.decisionTimerHold.open(tableId).use {
             // 停住之後校正一次：之前讀到「沒有停住」的校正都已結束，它們建立的計時在這次校正暫停。
             withContext(services.dispatchers.main) { debug.decisionAvailability.reconcile(tableId) }
-            val start = services.gameRepository.getGame(tableId)?.turnMarker(playerId)
-            val synced = context.awaitOutcome("The local player's discard prompt matches the server's") {
-                val key = context.currentPrompt?.decisionKey
-                val game = services.gameRepository.getGame(tableId)
-                val serverKey = game?.let { services.decisionPromptFactory.create(it, playerId, PlayerDecisionPhase.OWN_TURN)?.decisionKey }
-                val marker = game?.turnMarker(playerId)
-                if (key != null && key == serverKey) {
-                    AutotestWaitOutcome.Ready(Unit)
-                } else if (start == null || marker != start) {
-                    AutotestWaitOutcome.Failed("The local player's turn passed or the game changed while waiting: $start -> $marker, client $key")
-                } else {
-                    AutotestWaitOutcome.Pending("client $key, server own turn $serverKey, server timers ${services.decisionTimerManager.getStatuses(tableId)[playerId]}")
-                }
-            }
+            val synced = awaitOwnTurnPrompt(context, tableId, playerId, start, held = true)
             val detail = (synced as? AutotestWaitResult.Failed)?.reason ?: context.offeredActions()
-            if (!context.check("The local player's discard is prompted", synced is AutotestWaitResult.Ready, detail)) return
+            if (!context.check("The discard prompt stays while the timer is held", synced is AutotestWaitResult.Ready, detail)) return
             val drawn = services.gameRepository.getGame(tableId)?.tableState?.players?.firstOrNull { it.id == playerId }?.hand?.lastDrawn
             if (!context.check("The local player has a drawn tile", drawn != null) || drawn == null) return
             val tile = currentMatchTiles(context.client, tableId)[drawn.id]
@@ -130,6 +123,45 @@ internal object AutotestScenesStep : AutotestStep {
                 services.gameRepository.getGame(tableId)?.tableState?.players?.firstOrNull { it.id == playerId }?.discardPile?.entries?.lastOrNull()?.tile?.id == drawn.id
             }
             context.check("Clicking the drawn tile discards it", discarded)
+        }
+    }
+
+    /**
+     * 等本機提示與伺服器為本機玩家建立的打牌提示相同。
+     *
+     * - 本機玩家這一巡已經過去或換了一局（見 [turnMarker]）時以失敗結束。
+     * - [held] 時決策計時停住，伺服器不建立新的計時，也就不會送出新的提示：本機沒有提示、伺服器也沒有這位玩家的計時時以失敗結束。
+     *
+     * @param context 步驟環境。
+     * @param tableId 牌桌。
+     * @param playerId 本機玩家。
+     * @param start 開始等待之前的標記。
+     * @param held 決策計時是否已停住。
+     * @return 等待結果。
+     */
+    private suspend fun awaitOwnTurnPrompt(
+        context: AutotestContext,
+        tableId: Uuid,
+        playerId: Uuid,
+        start: Triple<Uuid, Int, Int?>?,
+        held: Boolean,
+    ): AutotestWaitResult<Unit> {
+        val services = AutotestWorldServices.services()
+        val operation = if (held) "The local player's discard prompt stays while the timer is held" else "The local player's discard prompt matches the server's"
+        return context.awaitOutcome(operation) {
+            val key = context.currentPrompt?.decisionKey
+            val game = services.gameRepository.getGame(tableId)
+            val serverKey = game?.let { services.decisionPromptFactory.create(it, playerId, PlayerDecisionPhase.OWN_TURN)?.decisionKey }
+            val marker = game?.turnMarker(playerId)
+            val timer = services.decisionTimerManager.getStatuses(tableId)[playerId]
+            when {
+                key != null && key == serverKey -> AutotestWaitOutcome.Ready(Unit)
+                start == null || marker != start ->
+                    AutotestWaitOutcome.Failed("The local player's turn passed or the game changed while waiting: $start -> $marker, client $key")
+                held && key == null && timer == null ->
+                    AutotestWaitOutcome.Failed("The timer is held with no timer for the local player, so the prompt cannot arrive; server own turn $serverKey")
+                else -> AutotestWaitOutcome.Pending("client $key, server own turn $serverKey, server timers $timer")
+            }
         }
     }
 
