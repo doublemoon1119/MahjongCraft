@@ -79,11 +79,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.GameE
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.LoggingGameEventDeliveryReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentedTables
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.RemovedMatchCleanup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.RoundAndPlayerInfoPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ServerThreadGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableActivations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableSnapshotAdopter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableSnapshotPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableTileArranger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TimedPresentationWork
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TableBusySourceEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TablePresentationBusyTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TrackerGamePresentationBusyGate
@@ -93,6 +95,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.conte
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.TableContextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningControls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningDiceRolls
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningInitialDeal
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningLifecycle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningWallPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ownership.TablePresentationOwnership
@@ -328,6 +331,9 @@ val modServerModule = module {
         scoped<OpeningLifecycle>()
         scoped<OpeningDiceRolls>()
         scoped<OpeningWallPresentation>()
+        scoped<OpeningInitialDeal>()
+        scoped<TimedPresentationWork>()
+        scoped<RoundAndPlayerInfoPresentation>()
         scoped<PresentedTables>()
         scoped<TablePropRestoreDebts>()
         scoped<TableContextResolver>()

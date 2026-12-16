@@ -22,13 +22,11 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.layout.PhysicalWallLayoutTransitionPhase
-import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
 import com.doublemoon1119.mahjongcraft.logic.table.opening.OpeningDiceRoll
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.WinCelebrationShowcaseDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollTimeline
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPresentationProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongSoundTimelineEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
@@ -42,19 +40,16 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.Enti
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TablePresentationBusyTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.ResolvedTableContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.TableContextResolver
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.DiceOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningAdmission
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningControl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningControls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningDiceRolls
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningInitialDeal
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningLifecycle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningWallPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.SeatOutcome
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.WallOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ownership.PendingLeaseReservation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ownership.TablePresentationOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.MinecraftPresentationServerThread
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationEntryContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationSettlementAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.restore.TablePropRestoration
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement.ObserverResultPublication
@@ -63,50 +58,34 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement.WinPresentationSequence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderSource
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerAiPlayerDisplayNameResolver
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerPlayerIdentityStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLifecycleService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateTicket
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.overlay.PersistentTableOverlayCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropRefreshRequest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.TileAnimationSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.spawnTableTile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.WorldTickWaiter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.sound.GameActionSoundPresentationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTileSelectionConfirmPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTileSelectionConfirmPresenter
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoPresentationFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerScoreChange
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongRoundInfoPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongRoundInfoPresenter
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineDisplayRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresenter
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.cornerWidthsBySeat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.settlement.findTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrder
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrderEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrderSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.UnsortedHandTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.ArrangedTile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaPresentationResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileArrangement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.PlannedTileMotion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.PlannedTileMotionSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TableStepMotionPlanner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotionKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotionPhase
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongInitialDealPresentation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallOpeningPresentation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPresentationResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallProjectionContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallTransitionPresentation
@@ -115,7 +94,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.TileWallTran
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.TileWallTransitionMotionPlanner
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.phys.Vec3
@@ -135,13 +113,11 @@ import kotlin.uuid.Uuid
  * - 對局移除後以 [clearRemovedMatch] 只清除被移除的那一場。
  *
  * @property characters 世界角色的名冊收斂入口。
- * @property aiDisplayNames 以當場角色描述及房間順序解析 AI 名稱。
  * @property seatingPresenter 開局座位傳送的實際呈現邏輯。
  * @property tileWallPresenter 正式牌牆的實際呈現邏輯。
  * @property playerAreaPresenter 手牌、摸牌位、副露與另置牌的呈現元件。
  * @property tablePropPresenter 規則桌面物件（例如點棒）的差量同步邏輯。
  * @property roundInfoPresenter 桌面中央局況顯示的實際呈現邏輯。
- * @property roundInfoLineDisplayRegistry 依規則模組建立局況行並查詢其翻譯資訊。
  * @property playerInfoPresenter 座位玩家資訊的呈現邏輯。
  * @property tileSelectionConfirmPresenter 實體選牌確認提示的呈現邏輯。
  * @property tableLocationRegistry 麻將桌最後已知位置索引。
@@ -149,13 +125,15 @@ import kotlin.uuid.Uuid
  * @property arranger 依桌況算出整桌牌的擺放與擺放用到的規則資料。
  * @property tableProps 擺放與重擺規則的桌上物件，並更新重擺債務。
  * @property serverHolder 目前運行中的 server，只供加入佇列之前判斷伺服器是否運行。
- * @property playerIdentities 真人最後已知普通名稱來源。
  * @property busyTracker 查詢／標記該桌是否呈現動畫播放中，供輸入分派入口與自動操作心跳擋下操作，見
  *   [TablePresentationBusyTracker] KDoc。
  * @property openingControls 各場地開局的座位、牌牆、擲骰、發牌之間的依賴與共用資料。
  * @property openingLifecycle 開局控制的取得與確認，以及開局結束時的桌中央預約與骰子清除。
  * @property openingDiceRolls 開局的擲骰項目。
  * @property openingWalls 開局與靜態的牌牆呈現。
+ * @property openingDeals 開局的發牌項目。
+ * @property timedWork 在指定的世界時間執行呈現工作。
+ * @property roundAndPlayerInfo 交付局況與玩家資訊。
  * @property presentedTables 各桌最後一次呈現的場次、桌況與擺放。
  * @property activeTablePresentations 各張桌子目前的表演識別碼。一次性的表演工作在加入佇列時擷取，生成前確認仍有效。
  * @property spawnGateway 主執行緒實體生成閘道。
@@ -165,23 +143,19 @@ import kotlin.uuid.Uuid
  * @property ownership 呈現工作的場次歸屬與加入呈現佇列的入口。
  * @property removedMatchCleanup 對局移除後清除被移除的那一場留下的資源。
  * @property moduleRegistry 解析對局採用的規則模組，例如查詢動作音效、局況行與開局擺放。
- * @property tableOverlayCoordinator 桌級持久面板協調器。
  * @property gameActionSoundPresentationRegistry 動作聲音與宣告語音呈現註冊表。
  * @property resultPublication 在和牌或流局結算呈現開始時揭曉局結算並送給結算排行中的真人。
  * @property handOrders 記錄並交付本人手牌排列，與牌張動作同時生效。
  * @property tableStateDelivery 在呈現排定時捕捉桌子來源，手牌排列以這個來源寫入。
- * @property worldTickWaiter 等待指定世界時間的工具。
  * @property actionContextResolver 選牌面板生效前重算玩家目前的決策。
  */
 class ServerThreadGamePresentationPublisher(
     private val characters: AiCharacterManager,
-    private val aiDisplayNames: ServerAiPlayerDisplayNameResolver,
     private val seatingPresenter: MahjongSeatingPresenter,
     private val tileWallPresenter: MahjongTileWallPresenter,
     private val playerAreaPresenter: MahjongPlayerAreaPresenter,
     private val tablePropPresenter: TablePropPresenter,
     private val roundInfoPresenter: MahjongRoundInfoPresenter,
-    private val roundInfoLineDisplayRegistry: RoundInfoLineDisplayRegistry,
     private val playerInfoPresenter: MahjongPlayerInfoPresenter,
     private val tileSelectionConfirmPresenter: MahjongTileSelectionConfirmPresenter,
     private val tableLocationRegistry: TableLocationRegistry,
@@ -189,12 +163,14 @@ class ServerThreadGamePresentationPublisher(
     private val arranger: TableTileArranger,
     private val tableProps: TablePropRestoration,
     private val serverHolder: ServerHolder,
-    private val playerIdentities: ServerPlayerIdentityStore,
     private val busyTracker: TablePresentationBusyTracker,
     private val openingControls: OpeningControls,
     private val openingLifecycle: OpeningLifecycle,
     private val openingDiceRolls: OpeningDiceRolls,
     private val openingWalls: OpeningWallPresentation,
+    private val openingDeals: OpeningInitialDeal,
+    private val timedWork: TimedPresentationWork,
+    private val roundAndPlayerInfo: RoundAndPlayerInfoPresentation,
     private val presentedTables: PresentedTables,
     private val activeTablePresentations: ActiveTablePresentations,
     private val spawnGateway: EntitySpawnGateway,
@@ -204,12 +180,10 @@ class ServerThreadGamePresentationPublisher(
     private val ownership: TablePresentationOwnership<MinecraftPresentationServerThread>,
     private val removedMatchCleanup: RemovedMatchCleanup,
     private val moduleRegistry: MahjongModuleRegistry,
-    private val tableOverlayCoordinator: PersistentTableOverlayCoordinator,
     private val gameActionSoundPresentationRegistry: GameActionSoundPresentationRegistry,
     private val resultPublication: ObserverResultPublication,
     private val handOrders: HandOrderDelivery,
     private val tableStateDelivery: TableStateDelivery,
-    private val worldTickWaiter: WorldTickWaiter,
     private val actionContextResolver: PlayerActionContextResolver,
 ) : GamePresentationPublisher,
     TableSnapshotPresenter,
@@ -533,11 +507,11 @@ class ServerThreadGamePresentationPublisher(
             }
         }
         presentedTables[gameId] = PresentedTable(matchId, openingGeneration, state, arrangement)
-        presentAt(resolved.world, startGameTime, gameId, matchId, openingGeneration, "presentTableProps") { childServer, _ -> tableProps.present(childServer, gameId, matchId, state) }
+        timedWork.at(resolved.world, startGameTime, gameId, matchId, openingGeneration, "presentTableProps") { childServer, _ -> tableProps.present(childServer, gameId, matchId, state) }
         // 胡牌那一步的分數由胡牌演出與結算呈現；局況與玩家資訊等下一局開局時更新。
         if ((state.turnPhase as? TurnPhase.RoundOver)?.conclusion !is RoundConclusion.Win) {
-            presentAt(resolved.world, endGameTime, gameId, matchId, openingGeneration, "presentRoundAndPlayerInfo") { childServer, game ->
-                tableContexts.resolve(childServer, gameId, "publishTableSteps")?.let { current -> presentRoundAndPlayerInfo(gameId, game, current, state) }
+            timedWork.at(resolved.world, endGameTime, gameId, matchId, openingGeneration, "presentRoundAndPlayerInfo") { childServer, game ->
+                tableContexts.resolve(childServer, gameId, "publishTableSteps")?.let { current -> roundAndPlayerInfo.present(gameId, game, current, state) }
             }
         }
         return endGameTime
@@ -604,33 +578,6 @@ class ServerThreadGamePresentationPublisher(
     }
 
     /**
-     * 加入一個在 [gameTime] 執行 [block] 的工作。時間已到時不等待。開始時確認場地仍是 [matchId] 這一場的 [openingGeneration] 這個開局，
-     * 不符就略過；[block] 在效果區段內執行，區段的條件再確認一次。
-     *
-     * @param world 計時使用的世界。
-     * @param gameTime 執行的遊戲時間。
-     * @param gameId 桌子識別碼。
-     * @param matchId 工作所屬場次。
-     * @param openingGeneration 工作所屬的開局世代。
-     * @param operation 診斷記錄使用的名稱。
-     * @param block 不掛起的工作，收到這個工作擷取的伺服器與確認過的對局。
-     */
-    private fun presentAt(
-        world: ServerLevel,
-        gameTime: Long,
-        gameId: Uuid,
-        matchId: Uuid,
-        openingGeneration: Long,
-        operation: String,
-        block: (MinecraftServer, Game) -> Unit,
-    ) {
-        ownership.launchSuspending(gameId, matchId, openingGeneration, operation, blocksTable = false) { work ->
-            if (gameTime > world.gameTime) worldTickWaiter.await(world, gameTime)
-            work.effect { game -> block(work.world.server, game) }
-        }
-    }
-
-    /**
      * 桌子目前所在的世界。桌子位置未知時為 null。
      *
      * @param server 擷取的伺服器。
@@ -685,44 +632,6 @@ class ServerThreadGamePresentationPublisher(
         }
     }
 
-    /**
-     * 交付局況與玩家資訊。開局擲骰揭示完成後也會使用這個共用路徑。
-     *
-     * @param gameId 桌子識別碼。
-     * @param game 確認過屬於這一場的對局，提供 AI 名單與玩家名稱。
-     * @param resolved 已解析的桌子與世界。
-     * @param tableState 要顯示的局況。
-     */
-    private fun presentRoundAndPlayerInfo(gameId: Uuid, game: Game, resolved: ResolvedTableContext, tableState: TableState) {
-        val ruleModuleId = moduleRegistry.getModule(tableState.config).id
-        val lines = roundInfoLineDisplayRegistry.buildLines(ruleModuleId, tableState)
-        roundInfoPresenter.present(
-            presentation = MahjongRoundInfoPresentation(
-                tableId = gameId,
-                matchId = game.matchId,
-                tableLocation = resolved.location,
-                tableFacing = resolved.facing,
-                lines = lines,
-            ),
-        )
-        val module = moduleRegistry.getModule(game.tableState.config)
-        val playerInfo = MahjongPlayerInfoPresentationFactory.create(game.tableState, game.matchId, module, game.aiPlayerIds) { player ->
-            if (game.isAi(player.id)) aiDisplayNames.resolve(game, player.id) else playerIdentities.resolveKnownName(player.id)
-        }
-        playerInfoPresenter.present(playerInfo, resolved.location, resolved.facing)
-    }
-
-    /**
-     * 加入開局的發牌項目：排定初次發牌，將牌牆落地與擲骰的等待時間寫入每張牌的動畫佇列，並把桌子的呈現時間軸延到翻牌結束。
-     * 依發牌完成時間銜接牌牆開門。桌上物件依 [tableState] 擺放，局況與玩家資訊在擲骰結束時更新。
-     * 之後同一場的步驟從 [tableState] 接續比較。
-     *
-     * - 加入時同一個開局必須已有牌牆項目；否則不加入。
-     * - 項目被認領時成為這個開局的發牌屏障：之後開始的桌況步驟等它結算。
-     * - 手牌排列使用的桌子來源在加入時捕捉。
-     * - 等 holds 與牌牆結果，再確認仍是這個開局。發牌方式依實際的牌牆結果，見 [runInitialDeal]。
-     * - 結算時完成發牌屏障；這個開局沒有擲骰項目時關閉桌中央預約槽並釋放其中的預約。
-     */
     override fun publishInitialDeal(
         gameId: Uuid,
         matchId: Uuid,
@@ -731,219 +640,7 @@ class ServerThreadGamePresentationPublisher(
         handTileIdsBySeatIndex: Map<Int, List<Uuid>>,
         dealBatchSizes: List<Int>,
         openingDiceCounts: List<Int>,
-    ) {
-        if (serverHolder.current() == null) {
-            logger.debug("Skipped a table presentation for game {} because the server is not running (step: publishInitialDeal)", gameId)
-            return
-        }
-        val handOrderSource = handOrders.capture(tableStateDelivery.capture(gameId), matchId, openingGeneration)
-        val deal = InitialDeal(
-            tableState = tableState,
-            handTileIdsBySeatIndex = handTileIdsBySeatIndex,
-            dealBatchSizes = dealBatchSizes,
-            openingDiceCounts = openingDiceCounts,
-            handOrderSource = handOrderSource,
-        )
-        val completion = CompletableDeferred<Unit>()
-        ownership.submitOpening(gameId, matchId, "publishInitialDeal", blocksTable = true) {
-            val control = openingControls.find(gameId, matchId, openingGeneration, tableState.roundSerial)?.takeIf { it.wallAdmitted }
-            if (control == null) {
-                logger.warn("Skipped an initial deal without a wall of the same opening: gameId={} generation={}", gameId, openingGeneration)
-                return@submitOpening null
-            }
-            OpeningAdmission(
-                body = { context, awaitHolds ->
-                    try {
-                        runInitialDeal(context, control, deal, awaitHolds)
-                    } finally {
-                        completion.complete(Unit)
-                    }
-                },
-                settlement = listOf(
-                    PresentationSettlementAction("complete the deal barrier", worldAffine = false) { completion.complete(Unit) },
-                    PresentationSettlementAction("release the center reservation without dice", worldAffine = true) {
-                        if (!control.diceAdmitted) openingControls.closeReservation(control)?.let { reservation -> openingControls.fulfil(control, reservation) }
-                    },
-                ),
-                publish = { openingControls.admit(control) { dealAdmitted = true } },
-                onClaim = { openingControls.publishDealBarrier(control, completion) },
-            )
-        }
-    }
-
-    /**
-     * 發牌項目的本體。這次發牌的（開局世代、局序）早於桌子上次呈現的紀錄時不發牌，例如上一局的發牌在下一局的步驟之後才執行。
-     *
-     * - 實體牌牆：從牌牆發牌，翻牌後銜接開門。
-     * - 沒有實體牌牆或牌牆失敗：牌直接進手牌，牌牆的認領、讓位、排位都以沒有實體牌牆計算。桌上不屬於這次發牌的舊牌由發牌呈現移除，
-     *   這次發牌的牌已存在就沿用，缺的在手牌位置生成。
-     * - 發牌開始時間是錨點 + 落地時長 + 擲骰時長：
-     *   - 錨點：牌牆開始、清牆完成或失敗的時間；失敗沒有時間時取現在。
-     *   - 落地時長只在實體牌牆時計入。
-     *   - 擲骰時長在沒有擲骰、沒有擲骰項目、擲骰此刻已失敗或牌牆失敗時為 0，其他計入完整時長；之後擲骰才失敗時不改變時間軸。
-     * - 等 holds 與牌牆結果之後的寫入在一個效果區段內，條件是仍是這個開局。
-     *
-     * @param context 項目的佇列環境。
-     * @param control 開局控制。
-     * @param deal 發牌內容。
-     * @param awaitHolds 等待 holds。
-     */
-    private suspend fun runInitialDeal(
-        context: PresentationEntryContext<MinecraftPresentationServerThread>,
-        control: OpeningControl,
-        deal: InitialDeal,
-        awaitHolds: suspend () -> Unit,
-    ) {
-        awaitHolds()
-        val wall = control.wall.await()
-        val server = context.world.server
-        openingLifecycle.ownedEffect(context, control) { presentInitialDeal(server, control, deal, wall) }
-    }
-
-    /**
-     * 初次發牌在 holds 與牌牆結果之後的寫入，見 [runInitialDeal]。在效果區段內呼叫。
-     *
-     * @param server 項目擷取的伺服器。
-     * @param control 開局控制。
-     * @param deal 發牌內容。
-     * @param wall 牌牆結果。
-     */
-    private fun presentInitialDeal(server: MinecraftServer, control: OpeningControl, deal: InitialDeal, wall: WallOutcome) {
-        val gameId = control.venueId
-        val matchId = control.matchId
-        val openingGeneration = control.openingGeneration
-        val tableState = deal.tableState
-        if (presentedTables.ofMatch(gameId, matchId)?.isLaterThan(openingGeneration, tableState.roundSerial) == true) {
-            logger.debug("Skipped an initial deal older than the presented table: gameId={} roundSerial={}", gameId, tableState.roundSerial)
-            return
-        }
-        presentedTables[gameId] = PresentedTable(matchId, openingGeneration, tableState, arrangement = null)
-        val resolved = tableContexts.resolve(server, gameId, "publishInitialDeal") ?: return
-        val physical = wall is WallOutcome.Started
-        val anchor = when (wall) {
-            is WallOutcome.Started -> wall.time
-            is WallOutcome.NoWall -> wall.time
-            is WallOutcome.Failed -> wall.time ?: resolved.world.gameTime
-        }
-        val landingTicks = if (physical) control.wallDropTicks else 0
-        val diceCounted = deal.openingDiceCounts.isNotEmpty() && control.diceAdmitted && control.dice.get() != DiceOutcome.Failed && wall !is WallOutcome.Failed
-        val openingEndGameTime = anchor + MahjongDiceRollTimeline.totalTicks(if (diceCounted) deal.openingDiceCounts else emptyList(), landingTicks)
-        val opening = if (physical) control.wallOpening else null
-        // 沒有實體牌牆時，牌位都以沒有牌牆計算，不用權威布局。
-        val geometryState = if (physical) tableState else tableState.copy(physicalWallLayout = null)
-        // 發牌途中牌牆還是發牌前的樣子，手牌讓開發牌前的完整牌牆；發完牌後空出的位置等之後的排位再讓回來。
-        val dealWallReach = if (!physical) {
-            emptySet()
-        } else {
-            buildSet {
-                addAll(arranger.roundWallReach(tableState))
-                opening?.assemblyStructure?.values?.mapTo(this) { position -> TileWallPlacement(position) }
-                addAll(opening?.finalLayout?.placements?.values.orEmpty())
-            }
-        }
-        val dealWallClearance = arranger.wallClearance(geometryState, dealWallReach)
-        val seatLayout = MahjongTableSeatLayout.forPlayerCount(tableState.players.size)
-        val presentation = MahjongInitialDealPresentation(
-            tableId = gameId,
-            matchId = control.matchId,
-            tableLocation = resolved.location,
-            tableFacing = resolved.facing,
-            seatLayout = seatLayout,
-            handTileIdsBySeatIndex = deal.handTileIdsBySeatIndex,
-            postFlipHandTileIdsBySeatIndex = tableState.players.withIndex().associate { (seatIndex, player) ->
-                seatIndex to player.hand.tiles.map { it.id }
-            },
-            dealerSeatIndex = tableState.dealerIndex,
-            handShiftBySeatIndex = arranger.describerFor(tableState).cornerWidthsBySeat(tableState).let { cornerWidths ->
-                deal.handTileIdsBySeatIndex.mapValues { (seatIndex, tileIds) ->
-                    MahjongPlayerAreaLayout.handShift(
-                        tileLayout = arranger.tileLayoutFor(tableState),
-                        wallClearance = dealWallClearance?.forSeat(seatLayout, seatIndex),
-                        cornerWidth = cornerWidths[seatIndex] ?: 0.0,
-                        melds = emptyList(),
-                        setAsideTileCount = 0,
-                        standingTileCount = tileIds.size,
-                        playerCount = tableState.players.size,
-                    )
-                }
-            },
-            tilePoseStates = arranger.tilePoseStates(tableState, moduleRegistry.getModule(tableState.config)),
-            dealBatchSizes = deal.dealBatchSizes,
-            hasPhysicalWall = physical,
-            extraLeadDelayTicks = (openingEndGameTime - resolved.world.gameTime).coerceAtLeast(0L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
-        )
-        val result = playerAreaPresenter.presentInitialDeal(presentation)
-        // 之後的步驟從手牌實際擺放的位置接續比較，整排手牌才會一起滑到依這一局牌牆範圍排出的位置。
-        val dealArrangement = arranger.arrange(resolved.location, resolved.facing, geometryState, emptyList(), dealWallReach)
-        presentedTables.update(gameId) { presented ->
-            if (presented.matchId == matchId && presented.openingGeneration == openingGeneration && presented.tableState === tableState && presented.arrangement == null) {
-                presented.copy(arrangement = dealArrangement)
-            } else {
-                presented
-            }
-        }
-        val totalTurnCount = deal.dealBatchSizes.size * tableState.players.size
-        deal.handOrderSource?.let { source ->
-            val flipAt = resolved.world.gameTime + presentation.extraLeadDelayTicks + MahjongTileTableLayout.dealFlipStartDelayTicks(totalTurnCount)
-            // 發牌開始時沒有本人排列，由共享呈現發牌；翻牌開始時換成發完的排列。
-            handOrders.write(
-                source = source,
-                roundSerial = tableState.roundSerial,
-                entriesByPlayer = tableState.players.associate { player ->
-                    player.id to listOf(
-                        PrivateHandOrderEntry(effectiveAt = resolved.world.gameTime, order = PrivateHandOrder(standing = emptyList(), drawnId = null, unsortedIds = emptyList())),
-                        PrivateHandOrderEntry(effectiveAt = flipAt, order = PrivateHandOrderSteps.orderOf(player.id, player.hand, arrangement = null)),
-                    )
-                },
-            )
-        }
-        val handFlipEndGameTime = resolved.world.gameTime + presentation.extraLeadDelayTicks +
-            MahjongTileTableLayout.dealAnimationTicks(totalTurnCount)
-        if (opening != null && result != MahjongPlayerAreaPresentationResult.TABLE_NOT_FOUND) {
-            val openingResult = tileWallPresenter.presentOpening(
-                presentation = MahjongTileWallOpeningPresentation(opening, handFlipEndGameTime),
-            )
-            if (openingResult != MahjongTileWallPresentationResult.PRESENTED) {
-                logger.warn("Initial wall opening gameId={} failed: result={}", gameId, openingResult)
-            }
-        }
-        if (result != MahjongPlayerAreaPresentationResult.TABLE_NOT_FOUND) {
-            presentCenterRowArrival(gameId, control.matchId, resolved, dealArrangement, handFlipEndGameTime)
-        }
-        resolved.tableState.extendPresentationUntil(handFlipEndGameTime)
-        tableProps.present(server, gameId, control.matchId, tableState)
-        tableOverlayCoordinator.showNow(
-            world = resolved.world,
-            tableId = gameId,
-            matchId = control.matchId,
-            controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
-        )
-        // 發牌清掉重擺整桌：從這裡到局況擺完都沒有新的中斷時，先前中斷的呈現已不影響桌面。
-        val incompleteMark = ownership.outstanding.incompleteMark(gameId)
-        presentAt(resolved.world, openingEndGameTime, gameId, matchId, openingGeneration, "publishInitialDeal") { childServer, game ->
-            if (!openingControls.isCurrent(control)) return@presentAt
-            val current = tableContexts.resolve(childServer, gameId, "publishInitialDeal") ?: return@presentAt
-            presentRoundAndPlayerInfo(gameId, game, current, tableState)
-            ownership.outstanding.repairedSince(gameId, incompleteMark)
-        }
-    }
-
-    /**
-     * 一次初次發牌的發布內容。
-     *
-     * @property tableState 發牌完成後的桌況。
-     * @property handTileIdsBySeatIndex 各座位依發牌順序的手牌。
-     * @property dealBatchSizes 每輪發牌的張數。
-     * @property openingDiceCounts 開局各次擲骰的骰子數。
-     * @property handOrderSource 加入時捕捉的身分，手牌排列以它寫入。加入時沒有有效桌子來源為 null。
-     */
-    private class InitialDeal(
-        val tableState: TableState,
-        val handTileIdsBySeatIndex: Map<Int, List<Uuid>>,
-        val dealBatchSizes: List<Int>,
-        val openingDiceCounts: List<Int>,
-        val handOrderSource: HandOrderSource?,
-    )
+    ) = openingDeals.publish(gameId, matchId, openingGeneration, tableState, handTileIdsBySeatIndex, dealBatchSizes, openingDiceCounts)
 
     /**
      * 清除整桌所有玩家的手牌、摸牌位、副露、規則桌面物件、局況與玩家資訊呈現，場地已不是 [matchId] 這一場的 [openingGeneration]
@@ -1008,7 +705,7 @@ class ServerThreadGamePresentationPublisher(
         presentedTables[gameId] = PresentedTable(matchId, game.openingGeneration, state, arrangement)
         writeHandOrderBaseline(game, resolved, arrangement)
         tableProps.present(server, gameId, matchId, state)
-        presentRoundAndPlayerInfo(gameId, game, resolved, state)
+        roundAndPlayerInfo.present(gameId, game, resolved, state)
         return true
     }
 
@@ -1279,40 +976,6 @@ class ServerThreadGamePresentationPublisher(
             } catch (cause: Exception) {
                 logger.warn("A table presentation for game {} failed (step: {})", gameId, operation, cause)
             }
-        }
-    }
-
-    /**
-     * 沒有實體牌牆時，開局就公開的牌（例如寶牌指示牌）在翻完手牌後落到桌子中央。砌牌牆時這些牌由牌牆翻開，不經過這裡。
-     *
-     * @param gameId 桌子識別碼。
-     * @param matchId 開局所屬的場次。
-     * @param resolved 已解析的桌子與世界。
-     * @param arrangement 開局的整桌擺放。
-     * @param startGameTime 落下開始的遊戲時間。
-     */
-    private fun presentCenterRowArrival(
-        gameId: Uuid,
-        matchId: Uuid,
-        resolved: ResolvedTableContext,
-        arrangement: Map<Uuid, ArrangedTile>,
-        startGameTime: Long,
-    ) {
-        arrangement.values.filter { it.row.group == TableTileArrangement.CENTER_ROW_GROUP }.forEachIndexed { index, arranged ->
-            val existing = resolved.findTile(arranged.tileId, matchId)
-            val tile = existing ?: spawnTableTile(spawnGateway, resolved.world, gameId, matchId, arranged.tileId, arranged.placement) ?: return@forEachIndexed
-            tile.assignToTable(gameId, matchId, arranged.tileId)
-            val motion = PlannedTileMotion(
-                tileId = arranged.tileId,
-                kind = if (existing == null) TileMotionKind.DROP else TileMotionKind.PLACE,
-                fromRow = null,
-                toRow = arranged.row,
-                from = null,
-                to = arranged.placement,
-                fromPose = null,
-                toPose = arranged.pose,
-            )
-            TileAnimationSteps.schedulePlannedMotion(tile, motion, startGameTime, playLandingSound = index == 0)
         }
     }
 }
