@@ -24,8 +24,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettleme
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.RuleWordingRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
-import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiTranslationKeys
-import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiYakuTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.text.RiichiTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.text.RiichiYakuTranslationKeys
 import net.minecraft.network.chat.contents.TranslatableContents
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.example.integration
 
 import com.doublemoon1119.mahjongcraft.example.ExampleMahjongExtension
-import com.doublemoon1119.mahjongcraft.example.action.ExamplePairingRevealHandAction
 import com.doublemoon1119.mahjongcraft.example.action.ExamplePairingRevealHandCommand
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingBonusTiles
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingComponents
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingIds
+import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRevealHandAction
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRuleConfig
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact

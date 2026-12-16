@@ -7,8 +7,10 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.WallRevealCheckpoint
 import com.doublemoon1119.mahjongcraft.logic.table.WallRevealContext
 import com.doublemoon1119.mahjongcraft.logic.table.WallRevealDecision
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPendingKanDoraReveal
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiWallProgress
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory

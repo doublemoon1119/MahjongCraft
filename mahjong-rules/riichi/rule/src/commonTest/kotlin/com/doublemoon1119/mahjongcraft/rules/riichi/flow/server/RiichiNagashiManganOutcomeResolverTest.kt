@@ -6,11 +6,11 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiRoundOutcomeIds
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RIICHI_STICK_POINTS
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardPile
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiPotPoints
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RIICHI_STICK_POINTS
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.riichiPotPoints
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory

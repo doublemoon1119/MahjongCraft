@@ -27,8 +27,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test

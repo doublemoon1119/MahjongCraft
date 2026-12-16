@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.toValue
 import com.doublemoon1119.mahjongcraft.logic.judgment.HandValueContextCalculator
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanWinSituation
 
 /** 將權威牌況與規則已確認的胡牌情境組成台麻計台輸入。 */
 class TaiwanHandValueContextCalculator : HandValueContextCalculator<TaiwanHandValueContext, TaiwanHandValueContextCalculator.Input> {

@@ -46,20 +46,20 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.formalFirstRoundKeepingSeats
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.scenarioDiscardOrder
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiFamilyRuleModule
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RIICHI_GAME_ACTION
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RIICHI_STICK_POINTS
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDeclaration
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDeclarationKind
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiTableComponents
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.RiichiDeclaration
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.RiichiDeclarationKind
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RIICHI_STICK_POINTS
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiWallProgress
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleModule
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.wall.RiichiWallProgress
 import kotlin.uuid.Uuid
 
 /** 內建的日麻權威情境。除了開局與三人日麻情境以外都只適用四人日麻。 */

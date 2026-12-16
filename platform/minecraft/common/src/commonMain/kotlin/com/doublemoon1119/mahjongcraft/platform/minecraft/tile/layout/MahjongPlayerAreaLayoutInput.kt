@@ -4,7 +4,6 @@ import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePoseState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableTileLayoutProfile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongSeatWallClearance
 import kotlin.uuid.Uuid
 /**
  * 計算一位玩家牌區需要的資料。

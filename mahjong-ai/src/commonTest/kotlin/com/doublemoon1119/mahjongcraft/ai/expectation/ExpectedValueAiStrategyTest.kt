@@ -37,11 +37,11 @@ import com.doublemoon1119.mahjongcraft.logic.table.TileWallSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.rules.riichi.ai.RiichiOpponentModel
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiGameCommand
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RIICHI_GAME_ACTION
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileComponents

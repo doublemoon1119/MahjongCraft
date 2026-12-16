@@ -6,10 +6,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropDes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TableSeatAnchor
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiTableProps
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

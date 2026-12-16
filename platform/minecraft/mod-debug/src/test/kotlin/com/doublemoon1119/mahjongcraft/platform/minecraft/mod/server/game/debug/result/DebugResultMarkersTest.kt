@@ -11,7 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.com
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.ResultMatchKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.RoundResultKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateTicket
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking

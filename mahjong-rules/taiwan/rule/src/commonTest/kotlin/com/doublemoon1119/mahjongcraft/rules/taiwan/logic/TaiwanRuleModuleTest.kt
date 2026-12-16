@@ -24,10 +24,11 @@ import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.internal.NoOpWallRevealPolicy
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.action.TAIWAN_DECLARE_READY_ACTION
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.action.TaiwanLegalActionValidator
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanPlayerComponents
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.declaration.TaiwanReadyKind
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanReadyKind
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.declaration.TaiwanShantenCalculator
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.layout.TaiwanPhysicalWallLayoutPolicy
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.layout.TaiwanWallLayout

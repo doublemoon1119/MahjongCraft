@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring
 
 import com.doublemoon1119.mahjongcraft.logic.judgment.HandValueResult
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPaoLiability
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuResult
 
 /**

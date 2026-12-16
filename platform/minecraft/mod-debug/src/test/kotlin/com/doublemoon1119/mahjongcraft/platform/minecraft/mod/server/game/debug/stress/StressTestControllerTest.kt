@@ -5,8 +5,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatch
 import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AiDecisionReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.LinkageIsolatingExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.StressTestHistorySource
-import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HeadlessHistoryScenarios
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.RegisteredHistoryGenerationRuntimeFactory
+import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.scenario.HeadlessHistoryScenarios
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressTestMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressTestStartResult
 import kotlinx.coroutines.CompletableDeferred

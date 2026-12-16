@@ -40,7 +40,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.que
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.HistoryQueryTransport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.round.HistoryRoundNavigation
 import com.doublemoon1119.mahjongcraft.rules.riichi.format.protocol.RiichiRedDoraViewDto
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledNetworkJson
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledNetworkDtos
 import kotlinx.coroutines.ExperimentalCoroutinesApi

@@ -22,8 +22,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import kotlinx.serialization.json.Json
 import kotlin.test.Test

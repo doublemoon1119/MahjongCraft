@@ -6,8 +6,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawContext
 import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawDecision
 import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModule
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test

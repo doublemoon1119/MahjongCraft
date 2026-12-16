@@ -7,6 +7,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.Fallbac
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementDetailTextFormatter
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinSettlementIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.text.TaiwanTaiTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.text.TaiwanTranslationKeys
 
 /** 台灣麻將胡牌詳情的顯示文字。 */
 object TaiwanWinSettlementDetailTexts {

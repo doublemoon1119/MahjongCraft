@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileValue
 import com.doublemoon1119.mahjongcraft.logic.judgment.HandValueContext
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanWinSituation
 
 /**
  * 台灣麻將計台所需的牌況與已確認情境。

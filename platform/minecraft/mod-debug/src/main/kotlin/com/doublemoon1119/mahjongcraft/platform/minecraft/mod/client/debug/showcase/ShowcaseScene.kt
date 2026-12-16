@@ -28,7 +28,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileMotionTimings
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
 import kotlinx.coroutines.CompletableDeferred
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction

@@ -15,8 +15,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueTileGroupRole
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.rule.RuleModuleDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

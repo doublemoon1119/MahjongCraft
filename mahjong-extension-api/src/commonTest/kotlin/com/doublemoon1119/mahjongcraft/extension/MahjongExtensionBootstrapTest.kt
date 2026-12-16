@@ -53,10 +53,10 @@ import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegist
 import com.doublemoon1119.mahjongcraft.logic.tile.TileTypeDefinition
 import com.doublemoon1119.mahjongcraft.logic.tile.platform.TileTypeRegistry
 import com.doublemoon1119.mahjongcraft.logic.tile.platform.TileTypeRegistryImpl
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModule
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.emptyAiStrategyServices

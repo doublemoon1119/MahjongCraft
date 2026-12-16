@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.format.persistence
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.RiichiDeclaration
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.RiichiDeclarationKind
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDeclaration
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDeclarationKind
 
 /**
  * 保存已成立的立直宣告。

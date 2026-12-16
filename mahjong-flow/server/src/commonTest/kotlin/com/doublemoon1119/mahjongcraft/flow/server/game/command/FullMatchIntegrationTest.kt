@@ -18,8 +18,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.simulation.SimulationRun
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.component.platform.initializeRuleComponents
 import com.doublemoon1119.mahjongcraft.logic.table.platform.GameInitializer
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameLength
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiGameLength
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.logic.table.testRoundRandomness
 import kotlinx.coroutines.test.runTest

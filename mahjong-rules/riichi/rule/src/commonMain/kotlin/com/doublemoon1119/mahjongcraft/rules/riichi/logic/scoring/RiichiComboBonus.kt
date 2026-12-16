@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring
 
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPaoLiability
 import kotlin.uuid.Uuid
 
 /** 自摸時每一本場由其他每位玩家各付的點數。榮和時放銃者一人付「這個點數 × 其他玩家人數」。 */

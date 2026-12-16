@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceRollAnimation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileLean
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileLean
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin

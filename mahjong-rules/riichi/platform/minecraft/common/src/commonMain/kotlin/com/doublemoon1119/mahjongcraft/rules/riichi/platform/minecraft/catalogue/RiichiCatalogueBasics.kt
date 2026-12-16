@@ -8,8 +8,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueTileGroup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueTileGroupRole
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.catalogueTiles
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiFamilyRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiGameConfigTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiFamilyRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.text.RiichiGameConfigTranslationKeys
 
 /**
  * 日本麻將「基本玩法」分類的條目：牌與手牌、和牌條件、立直、振聽、鳴牌、點數、賽程、流局、對局結束、一炮多響、包牌與鷲巢麻將。

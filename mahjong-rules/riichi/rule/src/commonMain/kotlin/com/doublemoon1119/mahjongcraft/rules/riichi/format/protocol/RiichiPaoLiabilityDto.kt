@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.format.protocol
 
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.RelativeDirectionDto
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiPaoLiability
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPaoLiability
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

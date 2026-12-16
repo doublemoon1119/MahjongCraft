@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.logic.declaration
 
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanReadyKind
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
 
 /**

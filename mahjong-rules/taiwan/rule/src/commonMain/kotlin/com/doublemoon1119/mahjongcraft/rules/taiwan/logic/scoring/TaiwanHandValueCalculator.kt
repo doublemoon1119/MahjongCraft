@@ -6,7 +6,7 @@ import com.doublemoon1119.mahjongcraft.logic.judgment.HandValueCalculator
 import com.doublemoon1119.mahjongcraft.logic.judgment.StandardHandDecomposer
 import com.doublemoon1119.mahjongcraft.logic.judgment.StandardHandDecomposition
 import com.doublemoon1119.mahjongcraft.logic.judgment.StandardHandGroup
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiResult
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.flower.calculateTaiwanFlowerTai

@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileLean
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileLean
 
 /**
  * renderer 在指定時間需要套用的視覺位移與姿態旋轉角。

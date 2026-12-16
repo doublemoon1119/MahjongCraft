@@ -7,7 +7,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallSideArrangemen
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallSideReference
 import com.doublemoon1119.mahjongcraft.logic.table.layout.WallRingLayoutSupport
 import com.doublemoon1119.mahjongcraft.logic.table.opening.WallOpening
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 
 /**
  * 四人日本麻將的固定 136 張牌牆布局。

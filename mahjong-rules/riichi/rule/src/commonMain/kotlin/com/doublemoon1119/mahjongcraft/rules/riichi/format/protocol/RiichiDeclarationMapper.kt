@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.format.protocol
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.RiichiDeclaration
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.RiichiDeclarationKind
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDeclaration
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDeclarationKind
 
 /**
  * 轉換已公開的立直宣告。

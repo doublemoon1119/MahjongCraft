@@ -22,7 +22,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrd
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderResetPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrderEntry
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledNetworkJson
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory

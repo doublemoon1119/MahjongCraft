@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.example
 
-import com.doublemoon1119.mahjongcraft.example.action.ExamplePairingRevealHandAction
 import com.doublemoon1119.mahjongcraft.example.action.ExamplePairingRevealHandCommand
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingBonusTiles
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingComponents
@@ -8,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingDiscardPile
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingHandValueResult
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingIds
+import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRevealHandAction
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRuleConfig
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRuleModule
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailValue

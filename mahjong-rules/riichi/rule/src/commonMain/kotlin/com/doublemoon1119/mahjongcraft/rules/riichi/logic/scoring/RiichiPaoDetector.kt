@@ -6,6 +6,8 @@ import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.judgment.HonorSet
 import com.doublemoon1119.mahjongcraft.logic.judgment.HonorSetCompletionDetector
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPaoLiability
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPaoYaku
 
 /**
  * 包牌（責任払い）觸發判定器。

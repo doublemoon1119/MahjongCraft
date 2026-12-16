@@ -11,7 +11,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.DefaultNetw
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.toDto
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledNetworkDtos
 import kotlin.uuid.Uuid
 

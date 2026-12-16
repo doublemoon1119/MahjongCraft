@@ -4,7 +4,7 @@ import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentType
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile.DiscardEntry
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiHistoryDiscardMarkerIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiHistoryDiscardMarkerIds
 
 /** 日麻捨牌紀錄使用的組件，不屬於被打出牌張的永久特性。 */
 object RiichiDiscardComponents {

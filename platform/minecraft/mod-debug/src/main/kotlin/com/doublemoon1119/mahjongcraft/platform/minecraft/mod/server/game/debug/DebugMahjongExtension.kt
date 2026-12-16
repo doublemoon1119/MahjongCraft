@@ -62,9 +62,9 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.flow.server.RiichiGameEventP
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.server.RiichiNagashiManganOutcomeResolver
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.server.RiichiSuukanNagareResolver
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.server.RiichiWinSettlementDetailResolver
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiFamilyMinecraftPresentation
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds
 
 /**
  * 只在開發環境登記的 debug 整合，讓 debug 指令與情境需要的流程能在遊戲內驗證。

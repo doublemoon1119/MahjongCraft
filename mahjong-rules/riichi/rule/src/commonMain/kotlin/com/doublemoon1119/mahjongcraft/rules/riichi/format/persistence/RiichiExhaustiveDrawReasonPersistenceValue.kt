@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.format.persistence
 
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiExhaustiveDrawReason
 import kotlinx.serialization.Serializable
 
 /** [RiichiExhaustiveDrawReason] 種類的 persistence 值。 */

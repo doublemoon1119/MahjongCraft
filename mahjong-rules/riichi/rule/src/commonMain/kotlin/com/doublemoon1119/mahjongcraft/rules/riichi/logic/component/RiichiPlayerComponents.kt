@@ -2,8 +2,6 @@ package com.doublemoon1119.mahjongcraft.rules.riichi.logic.component
 
 import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentType
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.RiichiDeclaration
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiPaoLiability
 
 /** 日麻玩家攜帶的獨立規則資料。 */
 object RiichiPlayerComponents {

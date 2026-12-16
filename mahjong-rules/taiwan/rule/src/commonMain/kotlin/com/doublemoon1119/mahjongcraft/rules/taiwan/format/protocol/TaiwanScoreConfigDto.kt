@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.format.protocol
 
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.ScoreConfigDto
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanScoreConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanScoreConfig
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

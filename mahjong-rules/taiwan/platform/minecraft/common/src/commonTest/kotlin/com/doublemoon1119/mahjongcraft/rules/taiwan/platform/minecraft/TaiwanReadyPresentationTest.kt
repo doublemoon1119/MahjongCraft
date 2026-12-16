@@ -11,11 +11,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PublicPlayerInd
 import com.doublemoon1119.mahjongcraft.platform.minecraft.sound.GameActionSoundPresentationRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanPublicIndicatorIds
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.action.TaiwanGameAction
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.declaration.TaiwanReadyKind
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanReadyKind
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPublicIndicatorIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.text.TaiwanTranslationKeys
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals

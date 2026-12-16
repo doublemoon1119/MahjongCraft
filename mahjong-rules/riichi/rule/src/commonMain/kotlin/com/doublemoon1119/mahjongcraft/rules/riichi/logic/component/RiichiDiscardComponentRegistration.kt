@@ -4,7 +4,7 @@ import com.doublemoon1119.mahjongcraft.logic.api.registration.ComponentRegistrar
 import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentLifecycleDefinition
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRoundTransition
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiFamilyRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiFamilyRuleConfig
 
 /**
  * 登記日麻捨牌紀錄的組件，只適用日麻系規則。

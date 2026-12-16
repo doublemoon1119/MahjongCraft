@@ -21,7 +21,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.sourc
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaPresenter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongPlayerAreaPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPresenter
 import com.doublemoon1119.mahjongcraft.rules.testing.testServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.TestCoroutineDispatchers

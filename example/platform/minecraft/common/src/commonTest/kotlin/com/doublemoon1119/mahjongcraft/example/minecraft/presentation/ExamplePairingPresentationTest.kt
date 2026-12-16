@@ -42,7 +42,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.BuiltInTabl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropLayoutResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

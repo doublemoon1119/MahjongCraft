@@ -25,11 +25,11 @@ import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiWallProgress
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPendingKanDoraReveal
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiWallProgress
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.riichiWallProgress
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.wall.RiichiPendingKanDoraReveal
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.wall.RiichiWallProgress
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents

@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.history.generation
 
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameLength
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiGameLength
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanGameLength
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanGameLength
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 
 /** 測試用的對局生成情境，以內建規則建立。 */
 internal object TestHeadlessHistoryScenarios {

@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.format.protocol
 
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.GameLengthDto
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameLength
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiGameLength
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

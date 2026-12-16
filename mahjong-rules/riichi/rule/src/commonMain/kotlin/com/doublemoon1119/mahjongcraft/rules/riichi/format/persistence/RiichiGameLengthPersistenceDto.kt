@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.format.persistence
 
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameLength
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiGameLength
 import kotlinx.serialization.Serializable
 
 /** [RiichiGameLength] 的 persistence DTO。 */

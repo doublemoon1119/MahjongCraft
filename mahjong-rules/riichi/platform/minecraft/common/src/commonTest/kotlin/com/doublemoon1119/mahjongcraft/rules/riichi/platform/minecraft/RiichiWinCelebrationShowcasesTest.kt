@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuResult
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.achievement.RiichiAchievementIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.catalogue.RiichiCatalogueCategory
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.catalogue.RiichiCatalogueYaku
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.text.RiichiShowcaseTranslationKeys
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull

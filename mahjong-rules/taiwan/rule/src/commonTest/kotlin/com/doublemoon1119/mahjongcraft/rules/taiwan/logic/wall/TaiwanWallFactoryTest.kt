@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.logic.wall
 
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import kotlin.random.Random
 import kotlin.test.Test

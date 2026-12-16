@@ -9,7 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionRes
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
 
 /** 在每局開始時開啟不需玩家輸入的步驟，其他時間點不開。 */
 internal object RoundStartAutoResolver : RuleDecisionResolver {

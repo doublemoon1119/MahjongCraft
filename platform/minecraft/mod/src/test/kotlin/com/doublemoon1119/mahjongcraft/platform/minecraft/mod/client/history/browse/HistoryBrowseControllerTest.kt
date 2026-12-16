@@ -37,7 +37,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.MatchRoundPhaseD
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.MatchRoundPositionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.ClientHistoryQueryState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.HistoryQueryTransport
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledNetworkJson
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledNetworkDtos
 import kotlinx.coroutines.ExperimentalCoroutinesApi

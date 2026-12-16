@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.format.persistence
 
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanExhaustiveDrawReason
 import kotlinx.serialization.Serializable
 
 /** [TaiwanExhaustiveDrawReason] 種類的 persistence 值。 */

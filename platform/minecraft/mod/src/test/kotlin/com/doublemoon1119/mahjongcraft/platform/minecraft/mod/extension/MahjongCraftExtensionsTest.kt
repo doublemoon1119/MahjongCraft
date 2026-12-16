@@ -17,7 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.T
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.di.modServerModule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.testLoaderModule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatProvider
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import org.koin.core.Koin
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin

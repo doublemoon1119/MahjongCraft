@@ -8,7 +8,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableAddedKan
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableMeldArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.meldDisplayDirection
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongSeatWallClearance
 import kotlin.uuid.Uuid
 /**
  * 一位玩家牌區每張牌的最終位置：立牌、摸牌位、副露與移出的牌。

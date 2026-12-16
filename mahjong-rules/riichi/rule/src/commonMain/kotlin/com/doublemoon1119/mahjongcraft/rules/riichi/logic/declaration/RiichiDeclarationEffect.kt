@@ -6,12 +6,14 @@ import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.module.DeclarationDiscardEffect
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RIICHI_MAX_POT_POINTS
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RIICHI_STICK_POINTS
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDeclaration
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDeclarationKind
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiTableComponents
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiPotPoints
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RIICHI_MAX_POT_POINTS
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RIICHI_STICK_POINTS
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.riichiPotPoints
 
 /**
  * 建立立直宣告的規則效果：記錄立直與一發資格、標記宣告牌、增加一根立直棒的供託並支付一根立直棒。

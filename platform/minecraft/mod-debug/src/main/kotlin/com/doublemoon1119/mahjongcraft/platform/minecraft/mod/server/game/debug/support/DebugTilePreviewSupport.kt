@@ -8,7 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.UNKNOWN_TIL
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.allTileAssetKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.backAppearance
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.normalizedTileAssetKey
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 import com.mojang.brigadier.arguments.StringArgumentType
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.context.CommandContext

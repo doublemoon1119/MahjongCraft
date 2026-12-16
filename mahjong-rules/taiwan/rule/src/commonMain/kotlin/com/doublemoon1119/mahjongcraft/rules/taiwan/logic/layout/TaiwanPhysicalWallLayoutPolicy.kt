@@ -12,8 +12,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.layout.ReservedWallInitialSha
 import com.doublemoon1119.mahjongcraft.logic.table.layout.ReservedWallTrackScope
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanPlayerTileAreaIds
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPlayerTileAreaIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 
 /**
  * 台灣麻將的保留區分界與補花、槓後補牌布局。

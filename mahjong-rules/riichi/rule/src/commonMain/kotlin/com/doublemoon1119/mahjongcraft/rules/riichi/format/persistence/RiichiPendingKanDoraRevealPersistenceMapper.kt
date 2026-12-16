@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.rules.riichi.format.persistence
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.wall.RiichiPendingKanDoraReveal
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPendingKanDoraReveal
 
 /**
  * 將等待公開項目轉為 persistence DTO。

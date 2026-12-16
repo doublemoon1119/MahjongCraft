@@ -2,8 +2,8 @@ package com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration
 
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPlayerTileAreaIds
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RiichiLegalActionValidator
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiLegalActionValidator
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiPlayerTileAreaIds
 
 /**
  * 判斷目前是否仍處於「場上沒有任何人鳴牌、且每個人都還沒打出第二張牌」的第一巡。

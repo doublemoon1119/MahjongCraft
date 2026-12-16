@@ -2,9 +2,6 @@ package com.doublemoon1119.mahjongcraft.rules.riichi.logic.component
 
 import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentType
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RIICHI_MAX_POT_POINTS
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RIICHI_STICK_POINTS
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.wall.RiichiWallProgress
 
 /** 日麻桌況攜帶的獨立規則資料。 */
 object RiichiTableComponents {

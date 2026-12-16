@@ -9,7 +9,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.Compact
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayWallLayoutFormat
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameLength
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.replay.ReplayCapacityFixtures
 import kotlinx.coroutines.runBlocking

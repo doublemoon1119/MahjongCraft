@@ -13,7 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongMeldTileGroup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTableWallClearance
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTableWallClearance
 import kotlin.uuid.Uuid
 /**
  * 依 UUID 從所有權威牌區尋找牌面。

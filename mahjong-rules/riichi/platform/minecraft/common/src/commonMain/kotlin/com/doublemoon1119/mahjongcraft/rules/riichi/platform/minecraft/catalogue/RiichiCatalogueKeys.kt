@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.catalogu
 
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
-import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiYakuTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.text.RiichiYakuTranslationKeys
 
 /**
  * 日麻目錄的固定分類，排列順序與列表呈現一致。

@@ -3,8 +3,8 @@ package com.doublemoon1119.mahjongcraft.rules.taiwan.format.persistence
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.RelativeDirectionPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toPersistenceDto
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanPaoHand
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanPaoLiability
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanPaoHand
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanPaoLiability
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

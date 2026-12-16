@@ -6,7 +6,9 @@ import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallSideArrangemen
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallSideReference
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSide
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableTileLayoutProfile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongSeatWallClearance
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileWallSideLayout
 /** 四面牌牆分別放在局部南、西、北、東的固定桌邊對應。 */
 internal val FULL_WALL_SIDE_LAYOUT: MahjongTileWallSideLayout = MahjongTileWallSideLayout.resolve(
     arrangement = TileWallSideArrangement(reference = TileWallSideReference.TABLE, quarterTurns = listOf(0, 3, 2, 1)),

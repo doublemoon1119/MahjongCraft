@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileLean
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileLean
 
 /**
  * 一張牌在動畫中某一刻的樣子。

@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.model
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import kotlin.uuid.Uuid
 
 /**

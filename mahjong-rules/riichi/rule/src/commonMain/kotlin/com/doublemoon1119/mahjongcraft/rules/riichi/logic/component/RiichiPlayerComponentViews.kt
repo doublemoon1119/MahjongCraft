@@ -1,8 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.logic.component
 
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentViewType
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.RiichiDeclaration
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiPaoLiability
 
 /** 日麻玩家允許交付給讀取者的規則資料。 */
 object RiichiPlayerComponentViews {

@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.layout.PhysicalWallTileMove
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPhysicalLayout
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPosition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileWallProjectionContext
 import kotlin.uuid.Uuid
 
 /** 將規則 transition phases 轉成同步且碰撞安全的世界路徑。 */

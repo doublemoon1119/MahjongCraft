@@ -7,8 +7,8 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundOutco
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryWinnerDetailsDto
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.HandRevealSteps
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileMotionTimings
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileLean
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileLean
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

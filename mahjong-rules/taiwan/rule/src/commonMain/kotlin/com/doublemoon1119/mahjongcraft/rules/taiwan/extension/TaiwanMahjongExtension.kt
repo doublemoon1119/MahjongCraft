@@ -61,11 +61,7 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.format.protocol.TaiwanScoreC
 import com.doublemoon1119.mahjongcraft.rules.taiwan.format.protocol.toDomain
 import com.doublemoon1119.mahjongcraft.rules.taiwan.format.protocol.toDto
 import com.doublemoon1119.mahjongcraft.rules.taiwan.format.protocol.toTaiwanDto
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanGameLength
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModule
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.action.TAIWAN_DECLARE_READY_ACTION
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.action.TaiwanGameAction
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanDiscardPile
@@ -74,7 +70,11 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanPlayer
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanTableComponents
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.registerTaiwanPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.registerTaiwanTableComponents
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanScoreConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanGameLength
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanScoreConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import kotlin.uuid.Uuid
 

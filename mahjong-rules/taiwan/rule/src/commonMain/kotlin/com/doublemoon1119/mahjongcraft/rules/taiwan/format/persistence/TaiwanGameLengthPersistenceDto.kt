@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.format.persistence
 
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanGameLength
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanGameLength
 import kotlinx.serialization.Serializable
 
 /** [TaiwanGameLength] 的 persistence DTO。 */

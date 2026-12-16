@@ -1,7 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.logic.component
 
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentViewType
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RIICHI_STICK_POINTS
 
 /** 日麻桌況可以明確交付給觀察者的資料。 */
 object RiichiTableComponentViews {

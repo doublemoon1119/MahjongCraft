@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring
 
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInPaymentReasonIds
 import com.doublemoon1119.mahjongcraft.logic.module.WinSettlementResult
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanScoreConfig
 import kotlin.uuid.Uuid
 
 /** 台灣麻將逐筆計算底台、莊家與連莊付款，以及包牌時的付款分配，不修改玩家分數。 */

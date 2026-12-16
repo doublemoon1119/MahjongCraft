@@ -1,7 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall
 
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.shortestYawDeltaDegrees
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileWallProjectionContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileWallPerimeterPath
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.shortestYawDeltaDegrees
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor

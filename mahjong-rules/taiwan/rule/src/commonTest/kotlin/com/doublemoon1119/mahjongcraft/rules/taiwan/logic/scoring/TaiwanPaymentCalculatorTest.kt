@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring
 
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInPaymentReasonIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanScoreConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.flower.calculateTaiwanEightFlowers
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.flower.calculateTaiwanSevenFlowers
 import kotlin.test.Test

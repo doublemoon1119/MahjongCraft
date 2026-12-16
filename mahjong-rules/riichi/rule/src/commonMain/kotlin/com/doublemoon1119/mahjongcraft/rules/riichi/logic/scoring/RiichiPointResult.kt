@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring
 
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPaoLiability
+
 /**
  * 立直麻將的點數結算結果。
  *

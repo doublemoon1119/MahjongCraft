@@ -8,12 +8,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryReplayW
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongBotArmAnimation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.HandRevealSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.WinCelebrationEffectSteps
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.ArrangedTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.PlannedTileMotionSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TableStepMotionPlanner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileAnimationSample
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileAnimationSampler
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.ArrangedTile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 import kotlin.uuid.Uuid
 
 /**

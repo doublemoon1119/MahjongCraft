@@ -2,8 +2,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile
 
 import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftModMetadata
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.tileModelAssetPath
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.tileTextureAssetPath
 /**
  * 一張牌使用的完整 Minecraft 貼圖與模型資源 ID。
  *

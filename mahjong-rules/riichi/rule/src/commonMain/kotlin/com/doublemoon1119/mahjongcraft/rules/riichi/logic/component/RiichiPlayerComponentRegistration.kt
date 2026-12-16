@@ -6,7 +6,7 @@ import com.doublemoon1119.mahjongcraft.logic.component.ComponentLifecycleDefinit
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentProjectionDefinition
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentReadContext
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRoundTransition
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiFamilyRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiFamilyRuleConfig
 
 /**
  * 登記日麻玩家組件的生命週期與公開範圍。

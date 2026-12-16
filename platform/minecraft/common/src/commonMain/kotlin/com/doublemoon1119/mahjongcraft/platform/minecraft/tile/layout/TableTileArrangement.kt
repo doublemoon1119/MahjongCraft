@@ -3,6 +3,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableDiscardArea
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.ArrangedTile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileRowKey
 import kotlin.math.abs
 import kotlin.uuid.Uuid
 /**

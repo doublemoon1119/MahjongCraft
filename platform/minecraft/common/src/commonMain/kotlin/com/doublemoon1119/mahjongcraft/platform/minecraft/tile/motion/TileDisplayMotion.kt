@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileDisplayTransform
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileDisplayTransform
 
 /**
  * 已同步的單段牌張動畫資料。只描述呈現，不代表任何遊戲操作權。

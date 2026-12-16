@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.example.action
 
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingComponents
+import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRevealHandAction
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRuleConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome

@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.judgment.HandValueCalculator
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPaoYaku
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiFuuro
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiHandStructure
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiMentsu

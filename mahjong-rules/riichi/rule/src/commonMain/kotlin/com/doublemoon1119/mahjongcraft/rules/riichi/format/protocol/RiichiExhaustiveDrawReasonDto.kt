@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.format.protocol
 
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.ExhaustiveDrawReasonDto
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiExhaustiveDrawReason
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

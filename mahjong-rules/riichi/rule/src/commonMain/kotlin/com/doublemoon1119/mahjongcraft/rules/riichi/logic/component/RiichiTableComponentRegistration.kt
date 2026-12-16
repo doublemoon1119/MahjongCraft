@@ -5,8 +5,7 @@ import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentLifecycleDefinition
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentProjectionDefinition
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRoundTransition
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiFamilyRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.wall.RiichiWallProgress
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiFamilyRuleConfig
 
 /**
  * 登記日麻供託的跨局保留與公開投影，以及本局補牌進度的重設。補牌進度只供伺服器使用，不交付觀察者。

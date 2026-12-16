@@ -9,9 +9,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.BuiltInGameCo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.BuiltInGameConfigFields.intField
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.BuiltInGameConfigOption
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationDefinition
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiScoreConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiScoreConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.text.RiichiGameConfigTranslationKeys
 
 /**
  * 三人日麻設定畫面的 schema：欄位與四人日麻相同，但赤寶牌只能選 0 或 2 張，且三人對局最多兩家同時榮和，

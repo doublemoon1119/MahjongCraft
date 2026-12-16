@@ -2,7 +2,6 @@ package com.doublemoon1119.mahjongcraft.rules.riichi.flow
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResolver
 import com.doublemoon1119.mahjongcraft.logic.judgment.HandValueResult
-import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinCelebrationCueIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandValueResult
 
 /** 列出這次和牌所有自然役滿的日麻解析器：役滿倍數高者在前，同倍數依役種定義順序。 */

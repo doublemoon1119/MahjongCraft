@@ -3,8 +3,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileLean
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileLean
 
 /**
  * 不經過牌實體，直接算出一張牌依動畫步驟播放到某一刻的樣子。牌譜回放的場景用它播放和對局中相同的步驟。

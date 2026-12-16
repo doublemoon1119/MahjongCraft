@@ -7,9 +7,7 @@ import com.doublemoon1119.mahjongcraft.logic.component.ComponentProjectionContex
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentReadContext
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.wall.RiichiPendingKanDoraReveal
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.wall.RiichiWallProgress
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals

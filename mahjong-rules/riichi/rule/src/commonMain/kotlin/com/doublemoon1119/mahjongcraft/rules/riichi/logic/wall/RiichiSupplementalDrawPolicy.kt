@@ -8,6 +8,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.drawFromReservedWall
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RIICHI_PULL_NORTH_GAME_ACTION
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiWallProgress
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.toTableComponentPatch
 
 /** 日本麻將槓後（與三人麻將拔北後）嶺上補牌與死牌區補充 policy。 */
 object RiichiSupplementalDrawPolicy : SupplementalDrawPolicy {

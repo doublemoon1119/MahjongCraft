@@ -2,10 +2,10 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadata
-import com.doublemoon1119.mahjongcraft.platform.minecraft.character.toResultNameDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.ResultMatchKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.participant.ResultNamesPayload
+import com.doublemoon1119.mahjongcraft.platform.minecraft.participant.toResultNameDto
 import kotlin.uuid.Uuid
 
 /**

@@ -7,6 +7,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.Fallbac
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementDetailTextFormatter
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinSettlementIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.text.RiichiTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.text.RiichiYakuTranslationKeys
 
 /** 內建日麻胡牌詳情的顯示文字。 */
 internal object RiichiWinSettlementDetailTexts {

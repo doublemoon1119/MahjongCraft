@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileDisplayMotion
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileDisplayTransform
 
 /**
  * 原生平台讀取後交給私人布局計算器的牌張資料，不持有世界或實體。

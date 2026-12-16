@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.format.protocol
 
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.ExhaustiveDrawReasonDto
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanExhaustiveDrawReason
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

@@ -26,9 +26,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.Private
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrderEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.PrivateHandLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileDisplayInput
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileDisplayTransform
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileDisplayMotion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotionAnimationSpec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileDisplayTransform
 import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.world.phys.AABB

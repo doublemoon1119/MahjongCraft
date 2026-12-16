@@ -22,13 +22,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTil
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout.localWallVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout.rotateForFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout.rotateForSide
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongSeatWallClearance
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTableWallClearance
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPlacement
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallSideLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.SeatWallFootprint
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.TableWallFootprint
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.TileWallPerimeterPath
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.shortestYawDeltaDegrees
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos

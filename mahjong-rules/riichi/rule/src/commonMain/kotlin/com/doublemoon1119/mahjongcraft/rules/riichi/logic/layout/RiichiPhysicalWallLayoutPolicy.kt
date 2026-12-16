@@ -11,7 +11,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.layout.ReservedWallInitialSha
 import com.doublemoon1119.mahjongcraft.logic.table.layout.ReservedWallTrackScope
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiTableComponents
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.wall.RiichiWallProgress
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiWallProgress
 
 /**
  * 日本麻將（四人或三人）的獨立王牌區、特殊嶺上牌位置與補牌後的補位布局。

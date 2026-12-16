@@ -2,7 +2,6 @@ package com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component
 
 import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentType
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower.TaiwanPendingFlowerFollowUp
 
 /** 台灣麻將桌況使用的私有流程組件。 */
 object TaiwanTableComponents {

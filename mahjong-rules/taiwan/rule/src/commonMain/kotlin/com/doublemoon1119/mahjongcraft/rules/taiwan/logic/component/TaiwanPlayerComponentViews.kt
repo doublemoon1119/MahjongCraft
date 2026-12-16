@@ -1,7 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component
 
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentViewType
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.declaration.TaiwanReadyKind
 
 /** 台灣麻將玩家允許交付給讀取者的規則資料。 */
 object TaiwanPlayerComponentViews {
