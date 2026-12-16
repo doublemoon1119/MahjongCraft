@@ -13,7 +13,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.PresentationReservation
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleContractViolationException
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.isDrawWindowOpenFor
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.GameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.abortIfCurrent
@@ -175,6 +174,9 @@ class GameFlowCoordinator(
 
     /** 依桌況解析操作權，用來確認對局仍在等玩家看到的決策。 */
     private val actionContexts = PlayerActionContextResolver()
+
+    /** 依玩家正在做的決策建立命令的完成標記。 */
+    private val completionMarks = CommandCompletionMarks(actionContexts)
 
     /**
      * 分派 [command] 並自動銜接對應的系統觸發 use case，**不會**接著驅動自動連鎖：呼叫端分派後須向
@@ -1467,47 +1469,6 @@ class GameFlowCoordinator(
     }
 
     /**
-     * [playerId] 在 [game] 正在做的決策，用來辨認命令完成的是哪一個決策。
-     *
-     * - 有決策身分（見 [playerDecisionIdentity]）時就是它。
-     * - 否則輪到他摸牌、而且沒有規則選擇、待完成流程，對局也沒有結束時，是這一局在這個決策修訂的摸牌。
-     * - 其餘為 null。
-     *
-     * @param game 對局。
-     * @param playerId 玩家。
-     * @return 正在做的決策。沒有時為 null。
-     */
-    private fun pendingDecisionOf(game: Game, playerId: Uuid): PendingPlayerDecision? {
-        game.playerDecisionIdentity(playerId, actionContexts)?.let { return PendingPlayerDecision.Identified(it) }
-        val drawing = !game.isMatchOver && game.pendingRuleDecision == null && game.pendingTransition == null && game.tableState.isDrawWindowOpenFor(playerId)
-        if (!drawing) return null
-        return PendingPlayerDecision.AwaitingDraw(
-            matchId = game.matchId,
-            roundSerial = game.tableState.roundSerial,
-            openingGeneration = game.openingGeneration,
-            decisionRevision = game.decisionRevision,
-        )
-    }
-
-    /**
-     * 依 [game] 上 [playerId] 正在做的決策建立命令的完成標記，見 [CommandCompletionMark]。
-     *
-     * @param game 命令讀到的對局。
-     * @param playerId 送出命令的玩家。
-     * @param completion 完成的方式。
-     * @return 完成標記。玩家沒有正在做的決策時為 null。
-     */
-    private fun completionMark(game: Game, playerId: Uuid, completion: DecisionCompletion): CommandCompletionMark? {
-        val sent = pendingDecisionOf(game, playerId) ?: return null
-        return CommandCompletionMark(
-            playerId = playerId,
-            timedOut = completion.timedOut,
-            releasesForcedAutoPlay = completion.releasesForcedAutoPlay,
-            awaits = { current -> pendingDecisionOf(current, playerId) == sent },
-        )
-    }
-
-    /**
      * 分派 [command] 並自動銜接對應的系統觸發 use case。抽出成獨立方法讓 [driveAutomatedPlayers] 能
      * 直接呼叫——AI 送出的命令也必須經過同一套系統銜接邏輯，不能繞過去。
      *
@@ -1613,7 +1574,7 @@ class GameFlowCoordinator(
                 forcedAutoPlayPlayerId = playerId.takeIf { onBehalfOfPlayer },
                 isBusy = isBusy,
                 sameDecision = sameDecision,
-                completion = completion?.let { completionMark(game, playerId, it) },
+                completion = completion?.let { completionMarks.of(game, playerId, it) },
             ) { dispatchCommand() }
         }
         // 記錄了牌山已摸完時，結果與接續都依它決定，優先於下面所有依處理器結果判斷的出口。
@@ -1843,40 +1804,6 @@ class GameFlowCoordinator(
 
         /** 命令因過期而沒有執行或結果被捨棄，沒有任何系統銜接。 */
         data object Stale : Chained
-    }
-
-    /** 命令送出時玩家正在做的決策，見 [pendingDecisionOf]。 */
-    private sealed interface PendingPlayerDecision {
-        /**
-         * 有決策身分的決策。
-         *
-         * @property identity 決策身分。
-         */
-        data class Identified(val identity: PlayerDecisionIdentity) : PendingPlayerDecision
-
-        /**
-         * 輪到玩家摸牌。
-         *
-         * @property matchId 場次。
-         * @property roundSerial 局序。
-         * @property openingGeneration 開局世代。
-         * @property decisionRevision 決策修訂。
-         */
-        data class AwaitingDraw(val matchId: Uuid, val roundSerial: Int, val openingGeneration: Long, val decisionRevision: Long) : PendingPlayerDecision
-    }
-
-    /**
-     * 命令怎麼完成真人玩家的決策。
-     *
-     * @property timedOut 是否因逾時由伺服器代打。否則是玩家自己或自己開啟的自動操作完成。
-     * @property releasesForcedAutoPlay 採用時是否解除強制自動操作。
-     */
-    private enum class DecisionCompletion(val timedOut: Boolean, val releasesForcedAutoPlay: Boolean) {
-        /** 玩家自己或自己開啟的自動操作完成。 */
-        ACTIVE(timedOut = false, releasesForcedAutoPlay = false),
-
-        /** 逾時後由伺服器代打完成，同時解除強制自動操作。 */
-        TIMED_OUT(timedOut = true, releasesForcedAutoPlay = true),
     }
 
     companion object {
