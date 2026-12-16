@@ -11,8 +11,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.OrphanedTablePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePropRestoreDebts
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationEntry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationEntry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import kotlin.uuid.Uuid
 
 /**

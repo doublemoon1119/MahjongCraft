@@ -5,10 +5,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEnti
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongRoundInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.EntityMahjongTileWallPresenter
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongRoundInfoPresentation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongRoundInfoPresentationResult
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongRoundInfoPresenter
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongRoundInfoPresentation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongRoundInfoPresentationResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongRoundInfoPresenter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.Registries

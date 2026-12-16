@@ -8,10 +8,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharac
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.BuiltInAiCharacters
-import com.doublemoon1119.mahjongcraft.platform.minecraft.character.ResultNamePlayerDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.toCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.toResultNameDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.ResultMatchKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.participant.ResultNamePlayerDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.usesNumberedAiName
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory

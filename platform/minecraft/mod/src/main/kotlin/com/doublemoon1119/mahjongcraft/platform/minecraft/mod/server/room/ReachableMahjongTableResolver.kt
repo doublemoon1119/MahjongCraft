@@ -3,11 +3,11 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.LocatedMahjongTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.blockInteractionReach
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.DimensionChunkKey
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTableSpace
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableInteractionReach
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.DimensionChunkKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.MahjongTableSpace
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableInteractionReach
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.level.GameType

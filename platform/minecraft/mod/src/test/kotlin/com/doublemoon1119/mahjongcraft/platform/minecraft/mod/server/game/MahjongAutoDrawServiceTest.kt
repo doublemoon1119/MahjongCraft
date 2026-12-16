@@ -34,7 +34,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.platform.GameInitializer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.StorePresentationMatchLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds

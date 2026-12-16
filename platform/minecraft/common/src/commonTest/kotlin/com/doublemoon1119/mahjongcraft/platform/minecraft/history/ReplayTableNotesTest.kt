@@ -22,8 +22,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TableSeatOff
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableDiscardArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableTileLayoutProfileDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.RoundInfoLineDisplayRegistryImpl
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropDescriberRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineDisplayRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropDescriberRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.ScatteredDiscardLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileLayoutProfileRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig

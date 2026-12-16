@@ -46,7 +46,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.Serv
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatProvider
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.StoolSeatServiceLookup
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.HistoryOutboxWriter
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart

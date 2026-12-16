@@ -17,7 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.buildRoundRes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.configShowMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.serverConfigEntries
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementTextKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher

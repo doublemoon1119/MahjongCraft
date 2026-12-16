@@ -6,8 +6,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.SeatAssignmentCoordinator
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.Registries
 import net.minecraft.resources.ResourceKey

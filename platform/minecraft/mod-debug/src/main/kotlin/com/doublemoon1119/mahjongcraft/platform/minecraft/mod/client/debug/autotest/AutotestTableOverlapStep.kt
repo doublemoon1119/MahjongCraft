@@ -2,8 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableStructure
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationEntry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationEntry
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.core.registries.BuiltInRegistries

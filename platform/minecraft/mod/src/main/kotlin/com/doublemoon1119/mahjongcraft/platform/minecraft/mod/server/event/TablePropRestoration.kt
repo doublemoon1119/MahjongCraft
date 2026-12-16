@@ -8,10 +8,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCra
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePropRefreshQueue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TablePropRefreshRequest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropSearchArea
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresentation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresentationResult
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresenter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresentation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresentationResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresenter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileArrangement
 import kotlinx.coroutines.CancellationException
 import net.minecraft.core.BlockPos

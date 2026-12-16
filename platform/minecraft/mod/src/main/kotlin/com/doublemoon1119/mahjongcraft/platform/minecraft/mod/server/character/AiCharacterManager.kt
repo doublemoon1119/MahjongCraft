@@ -15,7 +15,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterL
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSeatActivation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSeatRiders
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
-import com.doublemoon1119.mahjongcraft.platform.minecraft.character.SeatedParticipantSources
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.AiCharacterContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.ManagedTileEntityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
@@ -27,9 +26,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Wor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatCollisionScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSession
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
+import com.doublemoon1119.mahjongcraft.platform.minecraft.participant.SeatedParticipantSources
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.SeatAssignmentResult
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableInteractionReach
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableInteractionReach
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer

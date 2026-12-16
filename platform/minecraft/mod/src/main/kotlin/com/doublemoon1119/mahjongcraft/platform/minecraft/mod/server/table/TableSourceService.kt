@@ -15,8 +15,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.Table
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningControls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoption
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoptionStep
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationEntry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationEntry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
 import kotlin.coroutines.Continuation

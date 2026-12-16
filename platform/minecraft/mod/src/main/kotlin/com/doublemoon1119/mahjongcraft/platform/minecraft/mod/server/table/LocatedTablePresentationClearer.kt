@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import net.minecraft.server.MinecraftServer
 import kotlin.uuid.Uuid
 

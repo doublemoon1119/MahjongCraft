@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationEntry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationEntry
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
 import kotlin.uuid.Uuid

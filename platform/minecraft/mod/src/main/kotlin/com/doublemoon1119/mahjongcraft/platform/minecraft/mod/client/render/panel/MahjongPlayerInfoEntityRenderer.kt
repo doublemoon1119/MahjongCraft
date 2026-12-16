@@ -7,8 +7,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.Mahj
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.playerInfoDisplayName
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongPlayerInfoEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongPlayerInfoEntry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.shownDeltaFor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoEntry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.shownDeltaFor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.math.Axis

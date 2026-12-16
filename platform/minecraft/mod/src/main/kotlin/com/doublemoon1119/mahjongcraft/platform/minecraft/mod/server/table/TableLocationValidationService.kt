@@ -6,11 +6,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.DimensionChunkKey
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationEntry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresenter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresenter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.DimensionChunkKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationEntry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPresenter
 import net.minecraft.core.BlockPos

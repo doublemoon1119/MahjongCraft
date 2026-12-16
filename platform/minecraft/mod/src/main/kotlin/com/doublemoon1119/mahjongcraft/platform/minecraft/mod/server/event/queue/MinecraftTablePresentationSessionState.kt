@@ -6,7 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.Table
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePropRestoration
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePropRestoreDebts
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningControls
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresenter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresenter
 
 /**
  * Minecraft 端呈現佇列清理的 session 呈現狀態：忙碌標記、開局呈現狀態與桌面物件的重擺債務。

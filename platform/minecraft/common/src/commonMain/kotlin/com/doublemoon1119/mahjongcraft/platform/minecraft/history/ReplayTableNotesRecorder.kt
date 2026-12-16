@@ -13,9 +13,9 @@ import com.doublemoon1119.mahjongcraft.logic.tile.component.TileReadContext
 import com.doublemoon1119.mahjongcraft.logic.tile.component.platform.resolveTileComponents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTileFaces
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableDiscardArea
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.RoundInfoLineDisplayRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropDescriberRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.cornerWidthsBySeat
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineDisplayRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropDescriberRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.cornerWidthsBySeat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.ScatteredDiscardLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileLayoutProfileRegistry
 import kotlinx.serialization.json.JsonObject

@@ -5,9 +5,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropKindDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTarget
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropLayoutResult
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresentation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropLayoutResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresentation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.ArrangedTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileArrangement
 import kotlin.uuid.Uuid

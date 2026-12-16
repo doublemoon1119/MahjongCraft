@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverVenueSource
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationEntry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationEntry
 import kotlin.uuid.Uuid
 
 /**

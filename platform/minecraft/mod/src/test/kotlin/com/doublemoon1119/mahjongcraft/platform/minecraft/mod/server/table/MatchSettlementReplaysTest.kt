@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchResultPlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.FakePresentationMatchLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull

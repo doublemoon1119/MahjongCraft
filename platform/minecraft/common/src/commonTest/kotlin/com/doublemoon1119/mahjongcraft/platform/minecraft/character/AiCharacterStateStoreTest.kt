@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeSavePublic
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterFace
+import com.doublemoon1119.mahjongcraft.platform.minecraft.participant.SeatedParticipantSources
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.STANDARD_TILE_ASSET_KEYS
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test

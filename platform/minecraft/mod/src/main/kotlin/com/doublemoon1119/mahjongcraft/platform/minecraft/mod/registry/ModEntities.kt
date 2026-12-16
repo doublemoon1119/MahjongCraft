@@ -25,7 +25,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.RegisteredE
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ruler.MahjongRulerColor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ruler.MahjongRulerDimensions
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.BuiltInTablePropDefinitions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.BuiltInTablePropDefinitions
 import net.minecraft.core.registries.Registries
 import net.minecraft.world.entity.EntityType
 

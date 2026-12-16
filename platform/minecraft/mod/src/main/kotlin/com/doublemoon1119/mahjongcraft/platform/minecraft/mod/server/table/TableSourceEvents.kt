@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationEntry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationEntry
 import net.minecraft.server.MinecraftServer
 
 /** 桌子登記與確認消失的通知，見 [TableSourceService]。都在伺服器主執行緒呼叫。 */

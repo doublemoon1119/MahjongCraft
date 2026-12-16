@@ -14,8 +14,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileEmojiDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.literalText
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.RoundInfoLineCodec
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.RoundInfoLineDisplayRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineCodec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileEmojiRegistryImpl

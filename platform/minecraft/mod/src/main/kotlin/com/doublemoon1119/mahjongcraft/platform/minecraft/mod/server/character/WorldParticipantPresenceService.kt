@@ -7,13 +7,13 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatch
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.AbortGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.command.GameFlowCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.game.command.GameplayAdmission
-import com.doublemoon1119.mahjongcraft.platform.minecraft.character.WorldParticipantPresenceMonitor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableSourceRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableInteractionReach
+import com.doublemoon1119.mahjongcraft.platform.minecraft.participant.WorldParticipantPresenceMonitor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableInteractionReach
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch

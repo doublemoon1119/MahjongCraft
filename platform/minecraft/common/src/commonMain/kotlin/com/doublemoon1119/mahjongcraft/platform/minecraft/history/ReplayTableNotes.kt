@@ -6,7 +6,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLine
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropPlacement
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.RoundInfoLineCodec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineCodec
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement

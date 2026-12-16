@@ -2,9 +2,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTableSpace
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSpaceCellDto
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSpaceObstructionPayloadDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.MahjongTableSpace
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceCellDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceObstructionPayloadDto
 import kotlin.uuid.Uuid
 
 /**

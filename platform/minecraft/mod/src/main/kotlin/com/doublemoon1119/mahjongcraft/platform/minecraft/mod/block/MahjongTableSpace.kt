@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTableSpace
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.MahjongTableSpace
 import net.minecraft.core.BlockPos
 
 /**

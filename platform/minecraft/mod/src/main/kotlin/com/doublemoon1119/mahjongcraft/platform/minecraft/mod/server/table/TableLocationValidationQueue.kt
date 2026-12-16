@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationEntry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationEntry
 
 /**
  * 保存 chunk 載入後的延遲桌子位置驗證工作，不直接依賴 Minecraft 世界 API。

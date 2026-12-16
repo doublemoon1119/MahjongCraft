@@ -7,7 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Wor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableControllerRef
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTableSpace
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.MahjongTableSpace
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer

@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableInteractionReach
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableInteractionReach
 import net.minecraft.world.entity.Entity
 import java.util.concurrent.atomic.AtomicReference
 

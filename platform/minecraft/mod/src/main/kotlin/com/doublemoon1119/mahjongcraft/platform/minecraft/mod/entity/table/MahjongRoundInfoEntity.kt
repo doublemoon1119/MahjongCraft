@@ -15,8 +15,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataD
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.RoundInfoLineCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableOverlayVisibility
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineCodec
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers

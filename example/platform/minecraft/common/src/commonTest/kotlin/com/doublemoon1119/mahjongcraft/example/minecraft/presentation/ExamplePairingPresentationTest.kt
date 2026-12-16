@@ -37,11 +37,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropLoc
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationLayoutSolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationTextMeasurer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistryImpl
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.BuiltInTablePropDefinitions
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.RoundInfoLineDisplayRegistryImpl
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropLayoutResult
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresentation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineDisplayRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.BuiltInTablePropDefinitions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropLayoutResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresentation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals

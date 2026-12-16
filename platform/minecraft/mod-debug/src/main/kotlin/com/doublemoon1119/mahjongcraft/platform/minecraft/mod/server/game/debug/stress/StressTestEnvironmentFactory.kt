@@ -17,7 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.His
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.retentionPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.storageSettings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressHistoryMode
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.archive.encodePendingRecord
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.HISTORY_SHUTDOWN_FLUSH_TIMEOUT
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.HISTORY_WRITER_IDLE_POLL_INTERVAL

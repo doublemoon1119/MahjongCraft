@@ -9,10 +9,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PreparedPac
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.MinecraftObserverConnection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocationEntry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSpaceCellDto
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSpaceObstructionDelivery
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSpaceObstructionPayloadDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationEntry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceCellDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceObstructionDelivery
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceObstructionPayloadDto
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledNetworkJson
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers

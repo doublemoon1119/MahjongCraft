@@ -2,8 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.MahjongTableStructureBlock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.playSpaceCells
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTableSpace
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSpaceObstruction
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.MahjongTableSpace
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceObstruction
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
 

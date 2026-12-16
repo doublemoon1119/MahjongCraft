@@ -30,8 +30,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.Client
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.ClientTileAppearanceResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.ClientTableSpaceObstructionStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSpaceCellDto
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableSpaceObstructionPayloadDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceCellDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceObstructionPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.BuiltInMinecraftTileAppearances
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig

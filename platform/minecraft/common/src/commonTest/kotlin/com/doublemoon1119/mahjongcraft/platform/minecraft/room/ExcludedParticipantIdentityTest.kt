@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomAdmissionState
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomParticipantIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.toSnapshot
-import com.doublemoon1119.mahjongcraft.platform.minecraft.character.SeatedParticipantSources
+import com.doublemoon1119.mahjongcraft.platform.minecraft.participant.SeatedParticipantSources
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
