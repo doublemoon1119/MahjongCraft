@@ -210,8 +210,8 @@ All modules must strictly follow the rules below to form a one-way dependency ch
 - **No package cycles**: Within a module, packages depend on each other in one direction only. When two
   packages need each other, move the shared types to a lower package or let the lower package define an
   interface that the higher one implements. A feature package and its `internal` and `platform` access tiers count
-  as one package. `verifyPackageCycles` checks the compiled production classes of every module. Cycles that predate the check are listed in `config/package-cycles/baseline.txt`; the check also fails
-  when a listed entry no longer forms a cycle, so the list only shrinks.
+  as one package. `verifyPackageCycles` checks the compiled production classes of every module and fails on
+  any cycle.
 - **Authoritative state changes**: Production platform code must route every authoritative game-state change
   through a `:mahjong-flow` use case or coordinator. It must not copy or mutate `TableState`, hands, tile
   walls, pending reactions, round progression, or equivalent state and write the result directly to

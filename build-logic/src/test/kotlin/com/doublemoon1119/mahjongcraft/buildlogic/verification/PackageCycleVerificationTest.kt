@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.buildlogic.verification
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** [cyclicPackageEdges]、[featurePackage] 與 [baselineEdges] 的測試。 */
+/** [cyclicPackageEdges]、[featurePackage] 與 [packageEdge] 的測試。 */
 class PackageCycleVerificationTest {
     /** 只有落在循環中的相依會回報；單向相依不回報。 */
     @Test
@@ -32,20 +32,6 @@ class PackageCycleVerificationTest {
     @Test
     fun `reports nothing for a layered graph`() {
         assertEquals(emptySet(), cyclicPackageEdges(mapOf("top" to setOf("middle", "bottom"), "middle" to setOf("bottom"))))
-    }
-
-    /** 暫時清單只取該專案的行，略過空行與註解。 */
-    @Test
-    fun `reads the baseline lines of one project`() {
-        val baseline = """
-            # comment
-            :a com.x.p -> com.x.q
-
-            :b com.x.r -> com.x.s
-            :a com.x.q -> com.x.p
-        """.trimIndent()
-
-        assertEquals(setOf("com.x.p -> com.x.q", "com.x.q -> com.x.p"), baselineEdges(baseline, ":a"))
     }
 
     /** 相依以點分隔的套件名稱表示。 */
