@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameplayAdmission
+import com.doublemoon1119.mahjongcraft.flow.server.game.command.GameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.MembershipClaimResult
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl

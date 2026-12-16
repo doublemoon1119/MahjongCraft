@@ -3,8 +3,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.CommandFollowUp
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameCommandResult
+import com.doublemoon1119.mahjongcraft.flow.server.game.command.CommandFollowUp
+import com.doublemoon1119.mahjongcraft.flow.server.game.command.GameCommandResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSubmissionResultKindDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.LinkageIsolatingExtensionFailurePolicy
 import kotlinx.coroutines.CancellationException

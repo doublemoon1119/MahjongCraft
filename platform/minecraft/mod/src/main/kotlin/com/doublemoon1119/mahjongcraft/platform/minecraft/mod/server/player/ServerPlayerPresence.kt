@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerPresence
+import com.doublemoon1119.mahjongcraft.flow.server.game.presence.PlayerPresence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import kotlin.uuid.Uuid
 

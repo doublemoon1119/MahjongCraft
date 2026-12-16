@@ -6,10 +6,10 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecisio
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceManager
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator
+import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AutomatedAdvanceManager
+import com.doublemoon1119.mahjongcraft.flow.server.game.command.GameFlowCoordinator
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.format.protocol.message.DiscardReadinessAnalysisDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.WaitingTileAvailabilityDto

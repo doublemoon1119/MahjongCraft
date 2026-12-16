@@ -8,7 +8,7 @@ import kotlin.time.Duration
  *
  * 此型別只描述 [PlayerDecisionTimer.statusAt] 的純時間計算，不包含玩家身分或決策階段，也不代表
  * manager 中仍然有效的決策。server manager 會另以
- * `com.doublemoon1119.mahjongcraft.flow.server.game.service.ActivePlayerDecisionStatus` 組合玩家、階段與此狀態。
+ * `com.doublemoon1119.mahjongcraft.flow.server.game.decision.ActivePlayerDecisionStatus` 組合玩家、階段與此狀態。
  * 本型別不直接寫入 persistence 或作為網路 DTO。
  *
  * @property baseRemaining 尚未使用的基本思考時間。

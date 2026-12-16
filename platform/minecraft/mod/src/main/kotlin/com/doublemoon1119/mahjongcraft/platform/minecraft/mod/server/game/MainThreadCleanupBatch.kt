@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.CleanupSteps
+import com.doublemoon1119.mahjongcraft.flow.server.game.cleanup.CleanupSteps
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext

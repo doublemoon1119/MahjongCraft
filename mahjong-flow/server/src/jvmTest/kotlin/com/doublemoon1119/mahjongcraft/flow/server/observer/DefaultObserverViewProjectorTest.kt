@@ -6,10 +6,10 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSnapsh
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverBase
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverView
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.toSnapshot
+import com.doublemoon1119.mahjongcraft.flow.server.game.automation.automaticControlSnapshotFor
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.HandReadinessVisibilityPolicy
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.automaticControlSnapshotFor
 import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.conservativeSnapshotFor
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry

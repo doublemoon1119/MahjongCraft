@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.ActivePlayerDecisionStatus
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.ActivePlayerDecisionStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestTableFlag
 import kotlin.time.Duration
 import kotlin.uuid.Uuid

@@ -2,8 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerActionContextResolver
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.playerDecisionIdentity
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.PlayerActionContextResolver
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.playerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.server.state.PublishedAuthoritativeState
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase

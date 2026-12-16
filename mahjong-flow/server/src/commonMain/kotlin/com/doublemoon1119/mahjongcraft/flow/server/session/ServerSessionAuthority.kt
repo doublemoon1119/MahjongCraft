@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.server.session
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.OfflineMatchPause
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionAvailabilityService
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionTimerManager
+import com.doublemoon1119.mahjongcraft.flow.server.game.presence.OfflineMatchPause
 import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateCleaner
 import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateRestoreResult
 import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateRestorer

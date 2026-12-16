@@ -3,12 +3,12 @@ package com.doublemoon1119.mahjongcraft.rules.riichi.flow.server
 import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.DefaultExtensionGameCommandContext
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.PostActionExhaustiveDrawResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.command.DefaultExtensionGameCommandContext
+import com.doublemoon1119.mahjongcraft.flow.server.game.preference.HandSortPreferenceStore
+import com.doublemoon1119.mahjongcraft.flow.server.game.reaction.RespondToDiscardUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWrite
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.HandSortPreferenceStore
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RespondToDiscardUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.game.round.PostActionExhaustiveDrawResolverRegistry
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType

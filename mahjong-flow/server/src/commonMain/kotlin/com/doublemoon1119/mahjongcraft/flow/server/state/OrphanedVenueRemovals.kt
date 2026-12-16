@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.state
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.RemovedMatchClear
+import com.doublemoon1119.mahjongcraft.flow.server.game.start.RemovedMatchClear
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import kotlin.uuid.Uuid
 

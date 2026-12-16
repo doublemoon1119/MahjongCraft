@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AdoptedHumanCommand
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.HumanCommandSource
+import com.doublemoon1119.mahjongcraft.flow.server.game.command.AdoptedHumanCommand
+import com.doublemoon1119.mahjongcraft.flow.server.game.command.HumanCommandSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPlayDiscards
 
 /** 檢查一位玩家在一場對局中被採用的命令是否都來自他啟用的自動操作，見 `play` 步驟。 */

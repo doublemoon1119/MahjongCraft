@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.observer
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.ActiveDecisionTimer
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.ActiveDecisionTimer
 
 /** 一位觀察者在一個場地的決策元件應是什麼，見 [ObserverDecisionProjector.resolve]。 */
 sealed interface DecisionResolution {

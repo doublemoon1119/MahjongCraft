@@ -5,10 +5,10 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAvailabilityService
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.PlayerDecisionTimerFactory
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionAuthorityResolver
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionAvailabilityService
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionTimerManager
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.PlayerDecisionTimerFactory
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore

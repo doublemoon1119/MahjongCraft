@@ -9,7 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.ExhaustedWall
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionRegistration
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionWriteSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.currentRoundConclusionClaimScope
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ruleStep
+import com.doublemoon1119.mahjongcraft.flow.server.game.rulecall.ruleStep
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommitFailureDeferral
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommitReceiptSink
 import com.doublemoon1119.mahjongcraft.flow.server.state.DepartedMatch

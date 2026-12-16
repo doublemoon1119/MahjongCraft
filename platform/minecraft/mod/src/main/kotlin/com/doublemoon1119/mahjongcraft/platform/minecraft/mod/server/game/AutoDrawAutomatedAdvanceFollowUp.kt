@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceFollowUp
+import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AutomatedAdvanceFollowUp
 import kotlin.uuid.Uuid
 
 /**

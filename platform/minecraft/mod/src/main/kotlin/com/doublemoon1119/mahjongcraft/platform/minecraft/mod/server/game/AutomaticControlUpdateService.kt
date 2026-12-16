@@ -2,9 +2,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceManager
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.UpdatePlayerAutomaticControlsResult
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.UpdatePlayerAutomaticControlsUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AutomatedAdvanceManager
+import com.doublemoon1119.mahjongcraft.flow.server.game.automation.UpdatePlayerAutomaticControlsResult
+import com.doublemoon1119.mahjongcraft.flow.server.game.automation.UpdatePlayerAutomaticControlsUseCase
 import com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlSnapshotDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlUpdateRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlUpdateResultDto

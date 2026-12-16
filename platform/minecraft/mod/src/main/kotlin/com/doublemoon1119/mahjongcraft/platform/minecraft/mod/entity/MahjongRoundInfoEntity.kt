@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuidOrNull
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.OfflineMatchPause
+import com.doublemoon1119.mahjongcraft.flow.server.game.presence.OfflineMatchPause
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLine
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities

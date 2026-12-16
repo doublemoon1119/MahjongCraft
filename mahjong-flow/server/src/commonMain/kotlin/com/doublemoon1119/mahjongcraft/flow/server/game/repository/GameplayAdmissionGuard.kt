@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.repository
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameplayAdmission
+import com.doublemoon1119.mahjongcraft.flow.server.game.command.GameplayAdmission
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.AbstractCoroutineContextElement

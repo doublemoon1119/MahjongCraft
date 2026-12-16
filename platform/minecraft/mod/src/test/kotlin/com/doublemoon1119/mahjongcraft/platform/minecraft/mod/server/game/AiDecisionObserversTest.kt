@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionObserver
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionOutcome
+import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AiDecisionObserver
+import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AiDecisionOutcome
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.milliseconds

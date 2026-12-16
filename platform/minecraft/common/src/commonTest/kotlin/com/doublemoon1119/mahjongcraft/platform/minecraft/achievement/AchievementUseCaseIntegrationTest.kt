@@ -8,10 +8,10 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.Committ
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinPresentationHandoff
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailFailureReporter
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.WinSettlementDetailResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.DeclareTsumoUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.game.declaration.DeclareTsumoUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinPresentationHandoff
+import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinSettlementDetailFailureReporter
+import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.CommittedFactsListener
 import com.doublemoon1119.mahjongcraft.logic.base.Hand

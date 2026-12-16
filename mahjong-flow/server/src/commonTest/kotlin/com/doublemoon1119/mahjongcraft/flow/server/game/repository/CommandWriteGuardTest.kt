@@ -8,7 +8,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundPlayerActivit
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.PresentationReservation
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.isSameRoundAs
+import com.doublemoon1119.mahjongcraft.flow.server.game.round.isSameRoundAs
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.component.platform.AuthoritativeComponentValidator
 import com.doublemoon1119.mahjongcraft.logic.table.Wind

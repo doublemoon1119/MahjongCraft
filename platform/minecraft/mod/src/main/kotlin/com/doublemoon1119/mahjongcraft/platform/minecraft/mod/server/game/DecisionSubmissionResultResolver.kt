@@ -2,8 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.DecisionSubmissionOutcome
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameCommandResult
+import com.doublemoon1119.mahjongcraft.flow.server.game.command.GameCommandResult
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.DecisionSubmissionOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSubmissionResultKindDto
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable

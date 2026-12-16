@@ -4,10 +4,10 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailValue
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.dispatchThenDrive
+import com.doublemoon1119.mahjongcraft.flow.server.game.command.dispatchThenDrive
 import com.doublemoon1119.mahjongcraft.flow.server.game.simulation.SimulationRuntime
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.completeRiichiReservedWall
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.withFirstKanPhysicalWallLayout
+import com.doublemoon1119.mahjongcraft.flow.server.game.turn.completeRiichiReservedWall
+import com.doublemoon1119.mahjongcraft.flow.server.game.turn.withFirstKanPhysicalWallLayout
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile

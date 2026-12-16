@@ -2,9 +2,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.PlayerAutomaticControlSnapshot
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AutomaticControlUpdateRejection
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AutomaticControlUpdateUnavailableReason
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.UpdatePlayerAutomaticControlsResult
+import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AutomaticControlUpdateRejection
+import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AutomaticControlUpdateUnavailableReason
+import com.doublemoon1119.mahjongcraft.flow.server.game.automation.UpdatePlayerAutomaticControlsResult
 import com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlUpdateRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlUpdateResultKindDto
 import kotlinx.coroutines.CancellationException

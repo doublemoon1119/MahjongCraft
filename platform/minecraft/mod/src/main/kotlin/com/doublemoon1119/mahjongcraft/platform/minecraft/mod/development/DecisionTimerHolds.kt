@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerHold
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.DecisionTimerHold
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.uuid.Uuid
 

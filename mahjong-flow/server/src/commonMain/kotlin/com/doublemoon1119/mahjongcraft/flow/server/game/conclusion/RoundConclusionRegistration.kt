@@ -8,7 +8,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRo
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.requireConsistentForcedEnd
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleContractViolationException
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.isSameRoundAs
+import com.doublemoon1119.mahjongcraft.flow.server.game.round.isSameRoundAs
 import com.doublemoon1119.mahjongcraft.flow.server.state.hasSameDecisionBasis
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification

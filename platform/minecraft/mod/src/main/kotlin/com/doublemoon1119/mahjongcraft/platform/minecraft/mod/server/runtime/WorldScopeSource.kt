@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolution
+import com.doublemoon1119.mahjongcraft.flow.server.game.round.WinRoundContinuationResolution
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import net.minecraft.server.MinecraftServer
 import java.util.concurrent.ConcurrentHashMap

@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionTimeouts
+import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AiDecisionTimeouts
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration

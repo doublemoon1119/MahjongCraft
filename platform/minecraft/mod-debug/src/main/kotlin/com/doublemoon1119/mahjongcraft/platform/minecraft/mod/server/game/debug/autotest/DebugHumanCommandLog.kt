@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AdoptedHumanCommand
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.HumanCommandObserver
+import com.doublemoon1119.mahjongcraft.flow.server.game.command.AdoptedHumanCommand
+import com.doublemoon1119.mahjongcraft.flow.server.game.command.HumanCommandObserver
 import kotlin.uuid.Uuid
 
 /**

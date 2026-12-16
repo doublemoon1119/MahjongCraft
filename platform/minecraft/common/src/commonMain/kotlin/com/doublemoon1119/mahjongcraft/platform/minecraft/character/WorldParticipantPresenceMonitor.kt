@@ -17,7 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MissingAiPlayer
  *
  * 各判斷在持有場地寫入期間與權威交易內呼叫：須快、不可掛起、只讀，並與呼叫端在同一個執行緒（伺服器執行緒）上執行。
  * @property abortWhile 持有同桌寫入、對局仍符合條件時中止對局並讓玩家返回房間，見
- *   [com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AbortGameUseCase.abortWhile]。
+ *   [com.doublemoon1119.mahjongcraft.flow.server.game.abort.AbortGameUseCase.abortWhile]。
  */
 class WorldParticipantPresenceMonitor(
     private val active: () -> Boolean,

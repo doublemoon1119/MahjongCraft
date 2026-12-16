@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.HandSortPreferenceUpdateMode
+import com.doublemoon1119.mahjongcraft.flow.server.game.preference.HandSortPreferenceUpdateMode
 import com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlResyncRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlUpdateRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryArchiveStatusRequestDto
