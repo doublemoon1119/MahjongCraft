@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.ArrangedTile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileMotionTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileRowKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPlacement
 import kotlin.test.Test
@@ -106,7 +106,7 @@ class TableStepMotionPlannerTest {
         val existingMotion = motions.single { it.tileId == existing }
         val arrivalStart = TableStepMotionPlanner.phaseStartTicks(motions).getValue(TileMotionPhase.ARRIVE)
         assertEquals(TableStepMotionPlanner.durationTicks(existingMotion.kind), arrivalStart)
-        assertEquals(arrivalStart + MahjongTileTableLayout.DRAW_DROP_DURATION_TICKS, TableStepMotionPlanner.stepDurationTicks(motions))
+        assertEquals(arrivalStart + MahjongTileMotionTimings.DRAW_DROP_DURATION_TICKS, TableStepMotionPlanner.stepDurationTicks(motions))
         assertEquals(emptyList(), TableStepMotionPlanner.plan(next, next, dropsOnArrival = { true }))
     }
 

@@ -53,6 +53,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.STANDARD_TI
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.winningHandFaceDownIndices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongMeldTileGroup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileMotionTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinCelebrationCueIds
@@ -936,7 +937,7 @@ class DebugPresentationCommand(
         }
 
         val reorderStartGameTime = world.gameTime
-        val reorderEndGameTime = reorderStartGameTime + MahjongTileTableLayout.WIN_POST_REORDER_DELAY_TICKS
+        val reorderEndGameTime = reorderStartGameTime + MahjongTileMotionTimings.WIN_POST_REORDER_DELAY_TICKS
         handTiles.forEachIndexed { index, tile ->
             TileAnimationSteps.scheduleInstantReorder(
                 tile = tile,
@@ -950,22 +951,22 @@ class DebugPresentationCommand(
         if (isTsumo) {
             winningTile = handTiles.first()
             val winTileLaydownStartGameTime = reorderEndGameTime
-            val winTileLaydownEndGameTime = winTileLaydownStartGameTime + MahjongTileTableLayout.WIN_LAYDOWN_DURATION_TICKS
+            val winTileLaydownEndGameTime = winTileLaydownStartGameTime + MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS
             TileAnimationSteps.scheduleLaydown(winningTile, winTileLaydownStartGameTime, playGroupSound = true)
-            val restLaydownStartGameTime = winTileLaydownEndGameTime + MahjongTileTableLayout.WIN_PRE_HAND_LAYDOWN_DELAY_TICKS
+            val restLaydownStartGameTime = winTileLaydownEndGameTime + MahjongTileMotionTimings.WIN_PRE_HAND_LAYDOWN_DELAY_TICKS
             val restTiles = handTiles - winningTile
             TileAnimationSteps.scheduleGroupLaydown(restTiles, restLaydownStartGameTime)
-            handLaydownEndGameTime = restLaydownStartGameTime + MahjongTileTableLayout.WIN_LAYDOWN_DURATION_TICKS
+            handLaydownEndGameTime = restLaydownStartGameTime + MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS
         } else {
             val discardedPlacement = layout.discardPlacement(discardIndex = 0)
             winningTile = tilePreviewSupport.spawnFreeTile(world, discardedPlacement, MahjongTilePose.FACE_UP, assetKey)
-            val handLaydownStartGameTime = reorderEndGameTime + MahjongTileTableLayout.WIN_PRE_HAND_LAYDOWN_DELAY_TICKS
+            val handLaydownStartGameTime = reorderEndGameTime + MahjongTileMotionTimings.WIN_PRE_HAND_LAYDOWN_DELAY_TICKS
             TileAnimationSteps.scheduleGroupLaydown(handTiles, handLaydownStartGameTime)
-            handLaydownEndGameTime = handLaydownStartGameTime + MahjongTileTableLayout.WIN_LAYDOWN_DURATION_TICKS
+            handLaydownEndGameTime = handLaydownStartGameTime + MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS
         }
 
-        val effectStartGameTime = handLaydownEndGameTime + MahjongTileTableLayout.WIN_PRE_EFFECT_DELAY_TICKS
-        val effectEndGameTime = effectStartGameTime + MahjongTileTableLayout.WIN_EFFECT_DURATION_TICKS
+        val effectStartGameTime = handLaydownEndGameTime + MahjongTileMotionTimings.WIN_PRE_EFFECT_DELAY_TICKS
+        val effectEndGameTime = effectStartGameTime + MahjongTileMotionTimings.WIN_EFFECT_DURATION_TICKS
         val allSpawnedTiles = if (isTsumo) handTiles else handTiles + winningTile
         val previewTableId = Uuid.random()
         effectScheduler.schedule(

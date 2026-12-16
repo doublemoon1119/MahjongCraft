@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.MahjongAnimationSounds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileMotionTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.rotationDegrees
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPlacement
 
@@ -29,18 +29,18 @@ object HandRevealSteps {
      * @return 各段的開始與結束時刻。
      */
     fun winTimings(isTsumo: Boolean): WinRevealTimings {
-        val reorderEnd = MahjongTileTableLayout.WIN_POST_REORDER_DELAY_TICKS.toLong()
+        val reorderEnd = MahjongTileMotionTimings.WIN_POST_REORDER_DELAY_TICKS.toLong()
         val winningTileLaydown = reorderEnd.takeIf { isTsumo }
         val handLaydown = if (winningTileLaydown != null) {
-            winningTileLaydown + MahjongTileTableLayout.WIN_LAYDOWN_DURATION_TICKS + MahjongTileTableLayout.WIN_PRE_HAND_LAYDOWN_DELAY_TICKS
+            winningTileLaydown + MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS + MahjongTileMotionTimings.WIN_PRE_HAND_LAYDOWN_DELAY_TICKS
         } else {
-            reorderEnd + MahjongTileTableLayout.WIN_PRE_HAND_LAYDOWN_DELAY_TICKS
+            reorderEnd + MahjongTileMotionTimings.WIN_PRE_HAND_LAYDOWN_DELAY_TICKS
         }
         return WinRevealTimings(
             reorder = 0L,
             winningTileLaydown = winningTileLaydown,
             handLaydown = handLaydown,
-            end = handLaydown + MahjongTileTableLayout.WIN_LAYDOWN_DURATION_TICKS,
+            end = handLaydown + MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS,
         )
     }
 
@@ -100,12 +100,12 @@ object HandRevealSteps {
     private fun turn(startPose: TilePose, endPose: TilePose, startTick: Long, playSound: Boolean, easeRotation: Boolean): List<AnimationStep<TilePose>> {
         if (startPose == endPose) return emptyList()
         return buildList {
-            if (playSound) add(handTurnSound(startTick + MahjongTileTableLayout.WIN_LAYDOWN_DURATION_TICKS))
+            if (playSound) add(handTurnSound(startTick + MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS))
             add(AnimationStep.WaitUntil(startTick))
             add(AnimationStep.Custom(endPose))
             add(
                 element = AnimationStep.PlayMotion(
-                    durationTicks = MahjongTileTableLayout.WIN_LAYDOWN_DURATION_TICKS,
+                    durationTicks = MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS,
                     arcHeight = 0.0,
                     startOffsetX = 0.0,
                     startOffsetY = 0.0,

@@ -36,6 +36,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.WinCe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongMeldTileGroup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaPresenter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileMotionTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import kotlinx.coroutines.CancellationException
 import net.minecraft.core.BlockPos
@@ -131,7 +132,7 @@ class WinPresentationSequence(
             return
         }
         if (pausesContinuingRound) progress.showcaseEndGameTime?.let { resolved.tableState.extendPresentationUntil(it) }
-        val cleanupEnd = cleanupStart + MahjongTileTableLayout.WIN_LAYDOWN_DURATION_TICKS
+        val cleanupEnd = cleanupStart + MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS
         resolved.tableState.extendContinuingWinPresentationUntil(cleanupEnd)
         restoreAndConcealWinnerHands(gameId, matchId, resolved, state, request, progress, cleanupStart, cleanupEnd)
     }

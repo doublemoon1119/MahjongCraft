@@ -4,7 +4,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.add
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.renderToBuffer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setColor
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileMotionTimings
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexConsumer
 import com.mojang.math.Axis
@@ -43,7 +43,7 @@ class WinCelebrationEffectGeometry(private val tridentModel: TridentModel) {
         vertexConsumers: MultiBufferSource,
         light: Int,
     ) {
-        if (elapsedTicks !in 0.0..<MahjongTileTableLayout.WIN_EFFECT_DURATION_TICKS.toDouble()) return
+        if (elapsedTicks !in 0.0..<MahjongTileMotionTimings.WIN_EFFECT_DURATION_TICKS.toDouble()) return
         renderTrident(seed, elapsedTicks, matrices, vertexConsumers, light)
 
         val lightningElapsed = elapsedTicks - LIGHTNING_START_TICK
@@ -569,10 +569,10 @@ class WinCelebrationEffectGeometry(private val tridentModel: TridentModel) {
 
     private companion object {
         /** 三叉戟落下、插入停頓與後續閃電的時間分段。 */
-        private const val TRIDENT_FALL_DURATION_TICKS: Int = MahjongTileTableLayout.WIN_TRIDENT_FALL_DURATION_TICKS
-        private const val TRIDENT_SETTLE_DURATION_TICKS: Int = MahjongTileTableLayout.WIN_TRIDENT_SETTLE_DURATION_TICKS
-        private const val LIGHTNING_START_TICK: Int = MahjongTileTableLayout.WIN_LIGHTNING_START_TICK
-        private const val LIGHTNING_DURATION_TICKS: Int = MahjongTileTableLayout.WIN_EFFECT_DURATION_TICKS - LIGHTNING_START_TICK
+        private const val TRIDENT_FALL_DURATION_TICKS: Int = MahjongTileMotionTimings.WIN_TRIDENT_FALL_DURATION_TICKS
+        private const val TRIDENT_SETTLE_DURATION_TICKS: Int = MahjongTileMotionTimings.WIN_TRIDENT_SETTLE_DURATION_TICKS
+        private const val LIGHTNING_START_TICK: Int = MahjongTileMotionTimings.WIN_LIGHTNING_START_TICK
+        private const val LIGHTNING_DURATION_TICKS: Int = MahjongTileMotionTimings.WIN_EFFECT_DURATION_TICKS - LIGHTNING_START_TICK
         private const val TRIDENT_SHRINK_DELAY_TICKS: Int = 2
         private const val TRIDENT_SHRINK_DURATION_TICKS: Int = 8
         private const val TRIDENT_SHRINK_START_TICK: Int = LIGHTNING_START_TICK + TRIDENT_SHRINK_DELAY_TICKS

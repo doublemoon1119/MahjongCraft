@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.MahjongAnimationSounds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileMotionTimings
 
 /**
  * 胡牌特效的時間軸，對局中的演出與牌譜回放共用，時間以遊戲 tick 計。
@@ -13,10 +13,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTil
  */
 object WinCelebrationEffectSteps {
     /** 手牌倒下（不攤牌時為演出開始）到特效開始之間的停頓。 */
-    const val START_DELAY_TICKS: Long = MahjongTileTableLayout.WIN_PRE_EFFECT_DELAY_TICKS.toLong()
+    const val START_DELAY_TICKS: Long = MahjongTileMotionTimings.WIN_PRE_EFFECT_DELAY_TICKS.toLong()
 
     /** 特效從開始到結束的長度。 */
-    const val DURATION_TICKS: Long = MahjongTileTableLayout.WIN_EFFECT_DURATION_TICKS.toLong()
+    const val DURATION_TICKS: Long = MahjongTileMotionTimings.WIN_EFFECT_DURATION_TICKS.toLong()
 
     /**
      * 特效的兩個聲音：三叉戟落地聲與閃電聲。
@@ -25,8 +25,8 @@ object WinCelebrationEffectSteps {
      * @return 依播放時刻排列的聲音步驟。
      */
     fun sounds(startTick: Long): List<AnimationStep.PlaySound> = listOf(
-        sound(MahjongAnimationSounds.TRIDENT_HIT_GROUND, volume = 1.0f, tick = startTick + MahjongTileTableLayout.WIN_TRIDENT_FALL_DURATION_TICKS),
-        sound(MahjongAnimationSounds.WIN_LIGHTNING, volume = 0.9f, tick = startTick + MahjongTileTableLayout.WIN_LIGHTNING_START_TICK),
+        sound(MahjongAnimationSounds.TRIDENT_HIT_GROUND, volume = 1.0f, tick = startTick + MahjongTileMotionTimings.WIN_TRIDENT_FALL_DURATION_TICKS),
+        sound(MahjongAnimationSounds.WIN_LIGHTNING, volume = 0.9f, tick = startTick + MahjongTileMotionTimings.WIN_LIGHTNING_START_TICK),
     )
 
     /**

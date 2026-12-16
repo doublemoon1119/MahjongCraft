@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileMotionTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileRowKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPlacement
 import kotlin.test.Test
@@ -18,7 +18,7 @@ class TileAnimationSamplerTest {
     @Test
     fun `flight follows the shared trajectory`() {
         val steps = PlannedTileMotionSteps.steps(motion(TileMotionKind.FLIGHT, TileRegion.HAND, TileRegion.DISCARD), START)
-        val duration = MahjongTileTableLayout.DISCARD_FLIGHT_DURATION_TICKS
+        val duration = MahjongTileMotionTimings.DISCARD_FLIGHT_DURATION_TICKS
 
         val before = TileAnimationSampler.sample(steps, FROM, TilePose.UPRIGHT, START - 1.0)
         val middle = TileAnimationSampler.sample(steps, FROM, TilePose.UPRIGHT, START + duration / 2.0)
@@ -26,7 +26,7 @@ class TileAnimationSamplerTest {
         val frame = TileMotionAnimation(
             spec = TileMotionAnimationSpec(
                 durationTicks = duration,
-                arcHeight = MahjongTileTableLayout.DISCARD_ARC_HEIGHT,
+                arcHeight = MahjongTileMotionTimings.DISCARD_ARC_HEIGHT,
                 startPoseRotationDegrees = 0.0f,
                 endPoseRotationDegrees = 90.0f,
             ),
@@ -44,7 +44,7 @@ class TileAnimationSamplerTest {
     @Test
     fun `draw hides between lifting and dropping`() {
         val steps = PlannedTileMotionSteps.steps(motion(TileMotionKind.DRAW, TileRegion.WALL, TileRegion.DRAWN), START)
-        val hiddenAt = START + MahjongTileTableLayout.DRAW_LIFT_DURATION_TICKS + MahjongTileTableLayout.DRAW_SNAP_GAP_TICKS / 2.0
+        val hiddenAt = START + MahjongTileMotionTimings.DRAW_LIFT_DURATION_TICKS + MahjongTileMotionTimings.DRAW_SNAP_GAP_TICKS / 2.0
         val end = START + TableStepMotionPlanner.durationTicks(TileMotionKind.DRAW).toDouble()
 
         assertTrue(TileAnimationSampler.sample(steps, FROM, TilePose.FACE_DOWN, hiddenAt).invisible)

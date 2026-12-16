@@ -15,7 +15,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationSettlementAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.restore.TablePropRestoreDebts
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresenter
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileMotionTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPresentationResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPresenter
@@ -210,7 +210,7 @@ class OpeningWallPresentation(
         val started = lifecycle.ownedEffect(context, control) {
             if (!control.seatAdmitted) control.seat.complete(SeatOutcome.None)
             if (content != null) {
-                control.wallDropTicks = MahjongTileTableLayout.wallDropAnimationTicks(content.stacksPerSide)
+                control.wallDropTicks = MahjongTileMotionTimings.wallDropAnimationTicks(content.stacksPerSide)
                 if (content.openingDiceCounts.isNotEmpty()) {
                     val release = lifecycle.centerReservation(control, server)
                     if (openingControls.publishResource(control, release)) {

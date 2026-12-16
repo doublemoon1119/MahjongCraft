@@ -7,7 +7,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundOutco
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryWinnerDetailsDto
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.HandRevealSteps
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileMotionTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPlacement
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -35,9 +35,9 @@ class HistoryReplayHandRevealsTest {
     fun `win timings follow the live game`() {
         val tsumo = HandRevealSteps.winTimings(isTsumo = true)
         val ron = HandRevealSteps.winTimings(isTsumo = false)
-        val reorder = MahjongTileTableLayout.WIN_POST_REORDER_DELAY_TICKS.toLong()
-        val laydown = MahjongTileTableLayout.WIN_LAYDOWN_DURATION_TICKS.toLong()
-        val pause = MahjongTileTableLayout.WIN_PRE_HAND_LAYDOWN_DELAY_TICKS.toLong()
+        val reorder = MahjongTileMotionTimings.WIN_POST_REORDER_DELAY_TICKS.toLong()
+        val laydown = MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS.toLong()
+        val pause = MahjongTileMotionTimings.WIN_PRE_HAND_LAYDOWN_DELAY_TICKS.toLong()
         assertEquals(reorder, tsumo.winningTileLaydown)
         assertEquals(reorder + laydown + pause, tsumo.handLaydown)
         assertNull(ron.winningTileLaydown)

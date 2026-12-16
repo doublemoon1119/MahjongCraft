@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion
 
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.ArrangedTile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileMotionTimings
 import kotlin.uuid.Uuid
 
 /**
@@ -59,14 +59,14 @@ object TableStepMotionPlanner {
      */
     fun durationTicks(kind: TileMotionKind): Int = when (kind) {
         TileMotionKind.PLACE -> 0
-        TileMotionKind.DROP -> MahjongTileTableLayout.DRAW_DROP_DURATION_TICKS
+        TileMotionKind.DROP -> MahjongTileMotionTimings.DRAW_DROP_DURATION_TICKS
         TileMotionKind.DRAW ->
-            MahjongTileTableLayout.DRAW_LIFT_DURATION_TICKS + MahjongTileTableLayout.DRAW_SNAP_GAP_TICKS +
-                MahjongTileTableLayout.DRAW_DROP_DURATION_TICKS
-        TileMotionKind.FLIGHT -> MahjongTileTableLayout.DISCARD_FLIGHT_DURATION_TICKS
+            MahjongTileMotionTimings.DRAW_LIFT_DURATION_TICKS + MahjongTileMotionTimings.DRAW_SNAP_GAP_TICKS +
+                MahjongTileMotionTimings.DRAW_DROP_DURATION_TICKS
+        TileMotionKind.FLIGHT -> MahjongTileMotionTimings.DISCARD_FLIGHT_DURATION_TICKS
         TileMotionKind.SLIDE -> TileMotionAnimationSpec.DEFAULT_DURATION_TICKS
-        TileMotionKind.ARC -> MahjongTileTableLayout.ROW_ARC_DURATION_TICKS
-        TileMotionKind.TURN -> MahjongTileTableLayout.WIN_LAYDOWN_DURATION_TICKS
+        TileMotionKind.ARC -> MahjongTileMotionTimings.ROW_ARC_DURATION_TICKS
+        TileMotionKind.TURN -> MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS
     }
 
     /**

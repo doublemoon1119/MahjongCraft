@@ -603,62 +603,62 @@ class MahjongTileTableLayoutTest {
     /** `stack` 每加 1，掉落動畫延遲該多加一個 `WAVE_STEP_TICKS`。`stack = 0` 完全不延遲。 */
     @Test
     fun `wall drop start delay grows linearly with stack`() {
-        assertEquals(0, MahjongTileTableLayout.wallDropStartDelayTicks(0))
-        assertEquals(2 * MahjongTileTableLayout.wallDropStartDelayTicks(1), MahjongTileTableLayout.wallDropStartDelayTicks(2))
+        assertEquals(0, MahjongTileMotionTimings.wallDropStartDelayTicks(0))
+        assertEquals(2 * MahjongTileMotionTimings.wallDropStartDelayTicks(1), MahjongTileMotionTimings.wallDropStartDelayTicks(2))
     }
 
     /** 總動畫時長應等於最後一墩（`stack = stacksPerSide - 1`）的延遲，加上單次動畫本身的時長。 */
     @Test
     fun `wall drop animation ticks accounts for the last stack plus a full animation`() {
         val stacksPerSide = 17
-        val expected = MahjongTileTableLayout.wallDropStartDelayTicks(stacksPerSide - 1) + TileMotionAnimationSpec.DEFAULT_DURATION_TICKS
+        val expected = MahjongTileMotionTimings.wallDropStartDelayTicks(stacksPerSide - 1) + TileMotionAnimationSpec.DEFAULT_DURATION_TICKS
 
-        assertEquals(expected, MahjongTileTableLayout.wallDropAnimationTicks(stacksPerSide))
+        assertEquals(expected, MahjongTileMotionTimings.wallDropAnimationTicks(stacksPerSide))
     }
 
     /** 只有一墩（或零墩）時，不需要任何 stagger，總時長就是單次動畫時長。 */
     @Test
     fun `wall drop animation ticks has no stagger for a single stack`() {
-        assertEquals(TileMotionAnimationSpec.DEFAULT_DURATION_TICKS, MahjongTileTableLayout.wallDropAnimationTicks(1))
-        assertEquals(TileMotionAnimationSpec.DEFAULT_DURATION_TICKS, MahjongTileTableLayout.wallDropAnimationTicks(0))
+        assertEquals(TileMotionAnimationSpec.DEFAULT_DURATION_TICKS, MahjongTileMotionTimings.wallDropAnimationTicks(1))
+        assertEquals(TileMotionAnimationSpec.DEFAULT_DURATION_TICKS, MahjongTileMotionTimings.wallDropAnimationTicks(0))
     }
 
     /**
-     * 每多一次抓取，延遲該多加一個 [MahjongTileTableLayout.DEAL_TURN_STAGGER_TICKS]（只等上一次起飛
+     * 每多一次抓取，延遲該多加一個 [MahjongTileMotionTimings.DEAL_TURN_STAGGER_TICKS]（只等上一次起飛
      * 播完，不等上一次整段落地）。`turnIndex = 0` 完全不延遲。
      */
     @Test
     fun `deal batch start delay grows by one turn stagger each time`() {
-        assertEquals(0, MahjongTileTableLayout.dealBatchStartDelayTicks(0))
-        assertEquals(MahjongTileTableLayout.DEAL_TURN_STAGGER_TICKS, MahjongTileTableLayout.dealBatchStartDelayTicks(1))
-        assertEquals(2 * MahjongTileTableLayout.DEAL_TURN_STAGGER_TICKS, MahjongTileTableLayout.dealBatchStartDelayTicks(2))
+        assertEquals(0, MahjongTileMotionTimings.dealBatchStartDelayTicks(0))
+        assertEquals(MahjongTileMotionTimings.DEAL_TURN_STAGGER_TICKS, MahjongTileMotionTimings.dealBatchStartDelayTicks(1))
+        assertEquals(2 * MahjongTileMotionTimings.DEAL_TURN_STAGGER_TICKS, MahjongTileMotionTimings.dealBatchStartDelayTicks(2))
     }
 
     /** 總動畫時長應等於最後一批的延遲，加上單一批次本身（起飛＋隱形間隔＋落下）與最後統一翻牌的時長。 */
     @Test
     fun `deal animation ticks accounts for the last batch plus flip`() {
         val batchCount = 4
-        val expected = MahjongTileTableLayout.dealBatchStartDelayTicks(batchCount - 1) +
-            MahjongTileTableLayout.DEAL_LIFT_DURATION_TICKS +
-            MahjongTileTableLayout.DEAL_SNAP_GAP_TICKS +
-            MahjongTileTableLayout.DEAL_DROP_DURATION_TICKS +
-            MahjongTileTableLayout.DEAL_FLIP_GAP_TICKS +
-            MahjongTileTableLayout.DEAL_FLIP_DURATION_TICKS
+        val expected = MahjongTileMotionTimings.dealBatchStartDelayTicks(batchCount - 1) +
+            MahjongTileMotionTimings.DEAL_LIFT_DURATION_TICKS +
+            MahjongTileMotionTimings.DEAL_SNAP_GAP_TICKS +
+            MahjongTileMotionTimings.DEAL_DROP_DURATION_TICKS +
+            MahjongTileMotionTimings.DEAL_FLIP_GAP_TICKS +
+            MahjongTileMotionTimings.DEAL_FLIP_DURATION_TICKS
 
-        assertEquals(expected, MahjongTileTableLayout.dealAnimationTicks(batchCount))
+        assertEquals(expected, MahjongTileMotionTimings.dealAnimationTicks(batchCount))
     }
 
     /** 只有一批（或零批）時，不需要任何批次間隔，總時長就是單一批次本身加上翻牌動畫的時長。 */
     @Test
     fun `deal animation ticks has no stagger for a single batch`() {
-        val singleBatchDuration = MahjongTileTableLayout.DEAL_LIFT_DURATION_TICKS +
-            MahjongTileTableLayout.DEAL_SNAP_GAP_TICKS +
-            MahjongTileTableLayout.DEAL_DROP_DURATION_TICKS +
-            MahjongTileTableLayout.DEAL_FLIP_GAP_TICKS +
-            MahjongTileTableLayout.DEAL_FLIP_DURATION_TICKS
+        val singleBatchDuration = MahjongTileMotionTimings.DEAL_LIFT_DURATION_TICKS +
+            MahjongTileMotionTimings.DEAL_SNAP_GAP_TICKS +
+            MahjongTileMotionTimings.DEAL_DROP_DURATION_TICKS +
+            MahjongTileMotionTimings.DEAL_FLIP_GAP_TICKS +
+            MahjongTileMotionTimings.DEAL_FLIP_DURATION_TICKS
 
-        assertEquals(singleBatchDuration, MahjongTileTableLayout.dealAnimationTicks(1))
-        assertEquals(singleBatchDuration, MahjongTileTableLayout.dealAnimationTicks(0))
+        assertEquals(singleBatchDuration, MahjongTileMotionTimings.dealAnimationTicks(1))
+        assertEquals(singleBatchDuration, MahjongTileMotionTimings.dealAnimationTicks(0))
     }
 
     /** 建立固定 controller 與可覆寫輸入的測試 placement。 */

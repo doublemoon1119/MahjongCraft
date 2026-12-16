@@ -4,7 +4,7 @@ import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.MahjongAnimationSounds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileMotionTimings
 import kotlin.uuid.Uuid
 
 /**
@@ -55,16 +55,16 @@ object PlannedTileMotionSteps {
                 steps += AnimationStep.Custom(toPose)
                 if (motion.kind == TileMotionKind.DROP) {
                     steps += AnimationStep.SetInvisible(false)
-                    steps += dropMotion(MahjongTileTableLayout.DRAW_LIFT_HEIGHT, toPose)
+                    steps += dropMotion(MahjongTileMotionTimings.DRAW_LIFT_HEIGHT, toPose)
                 }
             }
             TileMotionKind.DRAW -> {
                 val origin = checkNotNull(from)
-                val peakY = origin.y + MahjongTileTableLayout.DRAW_LIFT_HEIGHT
+                val peakY = origin.y + MahjongTileMotionTimings.DRAW_LIFT_HEIGHT
                 steps += AnimationStep.Teleport(origin.x, peakY, origin.z, origin.yaw)
                 steps += AnimationStep.Custom(fromPose)
                 steps += AnimationStep.PlayMotion(
-                    durationTicks = MahjongTileTableLayout.DRAW_LIFT_DURATION_TICKS,
+                    durationTicks = MahjongTileMotionTimings.DRAW_LIFT_DURATION_TICKS,
                     arcHeight = 0.0,
                     startOffsetX = 0.0,
                     startOffsetY = origin.y - peakY,
@@ -76,7 +76,7 @@ object PlannedTileMotionSteps {
                 steps += AnimationStep.Teleport(to.x, to.y, to.z, to.yaw)
                 steps += AnimationStep.Custom(toPose)
                 steps += AnimationStep.WaitUntil(
-                    gameTime = startGameTime + MahjongTileTableLayout.DRAW_LIFT_DURATION_TICKS + MahjongTileTableLayout.DRAW_SNAP_GAP_TICKS,
+                    gameTime = startGameTime + MahjongTileMotionTimings.DRAW_LIFT_DURATION_TICKS + MahjongTileMotionTimings.DRAW_SNAP_GAP_TICKS,
                 )
                 steps += AnimationStep.SetInvisible(false)
                 steps += dropMotion(peakY - to.y, toPose)
@@ -88,8 +88,8 @@ object PlannedTileMotionSteps {
                 steps += AnimationStep.PlayMotion(
                     durationTicks = TableStepMotionPlanner.durationTicks(motion.kind),
                     arcHeight = when (motion.kind) {
-                        TileMotionKind.FLIGHT -> MahjongTileTableLayout.DISCARD_ARC_HEIGHT
-                        TileMotionKind.ARC -> MahjongTileTableLayout.ROW_ARC_HEIGHT
+                        TileMotionKind.FLIGHT -> MahjongTileMotionTimings.DISCARD_ARC_HEIGHT
+                        TileMotionKind.ARC -> MahjongTileMotionTimings.ROW_ARC_HEIGHT
                         else -> 0.0
                     },
                     startOffsetX = origin.x - to.x,
@@ -99,7 +99,7 @@ object PlannedTileMotionSteps {
                     endPoseRotationDegrees = toPose.rotationDegrees,
                     liftCarryLower = motion.kind == TileMotionKind.ARC,
                     leanDegrees = if (motion.kind == TileMotionKind.ARC && toPose == TilePose.UPRIGHT) {
-                        MahjongTileTableLayout.ROW_ARC_LEAN_DEGREES
+                        MahjongTileMotionTimings.ROW_ARC_LEAN_DEGREES
                     } else {
                         0.0f
                     },
@@ -164,7 +164,7 @@ object PlannedTileMotionSteps {
      * @return 落下的動作步驟。
      */
     private fun dropMotion(height: Double, pose: TilePose): AnimationStep.PlayMotion = AnimationStep.PlayMotion(
-        durationTicks = MahjongTileTableLayout.DRAW_DROP_DURATION_TICKS,
+        durationTicks = MahjongTileMotionTimings.DRAW_DROP_DURATION_TICKS,
         arcHeight = 0.0,
         startOffsetX = 0.0,
         startOffsetY = height,

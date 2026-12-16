@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationSte
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HandReveal
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.HandRevealSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.ArrangedTile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileMotionTimings
 
 /**
  * 回放某一步開始攤牌的一家手牌。
@@ -52,13 +52,13 @@ internal data class HistoryReplayHandRevealMotion(
                     steps[index] = HandRevealSteps.reorder(after.getValue(index).placement, startTick + HandRevealSteps.DRAW_REORDER_TICK) +
                         HandRevealSteps.laydown(startPose(index), startTick + HandRevealSteps.DRAW_REVEAL_TICK, playSound = order == soundIndex)
                 }
-                startTick + HandRevealSteps.DRAW_REVEAL_TICK + MahjongTileTableLayout.WIN_LAYDOWN_DURATION_TICKS
+                startTick + HandRevealSteps.DRAW_REVEAL_TICK + MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS
             }
             HandReveal.DrawConcealed -> {
                 present.forEachIndexed { order, index ->
                     steps[index] = HandRevealSteps.conceal(startPose(index), startTick + HandRevealSteps.DRAW_REVEAL_TICK, playSound = order == present.size / 2)
                 }
-                startTick + HandRevealSteps.DRAW_REVEAL_TICK + MahjongTileTableLayout.WIN_LAYDOWN_DURATION_TICKS
+                startTick + HandRevealSteps.DRAW_REVEAL_TICK + MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS
             }
         }
         return RevealSteps(steps.filterValues { it.isNotEmpty() }, end)

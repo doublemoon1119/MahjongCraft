@@ -110,7 +110,7 @@ class PrivateHandLayoutTest {
             releaseHand = false,
         )
         val endpoint = layout.update(
-            time = MahjongTileTableLayout.ROW_ARC_DURATION_TICKS.toDouble(),
+            time = MahjongTileMotionTimings.ROW_ARC_DURATION_TICKS.toDouble(),
             standingOrder = listOf(secondId, firstId),
             drawnId = null,
             inputs = inputs,
@@ -675,7 +675,7 @@ class PrivateHandLayoutTest {
         )
         // 剛加入立牌的牌以弧線插入，要等插入動畫播完。
         val finished = layout.update(
-            time = 2.0 + MahjongTileTableLayout.ROW_ARC_DURATION_TICKS,
+            time = 2.0 + MahjongTileMotionTimings.ROW_ARC_DURATION_TICKS,
             standingOrder = listOf(firstId, secondId),
             drawnId = null,
             inputs = aligned,
@@ -1185,7 +1185,7 @@ class PrivateHandLayoutTest {
     private fun flight(startedAt: Long): TileDisplayMotion = TileDisplayMotion(
         startedAt = startedAt,
         spec = TileMotionAnimationSpec(
-            durationTicks = MahjongTileTableLayout.DISCARD_FLIGHT_DURATION_TICKS,
+            durationTicks = MahjongTileMotionTimings.DISCARD_FLIGHT_DURATION_TICKS,
             startPoseRotationDegrees = 0.0f,
             endPoseRotationDegrees = 90.0f,
         ),

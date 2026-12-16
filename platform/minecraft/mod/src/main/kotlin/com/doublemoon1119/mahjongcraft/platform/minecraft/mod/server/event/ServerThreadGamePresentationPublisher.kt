@@ -80,7 +80,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.Private
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.UnsortedHandTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.ArrangedTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaPresenter
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileMotionTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.PlannedTileMotion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.PlannedTileMotionSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TableStepMotionPlanner
@@ -536,7 +536,7 @@ class ServerThreadGamePresentationPublisher(
         startGameTime: Long,
     ) {
         val world = serverWorldOf(server, gameId) ?: return
-        val landingTime = startGameTime + MahjongTileTableLayout.DISCARD_FLIGHT_DURATION_TICKS
+        val landingTime = startGameTime + MahjongTileMotionTimings.DISCARD_FLIGHT_DURATION_TICKS
         val flights = motions.filter { it.kind == TileMotionKind.FLIGHT }
         flights.filter { it.toRow.region == TileRegion.DISCARD }.forEach { motion ->
             val tile = ManagedTileEntityIds.find(world, matchId, motion.tileId) ?: return@forEach

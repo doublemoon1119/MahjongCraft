@@ -180,7 +180,7 @@ class PrivateHandLayout {
                             from = current,
                             to = target,
                             now = now,
-                            ticks = if (crosses) MahjongTileTableLayout.ROW_ARC_DURATION_TICKS else REORDER_TICKS,
+                            ticks = if (crosses) MahjongTileMotionTimings.ROW_ARC_DURATION_TICKS else REORDER_TICKS,
                             spec = if (crosses) ROW_ARC_SPEC else null,
                         )
                     }
@@ -526,12 +526,12 @@ class PrivateHandLayout {
 
         /** 本人立牌越過其他牌時的路線與傾斜，與共享呈現的同排弧線相同。時長與起訖姿態由每次移動決定。 */
         val ROW_ARC_SPEC = TileMotionAnimationSpec(
-            durationTicks = MahjongTileTableLayout.ROW_ARC_DURATION_TICKS,
-            arcHeight = MahjongTileTableLayout.ROW_ARC_HEIGHT,
+            durationTicks = MahjongTileMotionTimings.ROW_ARC_DURATION_TICKS,
+            arcHeight = MahjongTileMotionTimings.ROW_ARC_HEIGHT,
             startPoseRotationDegrees = 0.0f,
             endPoseRotationDegrees = 0.0f,
             liftCarryLower = true,
-            leanDegrees = MahjongTileTableLayout.ROW_ARC_LEAN_DEGREES,
+            leanDegrees = MahjongTileMotionTimings.ROW_ARC_LEAN_DEGREES,
         )
 
         /** 等待本人排列與原生資料對齊的最長時間，避免永久停在舊位置。 */

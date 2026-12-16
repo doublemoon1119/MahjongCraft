@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCra
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.cleanup.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileMotionTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotionAnimationSpec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallOpeningPresentation
@@ -275,7 +276,7 @@ class EntityMahjongTileWallPresenter(
     /**
      * - 每面牌牆從玩家右側（[TileWallPosition.stack] 為 `0`，見 [MahjongTileTableLayout.wallPlacement] KDoc）到左側依序從半空掉落，形成波浪。
      *   `stack` 越大，延遲越久才開始掉落。
-     * - 四面牌牆各自套用同一套延遲公式（[MahjongTileTableLayout.WAVE_STEP_TICKS]）並同時開始，因此波浪同步。
+     * - 四面牌牆各自套用同一套延遲公式（[MahjongTileMotionTimings.WAVE_STEP_TICKS]）並同時開始，因此波浪同步。
      * - `layer` 不影響延遲，同一墩兩層一起落下。
      * - 牌已經 `moveTo` 到掉落終點，這裡只疊加半空起點的動畫。起訖姿態都是 [MahjongTilePose.FACE_DOWN]，只有位置在動。
      * - 延遲到期前先以 [AnimationStep.SetInvisible] 隱形，見 [AnimatedMahjongEntity] KDoc。
@@ -291,7 +292,7 @@ class EntityMahjongTileWallPresenter(
         tilesWithPosition: List<Pair<TileWallPosition, MahjongTileEntity>>,
     ) {
         tilesWithPosition.forEach { (position, tile) ->
-            val startDelayTicks = MahjongTileTableLayout.wallDropStartDelayTicks(position.stack)
+            val startDelayTicks = MahjongTileMotionTimings.wallDropStartDelayTicks(position.stack)
             val initialPose = tile.tilePose
             val steps = mutableListOf<AnimationStep<MahjongTilePose>>(
                 AnimationStep.SetInvisible(true),

@@ -9,7 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.HandRevealSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.WinCelebrationEffectSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.ArrangedTile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileMotionTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileRowKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.rotationDegrees
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPlacement
@@ -34,7 +34,7 @@ class HistoryReplayAnimationTest {
         val lastSounds = animation.advance(animation.durationTicks)
 
         // 這一步打出牌的玩家會揮手，動畫至少持續到揮手做完。
-        assertEquals(maxOf(MahjongTileTableLayout.DISCARD_FLIGHT_DURATION_TICKS, MahjongBotArmAnimation.DURATION_TICKS).toDouble(), animation.durationTicks)
+        assertEquals(maxOf(MahjongTileMotionTimings.DISCARD_FLIGHT_DURATION_TICKS, MahjongBotArmAnimation.DURATION_TICKS).toDouble(), animation.durationTicks)
         assertEquals(setOf(0), middle.keys)
         assertEquals(setOf(0), animation.movingTiles)
         assertNotEquals(RIVER, middle.getValue(0).placement)

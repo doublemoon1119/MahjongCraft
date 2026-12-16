@@ -28,7 +28,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileMotionTimings
 import kotlinx.coroutines.CompletableDeferred
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
@@ -811,7 +811,7 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         const val LIGHTNING_CAPTURE_DELAY_TICKS = 2
 
         /** 和牌特效開始後第幾個遊戲刻截圖，對應閃電落下、電流往外擴散的畫面。 */
-        const val WIN_CAPTURE_TICK = MahjongTileTableLayout.WIN_LIGHTNING_START_TICK + LIGHTNING_CAPTURE_DELAY_TICKS
+        const val WIN_CAPTURE_TICK = MahjongTileMotionTimings.WIN_LIGHTNING_START_TICK + LIGHTNING_CAPTURE_DELAY_TICKS
 
         /** 一個區塊的寬度，單位為方塊。 */
         const val CHUNK_SIZE = 16.0

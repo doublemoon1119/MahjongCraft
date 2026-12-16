@@ -24,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugTilePreviewSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.TileAnimationSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.support.DebugVirtualTableLayoutFactory
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileMotionTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileRowKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.PlannedTileMotion
@@ -186,10 +187,10 @@ class DebugAnimationCommand(
 
         val liftAbsoluteGameTime = world.gameTime
         val flipAbsoluteGameTime = liftAbsoluteGameTime +
-            MahjongTileTableLayout.DEAL_LIFT_DURATION_TICKS +
-            MahjongTileTableLayout.DEAL_SNAP_GAP_TICKS +
-            MahjongTileTableLayout.DEAL_DROP_DURATION_TICKS +
-            MahjongTileTableLayout.DEAL_FLIP_GAP_TICKS
+            MahjongTileMotionTimings.DEAL_LIFT_DURATION_TICKS +
+            MahjongTileMotionTimings.DEAL_SNAP_GAP_TICKS +
+            MahjongTileMotionTimings.DEAL_DROP_DURATION_TICKS +
+            MahjongTileMotionTimings.DEAL_FLIP_GAP_TICKS
         tiles.forEachIndexed { index, tile ->
             TileAnimationSteps.scheduleDealBatch(
                 tile = tile,
@@ -201,7 +202,7 @@ class DebugAnimationCommand(
                 playFlipSound = index == 0,
             )
         }
-        val endGameTime = flipAbsoluteGameTime + MahjongTileTableLayout.DEAL_FLIP_DURATION_TICKS + PREVIEW_VIEWING_BUFFER_TICKS
+        val endGameTime = flipAbsoluteGameTime + MahjongTileMotionTimings.DEAL_FLIP_DURATION_TICKS + PREVIEW_VIEWING_BUFFER_TICKS
         entityLifecycle.schedule(world, endGameTime, tiles)
         return COMMAND_SUCCESS
     }
@@ -231,9 +232,9 @@ class DebugAnimationCommand(
         val tile = tilePreviewSupport.spawnFreeTile(world, sourcePlacement, MahjongTilePose.FACE_DOWN, assetKey)
         TileAnimationSteps.schedulePlannedMotion(tile, previewMotion(tile, TileMotionKind.DRAW, TileRegion.WALL, TileRegion.DRAWN, sourcePlacement, finalPlacement, TilePose.FACE_DOWN, TilePose.UPRIGHT), world.gameTime)
         val endGameTime = world.gameTime +
-            MahjongTileTableLayout.DRAW_LIFT_DURATION_TICKS +
-            MahjongTileTableLayout.DRAW_SNAP_GAP_TICKS +
-            MahjongTileTableLayout.DRAW_DROP_DURATION_TICKS +
+            MahjongTileMotionTimings.DRAW_LIFT_DURATION_TICKS +
+            MahjongTileMotionTimings.DRAW_SNAP_GAP_TICKS +
+            MahjongTileMotionTimings.DRAW_DROP_DURATION_TICKS +
             PREVIEW_VIEWING_BUFFER_TICKS
         entityLifecycle.schedule(world, endGameTime, listOf(tile))
         return COMMAND_SUCCESS
@@ -262,9 +263,9 @@ class DebugAnimationCommand(
         val finalPlacement = layout.discardPlacement(discardIndex = 0)
         val tile = tilePreviewSupport.spawnFreeTile(world, sourcePlacement, MahjongTilePose.STANDING, assetKey)
         TileAnimationSteps.schedulePlannedMotion(tile, previewMotion(tile, TileMotionKind.FLIGHT, TileRegion.HAND, TileRegion.DISCARD, sourcePlacement, finalPlacement, TilePose.UPRIGHT, TilePose.FACE_UP), world.gameTime)
-        val landingTime = world.gameTime + MahjongTileTableLayout.DISCARD_FLIGHT_DURATION_TICKS
+        val landingTime = world.gameTime + MahjongTileMotionTimings.DISCARD_FLIGHT_DURATION_TICKS
         tile.showActionPopup(TileActionPopupKind.DISCARD, landingTime, landingTime + TileAnimationSteps.ACTION_POPUP_DURATION_TICKS)
-        val endGameTime = world.gameTime + MahjongTileTableLayout.DISCARD_FLIGHT_DURATION_TICKS + PREVIEW_VIEWING_BUFFER_TICKS
+        val endGameTime = world.gameTime + MahjongTileMotionTimings.DISCARD_FLIGHT_DURATION_TICKS + PREVIEW_VIEWING_BUFFER_TICKS
         entityLifecycle.schedule(world, endGameTime, listOf(tile))
         return COMMAND_SUCCESS
     }
@@ -309,13 +310,13 @@ class DebugAnimationCommand(
         val popupTiles = tiles.mapIndexed { slot, tile ->
             MeldActionPopupTile(tileId = tile.uuid.toKotlinUuid(), claimed = type == MeldType.Chi && slot == sidewaysSlot)
         }
-        val landingTime = world.gameTime + MahjongTileTableLayout.DISCARD_FLIGHT_DURATION_TICKS
+        val landingTime = world.gameTime + MahjongTileMotionTimings.DISCARD_FLIGHT_DURATION_TICKS
         tiles.first().showMeldActionPopup(
             tiles = popupTiles,
             startGameTime = landingTime,
             endGameTime = landingTime + TileAnimationSteps.ACTION_POPUP_DURATION_TICKS,
         )
-        val endGameTime = world.gameTime + MahjongTileTableLayout.DISCARD_FLIGHT_DURATION_TICKS + PREVIEW_VIEWING_BUFFER_TICKS
+        val endGameTime = world.gameTime + MahjongTileMotionTimings.DISCARD_FLIGHT_DURATION_TICKS + PREVIEW_VIEWING_BUFFER_TICKS
         entityLifecycle.schedule(world, endGameTime, tiles)
         return COMMAND_SUCCESS
     }
@@ -389,13 +390,13 @@ class DebugAnimationCommand(
         }
         // 加槓的四張牌面相同，比照決策卡片不標鳴取牌。
         val popupTiles = tiles.map { tile -> MeldActionPopupTile(tileId = tile.uuid.toKotlinUuid(), claimed = false) }
-        val landingTime = world.gameTime + MahjongTileTableLayout.DISCARD_FLIGHT_DURATION_TICKS
+        val landingTime = world.gameTime + MahjongTileMotionTimings.DISCARD_FLIGHT_DURATION_TICKS
         tiles.first().showMeldActionPopup(
             tiles = popupTiles,
             startGameTime = landingTime,
             endGameTime = landingTime + TileAnimationSteps.ACTION_POPUP_DURATION_TICKS,
         )
-        val endGameTime = world.gameTime + MahjongTileTableLayout.DISCARD_FLIGHT_DURATION_TICKS + PREVIEW_VIEWING_BUFFER_TICKS
+        val endGameTime = world.gameTime + MahjongTileMotionTimings.DISCARD_FLIGHT_DURATION_TICKS + PREVIEW_VIEWING_BUFFER_TICKS
         entityLifecycle.schedule(world, endGameTime, tiles)
         return COMMAND_SUCCESS
     }

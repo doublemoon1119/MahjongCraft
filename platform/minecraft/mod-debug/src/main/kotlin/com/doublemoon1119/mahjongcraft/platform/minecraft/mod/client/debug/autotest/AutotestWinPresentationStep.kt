@@ -30,7 +30,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.cleanup.TablePresentationCleaner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.source.TableSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.HandRevealSteps
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileMotionTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.rotationDegrees
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinCelebrationCueIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RiichiGameAction
@@ -836,7 +836,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
                         wait >= 0 &&
                         steps.getOrNull(wait + 1) == AnimationStep.Custom(MahjongTilePose.FACE_DOWN) &&
                         motion is AnimationStep.PlayMotion &&
-                        motion.durationTicks == MahjongTileTableLayout.WIN_LAYDOWN_DURATION_TICKS &&
+                        motion.durationTicks == MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS &&
                         motion.endPoseRotationDegrees == TilePose.FACE_DOWN.rotationDegrees
                 },
             detail = winnerTiles.associateWith { snapshot.tiles[it]?.queuedSteps }.toString(),
@@ -1024,7 +1024,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
      * @return 續打期限。檢查失敗時為 null。
      */
     private fun AutotestContext.checkContinuingTimeline(name: String, snapshot: DebugWinSettledSnapshot, entities: WinEntities): Long? {
-        val expected = entities.latestEnd?.plus(MahjongTileTableLayout.WIN_LAYDOWN_DURATION_TICKS)
+        val expected = entities.latestEnd?.plus(MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS)
         val actual = snapshot.continuingBusyUntilGameTime
         return actual.takeIf {
             check("[$name] The continuing timeline ends after the latest presentation end and the laydown", expected != null && actual == expected, "continuing=$actual expected=$expected")

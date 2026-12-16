@@ -4,7 +4,7 @@ import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.MahjongAnimationSounds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileMotionTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileRowKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPlacement
 import kotlin.test.Test
@@ -18,7 +18,7 @@ class PlannedTileMotionStepsTest {
     @Test
     fun `draw lifts hides moves and drops with the draw sound`() {
         val motion = motion(TileMotionKind.DRAW, TileRegion.WALL, TileRegion.DRAWN, TilePose.FACE_DOWN, TilePose.UPRIGHT)
-        val peakY = FROM.y + MahjongTileTableLayout.DRAW_LIFT_HEIGHT
+        val peakY = FROM.y + MahjongTileMotionTimings.DRAW_LIFT_HEIGHT
         val end = START + TableStepMotionPlanner.durationTicks(TileMotionKind.DRAW)
 
         assertEquals(
@@ -27,7 +27,7 @@ class PlannedTileMotionStepsTest {
                 AnimationStep.Teleport(FROM.x, peakY, FROM.z, FROM.yaw),
                 AnimationStep.Custom(TilePose.FACE_DOWN),
                 AnimationStep.PlayMotion(
-                    durationTicks = MahjongTileTableLayout.DRAW_LIFT_DURATION_TICKS,
+                    durationTicks = MahjongTileMotionTimings.DRAW_LIFT_DURATION_TICKS,
                     arcHeight = 0.0,
                     startOffsetX = 0.0,
                     startOffsetY = FROM.y - peakY,
@@ -38,10 +38,10 @@ class PlannedTileMotionStepsTest {
                 AnimationStep.SetInvisible(true),
                 AnimationStep.Teleport(TO.x, TO.y, TO.z, TO.yaw),
                 AnimationStep.Custom(TilePose.UPRIGHT),
-                AnimationStep.WaitUntil(START + MahjongTileTableLayout.DRAW_LIFT_DURATION_TICKS + MahjongTileTableLayout.DRAW_SNAP_GAP_TICKS),
+                AnimationStep.WaitUntil(START + MahjongTileMotionTimings.DRAW_LIFT_DURATION_TICKS + MahjongTileMotionTimings.DRAW_SNAP_GAP_TICKS),
                 AnimationStep.SetInvisible(false),
                 AnimationStep.PlayMotion(
-                    durationTicks = MahjongTileTableLayout.DRAW_DROP_DURATION_TICKS,
+                    durationTicks = MahjongTileMotionTimings.DRAW_DROP_DURATION_TICKS,
                     arcHeight = 0.0,
                     startOffsetX = 0.0,
                     startOffsetY = peakY - TO.y,
@@ -63,7 +63,7 @@ class PlannedTileMotionStepsTest {
         val silent = PlannedTileMotionSteps.steps(motion(TileMotionKind.FLIGHT, TileRegion.HAND, TileRegion.DISCARD, TilePose.UPRIGHT, TilePose.FACE_UP), START, playLandingSound = false)
 
         val flight = discard.filterIsInstance<AnimationStep.PlayMotion>().single()
-        assertEquals(MahjongTileTableLayout.DISCARD_ARC_HEIGHT, flight.arcHeight)
+        assertEquals(MahjongTileMotionTimings.DISCARD_ARC_HEIGHT, flight.arcHeight)
         assertEquals(FROM.x - TO.x, flight.startOffsetX)
         assertEquals(0.0f to 90.0f, flight.startPoseRotationDegrees to flight.endPoseRotationDegrees)
         assertEquals(MahjongAnimationSounds.TILE_DISCARD_LAND, discard.filterIsInstance<AnimationStep.PlaySound>().single().soundId)
@@ -79,7 +79,7 @@ class PlannedTileMotionStepsTest {
 
         val motion = arc.filterIsInstance<AnimationStep.PlayMotion>().single()
         assertTrue(motion.liftCarryLower)
-        assertEquals(MahjongTileTableLayout.ROW_ARC_LEAN_DEGREES, motion.leanDegrees)
+        assertEquals(MahjongTileMotionTimings.ROW_ARC_LEAN_DEGREES, motion.leanDegrees)
         kinds.forEach { kind ->
             assertTrue(PlannedTileMotionSteps.steps(motion(kind, TileRegion.HAND, TileRegion.HAND, TilePose.UPRIGHT, TilePose.FACE_UP), START).none { it is AnimationStep.PlaySound })
         }
@@ -95,7 +95,7 @@ class PlannedTileMotionStepsTest {
         val steps = PlannedTileMotionSteps.forStep(listOf(discard, slide) + melds, START)
 
         assertEquals(AnimationStep.WaitUntil(START), steps.getValue(discard.tileId).first())
-        assertEquals(AnimationStep.WaitUntil(START + MahjongTileTableLayout.DISCARD_FLIGHT_DURATION_TICKS), steps.getValue(slide.tileId).first())
+        assertEquals(AnimationStep.WaitUntil(START + MahjongTileMotionTimings.DISCARD_FLIGHT_DURATION_TICKS), steps.getValue(slide.tileId).first())
         assertEquals(1, melds.count { meld -> steps.getValue(meld.tileId).any { it is AnimationStep.PlaySound } })
     }
 

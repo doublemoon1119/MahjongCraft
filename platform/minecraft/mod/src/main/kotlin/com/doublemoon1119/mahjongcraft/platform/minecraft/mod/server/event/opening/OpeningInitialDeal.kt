@@ -35,7 +35,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.ArrangedTi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaPresentationResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaPresenter
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileMotionTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileArrangement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.PlannedTileMotion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotionKind
@@ -271,7 +271,7 @@ class OpeningInitialDeal(
         }
         val totalTurnCount = deal.dealBatchSizes.size * tableState.players.size
         deal.handOrderSource?.let { source ->
-            val flipAt = resolved.world.gameTime + presentation.extraLeadDelayTicks + MahjongTileTableLayout.dealFlipStartDelayTicks(totalTurnCount)
+            val flipAt = resolved.world.gameTime + presentation.extraLeadDelayTicks + MahjongTileMotionTimings.dealFlipStartDelayTicks(totalTurnCount)
             // 發牌開始時沒有本人排列，由共享呈現發牌；翻牌開始時換成發完的排列。
             handOrders.write(
                 source = source,
@@ -285,7 +285,7 @@ class OpeningInitialDeal(
             )
         }
         val handFlipEndGameTime = resolved.world.gameTime + presentation.extraLeadDelayTicks +
-            MahjongTileTableLayout.dealAnimationTicks(totalTurnCount)
+            MahjongTileMotionTimings.dealAnimationTicks(totalTurnCount)
         if (opening != null && result != MahjongPlayerAreaPresentationResult.TABLE_NOT_FOUND) {
             val openingResult = tileWallPresenter.presentOpening(
                 presentation = MahjongTileWallOpeningPresentation(opening, handFlipEndGameTime),
