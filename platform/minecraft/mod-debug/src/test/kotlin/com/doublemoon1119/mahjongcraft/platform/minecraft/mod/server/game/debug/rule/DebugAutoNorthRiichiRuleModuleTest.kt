@@ -6,8 +6,8 @@ import com.doublemoon1119.mahjongcraft.format.protocol.rule.MahjongRuleConfigDto
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.module.ActionScoringContext
+import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.table.DrawFollowUpContext
 import com.doublemoon1119.mahjongcraft.logic.table.DrawFollowUpDecision
 import com.doublemoon1119.mahjongcraft.logic.table.DrawSource

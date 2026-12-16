@@ -3,12 +3,12 @@ package com.doublemoon1119.mahjongcraft.example
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingIds
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRuleConfig
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRuleModule
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
-import com.doublemoon1119.mahjongcraft.logic.component.platform.initializeRuleComponents
+import com.doublemoon1119.mahjongcraft.logic.component.table.platform.initializeRuleComponents
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
+import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.RoundAdvancementResult
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
-import com.doublemoon1119.mahjongcraft.logic.table.platform.GameInitializer
+import com.doublemoon1119.mahjongcraft.logic.table.setup.platform.GameInitializer
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds

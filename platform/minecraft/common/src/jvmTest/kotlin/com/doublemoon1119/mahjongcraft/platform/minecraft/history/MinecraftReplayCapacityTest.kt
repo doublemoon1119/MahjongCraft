@@ -4,8 +4,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceMapper
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayCodec
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.DefaultNetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropDescriberRegistryImpl

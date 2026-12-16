@@ -1,7 +1,6 @@
 package com.doublemoon1119.mahjongcraft.logic.table.layout
 
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
-import com.doublemoon1119.mahjongcraft.logic.table.opening.WallOpening
 
 /**
  * 內建規則共用的環狀牌牆排列邏輯：牌牆由莊家面起逆時針排成數面，每面墩數相同。

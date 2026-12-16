@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset
 
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 
 /**
  * 平面牌面預覽所使用的貼圖與固定 UV 範圍。

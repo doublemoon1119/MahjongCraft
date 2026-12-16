@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component
 
 import com.doublemoon1119.mahjongcraft.logic.api.registration.ComponentRegistrar
-import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentLifecycleDefinition
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentProjectionDefinition
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentReadContext
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRoundTransition
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentType
+import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentLifecycleDefinition
+import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentProjectionDefinition
+import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentReadContext
+import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 

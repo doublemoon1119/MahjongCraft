@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.example.pairing
 
-import com.doublemoon1119.mahjongcraft.logic.table.opening.DiceRollResult
-import com.doublemoon1119.mahjongcraft.logic.table.opening.OpeningDiceRoll
+import com.doublemoon1119.mahjongcraft.logic.base.DiceRollResult
+import com.doublemoon1119.mahjongcraft.logic.base.OpeningDiceRoll
 import com.doublemoon1119.mahjongcraft.logic.table.opening.RoundOpeningContext
 import com.doublemoon1119.mahjongcraft.logic.table.opening.RoundOpeningStep
 import kotlin.random.Random

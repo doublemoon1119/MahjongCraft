@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.logic.component
 
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 
 /**
  * 讓既有組件的生命週期也適用於其他規則，不修改原本的登記。

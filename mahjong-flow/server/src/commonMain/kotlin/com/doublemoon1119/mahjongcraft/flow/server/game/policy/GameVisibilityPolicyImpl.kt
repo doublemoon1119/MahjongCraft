@@ -7,22 +7,22 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbort
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTileSnapshot
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
-import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentProjectionContext
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentReadContext
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentViewSet
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentProjectionContext
+import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentReadContext
+import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
+import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
+import com.doublemoon1119.mahjongcraft.logic.table.TilePoseState
 import com.doublemoon1119.mahjongcraft.logic.table.mapTiles
 import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponents
-import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePoseState
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileReadContext
 import com.doublemoon1119.mahjongcraft.logic.tile.component.internal.defaultTileRegionComponents
-import com.doublemoon1119.mahjongcraft.logic.tile.component.platform.ResolvedTileComponents
-import com.doublemoon1119.mahjongcraft.logic.tile.component.platform.resolveTileComponents
+import com.doublemoon1119.mahjongcraft.logic.tile.component.resolution.platform.ResolvedTileComponents
+import com.doublemoon1119.mahjongcraft.logic.tile.component.resolution.platform.resolveTileComponents
 import kotlin.uuid.Uuid
 
 /**

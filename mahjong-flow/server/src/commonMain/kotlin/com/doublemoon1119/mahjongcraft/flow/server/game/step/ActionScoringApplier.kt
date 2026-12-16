@@ -5,9 +5,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbort
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.rulecall.RuleComponentChecker
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.module.ActionScoringContext
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
+import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid
 

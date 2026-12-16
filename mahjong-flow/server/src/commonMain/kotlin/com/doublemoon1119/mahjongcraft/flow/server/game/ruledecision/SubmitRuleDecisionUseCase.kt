@@ -18,7 +18,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.preference.HandSortPrefe
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.RuleDecisionPresentationUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.RuleDecisionWinPresentationStager
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import kotlin.uuid.Uuid
 
 /**

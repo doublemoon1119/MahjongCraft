@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
-import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries

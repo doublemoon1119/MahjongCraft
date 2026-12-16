@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.common.game.service
 import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResolver
 import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.judgment.HandValueResult
 import kotlin.coroutines.cancellation.CancellationException
 

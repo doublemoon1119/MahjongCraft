@@ -3,15 +3,15 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.history
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTileAudience
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTilePresentation
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.winnerPlayerIds
-import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentProjectionContext
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentReadContext
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentProjectionContext
+import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentReadContext
+import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
+import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponents
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileReadContext
-import com.doublemoon1119.mahjongcraft.logic.tile.component.platform.resolveTileComponents
+import com.doublemoon1119.mahjongcraft.logic.tile.component.resolution.platform.resolveTileComponents
 import kotlin.uuid.Uuid
 
 /**

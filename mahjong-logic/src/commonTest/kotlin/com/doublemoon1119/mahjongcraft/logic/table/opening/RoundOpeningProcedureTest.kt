@@ -1,5 +1,8 @@
 package com.doublemoon1119.mahjongcraft.logic.table.opening
 
+import com.doublemoon1119.mahjongcraft.logic.base.DiceRollResult
+import com.doublemoon1119.mahjongcraft.logic.base.OpeningDiceRoll
+import com.doublemoon1119.mahjongcraft.logic.table.layout.WallOpening
 import com.doublemoon1119.mahjongcraft.logic.table.opening.internal.SingleRollOpeningProcedure
 import kotlin.test.Test
 import kotlin.test.assertEquals

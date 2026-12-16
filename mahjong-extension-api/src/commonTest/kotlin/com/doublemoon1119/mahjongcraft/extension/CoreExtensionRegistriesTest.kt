@@ -27,10 +27,10 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisio
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.PostActionExhaustiveDrawResolverRegistry
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.emptyPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.DefaultNetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
-import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.tile.platform.TileTypeRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.registry.platform.TileTypeRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.riichi.extension.RiichiMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries

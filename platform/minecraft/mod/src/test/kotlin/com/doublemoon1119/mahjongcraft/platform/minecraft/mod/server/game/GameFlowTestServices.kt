@@ -62,7 +62,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.step.PostActionExhaustiv
 import com.doublemoon1119.mahjongcraft.flow.server.game.turn.DiscardTileUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.turn.DrawTileUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.riichi.extension.RiichiMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledWinCelebrationCueResolverRegistry

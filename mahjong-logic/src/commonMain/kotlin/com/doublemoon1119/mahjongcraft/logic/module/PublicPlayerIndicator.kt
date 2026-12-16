@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.logic.module
 
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 
 /**
  * 單一規則公開狀態。不得承載振聽、手牌內容等私人資訊。

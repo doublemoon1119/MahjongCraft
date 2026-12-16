@@ -17,7 +17,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.rulecall.contractCall
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionWindows
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.isSameRoundAs
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import kotlin.uuid.Uuid
 

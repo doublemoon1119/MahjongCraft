@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.logic.base
 
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentViewSet
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 
 /**
  * 已允許展示的牌面與公開特徵，不代表對局中的特定牌張。

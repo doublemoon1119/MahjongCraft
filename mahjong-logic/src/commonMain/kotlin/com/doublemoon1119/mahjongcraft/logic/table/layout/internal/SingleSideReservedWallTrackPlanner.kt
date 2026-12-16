@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.logic.table.layout.internal
 
 import com.doublemoon1119.mahjongcraft.logic.table.layout.SingleSideReservedWallTrack
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPosition
-import com.doublemoon1119.mahjongcraft.logic.table.opening.WallOpening
+import com.doublemoon1119.mahjongcraft.logic.table.layout.WallOpening
 import kotlin.math.abs
 /** 為四面牌牆規劃固定於開門面的連續保留牌軌道。 */
 object SingleSideReservedWallTrackPlanner {

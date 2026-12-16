@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.api.room
 
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 
 /** RoomScreen 可安全解讀的成員外觀來源。 */
 sealed interface RoomMemberAppearanceSource {

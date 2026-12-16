@@ -2,12 +2,12 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.his
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.server.game.random.RoundRandomnessSource
+import com.doublemoon1119.mahjongcraft.logic.base.DiceRollResult
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.config.dealBatchSizes
+import com.doublemoon1119.mahjongcraft.logic.table.DiceRollSource
 import com.doublemoon1119.mahjongcraft.logic.table.RoundRandomness
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.logic.table.opening.DiceRollResult
-import com.doublemoon1119.mahjongcraft.logic.table.opening.DiceRollSource
 
 /**
  * 一次產生測試牌譜時的腳本進度。

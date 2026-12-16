@@ -37,9 +37,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.RecordedD
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.concludedDrawOutcome
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.roundRanksByPlayer
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
+import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.TableState

@@ -2,14 +2,14 @@ package com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileValue
-import com.doublemoon1119.mahjongcraft.logic.base.internal.toPublicFaceView
-import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentProjectionContext
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentReadContext
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
+import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentProjectionContext
+import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentReadContext
+import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponents
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileFaceAccess
+import com.doublemoon1119.mahjongcraft.logic.tile.component.resolution.internal.toPublicFaceView
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPlayerComponentViews
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.registerRiichiPlayerComponents

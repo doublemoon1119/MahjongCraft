@@ -11,7 +11,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.WindDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.toDomain
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
-import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
+import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionReplayMarker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing

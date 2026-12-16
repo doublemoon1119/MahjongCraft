@@ -7,11 +7,11 @@ import com.doublemoon1119.mahjongcraft.format.persistence.component.platform.Com
 import com.doublemoon1119.mahjongcraft.format.persistence.core.PersistenceDtoRegistry
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.PlayerTileArea
 import com.doublemoon1119.mahjongcraft.logic.table.PlayerTileAreas
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
 
 /**
  * 將 [MahjongPlayer] 轉換成 persistence DTO。

@@ -2,10 +2,10 @@ package com.doublemoon1119.mahjongcraft.rules.riichi.logic.component
 
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponents
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileComponentDescription
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileFaceAccess
-import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileComponents
 
 /**

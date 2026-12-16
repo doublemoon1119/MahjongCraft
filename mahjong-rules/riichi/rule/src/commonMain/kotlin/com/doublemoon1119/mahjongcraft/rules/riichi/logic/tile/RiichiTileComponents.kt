@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile
 
-import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentType
+import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
 
 /** 日麻逐張計分特性，與基本牌面及素材分開。 */
 object RiichiTileComponents {

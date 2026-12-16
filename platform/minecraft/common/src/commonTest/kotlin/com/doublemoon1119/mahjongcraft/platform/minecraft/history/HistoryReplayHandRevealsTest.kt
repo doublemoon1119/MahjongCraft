@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayTran
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayWinningHandDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundOutcomeDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryWinnerDetailsDto
-import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
+import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.HandRevealSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement

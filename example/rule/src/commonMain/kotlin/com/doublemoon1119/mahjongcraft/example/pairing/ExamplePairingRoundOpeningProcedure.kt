@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.example.pairing
 
-import com.doublemoon1119.mahjongcraft.logic.table.opening.DiceRollResult
+import com.doublemoon1119.mahjongcraft.logic.base.DiceRollResult
+import com.doublemoon1119.mahjongcraft.logic.table.layout.WallOpening
 import com.doublemoon1119.mahjongcraft.logic.table.opening.OpeningDiceRollRequest
 import com.doublemoon1119.mahjongcraft.logic.table.opening.RoundOpeningCompletion
 import com.doublemoon1119.mahjongcraft.logic.table.opening.RoundOpeningContext
 import com.doublemoon1119.mahjongcraft.logic.table.opening.RoundOpeningProcedure
 import com.doublemoon1119.mahjongcraft.logic.table.opening.RoundOpeningStep
-import com.doublemoon1119.mahjongcraft.logic.table.opening.WallOpening
 import kotlin.uuid.Uuid
 
 /**

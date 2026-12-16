@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.logic.table
 
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import kotlin.uuid.Uuid
 
 /**

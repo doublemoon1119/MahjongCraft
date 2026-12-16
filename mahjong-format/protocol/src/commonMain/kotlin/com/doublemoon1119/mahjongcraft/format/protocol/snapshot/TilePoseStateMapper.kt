@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.snapshot
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
-import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
-import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePoseState
+import com.doublemoon1119.mahjongcraft.logic.table.TilePose
+import com.doublemoon1119.mahjongcraft.logic.table.TilePoseState
 
 /**
  * 將逐張姿態轉換成網路資料。

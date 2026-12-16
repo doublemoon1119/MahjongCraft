@@ -5,8 +5,8 @@ import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModelDefinition
 import com.doublemoon1119.mahjongcraft.ai.api.extension.ReadingDepth
 import com.doublemoon1119.mahjongcraft.ai.api.extension.ThreatEstimate
 import com.doublemoon1119.mahjongcraft.ai.api.registration.OpponentModelRegistrar
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.PositionView
 import kotlin.uuid.Uuid

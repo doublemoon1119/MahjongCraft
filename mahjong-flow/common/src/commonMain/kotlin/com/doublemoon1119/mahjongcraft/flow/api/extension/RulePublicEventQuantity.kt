@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.api.extension
 
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 
 /**
  * 公開事件標記所帶的規則中立數值。

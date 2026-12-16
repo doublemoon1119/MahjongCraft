@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.table.info
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLine
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLineDisplay

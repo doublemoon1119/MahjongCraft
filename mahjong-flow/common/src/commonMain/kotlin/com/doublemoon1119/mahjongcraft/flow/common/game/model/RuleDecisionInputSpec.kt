@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.model
 
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import kotlin.uuid.Uuid
 
 /** 規則選擇步驟要求玩家提交的受控輸入。 */

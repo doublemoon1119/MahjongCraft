@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryIntegrityF
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryOutcomeFilterDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryFiltersDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryScopeDto
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import java.time.DateTimeException
 import java.time.LocalDate
 import java.time.ZoneId

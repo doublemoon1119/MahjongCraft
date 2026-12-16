@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.IndicatorDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.PlayerEntryDto
 import kotlin.test.Test

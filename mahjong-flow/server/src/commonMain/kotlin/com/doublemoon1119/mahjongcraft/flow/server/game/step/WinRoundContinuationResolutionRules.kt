@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.step
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundContinuationContext
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.WinRoundContinuationResolver
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 
 /** 判定順序：優先序由高到低，同優先序依完整登記鍵。 */

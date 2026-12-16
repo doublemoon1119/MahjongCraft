@@ -19,7 +19,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.result.CommittedFactsLi
 import com.doublemoon1119.mahjongcraft.flow.server.state.result.openGame
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.module.RevealedHandSettlement
+import com.doublemoon1119.mahjongcraft.logic.table.RevealedHandSettlement
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective

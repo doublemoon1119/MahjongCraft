@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.stick.MahjongScoringStickDimensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.BuiltInTablePropKinds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing

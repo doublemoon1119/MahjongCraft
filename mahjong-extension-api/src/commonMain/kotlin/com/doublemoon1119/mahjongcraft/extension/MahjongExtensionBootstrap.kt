@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.extension
 
 import com.doublemoon1119.mahjongcraft.extension.platform.CoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import kotlin.jvm.JvmSynthetic
 
 /**

@@ -2476,12 +2476,12 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/table/
 }
 
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/table/RoundInfoArgument$WindValue : com/doublemoon1119/mahjongcraft/platform/minecraft/api/table/RoundInfoArgument {
-	public fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/table/Wind;)V
-	public final fun component1 ()Lcom/doublemoon1119/mahjongcraft/logic/table/Wind;
-	public final fun copy (Lcom/doublemoon1119/mahjongcraft/logic/table/Wind;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/table/RoundInfoArgument$WindValue;
-	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/table/RoundInfoArgument$WindValue;Lcom/doublemoon1119/mahjongcraft/logic/table/Wind;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/table/RoundInfoArgument$WindValue;
+	public fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/base/Wind;)V
+	public final fun component1 ()Lcom/doublemoon1119/mahjongcraft/logic/base/Wind;
+	public final fun copy (Lcom/doublemoon1119/mahjongcraft/logic/base/Wind;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/table/RoundInfoArgument$WindValue;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/table/RoundInfoArgument$WindValue;Lcom/doublemoon1119/mahjongcraft/logic/base/Wind;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/table/RoundInfoArgument$WindValue;
 	public fun equals (Ljava/lang/Object;)Z
-	public final fun getValue ()Lcom/doublemoon1119/mahjongcraft/logic/table/Wind;
+	public final fun getValue ()Lcom/doublemoon1119/mahjongcraft/logic/base/Wind;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }

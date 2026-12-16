@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.restore
 
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistryImpl
-import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.PresentedTables
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableTileArranger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.FakePresentationMatchLookup

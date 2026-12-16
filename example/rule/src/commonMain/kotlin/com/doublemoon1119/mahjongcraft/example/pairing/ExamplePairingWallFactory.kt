@@ -3,9 +3,9 @@ package com.doublemoon1119.mahjongcraft.example.pairing
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileValue
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
+import com.doublemoon1119.mahjongcraft.logic.table.TileComposition
+import com.doublemoon1119.mahjongcraft.logic.table.TileCompositionEntry
 import com.doublemoon1119.mahjongcraft.logic.table.TileWallFactory
-import com.doublemoon1119.mahjongcraft.logic.tile.TileComposition
-import com.doublemoon1119.mahjongcraft.logic.tile.TileCompositionEntry
 
 /**
  * 以選中的萬子點數建立簡易配對牌山，並檢查牌數足夠供完整玩家名單起手及摸牌。

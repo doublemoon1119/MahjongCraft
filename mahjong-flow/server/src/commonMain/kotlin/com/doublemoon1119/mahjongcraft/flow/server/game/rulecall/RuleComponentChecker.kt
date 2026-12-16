@@ -1,14 +1,14 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.rulecall
 
 import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.platform.requireValidRuleComponents
-import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentLifecycleContext
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentOwnerType
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentPatch
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
-import com.doublemoon1119.mahjongcraft.logic.component.internal.applyPatch
-import com.doublemoon1119.mahjongcraft.logic.component.internal.initializeCreatedRecords
+import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentLifecycleContext
+import com.doublemoon1119.mahjongcraft.logic.component.table.internal.initializeCreatedRecords
+import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
+import com.doublemoon1119.mahjongcraft.logic.registry.internal.applyPatch
+import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid

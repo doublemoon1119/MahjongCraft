@@ -28,7 +28,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.result.MatchOrigin
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.UnavailableVenueWrite
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueWriteProof
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VersionedGame
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlin.uuid.Uuid

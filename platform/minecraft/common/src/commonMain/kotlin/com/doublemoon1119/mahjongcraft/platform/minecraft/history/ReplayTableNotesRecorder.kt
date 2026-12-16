@@ -3,14 +3,14 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.ExhaustiveDrawSettlementPresentationRequestFactory
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
+import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
+import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileReadContext
-import com.doublemoon1119.mahjongcraft.logic.tile.component.platform.resolveTileComponents
+import com.doublemoon1119.mahjongcraft.logic.tile.component.resolution.platform.resolveTileComponents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTileFaces
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableDiscardArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineDisplayRegistry

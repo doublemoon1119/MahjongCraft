@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.automation
 
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.module.internal.requireValidAutomaticControlIds
+import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import kotlin.uuid.Uuid
 
 /**

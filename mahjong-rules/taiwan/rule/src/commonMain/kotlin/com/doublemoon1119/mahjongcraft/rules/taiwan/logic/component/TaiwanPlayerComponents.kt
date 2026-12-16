@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component
 
-import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentType
+import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
 
 /** 台灣麻將玩家攜帶的獨立規則資料。 */
 object TaiwanPlayerComponents {

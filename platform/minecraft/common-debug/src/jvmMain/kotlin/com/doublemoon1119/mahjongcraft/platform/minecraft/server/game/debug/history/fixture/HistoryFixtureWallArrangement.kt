@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture
 
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.OpenedTileWallOrder
 import com.doublemoon1119.mahjongcraft.logic.table.TileWallArrangement
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import kotlin.uuid.Uuid
 
 /**

@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.DtoDefiniti
 import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.NetworkDtoConverter
 import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.DtoRegistrar
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import kotlinx.serialization.KSerializer
 import kotlin.reflect.KClass
 /**

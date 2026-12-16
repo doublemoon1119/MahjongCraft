@@ -15,7 +15,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundState
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryWinDetailValueDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryWinnerDetailsDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileDto
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.isDisplayableHistoryFace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.HistoryQueryLimits
 

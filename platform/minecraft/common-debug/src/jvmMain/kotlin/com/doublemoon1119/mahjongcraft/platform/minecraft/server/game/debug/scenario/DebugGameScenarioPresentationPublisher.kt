@@ -2,11 +2,11 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.sce
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.OpeningWallStructure
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
+import com.doublemoon1119.mahjongcraft.logic.base.OpeningDiceRoll
 import com.doublemoon1119.mahjongcraft.logic.config.dealBatchSizes
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
-import com.doublemoon1119.mahjongcraft.logic.table.opening.OpeningDiceRoll
-import com.doublemoon1119.mahjongcraft.logic.tile.component.platform.publicFaceUpWallTileIds
+import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
+import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.logic.tile.component.resolution.platform.publicFaceUpWallTileIds
 
 /**
  * 將開局情境轉交給正式 [GamePresentationPublisher] 的發布器。可操作情境的桌面由平台直接擺好，不經過這裡。

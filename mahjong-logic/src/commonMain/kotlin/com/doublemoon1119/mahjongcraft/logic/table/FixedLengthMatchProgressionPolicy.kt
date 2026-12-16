@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.logic.table
 
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
+
 /**
  * 不使用延長賽的固定局數 progression policy。
  *

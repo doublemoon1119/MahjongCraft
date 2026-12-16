@@ -2,9 +2,9 @@ package com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileValue
+import com.doublemoon1119.mahjongcraft.logic.table.TileComposition
+import com.doublemoon1119.mahjongcraft.logic.table.TileCompositionEntry
 import com.doublemoon1119.mahjongcraft.logic.table.TileWallFactory
-import com.doublemoon1119.mahjongcraft.logic.tile.TileComposition
-import com.doublemoon1119.mahjongcraft.logic.tile.TileCompositionEntry
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
 
 /**

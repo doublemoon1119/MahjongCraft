@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.start
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
-import com.doublemoon1119.mahjongcraft.logic.table.platform.GameInitializationResult
+import com.doublemoon1119.mahjongcraft.logic.table.setup.platform.GameInitializationResult
 import kotlin.uuid.Uuid
 
 /**

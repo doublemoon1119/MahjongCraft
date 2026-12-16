@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring
 
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPaoLiability
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPaoYaku
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiHandValueCalculatorTestBase

@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.logic.table.seat
 
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.logic.table.opening.WallOpening
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
+import com.doublemoon1119.mahjongcraft.logic.table.layout.WallOpening
 import com.doublemoon1119.mahjongcraft.logic.table.seat.internal.DealerAnchoredSeatWindAssignmentPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.seat.internal.FourPlayerWallOpeningAnchoredSeatWindAssignmentPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.seat.internal.assignValidated

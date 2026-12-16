@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.logic.module
 
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.logic.table.RevealedHandSettlement
 import kotlin.uuid.Uuid
 
 /**

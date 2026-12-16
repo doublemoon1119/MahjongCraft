@@ -1,5 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 
 /**
  * 規則自訂說明分類。

@@ -6,8 +6,8 @@ import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTileSnapshot
 import com.doublemoon1119.mahjongcraft.logic.base.Meld
 import com.doublemoon1119.mahjongcraft.logic.base.MeldSnapshot
-import com.doublemoon1119.mahjongcraft.logic.base.internal.toKnownTile
 import com.doublemoon1119.mahjongcraft.logic.tile.TileInterpretationPolicy
+import com.doublemoon1119.mahjongcraft.logic.tile.internal.toKnownTile
 
 /**
  * 把 AI 自己的手牌快照還原成 [Hand]。

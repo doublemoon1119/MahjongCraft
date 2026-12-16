@@ -4,7 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.api.extension.CompletedGameAc
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.PostActionExhaustiveDrawResolver
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.PostActionExhaustiveDrawResolverRegistrar
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 /** 可於 bootstrap 登記、完成後凍結的主動觸發途中流局 resolver registry。擴充只透過 [PostActionExhaustiveDrawResolverRegistrar] 登記。 */
 class PostActionExhaustiveDrawResolverRegistry : PostActionExhaustiveDrawResolverRegistrar {

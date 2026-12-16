@@ -17,7 +17,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.AdvanceAuto
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.BeginRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.SubmitRuleDecisionUseCase
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 
 /**
  * 測試用的規則選擇流程元件：以同一組依賴建立開窗、提交、自動推進與 AI 提交，供組裝對局流程的測試直接傳入。

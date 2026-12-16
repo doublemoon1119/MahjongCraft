@@ -1,5 +1,12 @@
 package com.doublemoon1119.mahjongcraft.logic.component
 
+import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentEffectContext
+import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentEffectDefinition
+import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentProjectionContext
+import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentProjectionDefinition
+import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentReadContext
+import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test

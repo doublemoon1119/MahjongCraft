@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.logic.table
 
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
+
 /**
  * 整場對局中的權威局位。
  *

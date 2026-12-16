@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario
 
-import com.doublemoon1119.mahjongcraft.logic.table.opening.DiceRollResult
+import com.doublemoon1119.mahjongcraft.logic.base.DiceRollResult
 import kotlin.uuid.Uuid
 
 /** Debug 情境載入後採用的桌面呈現方式。 */

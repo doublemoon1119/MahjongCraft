@@ -6,7 +6,7 @@ import com.doublemoon1119.mahjongcraft.ai.api.extension.ExtensionGameActionAiDef
 import com.doublemoon1119.mahjongcraft.ai.api.extension.ExtensionGameActionAiHandler
 import com.doublemoon1119.mahjongcraft.ai.api.registration.ExtensionGameActionAiRegistrar
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import kotlin.reflect.KClass
 /**
  * 管理擴充動作型別與 AI handler 的可凍結註冊表。擴充只透過 [ExtensionGameActionAiRegistrar] 登記。

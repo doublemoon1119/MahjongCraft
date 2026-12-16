@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.logic.table
 
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentPatch
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 
 /** 規則對動作後補牌的強型別決策。 */
 sealed interface SupplementalDrawDecision {

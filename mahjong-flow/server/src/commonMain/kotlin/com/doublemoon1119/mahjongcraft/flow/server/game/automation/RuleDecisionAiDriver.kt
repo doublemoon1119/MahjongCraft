@@ -14,7 +14,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.AutomatedRu
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionCapture
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionRequest
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import kotlin.uuid.Uuid
 
 /**

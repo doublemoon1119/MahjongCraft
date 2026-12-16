@@ -1,7 +1,5 @@
 package com.doublemoon1119.mahjongcraft.logic.table.layout
 
-import com.doublemoon1119.mahjongcraft.logic.table.opening.WallOpening
-
 /**
  * 一張牌在實體牌牆的結構座標（面、墩、層）。
  *

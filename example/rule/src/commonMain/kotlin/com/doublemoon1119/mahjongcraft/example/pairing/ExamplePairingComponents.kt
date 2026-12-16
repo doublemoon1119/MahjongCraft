@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.example.pairing
 
-import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentType
+import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
 
 /** 範例以獨立組件保存的規則資料。 */
 object ExamplePairingComponents {

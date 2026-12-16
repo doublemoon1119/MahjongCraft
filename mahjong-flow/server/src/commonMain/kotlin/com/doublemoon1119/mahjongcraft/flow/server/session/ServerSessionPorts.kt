@@ -38,9 +38,9 @@ import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverResultDelive
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewProjectionFailureListener
 import com.doublemoon1119.mahjongcraft.flow.server.room.RoomRosterChangePolicy
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateFailureReporter
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
-import com.doublemoon1119.mahjongcraft.logic.component.platform.AuthoritativeComponentValidator
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.logic.component.table.platform.AuthoritativeComponentValidator
+import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
+import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 
 /**
  * [ServerSession] 需要、由承載平台提供的介面與凍結的登記表。

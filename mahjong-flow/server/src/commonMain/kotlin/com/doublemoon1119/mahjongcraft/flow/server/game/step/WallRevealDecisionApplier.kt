@@ -2,13 +2,13 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.step
 
 import com.doublemoon1119.mahjongcraft.flow.server.game.rulecall.RuleComponentChecker
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
+import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.WallRevealCheckpoint
 import com.doublemoon1119.mahjongcraft.logic.table.WallRevealContext
 import com.doublemoon1119.mahjongcraft.logic.table.WallRevealDecision
-import com.doublemoon1119.mahjongcraft.logic.tile.component.platform.publicFaceUpWallTileIds
+import com.doublemoon1119.mahjongcraft.logic.tile.component.resolution.platform.publicFaceUpWallTileIds
 import kotlin.uuid.Uuid
 
 /** 將規則提供的牌牆公開決策驗證後，原子套用至候選桌況。 */

@@ -4,7 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.GameEventPublicMarkerR
 import com.doublemoon1119.mahjongcraft.flow.api.extension.GameEventPublicMarkerResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.api.registration.GameEventPublicMarkerResolverRegistrar
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 /** 以規則模組 ID 登記、bootstrap 後凍結的公開事件標記解析器。擴充只透過 [GameEventPublicMarkerResolverRegistrar] 登記。 */
 @MahjongCraftPlatformApi
 class GameEventPublicMarkerResolverRegistry : GameEventPublicMarkerResolverRegistrar {

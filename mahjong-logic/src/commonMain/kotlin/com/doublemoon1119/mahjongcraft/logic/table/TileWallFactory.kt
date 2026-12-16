@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.logic.table
 
-import com.doublemoon1119.mahjongcraft.logic.tile.TileComposition
 import kotlin.random.Random
 
 /** 同一份規則牌組同時提供純組成與實際建牌。 */

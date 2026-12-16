@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.format.persistence.history.replay
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryTileReference
 import com.doublemoon1119.mahjongcraft.format.persistence.component.platform.ComponentViewPersistenceRegistry
-import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
+import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import kotlinx.serialization.json.JsonElement
 
 /**

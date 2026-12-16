@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.logic.table.opening.internal
 
-import com.doublemoon1119.mahjongcraft.logic.table.opening.DiceRollResult
-import com.doublemoon1119.mahjongcraft.logic.table.opening.DiceRollSource
+import com.doublemoon1119.mahjongcraft.logic.base.DiceRollResult
+import com.doublemoon1119.mahjongcraft.logic.table.DiceRollSource
 import kotlin.random.Random
 /**
  * 由指定亂數擲出六面骰的來源。

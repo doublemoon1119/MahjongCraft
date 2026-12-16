@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.testing.logic.table
 
+import com.doublemoon1119.mahjongcraft.logic.table.DiceRollSource
 import com.doublemoon1119.mahjongcraft.logic.table.RoundRandomness
-import com.doublemoon1119.mahjongcraft.logic.table.opening.DiceRollSource
 import com.doublemoon1119.mahjongcraft.logic.table.opening.internal.RandomDiceRollSource
 import kotlin.random.Random
 

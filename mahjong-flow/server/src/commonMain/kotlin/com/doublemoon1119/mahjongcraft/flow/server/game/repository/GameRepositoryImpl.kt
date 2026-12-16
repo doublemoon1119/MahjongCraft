@@ -18,7 +18,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.venue.RawAuthoritativeW
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.UnavailableVenueWrite
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueWriteProof
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VersionedGame
-import com.doublemoon1119.mahjongcraft.logic.component.platform.AuthoritativeComponentValidator
+import com.doublemoon1119.mahjongcraft.logic.component.table.platform.AuthoritativeComponentValidator
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid
 

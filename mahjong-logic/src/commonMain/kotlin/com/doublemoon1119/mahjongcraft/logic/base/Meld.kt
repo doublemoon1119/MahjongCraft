@@ -1,7 +1,6 @@
 package com.doublemoon1119.mahjongcraft.logic.base
 
 import com.doublemoon1119.mahjongcraft.logic.base.internal.containsClaimedTile
-import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import kotlin.uuid.Uuid
 /**
@@ -30,7 +29,7 @@ data class Meld(
     val components: ComponentSet = ComponentSet.EMPTY,
 ) {
     init {
-        components.requireTarget(BuiltInComponentOwners.MELD)
+        components.requireTarget(MELD_COMPONENT_OWNER)
         val tileIds = tiles.map { it.id }.toSet()
         require(tileIds.size == tiles.size) { "Meld tiles must have unique IDs" }
         require(sourceTile != null || !type.containsClaimedTile) { "Claimed melds must record their source tile" }
