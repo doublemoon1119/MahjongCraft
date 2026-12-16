@@ -11,9 +11,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.Dropdow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownOverlay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.VerticalScrollbar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.RestartableMarqueeButtonWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.inputDescriptionKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.inputExampleKey

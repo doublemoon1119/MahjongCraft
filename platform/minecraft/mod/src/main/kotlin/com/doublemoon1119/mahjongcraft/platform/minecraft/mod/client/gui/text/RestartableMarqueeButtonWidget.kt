@@ -1,6 +1,11 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CycleButtonInput
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongButton
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.PixelIcon
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.PixelIcons
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenFittingTooltipPositioner
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner

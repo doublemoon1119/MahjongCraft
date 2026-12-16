@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll
 
 import kotlin.math.roundToInt
 

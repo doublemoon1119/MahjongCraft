@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue.RuleCatalogueScreenLayout
 import kotlin.test.Test

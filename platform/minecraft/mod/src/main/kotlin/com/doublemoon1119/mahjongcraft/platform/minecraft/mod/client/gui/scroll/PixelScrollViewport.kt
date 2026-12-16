@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll
 
 /** 以像素捲動的內容區：提供捲軸幾何與可捲動範圍，供 [PixelScrollState] 使用。 */
 internal interface PixelScrollViewport {

@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import net.minecraft.client.gui.Font

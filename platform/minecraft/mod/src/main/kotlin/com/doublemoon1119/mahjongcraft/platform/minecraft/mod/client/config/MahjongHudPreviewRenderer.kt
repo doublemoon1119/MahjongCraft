@@ -25,7 +25,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.decisi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.discardAnalysisContent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.drawDecisionPanel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.drawDecisionTimer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.RestartableMarqueeButtonWidget
 import com.mojang.blaze3d.systems.RenderSystem
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics

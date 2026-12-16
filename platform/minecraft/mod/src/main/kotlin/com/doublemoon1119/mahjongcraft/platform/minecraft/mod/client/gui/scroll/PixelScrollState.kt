@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll
 
 /**
  * 內容區的像素捲動與捲軸拖曳狀態，例如規則一覽與「如何開始」的內容區。

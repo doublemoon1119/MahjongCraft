@@ -1,5 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.drawWrappedDescription
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.wrapDescription
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftControlTooltipKeys
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics

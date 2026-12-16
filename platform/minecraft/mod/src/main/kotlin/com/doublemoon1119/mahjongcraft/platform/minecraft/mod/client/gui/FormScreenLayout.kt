@@ -1,5 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.ScrollbarLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
+
 /**
  * 由分類頁籤（可省略）、一列列欄位與底部按鈕列組成的畫面版面，例如設定頁：標題、頁面切換、選擇器列、分類頁籤、
  * 欄位區與底部按鈕列由上到下的位置。

@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll
 
 /**
  * 可捲動清單目前的捲動位置與 scrollbar 拖曳狀態。統一滾輪、拖曳與版面重建收斂共用的行為，

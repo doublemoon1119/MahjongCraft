@@ -1,8 +1,8 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MarqueeTiming.END_PAUSE
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MarqueeTiming.START_PAUSE
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MarqueeTiming.TIME_PER_PIXEL
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeTiming.END_PAUSE
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeTiming.START_PAUSE
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeTiming.TIME_PER_PIXEL
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.milliseconds
