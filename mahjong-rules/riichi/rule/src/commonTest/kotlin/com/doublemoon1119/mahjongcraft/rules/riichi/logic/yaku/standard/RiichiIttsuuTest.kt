@@ -14,11 +14,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * 一氣通貫 (Ittuitsu) 役種測試。
+ * 一氣通貫 (Ittsuu) 役種測試。
  *
  * @see RiichiHandValueCalculator
  */
-class RiichiIttuitsuTest : RiichiHandValueCalculatorTestBase() {
+class RiichiIttsuuTest : RiichiHandValueCalculatorTestBase() {
 
     /**
      * 測試一氣通貫。
@@ -26,7 +26,7 @@ class RiichiIttuitsuTest : RiichiHandValueCalculatorTestBase() {
      * 手牌包含萬子 123、456、789，門前清應獲得 2 翻。
      */
     @Test
-    fun `test ittuitsu menzen`() {
+    fun `test ittsuu menzen`() {
         val hand = FakeHandFactory.create(
             tiles = listOf(
                 Tile.Numeric(Tile.Suit.Character, 1),
@@ -49,8 +49,8 @@ class RiichiIttuitsuTest : RiichiHandValueCalculatorTestBase() {
         val context = FakeRiichiHandValueContextFactory.create(hand, winningTile, isTsumo = true, isMenzen = true)
         val result = calculator.calculate(context)
 
-        val ittuitsuResult = result.yakuResults.find { it.yaku == RiichiYakuType.Ittuitsu }
-        assertEquals(2, ittuitsuResult?.han, "Ittuitsu should be 2 han for menzen")
+        val ittsuuResult = result.yakuResults.find { it.yaku == RiichiYakuType.Ittsuu }
+        assertEquals(2, ittsuuResult?.han, "Ittsuu should be 2 han for menzen")
     }
 
     /**
@@ -59,7 +59,7 @@ class RiichiIttuitsuTest : RiichiHandValueCalculatorTestBase() {
      * 有副露時應獲得 1 翻。
      */
     @Test
-    fun `test ittuitsu with fuuro`() {
+    fun `test ittsuu with fuuro`() {
         val hand = FakeHandFactory.create(
             tiles = listOf(
                 Tile.Numeric(Tile.Suit.Character, 1),
@@ -90,7 +90,7 @@ class RiichiIttuitsuTest : RiichiHandValueCalculatorTestBase() {
         val context = FakeRiichiHandValueContextFactory.create(hand, winningTile, isTsumo = true, isMenzen = false)
         val result = calculator.calculate(context)
 
-        val ittuitsuResult = result.yakuResults.find { it.yaku == RiichiYakuType.Ittuitsu }
-        assertEquals(1, ittuitsuResult?.han, "Ittuitsu should be 1 han with fuuro")
+        val ittsuuResult = result.yakuResults.find { it.yaku == RiichiYakuType.Ittsuu }
+        assertEquals(1, ittsuuResult?.han, "Ittsuu should be 1 han with fuuro")
     }
 }

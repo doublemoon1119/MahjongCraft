@@ -18,7 +18,7 @@ import kotlin.test.assertTrue
  * 小四喜與大四喜役種檢測測試。
  *
  * 測試以下役種：
- * - 小四喜 (Shousuushi) - 役滿
+ * - 小四喜 (Shousuushii) - 役滿
  * - 大四喜 (Daisuushii) - 雙倍役滿
  *
  * @see calculateRiichiSuushii
@@ -33,7 +33,7 @@ class RiichiSuushiiTest : RiichiHandValueCalculatorTestBase() {
      * 胡牌：南
      */
     @Test
-    fun `test shousuushi with south pair`() {
+    fun `test shousuushii with south pair`() {
         val hand = FakeHandFactory.create(
             tiles = listOf(
                 // 聽牌：南
@@ -63,8 +63,8 @@ class RiichiSuushiiTest : RiichiHandValueCalculatorTestBase() {
 
         assertTrue(result.isYakuman, "Should be yakuman")
         assertTrue(
-            actual = result.yakuResults.any { it.yaku == RiichiYakuType.Shousuushi },
-            message = "Should contain Shousuushi, got: ${result.yakuResults.map { it.yaku }}",
+            actual = result.yakuResults.any { it.yaku == RiichiYakuType.Shousuushii },
+            message = "Should contain Shousuushii, got: ${result.yakuResults.map { it.yaku }}",
         )
     }
 
@@ -75,7 +75,7 @@ class RiichiSuushiiTest : RiichiHandValueCalculatorTestBase() {
      * 胡牌：北
      */
     @Test
-    fun `test shousuushi with north pair and fuuro`() {
+    fun `test shousuushii with north pair and fuuro`() {
         val hand = FakeHandFactory.create(
             tiles = listOf(
                 // 聽牌：北
@@ -113,8 +113,8 @@ class RiichiSuushiiTest : RiichiHandValueCalculatorTestBase() {
 
         assertTrue(result.isYakuman, "Should be yakuman")
         assertTrue(
-            actual = result.yakuResults.any { it.yaku == RiichiYakuType.Shousuushi },
-            message = "Should contain Shousuushi, got: ${result.yakuResults.map { it.yaku }}",
+            actual = result.yakuResults.any { it.yaku == RiichiYakuType.Shousuushii },
+            message = "Should contain Shousuushii, got: ${result.yakuResults.map { it.yaku }}",
         )
     }
 
@@ -125,7 +125,7 @@ class RiichiSuushiiTest : RiichiHandValueCalculatorTestBase() {
      * 胡牌：南
      */
     @Test
-    fun `test not shousuushi with three wind kotsu but non-wind pair`() {
+    fun `test not shousuushii with three wind kotsu but non-wind pair`() {
         val hand = FakeHandFactory.create(
             tiles = listOf(
                 // 聽牌：南
@@ -155,8 +155,8 @@ class RiichiSuushiiTest : RiichiHandValueCalculatorTestBase() {
 
         assertFalse(result.isYakuman, "Should not be yakuman")
         assertFalse(
-            actual = result.yakuResults.any { it.yaku == RiichiYakuType.Shousuushi },
-            message = "Should not contain Shousuushi, got: ${result.yakuResults.map { it.yaku }}",
+            actual = result.yakuResults.any { it.yaku == RiichiYakuType.Shousuushii },
+            message = "Should not contain Shousuushii, got: ${result.yakuResults.map { it.yaku }}",
         )
     }
 
@@ -339,8 +339,8 @@ class RiichiSuushiiTest : RiichiHandValueCalculatorTestBase() {
         val result1m = calculator.calculate(context1m)
 
         assertTrue(
-            actual = result1m.yakuResults.any { it.yaku == RiichiYakuType.Shousuushi },
-            message = "Winning 1m should be Shousuushi, but got: ${result1m.yakuResults.map { it.yaku }}",
+            actual = result1m.yakuResults.any { it.yaku == RiichiYakuType.Shousuushii },
+            message = "Winning 1m should be Shousuushii, but got: ${result1m.yakuResults.map { it.yaku }}",
         )
     }
 }

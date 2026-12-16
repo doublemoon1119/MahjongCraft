@@ -65,7 +65,7 @@ class RiichiRedDoraScoringKnownCasesTest : RiichiHandValueCalculatorTestBase() {
         val result = calculator.calculate(context)
 
         assertEquals(
-            expected = mapOf(RiichiYakuType.Menzentsumo to 1, RiichiYakuType.Pinfu to 1, RiichiYakuType.Tanyao to 1, RiichiYakuType.AkaDora to 1),
+            expected = mapOf(RiichiYakuType.MenzenTsumo to 1, RiichiYakuType.Pinfu to 1, RiichiYakuType.Tanyao to 1, RiichiYakuType.AkaDora to 1),
             actual = result.hanByYaku(),
         )
         assertEquals(20, result.totalFu)

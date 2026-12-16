@@ -35,7 +35,7 @@ internal fun RiichiHandValueResult.qualifyingHan(): RiichiQualifyingHan {
         return RiichiQualifyingHan(
             value = Int.MAX_VALUE,
             yakuman = true,
-            isKokushi = yakuResults.any { it.yaku == RiichiYakuType.KokushiMusou || it.yaku == RiichiYakuType.KokushiMusou13 },
+            isKokushi = yakuResults.any { it.yaku == RiichiYakuType.KokushiMusou || it.yaku == RiichiYakuType.KokushiMusou13Wait },
         )
     }
     return RiichiQualifyingHan(

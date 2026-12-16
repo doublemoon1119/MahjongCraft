@@ -294,9 +294,9 @@ private fun evaluateExample(type: RiichiYakuType, example: RuleCatalogueExample)
         },
         roundWind = if (type == RiichiYakuType.RoundWind) Wind.WEST else Wind.EAST,
         isRiichi = type in riichiTypes,
-        isDoubleRiichi = type == RiichiYakuType.DoubleRiichi || type == RiichiYakuType.IshinoUeSannen,
+        isDoubleRiichi = type == RiichiYakuType.DoubleRiichi || type == RiichiYakuType.IshiNoUeNiMoSannen,
         isIppatsu = type == RiichiYakuType.Ippatsu,
-        isLastDraw = type == RiichiYakuType.Haitei || type == RiichiYakuType.IipinMoyue || type == RiichiYakuType.IshinoUeSannen,
+        isLastDraw = type == RiichiYakuType.Haitei || type == RiichiYakuType.IipinMoyue || type == RiichiYakuType.IshiNoUeNiMoSannen,
         isLastDiscard = type == RiichiYakuType.Houtei || type == RiichiYakuType.ChuupinRaoyui,
         isRobbingKan = type == RiichiYakuType.Chankan,
         isRinshanKaihou = type == RiichiYakuType.RinshanKaihou,
@@ -323,18 +323,18 @@ private val meldRoles = setOf(RuleCatalogueTileGroupRole.OPEN_MELD, RuleCatalogu
 
 /** 使用自摸情境驗證的役種。 */
 private val tsumoTypes = setOf(
-    RiichiYakuType.Menzentsumo,
+    RiichiYakuType.MenzenTsumo,
     RiichiYakuType.RinshanKaihou,
     RiichiYakuType.Haitei,
     RiichiYakuType.Tenhou,
     RiichiYakuType.Chiihou,
     RiichiYakuType.Suuankou,
     RiichiYakuType.IipinMoyue,
-    RiichiYakuType.IshinoUeSannen,
+    RiichiYakuType.IshiNoUeNiMoSannen,
 )
 
 /** 使用已立直情境驗證的役種。 */
-private val riichiTypes = setOf(RiichiYakuType.Riichi, RiichiYakuType.DoubleRiichi, RiichiYakuType.Ippatsu, RiichiYakuType.IshinoUeSannen)
+private val riichiTypes = setOf(RiichiYakuType.Riichi, RiichiYakuType.DoubleRiichi, RiichiYakuType.Ippatsu, RiichiYakuType.IshiNoUeNiMoSannen)
 
 /**
  * 將已明確標記的範例副露轉成測試模型。

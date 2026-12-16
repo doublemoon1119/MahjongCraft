@@ -20,7 +20,7 @@ class RiichiWinSettlementDetailTextsTest {
             entries = listOf(
                 RiichiWinSettlementIds.yakuEntry(RiichiYakuType.Tanyao, 1),
                 RiichiWinSettlementIds.yakumanEntry(RiichiYakuType.Daisangen, 1),
-                RiichiWinSettlementIds.yakumanEntry(RiichiYakuType.KokushiMusou13, 2),
+                RiichiWinSettlementIds.yakumanEntry(RiichiYakuType.KokushiMusou13Wait, 2),
                 WinSettlementDetailEntry(RiichiWinSettlementIds.NAGASHI_MANGAN),
             ),
         ).entries
@@ -38,7 +38,7 @@ class RiichiWinSettlementDetailTextsTest {
                     emphasis = EntryEmphasis.HIGHLIGHTED,
                 ),
                 PresentationValue.EntryListValue.Entry(
-                    translationKey = RiichiYakuTranslationKeys.keyFor(RiichiYakuType.KokushiMusou13),
+                    translationKey = RiichiYakuTranslationKeys.keyFor(RiichiYakuType.KokushiMusou13Wait),
                     trailingTranslationKey = "mahjongcraft.riichi.settlement.yakuman_2x",
                     emphasis = EntryEmphasis.HIGHLIGHTED,
                 ),

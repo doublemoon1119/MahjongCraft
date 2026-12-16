@@ -15,13 +15,13 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /**
- * 三色同刻 (Sanshoku Dokoku) 役種測試。
+ * 三色同刻 (Sanshoku Doukou) 役種測試。
  *
  * 測試三個相同數字但不同花色的刻子是否正確計算為 2 翻。
  *
  * @see RiichiHandValueCalculator
  */
-class RiichiSanshokuDokokuTest : RiichiHandValueCalculatorTestBase() {
+class RiichiSanshokuDoukouTest : RiichiHandValueCalculatorTestBase() {
 
     /**
      * 測試三色同刻 - 門前清。
@@ -29,7 +29,7 @@ class RiichiSanshokuDokokuTest : RiichiHandValueCalculatorTestBase() {
      * 手牌有三個相同數字但不同花色的刻子，應獲得 2 翻。
      */
     @Test
-    fun `test sanshoku dokoku menzen`() {
+    fun `test sanshoku doukou menzen`() {
         // 手牌：111m, 111p, 111s, 77z, 56m (自摸)
         // 3 刻子 + 1 雀頭
         val hand = FakeHandFactory.create(
@@ -54,8 +54,8 @@ class RiichiSanshokuDokokuTest : RiichiHandValueCalculatorTestBase() {
         val context = FakeRiichiHandValueContextFactory.create(hand, winningTile, isTsumo = true, isMenzen = true)
         val result = calculator.calculate(context)
 
-        val sanshokuDokokuResult = result.yakuResults.find { it.yaku == RiichiYakuType.SanshokuDokoku }
-        assertEquals(2, sanshokuDokokuResult?.han, "SanshokuDokoku should be 2 han")
+        val sanshokuDoukouResult = result.yakuResults.find { it.yaku == RiichiYakuType.SanshokuDoukou }
+        assertEquals(2, sanshokuDoukouResult?.han, "SanshokuDoukou should be 2 han")
     }
 
     /**
@@ -64,7 +64,7 @@ class RiichiSanshokuDokokuTest : RiichiHandValueCalculatorTestBase() {
      * 有副露時仍可成立三色同刻，應獲得 2 翻。
      */
     @Test
-    fun `test sanshoku dokoku with fuuro`() {
+    fun `test sanshoku doukou with fuuro`() {
         // 副露：碰 111m
         // 手牌：111p, 111s, 77z, 66z (自摸湊成刻子)
         // 副露 1 刻子 + 手牌 2 刻子 = 3 刻子
@@ -98,8 +98,8 @@ class RiichiSanshokuDokokuTest : RiichiHandValueCalculatorTestBase() {
         val context = FakeRiichiHandValueContextFactory.create(hand, winningTile, isTsumo = true, isMenzen = false)
         val result = calculator.calculate(context)
 
-        val sanshokuDokokuResult = result.yakuResults.find { it.yaku == RiichiYakuType.SanshokuDokoku }
-        assertEquals(2, sanshokuDokokuResult?.han, "SanshokuDokoku should be 2 han even with fuuro")
+        val sanshokuDoukouResult = result.yakuResults.find { it.yaku == RiichiYakuType.SanshokuDoukou }
+        assertEquals(2, sanshokuDoukouResult?.han, "SanshokuDoukou should be 2 han even with fuuro")
     }
 
     /**
@@ -108,7 +108,7 @@ class RiichiSanshokuDokokuTest : RiichiHandValueCalculatorTestBase() {
      * 只有兩組相同數字的刻子時，應不成立三色同刻。
      */
     @Test
-    fun `test sanshoku dokoku with only two pungs returns null`() {
+    fun `test sanshoku doukou with only two pungs returns null`() {
         // 手牌：111m, 111p, 234s, 77z, 66s (自摸)
         // 只有 2 組三色同刻的要素
         val hand = FakeHandFactory.create(
@@ -133,7 +133,7 @@ class RiichiSanshokuDokokuTest : RiichiHandValueCalculatorTestBase() {
         val context = FakeRiichiHandValueContextFactory.create(hand, winningTile, isTsumo = true, isMenzen = true)
         val result = calculator.calculate(context)
 
-        val sanshokuDokokuResult = result.yakuResults.find { it.yaku == RiichiYakuType.SanshokuDokoku }
-        assertNull(sanshokuDokokuResult, "Should not have SanshokuDokoku with only 2 pungs")
+        val sanshokuDoukouResult = result.yakuResults.find { it.yaku == RiichiYakuType.SanshokuDoukou }
+        assertNull(sanshokuDoukouResult, "Should not have SanshokuDoukou with only 2 pungs")
     }
 }

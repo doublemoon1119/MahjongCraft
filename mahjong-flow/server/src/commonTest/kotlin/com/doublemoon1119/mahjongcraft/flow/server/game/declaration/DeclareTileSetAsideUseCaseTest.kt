@@ -257,7 +257,7 @@ class DeclareTileSetAsideUseCaseTest {
         val winner = presentation.settlement.winners.single()
         assertEquals(pullerId, winner.responsiblePlayerId)
         assertEquals(north.id, winner.winningTileId)
-        assertTrue(winner.detailFields.toString().contains(RiichiWinSettlementIds.yakuEntry(RiichiYakuType.Ittuitsu, 2).toString()))
+        assertTrue(winner.detailFields.toString().contains(RiichiWinSettlementIds.yakuEntry(RiichiYakuType.Ittsuu, 2).toString()))
         assertTrue(!winner.detailFields.toString().contains("chankan"))
     }
 

@@ -6,7 +6,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuResult
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
 
 /**
- * 一氣通貫 (Ittuitsu) 役種檢測器。
+ * 一氣通貫 (Ittsuu) 役種檢測器。
  *
  * 萬、筒、條三種花色中，某種花色同時擁有 123、456、789 三個順子。
  * 門前清時為 2 番，副露時為 1 番。
@@ -16,7 +16,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
  * @param isMenzen 是否為門前清（無副露）。
  * @return 一氣通貫役種結果，若不符合則返回 null。
  */
-fun calculateRiichiIttuitsu(
+fun calculateRiichiIttsuu(
     hand: Hand,
     winningTile: Tile,
     isMenzen: Boolean,
@@ -31,7 +31,7 @@ fun calculateRiichiIttuitsu(
 
         if (hasLower && hasMiddle && hasUpper) {
             val han = if (isMenzen) 2 else 1
-            return RiichiYakuResult.han(RiichiYakuType.Ittuitsu, han)
+            return RiichiYakuResult.han(RiichiYakuType.Ittsuu, han)
         }
     }
 

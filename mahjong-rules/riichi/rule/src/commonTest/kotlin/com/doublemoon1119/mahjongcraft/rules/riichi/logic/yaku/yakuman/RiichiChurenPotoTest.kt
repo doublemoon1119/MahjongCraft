@@ -68,7 +68,7 @@ class RiichiChurenPotoTest : RiichiHandValueCalculatorTestBase() {
         assertTrue(result.isYakuman, "Should be double yakuman")
         assertEquals(-2, result.totalHan, "Total han should be -2 for double yakuman")
         assertEquals(1, result.yakuResults.size, "Should have 1 yaku result")
-        assertEquals(RiichiYakuType.ChurenPoto9, result.yakuResults[0].yaku, "Yaku should be ChurenPoto9")
+        assertEquals(RiichiYakuType.JunseiChurenPoto, result.yakuResults[0].yaku, "Yaku should be JunseiChurenPoto")
     }
 
     /**
@@ -154,7 +154,7 @@ class RiichiChurenPotoTest : RiichiHandValueCalculatorTestBase() {
 
         // 應該不是九蓮寶燈
         val churenPotoResult =
-            result.yakuResults.find { it.yaku == RiichiYakuType.ChurenPoto || it.yaku == RiichiYakuType.ChurenPoto9 }
+            result.yakuResults.find { it.yaku == RiichiYakuType.ChurenPoto || it.yaku == RiichiYakuType.JunseiChurenPoto }
         assertNull(churenPotoResult, "Should return null when not menzen")
     }
 
@@ -190,7 +190,7 @@ class RiichiChurenPotoTest : RiichiHandValueCalculatorTestBase() {
         val result = calculator.calculate(context)
 
         val churenPotoResult =
-            result.yakuResults.find { it.yaku == RiichiYakuType.ChurenPoto || it.yaku == RiichiYakuType.ChurenPoto9 }
+            result.yakuResults.find { it.yaku == RiichiYakuType.ChurenPoto || it.yaku == RiichiYakuType.JunseiChurenPoto }
         assertNull(churenPotoResult, "Should return null when hand has mixed suits")
     }
 
@@ -226,7 +226,7 @@ class RiichiChurenPotoTest : RiichiHandValueCalculatorTestBase() {
         val result = calculator.calculate(context)
 
         val churenPotoResult =
-            result.yakuResults.find { it.yaku == RiichiYakuType.ChurenPoto || it.yaku == RiichiYakuType.ChurenPoto9 }
+            result.yakuResults.find { it.yaku == RiichiYakuType.ChurenPoto || it.yaku == RiichiYakuType.JunseiChurenPoto }
         assertNull(churenPotoResult, "Should return null when hand lacks 111 or 999")
     }
 }

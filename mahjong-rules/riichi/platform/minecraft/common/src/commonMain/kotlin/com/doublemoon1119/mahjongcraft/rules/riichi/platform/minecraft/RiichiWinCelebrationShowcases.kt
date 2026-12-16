@@ -32,17 +32,17 @@ private data class RiichiYakumanShowcase(
 
 /** 日麻役滿展示，依挑選優先序由高到低排列。 */
 private val YAKUMAN_SHOWCASES = listOf(
-    RiichiYakumanShowcase(RiichiYakuType.KokushiMusou13, RiichiShowcaseTranslationKeys.KOKUSHI_MUSOU_13_WAIT, "mahjongcraft:textures/showcase/riichi/kokushi_musou_13_wait.png"),
-    RiichiYakumanShowcase(RiichiYakuType.ChurenPoto9, RiichiShowcaseTranslationKeys.JUNSEI_CHUREN_POTO, "mahjongcraft:textures/showcase/riichi/junsei_churen_poto.png"),
+    RiichiYakumanShowcase(RiichiYakuType.KokushiMusou13Wait, RiichiShowcaseTranslationKeys.KOKUSHI_MUSOU_13_WAIT, "mahjongcraft:textures/showcase/riichi/kokushi_musou_13_wait.png"),
+    RiichiYakumanShowcase(RiichiYakuType.JunseiChurenPoto, RiichiShowcaseTranslationKeys.JUNSEI_CHUREN_POTO, "mahjongcraft:textures/showcase/riichi/junsei_churen_poto.png"),
     RiichiYakumanShowcase(RiichiYakuType.SuuankouTanki, RiichiShowcaseTranslationKeys.SUUANKOU_TANKI, "mahjongcraft:textures/showcase/riichi/suuankou_tanki.png"),
     RiichiYakumanShowcase(RiichiYakuType.Daisuushii, RiichiShowcaseTranslationKeys.DAISUUSHII, "mahjongcraft:textures/showcase/riichi/daisuushii.png"),
     RiichiYakumanShowcase(RiichiYakuType.KokushiMusou, RiichiShowcaseTranslationKeys.KOKUSHI_MUSOU, "mahjongcraft:textures/showcase/riichi/kokushi_musou.png"),
     RiichiYakumanShowcase(RiichiYakuType.ChurenPoto, RiichiShowcaseTranslationKeys.CHUREN_POTO, "mahjongcraft:textures/showcase/riichi/churen_poto.png"),
     RiichiYakumanShowcase(RiichiYakuType.Tsuuiisou, RiichiShowcaseTranslationKeys.TSUUIISOU, "mahjongcraft:textures/showcase/riichi/tsuuiisou.png"),
-    RiichiYakumanShowcase(RiichiYakuType.Ryuuuiisou, RiichiShowcaseTranslationKeys.RYUUIISOU, "mahjongcraft:textures/showcase/riichi/ryuuiisou.png"),
+    RiichiYakumanShowcase(RiichiYakuType.Ryuuiisou, RiichiShowcaseTranslationKeys.RYUUIISOU, "mahjongcraft:textures/showcase/riichi/ryuuiisou.png"),
     RiichiYakumanShowcase(RiichiYakuType.Suuankou, RiichiShowcaseTranslationKeys.SUUANKOU, "mahjongcraft:textures/showcase/riichi/suuankou.png"),
-    RiichiYakumanShowcase(RiichiYakuType.Sukantsu, RiichiShowcaseTranslationKeys.SUUKANTSU, "mahjongcraft:textures/showcase/riichi/suukantsu.png"),
-    RiichiYakumanShowcase(RiichiYakuType.Shousuushi, RiichiShowcaseTranslationKeys.SHOUSUUSHII, "mahjongcraft:textures/showcase/riichi/shousuushii.png"),
+    RiichiYakumanShowcase(RiichiYakuType.Suukantsu, RiichiShowcaseTranslationKeys.SUUKANTSU, "mahjongcraft:textures/showcase/riichi/suukantsu.png"),
+    RiichiYakumanShowcase(RiichiYakuType.Shousuushii, RiichiShowcaseTranslationKeys.SHOUSUUSHII, "mahjongcraft:textures/showcase/riichi/shousuushii.png"),
     RiichiYakumanShowcase(RiichiYakuType.Daisangen, RiichiShowcaseTranslationKeys.DAISANGEN, "mahjongcraft:textures/showcase/riichi/daisangen.png"),
     RiichiYakumanShowcase(RiichiYakuType.Chinroutou, RiichiShowcaseTranslationKeys.CHINROUTOU, "mahjongcraft:textures/showcase/riichi/chinroutou.png"),
     RiichiYakumanShowcase(RiichiYakuType.Tenhou, RiichiShowcaseTranslationKeys.TENHOU, "mahjongcraft:textures/showcase/riichi/tenhou.png"),
@@ -52,5 +52,5 @@ private val YAKUMAN_SHOWCASES = listOf(
     RiichiYakumanShowcase(RiichiYakuType.Daisharin, RiichiShowcaseTranslationKeys.DAISHARIN, "mahjongcraft:textures/showcase/riichi/daisharin.png"),
     RiichiYakumanShowcase(RiichiYakuType.Daichikurin, RiichiShowcaseTranslationKeys.DAICHIKURIN, "mahjongcraft:textures/showcase/riichi/daichikurin.png"),
     RiichiYakumanShowcase(RiichiYakuType.Daisuurin, RiichiShowcaseTranslationKeys.DAISUURIN, "mahjongcraft:textures/showcase/riichi/daisuurin.png"),
-    RiichiYakumanShowcase(RiichiYakuType.IshinoUeSannen, RiichiShowcaseTranslationKeys.ISHI_NO_UE_NI_MO_SANNEN, "mahjongcraft:textures/showcase/riichi/ishi_no_ue_ni_mo_sannen.png"),
+    RiichiYakumanShowcase(RiichiYakuType.IshiNoUeNiMoSannen, RiichiShowcaseTranslationKeys.ISHI_NO_UE_NI_MO_SANNEN, "mahjongcraft:textures/showcase/riichi/ishi_no_ue_ni_mo_sannen.png"),
 )

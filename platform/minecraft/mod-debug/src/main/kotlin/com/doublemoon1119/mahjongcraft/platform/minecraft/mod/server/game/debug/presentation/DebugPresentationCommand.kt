@@ -652,13 +652,13 @@ class DebugPresentationCommand(
                 listOf(
                     RiichiYakuType.Riichi to 1,
                     RiichiYakuType.Ippatsu to 1,
-                    RiichiYakuType.Menzentsumo to 1,
+                    RiichiYakuType.MenzenTsumo to 1,
                     RiichiYakuType.Pinfu to 1,
                     RiichiYakuType.Tanyao to 1,
                     RiichiYakuType.Iipeikou to 1,
                     RiichiYakuType.SanshokuDoujun to 2,
-                    RiichiYakuType.Ittuitsu to 2,
-                    RiichiYakuType.Honchan to 2,
+                    RiichiYakuType.Ittsuu to 2,
+                    RiichiYakuType.Chanta to 2,
                     RiichiYakuType.Toitoi to 2,
                     RiichiYakuType.Honitsu to 3,
                     RiichiYakuType.Chinitsu to 6,
@@ -694,7 +694,7 @@ class DebugPresentationCommand(
                             value = WinSettlementDetailValue.Entries(
                                 entries = if (yakuman) {
                                     listOf(
-                                        RiichiWinSettlementIds.yakumanEntry(RiichiYakuType.KokushiMusou13, 2),
+                                        RiichiWinSettlementIds.yakumanEntry(RiichiYakuType.KokushiMusou13Wait, 2),
                                         RiichiWinSettlementIds.yakumanEntry(RiichiYakuType.Daisangen, 1),
                                     )
                                 } else if (preview != WinSettlementPreview.NAGASHI) {
@@ -1411,7 +1411,7 @@ class DebugPresentationCommand(
         val DEFAULT_SHOWCASE_CUE: String = RiichiWinCelebrationCueIds.yakuman(RiichiYakuType.KokushiMusou)
 
         /** `showcase melds` 省略 cue 時使用的演出。 */
-        val MELD_SHOWCASE_CUE: String = RiichiWinCelebrationCueIds.yakuman(RiichiYakuType.Sukantsu)
+        val MELD_SHOWCASE_CUE: String = RiichiWinCelebrationCueIds.yakuman(RiichiYakuType.Suukantsu)
 
         /** `showcase melds` 的單騎待牌，也是和牌張。 */
         const val MELD_SHOWCASE_WAIT_ASSET: String = "north"

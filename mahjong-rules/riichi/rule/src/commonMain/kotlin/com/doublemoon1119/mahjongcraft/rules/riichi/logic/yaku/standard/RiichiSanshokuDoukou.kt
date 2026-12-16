@@ -8,7 +8,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuResult
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
 
 /**
- * 三色同刻 (Sanshoku Dokoku) 役種檢測器。
+ * 三色同刻 (Sanshoku Doukou) 役種檢測器。
  *
  * 三色同刻是立直麻將中的二翻役，條件如下：
  * 手牌中含有三組相同數字但不同花色的刻子（或槓）。
@@ -19,7 +19,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
  * @param handStructure 手牌結構（由 [RiichiHandDecomposer] 分割後的結果）。
  * @return 三色同刻役種結果，若不符合則返回 null。
  */
-fun calculateRiichiSanshokuDokoku(
+fun calculateRiichiSanshokuDoukou(
     handStructure: RiichiHandStructure,
 ): RiichiYakuResult? {
     val standard = handStructure as? RiichiHandStructure.Standard ?: return null
@@ -49,7 +49,7 @@ fun calculateRiichiSanshokuDokoku(
     for ((_, tilesInGroup) in groupedByValue) {
         val suits = tilesInGroup.map { it.suit }.toSet()
         if (suits.size >= 3) {
-            return RiichiYakuResult.han(RiichiYakuType.SanshokuDokoku, 2)
+            return RiichiYakuResult.han(RiichiYakuType.SanshokuDoukou, 2)
         }
     }
 

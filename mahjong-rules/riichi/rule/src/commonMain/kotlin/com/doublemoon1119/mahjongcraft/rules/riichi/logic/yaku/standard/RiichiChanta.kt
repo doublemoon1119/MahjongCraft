@@ -8,7 +8,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuResult
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
 
 /**
- * 混全帶么九 (Honchan) 役種檢測器。
+ * 混全帶么九 (Chanta) 役種檢測器。
  *
  * 混全帶么九是立直麻將中的役種，條件如下：
  * - 門前清：2 翻
@@ -21,7 +21,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
  * @param isMenzen 是否為門前清（門前清則為 2 翻，否則為 1 翻）。
  * @return 混全帶么九役種結果，若不符合則返回 null。
  */
-fun calculateRiichiHonchan(
+fun calculateRiichiChanta(
     handStructure: RiichiHandStructure,
     isMenzen: Boolean,
 ): RiichiYakuResult? {
@@ -64,5 +64,5 @@ fun calculateRiichiHonchan(
     }
 
     val han = if (isMenzen) 2 else 1
-    return RiichiYakuResult.han(RiichiYakuType.Honchan, han)
+    return RiichiYakuResult.han(RiichiYakuType.Chanta, han)
 }

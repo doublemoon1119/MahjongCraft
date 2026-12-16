@@ -38,7 +38,7 @@ enum class RiichiYakuType(
     /** 立直 (Riichi) - 1 翻 */
     Riichi,
 
-    /** 雙立直 (Riichi) - 2 翻 */
+    /** 雙立直 (Double Riichi) - 2 翻 */
     DoubleRiichi,
 
     /** 一發 (Ippatsu) - 1 翻 */
@@ -56,8 +56,8 @@ enum class RiichiYakuType(
     /** 搶槓 (Chankan) - 1 翻 */
     Chankan,
 
-    /** 門前清自摸 (Menzentsumo) - 1 翻 */
-    Menzentsumo,
+    /** 門前清自摸 (Menzen Tsumo) - 1 翻 */
+    MenzenTsumo,
 
     /** 對對胡 (Toitoi) - 2 翻 */
     Toitoi,
@@ -68,14 +68,14 @@ enum class RiichiYakuType(
     /** 三杠子 (Sankantsu) - 2 翻 */
     Sankantsu,
 
-    /** 三色同刻 (Sanshoku Dokoku) - 2 翻 */
-    SanshokuDokoku,
+    /** 三色同刻 (Sanshoku Doukou) - 2 翻 */
+    SanshokuDoukou,
 
     /** 三色同順 (Sanshoku Doujun) - 1 翻（副露）/ 2 翻（門前清） */
     SanshokuDoujun,
 
-    /** 混全帶么九 (Honchan) - 1 翻（副露）/ 2 翻（門前清） */
-    Honchan,
+    /** 混全帶么九 (Chanta) - 1 翻（副露）/ 2 翻（門前清） */
+    Chanta,
 
     /** 純全帶么九 (Junchan) - 2 翻（副露）/ 3 翻（門前清） */
     Junchan,
@@ -86,8 +86,8 @@ enum class RiichiYakuType(
     /** 兩杯口 (Ryanpeikou) - 3 翻 */
     Ryanpeikou,
 
-    /** 一氣通貫 (Ittuitsu) - 1 翻（副露）/ 2 翻（門前清） */
-    Ittuitsu,
+    /** 一氣通貫 (Ittsuu) - 1 翻（副露）/ 2 翻（門前清） */
+    Ittsuu,
 
     /** 混老頭 (Honroutou) - 2 翻 */
     Honroutou,
@@ -106,7 +106,7 @@ enum class RiichiYakuType(
     /** 場風 (Bakaze) - 1 翻 */
     RoundWind,
 
-    /** 自風 (Tonmyakze) - 1 翻 */
+    /** 自風 (Jikaze) - 1 翻 */
     SeatWind,
 
     /** 役牌：白 (Haku) - 1 翻 */
@@ -128,17 +128,17 @@ enum class RiichiYakuType(
     /** 字一色 (Tsuuiisou) - 役滿 */
     Tsuuiisou,
 
-    /** 綠一色 (Ryuuuiisou) - 役滿 */
-    Ryuuuiisou,
+    /** 綠一色 (Ryuuiisou) - 役滿 */
+    Ryuuiisou,
 
     /** 四暗刻 (Suuankou) - 役滿 */
     Suuankou,
 
-    /** 四杠子 (Sukantsu) - 役滿 */
-    Sukantsu,
+    /** 四杠子 (Suukantsu) - 役滿 */
+    Suukantsu,
 
-    /** 小四喜 (Shousuushi) - 役滿 */
-    Shousuushi,
+    /** 小四喜 (Shousuushii) - 役滿 */
+    Shousuushii,
 
     /** 大三元 (Daisangen) - 役滿 */
     Daisangen,
@@ -154,10 +154,10 @@ enum class RiichiYakuType(
 
     // ===== 雙倍役滿 =====
     /** 國士無雙十三面 (Kokushi Musou 13-men) - 雙倍役滿 */
-    KokushiMusou13,
+    KokushiMusou13Wait,
 
     /** 九蓮寶燈九面 (Churen Poto 9-men) - 雙倍役滿 */
-    ChurenPoto9,
+    JunseiChurenPoto,
 
     /** 四暗刻單騎 (Suuankou Tanki) - 雙倍役滿 */
     SuuankouTanki,
@@ -203,7 +203,7 @@ enum class RiichiYakuType(
     Daisuurin(isLocal = true),
 
     /** 石上三年 (Ishi no Ue ni mo Sannen) - 役滿：雙立直後以海底自摸或河底榮和。 */
-    IshinoUeSannen(isLocal = true),
+    IshiNoUeNiMoSannen(isLocal = true),
 
     /** 大七星 (Daichisei) - 雙倍役滿：七種字牌各一對的七對子。 */
     Daichisei(isLocal = true),

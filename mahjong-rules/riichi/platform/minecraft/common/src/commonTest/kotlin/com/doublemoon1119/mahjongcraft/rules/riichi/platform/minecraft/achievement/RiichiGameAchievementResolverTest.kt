@@ -181,16 +181,16 @@ class RiichiGameAchievementResolverTest {
             RiichiYakuType.KokushiMusou,
             RiichiYakuType.ChurenPoto,
             RiichiYakuType.Tsuuiisou,
-            RiichiYakuType.Ryuuuiisou,
+            RiichiYakuType.Ryuuiisou,
             RiichiYakuType.Suuankou,
-            RiichiYakuType.Sukantsu,
-            RiichiYakuType.Shousuushi,
+            RiichiYakuType.Suukantsu,
+            RiichiYakuType.Shousuushii,
             RiichiYakuType.Daisangen,
             RiichiYakuType.Chinroutou,
             RiichiYakuType.Tenhou,
             RiichiYakuType.Chiihou,
-            RiichiYakuType.KokushiMusou13,
-            RiichiYakuType.ChurenPoto9,
+            RiichiYakuType.KokushiMusou13Wait,
+            RiichiYakuType.JunseiChurenPoto,
             RiichiYakuType.SuuankouTanki,
             RiichiYakuType.Daisuushii,
         )
@@ -631,5 +631,5 @@ class RiichiGameAchievementResolverTest {
     )
 
     /** 測試用的雙倍役滿役種。 */
-    private val doubleYakuman = setOf(RiichiYakuType.KokushiMusou13, RiichiYakuType.ChurenPoto9, RiichiYakuType.SuuankouTanki, RiichiYakuType.Daisuushii, RiichiYakuType.Daichisei)
+    private val doubleYakuman = setOf(RiichiYakuType.KokushiMusou13Wait, RiichiYakuType.JunseiChurenPoto, RiichiYakuType.SuuankouTanki, RiichiYakuType.Daisuushii, RiichiYakuType.Daichisei)
 }

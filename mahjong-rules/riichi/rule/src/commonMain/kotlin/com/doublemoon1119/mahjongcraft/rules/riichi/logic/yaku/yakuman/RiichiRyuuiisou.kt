@@ -6,7 +6,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuResult
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
 
 /**
- * 綠一色 (Ryuuuiisou / All Green) 役滿檢測器。
+ * 綠一色 (Ryuuiisou / All Green) 役滿檢測器。
  *
  * 綠一色是立直麻將中的役滿，條件如下：
  * - 手牌的全部 14 張牌都必須是綠牌
@@ -21,7 +21,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
  * @param winningTile 胡牌張。
  * @return 綠一色役滿結果，若不符合則返回 null。
  */
-fun calculateRiichiRyuuuiisou(
+fun calculateRiichiRyuuiisou(
     hand: Hand,
     winningTile: Tile,
 ): RiichiYakuResult? {
@@ -49,5 +49,5 @@ fun calculateRiichiRyuuuiisou(
     // 有非綠牌直接回傳 null
     if (!allAreGreen) return null
 
-    return RiichiYakuResult.yakuman(RiichiYakuType.Ryuuuiisou)
+    return RiichiYakuResult.yakuman(RiichiYakuType.Ryuuiisou)
 }

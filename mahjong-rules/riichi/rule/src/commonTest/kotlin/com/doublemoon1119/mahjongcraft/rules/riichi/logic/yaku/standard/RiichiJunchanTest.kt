@@ -96,7 +96,7 @@ class RiichiJunchanTest : RiichiHandValueCalculatorTestBase() {
 
     @Test
     fun `test junchan with honor tiles returns null`() {
-        // 手牌：含有字牌，應該是 Honchan 不是 Junchan
+        // 手牌：含有字牌，應該是 Chanta 不是 Junchan
         val hand = FakeHandFactory.create(
             tiles = listOf(
                 Tile.Numeric(Tile.Suit.Character, 1),

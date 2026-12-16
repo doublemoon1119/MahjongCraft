@@ -19,12 +19,12 @@ import kotlin.test.assertTrue
  * 綠一色役種檢測測試。
  *
  * 測試以下役種：
- * - 綠一色 (Ryuuuiisou) - 役滿
+ * - 綠一色 (Ryuuiisou) - 役滿
  *
- * @see calculateRiichiRyuuuiisou
+ * @see calculateRiichiRyuuiisou
  * @see RiichiHandValueCalculator
  */
-class RiichiRyuuuiisouTest : RiichiHandValueCalculatorTestBase() {
+class RiichiRyuuiisouTest : RiichiHandValueCalculatorTestBase() {
 
     /**
      * 測試綠一色 - 全部為綠牌（標準型）。
@@ -34,7 +34,7 @@ class RiichiRyuuuiisouTest : RiichiHandValueCalculatorTestBase() {
      * 應為 綠一色
      */
     @Test
-    fun `test ryuuuiisou all green tiles standard`() {
+    fun `test ryuuiisou all green tiles standard`() {
         val hand = FakeHandFactory.create(
             tiles = listOf(
                 // 刻子：2s 2s 2s
@@ -60,12 +60,12 @@ class RiichiRyuuuiisouTest : RiichiHandValueCalculatorTestBase() {
         // 胡牌：發
         val winningTile = Tile.Honor.Green
 
-        val result = calculateRiichiRyuuuiisou(hand, winningTile)
+        val result = calculateRiichiRyuuiisou(hand, winningTile)
 
-        assertTrue(result != null, "Should be Ryuuuiisou")
-        assertEquals(RiichiYakuType.Ryuuuiisou, result.yaku, "Yaku type should be Ryuuuiisou")
+        assertTrue(result != null, "Should be Ryuuiisou")
+        assertEquals(RiichiYakuType.Ryuuiisou, result.yaku, "Yaku type should be Ryuuiisou")
         assertTrue(result.isYakuman, "Should be yakuman")
-        assertEquals(-1, result.han, "Han should be -1 for Ryuuuiisou")
+        assertEquals(-1, result.han, "Han should be -1 for Ryuuiisou")
     }
 
     /**
@@ -76,7 +76,7 @@ class RiichiRyuuuiisouTest : RiichiHandValueCalculatorTestBase() {
      * 應為 綠一色
      */
     @Test
-    fun `test ryuuuiisou with fuuro`() {
+    fun `test ryuuiisou with fuuro`() {
         val hand = FakeHandFactory.create(
             tiles = listOf(
                 // 刻子：3s 3s 3s
@@ -110,10 +110,10 @@ class RiichiRyuuuiisouTest : RiichiHandValueCalculatorTestBase() {
         // 胡牌：6s
         val winningTile = Tile.Numeric(Tile.Suit.Bamboo, 6)
 
-        val result = calculateRiichiRyuuuiisou(hand, winningTile)
+        val result = calculateRiichiRyuuiisou(hand, winningTile)
 
-        assertTrue(result != null, "Should be Ryuuuiisou with fuuro")
-        assertEquals(RiichiYakuType.Ryuuuiisou, result.yaku, "Yaku type should be Ryuuuiisou")
+        assertTrue(result != null, "Should be Ryuuiisou with fuuro")
+        assertEquals(RiichiYakuType.Ryuuiisou, result.yaku, "Yaku type should be Ryuuiisou")
         assertTrue(result.isYakuman, "Should be yakuman")
     }
 
@@ -125,7 +125,7 @@ class RiichiRyuuuiisouTest : RiichiHandValueCalculatorTestBase() {
      * 應為 非綠一色
      */
     @Test
-    fun `test non-ryuuuiisou contains non-green tiles returns null`() {
+    fun `test non-ryuuiisou contains non-green tiles returns null`() {
         val hand = FakeHandFactory.create(
             tiles = listOf(
                 // 刻子：2s 2s 2s
@@ -150,7 +150,7 @@ class RiichiRyuuuiisouTest : RiichiHandValueCalculatorTestBase() {
         )
         val winningTile = Tile.Numeric(Tile.Suit.Bamboo, 1)
 
-        val result = calculateRiichiRyuuuiisou(hand, winningTile)
+        val result = calculateRiichiRyuuiisou(hand, winningTile)
 
         assertNull(result, "Should return null when hand contains non-green tiles")
     }
@@ -163,7 +163,7 @@ class RiichiRyuuuiisouTest : RiichiHandValueCalculatorTestBase() {
      * 應為 綠一色
      */
     @Test
-    fun `test non-ryuuuiisou contains other honor tiles returns null`() {
+    fun `test non-ryuuiisou contains other honor tiles returns null`() {
         val hand = FakeHandFactory.create(
             tiles = listOf(
                 // 刻子：2s 2s 2s
@@ -189,7 +189,7 @@ class RiichiRyuuuiisouTest : RiichiHandValueCalculatorTestBase() {
         // 胡牌：東 (非綠牌)
         val winningTile = Tile.Honor.East
 
-        val result = calculateRiichiRyuuuiisou(hand, winningTile)
+        val result = calculateRiichiRyuuiisou(hand, winningTile)
 
         assertNull(result, "Should return null when winning tile is not green")
     }
@@ -198,7 +198,7 @@ class RiichiRyuuuiisouTest : RiichiHandValueCalculatorTestBase() {
      * 測試綠一色 - 透過 RiichiHandValueCalculator 整合測試。
      */
     @Test
-    fun `test ryuuuiisou via calculator`() {
+    fun `test ryuuiisou via calculator`() {
         val hand = FakeHandFactory.create(
             tiles = listOf(
                 // 刻子：2s 2s 2s
@@ -230,14 +230,14 @@ class RiichiRyuuuiisouTest : RiichiHandValueCalculatorTestBase() {
         assertTrue(result.isYakuman, "Should be yakuman")
         assertEquals(-1, result.totalHan, "Total han should be -1")
         assertEquals(1, result.yakuResults.size, "Should have 1 yaku result")
-        assertEquals(RiichiYakuType.Ryuuuiisou, result.yakuResults[0].yaku, "Yaku should be Ryuuuiisou")
+        assertEquals(RiichiYakuType.Ryuuiisou, result.yakuResults[0].yaku, "Yaku should be Ryuuiisou")
     }
 
     /**
      * 測試綠一色 - 含副露透過 RiichiHandValueCalculator 整合測試。
      */
     @Test
-    fun `test ryuuuiisou with fuuro via calculator`() {
+    fun `test ryuuiisou with fuuro via calculator`() {
         val hand = FakeHandFactory.create(
             tiles = listOf(
                 // 刻子：3s 3s 3s
@@ -282,6 +282,6 @@ class RiichiRyuuuiisouTest : RiichiHandValueCalculatorTestBase() {
         assertTrue(result.isYakuman, "Should be yakuman")
         assertEquals(-1, result.totalHan, "Total han should be -1")
         assertEquals(1, result.yakuResults.size, "Should have 1 yaku result")
-        assertEquals(RiichiYakuType.Ryuuuiisou, result.yakuResults[0].yaku, "Yaku should be Ryuuuiisou")
+        assertEquals(RiichiYakuType.Ryuuiisou, result.yakuResults[0].yaku, "Yaku should be Ryuuiisou")
     }
 }

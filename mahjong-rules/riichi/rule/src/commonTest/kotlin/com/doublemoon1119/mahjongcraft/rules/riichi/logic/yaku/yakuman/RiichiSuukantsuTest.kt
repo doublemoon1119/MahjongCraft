@@ -19,14 +19,14 @@ import kotlin.test.assertTrue
  * 四杠子役種檢測測試。
  *
  * 測試以下役種：
- * - 四杠子 (Sukantsu) - 役滿
+ * - 四杠子 (Suukantsu) - 役滿
  *
  * 四杠子的手牌結構必須是「4 面子 + 1 雀頭」，且這 4 個面子全部都是槓子。
  *
- * @see calculateRiichiSukantsu
+ * @see calculateRiichiSuukantsu
  * @see RiichiHandValueCalculator
  */
-class RiichiSukantsuTest : RiichiHandValueCalculatorTestBase() {
+class RiichiSuukantsuTest : RiichiHandValueCalculatorTestBase() {
 
     /**
      * 測試四杠子 - 3 個暗槓 + 1 個明槓。
@@ -95,7 +95,7 @@ class RiichiSukantsuTest : RiichiHandValueCalculatorTestBase() {
 
         assertTrue(result.isYakuman, "Should be yakuman")
         assertEquals(-1, result.totalHan, "Total han should be -1 (yakuman)")
-        assertTrue(result.yakuResults.any { it.yaku == RiichiYakuType.Sukantsu }, "Should have Sukantsu")
+        assertTrue(result.yakuResults.any { it.yaku == RiichiYakuType.Suukantsu }, "Should have Suukantsu")
     }
 
     /**
@@ -162,7 +162,7 @@ class RiichiSukantsuTest : RiichiHandValueCalculatorTestBase() {
         val result = calculator.calculate(context)
 
         assertTrue(result.isYakuman, "Should be yakuman")
-        assertTrue(result.yakuResults.any { it.yaku == RiichiYakuType.Sukantsu }, "Should have Sukantsu")
+        assertTrue(result.yakuResults.any { it.yaku == RiichiYakuType.Suukantsu }, "Should have Suukantsu")
     }
 
     /**
@@ -171,7 +171,7 @@ class RiichiSukantsuTest : RiichiHandValueCalculatorTestBase() {
      * 只有 3 個槓，應為三杠子而非四杠子。
      */
     @Test
-    fun `test non-sukantsu with only three kans returns null`() {
+    fun `test non-suukantsu with only three kans returns null`() {
         val hand = FakeHandFactory.create(
             tiles = listOf(
                 // 面子：2p 3p 4p
@@ -220,8 +220,8 @@ class RiichiSukantsuTest : RiichiHandValueCalculatorTestBase() {
         val result = calculator.calculate(context)
 
         assertNull(
-            actual = result.yakuResults.find { it.yaku == RiichiYakuType.Sukantsu },
-            message = "Should not have Sukantsu with only 3 kans",
+            actual = result.yakuResults.find { it.yaku == RiichiYakuType.Suukantsu },
+            message = "Should not have Suukantsu with only 3 kans",
         )
         assertTrue(result.yakuResults.any { it.yaku == RiichiYakuType.Sankantsu }, "Should have Sankantsu with 3 kans")
     }
@@ -232,7 +232,7 @@ class RiichiSukantsuTest : RiichiHandValueCalculatorTestBase() {
      * 有 4 個面子，但其中有順子，不是全部都是槓子。
      */
     @Test
-    fun `test non-sukantsu with non-kan mentsu returns null`() {
+    fun `test non-suukantsu with non-kan mentsu returns null`() {
         val hand = FakeHandFactory.create(
             tiles = listOf(
                 // 面子：2p 3p 4p
@@ -282,8 +282,8 @@ class RiichiSukantsuTest : RiichiHandValueCalculatorTestBase() {
         val result = calculator.calculate(context)
 
         assertNull(
-            actual = result.yakuResults.find { it.yaku == RiichiYakuType.Sukantsu },
-            message = "Should not have Sukantsu with non-kan mentsu",
+            actual = result.yakuResults.find { it.yaku == RiichiYakuType.Suukantsu },
+            message = "Should not have Suukantsu with non-kan mentsu",
         )
     }
 }

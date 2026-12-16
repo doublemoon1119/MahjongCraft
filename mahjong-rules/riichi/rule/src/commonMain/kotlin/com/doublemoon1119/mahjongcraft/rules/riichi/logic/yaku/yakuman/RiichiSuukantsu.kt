@@ -7,7 +7,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuResult
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
 
 /**
- * 四杠子 (Sukantsu / Four Quads) 役滿檢測器。
+ * 四杠子 (Suukantsu / Four Quads) 役滿檢測器。
  *
  * 四杠子是立直麻將中的役滿，條件如下：
  * 手牌由四個面子加一個雀頭組成，且這四個面子全部都是槓子。
@@ -24,7 +24,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
  * @param handStructure 手牌結構（由 [RiichiHandDecomposer] 分割後的結果）。
  * @return 四杠子役滿結果，若不符合則返回 null。
  */
-fun calculateRiichiSukantsu(
+fun calculateRiichiSuukantsu(
     handStructure: RiichiHandStructure,
 ): RiichiYakuResult? {
     val standard = handStructure as? RiichiHandStructure.Standard ?: return null
@@ -41,7 +41,7 @@ fun calculateRiichiSukantsu(
 
     // 四杠子需要 4 個面子全部都是槓子
     if (kanCount == 4 && allMentsus.size == 4) {
-        return RiichiYakuResult.yakuman(RiichiYakuType.Sukantsu)
+        return RiichiYakuResult.yakuman(RiichiYakuType.Suukantsu)
     }
 
     return null

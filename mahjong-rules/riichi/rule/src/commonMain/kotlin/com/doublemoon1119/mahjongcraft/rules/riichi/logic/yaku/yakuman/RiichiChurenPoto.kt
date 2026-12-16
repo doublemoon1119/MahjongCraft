@@ -90,13 +90,13 @@ fun calculateRiichiChurenPoto(
     val oneCount13 = tileCounts13[Tile.Numeric(suit, 1)] ?: 0
     val nineCount13 = tileCounts13[Tile.Numeric(suit, 9)] ?: 0
 
-    val isChurenPoto9 = (oneCount13 == 3) &&
+    val isJunseiChurenPoto = (oneCount13 == 3) &&
         (nineCount13 == 3) &&
         (2..8).all { tileCounts13[Tile.Numeric(suit, it)] == 1 }
 
-    return if (isChurenPoto9) {
+    return if (isJunseiChurenPoto) {
         // 九蓮寶燈九面 - 雙倍役滿
-        RiichiYakuResult.doubleYakuman(RiichiYakuType.ChurenPoto9)
+        RiichiYakuResult.doubleYakuman(RiichiYakuType.JunseiChurenPoto)
     } else {
         // 一般九蓮寶燈 - 役滿
         RiichiYakuResult.yakuman(RiichiYakuType.ChurenPoto)

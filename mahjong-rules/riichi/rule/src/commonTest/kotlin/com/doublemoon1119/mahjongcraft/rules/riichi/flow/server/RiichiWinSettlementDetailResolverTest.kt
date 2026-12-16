@@ -125,7 +125,7 @@ class RiichiWinSettlementDetailResolverTest {
     fun `yakuman win lists multipliers and the yakuman total`() {
         val state = FakeRiichiTableStateFactory.create(config = config)
         val result = RiichiHandValueResult(
-            yakuResults = listOf(RiichiYakuResult.doubleYakuman(RiichiYakuType.KokushiMusou13), RiichiYakuResult.yakuman(RiichiYakuType.Tenhou)),
+            yakuResults = listOf(RiichiYakuResult.doubleYakuman(RiichiYakuType.KokushiMusou13Wait), RiichiYakuResult.yakuman(RiichiYakuType.Tenhou)),
             totalHan = -3,
             totalFu = 0,
             pointResult = RiichiPointResult.Ron(96000),
@@ -136,7 +136,7 @@ class RiichiWinSettlementDetailResolverTest {
         assertEquals(
             expected = WinSettlementDetailValue.Entries(
                 entries = listOf(
-                    RiichiWinSettlementIds.yakumanEntry(RiichiYakuType.KokushiMusou13, 2),
+                    RiichiWinSettlementIds.yakumanEntry(RiichiYakuType.KokushiMusou13Wait, 2),
                     RiichiWinSettlementIds.yakumanEntry(RiichiYakuType.Tenhou, 1),
                 ),
             ),

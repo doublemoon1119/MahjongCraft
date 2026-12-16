@@ -179,8 +179,8 @@ internal enum class RiichiCatalogueYaku(
     /** Chankan 的說明對照。 */
     Chankan(RiichiYakuType.Chankan, MahjongCraftMetadata.id("riichi/catalogue/chankan"), "mahjongcraft.riichi.rule_catalogue.entry.chankan.description", RiichiCatalogueCategory.Han1, RiichiCatalogueKeys.HAN_1),
 
-    /** Menzentsumo 的說明對照。 */
-    Menzentsumo(RiichiYakuType.Menzentsumo, MahjongCraftMetadata.id("riichi/catalogue/menzen_tsumo"), "mahjongcraft.riichi.rule_catalogue.entry.menzen_tsumo.description", RiichiCatalogueCategory.Han1, RiichiCatalogueKeys.HAN_1, RiichiCatalogueKeys.CLOSED_ONLY),
+    /** MenzenTsumo 的說明對照。 */
+    MenzenTsumo(RiichiYakuType.MenzenTsumo, MahjongCraftMetadata.id("riichi/catalogue/menzen_tsumo"), "mahjongcraft.riichi.rule_catalogue.entry.menzen_tsumo.description", RiichiCatalogueCategory.Han1, RiichiCatalogueKeys.HAN_1, RiichiCatalogueKeys.CLOSED_ONLY),
 
     /** Toitoi 的說明對照。 */
     Toitoi(RiichiYakuType.Toitoi, MahjongCraftMetadata.id("riichi/catalogue/toitoi"), "mahjongcraft.riichi.rule_catalogue.entry.toitoi.description", RiichiCatalogueCategory.Han2, RiichiCatalogueKeys.HAN_2),
@@ -191,14 +191,14 @@ internal enum class RiichiCatalogueYaku(
     /** Sankantsu 的說明對照。 */
     Sankantsu(RiichiYakuType.Sankantsu, MahjongCraftMetadata.id("riichi/catalogue/sankantsu"), "mahjongcraft.riichi.rule_catalogue.entry.sankantsu.description", RiichiCatalogueCategory.Han2, RiichiCatalogueKeys.HAN_2),
 
-    /** SanshokuDokoku 的說明對照。 */
-    SanshokuDokoku(RiichiYakuType.SanshokuDokoku, MahjongCraftMetadata.id("riichi/catalogue/sanshoku_doukou"), "mahjongcraft.riichi.rule_catalogue.entry.sanshoku_doukou.description", RiichiCatalogueCategory.Han2, RiichiCatalogueKeys.HAN_2),
+    /** SanshokuDoukou 的說明對照。 */
+    SanshokuDoukou(RiichiYakuType.SanshokuDoukou, MahjongCraftMetadata.id("riichi/catalogue/sanshoku_doukou"), "mahjongcraft.riichi.rule_catalogue.entry.sanshoku_doukou.description", RiichiCatalogueCategory.Han2, RiichiCatalogueKeys.HAN_2),
 
     /** SanshokuDoujun 的說明對照。 */
     SanshokuDoujun(RiichiYakuType.SanshokuDoujun, MahjongCraftMetadata.id("riichi/catalogue/sanshoku_doujun"), "mahjongcraft.riichi.rule_catalogue.entry.sanshoku_doujun.description", RiichiCatalogueCategory.Han2, RiichiCatalogueKeys.HAN_2, RiichiCatalogueKeys.OPEN_HAN_1),
 
-    /** Honchan 的說明對照。 */
-    Honchan(RiichiYakuType.Honchan, MahjongCraftMetadata.id("riichi/catalogue/chanta"), "mahjongcraft.riichi.rule_catalogue.entry.chanta.description", RiichiCatalogueCategory.Han2, RiichiCatalogueKeys.HAN_2, RiichiCatalogueKeys.OPEN_HAN_1),
+    /** Chanta 的說明對照。 */
+    Chanta(RiichiYakuType.Chanta, MahjongCraftMetadata.id("riichi/catalogue/chanta"), "mahjongcraft.riichi.rule_catalogue.entry.chanta.description", RiichiCatalogueCategory.Han2, RiichiCatalogueKeys.HAN_2, RiichiCatalogueKeys.OPEN_HAN_1),
 
     /** Junchan 的說明對照。 */
     Junchan(RiichiYakuType.Junchan, MahjongCraftMetadata.id("riichi/catalogue/junchan"), "mahjongcraft.riichi.rule_catalogue.entry.junchan.description", RiichiCatalogueCategory.Han3, RiichiCatalogueKeys.HAN_3, RiichiCatalogueKeys.OPEN_HAN_2),
@@ -209,8 +209,8 @@ internal enum class RiichiCatalogueYaku(
     /** Ryanpeikou 的說明對照。 */
     Ryanpeikou(RiichiYakuType.Ryanpeikou, MahjongCraftMetadata.id("riichi/catalogue/ryanpeikou"), "mahjongcraft.riichi.rule_catalogue.entry.ryanpeikou.description", RiichiCatalogueCategory.Han3, RiichiCatalogueKeys.HAN_3, RiichiCatalogueKeys.CLOSED_ONLY),
 
-    /** Ittuitsu 的說明對照。 */
-    Ittuitsu(RiichiYakuType.Ittuitsu, MahjongCraftMetadata.id("riichi/catalogue/ittsuu"), "mahjongcraft.riichi.rule_catalogue.entry.ittsuu.description", RiichiCatalogueCategory.Han2, RiichiCatalogueKeys.HAN_2, RiichiCatalogueKeys.OPEN_HAN_1),
+    /** Ittsuu 的說明對照。 */
+    Ittsuu(RiichiYakuType.Ittsuu, MahjongCraftMetadata.id("riichi/catalogue/ittsuu"), "mahjongcraft.riichi.rule_catalogue.entry.ittsuu.description", RiichiCatalogueCategory.Han2, RiichiCatalogueKeys.HAN_2, RiichiCatalogueKeys.OPEN_HAN_1),
 
     /** Honroutou 的說明對照。 */
     Honroutou(RiichiYakuType.Honroutou, MahjongCraftMetadata.id("riichi/catalogue/honroutou"), "mahjongcraft.riichi.rule_catalogue.entry.honroutou.description", RiichiCatalogueCategory.Han2, RiichiCatalogueKeys.HAN_2),
@@ -249,17 +249,17 @@ internal enum class RiichiCatalogueYaku(
     /** Tsuuiisou 的說明對照。 */
     Tsuuiisou(RiichiYakuType.Tsuuiisou, MahjongCraftMetadata.id("riichi/catalogue/tsuuiisou"), "mahjongcraft.riichi.rule_catalogue.entry.tsuuiisou.description", RiichiCatalogueCategory.Yakuman, RiichiCatalogueKeys.YAKUMAN),
 
-    /** Ryuuuiisou 的說明對照。 */
-    Ryuuuiisou(RiichiYakuType.Ryuuuiisou, MahjongCraftMetadata.id("riichi/catalogue/ryuuiisou"), "mahjongcraft.riichi.rule_catalogue.entry.ryuuiisou.description", RiichiCatalogueCategory.Yakuman, RiichiCatalogueKeys.YAKUMAN),
+    /** Ryuuiisou 的說明對照。 */
+    Ryuuiisou(RiichiYakuType.Ryuuiisou, MahjongCraftMetadata.id("riichi/catalogue/ryuuiisou"), "mahjongcraft.riichi.rule_catalogue.entry.ryuuiisou.description", RiichiCatalogueCategory.Yakuman, RiichiCatalogueKeys.YAKUMAN),
 
     /** Suuankou 的說明對照。 */
     Suuankou(RiichiYakuType.Suuankou, MahjongCraftMetadata.id("riichi/catalogue/suuankou"), "mahjongcraft.riichi.rule_catalogue.entry.suuankou.description", RiichiCatalogueCategory.Yakuman, RiichiCatalogueKeys.YAKUMAN, RiichiCatalogueKeys.CLOSED_ONLY),
 
-    /** Sukantsu 的說明對照。 */
-    Sukantsu(RiichiYakuType.Sukantsu, MahjongCraftMetadata.id("riichi/catalogue/suukantsu"), "mahjongcraft.riichi.rule_catalogue.entry.suukantsu.description", RiichiCatalogueCategory.Yakuman, RiichiCatalogueKeys.YAKUMAN),
+    /** Suukantsu 的說明對照。 */
+    Suukantsu(RiichiYakuType.Suukantsu, MahjongCraftMetadata.id("riichi/catalogue/suukantsu"), "mahjongcraft.riichi.rule_catalogue.entry.suukantsu.description", RiichiCatalogueCategory.Yakuman, RiichiCatalogueKeys.YAKUMAN),
 
-    /** Shousuushi 的說明對照。 */
-    Shousuushi(RiichiYakuType.Shousuushi, MahjongCraftMetadata.id("riichi/catalogue/shousuushii"), "mahjongcraft.riichi.rule_catalogue.entry.shousuushii.description", RiichiCatalogueCategory.Yakuman, RiichiCatalogueKeys.YAKUMAN),
+    /** Shousuushii 的說明對照。 */
+    Shousuushii(RiichiYakuType.Shousuushii, MahjongCraftMetadata.id("riichi/catalogue/shousuushii"), "mahjongcraft.riichi.rule_catalogue.entry.shousuushii.description", RiichiCatalogueCategory.Yakuman, RiichiCatalogueKeys.YAKUMAN),
 
     /** Daisangen 的說明對照。 */
     Daisangen(RiichiYakuType.Daisangen, MahjongCraftMetadata.id("riichi/catalogue/daisangen"), "mahjongcraft.riichi.rule_catalogue.entry.daisangen.description", RiichiCatalogueCategory.Yakuman, RiichiCatalogueKeys.YAKUMAN),
@@ -273,11 +273,11 @@ internal enum class RiichiCatalogueYaku(
     /** Chiihou 的說明對照。 */
     Chiihou(RiichiYakuType.Chiihou, MahjongCraftMetadata.id("riichi/catalogue/chiihou"), "mahjongcraft.riichi.rule_catalogue.entry.chiihou.description", RiichiCatalogueCategory.Yakuman, RiichiCatalogueKeys.YAKUMAN, RiichiCatalogueKeys.CLOSED_ONLY),
 
-    /** KokushiMusou13 的說明對照。 */
-    KokushiMusou13(RiichiYakuType.KokushiMusou13, MahjongCraftMetadata.id("riichi/catalogue/kokushi_musou_13_wait"), "mahjongcraft.riichi.rule_catalogue.entry.kokushi_musou_13_wait.description", RiichiCatalogueCategory.DoubleYakuman, RiichiCatalogueKeys.DOUBLE_YAKUMAN, RiichiCatalogueKeys.CLOSED_ONLY),
+    /** KokushiMusou13Wait 的說明對照。 */
+    KokushiMusou13Wait(RiichiYakuType.KokushiMusou13Wait, MahjongCraftMetadata.id("riichi/catalogue/kokushi_musou_13_wait"), "mahjongcraft.riichi.rule_catalogue.entry.kokushi_musou_13_wait.description", RiichiCatalogueCategory.DoubleYakuman, RiichiCatalogueKeys.DOUBLE_YAKUMAN, RiichiCatalogueKeys.CLOSED_ONLY),
 
-    /** ChurenPoto9 的說明對照。 */
-    ChurenPoto9(RiichiYakuType.ChurenPoto9, MahjongCraftMetadata.id("riichi/catalogue/junsei_churen_poto"), "mahjongcraft.riichi.rule_catalogue.entry.junsei_churen_poto.description", RiichiCatalogueCategory.DoubleYakuman, RiichiCatalogueKeys.DOUBLE_YAKUMAN, RiichiCatalogueKeys.CLOSED_ONLY),
+    /** JunseiChurenPoto 的說明對照。 */
+    JunseiChurenPoto(RiichiYakuType.JunseiChurenPoto, MahjongCraftMetadata.id("riichi/catalogue/junsei_churen_poto"), "mahjongcraft.riichi.rule_catalogue.entry.junsei_churen_poto.description", RiichiCatalogueCategory.DoubleYakuman, RiichiCatalogueKeys.DOUBLE_YAKUMAN, RiichiCatalogueKeys.CLOSED_ONLY),
 
     /** SuuankouTanki 的說明對照。 */
     SuuankouTanki(RiichiYakuType.SuuankouTanki, MahjongCraftMetadata.id("riichi/catalogue/suuankou_tanki"), "mahjongcraft.riichi.rule_catalogue.entry.suuankou_tanki.description", RiichiCatalogueCategory.DoubleYakuman, RiichiCatalogueKeys.DOUBLE_YAKUMAN, RiichiCatalogueKeys.CLOSED_ONLY),
@@ -322,7 +322,7 @@ internal enum class RiichiCatalogueYaku(
     Daisuurin(RiichiYakuType.Daisuurin, MahjongCraftMetadata.id("riichi/catalogue/daisuurin"), "mahjongcraft.riichi.rule_catalogue.entry.daisuurin.description", RiichiCatalogueCategory.Yakuman, RiichiCatalogueKeys.YAKUMAN, RiichiCatalogueKeys.CLOSED_ONLY),
 
     /** 古役石上三年的說明對照。 */
-    IshinoUeSannen(RiichiYakuType.IshinoUeSannen, MahjongCraftMetadata.id("riichi/catalogue/ishi_no_ue_ni_mo_sannen"), "mahjongcraft.riichi.rule_catalogue.entry.ishi_no_ue_ni_mo_sannen.description", RiichiCatalogueCategory.Yakuman, RiichiCatalogueKeys.YAKUMAN, RiichiCatalogueKeys.CLOSED_ONLY),
+    IshiNoUeNiMoSannen(RiichiYakuType.IshiNoUeNiMoSannen, MahjongCraftMetadata.id("riichi/catalogue/ishi_no_ue_ni_mo_sannen"), "mahjongcraft.riichi.rule_catalogue.entry.ishi_no_ue_ni_mo_sannen.description", RiichiCatalogueCategory.Yakuman, RiichiCatalogueKeys.YAKUMAN, RiichiCatalogueKeys.CLOSED_ONLY),
 
     /** 古役大七星的說明對照。 */
     Daichisei(RiichiYakuType.Daichisei, MahjongCraftMetadata.id("riichi/catalogue/daichisei"), "mahjongcraft.riichi.rule_catalogue.entry.daichisei.description", RiichiCatalogueCategory.DoubleYakuman, RiichiCatalogueKeys.DOUBLE_YAKUMAN, RiichiCatalogueKeys.CLOSED_ONLY),

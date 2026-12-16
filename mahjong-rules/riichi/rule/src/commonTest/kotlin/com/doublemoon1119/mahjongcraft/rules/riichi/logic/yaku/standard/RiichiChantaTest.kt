@@ -15,15 +15,15 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 /**
- * 混全帶么九 (Honchan) 測試。
+ * 混全帶么九 (Chanta) 測試。
  */
-class RiichiHonchanTest : RiichiHandValueCalculatorTestBase() {
+class RiichiChantaTest : RiichiHandValueCalculatorTestBase() {
 
     /**
-     * 混全帶么九 (Honchan) 測試。
+     * 混全帶么九 (Chanta) 測試。
      */
     @Test
-    fun `test honchan menzen`() {
+    fun `test chanta menzen`() {
         // 手牌：123m (順子), 789p (刻子), 111s (刻子), 111z (刻子), 6z (聽發)
         // 所有面子和雀頭都包含么九牌
         // 門前清：2 翻
@@ -49,13 +49,13 @@ class RiichiHonchanTest : RiichiHandValueCalculatorTestBase() {
         val context = FakeRiichiHandValueContextFactory.create(hand, winningTile, isTsumo = true, isMenzen = true)
         val result = calculator.calculate(context)
 
-        val honchanResult = result.yakuResults.find { it.yaku == RiichiYakuType.Honchan }
-        assertNotNull(honchanResult, "Should have Honchan")
-        assertEquals(2, honchanResult.han, "Menzen Honchan should be 2 han")
+        val chantaResult = result.yakuResults.find { it.yaku == RiichiYakuType.Chanta }
+        assertNotNull(chantaResult, "Should have Chanta")
+        assertEquals(2, chantaResult.han, "Menzen Chanta should be 2 han")
     }
 
     @Test
-    fun `test honchan with fuuro`() {
+    fun `test chanta with fuuro`() {
         // 手牌：123m (順子), 789p (刻子), 111s (刻子), 111z (刻子), 66z (雀頭)
         // 所有面子和雀頭都包含么九牌
         // 門前清：2 翻
@@ -89,13 +89,13 @@ class RiichiHonchanTest : RiichiHandValueCalculatorTestBase() {
         val context = FakeRiichiHandValueContextFactory.create(hand, winningTile, isTsumo = false, isMenzen = false)
         val result = calculator.calculate(context)
 
-        val honchanResult = result.yakuResults.find { it.yaku == RiichiYakuType.Honchan }
-        assertNotNull(honchanResult, "Should have Honchan")
-        assertEquals(1, honchanResult.han, "Open Honchan should be 1 han")
+        val chantaResult = result.yakuResults.find { it.yaku == RiichiYakuType.Chanta }
+        assertNotNull(chantaResult, "Should have Chanta")
+        assertEquals(1, chantaResult.han, "Open Chanta should be 1 han")
     }
 
     @Test
-    fun `test honchan with non-terminal mentsu returns null`() {
+    fun `test chanta with non-terminal mentsu returns null`() {
         // 手牌：123m, 789p, 111z, 456s, 77z (雀頭)
         // 456s 不包含么九牌，不構成混全帶么九
         val hand = FakeHandFactory.create(
@@ -120,7 +120,7 @@ class RiichiHonchanTest : RiichiHandValueCalculatorTestBase() {
         val context = FakeRiichiHandValueContextFactory.create(hand, winningTile, isTsumo = true, isMenzen = true)
         val result = calculator.calculate(context)
 
-        val honchanResult = result.yakuResults.find { it.yaku == RiichiYakuType.Honchan }
-        assertNull(honchanResult, "Should not have Honchan with non-terminal mentsu")
+        val chantaResult = result.yakuResults.find { it.yaku == RiichiYakuType.Chanta }
+        assertNull(chantaResult, "Should not have Chanta with non-terminal mentsu")
     }
 }

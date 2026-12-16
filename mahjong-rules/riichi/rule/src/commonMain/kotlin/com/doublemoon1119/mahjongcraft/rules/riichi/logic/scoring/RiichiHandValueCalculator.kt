@@ -19,29 +19,29 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.local.calculateRi
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.local.calculateRiichiShiiaruRaotai
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.local.calculateRiichiUumenChii
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.local.calculateRiichiWheelYakuman
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.standard.calculateRiichiChanta
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.standard.calculateRiichiChiitoitsu
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.standard.calculateRiichiChinitsu
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.standard.calculateRiichiHonchan
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.standard.calculateRiichiHonitsu
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.standard.calculateRiichiHonroutou
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.standard.calculateRiichiIipeikou
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.standard.calculateRiichiIttuitsu
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.standard.calculateRiichiIttsuu
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.standard.calculateRiichiJunchan
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.standard.calculateRiichiPinfu
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.standard.calculateRiichiRyanpeikou
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.standard.calculateRiichiSanankou
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.standard.calculateRiichiSankantsu
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.standard.calculateRiichiSanshokuDokoku
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.standard.calculateRiichiSanshokuDoujun
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.standard.calculateRiichiSanshokuDoukou
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.standard.calculateRiichiTanyao
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.standard.calculateRiichiToitoi
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.yakuman.calculateRiichiChinroutou
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.yakuman.calculateRiichiChurenPoto
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.yakuman.calculateRiichiKokushiMusou
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.yakuman.calculateRiichiRyuuuiisou
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.yakuman.calculateRiichiRyuuiisou
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.yakuman.calculateRiichiSangaen
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.yakuman.calculateRiichiSukantsu
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.yakuman.calculateRiichiSuuankou
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.yakuman.calculateRiichiSuukantsu
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.yakuman.calculateRiichiSuushii
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.yakuman.calculateRiichiTsuuiisou
 import kotlin.math.abs
@@ -260,7 +260,7 @@ class RiichiHandValueCalculator(
         )?.let { standardResults.add(it) }
 
         // 一氣通貫
-        calculateRiichiIttuitsu(
+        calculateRiichiIttsuu(
             hand = context.hand,
             winningTile = context.winningTile,
             isMenzen = context.isMenzen,
@@ -339,7 +339,7 @@ class RiichiHandValueCalculator(
         )?.let { standardResults.add(it) }
 
         // 計算三色同刻
-        calculateRiichiSanshokuDokoku(
+        calculateRiichiSanshokuDoukou(
             handStructure = handStructure,
         )?.let { standardResults.add(it) }
 
@@ -356,7 +356,7 @@ class RiichiHandValueCalculator(
         )?.let { standardResults.add(it) }
 
         // 計算混全帶么九
-        calculateRiichiHonchan(
+        calculateRiichiChanta(
             handStructure = handStructure,
             isMenzen = context.isMenzen,
         )?.let { standardResults.add(it) }
@@ -440,7 +440,7 @@ class RiichiHandValueCalculator(
 
         // 門前清自摸
         if (context.isMenzen && context.isTsumo) {
-            results.add(RiichiYakuResult.han(RiichiYakuType.Menzentsumo, 1))
+            results.add(RiichiYakuResult.han(RiichiYakuType.MenzenTsumo, 1))
         }
     }
 
@@ -512,7 +512,7 @@ class RiichiHandValueCalculator(
         // 石上三年：雙立直，並以海底自摸或河底榮和和牌
         val isLastTileWin = (context.isLastDraw && context.isTsumo) || (context.isLastDiscard && !context.isTsumo)
         if (context.isDoubleRiichi && isLastTileWin) {
-            results.add(RiichiYakuResult.yakuman(RiichiYakuType.IshinoUeSannen))
+            results.add(RiichiYakuResult.yakuman(RiichiYakuType.IshiNoUeNiMoSannen))
         }
     }
 
@@ -551,7 +551,7 @@ class RiichiHandValueCalculator(
         )?.let { results.add(it) }
 
         // 計算綠一色
-        calculateRiichiRyuuuiisou(
+        calculateRiichiRyuuiisou(
             hand = context.hand,
             winningTile = context.winningTile,
         )?.let { results.add(it) }
@@ -564,7 +564,7 @@ class RiichiHandValueCalculator(
         )?.let { results.add(it) }
 
         // 計算四杠子
-        calculateRiichiSukantsu(
+        calculateRiichiSuukantsu(
             handStructure = handStructure,
         )?.let { results.add(it) }
 
