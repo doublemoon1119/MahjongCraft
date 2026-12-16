@@ -23,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInPaymentReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration.WinCelebrationCinematicTimeline
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
@@ -40,7 +41,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.WinCelebrationShowcaseScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.WinSettlementPresentationScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.showcaseWingCards
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.TileAnimationSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinRoundContinuationMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinRoundContinuationState

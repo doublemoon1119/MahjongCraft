@@ -12,7 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.RequestQuo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.AiCharacterBindings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.AiCharacterManager
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.hasNoOtherLiveConnection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.SeatItemPlacementCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.SeatItemPlacementResult

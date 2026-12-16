@@ -3,7 +3,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.EntitySpawnRefusals
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.RemovedMatchClearListeners
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.ActiveDiceRolls
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ActiveTablePresentations
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.ActiveDiceRolls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.LoadedManagedEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TablePresentationBusyTracker
@@ -11,7 +12,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.conte
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningControls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.RetirementObligation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.WinCelebrationEffectScheduler
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoptionCandidates
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.cleanup.TablePresentationCleaner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresentation

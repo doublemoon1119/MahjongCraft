@@ -61,10 +61,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.Mo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestServerTable.Companion.playerId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomMemberCandidateResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldAssembly
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.get
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.location.toTableLocation
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiGameLength

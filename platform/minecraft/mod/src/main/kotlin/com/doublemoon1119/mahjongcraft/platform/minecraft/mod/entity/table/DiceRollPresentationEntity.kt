@@ -69,7 +69,7 @@ class DiceRollPresentationEntity(
      * 生成前設定完整且不可變的擲骰結果時間線。
      *
      * @param tableId 所屬麻將桌 UUID。
-     * @param rollKey 所屬投擲，呼叫者已在 [com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.ActiveDiceRolls] 登記。
+     * @param rollKey 所屬投擲，呼叫者已在 [com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.ActiveDiceRolls] 登記。
      * @param points 依投擲順序排列的骰子點數。
      * @param revealGameTime 最後一顆骰子停穩並開始揭示結果的絕對遊戲時間。
      * @param endGameTime 結果面板與桌面骰子共同結束的絕對遊戲時間。

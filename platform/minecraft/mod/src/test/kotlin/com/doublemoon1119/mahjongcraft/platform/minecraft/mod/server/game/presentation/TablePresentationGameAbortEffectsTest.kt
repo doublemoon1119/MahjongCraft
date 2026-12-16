@@ -195,7 +195,7 @@ class TablePresentationGameAbortEffectsTest {
         /** 受測的中止收尾。 */
         private val effects = TablePresentationGameAbortEffects(
             serverHolder = ServerHolder().apply { set(server) },
-            runtimes = runtimes,
+            stores = AuthoritativeStoreLookup { server -> runtimes.findOwnedBy(server)?.services?.authoritativeStore },
             feedback = ImmediatePlayerFeedback { _, playerId, feedback ->
                 onSend(playerId)
                 this.feedback += playerId to feedback

@@ -12,8 +12,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedOwne
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTableNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.RecheckedManagedEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableOverlayVisibility
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineCodec
 import net.minecraft.nbt.CompoundTag
@@ -91,8 +89,8 @@ class MahjongRoundInfoEntity(
         super.tick()
         if (level().isClientSide || isRemoved) return
         applyVisibility()
-        val services = GlobalContext.get().get<WorldRuntimeHolder>().find((level() as ServerLevel).server, WorldEntryKind.BUSINESS)?.services
-        offlinePaused = managedTableId?.let { services?.offlineMatchPause?.isPaused(it) } == true
+        val pause = GlobalContext.get().get<OfflineMatchPauseLookup>().find(level() as ServerLevel)
+        offlinePaused = managedTableId?.let { pause?.isPaused(it) } == true
     }
 
     /** 純視覺物件，不提供物理阻擋、不參與推擠、不能被互動選取。 */

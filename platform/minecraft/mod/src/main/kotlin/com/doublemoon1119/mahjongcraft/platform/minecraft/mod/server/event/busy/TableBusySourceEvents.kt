@@ -2,8 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
@@ -93,7 +92,7 @@ class TableBusySourceEvents(
             val source = entity as? TableBusySource ?: return
             if (entity.level().isClientSide) return
             val server = entity.level().server ?: return
-            GlobalContext.get().get<WorldRuntimeHolder>().findOwnedBy(server)?.services?.presentationBusyTracker?.refreshSource(source)
+            GlobalContext.get().get<TablePresentationBusyTrackerLookup>().find(server)?.refreshSource(source)
         }
     }
 }

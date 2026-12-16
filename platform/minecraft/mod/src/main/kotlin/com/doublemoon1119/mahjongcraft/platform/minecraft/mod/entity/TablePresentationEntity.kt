@@ -1,9 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.Tag
 import net.minecraft.network.syncher.EntityDataAccessor
@@ -197,7 +194,7 @@ internal object TablePresentationDisplay {
      * @param level 實體所在的伺服器世界。
      * @return 各張桌子目前的表演識別碼。沒有開啟中的存檔或不在可處理業務的階段時為 null。
      */
-    fun activePresentations(level: ServerLevel): ActiveTablePresentations? = GlobalContext.get().get<WorldRuntimeHolder>().find(level.server, WorldEntryKind.BUSINESS)?.services?.activeTablePresentations
+    fun activePresentations(level: ServerLevel): ActiveTablePresentations? = GlobalContext.get().get<ActiveTablePresentationsLookup>().find(level)
 
     /**
      * 讀取表演識別碼。

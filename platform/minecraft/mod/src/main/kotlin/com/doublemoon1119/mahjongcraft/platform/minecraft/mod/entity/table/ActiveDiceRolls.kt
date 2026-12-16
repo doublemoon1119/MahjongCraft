@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table
 
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.uuid.Uuid

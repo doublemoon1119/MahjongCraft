@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry
 
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 

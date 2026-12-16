@@ -28,6 +28,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.C2SChannel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.C2SRateLimit
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.ConnectionRequestRateLimiter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldAdmission
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledNetworkJson
 import io.netty.buffer.Unpooled
 import kotlinx.serialization.KSerializer

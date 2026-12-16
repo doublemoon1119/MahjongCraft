@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

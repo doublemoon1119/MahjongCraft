@@ -50,6 +50,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableP
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationSettlementListeners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinCelebrationRequestAdjusters
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPresentationProbes
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ActiveTablePresentations
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ActiveTablePresentationsLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.ActiveDiceRolls
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.ActiveDiceRollsLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.OfflineMatchPauseLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.NativeExtensionRegistries
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement.AchievementGrantGateway
@@ -69,7 +74,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.Load
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigManager
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigPathProvider
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.ActiveDiceRolls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.EntityMahjongDiceRollPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.LoadedManagedEntities
@@ -88,6 +92,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.Table
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TimedPresentationWork
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TableBusySourceEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TablePresentationBusyTracker
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TablePresentationBusyTrackerLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TrackerGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.PresentationMatchLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.SnapshotGameEventLocationSource
@@ -121,6 +126,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decisi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.MinecraftObserverDecisionPromptProjector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.PlayerDecisionPromptFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.ReadinessAnalysisDtoMapper
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.AuthoritativeStoreLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.ExhaustiveDrawSettlementPresentationScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.MatchSettlementPresentationScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.TablePresentationGameAbortEffects
@@ -171,13 +177,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.Reacha
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomMemberCandidateResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.TableOccupancyReplies
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEventRouter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldOpenCheck
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldReplyGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldScopeSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.AiSeatPlacementService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.EntityMahjongSeatingPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatProvider
@@ -186,7 +192,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.Sea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatProviderRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.StoolSeatServiceLookup
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.MatchSettlementReplays
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLifecycleService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoption
@@ -275,6 +280,26 @@ val modServerModule = module {
     single<StoolSeatServiceLookup> {
         val holder = get<WorldRuntimeHolder>()
         StoolSeatServiceLookup { level -> holder.find(level.server, WorldEntryKind.BUSINESS)?.services?.stoolSeatService }
+    }
+    single<ActiveTablePresentationsLookup> {
+        val holder = get<WorldRuntimeHolder>()
+        ActiveTablePresentationsLookup { level -> holder.find(level.server, WorldEntryKind.BUSINESS)?.services?.activeTablePresentations }
+    }
+    single<ActiveDiceRollsLookup> {
+        val holder = get<WorldRuntimeHolder>()
+        ActiveDiceRollsLookup { level -> holder.find(level.server, WorldEntryKind.BUSINESS)?.services?.activeDiceRolls }
+    }
+    single<OfflineMatchPauseLookup> {
+        val holder = get<WorldRuntimeHolder>()
+        OfflineMatchPauseLookup { level -> holder.find(level.server, WorldEntryKind.BUSINESS)?.services?.offlineMatchPause }
+    }
+    single<TablePresentationBusyTrackerLookup> {
+        val holder = get<WorldRuntimeHolder>()
+        TablePresentationBusyTrackerLookup { server -> holder.findOwnedBy(server)?.services?.presentationBusyTracker }
+    }
+    single<AuthoritativeStoreLookup> {
+        val holder = get<WorldRuntimeHolder>()
+        AuthoritativeStoreLookup { server -> holder.findOwnedBy(server)?.services?.authoritativeStore }
     }
     single<SeatProviderRegistryImpl>()
     single<MahjongStoolSeatProvider>() bind SeatProvider::class

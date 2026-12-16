@@ -11,7 +11,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.result.MatchOrigin
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.notification.ImmediatePlayerFeedback
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
 
 /**
@@ -24,13 +23,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFe
  * - 送出不經協程，呈現佇列或通知用的協程範圍已關閉時照常送出。
  *
  * @property serverHolder 呼叫時擷取目前的伺服器。
- * @property runtimes 找出擷取的伺服器目前的執行期與它的權威狀態。
+ * @property stores 找出擷取的伺服器目前的權威狀態。
  * @property feedback 在主執行緒直接送出中止通知。
  * @property dispatchers 伺服器主執行緒調度器。
  */
 class TablePresentationGameAbortEffects(
     private val serverHolder: ServerHolder,
-    private val runtimes: WorldRuntimeHolder,
+    private val stores: AuthoritativeStoreLookup,
     private val feedback: ImmediatePlayerFeedback,
     private val dispatchers: CoroutineDispatchers,
 ) : GameAbortEffects {
@@ -54,7 +53,7 @@ class TablePresentationGameAbortEffects(
     ) {
         val server = serverHolder.current() ?: return
         steps.runOnMainThread("abort-feedback-batch", dispatchers.main) {
-            val published = runtimes.findOwnedBy(server)?.services?.authoritativeStore?.publishedFrom(origin)
+            val published = stores.find(server)?.publishedFrom(origin)
             if (published == null) {
                 logger.debug("Skipped the abort notice gameId={} reason={}: the state is no longer from the abort's origin", game.id, reasonId)
                 return@runOnMainThread

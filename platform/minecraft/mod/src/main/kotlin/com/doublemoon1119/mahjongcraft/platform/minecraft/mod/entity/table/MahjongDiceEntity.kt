@@ -243,7 +243,7 @@ class MahjongDiceEntity(
      *
      * @param tableId 所屬麻將桌 UUID。
      * @param matchId 所屬場次 UUID。
-     * @param rollKey 所屬投擲，呼叫者已在 [com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.ActiveDiceRolls] 登記。
+     * @param rollKey 所屬投擲，呼叫者已在 [com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.ActiveDiceRolls] 登記。
      */
     fun assignToTable(tableId: Uuid, matchId: Uuid, rollKey: Uuid) {
         check(!level().isClientSide) { "Managed dice must be assigned by the server" }

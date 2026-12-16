@@ -4,9 +4,6 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.DisplayVerdict
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ServerConfirmedDisplayEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.ActiveDiceRolls
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.Tag
 import net.minecraft.server.level.ServerLevel
@@ -45,7 +42,7 @@ internal object DiceRollDisplay {
      * @param level 實體所在的伺服器世界。
      * @return 仍有效的投擲。沒有開啟中的存檔或不在可處理業務的階段時為 null。
      */
-    fun activeRolls(level: ServerLevel): ActiveDiceRolls? = GlobalContext.get().get<WorldRuntimeHolder>().find(level.server, WorldEntryKind.BUSINESS)?.services?.activeDiceRolls
+    fun activeRolls(level: ServerLevel): ActiveDiceRolls? = GlobalContext.get().get<ActiveDiceRollsLookup>().find(level)
 
     /**
      * 讀取投擲識別碼。
