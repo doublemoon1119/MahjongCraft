@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import kotlin.uuid.Uuid
 
 /**
@@ -20,6 +21,9 @@ import kotlin.uuid.Uuid
  * @property currentMatch 讀已發布的權威狀態中場地目前的場次。場地沒有對局時為 null。
  */
 class ActiveTablePresentations(private val currentMatch: (Uuid) -> Uuid?) {
+    /** 失效表演的診斷記錄。 */
+    private val logger = mahjongCraftLogger(ActiveTablePresentations::class)
+
     /** 各張桌子各場次的識別碼。 */
     private val keys = mutableMapOf<Uuid, MutableMap<Uuid, Uuid>>()
 
@@ -184,6 +188,21 @@ class ActiveTablePresentations(private val currentMatch: (Uuid) -> Uuid?) {
         if (previews[tableId] == key) return true
         val matchId = currentMatch(tableId) ?: return false
         keys[tableId]?.get(matchId) == key
+    }
+
+    /**
+     * 加入佇列時擷取的表演識別碼是否仍有效，見 [isActive]。加入時場地已不是這一場、或等待期間場地換場或這一場的識別碼被作廢時
+     * 無效，工作不生成一次性的表演；無效時記一筆除錯紀錄。
+     *
+     * @param tableId 桌子識別碼。
+     * @param key 加入佇列時擷取的表演識別碼。加入時場地已不是這一場時為 null。
+     * @param operation 診斷記錄使用的名稱。
+     * @return 仍有效時為 true。
+     */
+    fun confirm(tableId: Uuid, key: Uuid?, operation: String): Boolean {
+        val active = key != null && isActive(tableId, key)
+        if (!active) logger.debug("Skipped a table presentation cleared after it was queued: gameId={} operation={}", tableId, operation)
+        return active
     }
 
     /**

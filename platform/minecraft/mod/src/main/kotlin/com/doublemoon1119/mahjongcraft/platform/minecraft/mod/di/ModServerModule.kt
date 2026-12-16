@@ -103,6 +103,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.resto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement.MatchSettlementReplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement.ObserverResultPublication
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement.ResultRetentionListener
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement.SettlementPanelPresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement.WinPresentationSequence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.AutoDrawAutomatedAdvanceFollowUp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.MahjongAutoDrawService
@@ -316,7 +317,7 @@ val modServerModule = module {
         scoped<TableSourceRegistry>() bind TableActivations::class
         scoped<TrackerGamePresentationBusyGate>() bind GamePresentationBusyGate::class
         scoped<RemovedMatchCleanup>()
-        scoped<ServerThreadGamePresentationPublisher>() binds arrayOf(GamePresentationPublisher::class, TableSnapshotPresenter::class, TableSnapshotAdopter::class, MatchSettlementReplay::class)
+        scoped<ServerThreadGamePresentationPublisher>() binds arrayOf(GamePresentationPublisher::class, TableSnapshotPresenter::class, TableSnapshotAdopter::class)
         scoped<GameEventExclusions>()
         scoped<ObserverResultPublication>()
         scoped<ResultRetentionListener>() bind ObserverResultDeliveryListener::class
@@ -358,6 +359,7 @@ val modServerModule = module {
         scoped<WinCelebrationShowcaseScheduler>()
         scoped<WinSettlementPresentationScheduler>()
         scoped<WinPresentationSequence>()
+        scoped<SettlementPanelPresentations>() bind MatchSettlementReplay::class
         scoped<GameActionCandidateResolver>()
         scoped<MahjongAutoDrawService>()
         scoped<MahjongTableGameActionService>()

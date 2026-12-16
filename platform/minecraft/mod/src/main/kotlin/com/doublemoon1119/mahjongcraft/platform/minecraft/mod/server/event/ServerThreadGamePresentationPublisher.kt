@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.api.extension.WinPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.AppliedActionScoring
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPreparation
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
@@ -16,7 +15,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.service.OpeningWallStruc
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.PresentationReservation
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.PlayerActionContextResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.playerDecisionIdentity
-import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
@@ -35,7 +33,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPresentationResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollTimeline
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableEndListeners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPresentationProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongSoundTimelineEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
@@ -66,15 +63,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationSettlementAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.restore.TablePropRestoration
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.restore.TablePropRestoreDebts
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement.ExhaustiveDrawLaunch
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement.ExhaustiveDrawPresentation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement.MatchSettlementReplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement.ObserverResultPublication
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement.SettlementPanelPresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement.WinPresentationProgress
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement.WinPresentationSequence
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.action.TileEntityLookup
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.ExhaustiveDrawSettlementPresentationScheduler
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.MatchSettlementPresentationScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.handorder.HandOrderSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerAiPlayerDisplayNameResolver
@@ -101,11 +93,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongRoun
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineDisplayRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.cornerWidthsBySeat
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.settlement.exhaustiveDrawSettlementStageInputs
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.settlement.findTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.CenterReservation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrderEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrderSteps
@@ -181,20 +171,16 @@ import kotlin.uuid.Uuid
  * @property spawnGateway 主執行緒實體生成閘道。
  * @property winPresentationProbes 開發工具觀察和牌與流局演出步驟的探針。
  * @property winPresentations 和牌演出的慶祝、結算面板與收尾。
- * @property tableEndListeners 對局結束時通知，清掉只屬於這桌的暫存設定。
+ * @property settlementPanels 流局結算與整場結算面板。
  * @property ownership 呈現工作的場次歸屬與加入呈現佇列的入口。
  * @property removedMatchCleanup 對局移除後清除被移除的那一場留下的資源。
  * @property moduleRegistry 解析對局採用的規則模組，例如查詢動作音效、局況行與開局擺放。
- * @property exhaustiveDrawSettlementScheduler 流局結算呈現排程器。
- * @property matchSettlementScheduler 整場排名結算呈現排程器。
  * @property tableOverlayCoordinator 桌級持久面板協調器。
- * @property tileAssetRegistry 牌面資產與材質註冊表。
  * @property gameActionSoundPresentationRegistry 動作聲音與宣告語音呈現註冊表。
  * @property resultPublication 在和牌或流局結算呈現開始時揭曉局結算並送給結算排行中的真人。
  * @property handOrders 記錄並交付本人手牌排列，與牌張動作同時生效。
  * @property tableStateDelivery 在呈現排定時捕捉桌子來源，手牌排列以這個來源寫入。
  * @property worldTickWaiter 等待指定世界時間的工具。
- * @property visibilityPolicy 以公共讀取者裁切全桌共用演出的牌面與外觀。
  * @property actionContextResolver 選牌面板生效前重算玩家目前的決策。
  */
 class ServerThreadGamePresentationPublisher(
@@ -224,46 +210,26 @@ class ServerThreadGamePresentationPublisher(
     private val spawnGateway: EntitySpawnGateway,
     private val winPresentationProbes: WinPresentationProbes,
     private val winPresentations: WinPresentationSequence,
-    private val tableEndListeners: TableEndListeners,
+    private val settlementPanels: SettlementPanelPresentations,
     private val ownership: TablePresentationOwnership<MinecraftPresentationServerThread>,
     private val removedMatchCleanup: RemovedMatchCleanup,
     private val moduleRegistry: MahjongModuleRegistry,
-    private val exhaustiveDrawSettlementScheduler: ExhaustiveDrawSettlementPresentationScheduler,
-    private val matchSettlementScheduler: MatchSettlementPresentationScheduler,
     private val tableOverlayCoordinator: PersistentTableOverlayCoordinator,
-    private val tileAssetRegistry: MinecraftTileAssetRegistry,
     private val gameActionSoundPresentationRegistry: GameActionSoundPresentationRegistry,
     private val resultPublication: ObserverResultPublication,
     private val handOrders: HandOrderDelivery,
     private val tableStateDelivery: TableStateDelivery,
     private val worldTickWaiter: WorldTickWaiter,
-    private val visibilityPolicy: GameVisibilityPolicy,
     private val actionContextResolver: PlayerActionContextResolver,
 ) : GamePresentationPublisher,
     TableSnapshotPresenter,
-    TableSnapshotAdopter,
-    MatchSettlementReplay {
+    TableSnapshotAdopter {
     /** 呈現略過、生成失敗與排程狀態的診斷記錄。 */
     private val logger = mahjongCraftLogger(ServerThreadGamePresentationPublisher::class)
 
     /** 清除新伺服器 session 不應沿用的桌面物件 reservation。 */
     fun startTablePropSession() {
         tablePropPresenter.resetSession()
-    }
-
-    /**
-     * 加入佇列時擷取的表演識別碼是否仍有效。加入時場地已不是這一場、或等待期間場地換場或這一場的識別碼被作廢時無效，
-     * 工作不生成一次性的表演。
-     *
-     * @param gameId 桌子識別碼。
-     * @param presentationKey 加入佇列時擷取的表演識別碼。加入時場地已不是這一場時為 null。
-     * @param operation 診斷記錄使用的名稱。
-     * @return 仍有效時為 true。
-     */
-    private fun presentationStillActive(gameId: Uuid, presentationKey: Uuid?, operation: String): Boolean {
-        val active = presentationKey != null && activeTablePresentations.isActive(gameId, presentationKey)
-        if (!active) logger.debug("Skipped a table presentation cleared after it was queued: gameId={} operation={}", gameId, operation)
-        return active
     }
 
     /**
@@ -286,7 +252,7 @@ class ServerThreadGamePresentationPublisher(
         playAtGameTime: Long,
         presentationKey: Uuid?,
     ) {
-        if (presentationKey == null || !presentationStillActive(gameId, presentationKey, "game-action-sound")) return
+        if (presentationKey == null || !activeTablePresentations.confirm(gameId, presentationKey, "game-action-sound")) return
         val actorSeatIndex = state.players.indexOfFirst { player -> player.id == actorId }
         if (actorSeatIndex < 0) return
         val ruleModuleId = moduleRegistry.getModule(state.config).id
@@ -339,180 +305,15 @@ class ServerThreadGamePresentationPublisher(
         playerInfoPresenter.showScoreChanges(gameId, matchId, resolved.location, changes)
     }
 
-    /** 流局結算的演出，見 [ExhaustiveDrawPresentation]。 */
-    private val exhaustiveDraws = ExhaustiveDrawPresentation(
-        probes = winPresentationProbes,
-        captureIdentity = resultPublication::capture,
-        captureTicket = tableStateDelivery::capture,
-        reveal = resultPublication::revealDraw,
-        launch = ExhaustiveDrawLaunch.of(ownership, activeTablePresentations::admit),
-    )
-
-    /** 流局結算的演出，見 [ExhaustiveDrawPresentation]。舞台照表演識別碼與桌子解析確認，見 [showExhaustiveDrawSettlement]。 */
     override fun publishExhaustiveDrawSettlement(
         gameId: Uuid,
         matchId: Uuid,
         openingGeneration: Long,
         roundSerial: Int,
         preparation: ExhaustiveDrawSettlementPreparation,
-    ) = exhaustiveDraws.publish(
-        venueId = gameId,
-        matchId = matchId,
-        openingGeneration = openingGeneration,
-        roundSerial = roundSerial,
-        preparation = preparation,
-        display = ::showExhaustiveDrawSettlement,
-    )
+    ) = settlementPanels.publishExhaustiveDraw(gameId, matchId, openingGeneration, roundSerial, preparation)
 
-    /**
-     * 擺出流局結算的舞台。表演已失效或桌子無法解析時不擺；擺不下時記錄警告。擺好之後先呼叫 [staged]，再延長演出時間。
-     *
-     * @param world 伺服器。
-     * @param presentationKey 表演識別碼。場地已不是這一場時為 null。
-     * @param game 確認過的對局。
-     * @param request 準備好的請求。
-     * @param staged 舞台擺好時呼叫。
-     */
-    private fun showExhaustiveDrawSettlement(
-        world: MinecraftPresentationServerThread,
-        presentationKey: Uuid?,
-        game: Game,
-        request: ExhaustiveDrawSettlementPresentationRequest,
-        staged: () -> Unit,
-    ) {
-        val gameId = game.id
-        val matchId = game.matchId
-        val operation = ExhaustiveDrawPresentation.OPERATION
-        logExhaustiveDrawSettlement(gameId, request)
-        if (presentationKey == null || !presentationStillActive(gameId, presentationKey, operation)) return
-        val resolved = tableContexts.resolve(world.server, gameId, operation) ?: return
-        val tableState = game.tableState
-        val stageInputs = exhaustiveDrawSettlementStageInputs(
-            request = request,
-            tableState = tableState,
-            cornerWidthsBySeat = arranger.cornerWidthsBySeat(presentedTables.ofMatch(gameId, matchId)?.tableState ?: tableState),
-            tileLayout = arranger.tileLayoutFor(tableState),
-            wallClearance = arranger.roundWallClearance(tableState),
-            revealedTileFaces = visibilityPolicy.publicTileFaces(tableState, request.players.flatMap { it.revealedHandTileIds }),
-            tileAssetRegistry = tileAssetRegistry,
-        )
-        val endGameTime = exhaustiveDrawSettlementScheduler.schedule(
-            world = resolved.world,
-            tableId = gameId,
-            matchId = matchId,
-            tiles = TileEntityLookup.ofMatch(resolved.world, matchId),
-            presentationKey = presentationKey,
-            controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
-            tableFacing = resolved.facing,
-            placement = MahjongTileTableLayout.showcaseStagePlacement(
-                controllerX = resolved.location.x,
-                controllerY = resolved.location.y,
-                controllerZ = resolved.location.z,
-            ),
-            request = request,
-            waitingTileAssetsBySeat = stageInputs.waitingTileAssetsBySeat,
-            revealedTileAssetsById = stageInputs.revealedTileAssetsById,
-            handShiftsBySeat = stageInputs.handShiftsBySeat,
-        )
-        if (endGameTime == null) {
-            logger.warn("Skipped the exhaustive draw settlement display for game {} because the display could not be placed", gameId)
-        } else {
-            staged()
-            resolved.tableState.extendPresentationUntil(endGameTime)
-            logger.debug("Exhaustive draw settlement presentation created gameId={} endGameTime={}", gameId, endGameTime)
-        }
-    }
-
-    /**
-     * 記錄一次流局結算的內容，供除錯。
-     *
-     * @param gameId 對局識別碼。
-     * @param request 準備好的流局結算呈現資料。
-     */
-    private fun logExhaustiveDrawSettlement(gameId: Uuid, request: ExhaustiveDrawSettlementPresentationRequest) {
-        logger.debug(
-            "Exhaustive draw settlement gameId={} reason={} players={}",
-            gameId,
-            request.reasonId,
-            request.players.map { player ->
-                val ranking = player.ranking
-                mapOf(
-                    "playerId" to ranking.playerId,
-                    "seatIndex" to ranking.seatIndex,
-                    "previousScore" to ranking.previousScore,
-                    "currentScore" to ranking.currentScore,
-                    "previousRank" to ranking.previousRank,
-                    "currentRank" to ranking.currentRank,
-                    "handDisclosure" to player.handDisclosure,
-                    "waitingTiles" to player.waitingTiles.map(Any::toString),
-                )
-            },
-        )
-    }
-
-    override fun publishMatchSettlement(gameId: Uuid, matchId: Uuid, request: MatchSettlementPresentationRequest) {
-        logger.debug(
-            "Match settlement gameId={} rule={} players={}",
-            gameId,
-            request.ruleModuleId,
-            request.players.map { player ->
-                mapOf(
-                    "playerId" to player.playerId,
-                    "seatIndex" to player.seatIndex,
-                    "initialSeatIndex" to player.initialSeatIndex,
-                    "finalScore" to player.finalScore,
-                    "finalRank" to player.finalRank,
-                )
-            },
-        )
-        if (serverHolder.current() == null) return
-        // 對局結束：通知只屬於這桌的暫存設定清掉，不跨到下一場；gameId 就是該桌的 tableId（整個呈現層都以它查桌）。
-        // 在發布時通知，不放在呈現工作內：呈現因換場、桌子不見或重建而略過時，通知仍要送出。
-        tableEndListeners.notifyTableEnded(gameId)
-        launchMatchSettlement(gameId, matchId, request, operation = "publishMatchSettlement")
-    }
-
-    override fun replay(game: Game) {
-        if (serverHolder.current() == null) return
-        val request = MatchSettlementPresentationRequest.of(game, moduleRegistry.getModule(game.tableState.config).id)
-        launchMatchSettlement(game.id, game.matchId, request, operation = "replayMatchSettlement")
-    }
-
-    /**
-     * 加入排出整場結算面板的呈現工作，加入當下讓整桌忙碌，面板生成後把整桌呈現期限延長到面板結束。
-     *
-     * @param gameId 桌子識別碼。
-     * @param matchId 已結束的場次。
-     * @param request 面板顯示的資料。
-     * @param operation 診斷記錄與忙碌標記使用的名稱。
-     */
-    private fun launchMatchSettlement(gameId: Uuid, matchId: Uuid, request: MatchSettlementPresentationRequest, operation: String) {
-        ownership.launch(
-            venueId = gameId,
-            matchId = matchId,
-            operation = operation,
-            blocksTable = true,
-            capture = { activeTablePresentations.admit(gameId, matchId) },
-        ) { world, presentationKey, _ ->
-            if (presentationKey == null || !presentationStillActive(gameId, presentationKey, operation)) return@launch
-            try {
-                val resolved = tableContexts.resolve(world.server, gameId, operation) ?: return@launch
-                val end = matchSettlementScheduler.schedule(
-                    world = resolved.world,
-                    tableId = gameId,
-                    matchId = matchId,
-                    presentationKey = presentationKey,
-                    controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
-                    placement = MahjongTileTableLayout.showcaseStagePlacement(resolved.location.x, resolved.location.y, resolved.location.z),
-                    earliestStartGameTime = resolved.tableState.presentationBusyUntilGameTime,
-                    request = request,
-                )
-                if (end != null) resolved.tableState.extendPresentationUntil(end)
-            } catch (cause: Exception) {
-                logger.warn("Failed to present the match settlement for gameId={} ({})", gameId, operation, cause)
-            }
-        }
-    }
+    override fun publishMatchSettlement(gameId: Uuid, matchId: Uuid, request: MatchSettlementPresentationRequest) = settlementPanels.publishMatch(gameId, matchId, request)
 
     /**
      * 加入開局的擲骰項目，並把牌牆落地的等待時間加入骰子動畫。沒有擲骰時不加入。
@@ -2003,7 +1804,7 @@ class ServerThreadGamePresentationPublisher(
         ) { world, presentationKey, game ->
             try {
                 ticket?.let { revealIsolated(gameId, operation) { onOwned(it, game) } }
-                if (presentationKey == null || !presentationStillActive(gameId, presentationKey, operation)) return@launchForRound
+                if (!activeTablePresentations.confirm(gameId, presentationKey, operation) || presentationKey == null) return@launchForRound
                 val resolved = tableContexts.resolve(world.server, gameId, operation) ?: return@launchForRound
                 val startAt = maxOf(
                     a = resolved.world.gameTime,
