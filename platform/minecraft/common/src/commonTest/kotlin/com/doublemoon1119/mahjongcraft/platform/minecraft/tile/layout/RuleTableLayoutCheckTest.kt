@@ -17,7 +17,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropTarget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableDiscardArea
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftTestExtensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.BuiltInTablePropDefinitions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropBounds
@@ -358,7 +357,7 @@ class RuleTableLayoutCheckTest {
             tableLocation = TableLocation(dimensionId = "minecraft:overworld", x = 0, y = 0, z = 0),
             tableFacing = MahjongTableFacing.NORTH,
             seatLayout = seatLayout,
-            tileLayout = TableTileLayoutProfile.STANDARD,
+            tileLayout = tileLayout,
             placements = props,
             tilePlacements = tiles.values.map { it.placement },
         ).targets(PROP_KINDS)

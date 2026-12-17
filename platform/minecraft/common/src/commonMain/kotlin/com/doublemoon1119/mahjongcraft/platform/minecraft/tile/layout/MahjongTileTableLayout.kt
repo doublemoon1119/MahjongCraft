@@ -298,12 +298,12 @@ object MahjongTileTableLayout {
      * - [TileWallPosition.layer] 沿 Y 軸以牌深堆疊，牌面朝下平放。
      * - 躺平後，沿墩排列方向（局部 X 軸）的外觀寬度是 [MahjongTileSize.width]。
      *   垂直於側面方向（局部 Z 軸）的外觀寬度是 [MahjongTileSize.height]，也就是直立時的高度。
-     * - 垂直於側面的偏移（`halfSpan`）至少維持標準 17 墩牌牆的外側邊界，較長的牌牆依自身長度向外延伸。
-     *   短牌牆因此仍避開桌心的中央擲骰區，標準四面牌牆的直線也在桌角相接。
+     * - 垂直於側面的偏移（`halfSpan`）至少是同樣大小的牌排成標準 17 墩牌牆的邊界，較長的牌牆依自身長度向外延伸。
+     *   短牌牆因此仍避開牌河與桌心的中央區域，標準四面牌牆的直線也在桌角相接；牌縮小時這個邊界一起縮小。
      * - 角落端點往 [TableTileLayoutProfile.wallStagger] 那一端移動半個 [MahjongTileSize.height]，
      *   形成端邊與側邊相接的布局。再加上 [MahjongTileSize.width] 的 [CORNER_GAP_RATIO] 倍，保留角落間距。
-     * - [TableTileLayoutProfile.wallInset] 讓整面牌牆再往桌心移動。
-     * - [TableTileLayoutProfile.wallCornerOverhang] 讓整面牌牆再往同一端移動，四面同向移動形成風車形。
+     * - [TableTileLayoutProfile.wallInset] 讓整面牌牆再往桌心移動，距離跟著牌縮放。
+     * - [TableTileLayoutProfile.wallCornerOverhang] 讓整面牌牆再往同一端移動（距離跟著牌縮放），四面同向移動形成風車形。
      * - [TableTileLayoutProfile.wallYaw] 讓整面牌牆繞自己的中心斜擺，錯開的那一端轉向玩家，見 [wallYawOffset]。
      * - `stack = 0` 位於從桌外面向該面牌牆時的右端，索引遞增時往左端移動。
      * - 哪一面牆放在哪個桌邊由 [MahjongTileWallSideLayout] 決定，該側不一定有玩家。
@@ -338,7 +338,7 @@ object MahjongTileTableLayout {
      * @param tileLayout 該規則的桌面牌位配置。
      * @return 牌牆中心的局部 Z。
      */
-    private fun wallHalfSpan(stacksPerSide: Int, tileLayout: TableTileLayoutProfile): Double = maxOf(stacksPerSide / 2.0 * stackStep(tileLayout.tileSize), STANDARD_WALL_HALF_SPAN) - tileLayout.wallInset
+    private fun wallHalfSpan(stacksPerSide: Int, tileLayout: TableTileLayoutProfile): Double = maxOf(stacksPerSide, STANDARD_WALL_STACKS_PER_SIDE) / 2.0 * stackStep(tileLayout.tileSize) - tileLayout.wallInset * tileLayout.tileScale
 
     /**
      * 牌牆中心沿牌牆方向偏離桌邊中點的距離：錯開半張牌深與轉角間距，再加上 [TableTileLayoutProfile.wallCornerOverhang]。
@@ -347,7 +347,7 @@ object MahjongTileTableLayout {
      * @return 往玩家右手邊為正的偏移。
      */
     private fun staggerShift(tileLayout: TableTileLayoutProfile): Double = staggerSign(tileLayout) * (
-        tileLayout.tileSize.height / 2.0 + tileLayout.tileSize.width * CORNER_GAP_RATIO + tileLayout.wallCornerOverhang
+        tileLayout.tileSize.height / 2.0 + tileLayout.tileSize.width * CORNER_GAP_RATIO + tileLayout.wallCornerOverhang * tileLayout.tileScale
         )
 
     /**
@@ -1356,10 +1356,13 @@ object MahjongTileTableLayout {
     private const val STANDARD_WALL_STACKS_PER_SIDE: Int = 17
 
     /**
-     * 標準大小的牌排成標準牌牆時的半跨距。牌牆中心至少離桌心這麼遠，短牌牆與縮小的牌也維持在這條安全邊界之外，
-     * 所以這個距離不隨牌的大小縮放。
+     * 這種大小的牌排成標準 17 墩牌牆時的半跨距。牌牆中心至少離桌心這麼遠，牌河也從這裡往桌心排，
+     * 所以牌縮小時牌牆、牌河與中央區域一起以桌心為中心等比例縮小，牌牆四角仍然相接。
+     *
+     * @param size 牌的尺寸。
+     * @return 半跨距。
      */
-    private val STANDARD_WALL_HALF_SPAN: Double = STANDARD_WALL_STACKS_PER_SIDE / 2.0 * stackStep(MahjongTileSize.BASE)
+    private fun standardWallHalfSpan(size: MahjongTileSize): Double = STANDARD_WALL_STACKS_PER_SIDE / 2.0 * stackStep(size)
 
     /**
      * 牌河實際會換行的排數——第三排（`row` 從 0 起算為 2）用完後，[localDiscardVector] 不再往桌緣
@@ -1379,14 +1382,14 @@ object MahjongTileTableLayout {
     internal fun discardWallClearanceMargin(size: MahjongTileSize): Double = DISCARD_WALL_CLEARANCE_MARGIN * size.width / MahjongTileSize.BASE.width
 
     /**
-     * 牌河第一排垂直於側面、離桌子中心的起始距離：從標準牌牆中心扣掉留白與 [DISCARD_SAFE_ROWS] 排的間距，
+     * 牌河第一排垂直於側面、離桌子中心的起始距離：從同樣大小的牌排成標準牌牆時的中心扣掉留白與 [DISCARD_SAFE_ROWS] 排的間距，
      * 是可以離桌子中心最遠、又保證 [DISCARD_SAFE_ROWS] 排都不會撞進牌牆的位置。超過 [DISCARD_SAFE_ROWS] 排的牌由
      * [localDiscardVector] 停在最後一排往旁延伸。
      *
      * @param size 牌的尺寸。
      * @return 第一排牌中心的局部 Z。
      */
-    internal fun discardRowBaseOffset(size: MahjongTileSize): Double = STANDARD_WALL_HALF_SPAN - discardWallClearanceMargin(size) - DISCARD_SAFE_ROWS * (size.height + size.padding)
+    internal fun discardRowBaseOffset(size: MahjongTileSize): Double = standardWallHalfSpan(size) - discardWallClearanceMargin(size) - DISCARD_SAFE_ROWS * (size.height + size.padding)
 
     /** [MELD_AREA_CORNER_OFFSET] 額外扣除的桌緣留白，理由同 [HAND_EDGE_MARGIN]。不隨牌的大小縮放。 */
     internal const val MELD_AREA_CORNER_MARGIN: Double = 0.05
@@ -1462,8 +1465,17 @@ object MahjongTileTableLayout {
     /** [handCornerGap] 相對 [MahjongTileSize.width] 的比例。 */
     private const val HAND_CORNER_GAP_RATIO: Double = 0.2
 
-    /** 桌心留給擲骰、不放牌的半徑。 */
-    internal const val SCATTER_DICE_CLEARANCE: Double = 0.2
+    /** 標準大小的牌時，桌心留給擲骰、散放牌河不放牌的半徑。 */
+    private const val SCATTER_DICE_CLEARANCE: Double = 0.2
+
+    /**
+     * 桌心留給擲骰、散放牌河不放牌的半徑：[SCATTER_DICE_CLEARANCE] 依牌的大小等比例縮放，與牌河範圍一起縮小。
+     * 骰子在擲骰演出結束後就移除，不會與牌河同時在桌上。
+     *
+     * @param size 牌的尺寸。
+     * @return 半徑。
+     */
+    internal fun scatterDiceClearance(size: MahjongTileSize): Double = SCATTER_DICE_CLEARANCE * size.width / MahjongTileSize.BASE.width
 
     /**
      * 牌牆與手牌之間的副露列，與推倒後的手牌之間保留的縫隙。

@@ -174,7 +174,7 @@ internal object ScatteredDiscardLayout {
      * @return 放得下時為 true。
      */
     internal fun fits(discard: ScatteredDiscard, bounds: ScatterBounds): Boolean = corners(discard, bounds.tileSize).all { (x, z) -> bounds.contains(x, z) } &&
-        distanceFromCentre(discard, bounds.tileSize) >= MahjongTileTableLayout.SCATTER_DICE_CLEARANCE
+        distanceFromCentre(discard, bounds.tileSize) >= MahjongTileTableLayout.scatterDiceClearance(bounds.tileSize)
 
     /**
      * 兩張牌是否重疊，以實際旋轉後的長方形判斷，並保留一點縫隙。

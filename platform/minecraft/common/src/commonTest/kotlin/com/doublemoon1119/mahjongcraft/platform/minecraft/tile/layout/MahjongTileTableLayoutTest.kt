@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableLayo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableSeatAnchor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableSeatOffset
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableDiscardArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableWallStagger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
@@ -334,12 +335,12 @@ class MahjongTileTableLayoutTest {
         assertEquals(size.depth + size.padding, upper.y - lower.y, ABSOLUTE_TOLERANCE)
     }
 
-    /** 縮小的牌排成標準 17 墩時，牌牆仍停在標準牌牆的位置；墩數多到超過那個長度時才往外移。 */
+    /** 縮小的牌排成標準 17 墩時，牌牆與桌心的距離跟著牌等比例縮小，四角仍然相接；墩數更多時依自身長度往外移。 */
     @Test
-    fun `scaled walls keep the standard distance until they grow longer`() {
+    fun `scaled walls move inward with the tiles until they grow longer`() {
         val scaled = TableTileLayoutProfile(tileScale = SCALE)
         val size = MahjongTileSize.BASE.scaled(SCALE)
-        val standardSpan = STACKS_PER_SIDE / 2.0 * (MahjongTileSize.BASE.width + MahjongTileSize.BASE.padding)
+        val standardSpan = STACKS_PER_SIDE / 2.0 * (size.width + size.padding)
         val seventeen = wallPlacement(position = TileWallPosition(side = 0, stack = 8, layer = 0), tileLayout = scaled)
         val longWall = wallPlacement(
             position = TileWallPosition(side = 0, stack = 0, layer = 0),
@@ -366,6 +367,50 @@ class MahjongTileTableLayoutTest {
         val wallInnerFace = wall.z - CONTROLLER_CENTER_Z - size.height / 2.0
 
         assertEquals(MahjongTileTableLayout.discardWallClearanceMargin(size) + size.padding, wallInnerFace - rowOuterEdge, ABSOLUTE_TOLERANCE)
+    }
+
+    /** 內縮、轉角超出與斜擺的牌牆縮小時，整面牌牆以桌心為中心等比例縮小，形狀不變。 */
+    @Test
+    fun `scaled walls keep the shape of their inset and overhang`() {
+        val standard = TableTileLayoutProfile(wallInset = 0.105, wallStagger = TableWallStagger.LEFT, wallCornerOverhang = 0.18, wallYaw = 8.4375)
+        val scaled = standard.copy(tileScale = SCALE)
+        listOf(0, 8, STACKS_PER_SIDE - 1).forEach { stack ->
+            val position = TileWallPosition(side = 0, stack = stack, layer = 0)
+            val full = wallPlacement(position = position, tileLayout = standard)
+            val small = wallPlacement(position = position, tileLayout = scaled)
+
+            assertEquals((full.x - CONTROLLER_CENTER_X) * SCALE, small.x - CONTROLLER_CENTER_X, ABSOLUTE_TOLERANCE)
+            assertEquals((full.z - CONTROLLER_CENTER_Z) * SCALE, small.z - CONTROLLER_CENTER_Z, ABSOLUTE_TOLERANCE)
+        }
+    }
+
+    /** 縮小的牌河與牌牆一起以桌心為中心等比例縮小。 */
+    @Test
+    fun `scaled discard rows move inward in proportion to the tiles`() {
+        val index = MahjongTileTableLayout.DISCARD_TILES_PER_ROW + 2
+        val standard = discardPlacement(seatLayout = MahjongTableSeatLayout.FOUR_PLAYER, tileLayout = TableTileLayoutProfile.STANDARD, discardIndex = index)
+        val scaled = discardPlacement(seatLayout = MahjongTableSeatLayout.FOUR_PLAYER, tileLayout = TableTileLayoutProfile(tileScale = SCALE), discardIndex = index)
+
+        assertEquals((standard.x - CONTROLLER_CENTER_X) * SCALE, scaled.x - CONTROLLER_CENTER_X, ABSOLUTE_TOLERANCE)
+        assertEquals((standard.z - CONTROLLER_CENTER_Z) * SCALE, scaled.z - CONTROLLER_CENTER_Z, ABSOLUTE_TOLERANCE)
+    }
+
+    /** 縮小的牌：散放牌河的範圍與桌心留給擲骰的半徑都跟著牌等比例縮小。 */
+    @Test
+    fun `scaled scatter area and dice clearance shrink in proportion to the tiles`() {
+        val standard = TableTileLayoutProfile(discardArea = TableDiscardArea.SCATTERED)
+        val scaled = standard.copy(tileScale = SCALE)
+
+        assertEquals(
+            expected = MahjongTileTableLayout.scatterBounds(standard, STACKS_PER_SIDE).reach * SCALE,
+            actual = MahjongTileTableLayout.scatterBounds(scaled, STACKS_PER_SIDE).reach,
+            absoluteTolerance = ABSOLUTE_TOLERANCE,
+        )
+        assertEquals(
+            expected = MahjongTileTableLayout.scatterDiceClearance(MahjongTileSize.BASE) * SCALE,
+            actual = MahjongTileTableLayout.scatterDiceClearance(scaled.tileSize),
+            absoluteTolerance = ABSOLUTE_TOLERANCE,
+        )
     }
 
     /** 牌的縮放倍率超出範圍時拒絕。 */

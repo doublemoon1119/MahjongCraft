@@ -52,7 +52,7 @@ class ScatteredDiscardLayoutTest {
         slots.forEach { slot ->
             val polygon = ScatteredDiscardLayout.corners(slot, MahjongTileSize.BASE).map { (x, z) -> SeatWallFootprint.Point(x, z) }
             assertTrue(wallTiles.none { it.overlapsConvex(polygon) }, "Slot reaches a wall: $slot")
-            assertTrue(ScatteredDiscardLayout.distanceFromCentre(slot, MahjongTileSize.BASE) >= MahjongTileTableLayout.SCATTER_DICE_CLEARANCE, "Slot enters the dice area: $slot")
+            assertTrue(ScatteredDiscardLayout.distanceFromCentre(slot, MahjongTileSize.BASE) >= MahjongTileTableLayout.scatterDiceClearance(MahjongTileSize.BASE), "Slot enters the dice area: $slot")
         }
         assertTrue((0 until QUADRANTS).all { quadrant -> slots.any { (it.angleDegrees / QUARTER_TURN_DEGREES).toInt() == quadrant } })
     }
