@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedOwne
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.NonBlockingPresentationLeaseCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.RecheckedManagedEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedMotionAnimation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.busy.TableBusyContribution
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.busy.TableBusyKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.busy.TableBusySource
@@ -295,28 +296,24 @@ class MahjongTileEntity(
      * 不影響這個欄位代表的實際邏輯位置——比照 [MahjongDiceEntity.rolling] 的既有設計。
      */
     var animating: Boolean
-        get() = entityData[ANIMATING]
-        private set(value) = entityData.set(ANIMATING, value)
+        get() = MOTION.isAnimating(entityData)
+        private set(value) = MOTION.setAnimating(entityData, value)
 
     /** 動畫開始時的 server game time。 */
     val animationStartGameTime: Long
-        get() = entityData[ANIMATION_START_GAME_TIME]
+        get() = MOTION.startGameTime(entityData)
 
     /** 動畫總長度，以 server ticks 表示。 */
     val animationDurationTicks: Int
-        get() = entityData[ANIMATION_DURATION_TICKS]
+        get() = MOTION.durationTicks(entityData)
 
     /** 拋物線最高額外高度。`0` 代表純直落，不套用拋物線。 */
     val animationArcHeight: Double
-        get() = entityData[ANIMATION_ARC_HEIGHT].toDouble()
+        get() = MOTION.arcHeight(entityData)
 
     /** 動畫起點相對 entity 最終位置的向量。 */
     val animationStartOffset: DiceAnimationVector
-        get() = DiceAnimationVector(
-            x = entityData[ANIMATION_START_OFFSET_X].toDouble(),
-            y = entityData[ANIMATION_START_OFFSET_Y].toDouble(),
-            z = entityData[ANIMATION_START_OFFSET_Z].toDouble(),
-        )
+        get() = MOTION.startOffset(entityData)
 
     /** 動畫起點相對 entity 真實終點 yaw 的角差。 */
     val animationStartYawOffsetDegrees: Float
@@ -348,12 +345,7 @@ class MahjongTileEntity(
 
     /** 依 [AnimationStep.PlayMotion] 同步既有的 render 用 tracked data 欄位。 */
     override fun applyPlayMotion(step: AnimationStep.PlayMotion, startGameTime: Long) {
-        entityData.set(ANIMATION_START_GAME_TIME, startGameTime)
-        entityData.set(ANIMATION_DURATION_TICKS, step.durationTicks)
-        entityData.set(ANIMATION_ARC_HEIGHT, step.arcHeight.toFloat())
-        entityData.set(ANIMATION_START_OFFSET_X, step.startOffsetX.toFloat())
-        entityData.set(ANIMATION_START_OFFSET_Y, step.startOffsetY.toFloat())
-        entityData.set(ANIMATION_START_OFFSET_Z, step.startOffsetZ.toFloat())
+        MOTION.start(entityData, step, startGameTime)
         entityData.set(ANIMATION_START_POSE_ROTATION, step.startPoseRotationDegrees)
         entityData.set(ANIMATION_END_POSE_ROTATION, step.endPoseRotationDegrees)
         entityData.set(ANIMATION_EASE_ROTATION, step.easeRotation)
@@ -521,13 +513,7 @@ class MahjongTileEntity(
         data.define(MANAGED_TABLE_ID, "")
         data.define(MANAGED_MATCH_ID, "")
         data.define(MANAGED_TILE_ID, "")
-        data.define(ANIMATING, false)
-        data.define(ANIMATION_START_GAME_TIME, 0L)
-        data.define(ANIMATION_DURATION_TICKS, 1)
-        data.define(ANIMATION_ARC_HEIGHT, 0.0f)
-        data.define(ANIMATION_START_OFFSET_X, 0.0f)
-        data.define(ANIMATION_START_OFFSET_Y, 0.0f)
-        data.define(ANIMATION_START_OFFSET_Z, 0.0f)
+        MOTION.define(data)
         data.define(ANIMATION_START_POSE_ROTATION, 0.0f)
         data.define(ANIMATION_END_POSE_ROTATION, 0.0f)
         data.define(ANIMATION_EASE_ROTATION, false)
@@ -651,33 +637,8 @@ class MahjongTileEntity(
         private val MANAGED_TILE_ID: EntityDataAccessor<String> =
             SynchedEntityData.defineId(MahjongTileEntity::class.java, EntityDataSerializers.STRING)
 
-        /** 同步是否正在播放運動動畫。 */
-        private val ANIMATING: EntityDataAccessor<Boolean> =
-            SynchedEntityData.defineId(MahjongTileEntity::class.java, EntityDataSerializers.BOOLEAN)
-
-        /** 同步動畫開始的 server game time。 */
-        private val ANIMATION_START_GAME_TIME: EntityDataAccessor<Long> =
-            SynchedEntityData.defineId(MahjongTileEntity::class.java, EntityDataSerializers.LONG)
-
-        /** 同步動畫總長度（ticks）。 */
-        private val ANIMATION_DURATION_TICKS: EntityDataAccessor<Int> =
-            SynchedEntityData.defineId(MahjongTileEntity::class.java, EntityDataSerializers.INT)
-
-        /** 同步動畫拋物線最高額外高度。 */
-        private val ANIMATION_ARC_HEIGHT: EntityDataAccessor<Float> =
-            SynchedEntityData.defineId(MahjongTileEntity::class.java, EntityDataSerializers.FLOAT)
-
-        /** 同步動畫起點相對終點的 X 偏移。 */
-        private val ANIMATION_START_OFFSET_X: EntityDataAccessor<Float> =
-            SynchedEntityData.defineId(MahjongTileEntity::class.java, EntityDataSerializers.FLOAT)
-
-        /** 同步動畫起點相對終點的 Y 偏移。 */
-        private val ANIMATION_START_OFFSET_Y: EntityDataAccessor<Float> =
-            SynchedEntityData.defineId(MahjongTileEntity::class.java, EntityDataSerializers.FLOAT)
-
-        /** 同步動畫起點相對終點的 Z 偏移。 */
-        private val ANIMATION_START_OFFSET_Z: EntityDataAccessor<Float> =
-            SynchedEntityData.defineId(MahjongTileEntity::class.java, EntityDataSerializers.FLOAT)
+        /** 伺服器啟動的移動動畫的同步欄位。 */
+        private val MOTION = SyncedMotionAnimation(MahjongTileEntity::class.java)
 
         /** 同步動畫起始姿態的局部 X 軸旋轉角。 */
         private val ANIMATION_START_POSE_ROTATION: EntityDataAccessor<Float> =
