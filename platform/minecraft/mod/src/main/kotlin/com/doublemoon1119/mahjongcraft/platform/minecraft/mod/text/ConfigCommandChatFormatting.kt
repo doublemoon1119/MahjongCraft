@@ -148,8 +148,8 @@ fun serverConfigSections(config: MinecraftServerConfig): List<ConfigPresentation
                 displayedValue = Component.literal(config.history.retention.inWholeDays.toString()),
             ),
             ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.HISTORY_MAX_DISK_MIB),
-                displayedValue = Component.literal(config.history.maxDiskMiB.toString()),
+                name = Component.translatable(MinecraftConfigCommandKeys.HISTORY_SQLITE_MAX_DISK_MIB),
+                displayedValue = Component.literal(config.history.sqlite.maxDiskMiB.toString()),
             ),
         ),
     ),

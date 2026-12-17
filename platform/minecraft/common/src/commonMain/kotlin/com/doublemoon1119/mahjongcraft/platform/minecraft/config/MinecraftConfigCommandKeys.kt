@@ -336,8 +336,8 @@ object MinecraftConfigCommandKeys {
     /** 歷史資料保留天數欄位。 */
     const val HISTORY_RETENTION_DAYS: String = "mahjongcraft.server_config.history_retention_days"
 
-    /** 歷史資料磁碟空間上限欄位。 */
-    const val HISTORY_MAX_DISK_MIB: String = "mahjongcraft.server_config.history_max_disk_mib"
+    /** SQLite 牌譜資料庫的磁碟空間上限欄位。 */
+    const val HISTORY_SQLITE_MAX_DISK_MIB: String = "mahjongcraft.server_config.history_sqlite_max_disk_mib"
 
     /** 保留斷線玩家座位選項。 */
     const val KEEP_SEAT: String = "mahjongcraft.server_config.option.keep_seat"

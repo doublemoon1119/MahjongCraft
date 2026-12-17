@@ -249,7 +249,7 @@ private fun limitText(value: Long): Component = if (value == 0L) Component.trans
 private fun policyEntries(policy: HistoryRetentionPolicy): List<ConfigPresentationEntry> = listOf(
     ConfigPresentationEntry(Component.translatable(MinecraftConfigCommandKeys.HISTORY_MAX_MATCHES), limitText(policy.maxMatches.toLong())),
     ConfigPresentationEntry(Component.translatable(MinecraftConfigCommandKeys.HISTORY_RETENTION_DAYS), limitText(policy.retentionDuration.inWholeDays)),
-    entry(MinecraftConfigCommandKeys.HISTORY_MAX_DISK_MIB, formatBytes(policy.maxDiskBytes)),
+    entry(MinecraftConfigCommandKeys.HISTORY_SQLITE_MAX_DISK_MIB, formatBytes(policy.maxDiskBytes)),
     ConfigPresentationEntry(Component.translatable(MinecraftConfigCommandKeys.HISTORY_INCLUDE_INTERRUPTED_MATCHES), booleanText(policy.includeInterruptedMatches)),
 )
 

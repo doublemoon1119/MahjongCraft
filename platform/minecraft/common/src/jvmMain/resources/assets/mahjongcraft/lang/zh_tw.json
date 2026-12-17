@@ -1016,7 +1016,7 @@
   "mahjongcraft.server_config.history_enabled": "歷史資料記錄",
   "mahjongcraft.server_config.history_include_ai_matches": "記錄包含 AI 的對局",
   "mahjongcraft.server_config.history_include_interrupted_matches": "保留中止與部分紀錄",
-  "mahjongcraft.server_config.history_max_disk_mib": "最大磁碟用量（MiB）",
+  "mahjongcraft.server_config.history_sqlite_max_disk_mib": "SQLite 最大磁碟用量（MiB）",
   "mahjongcraft.server_config.history_max_matches": "最多對局數",
   "mahjongcraft.server_config.history_query_enabled": "允許查詢歷史",
   "mahjongcraft.server_config.history_query_max_outstanding": "同時查詢工作上限",

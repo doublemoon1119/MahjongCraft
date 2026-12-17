@@ -15,7 +15,7 @@ fun MinecraftHistoryConfig.retentionPolicy(): HistoryRetentionPolicy = HistoryRe
     includeInterruptedMatches = includeInterruptedMatches,
     maxMatches = maxMatches,
     retentionDuration = retention,
-    maxDiskBytes = maxDiskBytes,
+    maxDiskBytes = sqlite.maxDiskBytes,
 )
 
 /**

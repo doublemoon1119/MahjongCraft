@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayP
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRegistries
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistoryConfig
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftSqliteHistoryConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.time.DebugRealTimeClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryDatabasePath
@@ -275,7 +276,7 @@ class StressTestEnvironmentFactory(
             includeAiMatches = true,
             maxMatches = 0,
             retention = Duration.ZERO,
-            maxDiskMiB = MinecraftHistoryConfig.MAX_MAX_DISK_MIB,
+            sqlite = MinecraftSqliteHistoryConfig(maxDiskMiB = MinecraftSqliteHistoryConfig.MAX_MAX_DISK_MIB),
         )
     }
 }

@@ -18,7 +18,7 @@ import kotlin.time.Duration.Companion.seconds
  * @property queryRejectionReplyInterval 同一玩家收到准入限速或工作額滿拒絕回覆之間的最短間隔。不限制已接受工作的查詢結果，重新載入只影響後續拒絕回覆，且不得設為零以停用防護。
  * @property maxMatches 最多保留的已結束對局數。新對局先保存，再清除最舊的已結束對局，0 表示不限制場數，進行中對局不計入。
  * @property retention 已結束對局自結束 UTC 時間起的保留期限。獨立於場數限制，到期即清理，零表示不按天數清理，不代表立即到期。
- * @property maxDiskMiB 資料庫主檔及 WAL／SHM 附屬檔的磁碟上限，必須為正 MiB。容量不足時停止新增並標記缺口，不阻擋對局。
+ * @property sqlite 牌譜存在 SQLite 資料庫時才有意義的設定。
  */
 data class MinecraftHistoryConfig(
     val enabled: Boolean = DEFAULT_ENABLED,
@@ -31,7 +31,7 @@ data class MinecraftHistoryConfig(
     val queryRejectionReplyInterval: Duration = DEFAULT_QUERY_REJECTION_REPLY_INTERVAL,
     val maxMatches: Int = DEFAULT_MAX_MATCHES,
     val retention: Duration = DEFAULT_RETENTION,
-    val maxDiskMiB: Long = DEFAULT_MAX_DISK_MIB,
+    val sqlite: MinecraftSqliteHistoryConfig = MinecraftSqliteHistoryConfig(),
 ) {
     init {
         require(maxMatches in MIN_MAX_MATCHES..MAX_MAX_MATCHES) {
@@ -55,23 +55,10 @@ data class MinecraftHistoryConfig(
             "history.retention-days must be between ${MIN_RETENTION.inWholeDays} and ${MAX_RETENTION.inWholeDays}, " +
                 "but was ${retention.inWholeDays}"
         }
-        require(maxDiskMiB in MIN_MAX_DISK_MIB..MAX_MAX_DISK_MIB) {
-            "history.max-disk-mib must be between $MIN_MAX_DISK_MIB and $MAX_MAX_DISK_MIB, but was $maxDiskMiB"
-        }
-        require(maxDiskMiB <= Long.MAX_VALUE / BYTES_PER_MIB) {
-            "history.max-disk-mib overflows the disk byte limit: $maxDiskMiB"
-        }
     }
-
-    /** 以位元組表示的歷史資料磁碟空間上限。 */
-    val maxDiskBytes: Long
-        get() = maxDiskMiB * BYTES_PER_MIB
 
     /** 歷史資料設定的預設值與合法範圍。 */
     companion object {
-        /** 一 MiB 包含的位元組數量。 */
-        const val BYTES_PER_MIB: Long = 1_048_576
-
         /** 是否啟用歷史資料記錄的預設值。 */
         const val DEFAULT_ENABLED: Boolean = true
 
@@ -102,9 +89,6 @@ data class MinecraftHistoryConfig(
         /** 歷史資料保留期限的預設值。 */
         val DEFAULT_RETENTION: Duration = 90.days
 
-        /** 歷史資料磁碟空間上限的預設值。 */
-        const val DEFAULT_MAX_DISK_MIB: Long = 256
-
         /** 整數設定允許的最小牌局數量。 */
         const val MIN_MAX_MATCHES: Int = 0
 
@@ -134,11 +118,5 @@ data class MinecraftHistoryConfig(
 
         /** 保留期限允許的最大值，對應設定檔整數天數的上限。 */
         val MAX_RETENTION: Duration = Int.MAX_VALUE.days
-
-        /** 磁碟空間設定允許的最小 MiB 數量。 */
-        const val MIN_MAX_DISK_MIB: Long = 1
-
-        /** 磁碟空間設定允許的最大 MiB 數量。 */
-        const val MAX_MAX_DISK_MIB: Long = Long.MAX_VALUE / BYTES_PER_MIB
     }
 }

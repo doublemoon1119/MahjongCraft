@@ -244,7 +244,7 @@ private data class MahjongTileTomlDto(
  * @property queryRejectionReplyIntervalMilliseconds 同一玩家收到歷史查詢拒絕回覆之間的最短間隔毫秒數。
  * @property maxMatches 最多保留的已完成牌局數量，零表示不限制數量。
  * @property retentionDays 已完成牌局的保留天數，零表示不限制天數。
- * @property maxDiskMiB 歷史資料磁碟空間上限，必須為正值。
+ * @property sqlite 牌譜存在 SQLite 資料庫時才有意義的設定。
  */
 @Serializable
 private data class HistoryTomlDto(
@@ -262,7 +262,7 @@ private data class HistoryTomlDto(
         MinecraftHistoryConfig.DEFAULT_QUERY_REJECTION_REPLY_INTERVAL.inWholeMilliseconds,
     @SerialName("max-matches") val maxMatches: Int = MinecraftHistoryConfig.DEFAULT_MAX_MATCHES,
     @SerialName("retention-days") val retentionDays: Int = MinecraftHistoryConfig.DEFAULT_RETENTION.inWholeDays.toInt(),
-    @SerialName("max-disk-mib") val maxDiskMiB: Long = MinecraftHistoryConfig.DEFAULT_MAX_DISK_MIB,
+    val sqlite: SqliteHistoryTomlDto = SqliteHistoryTomlDto(),
 ) {
     /**
      * 驗證 TOML 欄位並建立歷史資料設定。
@@ -282,7 +282,7 @@ private data class HistoryTomlDto(
             queryRejectionReplyInterval = queryRejectionReplyIntervalMilliseconds.milliseconds,
             maxMatches = maxMatches,
             retention = retentionDays.days,
-            maxDiskMiB = maxDiskMiB,
+            sqlite = MinecraftSqliteHistoryConfig(maxDiskMiB = sqlite.maxDiskMiB),
         )
     } catch (exception: IllegalArgumentException) {
         throw InvalidMinecraftServerConfigException(exception.message ?: "Invalid history configuration", exception)
@@ -307,10 +307,20 @@ private data class HistoryTomlDto(
             queryRejectionReplyIntervalMilliseconds = config.queryRejectionReplyInterval.inWholeMilliseconds,
             maxMatches = config.maxMatches,
             retentionDays = config.retention.inWholeDays.toInt(),
-            maxDiskMiB = config.maxDiskMiB,
+            sqlite = SqliteHistoryTomlDto(maxDiskMiB = config.sqlite.maxDiskMiB),
         )
     }
 }
+
+/**
+ * `[history.sqlite]` 表格：牌譜存在 SQLite 資料庫時才有意義的設定。
+ *
+ * @property maxDiskMiB 資料庫主檔及附屬檔的磁碟空間上限，必須為正值。
+ */
+@Serializable
+private data class SqliteHistoryTomlDto(
+    @SerialName("max-disk-mib") val maxDiskMiB: Long = MinecraftSqliteHistoryConfig.DEFAULT_MAX_DISK_MIB,
+)
 
 /**
  * 將 config 字串驗證並映射到 enum。
