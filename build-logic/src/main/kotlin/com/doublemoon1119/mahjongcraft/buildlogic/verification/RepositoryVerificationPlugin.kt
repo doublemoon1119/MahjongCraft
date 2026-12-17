@@ -177,7 +177,7 @@ private val JSON_FREE_PROJECT_PATHS: Set<String> = setOf(
     ":mahjong-flow:mahjong-flow-server",
     ":mahjong-flow:mahjong-flow-server-api",
     ":mahjong-flow:mahjong-flow-client",
-    ":mahjong-extension-api",
+    ":mahjong-extension:mahjong-extension-api",
     ":mahjong-rules:riichi:mahjong-rules-riichi",
     ":mahjong-rules:taiwan:mahjong-rules-taiwan",
     ":example:example-rule",

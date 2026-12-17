@@ -20,9 +20,9 @@ authoritative state. Platform-specific presentation extensions belong to the
 relevant platform API.
 
 Extension registration is separate from game-event subscriptions. Read-only
-event types live in [Flow common](../mahjong-flow/common/README.md), and
+event types live in [Flow common](../../mahjong-flow/common/README.md), and
 platform modules provide their subscription/context APIs. See
-[Public API Compatibility](../docs/contributing/extensions-and-registries.md#public-api-compatibility) for
+[Public API Compatibility](../../docs/contributing/extensions-and-registries.md#public-api-compatibility) for
 what the compatibility promise covers and how it is checked.
 
 ## Finding the API
@@ -50,17 +50,17 @@ module opts in. Package names are relative to `com.doublemoon1119.mahjongcraft`.
   - Round, history and event data that resolvers receive live in `flow.common.game.model`,
     `flow.common.game.history` and `flow.common.game.event`; presentation steps live in
     `flow.api.extension.v0`.
-- To show a rule in Minecraft, see the [Minecraft platform guide](../platform/minecraft/README.md). Its
+- To show a rule in Minecraft, see the [Minecraft platform guide](../../platform/minecraft/README.md). Its
   entrypoints are `MinecraftMahjongExtension` for settings shared by every Minecraft version, such as tile
   appearance and settlement layouts, and `NativeMahjongExtension` for entities, rendering and seats.
-- The [examples](../example/README.md) use only these packages; a build check enforces it.
+- The [examples](../../example/README.md) use only these packages; a build check enforces it.
 
 ## Dependencies
 
-This facade exposes APIs from [mahjong-logic](../mahjong-logic/README.md),
-[mahjong-ai](../mahjong-ai/README.md), the protocol and persistence formats in
-[mahjong-format](../mahjong-format/README.md), and the common and server API parts of
-[mahjong-flow](../mahjong-flow/README.md). It uses the flow server only as an implementation
+This facade exposes APIs from [mahjong-logic](../../mahjong-logic/README.md),
+[mahjong-ai](../../mahjong-ai/README.md), the protocol and persistence formats in
+[mahjong-format](../../mahjong-format/README.md), and the common and server API parts of
+[mahjong-flow](../../mahjong-flow/README.md). It uses the flow server only as an implementation
 dependency, so extensions see its extension points but not its use cases, coordinators or repositories.
 
 ## Testing
@@ -73,6 +73,6 @@ the bundled implementation. Failed initialization is not rolled back or retried.
 Tests verify the bootstrap lifecycle and registry freezing.
 
 From the repository root, run
-`./gradlew :mahjong-extension-api:check "-PmahjongcraftTarget=core"`. This
+`./gradlew :mahjong-extension:mahjong-extension-api:check "-PmahjongcraftTarget=core"`. This
 checks the registration module, not every platform event surface. See
-[CONTRIBUTING.md](../CONTRIBUTING.md) for the full verification workflow.
+[CONTRIBUTING.md](../../CONTRIBUTING.md) for the full verification workflow.

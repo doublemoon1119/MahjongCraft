@@ -33,6 +33,6 @@ state, event projection, and win celebration cue resolution. Shared fixtures com
 From the repository root, run
 `./gradlew :mahjong-flow:mahjong-flow-common:check "-PmahjongcraftTarget=core"`.
 `check` also checks the signatures of its protected packages, listed in
-[Finding the API](../../mahjong-extension-api/README.md#finding-the-api); platform
+[Finding the API](../../mahjong-extension/api/README.md#finding-the-api); platform
 subscription signatures require the corresponding platform target. See
 [CONTRIBUTING.md](../../CONTRIBUTING.md) for verification policy.

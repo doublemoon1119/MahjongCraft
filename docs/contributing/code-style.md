@@ -32,7 +32,7 @@
   existing parameters, use the right tag, follow the declaration order and, once a KDoc has any of them,
   cover every parameter except overriding ones.
 - **Layer vocabulary**: Comments and KDoc in `:mahjong-logic`, `:mahjong-flow`, `:mahjong-ai` and
-  `:mahjong-extension-api` must describe a contract in that layer's own vocabulary. Do not define what
+  `:mahjong-extension:mahjong-extension-api` must describe a contract in that layer's own vocabulary. Do not define what
   something is, or what it is for, in terms of a presentation surface or platform that only some
   platforms have — HUD, screens, chat, entities, ticks, or a specific mod loader. Naming a platform is
   fine in a clause that is explicitly an example or a rationale ("for example, the Minecraft adapter

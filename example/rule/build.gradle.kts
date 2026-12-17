@@ -10,7 +10,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation(project(":mahjong-extension-api"))
+            implementation(project(":mahjong-extension:mahjong-extension-api"))
             implementation(libs.kotlinx.serialization.json)
         }
 

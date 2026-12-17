@@ -8,7 +8,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(project(":example:example-rule"))
-            implementation(project(":mahjong-extension-api"))
+            implementation(project(":mahjong-extension:mahjong-extension-api"))
             implementation(project(":minecraft_common"))
         }
 

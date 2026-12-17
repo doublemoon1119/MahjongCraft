@@ -116,6 +116,6 @@ private val CORE_PROJECTS: List<String> = listOf(
     ":mahjong-ai",
     ":mahjong-flow",
     ":mahjong-format",
-    ":mahjong-extension-api",
+    ":mahjong-extension",
     ":mahjong-storage",
 )

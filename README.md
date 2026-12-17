@@ -23,7 +23,7 @@ does not promise future rules, platforms, interfaces, or release schedules.
 | [Mahjong format](mahjong-format/README.md) | Data exchanged between client and server, and saved data. |
 | [Mahjong storage](mahjong-storage/README.md) | Storage backends for saved data, such as game records. |
 | [Mahjong AI](mahjong-ai/README.md) | Pluggable AI strategies for gameplay and rule decision. |
-| [Extension API](mahjong-extension-api/README.md) | Public registration surface for third-party MahjongCraft extensions. |
+| [Mahjong extension](mahjong-extension/README.md) | Public surface for third-party MahjongCraft extensions. |
 | [Built-in rules](mahjong-rules/README.md) | The rules that ship with MahjongCraft, built only on the extension API. |
 | [Platforms](platform/README.md) | Runtime adapters, currently including Minecraft. |
 | [Examples](example/README.md) | Opt-in extension examples and their platform adapters. |

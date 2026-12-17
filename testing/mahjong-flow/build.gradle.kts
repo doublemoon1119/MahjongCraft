@@ -17,7 +17,7 @@ kotlin {
             implementation(project(":mahjong-format:mahjong-format-protocol"))
             implementation(project(":mahjong-format:mahjong-format-persistence"))
             implementation(project(":mahjong-ai"))
-            api(project(":mahjong-extension-api"))
+            api(project(":mahjong-extension:mahjong-extension-api"))
         }
         jvmMain.dependencies {
             implementation(libs.kotlinx.serialization.json)

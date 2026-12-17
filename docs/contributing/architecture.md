@@ -79,7 +79,7 @@ Storage backend layer.
 - **Boundary**: Does not depend on a platform. The platform gives it file locations, settings and other
   platform details.
 
-### `:mahjong-extension-api`
+### `:mahjong-extension:mahjong-extension-api`
 
 Public extension registration layer.
 
@@ -102,7 +102,7 @@ The rules that ship with MahjongCraft.
   `mahjong-rules/riichi/platform/minecraft/common`, plus one module per platform version for resources in
   that version's format.
 - **Package**: `com.doublemoon1119.mahjongcraft.rules.<rule>.*`
-- **Dependencies**: The `rule` module depends only on `:mahjong-extension-api`. A presentation module depends
+- **Dependencies**: The `rule` module depends only on `:mahjong-extension:mahjong-extension-api`. A presentation module depends
   only on its rule and the platform's public API. A built-in rule uses the same public API as a third-party
   extension; platform API and core internals are not available to it.
 - **Boundary**: The `rule` module contains no platform code. Every registration of a rule lives in that
@@ -176,13 +176,13 @@ All modules must strictly follow the rules below to form a one-way dependency ch
 - **Supporting modules**:
   - `:mahjong-ai` depends on logic and Flow common contracts; Flow server and platform composition may use
     its strategies.
-  - `:mahjong-extension-api` intentionally exposes selected logic, AI, and Flow registration contracts as a
+  - `:mahjong-extension:mahjong-extension-api` intentionally exposes selected logic, AI, and Flow registration contracts as a
     typed public facade.
-  - The `:mahjong-rules` rule modules depend only on `:mahjong-extension-api`, and their presentation
+  - The `:mahjong-rules` rule modules depend only on `:mahjong-extension:mahjong-extension-api`, and their presentation
     modules only on the rule and the platform's public API. Core and platform modules may use them in tests,
     never in production code; only the platform's final assembly lists them.
   - Platform composition lists the built-in rules and registers them ahead of third-party extensions.
-    `:mahjong-extension-api` registers the rule-neutral built-ins, such as the built-in AI strategies,
+    `:mahjong-extension:mahjong-extension-api` registers the rule-neutral built-ins, such as the built-in AI strategies,
     before both.
   - The protocol and persistence format modules depend inward on logic and Flow common, and are used only at
     their explicit serialization boundaries.

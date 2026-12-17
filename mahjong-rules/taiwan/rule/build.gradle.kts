@@ -11,7 +11,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             // 內建規則與第三方擴充一樣，只用擴充 API。
-            api(project(":mahjong-extension-api"))
+            api(project(":mahjong-extension:mahjong-extension-api"))
         }
 
         commonTest.dependencies {
