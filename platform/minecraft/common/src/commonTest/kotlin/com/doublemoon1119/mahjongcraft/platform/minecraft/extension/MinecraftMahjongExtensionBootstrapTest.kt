@@ -4,7 +4,6 @@ import com.doublemoon1119.mahjongcraft.ai.BuiltInAiStrategyKeys
 import com.doublemoon1119.mahjongcraft.ai.RandomAiStrategy
 import com.doublemoon1119.mahjongcraft.flow.api.event.v0.CommittedMatchEventBatch
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
@@ -56,6 +55,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerPortraitS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PublicPlayerIndicatorDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomMemberAppearanceSourceRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RuleDecisionDefaults
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistryImpl
@@ -198,7 +198,7 @@ class MinecraftMahjongExtensionBootstrapTest {
             publicPlayerIndicatorDisplayRegistry = PublicPlayerIndicatorDisplayRegistryImpl(),
             roomMemberAppearanceSourceRegistry = RoomMemberAppearanceSourceRegistryImpl(failurePolicy = ExtensionFailurePolicy.Default),
             gameConfigPresentationRegistry = GameConfigPresentationRegistryImpl(
-                ruleDecisionResolvers = RuleDecisionResolverRegistry(),
+                ruleDecisionDefaults = RuleDecisionDefaults.NONE,
             ),
             gameAchievementResolverRegistry = gameAchievementResolverRegistry,
             hudPreviewScenarioRegistry = HudPreviewScenarioRegistryImpl(),

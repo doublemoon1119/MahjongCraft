@@ -37,7 +37,7 @@ class GameConfigPresentationRegistryTest {
     /** 第三方規則未宣告流程欄位時，registry 仍會補上完整且不重複的共用欄位。 */
     @Test
     fun `third party definitions receive shared flow fields exactly once`() {
-        val registry = GameConfigPresentationRegistryImpl(RuleDecisionResolverRegistry())
+        val registry = GameConfigPresentationRegistryImpl(RuleDecisionDefaults.NONE)
 
         registry.register(minimalDefinition())
 
@@ -57,7 +57,7 @@ class GameConfigPresentationRegistryTest {
     /** 宣告有規則選擇的第三方規則，才會取得可編輯的規則選擇時間欄位。 */
     @Test
     fun `third party rule decision rules receive editable rule decision time`() {
-        val registry = GameConfigPresentationRegistryImpl(ruleDecisionRegistry())
+        val registry = GameConfigPresentationRegistryImpl(ruleDecisionRegistry()::findDefaultConfig)
 
         registry.register(minimalDefinition())
 
@@ -79,9 +79,8 @@ class GameConfigPresentationRegistryTest {
     /** 同一規則的規則選擇開關改變時，只在啟用的設定中加入規則選擇時間欄位。 */
     @Test
     fun `config aware rule decision presentation follows the rule config`() {
-        val registry = GameConfigPresentationRegistryImpl(
-            ruleDecisionResolvers = RuleDecisionResolverRegistry().apply { register(ConfigAwareRuleDecisionResolver) },
-        )
+        val resolvers = RuleDecisionResolverRegistry().apply { register(ConfigAwareRuleDecisionResolver) }
+        val registry = GameConfigPresentationRegistryImpl(resolvers::findDefaultConfig)
         registry.register(minimalDefinition())
 
         val enabled = assertNotNull(registry.find("test:rule", RiichiRuleConfig(redDoraCount = 3)))
@@ -130,10 +129,10 @@ class GameConfigPresentationRegistryTest {
         )
 
         val categoryFailure = assertFailsWith<IllegalArgumentException> {
-            GameConfigPresentationRegistryImpl(RuleDecisionResolverRegistry()).register(categoryConflict)
+            GameConfigPresentationRegistryImpl(RuleDecisionDefaults.NONE).register(categoryConflict)
         }
         val fieldFailure = assertFailsWith<IllegalArgumentException> {
-            GameConfigPresentationRegistryImpl(RuleDecisionResolverRegistry()).register(fieldConflict)
+            GameConfigPresentationRegistryImpl(RuleDecisionDefaults.NONE).register(fieldConflict)
         }
 
         assertTrue(categoryFailure.message.orEmpty().contains("test:rule"))
@@ -161,7 +160,7 @@ class GameConfigPresentationRegistryTest {
 
         listOf(RuleDecisionResolverRegistry(), ruleDecisionRegistry()).forEach { resolvers ->
             assertFailsWith<IllegalArgumentException> {
-                GameConfigPresentationRegistryImpl(resolvers).register(conflict)
+                GameConfigPresentationRegistryImpl(resolvers::findDefaultConfig).register(conflict)
             }
         }
     }
@@ -169,7 +168,7 @@ class GameConfigPresentationRegistryTest {
     /** 規則選擇的預設秒數必須落在畫面可編輯的範圍內。 */
     @Test
     fun `invalid rule decision default is rejected`() {
-        val registry = GameConfigPresentationRegistryImpl(ruleDecisionRegistry(defaultSeconds = 3601))
+        val registry = GameConfigPresentationRegistryImpl(ruleDecisionRegistry(defaultSeconds = 3601)::findDefaultConfig)
 
         assertFailsWith<IllegalArgumentException> {
             registry.register(minimalDefinition())
@@ -179,7 +178,7 @@ class GameConfigPresentationRegistryTest {
     /** 內建規則提供相應選項，日麻與台麻都可用於建立房間。 */
     @Test
     fun `built-in schemas expose editable Riichi and Taiwan rules`() {
-        val registry = GameConfigPresentationRegistryImpl(RuleDecisionResolverRegistry())
+        val registry = GameConfigPresentationRegistryImpl(RuleDecisionDefaults.NONE)
 
         BundledMinecraftTestExtensions.all.forEach { it.registerGameConfigPresentations(registry) }
 
@@ -276,7 +275,7 @@ class GameConfigPresentationRegistryTest {
                 read = { GameConfigPresentationValue.BooleanValue(true) },
             )
         }
-        val registry = GameConfigPresentationRegistryImpl(RuleDecisionResolverRegistry())
+        val registry = GameConfigPresentationRegistryImpl(RuleDecisionDefaults.NONE)
         val definition = minimalDefinition()
         registry.register(definition)
         assertFailsWith<IllegalArgumentException> { registry.register(definition) }
@@ -304,7 +303,7 @@ class GameConfigPresentationRegistryTest {
     /** 已凍結的 registry 拒絕後續登記。 */
     @Test
     fun `frozen registry rejects later registration`() {
-        val registry = GameConfigPresentationRegistryImpl(RuleDecisionResolverRegistry())
+        val registry = GameConfigPresentationRegistryImpl(RuleDecisionDefaults.NONE)
         registry.freeze()
 
         assertFailsWith<IllegalStateException> { registry.register(minimalDefinition()) }
@@ -328,7 +327,7 @@ class GameConfigPresentationRegistryTest {
                 ),
             ),
         )
-        val registry = GameConfigPresentationRegistryImpl(RuleDecisionResolverRegistry())
+        val registry = GameConfigPresentationRegistryImpl(RuleDecisionDefaults.NONE)
         registry.register(definition)
         optionIds += "test:other"
         translationKeys["test:option"] = "test.changed"
@@ -362,7 +361,7 @@ class GameConfigPresentationRegistryTest {
                 ),
             ),
         )
-        val registry = GameConfigPresentationRegistryImpl(RuleDecisionResolverRegistry())
+        val registry = GameConfigPresentationRegistryImpl(RuleDecisionDefaults.NONE)
         registry.register(definition)
         optionIds += "test:three"
         translationKeys["test:one"] = "test.changed"
@@ -452,7 +451,7 @@ class GameConfigPresentationRegistryTest {
     }
 
     /** 登記全部內建擴充的設定呈現並凍結。 */
-    private fun builtInRegistry(): GameConfigPresentationRegistryImpl = GameConfigPresentationRegistryImpl(RuleDecisionResolverRegistry()).apply {
+    private fun builtInRegistry(): GameConfigPresentationRegistryImpl = GameConfigPresentationRegistryImpl(RuleDecisionDefaults.NONE).apply {
         BundledMinecraftTestExtensions.all.forEach { it.registerGameConfigPresentations(this) }
         freeze()
     }

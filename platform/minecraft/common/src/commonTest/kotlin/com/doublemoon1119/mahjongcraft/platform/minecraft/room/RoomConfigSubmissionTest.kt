@@ -353,7 +353,7 @@ class RoomConfigSubmissionTest {
     private companion object {
         /** 內建設定呈現。 */
         val presentations: GameConfigPresentationRegistry = GameConfigPresentationRegistryImpl(
-            ruleDecisionResolvers = RuleDecisionResolverRegistry(),
+            ruleDecisionDefaults = RuleDecisionDefaults.NONE,
         ).apply {
             BundledMinecraftTestExtensions.all.forEach { it.registerGameConfigPresentations(this) }
         }
@@ -366,19 +366,19 @@ class RoomConfigSubmissionTest {
 
         /** 只包含第三方測試規則的設定呈現。 */
         val customPresentations: GameConfigPresentationRegistry = GameConfigPresentationRegistryImpl(
-            ruleDecisionResolvers = RuleDecisionResolverRegistry(),
+            ruleDecisionDefaults = RuleDecisionDefaults.NONE,
         ).apply {
             register(customDefinition())
         }
 
         /** 宣告需要規則選擇流程的第三方測試規則設定呈現。 */
-        val customRuleDecisionPresentations: GameConfigPresentationRegistry = GameConfigPresentationRegistryImpl(ruleDecisionResolverRegistry()).apply {
+        val customRuleDecisionPresentations: GameConfigPresentationRegistry = GameConfigPresentationRegistryImpl(ruleDecisionResolverRegistry()::findDefaultConfig).apply {
             register(customDefinition())
         }
 
         /** 規則設定達到門檻時才提供規則選擇的設定呈現。 */
         val configAwareRuleDecisionPresentations: GameConfigPresentationRegistry =
-            GameConfigPresentationRegistryImpl(ruleDecisionResolverRegistry(configAware = true)).apply {
+            GameConfigPresentationRegistryImpl(ruleDecisionResolverRegistry(configAware = true)::findDefaultConfig).apply {
                 register(customDefinition())
             }
 
@@ -393,7 +393,7 @@ class RoomConfigSubmissionTest {
         }
 
         /** 同時包含有規則選擇的第三方規則與沒有規則選擇的內建規則的設定呈現。 */
-        val mixedPresentations: GameConfigPresentationRegistry = GameConfigPresentationRegistryImpl(ruleDecisionResolverRegistry()).apply {
+        val mixedPresentations: GameConfigPresentationRegistry = GameConfigPresentationRegistryImpl(ruleDecisionResolverRegistry()::findDefaultConfig).apply {
             BundledMinecraftTestExtensions.all.forEach { it.registerGameConfigPresentations(this) }
             register(customDefinition())
         }

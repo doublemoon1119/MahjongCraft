@@ -9,9 +9,10 @@ server flow without starting the game.
 
 - `ExtensionTestTable` registers only the extensions under test and seats human and AI players in a room.
   It can update the room settings, start a match, read the game and the legal actions, act for a human
-  player and run the AI and automatic steps until a human has to decide. It can also return to the room,
-  abort the match, read the history facts, save and reload in the real save format and send rule settings
-  through the real network format.
+  player and run the AI and automatic steps until a human has to decide. It shows what each observer sees
+  of the table and of an open rule decision, and the default rule decision time a rule asks for. It can
+  also return to the room, abort the match, read the history facts, save and reload in the real save
+  format and send rule settings through the real network format.
 - Time is virtual and moves only when a test advances it, so decision timeouts are tested without waiting.
   The match seed and the IDs of the room, human players and matches are fixed by a seed.
 - `MinimalTestRuleExtension` registers a small rule with no calls or ron: a wall of one to six of

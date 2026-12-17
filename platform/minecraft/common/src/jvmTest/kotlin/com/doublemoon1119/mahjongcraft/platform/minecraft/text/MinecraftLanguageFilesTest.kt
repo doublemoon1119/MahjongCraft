@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.text
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.v0.BuiltInAutomaticControlTranslationKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigEditorSpec
@@ -15,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHisto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RuleDecisionDefaults
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.SharedGameFlowConfigTranslationKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementTextKeys
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.text.RiichiShowcaseTranslationKeys
@@ -339,7 +339,7 @@ class MinecraftLanguageFilesTest {
      * @return 所有內建設定所需翻譯鍵的集合。
      */
     private fun builtInGameConfigTranslationKeys(): Set<String> {
-        val registry = GameConfigPresentationRegistryImpl(RuleDecisionResolverRegistry()).apply {
+        val registry = GameConfigPresentationRegistryImpl(RuleDecisionDefaults.NONE).apply {
             BundledMinecraftTestExtensions.all.forEach { it.registerGameConfigPresentations(this) }
             freeze()
         }

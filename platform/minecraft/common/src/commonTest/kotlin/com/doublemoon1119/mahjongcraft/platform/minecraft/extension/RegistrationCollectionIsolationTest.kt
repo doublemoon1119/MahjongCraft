@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.extension
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigCategoryDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigEditorSpec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigFieldDefinition
@@ -10,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.v0.Showca
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.v0.ShowcaseVisualLayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.v0.WinCelebrationShowcaseDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RuleDecisionDefaults
 import com.doublemoon1119.mahjongcraft.platform.minecraft.showcase.WinCelebrationShowcaseRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import kotlin.test.Test
@@ -39,7 +39,7 @@ class RegistrationCollectionIsolationTest {
             GameConfigCategoryDefinition("example:other", "test.other"),
         )
         val registry = GameConfigPresentationRegistryImpl(
-            ruleDecisionResolvers = RuleDecisionResolverRegistry(),
+            ruleDecisionDefaults = RuleDecisionDefaults.NONE,
         )
         registry.register(
             definition = GameConfigPresentationDefinition(

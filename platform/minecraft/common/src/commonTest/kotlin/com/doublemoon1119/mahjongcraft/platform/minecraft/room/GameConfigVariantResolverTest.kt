@@ -1,7 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.room
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
-import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.BuiltInGameConfigFields
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigCategoryDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigEditorSpec
@@ -173,10 +172,10 @@ class GameConfigVariantResolverTest {
         val duplicate = variant("test:duplicate", identifying(openTanyao = false, localYaku = false))
 
         assertFailsWith<IllegalArgumentException> {
-            GameConfigPresentationRegistryImpl(RuleDecisionResolverRegistry()).register(definition(variants = listOf(sameAsStandard)))
+            GameConfigPresentationRegistryImpl(RuleDecisionDefaults.NONE).register(definition(variants = listOf(sameAsStandard)))
         }
         assertFailsWith<IllegalArgumentException> {
-            GameConfigPresentationRegistryImpl(RuleDecisionResolverRegistry())
+            GameConfigPresentationRegistryImpl(RuleDecisionDefaults.NONE)
                 .register(definition(variants = listOf(closedHandVariant(), duplicate)))
         }
     }
@@ -185,7 +184,7 @@ class GameConfigVariantResolverTest {
     @Test
     fun `registry keeps a detached copy of the variants`() {
         val values = identifying(openTanyao = false, localYaku = false).toMutableMap()
-        val registry = GameConfigPresentationRegistryImpl(RuleDecisionResolverRegistry())
+        val registry = GameConfigPresentationRegistryImpl(RuleDecisionDefaults.NONE)
         registry.register(definition(variants = listOf(variant("test:closed_hand", values))))
         values[MINIMUM_WIN] = GameConfigPresentationValue.IntegerValue(3)
 

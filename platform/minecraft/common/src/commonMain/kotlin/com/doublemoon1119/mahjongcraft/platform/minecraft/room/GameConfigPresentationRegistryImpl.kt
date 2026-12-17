@@ -1,17 +1,16 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.room
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
-import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigEditorSpec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationDefinition
 /**
  * [GameConfigPresentationRegistry] 的記憶體實作。
  *
- * @property ruleDecisionResolvers 核心註冊的規則選擇解析器。依當前規則設定決定是否需要規則選擇時間欄位。
+ * @property ruleDecisionDefaults 規則選擇的預設時間。依當前規則設定決定是否需要規則選擇時間欄位。
  */
 class GameConfigPresentationRegistryImpl(
-    private val ruleDecisionResolvers: RuleDecisionResolverRegistry,
+    private val ruleDecisionDefaults: RuleDecisionDefaults,
 ) : GameConfigPresentationRegistry {
     private val definitions = linkedMapOf<String, GameConfigPresentationDefinition>()
 
@@ -24,7 +23,7 @@ class GameConfigPresentationRegistryImpl(
         check(!isFrozen) { "Game config presentation registry is frozen" }
         val normalized = SharedGameFlowConfigPresentation.normalize(
             definition = definition,
-            ruleDecisionConfig = ruleDecisionResolvers.findDefaultConfig(
+            ruleDecisionConfig = ruleDecisionDefaults.find(
                 ruleModuleId = definition.ruleModuleId,
                 ruleConfig = definition.defaultRuleConfig(),
             ),
@@ -42,7 +41,7 @@ class GameConfigPresentationRegistryImpl(
     override fun find(ruleModuleId: String, ruleConfig: MahjongRuleConfig): GameConfigPresentationDefinition? = definitions[ruleModuleId]?.let { definition ->
         SharedGameFlowConfigPresentation.normalize(
             definition = definition,
-            ruleDecisionConfig = ruleDecisionResolvers.findDefaultConfig(ruleModuleId, ruleConfig),
+            ruleDecisionConfig = ruleDecisionDefaults.find(ruleModuleId, ruleConfig),
         ).snapshot()
     }
 
@@ -59,7 +58,7 @@ class GameConfigPresentationRegistryImpl(
         ruleConfig: MahjongRuleConfig,
         current: GameFlowConfig,
     ): GameFlowConfig = current.copy(
-        ruleDecision = ruleDecisionResolvers.findDefaultConfig(ruleModuleId, ruleConfig),
+        ruleDecision = ruleDecisionDefaults.find(ruleModuleId, ruleConfig),
     )
 
     override fun normalizeFlowConfig(
@@ -67,7 +66,7 @@ class GameConfigPresentationRegistryImpl(
         ruleConfig: MahjongRuleConfig,
         current: GameFlowConfig,
     ): GameFlowConfig {
-        val defaultRuleDecision = ruleDecisionResolvers.findDefaultConfig(ruleModuleId, ruleConfig)
+        val defaultRuleDecision = ruleDecisionDefaults.find(ruleModuleId, ruleConfig)
         val currentRuleDecision = current.ruleDecision
         val ruleDecision = when {
             defaultRuleDecision == null -> null

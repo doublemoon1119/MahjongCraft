@@ -37,6 +37,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.decision.PlayerActionCon
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.PlayerDecisionTimerFactory
 import com.doublemoon1119.mahjongcraft.flow.server.game.declaration.DeclareKanUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.declaration.DeclareTsumoUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.preference.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.presence.MatchAbsenceSettings
@@ -134,6 +135,9 @@ class HeadlessFlowSession(
     /** 把規則列出的合法動作轉成命令。 */
     val commandMapper: GameActionCommandMapper = GameActionCommandMapper(registries.gameActionCommandFactoryRegistry)
 
+    /** 依正式規則裁切每位觀察者看得到的桌況與規則選擇。 */
+    val visibilityPolicy: GameVisibilityPolicy = GameVisibilityPolicyImpl(registries.moduleRegistry, componentRegistry = registries.componentRegistry)
+
     /** 查詢玩家目前的合法動作。 */
     val getLegalActions: GetLegalActionsUseCase = GetLegalActionsUseCase(gameRepository, registries.moduleRegistry)
 
@@ -171,7 +175,7 @@ class HeadlessFlowSession(
         val componentRegistry = registries.componentRegistry
         val presentation = NoOpPresentation()
         val busy = NoOpBusyGate()
-        val aiPolicy = instrumentation.aiVisibilityPolicy(GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = componentRegistry))
+        val aiPolicy = instrumentation.aiVisibilityPolicy(visibilityPolicy)
         val aiStrategies = instrumentation.aiStrategies(registries.aiStrategyRegistry)
         val handSort = HandSortPreferenceStore()
         val createCue = registries.winCelebrationCueResolverRegistry

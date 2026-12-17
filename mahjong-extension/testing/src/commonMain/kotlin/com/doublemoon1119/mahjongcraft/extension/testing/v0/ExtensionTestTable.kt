@@ -11,6 +11,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSnapshot
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
@@ -28,6 +30,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.component.table.platform.AuthoritativeComponentValidatorImpl
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.PolymorphicSerializer
 import kotlin.time.Clock
@@ -103,16 +106,26 @@ class ExtensionTestTable private constructor(
     /**
      * 房主開局，走正式的開局用例。場次識別碼依建立順序固定，種子固定為建立時的種子。
      *
+     * 尚未準備的真人先準備，如同玩家在房間按下準備；更新房間設定後也不必另外處理。
+     *
      * @param seatOrder 指定座位順序；null 時依正式流程決定。
      * @return 成功或開局被拒絕的原因。
      */
-    suspend fun start(seatOrder: List<Uuid>? = null): Outcome<Unit, ApplicationError> = session.startGame(
-        roomId = venueId,
-        operatorId = hostId,
-        matchSeed = matchSeed,
-        seatOrder = seatOrder,
-        matchId = ids.next(),
-    ).withoutValue()
+    suspend fun start(seatOrder: List<Uuid>? = null): Outcome<Unit, ApplicationError> {
+        val room = session.roomRepository.getRoom(venueId)
+        if (room != null) {
+            (room.playerIds - hostId - room.readyPlayerIds.toSet()).forEach { playerId ->
+                checkSucceeded(session.toggleReady(venueId, playerId), "get ready")
+            }
+        }
+        return session.startGame(
+            roomId = venueId,
+            operatorId = hostId,
+            matchSeed = matchSeed,
+            seatOrder = seatOrder,
+            matchId = ids.next(),
+        ).withoutValue()
+    }
 
     /**
      * 目前的權威對局。
@@ -120,6 +133,22 @@ class ExtensionTestTable private constructor(
      * @return 對局；場地是房間時為 null。
      */
     suspend fun game(): Game? = session.gameRepository.getGame(venueId)
+
+    /**
+     * 觀察者依正式可見性規則看到的桌況，例如確認別家的暗牌不會被看見。
+     *
+     * @param observerId 觀察者，可以是玩家或旁觀者。
+     * @return 觀察者看到的桌況；場地是房間時為 null。
+     */
+    suspend fun viewFor(observerId: Uuid): TableStateSnapshot? = game()?.let { session.visibilityPolicy.snapshotFor(it, observerId) }
+
+    /**
+     * 觀察者依正式可見性規則看到的規則選擇，例如確認尚未公開的選牌只有提交者自己看得到。
+     *
+     * @param observerId 觀察者，可以是玩家或旁觀者。
+     * @return 觀察者看到的規則選擇；沒有對局或沒有開著的規則選擇時為 null。
+     */
+    suspend fun ruleDecisionViewFor(observerId: Uuid): RuleDecisionSnapshot? = game()?.let { session.visibilityPolicy.ruleDecisionSnapshotFor(it, observerId) }
 
     /**
      * 玩家目前的合法動作，走正式的查詢用例。
@@ -251,6 +280,15 @@ class ExtensionTestTable private constructor(
     }
 
     /**
+     * 規則在這份設定下需要的規則選擇預設時間，與房間設定畫面採用的值相同。
+     *
+     * @param ruleModuleId 規則模組 ID。
+     * @param ruleConfig 規則設定。
+     * @return 預設時間；規則在這份設定下不需要規則選擇，或沒有登記選擇流程時為 null。
+     */
+    fun defaultRuleDecision(ruleModuleId: String, ruleConfig: MahjongRuleConfig): RuleDecisionConfig? = registries.ruleDecisionResolverRegistry.findDefaultConfig(ruleModuleId, ruleConfig)
+
+    /**
      * 以正式的網路格式送出再收回規則設定，例如確認設定畫面送來的設定能完整還原。
      *
      * @param config 要送出的規則設定。
@@ -290,11 +328,7 @@ class ExtensionTestTable private constructor(
         checkSucceeded(session.createRoom(venueId, hostId, config, hostAiStrategyKey = null), "create the room")
         seats.drop(1).forEach { seat ->
             when (seat) {
-                ExtensionTestSeat.Human -> {
-                    val playerId = ids.next()
-                    checkSucceeded(session.joinRoom(venueId, playerId), "join the room")
-                    checkSucceeded(session.toggleReady(venueId, playerId), "get ready")
-                }
+                ExtensionTestSeat.Human -> checkSucceeded(session.joinRoom(venueId, ids.next()), "join the room")
                 is ExtensionTestSeat.Ai -> checkSucceeded(session.addAiPlayer(venueId, hostId, seat.strategyKey), "add an AI player")
             }
         }

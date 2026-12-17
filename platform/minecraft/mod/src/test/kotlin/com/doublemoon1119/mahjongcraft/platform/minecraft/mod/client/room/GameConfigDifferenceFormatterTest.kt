@@ -125,7 +125,7 @@ class GameConfigDifferenceFormatterTest {
         val ruleDecisionResolvers = RuleDecisionResolverRegistry().apply {
             if (withRuleDecision) register(TestRuleDecisionResolver)
         }
-        val presentations = GameConfigPresentationRegistryImpl(ruleDecisionResolvers).apply {
+        val presentations = GameConfigPresentationRegistryImpl(ruleDecisionResolvers::findDefaultConfig).apply {
             register(
                 definition = GameConfigPresentationDefinition(
                     ruleModuleId = "example:rule",

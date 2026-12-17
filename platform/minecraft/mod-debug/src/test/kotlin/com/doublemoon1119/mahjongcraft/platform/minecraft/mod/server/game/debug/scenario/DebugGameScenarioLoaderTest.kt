@@ -1085,7 +1085,7 @@ class DebugGameScenarioLoaderTest {
                     decisionAvailabilityService = availability,
                     exclusions = exclusions,
                     moduleRegistry = scenarioModuleRegistry,
-                    gameConfigPresentationRegistry = GameConfigPresentationRegistryImpl(resolverRegistry),
+                    gameConfigPresentationRegistry = GameConfigPresentationRegistryImpl(resolverRegistry::findDefaultConfig),
                     beginRuleDecisionUseCase = BeginRuleDecisionUseCase(
                         gameRepository = gameRepository,
                         moduleRegistry = scenarioModuleRegistry,
