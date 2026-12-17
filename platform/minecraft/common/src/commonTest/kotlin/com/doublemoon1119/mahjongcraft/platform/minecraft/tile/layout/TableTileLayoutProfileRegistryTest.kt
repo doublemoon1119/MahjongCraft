@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableAddedKanPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableMeldArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfileDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftTestExtensions
@@ -9,6 +11,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 /** 驗證桌面牌位配置的登記、查詢與內建規則的登記。 */
 class TableTileLayoutProfileRegistryTest {
     /** 已登記的規則取得自己的配置，未登記的規則取得標準配置。 */
@@ -58,6 +61,20 @@ class TableTileLayoutProfileRegistryTest {
         assertFailsWith<IllegalStateException> { registry.register(TableTileLayoutProfileDefinition("example:other", TableTileLayoutProfile.STANDARD)) }
     }
 
+    /** 副露放在牌牆與手牌之間時，標準 17 墩牌牆往桌心移動得不夠的配置在登記時就被拒絕，訊息寫出需要的內縮距離。 */
+    @Test
+    fun `melds between the wall and the hand need enough wall inset at registration`() {
+        val registry = TableTileLayoutProfileRegistryImpl()
+        val melds = TableTileLayoutProfile(meldArea = TableMeldArea.BETWEEN_WALL_AND_HAND, addedKan = TableAddedKanPlacement.IN_ROW)
+        val shortfall = MahjongTileTableLayout.frontMeldWallShortfall(MahjongTileTableLayout.STANDARD_WALL_STACKS_PER_SIDE, melds)
+
+        val error = assertFailsWith<IllegalArgumentException> { registry.register(TableTileLayoutProfileDefinition("example:tight", melds)) }
+        assertTrue("wall inset above $shortfall" in error.message.orEmpty(), error.message)
+        registry.register(TableTileLayoutProfileDefinition("example:roomy", melds.copy(wallInset = shortfall + INSET_MARGIN)))
+        registry.register(TableTileLayoutProfileDefinition("example:small", melds.copy(wallInset = shortfall + INSET_MARGIN, tileScale = SMALL_SCALE)))
+        assertEquals(setOf("example:roomy", "example:small"), registry.registrationKeys)
+    }
+
     /** 內建的四人日麻、三人日麻與台麻都登記了配置。 */
     @Test
     fun `built in rules register table tile layout profiles`() {
@@ -80,5 +97,13 @@ class TableTileLayoutProfileRegistryTest {
             expected = setOf(TaiwanRuleModuleIds.TAIWAN),
             actual = registry.registrationKeys.filter { registry.profileFor(it).highlightsLatestDiscard }.toSet(),
         )
+    }
+
+    private companion object {
+        /** 比剛好需要的內縮再多一點。 */
+        const val INSET_MARGIN = 0.01
+
+        /** 縮小的牌。 */
+        const val SMALL_SCALE = 0.6
     }
 }

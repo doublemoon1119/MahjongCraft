@@ -347,9 +347,9 @@ object MahjongPlayerAreaLayout {
         val size = tileLayout.tileSize
         val rowZ = MahjongTileTableLayout.frontMeldRowZ(size)
         val halfDepth = size.height / 2.0
+        // 標準 17 墩的牌牆在登記配置時已經檢查過；墩數更多的牌牆要等知道墩數才能檢查。
         if (wall != null) {
-            val ownWallOuterFace = MahjongTileTableLayout.wallOuterFace(wall.stacksPerSide, tileLayout)
-            check(ownWallOuterFace < rowZ - halfDepth) {
+            check(MahjongTileTableLayout.frontMeldWallShortfall(wall.stacksPerSide, tileLayout) < 0.0) {
                 "The wall must move toward the centre far enough to leave room for melds between the wall and the hand"
             }
         }

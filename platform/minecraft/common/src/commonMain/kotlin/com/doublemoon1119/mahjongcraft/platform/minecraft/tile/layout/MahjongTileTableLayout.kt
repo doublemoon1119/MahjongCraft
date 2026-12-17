@@ -922,6 +922,20 @@ object MahjongTileTableLayout {
     internal fun wallOuterFace(wallStacksPerSide: Int, tileLayout: TableTileLayoutProfile): Double = wallHalfSpan(wallStacksPerSide, tileLayout) + tileLayout.tileSize.height / 2.0
 
     /**
+     * 副露放在牌牆與手牌之間時，牌牆還要再往桌心移動多少才不碰到副露列，以標準大小的牌計算，與
+     * [TableTileLayoutProfile.wallInset] 同一個單位。
+     *
+     * @param wallStacksPerSide 牌牆每面的墩數。
+     * @param tileLayout 該規則的桌面牌位配置。
+     * @return 還不夠的距離。小於 `0` 時牌牆已經離開副露列；等於 `0` 時剛好貼齊，仍算放不下。
+     */
+    internal fun frontMeldWallShortfall(wallStacksPerSide: Int, tileLayout: TableTileLayoutProfile): Double {
+        val size = tileLayout.tileSize
+        val rowInnerEdge = frontMeldRowZ(size) - size.height / 2.0
+        return (wallOuterFace(wallStacksPerSide, tileLayout) - rowInnerEdge) / tileLayout.tileScale
+    }
+
+    /**
      * 手牌那一列的局部 Z 範圍，以推倒平放時的深度計算，立著與推倒時都不碰到其他牌。
      *
      * @param size 牌的尺寸。
@@ -1353,7 +1367,7 @@ object MahjongTileTableLayout {
     internal const val DISCARD_TILES_PER_ROW: Int = 6
 
     /** 標準桌面以每面 17 墩的牌牆，決定短牌牆離桌心的最小距離及牌河的預留空間。 */
-    private const val STANDARD_WALL_STACKS_PER_SIDE: Int = 17
+    internal const val STANDARD_WALL_STACKS_PER_SIDE: Int = 17
 
     /**
      * 這種大小的牌排成標準 17 墩牌牆時的半跨距。牌牆中心至少離桌心這麼遠，牌河也從這裡往桌心排，
