@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.Control
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CycleButtonInput
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownOption
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownOverlay
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormRowScrolling
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
@@ -59,6 +60,9 @@ internal class HistoryFilterScreen(
     /** 規則選擇器的展開清單。 */
     private val dropdown = DropdownOverlay()
 
+    /** 欄位的滾輪、捲軸與下拉清單滑鼠處理。 */
+    private val rowScrolling = FormRowScrolling(scroll = scroll, dropdown = dropdown, layout = { layout }, rowCount = { rows().size }, placeRows = ::placeRows)
+
     /** 結果篩選按鈕。 */
     private var outcomeButton: Button? = null
 
@@ -102,7 +106,7 @@ internal class HistoryFilterScreen(
                 FilterRow.AI -> listOf(addChoiceButton { cycleAi() }.also { aiButton = it })
             }
         }
-        scroll.clamp(maximumScroll())
+        scroll.clamp(rowScrolling.maximumScroll())
         val footer = layout.footer(buttonCount = 2)
         resetButton = addRenderableWidget(
             RestartableMarqueeButtonWidget.builder(Component.translatable(MinecraftHistoryScreenKeys.RESET)) { reset() }
@@ -121,9 +125,6 @@ internal class HistoryFilterScreen(
     private fun rows(): List<FilterRow> = FilterRow.entries.filterNot {
         it == FilterRow.OWN_RANK && session.controller.state.value.query.scope.coversAllMatches
     }
-
-    /** 最多可捲動的列數。 */
-    private fun maximumScroll(): Int = if (layout.visibleFieldCount == 0) 0 else (rows().size - layout.visibleFieldCount).coerceAtLeast(0)
 
     /** 依捲動位置擺放每一列的控制項，捲出可見範圍的列隱藏。 */
     private fun placeRows() {
@@ -461,44 +462,16 @@ internal class HistoryFilterScreen(
         fields.entries.any { (field, input) -> input === widget && session.filterDraft.errors.containsKey(field) }
     }
 
-    /** 清單展開時在清單內捲動，否則逐列捲動篩選欄位。 */
-    override fun mouseWheelScrolled(mouseX: Double, mouseY: Double, amount: Double): Boolean {
-        if (dropdown.mouseScrolled(font, height, amount)) return true
-        val layout = layout
-        if (mouseY >= layout.fieldsTop && mouseY < layout.fieldsBottom && amount != 0.0) {
-            if (scroll.scrollBy(amount, maximumScroll())) scrolled()
-            return true
-        }
-        return super.mouseWheelScrolled(mouseX, mouseY, amount)
-    }
+    /** 清單展開時在清單內捲動，否則逐列捲動欄位。 */
+    override fun mouseWheelScrolled(mouseX: Double, mouseY: Double, amount: Double): Boolean = rowScrolling.mouseScrolled(font, height, mouseY, amount) || super.mouseWheelScrolled(mouseX, mouseY, amount)
 
-    /** 捲動後收起清單並重新擺放各列。 */
-    private fun scrolled() {
-        dropdown.close()
-        placeRows()
-    }
-
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        if (dropdown.mouseClicked(font, height, mouseX, mouseY, button)) return true
-        val layout = layout
-        val scrollbar = layout.scrollbar(fieldCount = rows().size, scrollIndex = scroll.index)
-        if (scroll.handlePress(button, scrollbar.maximumScroll > 0 && layout.isOverScrollbar(mouseX, mouseY), mouseY, scrollbar, ::scrolled)) return true
-        return super.mouseClicked(mouseX, mouseY, button)
-    }
+    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean = rowScrolling.mouseClicked(font, height, mouseX, mouseY, button) || super.mouseClicked(mouseX, mouseY, button)
 
     /** 規則清單展開時不將拖曳傳遞至背景控制項。拖曳捲軸時逐列捲動。 */
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
-        if (dropdown.isOpen) return true
-        if (scroll.handleDrag(button, mouseY, { layout.scrollbar(fieldCount = rows().size, scrollIndex = scroll.index) }, ::scrolled)) return true
-        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
-    }
+    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = rowScrolling.mouseDragged(button, mouseY) || super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
 
     /** 規則清單展開時不將放開滑鼠事件傳遞至背景控制項。放開左鍵時結束拖曳。 */
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        if (dropdown.isOpen) return true
-        if (scroll.handleRelease(button)) return true
-        return super.mouseReleased(mouseX, mouseY, button)
-    }
+    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean = rowScrolling.mouseReleased(button) || super.mouseReleased(mouseX, mouseY, button)
 
     override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
         renderScreenBackground(context, mouseX, mouseY, delta)
@@ -530,7 +503,7 @@ internal class HistoryFilterScreen(
         ruleButton?.tooltip = Tooltip.create(ruleTooltip())
         ruleButton?.message = ruleDisplayLabel()
         resetButton?.active = input != HistoryBrowseFilterInput()
-        VerticalScrollbar.render(context, layout.scrollbarLeft, layout.scrollbar(fieldCount = rows().size, scrollIndex = scroll.index))
+        VerticalScrollbar.render(context, layout.scrollbarLeft, rowScrolling.scrollbar())
         renderWidgets(context, dropdown.pointer(mouseX), dropdown.pointer(mouseY), delta)
         dropdown.render(context, font, height, mouseX, mouseY)
     }

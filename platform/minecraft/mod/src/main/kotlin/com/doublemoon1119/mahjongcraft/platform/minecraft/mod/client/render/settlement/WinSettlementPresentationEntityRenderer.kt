@@ -749,16 +749,7 @@ class WinSettlementPresentationEntityRenderer(
      * @return 排名列共用的水平欄位版面。
      */
     private fun measureRankingLayout(players: List<WinSettlementRankingSnapshot>): SettlementRankingLayout {
-        val scoreWidth = SettlementRankingLayout.contentColumnWidth(
-            contentWidths = players.flatMap { listOf(it.previousScore, it.currentScore) }.map { textRenderer.width(it.toString()).toFloat() },
-            padding = SettlementRankingLayout.NUMERIC_COLUMN_PADDING,
-            minWidth = SettlementRankingLayout.MIN_SCORE_COLUMN_WIDTH,
-        )
-        val deltaWidth = SettlementRankingLayout.contentColumnWidth(
-            contentWidths = players.map { textRenderer.width(SettlementRankingLayout.formatDelta(it.currentScore - it.previousScore)).toFloat() },
-            padding = SettlementRankingLayout.NUMERIC_COLUMN_PADDING,
-            minWidth = SettlementRankingLayout.MIN_DELTA_COLUMN_WIDTH,
-        )
+        val (scoreWidth, deltaWidth) = SettlementRankingLayout.scoreColumnWidths(players.map { it.previousScore to it.currentScore }, textRenderer::width)
         val paymentReasonWidths = players.mapNotNull { it.paymentReasonText()?.first?.let(textRenderer::width)?.toFloat() }
         return SettlementRankingLayout.arrange(
             columns = SettlementRankingLayout.standardColumns(

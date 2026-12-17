@@ -172,18 +172,7 @@ class PlayerPortraitRenderer internal constructor(
         matrices: PoseStack,
         consumers: MultiBufferSource,
     ) {
-        renderPortraitWithFallback(
-            resolved = runPresentationAttempt { resolvePortrait(playerId, isAi, characters.findPlayer(playerId)) },
-            fallbackSource = fallbackSource(isAi),
-            modelFallback = { previews.portrait(characters.findPlayer(playerId)) },
-            onResolutionFailure = { cause, providerId ->
-                if (warnedProviderIds.add(providerId)) logger.warn("Failed to resolve player portrait provider {}", providerId, cause)
-            },
-            onDrawFailure = { cause, providerId ->
-                if (warnedProviderIds.add(providerId)) logger.warn("Failed to render player portrait provider {}", providerId, cause)
-            },
-            draw = { source -> renderSource(source, playerId, x, y, size, alpha, z, matrices, consumers) },
-        )
+        renderPlayerPortrait(playerId, isAi) { source -> renderSource(source, playerId, x, y, size, alpha, z, matrices, consumers) }
     }
 
     /**
@@ -207,18 +196,7 @@ class PlayerPortraitRenderer internal constructor(
         size: Int,
         skinTexture: ResourceLocation? = null,
     ) {
-        renderPortraitWithFallback(
-            resolved = runPresentationAttempt { resolvePortrait(playerId, isAi, characters.findPlayer(playerId)) },
-            fallbackSource = fallbackSource(isAi),
-            modelFallback = { previews.portrait(characters.findPlayer(playerId)) },
-            onResolutionFailure = { cause, providerId ->
-                if (warnedProviderIds.add(providerId)) logger.warn("Failed to resolve player portrait provider {}", providerId, cause)
-            },
-            onDrawFailure = { cause, providerId ->
-                if (warnedProviderIds.add(providerId)) logger.warn("Failed to render player portrait provider {}", providerId, cause)
-            },
-            draw = { source -> renderGuiSource(source, playerId, context, x, y, size, skinTexture) },
-        )
+        renderPlayerPortrait(playerId, isAi) { source -> renderGuiSource(source, playerId, context, x, y, size, skinTexture) }
     }
 
     /**
@@ -277,6 +255,28 @@ class PlayerPortraitRenderer internal constructor(
                 if (warnedProviderIds.add(providerId)) logger.warn("Failed to render player portrait provider {}", providerId, cause)
             },
             draw = { source -> renderGuiSource(source, playerId, context, x, y, size, skinTexture) },
+        )
+    }
+
+    /**
+     * 解析玩家的頭像來源並繪製，見 [renderPortraitWithFallback]。每個提供者的解析與繪製失敗只記錄一次警告。
+     *
+     * @param playerId 頭像所屬玩家 ID。
+     * @param isAi 玩家是否為 AI，影響內建 fallback。
+     * @param draw 使用指定來源進行繪製的函式。
+     */
+    private inline fun renderPlayerPortrait(playerId: Uuid, isAi: Boolean, draw: (PlayerPortraitSource) -> Unit) {
+        renderPortraitWithFallback(
+            resolved = runPresentationAttempt { resolvePortrait(playerId, isAi, characters.findPlayer(playerId)) },
+            fallbackSource = fallbackSource(isAi),
+            modelFallback = { previews.portrait(characters.findPlayer(playerId)) },
+            onResolutionFailure = { cause, providerId ->
+                if (warnedProviderIds.add(providerId)) logger.warn("Failed to resolve player portrait provider {}", providerId, cause)
+            },
+            onDrawFailure = { cause, providerId ->
+                if (warnedProviderIds.add(providerId)) logger.warn("Failed to render player portrait provider {}", providerId, cause)
+            },
+            draw = draw,
         )
     }
 

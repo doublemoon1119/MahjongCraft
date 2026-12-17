@@ -398,12 +398,9 @@ internal class HistoryBrowseController(
      */
     fun showRound(roundNumber: Int): Boolean {
         if (!available() || state.value.page !in setOf(HistoryBrowsePage.SUMMARY, HistoryBrowsePage.ROUND_EVENTS, HistoryBrowsePage.ROUND_STATE)) return false
-        val summary = state.value.summary ?: return false
-        if (summary.status != HistoryBrowseStatus.Ready || summary.detail?.rounds?.none { it.roundNumber == roundNumber } != false) return false
-        abandonPending()
-        val retained = state.value.rounds.mapValues { (_, round) -> round.copy(events = null, state = null, eventsStatus = HistoryBrowseStatus.Idle, stateStatus = HistoryBrowseStatus.Idle) }
-        val selected = retained[roundNumber] ?: HistoryBrowseRoundState(roundNumber)
-        mutableState.value = state.value.copy(page = HistoryBrowsePage.ROUND_EVENTS, rounds = retained + (roundNumber to selected), selectedRoundNumber = roundNumber)
+        val rounds = roundsWithSelected(roundNumber) ?: return false
+        val selected = rounds.getValue(roundNumber)
+        mutableState.value = state.value.copy(page = HistoryBrowsePage.ROUND_EVENTS, rounds = rounds, selectedRoundNumber = roundNumber)
         requestRoundEvents(selected.eventStartIndices)
         return true
     }
@@ -558,14 +555,11 @@ internal class HistoryBrowseController(
      */
     fun replayRound(roundNumber: Int): Boolean {
         if (!available() || state.value.page != HistoryBrowsePage.ROUND_REPLAY) return false
-        val summary = state.value.summary ?: return false
-        if (summary.status != HistoryBrowseStatus.Ready || summary.detail?.rounds?.none { it.roundNumber == roundNumber } != false) return false
-        abandonPending()
-        val retained = state.value.rounds.mapValues { (_, round) -> round.copy(events = null, state = null, eventsStatus = HistoryBrowseStatus.Idle, stateStatus = HistoryBrowseStatus.Idle) }
-        val selected = retained[roundNumber] ?: HistoryBrowseRoundState(roundNumber)
+        val rounds = roundsWithSelected(roundNumber) ?: return false
+        val selected = rounds.getValue(roundNumber)
         replayRound = HistoryReplayRound(roundNumber = roundNumber, initialStep = 0, transactionCount = selected.transactionCount)
         replayAheadFailure = null
-        mutableState.value = state.value.copy(rounds = retained + (roundNumber to selected), selectedRoundNumber = roundNumber)
+        mutableState.value = state.value.copy(rounds = rounds, selectedRoundNumber = roundNumber)
         publishReplay(HistoryBrowseStatus.Loading)
         requestReplay()
         return true
@@ -723,6 +717,20 @@ internal class HistoryBrowseController(
      * @return 選局資料或 null。
      */
     private fun currentRound(): HistoryBrowseRoundState? = if (available()) state.value.selectedRoundNumber?.let(state.value.rounds::get) else null
+
+    /**
+     * 改看摘要列出的另一局：放棄待送的查詢，清掉各局已讀的事件與牌面，保留各局的分頁與位置。
+     *
+     * @param roundNumber 要改看的局序號。
+     * @return 包含這一局的各局資料。摘要尚未讀好或沒有列出這一局時為 null，且不放棄待送的查詢。
+     */
+    private fun roundsWithSelected(roundNumber: Int): Map<Int, HistoryBrowseRoundState>? {
+        val summary = state.value.summary ?: return null
+        if (summary.status != HistoryBrowseStatus.Ready || summary.detail?.rounds?.none { it.roundNumber == roundNumber } != false) return null
+        abandonPending()
+        val retained = state.value.rounds.mapValues { (_, round) -> round.copy(events = null, state = null, eventsStatus = HistoryBrowseStatus.Idle, stateStatus = HistoryBrowseStatus.Idle) }
+        return retained + (roundNumber to (retained[roundNumber] ?: HistoryBrowseRoundState(roundNumber)))
+    }
 
     /** 使待送及重試意圖失效，但讓伺服器已開始的工作正常釋放額度。 */
     private fun abandonPending() {

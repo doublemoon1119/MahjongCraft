@@ -25,6 +25,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryTileGroupLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryTileGroupLayoutCalculator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryTileGroupRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryTileHit
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryTileNote
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.translationKey
 import net.minecraft.client.gui.GuiGraphics
@@ -236,7 +237,7 @@ internal class HistoryRoundStateScreen(
                         }
                         is Row.Group -> {
                             context.fill(layout.left, y, layout.right, y + row.height - 4, if (hover) HOVER_COLOR else CARD_COLOR)
-                            val hit = groups.render(context, row.layout, state.tileCatalog, layout.left + 8, y + 4, mouseX, mouseY, row.taken, row.markers, row.notes, linkedTile, session.tileAppearance(state.identity.matchId))
+                            val hit = renderGroup(context, row, state, layout.left + 8, y + 4, mouseX, mouseY)
                             if (hover) hit?.let { hoveredTile = it.tile }
                             if (hover) tooltip = hit?.tooltip?.plus(row.hint?.let(::listOf).orEmpty())
                         }
@@ -275,7 +276,7 @@ internal class HistoryRoundStateScreen(
                                         button.render(context, pointerX, pointerY, delta)
                                     }
                                     is Row.Group -> {
-                                        val hit = groups.render(context, nested.layout, state.tileCatalog, layout.left + 16, nestedY + 4, mouseX, mouseY, nested.taken, nested.markers, nested.notes, linkedTile, session.tileAppearance(state.identity.matchId))
+                                        val hit = renderGroup(context, nested, state, layout.left + 16, nestedY + 4, mouseX, mouseY)
                                         if (nestedHover) hit?.let { hoveredTile = it.tile }
                                         if (nestedHover) tooltip = hit?.tooltip?.plus(nested.hint?.let(::listOf).orEmpty())
                                     }
@@ -307,7 +308,7 @@ internal class HistoryRoundStateScreen(
                                     context.drawString(font, sectionLabel, layout.left + 16, nestedY, MUTED_COLOR)
                                     nestedY += LINE_HEIGHT
                                     val nestedHover = !dragging && layout.containsCard(mouseX.toDouble(), mouseY.toDouble(), nestedY, nested.height)
-                                    val hit = groups.render(context, nested.layout, state.tileCatalog, layout.left + 16, nestedY + 4, mouseX, mouseY, nested.taken, nested.markers, nested.notes, linkedTile, session.tileAppearance(state.identity.matchId))
+                                    val hit = renderGroup(context, nested, state, layout.left + 16, nestedY + 4, mouseX, mouseY)
                                     if (nestedHover) hit?.let { hoveredTile = it.tile }
                                     if (nestedHover) tooltip = hit?.tooltip?.plus(nested.hint?.let(::listOf).orEmpty())
                                     nestedY += nested.height
@@ -343,6 +344,20 @@ internal class HistoryRoundStateScreen(
         renderWidgets(context, mouseX, mouseY, delta)
         if (!dragging) tooltip?.let { context.renderComponentTooltip(font, it, mouseX, mouseY) }
     }
+
+    /**
+     * 畫出一組牌，並為上一個畫面游標指向的牌蓋上強調色層。
+     *
+     * @param context GUI 繪製上下文。
+     * @param group 牌組列。
+     * @param state 顯示中的牌面。
+     * @param x 左上角水平座標。
+     * @param y 左上角垂直座標。
+     * @param mouseX 游標水平位置。
+     * @param mouseY 游標垂直位置。
+     * @return 游標指到的牌，沒有時為 null。
+     */
+    private fun renderGroup(context: GuiGraphics, group: Row.Group, state: HistoryRoundStateDto, x: Int, y: Int, mouseX: Int, mouseY: Int): HistoryTileHit? = groups.render(context, group.layout, state.tileCatalog, x, y, mouseX, mouseY, group.taken, group.markers, group.notes, linkedTile, session.tileAppearance(state.identity.matchId))
 
     /**
      * 建立文字與牌面共同使用的測量列。
