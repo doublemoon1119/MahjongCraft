@@ -59,28 +59,7 @@ class CompactReplayRoundReader(
         val events = mutableListOf<HistoryReplayTransaction>()
         for (index in 0 until end) {
             yield()
-            val beforeScores = scoreSnapshot(cursor.projection, source.identity.players.size, budget)
-            val transaction = advance(source, round, cursor, index, budget)
-            val afterScores = scoreSnapshot(cursor.projection, source.identity.players.size, budget)
-            val exhaustiveDrawAction = transaction.facts.any(::isExhaustiveDrawAction)
-            val facts = HistoryReplayProjectionMapper.mapFacts(transaction.facts, transaction.actors, source.identity, round.number, catalog(cursor, budget), budget, componentViews)
-                .map { fact ->
-                    val enriched = fact.withScoreChanges(
-                        beforeScores = beforeScores,
-                        afterScores = afterScores,
-                        hasPriorWinSettlement = cursor.hasWinSettlement,
-                        exhaustiveDrawSettlement = cursor.exhaustiveDrawSettlement,
-                    )
-                    if (fact.typeKey == HistoryFactTypeKeys.WIN_SETTLED ||
-                        (fact is HistoryReplayFact.RuleEffect && fact.outcome?.classification == RoundCompletionClassification.WIN)
-                    ) {
-                        cursor.hasWinSettlement = true
-                    }
-                    enriched
-                }
-            if (exhaustiveDrawAction && cursor.exhaustiveDrawSettlement == null) {
-                cursor.exhaustiveDrawSettlement = ScoreSnapshot(beforeScores, afterScores)
-            }
+            val (transaction, facts) = advanceWithFacts(source, round, cursor, index, budget)
             if (index >= startIndex) events += HistoryReplayTransaction(index, cursor.time, transaction.opening, facts, cursor.tiles.size)
         }
         HistoryRoundEvents(
@@ -156,28 +135,7 @@ class CompactReplayRoundReader(
         if (first < 0) states += snapshot(cursor, source, round.number, HistoryRoundPosition.Initial, budget)
         for (index in 0..last) {
             yield()
-            val beforeScores = scoreSnapshot(cursor.projection, source.identity.players.size, budget)
-            val transaction = advance(source, round, cursor, index, budget)
-            val afterScores = scoreSnapshot(cursor.projection, source.identity.players.size, budget)
-            val exhaustiveDrawAction = transaction.facts.any(::isExhaustiveDrawAction)
-            val facts = HistoryReplayProjectionMapper.mapFacts(transaction.facts, transaction.actors, source.identity, round.number, catalog(cursor, budget), budget, componentViews)
-                .map { fact ->
-                    val enriched = fact.withScoreChanges(
-                        beforeScores = beforeScores,
-                        afterScores = afterScores,
-                        hasPriorWinSettlement = cursor.hasWinSettlement,
-                        exhaustiveDrawSettlement = cursor.exhaustiveDrawSettlement,
-                    )
-                    if (fact.typeKey == HistoryFactTypeKeys.WIN_SETTLED ||
-                        (fact is HistoryReplayFact.RuleEffect && fact.outcome?.classification == RoundCompletionClassification.WIN)
-                    ) {
-                        cursor.hasWinSettlement = true
-                    }
-                    enriched
-                }
-            if (exhaustiveDrawAction && cursor.exhaustiveDrawSettlement == null) {
-                cursor.exhaustiveDrawSettlement = ScoreSnapshot(beforeScores, afterScores)
-            }
+            val (_, facts) = advanceWithFacts(source, round, cursor, index, budget)
             facts.mapNotNull { fact ->
                 when (fact) {
                     is HistoryReplayFact.Completion -> fact.outcome.takeUnless {
@@ -409,6 +367,48 @@ class CompactReplayRoundReader(
                 cursor.decodedPresentationTypes.getOrPut(code) { HistoryReplayProjectionMapper.tilePresentation(value, budget, componentViews) }
             }
         }
+    }
+
+    /**
+     * 套用一筆交易，並把它的事實轉成回放事實：每筆事實附上這筆交易前後的分數變化，並更新本局已有和牌結算與流局收付的紀錄。
+     *
+     * @param source 文件檢視。
+     * @param round 目標局。
+     * @param cursor 唯一目前桌況。
+     * @param index 交易索引。
+     * @param budget 工作預算。
+     * @return 已還原的交易與它的回放事實。
+     */
+    private fun advanceWithFacts(
+        source: CompactReplayReadDocument,
+        round: EncodedReplayRound,
+        cursor: Cursor,
+        index: Int,
+        budget: ReplayReadBudget,
+    ): Pair<Transaction, List<HistoryReplayFact>> {
+        val beforeScores = scoreSnapshot(cursor.projection, source.identity.players.size, budget)
+        val transaction = advance(source, round, cursor, index, budget)
+        val afterScores = scoreSnapshot(cursor.projection, source.identity.players.size, budget)
+        val exhaustiveDrawAction = transaction.facts.any(::isExhaustiveDrawAction)
+        val facts = HistoryReplayProjectionMapper.mapFacts(transaction.facts, transaction.actors, source.identity, round.number, catalog(cursor, budget), budget, componentViews)
+            .map { fact ->
+                val enriched = fact.withScoreChanges(
+                    beforeScores = beforeScores,
+                    afterScores = afterScores,
+                    hasPriorWinSettlement = cursor.hasWinSettlement,
+                    exhaustiveDrawSettlement = cursor.exhaustiveDrawSettlement,
+                )
+                if (fact.typeKey == HistoryFactTypeKeys.WIN_SETTLED ||
+                    (fact is HistoryReplayFact.RuleEffect && fact.outcome?.classification == RoundCompletionClassification.WIN)
+                ) {
+                    cursor.hasWinSettlement = true
+                }
+                enriched
+            }
+        if (exhaustiveDrawAction && cursor.exhaustiveDrawSettlement == null) {
+            cursor.exhaustiveDrawSettlement = ScoreSnapshot(beforeScores, afterScores)
+        }
+        return transaction to facts
     }
 
     /**
