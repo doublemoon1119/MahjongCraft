@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.observer
 
-/** 一筆局結算對一條連線的交付進度，見 [ObserverResultDelivery.roundDeliveryState]。 */
-enum class ObserverRoundDeliveryState {
+/** 一筆局結算或終局對一條連線的交付進度，見 [ObserverResultDelivery.roundDeliveryState] 與 [ObserverResultDelivery.matchResultDeliveryState]。 */
+enum class ObserverResultDeliveryState {
     /** 這條連線沒有帳本：沒有登記、已離線，或已被同一位玩家的新連線取代。 */
     NOT_REGISTERED,
 

@@ -3,13 +3,12 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverAudienceSource
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverConnection
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverResultDelivery
-import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverRoundDeliveryState
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverResultDeliveryState
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestMarker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestMarkerChannel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.RoundResultKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.connection.MinecraftObserverConnection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateTicket
@@ -20,14 +19,14 @@ import kotlin.uuid.Uuid
 /** [DebugResultMarkers] 讀取的交付進度、連線與桌子來源，以及送出標記的方式。都在伺服器執行緒呼叫。 */
 internal interface DebugResultMarkerEnvironment {
     /**
-     * 一筆局結算對一條連線的交付進度。
+     * 一筆局結算或一場的終局對一條連線的交付進度。
      *
      * @param connection 連線。
      * @param venueId 場地。
-     * @param key 局結算。
+     * @param target 局結算或終局。
      * @return 交付進度。
      */
-    fun deliveryState(connection: ObserverConnection, venueId: Uuid, key: RoundResultKey): ObserverRoundDeliveryState
+    fun deliveryState(connection: ObserverConnection, venueId: Uuid, target: DebugResultMarkerTarget): ObserverResultDeliveryState
 
     /**
      * 連線在場地上卡住的交付錯誤。
@@ -88,13 +87,21 @@ internal class MinecraftResultMarkerEnvironment(
     private val tableStateDelivery: TableStateDelivery,
     private val json: NetworkJson,
 ) : DebugResultMarkerEnvironment {
-    override fun deliveryState(connection: ObserverConnection, venueId: Uuid, key: RoundResultKey) = delivery.roundDeliveryState(
-        connection = connection,
-        venueId = venueId,
-        loadGeneration = key.match.loadGeneration,
-        matchId = key.match.matchId,
-        sequence = key.sequence,
-    )
+    override fun deliveryState(connection: ObserverConnection, venueId: Uuid, target: DebugResultMarkerTarget) = when (target) {
+        is DebugResultMarkerTarget.Round -> delivery.roundDeliveryState(
+            connection = connection,
+            venueId = venueId,
+            loadGeneration = target.key.match.loadGeneration,
+            matchId = target.key.match.matchId,
+            sequence = target.key.sequence,
+        )
+        is DebugResultMarkerTarget.MatchFinal -> delivery.matchResultDeliveryState(
+            connection = connection,
+            venueId = venueId,
+            loadGeneration = target.match.loadGeneration,
+            matchId = target.match.matchId,
+        )
+    }
 
     override fun deliveryFailure(connection: ObserverConnection, venueId: Uuid): Throwable? = delivery.deliveryFailure(connection, venueId)
 
