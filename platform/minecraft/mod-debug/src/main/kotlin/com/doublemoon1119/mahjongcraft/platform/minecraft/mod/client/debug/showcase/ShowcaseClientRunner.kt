@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPendingWaits
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReportRetention
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestStatus
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.time.DebugRealTimeClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -24,11 +25,8 @@ import net.minecraft.client.tutorial.TutorialSteps
 import org.koin.core.context.GlobalContext
 import java.nio.file.Files
 import java.nio.file.Path
-import java.time.Clock
-import java.time.LocalDateTime
 import java.util.concurrent.Executor
 import javax.imageio.ImageIO
-import kotlin.time.TimeSource
 
 /**
  * 宣傳截圖的執行者：遊戲到主選單後拍攝宣傳截圖（[ShowcaseScene]），後製並寫出結果，再關閉遊戲。
@@ -47,10 +45,10 @@ internal class ShowcaseClientRunner(private val mode: ShowcaseMode) {
     private var started = false
 
     /** 開始時間。 */
-    private val startedAt = LocalDateTime.now()
+    private val startedAt = DebugRealTimeClock.localNow()
 
     /** 開始時的單調時間。 */
-    private val startMark = TimeSource.Monotonic.markNow()
+    private val startMark = DebugRealTimeClock.elapsed.markNow()
 
     /**
      * 掛上用戶端事件。遊戲第一次到主選單、而且啟動時的資源載入已經結束時開始。
@@ -86,7 +84,7 @@ internal class ShowcaseClientRunner(private val mode: ShowcaseMode) {
         AutotestReportRetention.prune(root, AutotestReportRetention.keepCount(null))
         logger.info("Showcase started; output folder {}", outputDirectory)
         CoroutineScope(SupervisorJob() + (client as Executor).asCoroutineDispatcher()).launch {
-            val pendingWaits = AutotestPendingWaits.inMemory(phase = STEP_ID, clock = Clock.systemUTC())
+            val pendingWaits = AutotestPendingWaits.inMemory(phase = STEP_ID, clock = DebugRealTimeClock.utc)
             val context = AutotestContext(client, outputDirectory, STEP_ID, pendingWaits)
             val scene = ShowcaseScene(context)
             val error = try {

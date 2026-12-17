@@ -21,6 +21,7 @@ import kotlin.time.TimeSource
  * @property historyClock 歷史事件與終點的時間來源。
  * @property maxPendingHistoryEvents 待寫歷史事件的上限。
  * @property historyRecordingObserver 觀察每次記錄的耗時與新增事件數。
+ * @property recordingTimeSource 量測每次記錄耗時的時間來源。
  * @property tilePresentationResolver 解析牌張呈現。沒有時不記錄牌張呈現變化。
  * @property failureReporter 回報桌況變化或歷史記錄失敗。
  */
@@ -28,6 +29,7 @@ internal class AuthoritativeHistoryRecorder(
     private val historyClock: Clock,
     private val maxPendingHistoryEvents: Int,
     private val historyRecordingObserver: HistoryRecordingObserver?,
+    private val recordingTimeSource: TimeSource,
     private val tilePresentationResolver: HistoryTilePresentationResolver?,
     private val failureReporter: AuthoritativeStateFailureReporter,
 ) {
@@ -84,7 +86,7 @@ internal class AuthoritativeHistoryRecorder(
                 }
             }
         }
-        val recordingMark = historyRecordingObserver?.let { TimeSource.Monotonic.markNow() }
+        val recordingMark = historyRecordingObserver?.let { recordingTimeSource.markNow() }
         val withDrafts = update.historyDraftsByVenueId.entries.fold(recording) { recording, entry ->
             val game = update.state.games[entry.key] ?: previous.games[entry.key]
                 ?: error("History event references unknown venue ${entry.key}")

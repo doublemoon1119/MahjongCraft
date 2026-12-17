@@ -130,5 +130,11 @@ build check for it.
     watchdog is disabled centrally; do not set `runTest(timeout = …)`.
 - Production code reads time through an injected source whenever the value can reach a test result:
   `MonotonicClock` or tick clocks for game time, `Clock` for epoch timestamps, `TimeSource` for deadlines
-  in blocking code, and the injected dispatcher for suspending delays and timeouts. Time used only for
-  logs and reports may read the system clock.
+  in blocking code, and the injected dispatcher for suspending delays and timeouts. The `DirectSystemTime`
+  detekt rule rejects direct reads of system time (`System.nanoTime`, `Clock.System`,
+  `TimeSource.Monotonic`, `LocalDateTime.now`, Minecraft's `Util.getMillis` and similar) in production
+  code:
+  - a parameter default may name a system clock, because callers and tests can pass another one;
+  - only clock implementations read system time themselves, and they suppress the rule on that declaration;
+  - debug tooling that measures real time for reports and stress runs reads it through
+    `DebugRealTimeClock`.

@@ -48,6 +48,7 @@ import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
 
 /**
@@ -63,6 +64,7 @@ import kotlin.uuid.Uuid
  * @property historyClock 產生歷史事件 UTC 時間戳的時鐘。事件順序仍由序號決定。
  * @property maxPendingHistoryEvents 待寫佇列的容量上限。超出時只保留序號缺口，不阻塞對局。
  * @param historyRecordingObserver 接收每次交易記錄歷史事件的耗時與事件數，null 時不量測。
+ * @param historyRecordingTimeSource 量測每次交易記錄歷史事件耗時的時間來源。
  * @param tilePresentationResolver 解算每筆交易提交後的牌張呈現，null 時牌譜不含牌張呈現。
  * @property failureReporter 接收交易中已隔離的牌譜記錄與提交通知失敗。
  * @property failurePolicy 判斷提交通知接收者丟出的失敗能否隔離。不可隔離的失敗在交易提交後原樣往外傳。
@@ -76,6 +78,7 @@ class AuthoritativeStateStore(
     private val historyClock: Clock = Clock.System,
     val maxPendingHistoryEvents: Int = 256,
     historyRecordingObserver: HistoryRecordingObserver? = null,
+    historyRecordingTimeSource: TimeSource = TimeSource.Monotonic,
     tilePresentationResolver: HistoryTilePresentationResolver? = null,
     private val failureReporter: AuthoritativeStateFailureReporter = AuthoritativeStateFailureReporter.NONE,
     private val failurePolicy: ExtensionFailurePolicy = ExtensionFailurePolicy.Default,
@@ -87,6 +90,7 @@ class AuthoritativeStateStore(
         historyClock = historyClock,
         maxPendingHistoryEvents = maxPendingHistoryEvents,
         historyRecordingObserver = historyRecordingObserver,
+        recordingTimeSource = historyRecordingTimeSource,
         tilePresentationResolver = tilePresentationResolver,
         failureReporter = failureReporter,
     )

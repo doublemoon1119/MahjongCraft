@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestSelection
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.time.DebugRealTimeClock
 import net.minecraft.network.chat.Component
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.time.Duration
-import kotlin.time.TimeSource
 
 /**
  * 自動測試與宣傳截圖期間 mixin 查詢與回報的共用狀態。
@@ -15,7 +15,7 @@ import kotlin.time.TimeSource
  */
 object AutotestRuntime {
     /** 自動測試開始的時間，用來記錄聲音要求的相對時間。 */
-    private val startedAt = TimeSource.Monotonic.markNow()
+    private val startedAt = DebugRealTimeClock.elapsed.markNow()
 
     /** 被攔下的聲音播放要求，依發生順序。 */
     private val sounds = CopyOnWriteArrayList<AutotestSoundRequest>()

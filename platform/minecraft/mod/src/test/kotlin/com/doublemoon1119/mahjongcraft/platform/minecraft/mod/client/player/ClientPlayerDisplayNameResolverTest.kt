@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.Clien
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.applyGameView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.applyRoomView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.bundledClientRegistries
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.time.PauseAwareClientMonotonicClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
@@ -67,7 +68,7 @@ class ClientPlayerDisplayNameResolverTest {
             ),
         )
         characters.rememberHistory(match, mapOf(actor to AiCharacterSnapshot("example:actor", null, "Archived actor")))
-        val profiles = ClientPlayerProfileResolver()
+        val profiles = ClientPlayerProfileResolver(PauseAwareClientMonotonicClock())
         val names = ClientPlayerDisplayNameResolver(state, profiles, characters)
         assertEquals("Live actor", names.resolve(table, actor.toString()))
         assertEquals("Live actor", names.resolve(null, actor.toString(), true))
@@ -123,7 +124,7 @@ class ClientPlayerDisplayNameResolverTest {
                 firstBot to AiCharacterSnapshot("example:actor", null, "Archived robot"),
             ),
         )
-        val profiles = ClientPlayerProfileResolver()
+        val profiles = ClientPlayerProfileResolver(PauseAwareClientMonotonicClock())
         val names = ClientPlayerDisplayNameResolver(state, profiles, characters)
 
         assertEquals("Current actor", names.resolve(table, actor.toString(), true))
@@ -154,7 +155,7 @@ class ClientPlayerDisplayNameResolverTest {
             ),
             config = RiichiRuleConfig(),
         ).toSnapshot(visibleHandPlayerIds = emptySet())
-        val names = ClientPlayerDisplayNameResolver(state, ClientPlayerProfileResolver(), AiCharacterClientStateStore())
+        val names = ClientPlayerDisplayNameResolver(state, ClientPlayerProfileResolver(PauseAwareClientMonotonicClock()), AiCharacterClientStateStore())
         state.applyGameView(snapshot, revision = 1L, registries = registries, aiPlayerIds = listOf(south, east))
 
         assertEquals(listOf("AI 1", "AI 2"), listOf(east, south).map { names.resolve(table, it.toString(), true) })
@@ -213,7 +214,7 @@ class ClientPlayerDisplayNameResolverTest {
                 players = mapOf(actor to AiCharacterSnapshot("example:actor", null, "Actor")),
             ),
         )
-        val profiles = ClientPlayerProfileResolver()
+        val profiles = ClientPlayerProfileResolver(PauseAwareClientMonotonicClock())
         val names = ClientPlayerDisplayNameResolver(state, profiles, characters)
 
         assertEquals("Actor", names.decisionTrigger(local, actor.toString()))

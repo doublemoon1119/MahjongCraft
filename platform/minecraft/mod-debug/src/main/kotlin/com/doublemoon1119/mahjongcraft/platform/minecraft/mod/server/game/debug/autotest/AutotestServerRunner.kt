@@ -43,6 +43,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Tab
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.VenueSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.autotestReportMarkdown
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.seatOrderedScores
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.time.DebugRealTimeClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.performCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.serverDirectory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.serverFrozen
@@ -89,8 +90,6 @@ import java.lang.ref.WeakReference
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
-import java.time.Clock
-import java.time.LocalDateTime
 import java.util.Collections
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -99,7 +98,6 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
-import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
 
 /**
@@ -171,7 +169,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
     private lateinit var outputDirectory: Path
 
     /** 這一段在這一輪的紀錄。伺服器自動測試只由 Gradle 啟動，一定有這一輪的清單。 */
-    private val evidence = checkNotNull(AutotestRunEvidence.open(target = target(), phase = "server-$phase", clock = Clock.systemUTC())) {
+    private val evidence = checkNotNull(AutotestRunEvidence.open(target = target(), phase = "server-$phase", clock = DebugRealTimeClock.utc)) {
         "The server autotest has no run manifest (${AutotestRunEvidence.MANIFEST_PROPERTY})"
     }
 
@@ -182,10 +180,10 @@ internal class AutotestServerRunner(private val koin: Koin) {
     private var earlierResults: List<AutotestStepResult> = emptyList()
 
     /** 報告的開始時間。 */
-    private var startedAt: String = LocalDateTime.now().toString()
+    private var startedAt: String = DebugRealTimeClock.localNow().toString()
 
     /** 這一段開始時的單調時間。 */
-    private val startMark = TimeSource.Monotonic.markNow()
+    private val startMark = DebugRealTimeClock.elapsed.markNow()
 
     /**
      * 第二段的重開紀錄：第一次需要時讀出並驗證（[readRecord]），之後整段沿用同一份結果，包括驗證失敗的原因。紀錄在第二段中途被
@@ -522,7 +520,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         AutotestErrorLog.install()
         val root = serverDirectory(server).resolve("autotest")
         if (phase == PHASE_START) {
-            val now = LocalDateTime.now()
+            val now = DebugRealTimeClock.localNow()
             startedAt = now.toString()
             outputDirectory = root.resolve(now.format(AutotestReportRetention.FOLDER_FORMAT)).toAbsolutePath().normalize()
             Files.createDirectories(outputDirectory)
@@ -566,7 +564,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
             if (!synchronized(worldLock) { !world.released && !world.stopped && world.job === self }) return@launch
             if (phase == PHASE_START) runStart(server) else runResume(server)
             logger.info("Server autotest {} phase finished; stopping the server", phase)
-            stopRequestedAt = TimeSource.Monotonic.markNow()
+            stopRequestedAt = DebugRealTimeClock.elapsed.markNow()
             server.halt(false)
         }
         val registered = synchronized(worldLock) { (!world.released && !world.stopped).also { if (it) world.job = job } }
@@ -917,7 +915,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
     private suspend fun step(id: String, body: suspend AutotestServerContext.() -> Unit): Boolean {
         logger.info("Server autotest step {} started", id)
         val context = AutotestServerContext(stepId = id, pendingWaits = pendingWaits, lifetime = ::waitLifetime, gameTime = { runWorld?.server?.overworld()?.gameTime })
-        val mark = TimeSource.Monotonic.markNow()
+        val mark = DebugRealTimeClock.elapsed.markNow()
         val error = try {
             context.body()
             null

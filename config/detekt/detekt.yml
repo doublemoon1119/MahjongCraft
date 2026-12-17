@@ -134,6 +134,11 @@ mahjongcraft:
     active: true
   RawAuthoritativeWriteOptIn:
     active: true
+  # Time comes from a replaceable clock; only clock implementations read system time. CI scripts measure the
+  # real time of a CI run and are not checked.
+  DirectSystemTime:
+    active: true
+    excludes: ['**/src/test/**', '**/src/*Test/**', '**/.github/scripts/**']
 
 style:
   active: true

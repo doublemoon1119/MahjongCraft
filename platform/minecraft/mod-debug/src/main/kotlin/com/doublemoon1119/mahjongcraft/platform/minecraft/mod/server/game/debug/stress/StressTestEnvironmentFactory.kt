@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayP
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRegistries
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistoryConfig
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.time.DebugRealTimeClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryDatabasePath
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.retentionPolicy
@@ -34,11 +35,9 @@ import java.io.IOException
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.Path
-import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration
-import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
 
 /**
@@ -138,7 +137,7 @@ class StressTestEnvironmentFactory(
      *
      * @return 檔名。
      */
-    private fun databaseFileName(): String = "$DATABASE_FILE_PREFIX${LocalDateTime.now().format(FILE_TIMESTAMP)}-${Uuid.random().toHexString().take(RANDOM_SUFFIX_LENGTH)}.sqlite"
+    private fun databaseFileName(): String = "$DATABASE_FILE_PREFIX${DebugRealTimeClock.localNow().format(FILE_TIMESTAMP)}-${Uuid.random().toHexString().take(RANDOM_SUFFIX_LENGTH)}.sqlite"
 
     /**
      * 建立環境。[StressHistoryMode.WRITE] 時在 [path] 開啟壓力測試資料庫；[path] 必須是這次執行專屬的路徑（不存在，或是剛佔下的空檔）。
@@ -239,7 +238,7 @@ class StressTestEnvironmentFactory(
                         delay(HISTORY_WRITER_IDLE_POLL_INTERVAL)
                         continue
                     }
-                    val mark = TimeSource.Monotonic.markNow()
+                    val mark = DebugRealTimeClock.elapsed.markNow()
                     batch.forEach { event -> mapper.encodePendingRecord(event) }
                     writerTimer.onStage(HistoryWriterStage.ENCODE, mark.elapsedNow())
                     store.acknowledgeHistoryEvents(batch.mapTo(mutableSetOf()) { it.matchId to it.sequence })

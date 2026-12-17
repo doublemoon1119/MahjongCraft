@@ -25,6 +25,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.com
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.deferredOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.executeDeferred
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.waitLifetimeEnd
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.time.DebugRealTimeClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.DebugCameraAccess
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.performCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestReplayArchive
@@ -61,7 +62,6 @@ import java.nio.file.Path
 import java.util.Collections
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicLongArray
-import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
 
 /**
@@ -563,7 +563,7 @@ internal class AutotestContext(
      * @return [block] 的結果。
      */
     private inline fun <T> timedPhase(phase: Int, block: () -> T): T {
-        val mark = TimeSource.Monotonic.markNow()
+        val mark = DebugRealTimeClock.elapsed.markNow()
         try {
             return block()
         } finally {

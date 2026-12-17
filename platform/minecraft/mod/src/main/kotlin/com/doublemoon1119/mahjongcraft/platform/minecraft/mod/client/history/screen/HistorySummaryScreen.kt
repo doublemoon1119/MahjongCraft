@@ -27,9 +27,8 @@ import net.minecraft.network.chat.Component
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.util.FormattedCharSequence
 import org.lwjgl.glfw.GLFW
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeMark
-import kotlin.time.TimeSource
 
 /**
  * 顯示單場牌譜的基本資訊、排名與各局列表。
@@ -66,7 +65,7 @@ internal class HistorySummaryScreen(
     private var roundLabelWidth = 0
 
     /** 複製成功提示的單調時間起點。 */
-    private var copiedAt: TimeMark? = null
+    private var copiedAt: Duration? = null
 
     /** 建立固定 footer。 */
     override fun init() {
@@ -124,7 +123,7 @@ internal class HistorySummaryScreen(
     private fun copyMatchId() {
         val detail = detail() ?: return
         Minecraft.getInstance().keyboardHandler.clipboard = detail.summary.matchId
-        copiedAt = TimeSource.Monotonic.markNow()
+        copiedAt = session.clock.now()
     }
 
     /**
@@ -281,7 +280,7 @@ internal class HistorySummaryScreen(
         placeContentButtons(detail)
         val pointerX = if (pointerInside) mouseX else OFFSCREEN_POINTER
         val pointerY = if (pointerInside) mouseY else OFFSCREEN_POINTER
-        val copied = copiedAt?.elapsedNow()?.let { it < COPIED_NOTICE } == true
+        val copied = copiedAt?.let { session.clock.now() - it < COPIED_NOTICE } == true
         copyButton.tooltip = Tooltip.create(
             if (copied) {
                 Component.translatable(MinecraftHistoryScreenKeys.SUMMARY_MATCH_ID_COPIED).withStyle(ChatFormatting.GREEN)

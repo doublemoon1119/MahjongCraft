@@ -169,7 +169,7 @@ class HeadlessFlowHistoryRuntime private constructor(
             val busy = NoOpBusyGate()
             val moduleRegistry = registries.moduleRegistry
             val aiPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = registries.componentRegistry).let { policy ->
-                if (stepTimer == null) policy else TimedVisibilityPolicy(policy, stepTimer::addAiContext)
+                if (stepTimer == null) policy else TimedVisibilityPolicy(delegate = policy, timeSource = stepTimer.timeSource, record = stepTimer::addAiContext)
             }
             val aiStrategies = registries.aiStrategyRegistry.let { strategies ->
                 if (stepTimer == null) strategies else TimedAiStrategyRegistry(strategies, stepTimer)

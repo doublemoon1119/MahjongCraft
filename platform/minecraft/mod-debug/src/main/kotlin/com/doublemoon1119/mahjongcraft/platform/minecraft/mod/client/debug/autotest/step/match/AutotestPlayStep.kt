@@ -26,6 +26,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.TableHelperWaits
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.VenueSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.executeDeferred
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.time.DebugRealTimeClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestArchiveOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestReplayArchive
@@ -42,7 +43,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.serialization.json.JsonObject
 import net.minecraft.server.MinecraftServer
 import java.util.concurrent.RejectedExecutionException
-import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
 import kotlin.uuid.toKotlinUuid
@@ -143,7 +143,7 @@ internal object AutotestPlayStep : AutotestStep {
 
         val matchId = Uuid.random()
         val seatOrder = DebugRoomCommand.seatOrder(readback.playerIds, playerId, SEAT)
-        val playMark = TimeSource.Monotonic.markNow()
+        val playMark = DebugRealTimeClock.elapsed.markNow()
         val played = playMatch(server, captured, readback, playerId, seatOrder, matchId, scenario) ?: return false
         val (returned, lease) = played
         val playMillis = playMark.elapsedNow().inWholeMilliseconds

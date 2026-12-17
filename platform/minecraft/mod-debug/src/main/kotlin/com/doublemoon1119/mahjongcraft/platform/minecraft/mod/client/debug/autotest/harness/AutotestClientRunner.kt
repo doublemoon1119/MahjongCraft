@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestTickMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestTiming
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.autotestReportMarkdown
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.time.DebugRealTimeClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -36,12 +37,9 @@ import net.minecraft.client.tutorial.TutorialSteps
 import net.minecraft.server.MinecraftServer
 import java.nio.file.Files
 import java.nio.file.Path
-import java.time.Clock
-import java.time.LocalDateTime
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicLongArray
 import kotlin.time.Duration
-import kotlin.time.TimeSource
 
 /**
  * 用戶端自動測試的執行者：遊戲到主選單後依序執行各步驟，寫出報告並關閉遊戲。
@@ -84,20 +82,20 @@ internal class AutotestClientRunner(
     private var reported = false
 
     /** 開始時間。 */
-    private val startedAt = LocalDateTime.now()
+    private val startedAt = DebugRealTimeClock.localNow()
 
     /** 開始時的單調時間。 */
-    private val startMark = TimeSource.Monotonic.markNow()
+    private val startMark = DebugRealTimeClock.elapsed.markNow()
 
     /** 報告所在的資料夾。 */
     private lateinit var outputDirectory: Path
 
     /** 這一輪的紀錄。啟動時沒有收到清單的路徑（例如從 IDE 執行）時為 null。 */
-    private val evidence = AutotestRunEvidence.open(target = target(), phase = PHASE, clock = Clock.systemUTC())
+    private val evidence = AutotestRunEvidence.open(target = target(), phase = PHASE, clock = DebugRealTimeClock.utc)
 
     /** 這一段的等待紀錄。沒有這一輪的紀錄時只保存在記憶體。 */
     private val pendingWaits = evidence?.pendingWaits()
-        ?: AutotestPendingWaits.inMemory(phase = PHASE, clock = Clock.systemUTC())
+        ?: AutotestPendingWaits.inMemory(phase = PHASE, clock = DebugRealTimeClock.utc)
 
     /**
      * 掛上用戶端事件。
@@ -215,7 +213,7 @@ internal class AutotestClientRunner(
         logger.info("Autotest step {} started", step.id)
         val context = AutotestContext(client, outputDirectory, step.id, pendingWaits)
         begin(step.id, context)
-        val mark = TimeSource.Monotonic.markNow()
+        val mark = DebugRealTimeClock.elapsed.markNow()
         AutotestRuntime.drainSounds()
         val stepJob = currentCoroutineContext().job
         var settled = false

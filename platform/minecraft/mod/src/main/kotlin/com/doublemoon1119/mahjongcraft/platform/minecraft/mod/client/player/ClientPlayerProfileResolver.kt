@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player
 
+import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.requestSkinTextures
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.skinTextures
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
@@ -8,17 +9,18 @@ import net.minecraft.client.Minecraft
 import net.minecraft.resources.ResourceLocation
 import java.util.LinkedHashMap
 import java.util.LinkedHashSet
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeMark
-import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
 
 /**
  * 集中管理目前伺服器提供的玩家 profile，以及 Minecraft 原生 skin provider 的材質查詢。
  * 真人名稱不由客戶端主動猜測。正版玩家的 UUID 可交由原生服務解析，offline-mode UUID 則保留預設呈現。
+ *
+ * @property clock 計算 skin 載入逾時的時鐘。
  */
-class ClientPlayerProfileResolver {
+class ClientPlayerProfileResolver(private val clock: MonotonicClock) {
     /** 記錄皮膚載入失敗與逾時的 logger。 */
     private val logger = mahjongCraftLogger(ClientPlayerProfileResolver::class)
 
@@ -51,7 +53,7 @@ class ClientPlayerProfileResolver {
     }
 
     /** 已啟動原生 skin 載入的 UUID 與開始時間。 */
-    private val skinRequests = LinkedHashMap<Uuid, TimeMark>()
+    private val skinRequests = LinkedHashMap<Uuid, Duration>()
 
     /** 已確認無法取得 skin 的 UUID。 */
     private val skinFailures = LinkedHashSet<Uuid>()
@@ -164,7 +166,7 @@ class ClientPlayerProfileResolver {
     private fun requestSkin(playerId: Uuid, profile: GameProfile) {
         if (!supportsNativePlayerSkinLookup(playerId)) return
         synchronized(skinRequests) {
-            val expired = skinRequests.filterValues { it.elapsedNow() >= SKIN_REQUEST_TIMEOUT }.keys.toList()
+            val expired = skinRequests.filterValues { startedAt -> clock.now() - startedAt >= SKIN_REQUEST_TIMEOUT }.keys.toList()
             expired.forEach { expiredId ->
                 skinRequests.remove(expiredId)
                 rememberSkinFailure(expiredId)
@@ -173,7 +175,7 @@ class ClientPlayerProfileResolver {
             val startedAt = skinRequests[playerId]
             if (playerId in skinFailures) return
             if (startedAt != null) {
-                if (startedAt.elapsedNow() >= SKIN_REQUEST_TIMEOUT) {
+                if (clock.now() - startedAt >= SKIN_REQUEST_TIMEOUT) {
                     skinRequests.remove(playerId)
                     rememberSkinFailure(playerId)
                     logger.debug("Skin request for player {} timed out; using the default appearance", playerId)
@@ -181,7 +183,7 @@ class ClientPlayerProfileResolver {
                 return
             }
             if (skinRequests.size >= SKIN_REQUEST_LIMIT || !rememberRequest(playerId)) return
-            skinRequests[playerId] = TimeSource.Monotonic.markNow()
+            skinRequests[playerId] = clock.now()
         }
         val generation = sessionGeneration
         runCatching {
