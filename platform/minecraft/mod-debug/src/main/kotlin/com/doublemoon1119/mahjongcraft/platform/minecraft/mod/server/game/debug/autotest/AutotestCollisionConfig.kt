@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigUpdateResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
@@ -15,8 +14,7 @@ import java.util.UUID
  * 確認非預設的麻將牌碰撞設定，在存檔開啟時套用到兩個時間窗載入的牌。
  *
  * - 第一段結束前只改設定檔（關閉物理碰撞），不重新載入：當次有效的設定仍開啟碰撞。牌的碰撞值不存檔，回載時由設定套用。
- *   同時記下一張世界中現有的牌。設定檔在伺服器的執行資料夾中跨次保留：上一次沒跑完而留下關閉碰撞時，先改回開啟並重新載入。
- * - 第二段驗完把設定檔改回開啟碰撞，不影響下一次執行。
+ *   同時記下一張世界中現有的牌。設定檔在每次執行前由範本重新產生，開始時一定開啟碰撞。
  * - 第二段那張牌：實體非同步載入，時間無法控制。記下載入當下的准入階段、當下的有效設定與牌的碰撞值：
  *   - 載入當下牌的碰撞值必須等於當下的有效設定；
  *   - 讀完設定之後，牌一定是關閉碰撞。
@@ -40,13 +38,8 @@ internal class AutotestCollisionConfig {
      * @param server 目前伺服器。
      * @param world 這一段的存檔服務。
      */
-    suspend fun AutotestServerContext.disableCollisionInFile(server: MinecraftServer, world: WorldEntryServices) {
+    fun AutotestServerContext.disableCollisionInFile(server: MinecraftServer, world: WorldEntryServices) {
         val path = world.configManager.path
-        if (Files.readString(path).contains(DISABLED)) {
-            Files.writeString(path, Files.readString(path).replace(DISABLED, ENABLED))
-            if (!check("A server config left by an earlier run is restored", world.configManager.reload() is MinecraftServerConfigUpdateResult.Success)) return
-            world.tileCollisionService.applyToLoaded(server, world.configManager.current)
-        }
         val tile = server.overworld().allEntities.filterIsInstance<MahjongTileEntity>().firstOrNull { it.physicalCollisionEnabled }
         if (!check("A tile with physical collision exists before shutdown", tile != null)) return
         recordedTile = checkNotNull(tile).uuid
@@ -110,9 +103,6 @@ internal class AutotestCollisionConfig {
         val tile = expected?.let { server.overworld().getEntity(it) } as? MahjongTileEntity
         check("The recorded tile has no physical collision after the config is applied", tile != null && !tile.physicalCollisionEnabled, "$tile")
         check("A tile added after the config was read but before the world was ready has no physical collision", lateTile == (true to false), "$lateTile")
-        val path = world.configManager.path
-        Files.writeString(path, Files.readString(path).replace(DISABLED, ENABLED))
-        check("The server config file enables physical collision again for the next run", Files.readString(path).contains(ENABLED))
     }
 
     private companion object {

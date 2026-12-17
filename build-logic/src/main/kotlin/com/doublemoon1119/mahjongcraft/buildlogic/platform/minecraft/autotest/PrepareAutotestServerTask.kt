@@ -12,7 +12,8 @@ import java.io.File
 /**
  * 伺服器自動測試第一段開機前，準備測試專用的執行目錄。
  *
- * - 刪掉上次的測試世界，寫入固定的伺服器設定，並代執行者同意 Minecraft EULA。
+ * - 刪掉上次的測試世界與 MahjongCraft 設定檔，寫入固定的伺服器設定，並代執行者同意 Minecraft EULA。設定檔每次由模組的範本
+ *   重新產生，不沿用上次執行留下、可能是舊格式或改過的檔案。
  * - 只在帶 `mahjongcraftAutotest` 的伺服器自動測試前執行，只動測試專用的執行目錄，平常的 `run/server` 不受影響。
  * - 寫入 EULA 同意時，一律在建置輸出印出警告，讓每位執行測試的人都知道。
  *
@@ -45,6 +46,7 @@ abstract class PrepareAutotestServerTask : DefaultTask() {
         internal fun prepareDirectory(directory: File, port: Int, logger: Logger) {
             directory.mkdirs()
             directory.resolve(LEVEL_NAME).deleteRecursively()
+            directory.resolve(MOD_CONFIG_FOLDER).deleteRecursively()
             directory.resolve("server.properties").writeText(
                 SERVER_PROPERTIES.entries.joinToString(separator = "\n", postfix = "\n") { (key, value) -> "$key=$value" } +
                     "server-port=$port\n",
@@ -59,6 +61,9 @@ abstract class PrepareAutotestServerTask : DefaultTask() {
                 directory.resolve("eula.txt"),
             )
         }
+
+        /** MahjongCraft 設定檔所在的資料夾，相對於執行目錄。 */
+        private const val MOD_CONFIG_FOLDER: String = "config/mahjongcraft"
 
         /** 測試世界的資料夾名稱，與用戶端自動測試的世界同名。 */
         const val LEVEL_NAME: String = "mahjongcraft-autotest"

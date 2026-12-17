@@ -292,7 +292,8 @@ Each kind of run in detail:
   `prepareAutotestServer` writes `eula=true` to the test's own `run/autotest-server/eula.txt` and prints a
   warning, and every report repeats the reminder. Do not run the server test unless you agree to the
   [Minecraft EULA](https://aka.ms/MinecraftEULA). The normal `run/server` is never touched.
-- The same task deletes the previous test world and writes fixed server settings: a flat world with a fixed
+- The same task deletes the previous test world and MahjongCraft's config folder, so the mod writes a fresh
+  config from its template on every run, and writes fixed server settings: a flat world with a fixed
   seed, offline mode and peaceful creative play. The port is 25599 plus the target's position in the whole
   target catalog sorted by ID, so `minecraft-v1.20.1-fabric` uses 25599 and `minecraft-v1.20.1-forge` 25600.
   Pass `-PmahjongcraftAutotestServerPort=<port>` to start from another port.
