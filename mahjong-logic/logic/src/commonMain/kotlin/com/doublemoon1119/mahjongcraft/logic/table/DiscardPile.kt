@@ -119,5 +119,21 @@ interface DiscardPile<T : DiscardPile.DiscardEntry> {
             check(this::class == DiscardEntry::class) { "Custom discard entries must preserve their fields in withComponents" }
             return DiscardEntry(tile, isTaken, replacement)
         }
+
+        /** 同一種紀錄，而且牌張、取走狀態與組件都相同時相等。擴充紀錄有額外欄位時必須一併覆寫。 */
+        override fun equals(other: Any?): Boolean = other is DiscardEntry &&
+            other::class == this::class &&
+            other.tile == tile &&
+            other.isTaken == isTaken &&
+            other.components == components
+
+        override fun hashCode(): Int = (tile.hashCode() * HASH_MULTIPLIER + isTaken.hashCode()) * HASH_MULTIPLIER + components.hashCode()
+
+        override fun toString(): String = "DiscardEntry(tile=$tile, isTaken=$isTaken, components=$components)"
+
+        private companion object {
+            /** 合併欄位雜湊值時的乘數。 */
+            const val HASH_MULTIPLIER = 31
+        }
     }
 }

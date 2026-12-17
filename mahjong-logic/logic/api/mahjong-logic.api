@@ -1773,10 +1773,13 @@ public abstract interface class com/doublemoon1119/mahjongcraft/logic/table/Disc
 public class com/doublemoon1119/mahjongcraft/logic/table/DiscardPile$DiscardEntry {
 	public fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;ZLcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;)V
 	public synthetic fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;ZLcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
 	public final fun getComponents ()Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;
 	public fun getPublicMarkerIds ()Ljava/util/Set;
 	public final fun getTile ()Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;
+	public fun hashCode ()I
 	public final fun isTaken ()Z
+	public fun toString ()Ljava/lang/String;
 	public fun withComponents (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;)Lcom/doublemoon1119/mahjongcraft/logic/table/DiscardPile$DiscardEntry;
 	public fun withTaken ()Lcom/doublemoon1119/mahjongcraft/logic/table/DiscardPile$DiscardEntry;
 	public fun withTile (Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;)Lcom/doublemoon1119/mahjongcraft/logic/table/DiscardPile$DiscardEntry;

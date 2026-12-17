@@ -177,23 +177,24 @@ class ExtensionTestTable private constructor(
      */
     suspend fun runAutomatic(drawForHumans: Boolean = true, maxSteps: Int = DEFAULT_MAX_STEPS): Int {
         repeat(maxSteps) { step ->
-            if (!session.step(venueId) && !(drawForHumans && drawForHuman())) return step
+            val progressed = session.changesGame(venueId) {
+                if (!session.step(venueId) && drawForHumans) drawForHuman()
+            }
+            if (!progressed) return step
         }
         error("Automatic steps did not settle within $maxSteps steps")
     }
 
     /**
-     * 輪到真人摸牌時代他摸牌，判斷比照 Minecraft 的自動摸牌。
-     *
-     * @return 是否摸了牌。
+     * 輪到真人摸牌時代他摸牌，判斷比照 Minecraft 的自動摸牌。牌山已空時摸牌不會被採用，但會接著寫入本局的流局結算。
      */
-    private suspend fun drawForHuman(): Boolean {
-        val reading = session.coordinator.readGame(venueId) ?: return false
+    private suspend fun drawForHuman() {
+        val reading = session.coordinator.readGame(venueId) ?: return
         val game = reading.game
-        if (game.isMatchOver || game.pendingTransition != null || game.pendingRuleDecision != null) return false
+        if (game.isMatchOver || game.pendingTransition != null || game.pendingRuleDecision != null) return
         val current = game.tableState.currentPlayer
-        if (game.isAi(current.id) || current.id in game.forcedAutoPlayPlayerIds || !game.tableState.isDrawWindowOpenFor(current.id)) return false
-        return session.coordinator.dispatchOnBehalf(venueId, current.id, GameCommand.Draw, expected = reading)?.applied == true
+        if (game.isAi(current.id) || current.id in game.forcedAutoPlayPlayerIds || !game.tableState.isDrawWindowOpenFor(current.id)) return
+        session.coordinator.dispatchOnBehalf(venueId, current.id, GameCommand.Draw, expected = reading)
     }
 
     /**

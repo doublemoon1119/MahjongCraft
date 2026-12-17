@@ -333,6 +333,23 @@ class HeadlessFlowSession(
     suspend fun step(gameId: Uuid): Boolean = advances.runExclusive(gameId) { coordinator.advanceAutomatedPlayerStep(gameId) } ?: false
 
     /**
+     * 執行 [block]，回報場地的對局或它的版本是否因此改變。
+     *
+     * 推進的回傳值不一定代表有沒有寫入，例如：
+     * - 一步可能先提交寫入（例如局末結算）再要求停止，[step] 回傳 false，但下一步仍有事可做。
+     * - 牌山已空時的摸牌命令不會被採用，但會接著寫入本局的流局結算。
+     *
+     * @param gameId 場地。
+     * @param block 可能寫入場地的工作。
+     * @return 場地的對局或它的版本在 [block] 之後改變時為 true。
+     */
+    suspend fun changesGame(gameId: Uuid, block: suspend () -> Unit): Boolean {
+        val before = gameRepository.readVersioned(gameId)
+        block()
+        return gameRepository.readVersioned(gameId) != before
+    }
+
+    /**
      * 測試與開發工具準備特定局面的入口：以 [transform] 改寫 [gameId] 目前的桌況，經正式的組件驗證寫入。
      *
      * 只改桌況，不改流程階段、待完成流程或決策計時。
