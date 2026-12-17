@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationSte
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTableNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TablePresentationEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.isValidTileScale
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
@@ -38,6 +39,9 @@ class WinCelebrationShowcaseEntity(
     /** 跨重載保持一致的動畫 seed。 */
     val animationSeed: Long get() = entityData[ANIMATION_SEED]
 
+    /** 桌上的牌相對標準大小的縮放倍率。飛行中的牌與展示的牌陣都依它縮放，牌起飛時不會突然變大或變小。 */
+    val tileScale: Double get() = entityData[TILE_SCALE].toDouble()
+
     /** 共享胡牌張牌面 asset key。 */
     val winningTileAssetKey: String get() = entityData[WINNING_TILE_ASSET_KEY]
 
@@ -64,6 +68,7 @@ class WinCelebrationShowcaseEntity(
      * @param startGameTime 整段演出的開始絕對遊戲時間。
      * @param endGameTime 整段演出的結束絕對遊戲時間。
      * @param animationSeed 用來重建確定性視覺效果的 seed。
+     * @param tileScale 桌上的牌相對標準大小的縮放倍率，見 [tileScale]。
      * @param winningTile 共用權威胡牌張的牌面與起飛位置快照。
      * @param wings 各贏家展示翼資料，數量須為一至三。
      * @param extraSounds 正式展示階段的額外音效。預設為空。
@@ -73,6 +78,7 @@ class WinCelebrationShowcaseEntity(
         startGameTime: Long,
         endGameTime: Long,
         animationSeed: Long,
+        tileScale: Double,
         winningTile: ShowcaseWinningTileSnapshot,
         wings: List<ShowcaseWingSnapshot>,
         extraSounds: List<ShowcaseSoundSnapshot> = emptyList(),
@@ -80,10 +86,12 @@ class WinCelebrationShowcaseEntity(
         check(!level().isClientSide) { "Showcase stage must be configured by the server" }
         require(endGameTime > startGameTime) { "Showcase end time must be after start time" }
         require(wings.size in 1..3) { "Showcase must contain one to three winner wings" }
+        require(tileScale.isValidTileScale()) { "Tile scale $tileScale is outside the supported range" }
         entityData.set(TABLE_ID, tableId.toString())
         entityData.set(START_GAME_TIME, startGameTime)
         entityData.set(END_GAME_TIME, endGameTime)
         entityData.set(ANIMATION_SEED, animationSeed)
+        entityData.set(TILE_SCALE, tileScale.toFloat())
         entityData.set(WINNING_TILE_ASSET_KEY, winningTile.assetKey)
         entityData.set(WINNING_TILE_SNAPSHOT, encodeWinningTile(winningTile))
         entityData.set(WINGS, encodeWings(wings))
@@ -174,6 +182,7 @@ class WinCelebrationShowcaseEntity(
         data.define(START_GAME_TIME, 0L)
         data.define(END_GAME_TIME, 0L)
         data.define(ANIMATION_SEED, 0L)
+        data.define(TILE_SCALE, 1.0f)
         data.define(WINNING_TILE_ASSET_KEY, "")
         data.define(WINNING_TILE_SNAPSHOT, "")
         data.define(WINGS, "")
@@ -191,6 +200,7 @@ class WinCelebrationShowcaseEntity(
         entityData.set(START_GAME_TIME, nbt.getLong(NBT_KEY_START_GAME_TIME))
         entityData.set(END_GAME_TIME, nbt.getLong(NBT_KEY_END_GAME_TIME))
         entityData.set(ANIMATION_SEED, nbt.getLong(NBT_KEY_ANIMATION_SEED))
+        entityData.set(TILE_SCALE, nbt.getFloat(NBT_KEY_TILE_SCALE).takeIf { it.toDouble().isValidTileScale() } ?: 1.0f)
         entityData.set(WINNING_TILE_ASSET_KEY, nbt.getString(NBT_KEY_WINNING_TILE_ASSET_KEY))
         entityData.set(WINNING_TILE_SNAPSHOT, nbt.getString(NBT_KEY_WINNING_TILE_SNAPSHOT))
         entityData.set(WINGS, nbt.getString(NBT_KEY_WINGS))
@@ -209,6 +219,7 @@ class WinCelebrationShowcaseEntity(
         nbt.putLong(NBT_KEY_START_GAME_TIME, startGameTime)
         nbt.putLong(NBT_KEY_END_GAME_TIME, endGameTime)
         nbt.putLong(NBT_KEY_ANIMATION_SEED, animationSeed)
+        nbt.putFloat(NBT_KEY_TILE_SCALE, entityData[TILE_SCALE])
         nbt.putString(NBT_KEY_WINNING_TILE_ASSET_KEY, winningTileAssetKey)
         nbt.putString(NBT_KEY_WINNING_TILE_SNAPSHOT, entityData[WINNING_TILE_SNAPSHOT])
         nbt.putString(NBT_KEY_WINGS, entityData[WINGS])
@@ -252,6 +263,9 @@ class WinCelebrationShowcaseEntity(
         /** 跨重載保持一致的動畫 seed 欄位。 */
         private const val NBT_KEY_ANIMATION_SEED = "AnimationSeed"
 
+        /** 牌縮放倍率欄位。 */
+        private const val NBT_KEY_TILE_SCALE = "TileScale"
+
         /** 胡牌張牌面 asset key 欄位。 */
         private const val NBT_KEY_WINNING_TILE_ASSET_KEY = "WinningTileAssetKey"
 
@@ -293,6 +307,9 @@ class WinCelebrationShowcaseEntity(
 
         /** 同步跨重載保持一致的動畫 seed。 */
         private val ANIMATION_SEED: EntityDataAccessor<Long> = SynchedEntityData.defineId(WinCelebrationShowcaseEntity::class.java, EntityDataSerializers.LONG)
+
+        /** 同步牌的縮放倍率，見 [tileScale]。 */
+        private val TILE_SCALE: EntityDataAccessor<Float> = SynchedEntityData.defineId(WinCelebrationShowcaseEntity::class.java, EntityDataSerializers.FLOAT)
 
         /** 同步胡牌張牌面 asset key。 */
         private val WINNING_TILE_ASSET_KEY: EntityDataAccessor<String> = SynchedEntityData.defineId(WinCelebrationShowcaseEntity::class.java, EntityDataSerializers.STRING)

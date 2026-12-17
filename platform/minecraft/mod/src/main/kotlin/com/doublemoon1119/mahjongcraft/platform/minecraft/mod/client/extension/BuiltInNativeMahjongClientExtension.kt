@@ -18,15 +18,18 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.stick.MahjongScoringSt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.BuiltInTablePropDefinitions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileLayoutProfileRegistry
 import net.minecraft.world.entity.Entity
 
 /**
  * 內建角色與桌上物件也透過客戶端公開登記入口建立預覽。
  *
  * @property tileAssets 明牌物件選擇牌面素材與規則外觀的來源，與對局中生成的明牌相同。
+ * @property tileLayoutProfiles 明牌物件依規則取得的牌大小，與對局中生成的明牌相同。
  */
 internal class BuiltInNativeMahjongClientExtension(
     private val tileAssets: MinecraftTileAssetRegistry,
+    private val tileLayoutProfiles: TableTileLayoutProfileRegistry,
 ) : NativeMahjongClientExtension {
     override val id: String = "mahjongcraft:built_in_client"
 
@@ -65,6 +68,7 @@ internal class BuiltInNativeMahjongClientExtension(
                     TablePropTileEntity(type = ModEntities.tablePropTile, world = world).apply {
                         assetKey = content.face.toAssetKey(tileAssets)
                         appearanceId = appearance.id
+                        tileScale = tileLayoutProfiles.profileFor(target.ruleModuleId).tileScale
                     }
                 }
             },

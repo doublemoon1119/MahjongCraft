@@ -89,7 +89,7 @@ data class TablePropPresentation(
                 yawOffset = location.yawOffset,
             )
             val target = TablePropTarget(placement.id, ruleModuleId, placement.kind, placement.content, world.x, world.y, world.z, world.yaw)
-            val bounds = TablePropBounds.of(toLocal(target), definitions.getValue(placement.kind).dimensions)
+            val bounds = TablePropBounds.of(toLocal(target), definitions.getValue(placement.kind).dimensionsAt(tileLayout.tileScale))
             if (!bounds.isOnTable() || tileBounds.any { it.overlaps(bounds) }) {
                 dropped += placement.id
                 continue
@@ -105,7 +105,7 @@ data class TablePropPresentation(
         ) {
             val location = placement.location as TablePropLocation.Center
             if (!location.yaw.isFinite()) return TablePropLayoutResult.Invalid(TablePropLayoutFailure.INVALID_PLACEMENT, "Invalid center angle: ${placement.id}")
-            val dimensions = definitions.getValue(placement.kind).dimensions
+            val dimensions = definitions.getValue(placement.kind).dimensionsAt(tileLayout.tileScale)
             val origin = TablePropTarget(placement.id, ruleModuleId, placement.kind, placement.content, 0.0, 0.0, 0.0, location.yaw)
             val size = TablePropBounds.of(origin, dimensions)
             val halfX = size.maxX

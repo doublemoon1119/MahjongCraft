@@ -148,14 +148,15 @@ internal class HistoryReplayTableScene(
         val arranged = arrangement(state) ?: return null
         val (figures, players) = seatedPlayers(state)
         val entities = players + tableDisplays.tableProps(state, arranged)
+        val tileScale = session.ruleModule(state)?.let { session.tileLayoutProfiles.profileFor(it.id).tileScale } ?: 1.0
         animation?.let { running ->
             val effects = running.winEffects().takeIf { session.replayVisibility.winEffect }.orEmpty()
-            val built = HistoryReplayScene.build(state.players.size, arranged, running.samples(), figures, entities, effects) { index -> assetKey(state, index) }
+            val built = HistoryReplayScene.build(state.players.size, arranged, running.samples(), figures, entities, effects, tileScale) { index -> assetKey(state, index) }
             return withGlows(withPanels(withView(built, state), state), state, arranged, hoveredTile)
         }
         val key = SceneKey(state = state, arranged = arranged, viewSeat = viewSeat, figures = figures, entities = entities)
         val built = sceneCache?.takeIf { it.first == key }?.second
-            ?: withView(HistoryReplayScene.build(state.players.size, arranged, emptyMap(), figures, entities, emptyList()) { index -> assetKey(state, index) }, state)
+            ?: withView(HistoryReplayScene.build(state.players.size, arranged, emptyMap(), figures, entities, emptyList(), tileScale) { index -> assetKey(state, index) }, state)
         sceneCache = key to built
         return withGlows(withPanels(built, state), state, arranged, hoveredTile)
     }

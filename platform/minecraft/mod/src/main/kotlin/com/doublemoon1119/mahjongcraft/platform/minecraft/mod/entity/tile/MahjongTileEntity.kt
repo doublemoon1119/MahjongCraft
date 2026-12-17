@@ -640,14 +640,6 @@ class MahjongTileEntity(
         private val TILE_SCALE: EntityDataAccessor<Float> =
             SynchedEntityData.defineId(MahjongTileEntity::class.java, EntityDataSerializers.FLOAT)
 
-        /**
-         * 倍率是否在規則可設定的範圍內。
-         *
-         * @receiver 要檢查的倍率。
-         * @return 在範圍內時為 true。
-         */
-        private fun Double.isValidTileScale(): Boolean = isFinite() && this in TableTileLayoutProfile.MIN_TILE_SCALE..1.0
-
         /** 以名稱同步姿態。宣告順序不影響同步語意。 */
         private val TILE_POSE: EntityDataAccessor<String> =
             SynchedEntityData.defineId(MahjongTileEntity::class.java, EntityDataSerializers.STRING)

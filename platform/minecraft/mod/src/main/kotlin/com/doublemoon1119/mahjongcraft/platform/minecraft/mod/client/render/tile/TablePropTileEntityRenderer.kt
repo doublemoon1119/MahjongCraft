@@ -42,6 +42,8 @@ class TablePropTileEntityRenderer(
     ) {
         if (entity.isInvisible) return
         matrices.pushPose()
+        val scale = entity.tileScale.toFloat()
+        matrices.scale(scale, scale, scale)
         matrices.mulPose(Axis.YP.rotationDegrees(-entity.yRot + 180f))
         matrices.mulPose(Axis.XP.rotationDegrees(90f))
         matrices.translate(0.0, 0.0, -MahjongTileSize.BASE.depth / 2)

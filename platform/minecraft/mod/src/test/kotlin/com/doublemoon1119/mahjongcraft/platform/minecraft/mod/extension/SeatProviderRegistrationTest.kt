@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.Sea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatProviderRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropKindRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileLayoutProfileRegistryImpl
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
 import kotlin.test.Test
@@ -48,7 +49,7 @@ class SeatProviderRegistrationTest {
             seatPlacementRegistry = SeatPlacementRegistry(),
             roomParticipantRegistry = RoomParticipantRegistry(),
         ),
-        builtIn = BuiltInNativeMahjongExtension(FakeProvider(), MinecraftTileAssetRegistryImpl(), ComponentViewPersistenceRegistry()),
+        builtIn = BuiltInNativeMahjongExtension(FakeProvider(), MinecraftTileAssetRegistryImpl(), ComponentViewPersistenceRegistry(), TableTileLayoutProfileRegistryImpl()),
         failurePolicy = ExtensionFailurePolicy.Default,
     )
 
@@ -225,7 +226,7 @@ class SeatProviderRegistrationTest {
                     seatPlacementRegistry = SeatPlacementRegistry(),
                     roomParticipantRegistry = RoomParticipantRegistry(),
                 ),
-                builtIn = BuiltInNativeMahjongExtension(FakeProvider(), MinecraftTileAssetRegistryImpl(), ComponentViewPersistenceRegistry()),
+                builtIn = BuiltInNativeMahjongExtension(FakeProvider(), MinecraftTileAssetRegistryImpl(), ComponentViewPersistenceRegistry(), TableTileLayoutProfileRegistryImpl()),
                 failurePolicy = ExtensionFailurePolicy.Default,
             )
         }

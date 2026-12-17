@@ -420,6 +420,7 @@ internal class GuideSceneRenderer : AutoCloseable {
         val matrices = context.pose()
         matrices.pushPose()
         matrices.translate(tile.x, tile.y, tile.z)
+        matrices.scale(tile.scale.toFloat(), tile.scale.toFloat(), tile.scale.toFloat())
         // 往前進方向的傾斜繞牌底、以世界水平軸旋轉，在朝向之前套用，與對局中的牌相同。
         if (tile.lean.degrees != 0.0f) {
             matrices.mulPose(Quaternionf().rotateAxis(Math.toRadians(tile.lean.degrees.toDouble()).toFloat(), tile.lean.axisX.toFloat(), 0.0f, tile.lean.axisZ.toFloat()))
@@ -507,6 +508,7 @@ internal class GuideSceneRenderer : AutoCloseable {
         val (offsetX, offsetY, offsetZ) = MahjongTileEntityRenderer.poseOriginOffset(tile.pose.rotationDegrees)
         return Matrix4f(sceneMatrix)
             .translate(tile.x.toFloat(), tile.y.toFloat(), tile.z.toFloat())
+            .scale(tile.scale.toFloat())
             .rotateY(Math.toRadians((-tile.yaw + HALF_TURN_DEGREES).toDouble()).toFloat())
             .rotateX(Math.toRadians(tile.pose.rotationDegrees.toDouble()).toFloat())
             .translate(offsetX.toFloat(), offsetY.toFloat(), offsetZ.toFloat())
@@ -840,8 +842,8 @@ internal class GuideSceneRenderer : AutoCloseable {
             )
             return ProjectedBounds(minX = minX, maxX = maxX, minY = minY, maxY = maxY)
         }
-        val tileReach = MahjongTileSize.BASE.height.toFloat()
         scene.tiles.forEach { tile ->
+            val tileReach = (MahjongTileSize.BASE.height * tile.scale).toFloat()
             val center = Vector3f(tile.x.toFloat(), tile.y.toFloat(), tile.z.toFloat())
             includeBox(Vector3f(center).sub(tileReach, 0f, tileReach), Vector3f(center).add(tileReach, tileReach, tileReach))
         }

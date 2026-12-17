@@ -23,8 +23,23 @@ import kotlin.uuid.Uuid
  * - 每次更新產生一份新的不可變結果。
  * - 原生讀取、渲染與命中由平台接線處理。
  * - 換世界、換桌局或換回合時，呼叫端必須使用 [clear] 清除上一輪暫存。
+ *
+ * @param tileSize 這一桌規則的牌大小，決定牌距與越過其他牌的高度。
  */
-class PrivateHandLayout {
+class PrivateHandLayout(tileSize: MahjongTileSize) {
+    /** 與共享牌區相同的固定牌距，不由相鄰實體距離反推。 */
+    private val tileStep = tileSize.width + tileSize.padding
+
+    /** 本人立牌越過其他牌時的路線與傾斜，與共享呈現的同排弧線相同。時長與起訖姿態由每次移動決定。 */
+    private val rowArcSpec = TileMotionAnimationSpec(
+        durationTicks = MahjongTileMotionTimings.ROW_ARC_DURATION_TICKS,
+        arcHeight = MahjongTileMotionTimings.rowArcHeight(tileSize),
+        startPoseRotationDegrees = 0.0f,
+        endPoseRotationDegrees = 0.0f,
+        liftCarryLower = true,
+        leanDegrees = MahjongTileMotionTimings.ROW_ARC_LEAN_DEGREES,
+    )
+
     /** 只有已接管的本人牌張才有項目，離手交接結束後立即移除。 */
     private val entries = mutableMapOf<Uuid, Entry>()
 
@@ -183,7 +198,7 @@ class PrivateHandLayout {
                             to = target,
                             now = now,
                             ticks = if (crosses) MahjongTileMotionTimings.ROW_ARC_DURATION_TICKS else REORDER_TICKS,
-                            spec = if (crosses) ROW_ARC_SPEC else null,
+                            spec = if (crosses) rowArcSpec else null,
                         )
                     }
                     entry.isPrivate = true
@@ -259,7 +274,7 @@ class PrivateHandLayout {
         val candidates = publicOrder.mapIndexedNotNull { index, id ->
             inputs[id]?.target?.takeIf { it.poseDegrees == 0.0f }?.let { target ->
                 val angle = target.yawDegrees * PI / 180.0
-                val along = (index - (publicOrder.size - 1) / 2.0) * TILE_STEP
+                val along = (index - (publicOrder.size - 1) / 2.0) * tileStep
                 Row(
                     center = DiceAnimationVector(
                         x = target.position.x - cos(angle) * along,
@@ -267,6 +282,7 @@ class PrivateHandLayout {
                         z = target.position.z - sin(angle) * along,
                     ),
                     yaw = target.yawDegrees,
+                    step = tileStep,
                 )
             }
         }
@@ -298,7 +314,7 @@ class PrivateHandLayout {
                 val gap = (drawn.position.x - edge.position.x) * cos(angle) + (drawn.position.z - edge.position.z) * sin(angle)
                 // 原生位置先合併摸牌時，本人排列仍稱它是摸牌；此時不能用舊張數推算中心。還沒立起的摸牌（仍在牌牆上或正要飛來）
                 // 不可能已經併入立牌，不擋牌排更新，否則手牌要等它落地才讓位。
-                if (drawn.poseDegrees == 0.0f && gap <= TILE_STEP + GEOMETRY_EPSILON) return
+                if (drawn.poseDegrees == 0.0f && gap <= tileStep + GEOMETRY_EPSILON) return
             }
         }
         row = candidate
@@ -332,7 +348,7 @@ class PrivateHandLayout {
         val alongs = targets.map(::along)
         val min = alongs.min()
         val max = alongs.max()
-        if (abs(max - min - (targets.size - 1) * TILE_STEP) > GEOMETRY_EPSILON) return null
+        if (abs(max - min - (targets.size - 1) * tileStep) > GEOMETRY_EPSILON) return null
         val middle = (min + max) / 2.0
         return Row(
             center = DiceAnimationVector(
@@ -341,6 +357,7 @@ class PrivateHandLayout {
                 z = middle * sin(angle) + acrossLine * cos(angle),
             ),
             yaw = first.yawDegrees,
+            step = tileStep,
         )
     }
 
@@ -349,8 +366,9 @@ class PrivateHandLayout {
      *
      * @property center 包含角落讓位偏移的牌排中心。
      * @property yaw 立牌的共享朝向。
+     * @property step 相鄰兩格的距離。
      */
-    private data class Row(val center: DiceAnimationVector, val yaw: Float) {
+    private data class Row(val center: DiceAnimationVector, val yaw: Float, val step: Double) {
         /**
          * 使用固定牌距計算私人格位，資料缺少的格位不會被擠掉。
          *
@@ -359,7 +377,7 @@ class PrivateHandLayout {
          * @return 該格位的直立牌終點。
          */
         fun placement(slot: Int, size: Int): TileDisplayTransform {
-            val along = (slot - (size - 1) / 2.0) * TILE_STEP
+            val along = (slot - (size - 1) / 2.0) * step
             val angle = yaw * PI / 180.0
             return TileDisplayTransform(
                 position = DiceAnimationVector(
@@ -526,23 +544,10 @@ class PrivateHandLayout {
         /** 一般理牌與補位時間，沿用牌張預設動畫長度。 */
         const val REORDER_TICKS = TileMotionAnimationSpec.DEFAULT_DURATION_TICKS
 
-        /** 本人立牌越過其他牌時的路線與傾斜，與共享呈現的同排弧線相同。時長與起訖姿態由每次移動決定。 */
-        val ROW_ARC_SPEC = TileMotionAnimationSpec(
-            durationTicks = MahjongTileMotionTimings.ROW_ARC_DURATION_TICKS,
-            arcHeight = MahjongTileMotionTimings.rowArcHeight(MahjongTileSize.BASE),
-            startPoseRotationDegrees = 0.0f,
-            endPoseRotationDegrees = 0.0f,
-            liftCarryLower = true,
-            leanDegrees = MahjongTileMotionTimings.ROW_ARC_LEAN_DEGREES,
-        )
-
         /** 等待本人排列與原生資料對齊的最長時間，避免永久停在舊位置。 */
         const val HANDOFF_GRACE_TICKS = 3.0
 
-        /** 與共享牌區相同的固定牌距，不由相鄰實體距離反推。 */
-        val TILE_STEP = MahjongTileSize.BASE.width + MahjongTileSize.BASE.padding
-
-        /** 封包座標量化誤差容許值，小於半張牌距。 */
+        /** 封包座標量化誤差容許值，小於最小牌的半張牌距。 */
         const val GEOMETRY_EPSILON = 0.004
     }
 }

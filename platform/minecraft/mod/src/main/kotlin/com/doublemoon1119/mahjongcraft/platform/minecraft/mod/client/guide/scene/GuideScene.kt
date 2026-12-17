@@ -148,6 +148,7 @@ internal fun interface GuideSceneRenderGuard {
  * @property glow 外框發光的種類。`null` 時不發光。
  * @property region 滑鼠指著時說明的區塊。不說明時為 null。
  * @property key 呼叫端用來辨認滑鼠指著哪一張牌的識別值，例如局內牌索引。不需要辨認時為 null。
+ * @property scale 牌相對標準大小的縮放倍率，例如牌譜回放中依規則縮小的牌。以牌底中心為基準縮放。
  */
 internal data class GuideSceneTile(
     val assetKey: String?,
@@ -161,6 +162,7 @@ internal data class GuideSceneTile(
     val glow: GuideSceneTileGlow? = null,
     val region: GuideSceneRegion? = null,
     val key: Int? = null,
+    val scale: Double = 1.0,
 )
 
 /**

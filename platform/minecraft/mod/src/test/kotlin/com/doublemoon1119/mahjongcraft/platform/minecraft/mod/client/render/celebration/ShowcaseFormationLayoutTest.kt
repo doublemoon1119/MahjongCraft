@@ -159,6 +159,25 @@ class ShowcaseFormationLayoutTest {
         assertEquals(-(layout.wingCenters[0] + bounds.minX), layout.wingCenters[0] + bounds.maxX, 1e-9)
     }
 
+    /** 牌縮小時卡片相關的尺寸跟著縮小，一翼的最小寬度與兩翼間隙維持標題的需要。 */
+    @Test
+    fun `scaling for smaller tiles shrinks only the card measurements`() {
+        val scaled = METRICS.copy(groupGap = 0.25).scaledForTiles(0.5)
+
+        assertEquals(
+            expected = ShowcaseFormationMetrics(
+                cardSpacing = 0.5,
+                cardWidth = 0.5,
+                winningTileWidth = 0.5,
+                winningTileGap = 0.25,
+                minimumWingWidth = 2.0,
+                wingGap = 2.0,
+                groupGap = 0.125,
+            ),
+            actual = scaled,
+        )
+    }
+
     /**
      * 以測試用尺寸建立含和牌張的編隊。
      *

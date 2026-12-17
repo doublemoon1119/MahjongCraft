@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.v0.MatchOwnedTableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedMatchNbt
@@ -12,7 +13,9 @@ import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
 import net.minecraft.network.syncher.SynchedEntityData
 import net.minecraft.server.level.ServerLevel
+import net.minecraft.world.entity.EntityDimensions
 import net.minecraft.world.entity.EntityType
+import net.minecraft.world.entity.Pose
 import net.minecraft.world.level.Level
 import kotlin.uuid.Uuid
 
@@ -57,6 +60,14 @@ class TablePropTileEntity(
         get() = entityData[APPEARANCE_ID]
         set(value) = entityData.set(APPEARANCE_ID, value)
 
+    /** 牌相對標準大小（[MahjongTileSize.BASE]）的縮放倍率，與同桌的正式牌張相同。 */
+    var tileScale: Double
+        get() = entityData[TILE_SCALE].toDouble()
+        set(value) {
+            require(value.isValidTileScale()) { "Tile scale $value is outside the supported range" }
+            entityData.set(TILE_SCALE, value.toFloat())
+        }
+
     init {
         setNoGravity(true)
         noPhysics = true
@@ -86,6 +97,27 @@ class TablePropTileEntity(
     override fun defineSyncedData(data: SyncedDataDefiner) {
         data.define(ASSET_KEY, UNKNOWN_TILE_ASSET_KEY)
         data.define(APPEARANCE_ID, BuiltInMinecraftTileAppearances.DEFAULT.id)
+        data.define(TILE_SCALE, 1.0f)
+    }
+
+    /** 平放的牌依 [tileScale] 提供實際尺寸。 */
+    override fun getDimensions(pose: Pose): EntityDimensions {
+        val size = MahjongTileSize.BASE.scaled(tileScale)
+        return EntityDimensions.fixed(size.height.toFloat(), size.depth.toFloat())
+    }
+
+    /**
+     * 縮放倍率改變時以底部為基準重新計算尺寸。
+     *
+     * @param data 剛更新的同步欄位。
+     */
+    override fun onSyncedDataUpdated(data: EntityDataAccessor<*>) {
+        super.onSyncedDataUpdated(data)
+        if (data == TILE_SCALE) {
+            val bottomY = boundingBox.minY
+            refreshDimensions()
+            setPos(x, bottomY, z)
+        }
     }
 
     /**
@@ -100,6 +132,7 @@ class TablePropTileEntity(
         nbt.putString(NBT_KEY_FACE, faceData)
         nbt.putString(NBT_KEY_ASSET_KEY, assetKey)
         nbt.putString(NBT_KEY_APPEARANCE_ID, appearanceId)
+        nbt.putFloat(NBT_KEY_TILE_SCALE, entityData[TILE_SCALE])
     }
 
     /**
@@ -116,6 +149,7 @@ class TablePropTileEntity(
         faceData = nbt.getString(NBT_KEY_FACE)
         assetKey = nbt.getString(NBT_KEY_ASSET_KEY).ifBlank { UNKNOWN_TILE_ASSET_KEY }
         appearanceId = nbt.getString(NBT_KEY_APPEARANCE_ID).ifBlank { BuiltInMinecraftTileAppearances.DEFAULT.id }
+        entityData.set(TILE_SCALE, nbt.getFloat(NBT_KEY_TILE_SCALE).takeIf { it.toDouble().isValidTileScale() } ?: 1.0f)
     }
 
     private companion object {
@@ -128,10 +162,16 @@ class TablePropTileEntity(
         /** 保存所屬規則選用的公開外觀。 */
         const val NBT_KEY_APPEARANCE_ID = "AppearanceId"
 
+        /** 保存牌的縮放倍率。 */
+        const val NBT_KEY_TILE_SCALE = "TileScale"
+
         /** 只同步已公開的牌面資產。 */
         val ASSET_KEY: EntityDataAccessor<String> = SynchedEntityData.defineId(TablePropTileEntity::class.java, EntityDataSerializers.STRING)
 
         /** 同步完整牌組外觀 ID。 */
         val APPEARANCE_ID: EntityDataAccessor<String> = SynchedEntityData.defineId(TablePropTileEntity::class.java, EntityDataSerializers.STRING)
+
+        /** 同步牌的縮放倍率，見 [tileScale]。 */
+        val TILE_SCALE: EntityDataAccessor<Float> = SynchedEntityData.defineId(TablePropTileEntity::class.java, EntityDataSerializers.FLOAT)
     }
 }

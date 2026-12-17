@@ -29,5 +29,6 @@ object BuiltInTablePropDefinitions {
             depth = MahjongTileSize.BASE.height,
         ),
         acceptsContent = { it is TablePropContent.FaceUpTile },
+        scalesWithTiles = true,
     )
 }

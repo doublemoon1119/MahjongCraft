@@ -1,18 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.neoforge.client
 
-import com.doublemoon1119.mahjongcraft.extension.ExtensionRegistrationReport
-import com.doublemoon1119.mahjongcraft.extension.ExtensionRegistrationReportFormatter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.bootstrap.MahjongCraftClientBootstrap
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.ClientAiCharacterPreviewRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MahjongClientConfigScreenController
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.extension.BuiltInNativeMahjongClientExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.extension.NativeMahjongClientExtensionBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientModels
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviewRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.neoforge.client.loader.NeoForgeBakedModelLookup
 import com.doublemoon1119.mahjongcraft.platform.neoforge.client.loader.NeoForgeClientEvents
 import com.doublemoon1119.mahjongcraft.platform.neoforge.client.loader.NeoForgeClientPacketTransport
@@ -98,16 +92,7 @@ internal object MahjongCraftNeoForgeClient {
      */
     private fun start(registrar: NeoForgeClientRegistrar) {
         val koin = GlobalContext.get()
-        val previewSources = NativeMahjongClientExtensionBootstrap.registerAndFreeze(
-            extensions = NeoForgeExtensionDiscovery.discoverClient(),
-            registry = koin.get<ClientAiCharacterPreviewRegistry>(),
-            tablePropRegistry = koin.get<ClientTablePropPreviewRegistry>(),
-            builtIn = BuiltInNativeMahjongClientExtension(tileAssets = koin.get<MinecraftTileAssetRegistry>()),
-            failurePolicy = koin.get(),
-        )
-        val previewReport = ExtensionRegistrationReport(previewSources)
-        logger.info(ExtensionRegistrationReportFormatter.formatSummary(previewReport))
-        if (logger.isDebugEnabled) logger.debug(ExtensionRegistrationReportFormatter.formatDetails(previewReport))
+        NativeMahjongClientExtensionBootstrap.registerAndReport(koin, NeoForgeExtensionDiscovery.discoverClient(), logger)
         MahjongCraftClientBootstrap(koin = koin, events = NeoForgeClientEvents, registrar = registrar).initialize()
     }
 }
