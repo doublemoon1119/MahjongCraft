@@ -17,8 +17,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.fullWallClearance
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -166,13 +170,15 @@ class MahjongPlayerAreaLayoutTest {
                                         footprints.drop(index + 1).forEach { second ->
                                             if (first.overlaps(second)) fail("${first.label} overlaps ${second.label} in $input")
                                         }
-                                        walls.forEach { wall -> if (first.overlaps(wall)) fail("${first.label} overlaps ${wall.label} in $input") }
+                                        walls.forEach { (label, wall) -> if (first.overlapsWall(wall)) fail("${first.label} overlaps $label in $input") }
                                     }
-                                    val rowTiles = layout.melds.flatten() + layout.setAside
-                                    val offsets = rowTiles.map { requireNotNull(it.alongOffsetFromCorner) }
-                                    // 副露列與手牌列右手邊各有一張牌落在同一個沿排列方向的位置，代表有牌移到手牌那一列。
-                                    val edgeRow = offsets.filterIndexed { index, offset -> offsets.withIndex().any { (other, value) -> other != index && abs(value - offset) < EPSILON } }
-                                    if (edgeRow.isNotEmpty()) overflowSeen = true
+                                    // 副露與花牌分散在不同的列或疊高，代表有牌離開了牌牆與手牌之間的那一列。
+                                    val seatYaw = MahjongTileTableLayout.seatYaw(tableFacing, seatLayout, seatIndex) * PI / HALF_TURN_DEGREES
+                                    val rows = (layout.melds.flatten() + layout.setAside).map { tile ->
+                                        val towardSeat = -(tile.placement.x - TABLE_CENTRE) * sin(seatYaw) + (tile.placement.z - TABLE_CENTRE) * cos(seatYaw)
+                                        (towardSeat / ROW_RESOLUTION).roundToInt() to (tile.placement.y / ROW_RESOLUTION).roundToInt()
+                                    }.toSet()
+                                    if (rows.size > 1) overflowSeen = true
                                 }
                             }
                         }
@@ -183,7 +189,10 @@ class MahjongPlayerAreaLayoutTest {
         assertTrue(overflowSeen, "Expected the extreme combinations to move some melds next to the hand")
     }
 
-    /** 台麻放得下的副露與花牌整列對齊立牌的中心，摸牌不移動副露，先宣告的在右邊。 */
+    /**
+     * 放得下的副露與花牌整列對齊立牌的中心，摸牌不移動副露，先宣告的在右邊。以台麻配置去掉斜擺檢查：台麻斜擺的牌牆左端
+     * 靠近玩家，這一列會往右收，見 [taiwan melds slide right when the tilted wall blocks the centre]。
+     */
     @Test
     fun `taiwan meld row is centred on the hand`() {
         val pon = MeldSpec(MeldType.Pon, RelativeDirection.Left, 3).create()
@@ -196,8 +205,8 @@ class MahjongPlayerAreaLayoutTest {
                 tableFacing = MahjongTableFacing.NORTH,
                 seatLayout = MahjongTableSeatLayout.forPlayerCount(4),
                 seatIndex = 0,
-                tileLayout = taiwanTileLayout(),
-                wallClearance = fullWallClearance(taiwanTileLayout(), TAIWAN_WALL_STACKS),
+                tileLayout = straightTaiwanTileLayout(),
+                wallClearance = fullWallClearance(straightTaiwanTileLayout(), TAIWAN_WALL_STACKS),
                 standingTileIds = List(10) { Uuid.random() },
                 drawnTileId = Uuid.random().takeIf { hasDrawnTile },
                 melds = listOf(pon, chi),
@@ -216,6 +225,33 @@ class MahjongPlayerAreaLayoutTest {
             val chiXs = layout.melds[1].map { MahjongTileTableLayout.MELD_AREA_CORNER_OFFSET - requireNotNull(it.alongOffsetFromCorner) }
             assertTrue(ponXs.min() > chiXs.max(), "Expected the first meld on the right")
         }
+    }
+
+    /** 台麻斜擺的牌牆左端靠近玩家，擋住牌牆與手牌之間那一列的左半邊，放得下的副露與花牌整列往右收，不再對齊立牌的中心。 */
+    @Test
+    fun `taiwan melds slide right when the tilted wall blocks the centre`() {
+        fun rowCentre(tileLayout: TableTileLayoutProfile): Double {
+            val input = MahjongPlayerAreaLayoutInput(
+                controllerX = 0,
+                controllerY = 0,
+                controllerZ = 0,
+                tableFacing = MahjongTableFacing.NORTH,
+                seatLayout = MahjongTableSeatLayout.forPlayerCount(4),
+                seatIndex = 0,
+                tileLayout = tileLayout,
+                wallClearance = fullWallClearance(tileLayout, TAIWAN_WALL_STACKS),
+                standingTileIds = List(10) { Uuid.random() },
+                drawnTileId = null,
+                melds = listOf(MeldSpec(MeldType.Pon, RelativeDirection.Left, 3).create(), MeldSpec(MeldType.Chi, RelativeDirection.Left, 3).create()),
+                setAsideTileIds = List(2) { Uuid.random() },
+                otherSeatTiles = MahjongSeatAreaObstacles.EMPTY,
+            )
+            val layout = MahjongPlayerAreaLayout.compute(input)
+            val rowXs = (layout.melds.flatten() + layout.setAside).map { MahjongTileTableLayout.MELD_AREA_CORNER_OFFSET - requireNotNull(it.alongOffsetFromCorner) }
+            return (rowXs.min() + rowXs.max()) / 2.0
+        }
+
+        assertTrue(rowCentre(taiwanTileLayout()) > rowCentre(straightTaiwanTileLayout()) + EPSILON)
     }
 
     /** 摸牌位一律預留：日麻各種桌角副露與台麻的牌區，摸牌前後立牌、副露與移出的牌都不移動。 */
@@ -318,7 +354,7 @@ class MahjongPlayerAreaLayoutTest {
      * @param tileLayout 桌面牌位配置。
      * @return 每張牌牆牌的範圍。
      */
-    private fun wallFootprints(tableFacing: MahjongTableFacing, tileLayout: TableTileLayoutProfile): List<Footprint> {
+    private fun wallFootprints(tableFacing: MahjongTableFacing, tileLayout: TableTileLayoutProfile): List<Pair<String, SeatWallFootprint>> {
         val sideLayout = MahjongTileWallSideLayout.resolve(
             arrangement = TileWallSideArrangement(reference = TileWallSideReference.TABLE, quarterTurns = listOf(0, 3, 2, 1)),
             dealerSide = MahjongTableSide.SOUTH,
@@ -333,15 +369,23 @@ class MahjongPlayerAreaLayoutTest {
             stacksPerSide = TAIWAN_WALL_STACKS,
             position = TileWallPosition(side = side, stack = stack, layer = 0),
         )
+        // 斜擺的牌牆以實際轉過的長方形表示，世界座標直接當成局部座標使用。
         return (0 until 4).flatMap { side ->
-            val first = place(side, 0)
-            val second = place(side, 1)
-            val alongIsX = abs(first.x - second.x) > abs(first.z - second.z)
             (0 until TAIWAN_WALL_STACKS).map { stack ->
-                Footprint.of("wall $side/$stack", place(side, stack), MahjongTileDimensions.TILE_WIDTH / 2.0, MahjongTileDimensions.TILE_HEIGHT / 2.0, alongIsX, WALL_HEIGHT)
+                val tile = place(side, stack)
+                "wall $side/$stack" to seatFootprintOf(
+                    x = tile.x,
+                    z = tile.z,
+                    relativeYawRadians = tile.yaw * PI / HALF_TURN_DEGREES,
+                    width = MahjongTileDimensions.TILE_WIDTH,
+                    depth = MahjongTileDimensions.TILE_HEIGHT,
+                )
             }
         }
     }
+
+    /** @return 內建台麻的桌面牌位配置去掉牌牆斜擺。 */
+    private fun straightTaiwanTileLayout(): TableTileLayoutProfile = taiwanTileLayout().copy(wallYaw = 0.0)
 
     /** @return 內建台麻登記的桌面牌位配置。 */
     private fun taiwanTileLayout(): TableTileLayoutProfile = TableTileLayoutProfileRegistryImpl().apply {
@@ -495,6 +539,17 @@ class MahjongPlayerAreaLayoutTest {
         val minZ: Double,
         val maxZ: Double,
     ) {
+        /**
+         * @param wall 牌牆的一張牌，可以斜放。牌牆只有兩層高，牌區的牌不會疊到牌牆上方，所以只比較水平範圍。
+         * @return 水平範圍是否重疊。只碰到邊不算重疊。
+         */
+        fun overlapsWall(wall: SeatWallFootprint): Boolean = wall.overlapsAxisAligned(
+            centerX = (minX + maxX) / 2.0,
+            centerZ = (minZ + maxZ) / 2.0,
+            halfX = (maxX - minX) / 2.0 - EPSILON,
+            halfZ = (maxZ - minZ) / 2.0 - EPSILON,
+        )
+
         /** @return 兩塊範圍是否重疊超過容許誤差。只碰到邊不算重疊，疊在上面的牌也不算。 */
         fun overlaps(other: Footprint): Boolean = minX < other.maxX - EPSILON &&
             other.minX < maxX - EPSILON &&
@@ -556,6 +611,15 @@ class MahjongPlayerAreaLayoutTest {
         /** 兩塊範圍重疊的容許誤差。 */
         const val EPSILON: Double = 1e-6
 
+        /** 桌心相對控制方塊座標的位移。 */
+        const val TABLE_CENTRE: Double = 0.5
+
+        /** 判斷兩張牌是否在同一列時取的精度。 */
+        const val ROW_RESOLUTION: Double = 1e-4
+
+        /** 半圈的角度。 */
+        const val HALF_TURN_DEGREES: Double = 180.0
+
         /** 測試的人數。 */
         val PLAYER_COUNTS: List<Int> = listOf(3, 4)
 
@@ -567,9 +631,6 @@ class MahjongPlayerAreaLayoutTest {
 
         /** 測試的最多移出張數。 */
         const val MAX_SET_ASIDE_TILES: Int = 4
-
-        /** 一墩牌牆兩層平放牌的高度。 */
-        const val WALL_HEIGHT: Double = MahjongTileDimensions.TILE_DEPTH * 2
 
         /** 台麻起始手牌張數。 */
         const val TAIWAN_HAND_SIZE: Int = 16

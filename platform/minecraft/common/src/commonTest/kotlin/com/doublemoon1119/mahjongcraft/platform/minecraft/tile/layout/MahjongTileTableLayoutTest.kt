@@ -27,13 +27,17 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlaye
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModule
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 /** [MahjongTileTableLayout] 的墩位間距、四面旋轉、角落不重疊與輸入驗證測試。 */
 class MahjongTileTableLayoutTest {
     /** 牌牆大小直接向規則查詢，不需要開局時排出的牌牆結構。台麻依是否使用花牌決定。 */
@@ -109,6 +113,46 @@ class MahjongTileTableLayoutTest {
 
         assertEquals(-rightSpan.right, leftSpan.left, ABSOLUTE_TOLERANCE)
         assertEquals(-rightSpan.left, leftSpan.right, ABSOLUTE_TOLERANCE)
+    }
+
+    /**
+     * 斜擺的牌牆繞自己的中心轉：往左錯開時左手邊那一端轉向玩家，中間那一墩不動，同一面牆的牌朝向相同、排成一直線，
+     * 兩端與玩家距離的差等於牌牆長度乘上斜擺角度的正弦。
+     */
+    @Test
+    fun `tilted wall turns about its centre toward the player on the stagger side`() {
+        val straight = TableTileLayoutProfile(wallInset = 0.105, wallStagger = TableWallStagger.LEFT)
+        val tilted = straight.copy(wallYaw = TILT_DEGREES)
+        val stacks = STACKS_PER_SIDE
+        val radians = TILT_DEGREES * PI / 180.0
+
+        // 自己這面牌牆在南側、牌寬沿 X 軸；左右兩面牌牆的牌寬沿 Z 軸。
+        fun ownWall(profile: TableTileLayoutProfile) = fullWallClearance(profile, stacks).footprints.filter { it.z > 0.0 && abs(it.cos) > ALONG_X }.sortedBy { it.x }
+
+        val straightWall = ownWall(straight)
+        val tiltedWall = ownWall(tilted)
+        val stackStep = MahjongTileDimensions.TILE_WIDTH + MahjongTileDimensions.TILE_SMALL_PADDING
+        // 每一墩上下兩層各一張。
+        val (leftEnd, rightEnd) = tiltedWall.first() to tiltedWall.last()
+
+        assertEquals((stacks - 1) * stackStep * sin(radians), leftEnd.z - rightEnd.z, ABSOLUTE_TOLERANCE)
+        assertEquals(straightWall[stacks - 1].z, tiltedWall[stacks - 1].z, ABSOLUTE_TOLERANCE)
+        assertEquals(straightWall[stacks - 1].x, tiltedWall[stacks - 1].x, ABSOLUTE_TOLERANCE)
+        tiltedWall.forEach { tile ->
+            assertEquals(cos(radians), tile.cos, ABSOLUTE_TOLERANCE)
+            assertEquals(-sin(radians), tile.sin, ABSOLUTE_TOLERANCE)
+        }
+    }
+
+    /** 牌牆斜擺角度必須落在實體朝向同步的刻度上，錯誤訊息列出最近的兩個有效角度。 */
+    @Test
+    fun `wall yaw must sit on the network yaw grid`() {
+        TableTileLayoutProfile(wallYaw = TILT_DEGREES)
+        val error = assertFailsWith<IllegalArgumentException> { TableTileLayoutProfile(wallYaw = 8.0) }
+
+        assertTrue(error.message.orEmpty().contains("7.03125") && error.message.orEmpty().contains("8.4375"), error.message)
+        assertFailsWith<IllegalArgumentException> { TableTileLayoutProfile(wallYaw = -TableTileLayoutProfile.WALL_YAW_STEP) }
+        assertFailsWith<IllegalArgumentException> { TableTileLayoutProfile(wallYaw = Double.NaN) }
     }
 
     /** 牌牆配置的距離不能是負數或非有限值。 */
@@ -815,6 +859,12 @@ class MahjongTileTableLayoutTest {
 
     /** 固定 controller 中心、每面墩數與浮點容許誤差。 */
     private companion object {
+        /** 台麻的牌牆斜擺角度，6/256 圈。 */
+        const val TILT_DEGREES: Double = 8.4375
+
+        /** 牌寬方向與 X 軸夾角的餘弦超過這個值時，視為沿 X 軸排列的牌牆。 */
+        const val ALONG_X: Double = 0.9
+
         const val STACKS_PER_SIDE: Int = 17
         const val SIDE_COUNT: Int = 4
         const val THREE_PLAYER_SIDE_COUNT: Int = 3

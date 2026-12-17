@@ -71,13 +71,13 @@ internal object ScatteredDiscardLayout {
      * 用 [seed] 排出位置表。同一個種子與範圍只排一次。
      *
      * @param seed 種子。
-     * @param reach 位置離桌心最遠的距離。
+     * @param bounds 牌河範圍。
      * @return 互不重疊、都在範圍內的位置。
      */
-    fun pattern(seed: Int, reach: Double): List<ScatteredDiscard> {
-        val key = PatternKey(seed, reach)
+    fun pattern(seed: Int, bounds: ScatterBounds): List<ScatteredDiscard> {
+        val key = PatternKey(seed, bounds)
         patterns[key]?.let { return it }
-        return generate(seed, reach).also { patterns = patterns + (key to it) }
+        return generate(seed, bounds).also { patterns = patterns + (key to it) }
     }
 
     /**
@@ -85,26 +85,30 @@ internal object ScatteredDiscardLayout {
      * 連續 [GENERATION_PATIENCE] 次都放不下時結束。
      *
      * @param seed 種子。
-     * @param reach 範圍外緣。
+     * @param bounds 牌河範圍。
      * @return 位置表。
      */
-    private fun generate(seed: Int, reach: Double): List<ScatteredDiscard> {
+    private fun generate(seed: Int, bounds: ScatterBounds): List<ScatteredDiscard> {
+        val reach = bounds.reach
         val random = Random(seed)
         val slots = mutableListOf<ScatteredDiscard>()
         var failures = 0
         while (failures < GENERATION_PATIENCE) {
             val neighbour = slots.takeIf { it.isNotEmpty() && random.nextDouble() < NEIGHBOUR_CHANCE }?.let { it[random.nextInt(it.size)] }
             val candidate = if (neighbour == null) {
+                // 在範圍自己的座標系裡隨機挑，再轉到桌子座標，斜擺的範圍也均勻分布。
+                val across = random.nextDouble(-reach, reach)
+                val depth = random.nextDouble(-reach, reach)
                 ScatteredDiscard(
-                    x = random.nextDouble(-reach, reach),
+                    x = across * bounds.cos - depth * bounds.sin,
                     y = 0.0,
-                    z = random.nextDouble(-reach, reach),
+                    z = across * bounds.sin + depth * bounds.cos,
                     angleDegrees = random.nextDouble(0.0, FULL_TURN_DEGREES).toFloat(),
                 )
             } else {
                 besideNeighbour(neighbour, random, NEIGHBOUR_SPACING, NEIGHBOUR_TURN_DEGREES)
             }
-            if (fits(candidate, reach) && slots.none { overlaps(it, candidate) }) {
+            if (fits(candidate, bounds) && slots.none { overlaps(it, candidate) }) {
                 slots += candidate
                 failures = 0
             } else {
@@ -115,7 +119,7 @@ internal object ScatteredDiscardLayout {
         failures = 0
         while (slots.isNotEmpty() && failures < INFILL_PATIENCE) {
             val candidate = besideNeighbour(slots[random.nextInt(slots.size)], random, INFILL_SPACING, INFILL_TURN_DEGREES)
-            if (fits(candidate, reach) && slots.none { overlaps(it, candidate) }) {
+            if (fits(candidate, bounds) && slots.none { overlaps(it, candidate) }) {
                 slots += candidate
                 failures = 0
             } else {
@@ -162,10 +166,10 @@ internal object ScatteredDiscardLayout {
      * 牌整張落在牌河範圍內：四個角都在牌牆內側，整張牌都在擲骰區之外。
      *
      * @param discard 候選位置。
-     * @param reach 範圍外緣。
+     * @param bounds 牌河範圍。
      * @return 放得下時為 true。
      */
-    internal fun fits(discard: ScatteredDiscard, reach: Double): Boolean = corners(discard).all { (x, z) -> abs(x) <= reach && abs(z) <= reach } &&
+    internal fun fits(discard: ScatteredDiscard, bounds: ScatterBounds): Boolean = corners(discard).all { (x, z) -> bounds.contains(x, z) } &&
         distanceFromCentre(discard) >= MahjongTileTableLayout.SCATTER_DICE_CLEARANCE
 
     /**
@@ -241,12 +245,12 @@ internal object ScatteredDiscardLayout {
      * 位置表的索引。
      *
      * @property seed 種子。
-     * @property reach 範圍外緣。
+     * @property bounds 牌河範圍，包含斜擺的角度，牌譜回放與對局用同一個範圍時才會挑到同一張位置表。
      */
-    private data class PatternKey(val seed: Int, val reach: Double)
+    private data class PatternKey(val seed: Int, val bounds: ScatterBounds)
 
     /** 每一局從中挑一張位置表的種子。每一張都由測試確認位置數多於內建規則牌河上同時可能存在的牌數。 */
-    internal val PATTERN_SEEDS: List<Int> = listOf(12, 29, 58, 136, 164, 221, 291, 296)
+    internal val PATTERN_SEEDS: List<Int> = listOf(12, 20, 29, 58, 136, 164, 291, 296)
 
     /** 排位置表時連續放不下幾次就結束。 */
     private const val GENERATION_PATIENCE: Int = 4_000
@@ -304,3 +308,29 @@ internal data class ScatterRequest(val tileId: Uuid, val towardX: Double, val to
  * @property angleDegrees 相對南側座位方向的角度，`0` 到 `360` 度。
  */
 internal data class ScatteredDiscard(val x: Double, val y: Double, val z: Double, val angleDegrees: Float)
+
+/**
+ * 散放牌河的範圍：四面牌牆內側圍出的正方形，牌牆斜擺時正方形跟著斜擺。座標以桌子為準，見 [ScatteredDiscard]。
+ *
+ * @property reach 正方形中心到每一邊的距離。
+ * @property yawDegrees 正方形相對桌邊斜擺的角度，與南側牌牆相同。
+ */
+internal data class ScatterBounds(val reach: Double, val yawDegrees: Double = 0.0) {
+    /** 正方形自己的橫向在桌子座標中的 X 分量。 */
+    val cos: Double = kotlin.math.cos(yawDegrees * PI / HALF_TURN_DEGREES)
+
+    /** 正方形自己的橫向在桌子座標中的 Z 分量。 */
+    val sin: Double = kotlin.math.sin(yawDegrees * PI / HALF_TURN_DEGREES)
+
+    /**
+     * @param x 桌子座標 X。
+     * @param z 桌子座標 Z。
+     * @return 點在正方形內（含邊上）時為 true。
+     */
+    fun contains(x: Double, z: Double): Boolean = abs(x * cos + z * sin) <= reach && abs(-x * sin + z * cos) <= reach
+
+    private companion object {
+        /** 半圈的角度。 */
+        const val HALF_TURN_DEGREES = 180.0
+    }
+}

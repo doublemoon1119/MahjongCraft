@@ -7,9 +7,14 @@ import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallSideReference
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSide
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableWallStagger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.TileWallMotionPathDecision
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.TileWallMotionPathPlanner
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -96,5 +101,56 @@ class TileWallPerimeterPathTest {
         assertTrue(completed.segments.size >= 3)
     }
 
+    /**
+     * 斜擺的牌牆在相鄰兩面之間轉角時，角點是順著牌牆方向畫出的外側角：從起點與終點各沿牌牆方向或垂直牌牆方向走到角點，
+     * 不是沿桌子座標軸走。
+     */
+    @Test
+    fun `tilted adjacent walls turn at a corner aligned with the walls`() {
+        val context = MahjongTileWallProjectionContext(
+            controllerX = 0,
+            controllerY = 64,
+            controllerZ = 0,
+            tableFacing = MahjongTableFacing.EAST,
+            sideLayout = MahjongTileWallSideLayout.resolve(
+                arrangement = TileWallSideArrangement(TileWallSideReference.TABLE, listOf(0, 3, 2, 1)),
+                dealerSide = MahjongTableSide.SOUTH,
+            ),
+            tileLayout = TableTileLayoutProfile(wallInset = 0.105, wallStagger = TableWallStagger.LEFT, wallYaw = TILT_DEGREES),
+            stacksPerSide = 18,
+        )
+        val start = context.project(TileWallPlacement(TileWallPosition(side = 0, stack = 17, layer = 0)))
+        val end = context.project(TileWallPlacement(TileWallPosition(side = 1, stack = 0, layer = 0)))
+
+        val (cornerX, cornerZ) = TileWallPerimeterPath.adjacentSideCorner(start = start, end = end, centerX = 0.5, centerZ = 0.5)
+
+        assertTrue(alignedWithWall(start, cornerX, cornerZ), "The leg from the start must follow the wall directions")
+        assertTrue(alignedWithWall(end, cornerX, cornerZ), "The leg to the end must follow the wall directions")
+        assertTrue(abs(cornerX - start.x) > TOLERANCE && abs(cornerZ - start.z) > TOLERANCE, "The leg must not follow the table axes")
+    }
+
+    /**
+     * @return 從 [from] 到 ([x], [z]) 的方向沿著或垂直 [from] 所在的牌牆。
+     */
+    private fun alignedWithWall(from: MahjongTileWallPlacement, x: Double, z: Double): Boolean {
+        val radians = from.yaw * PI / HALF_TURN_DEGREES
+        val dx = x - from.x
+        val dz = z - from.z
+        val along = dx * cos(radians) + dz * sin(radians)
+        val across = -dx * sin(radians) + dz * cos(radians)
+        return minOf(abs(along), abs(across)) < TOLERANCE
+    }
+
     private fun placement(x: Double, z: Double, yaw: Float): MahjongTileWallPlacement = MahjongTileWallPlacement(x = x, y = 64.0, z = z, yaw = yaw)
+
+    private companion object {
+        /** 浮點誤差容許值。牌的 yaw 是 Float，換算角度時有誤差。 */
+        const val TOLERANCE: Double = 1e-5
+
+        /** 台麻的牌牆斜擺角度。 */
+        const val TILT_DEGREES: Double = 8.4375
+
+        /** 半圈的角度。 */
+        const val HALF_TURN_DEGREES: Double = 180.0
+    }
 }

@@ -155,9 +155,8 @@ object MahjongTileTableLayout {
         val points = if (abs(turn) == 180f) {
             TileWallPerimeterPath.oppositeSidePath(lower, upper, centerX, centerZ)
         } else {
-            val corners = listOf(lower.copy(x = upper.x), lower.copy(z = upper.z))
-            val corner = corners.maxBy { (it.x - centerX) * (it.x - centerX) + (it.z - centerZ) * (it.z - centerZ) }
-            listOf(lower, corner.copy(yaw = interpolateYaw(lower.yaw, upper.yaw, 0.5)), upper)
+            val (cornerX, cornerZ) = TileWallPerimeterPath.adjacentSideCorner(lower, upper, centerX, centerZ)
+            listOf(lower, lower.copy(x = cornerX, z = cornerZ, yaw = interpolateYaw(lower.yaw, upper.yaw, 0.5)), upper)
         }
         val lengths = points.zipWithNext { from, to -> hypot(to.x - from.x, to.z - from.z) }
         var remaining = lengths.sum() * progress
@@ -263,7 +262,7 @@ object MahjongTileTableLayout {
             x = controllerX + BLOCK_CENTER + worldOffset.x,
             y = controllerY + TABLETOP_HEIGHT + worldOffset.y,
             z = controllerZ + BLOCK_CENTER + worldOffset.z,
-            yaw = (physicalSide.yaw + yawForFacing(tableFacing)).mod(FULL_YAW_DEGREES),
+            yaw = (physicalSide.yaw + wallYawOffset(tileLayout).toFloat() + yawForFacing(tableFacing)).mod(FULL_YAW_DEGREES),
         )
     }
 
@@ -305,6 +304,7 @@ object MahjongTileTableLayout {
      *   形成端邊與側邊相接的布局。再加上 [MahjongTileDimensions.TILE_WIDTH] 的 [CORNER_GAP_RATIO] 倍，保留角落間距。
      * - [TableTileLayoutProfile.wallInset] 讓整面牌牆再往桌心移動。
      * - [TableTileLayoutProfile.wallCornerOverhang] 讓整面牌牆再往同一端移動，四面同向移動形成風車形。
+     * - [TableTileLayoutProfile.wallYaw] 讓整面牌牆繞自己的中心斜擺，錯開的那一端轉向玩家，見 [wallYawOffset]。
      * - `stack = 0` 位於從桌外面向該面牌牆時的右端，索引遞增時往左端移動。
      * - 哪一面牆放在哪個桌邊由 [MahjongTileWallSideLayout] 決定，該側不一定有玩家。
      *
@@ -321,19 +321,56 @@ object MahjongTileTableLayout {
         tileLayout: TableTileLayoutProfile,
     ): TileTableVector {
         val stackStep = MahjongTileDimensions.TILE_WIDTH + MahjongTileDimensions.TILE_SMALL_PADDING
-        val halfSpan = maxOf(stacksPerSide / 2.0 * stackStep, STANDARD_WALL_HALF_SPAN) - tileLayout.wallInset
-        val staggerSign = when (tileLayout.wallStagger) {
-            TableWallStagger.RIGHT -> 1.0
-            TableWallStagger.LEFT -> -1.0
-        }
-        val cornerInterlockShift = staggerSign * (
-            MahjongTileDimensions.TILE_HEIGHT / 2.0 + MahjongTileDimensions.TILE_WIDTH * CORNER_GAP_RATIO + tileLayout.wallCornerOverhang
-            )
-        val alongSide = ((stacksPerSide - 1) / 2.0 - stack) * stackStep + cornerInterlockShift
+        val halfSpan = wallHalfSpan(stacksPerSide, tileLayout)
+        val cornerInterlockShift = staggerShift(tileLayout)
+        // 以牌牆中心為原點，沿牌牆方向的距離；斜擺時整面牌牆繞這個中心轉。
+        val fromCenter = ((stacksPerSide - 1) / 2.0 - stack) * stackStep
+        val radians = wallYawOffset(tileLayout) * PI / HALF_TURN_DEGREES
         val layerHeight = layer * MahjongTileDimensions.TILE_DEPTH +
             if (layer > 0) MahjongTileDimensions.TILE_SMALL_PADDING else 0.0
-        return TileTableVector(x = alongSide, y = layerHeight, z = halfSpan)
+        return TileTableVector(x = cornerInterlockShift + fromCenter * cos(radians), y = layerHeight, z = halfSpan + fromCenter * sin(radians))
     }
+
+    /**
+     * 牌牆中心離桌心的距離（局部 Z）。
+     *
+     * @param stacksPerSide 牌牆每面的墩數。
+     * @param tileLayout 該規則的桌面牌位配置。
+     * @return 牌牆中心的局部 Z。
+     */
+    private fun wallHalfSpan(stacksPerSide: Int, tileLayout: TableTileLayoutProfile): Double {
+        val stackStep = MahjongTileDimensions.TILE_WIDTH + MahjongTileDimensions.TILE_SMALL_PADDING
+        return maxOf(stacksPerSide / 2.0 * stackStep, STANDARD_WALL_HALF_SPAN) - tileLayout.wallInset
+    }
+
+    /**
+     * 牌牆中心沿牌牆方向偏離桌邊中點的距離：錯開半張牌深與轉角間距，再加上 [TableTileLayoutProfile.wallCornerOverhang]。
+     *
+     * @param tileLayout 該規則的桌面牌位配置。
+     * @return 往玩家右手邊為正的偏移。
+     */
+    private fun staggerShift(tileLayout: TableTileLayoutProfile): Double = staggerSign(tileLayout) * (
+        MahjongTileDimensions.TILE_HEIGHT / 2.0 + MahjongTileDimensions.TILE_WIDTH * CORNER_GAP_RATIO + tileLayout.wallCornerOverhang
+        )
+
+    /**
+     * 錯開的方向：往玩家右手邊為 1，左手邊為 -1。
+     *
+     * @param tileLayout 該規則的桌面牌位配置。
+     * @return 方向的正負號。
+     */
+    private fun staggerSign(tileLayout: TableTileLayoutProfile): Double = when (tileLayout.wallStagger) {
+        TableWallStagger.RIGHT -> 1.0
+        TableWallStagger.LEFT -> -1.0
+    }
+
+    /**
+     * 牌牆斜擺時相對座位方向多轉的 yaw（度）。正值讓玩家右手邊那一端轉向玩家，所以往左錯開的牌牆取負值，讓左手邊那一端轉向玩家。
+     *
+     * @param tileLayout 該規則的桌面牌位配置。
+     * @return 多轉的 yaw。
+     */
+    internal fun wallYawOffset(tileLayout: TableTileLayoutProfile): Double = staggerSign(tileLayout) * tileLayout.wallYaw
 
     /**
      * 依 controller 座標、桌子世界朝向與座位 index，算出該玩家手牌中第 [tileIndex] 張牌的世界座標。
@@ -484,7 +521,7 @@ object MahjongTileTableLayout {
         patternSeed: Int,
         discards: List<ScatteredDiscardEntry>,
     ): Map<Uuid, MahjongTileWallPlacement> {
-        val slots = ScatteredDiscardLayout.pattern(patternSeed, scatterReach(tileLayout, wallStacksPerSide))
+        val slots = ScatteredDiscardLayout.pattern(patternSeed, scatterBounds(tileLayout, wallStacksPerSide))
         val towards = discards.map { discard ->
             val toward = rotateForSide(TileTableVector(0.0, 0.0, 1.0), seatLayout.sideOf(discard.seatIndex))
             ScatterRequest(discard.tileId, toward.x, toward.z, discard.isTaken)
@@ -502,16 +539,23 @@ object MahjongTileTableLayout {
     }
 
     /**
-     * 散放牌河的範圍外緣：牌的四個角離桌心最遠的距離，留在牌牆內側並保留縫隙。
+     * 散放牌河的範圍：四面牌牆內側那條線圍出的正方形，再往內保留縫隙。牌的四個角都要在裡面。
+     *
+     * - 牌牆斜擺時，每面牌牆的內側線也繞牌牆中心斜擺，四條線圍出跟著斜擺的正方形。
+     * - 錯開讓牌牆中心偏離桌邊中點，斜擺後內側線離桌心的距離也跟著改變，這裡以實際的線計算。
      *
      * @param tileLayout 該規則的桌面牌位配置。
-     * @param wallStacksPerSide 牌牆每面的墩數。沒有實體牌牆時為 null。
-     * @return 沿局部 X 與 Z 各自的最遠距離。
+     * @param wallStacksPerSide 牌牆每面的墩數。沒有實體牌牆時為 null，以標準牌牆計算。
+     * @return 牌河範圍，以南側座位的方向表示。
      */
-    internal fun scatterReach(tileLayout: TableTileLayoutProfile, wallStacksPerSide: Int?): Double {
-        val stackStep = MahjongTileDimensions.TILE_WIDTH + MahjongTileDimensions.TILE_SMALL_PADDING
-        val wallHalfSpan = maxOf((wallStacksPerSide ?: STANDARD_WALL_STACKS_PER_SIDE) / 2.0 * stackStep, STANDARD_WALL_HALF_SPAN)
-        return wallHalfSpan - tileLayout.wallInset - MahjongTileDimensions.TILE_HEIGHT / 2.0 - DISCARD_WALL_CLEARANCE_MARGIN
+    internal fun scatterBounds(tileLayout: TableTileLayoutProfile, wallStacksPerSide: Int?): ScatterBounds {
+        val stacks = wallStacksPerSide ?: STANDARD_WALL_STACKS_PER_SIDE
+        val yawDegrees = wallYawOffset(tileLayout)
+        val radians = yawDegrees * PI / HALF_TURN_DEGREES
+        // 牌牆中心在 (錯開距離, 牌牆中心離桌心的距離)。內側線的法線（指向玩家）是 (-sin, cos)，線離桌心的距離是中心在法線上的
+        // 投影扣掉半張牌深。
+        val innerFace = -sin(radians) * staggerShift(tileLayout) + cos(radians) * wallHalfSpan(stacks, tileLayout) - MahjongTileDimensions.TILE_HEIGHT / 2.0
+        return ScatterBounds(reach = innerFace - DISCARD_WALL_CLEARANCE_MARGIN, yawDegrees = yawDegrees)
     }
 
     /**
@@ -748,8 +792,8 @@ object MahjongTileTableLayout {
     /**
      * 一條沿排列方向的列在局部座標中可用的範圍：不超出桌面內框，也不碰到牌牆。
      *
-     * 只檢查垂直方向與這條列重疊的牌牆牌與其他座位的牌，並在兩者之間保留 [HAND_CORNER_GAP]。沒有實體牌牆時只受桌面內框與
-     * 其他座位的牌限制。
+     * 只檢查垂直方向與這條列重疊的牌牆牌與其他座位的牌，並在兩者之間保留 [HAND_CORNER_GAP]。斜放的牌以真實距離計算，牌角離
+     * 這條列裡任何一點都不少於這段間距。沒有實體牌牆時只受桌面內框與其他座位的牌限制。
      *
      * @param wall 從這個座位看出去，牌牆在這一局剩下時間裡可能佔到的範圍。沒有實體牌牆時為 null。
      * @param nearZ 這條列離桌心較近的邊界（局部 Z）。
@@ -766,11 +810,13 @@ object MahjongTileTableLayout {
         var left = -MELD_AREA_CORNER_OFFSET
         var right = MELD_AREA_CORNER_OFFSET
         (wall?.footprints.orEmpty() + others.footprints).forEach { footprint ->
-            if (footprint.z + footprint.halfZ > nearZ && footprint.z - footprint.halfZ < farZ) {
+            if (footprint.maxZ() > nearZ && footprint.minZ() < farZ) {
+                // 斜放的牌角離這條列的真實距離也要保留間距，不只是水平距離。
+                val (occupiedLeft, occupiedRight) = checkNotNull(footprint.xRangeWithin(nearZ, farZ, HAND_CORNER_GAP))
                 if (footprint.x < 0.0) {
-                    left = maxOf(left, footprint.x + footprint.halfX + HAND_CORNER_GAP)
+                    left = maxOf(left, occupiedRight)
                 } else {
-                    right = minOf(right, footprint.x - footprint.halfX - HAND_CORNER_GAP)
+                    right = minOf(right, occupiedLeft)
                 }
             }
         }
@@ -809,7 +855,7 @@ object MahjongTileTableLayout {
     )
 
     /**
-     * 把桌面座標的讓位範圍轉到指定桌邊座位的局部座標，並依牌的朝向算出佔用的軸對齊範圍。
+     * 把桌面座標的讓位範圍轉到指定桌邊座位的局部座標，並依牌的朝向算出佔用的範圍，斜放的牌保留斜放的形狀。
      *
      * @param clearance 桌面座標的讓位範圍。
      * @param side 座位所在的桌邊。
@@ -819,14 +865,12 @@ object MahjongTileTableLayout {
         stacksPerSide = clearance.stacksPerSide,
         footprints = clearance.footprints.map { footprint ->
             val local = rotateFromSide(TileTableVector(footprint.x, 0.0, footprint.z), side)
-            val radians = (footprint.yaw - side.yaw) * PI / HALF_TURN_DEGREES
-            val alongX = abs(cos(radians))
-            val alongZ = abs(sin(radians))
-            SeatWallFootprint(
+            seatFootprintOf(
                 x = local.x,
                 z = local.z,
-                halfX = (alongX * MahjongTileDimensions.TILE_WIDTH + alongZ * MahjongTileDimensions.TILE_HEIGHT) / 2.0,
-                halfZ = (alongZ * MahjongTileDimensions.TILE_WIDTH + alongX * MahjongTileDimensions.TILE_HEIGHT) / 2.0,
+                relativeYawRadians = (footprint.yaw - side.yaw) * PI / HALF_TURN_DEGREES,
+                width = MahjongTileDimensions.TILE_WIDTH,
+                depth = MahjongTileDimensions.TILE_HEIGHT,
             )
         },
     )
@@ -847,13 +891,13 @@ object MahjongTileTableLayout {
     }
 
     /**
-     * 自己這面牌牆靠桌緣那一側的局部 Z。
+     * 自己這面牌牆中段靠桌緣那一側的局部 Z。斜擺的牌牆兩端分別比這裡更靠近與更遠離玩家，由 [rowSpan] 逐張讓開。
      *
      * @param wallStacksPerSide 牌牆每面的墩數。
      * @param tileLayout 該規則的桌面牌位配置。
      * @return 牌牆外緣的局部 Z。
      */
-    internal fun wallOuterFace(wallStacksPerSide: Int, tileLayout: TableTileLayoutProfile): Double = localWallVector(wallStacksPerSide, 0, 0, tileLayout).z + MahjongTileDimensions.TILE_HEIGHT / 2.0
+    internal fun wallOuterFace(wallStacksPerSide: Int, tileLayout: TableTileLayoutProfile): Double = wallHalfSpan(wallStacksPerSide, tileLayout) + MahjongTileDimensions.TILE_HEIGHT / 2.0
 
     /**
      * 手牌那一列的局部 Z 範圍，以推倒平放時的深度計算，立著與推倒時都不碰到其他牌。

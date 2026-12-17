@@ -62,7 +62,7 @@ class MahjongWallClearanceTest {
         val fullClearance = seatClearance(tileLayout, full)
         val blockedRows = rowBands().mapNotNull { (near, far) ->
             val blocking = full.filter { placement ->
-                seatFootprints(tileLayout, listOf(placement)).single().let { it.x > 0.0 && it.z + it.halfZ > near && it.z - it.halfZ < far }
+                seatFootprints(tileLayout, listOf(placement)).single().let { it.x > 0.0 && it.maxZ() > near && it.minZ() < far }
             }
             blocking.takeIf { it.isNotEmpty() }?.let { Triple(near, far, it) }
         }

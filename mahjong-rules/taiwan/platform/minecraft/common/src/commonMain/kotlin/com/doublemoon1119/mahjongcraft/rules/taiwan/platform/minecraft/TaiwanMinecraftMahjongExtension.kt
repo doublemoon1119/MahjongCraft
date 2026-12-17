@@ -356,13 +356,14 @@ internal const val TAIWAN_DEALER_STREAK_LINE: String = "mahjongcraft:taiwan/deal
 private const val DECLARE_READY_ACTION_ORDER: Int = 5
 
 /**
- * 台灣麻將的桌面牌位：牌牆往桌心移動並往左錯開成風車形，副露放在牌牆與手牌之間、全部直立，加槓四張一列，牌河散放在桌子中央。
+ * 台灣麻將的桌面牌位：牌牆往桌心移動、往左錯開，並斜擺 8.4375 度（6/256 圈）形成風車形，副露放在牌牆與手牌之間、全部直立，
+ * 加槓四張一列，牌河散放在桌子中央。
  * 散放的牌河看不出打出順序，所以標示最後打出的牌。
  */
 private val TAIWAN_TABLE_TILE_LAYOUT = TableTileLayoutProfile(
     wallInset = 0.105,
     wallStagger = TableWallStagger.LEFT,
-    wallCornerOverhang = 0.18,
+    wallYaw = 8.4375,
     meldArea = TableMeldArea.BETWEEN_WALL_AND_HAND,
     claimedTileSideways = false,
     addedKan = TableAddedKanPlacement.IN_ROW,

@@ -8,7 +8,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableAdded
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableMeldArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.meldDisplayDirection
-import kotlin.math.abs
 import kotlin.uuid.Uuid
 /**
  * 一位玩家牌區每張牌的最終位置：立牌、摸牌位、副露與移出的牌。
@@ -611,7 +610,7 @@ private data class PlannedTile(
 
     /** 是否碰到 [footprints] 中任一個範圍。 */
     fun overlapsAny(footprints: List<SeatWallFootprint>): Boolean = footprints.any { footprint ->
-        abs(footprint.x - x) < footprint.halfX + halfAlong() && abs(footprint.z - z) < footprint.halfZ + halfAcross()
+        footprint.overlapsAxisAligned(centerX = x, centerZ = z, halfX = halfAlong(), halfZ = halfAcross())
     }
 
     /** 從桌角副露的桌緣界線到這張牌靠桌心那一側邊緣的距離。 */

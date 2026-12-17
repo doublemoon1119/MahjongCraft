@@ -77,12 +77,13 @@ object TileWallMotionPathPlanner {
         start: MahjongTileWallPlacement,
         end: MahjongTileWallPlacement,
     ): List<TileWallMotionSegment> {
-        val centerX = context.controllerX + BLOCK_CENTER
-        val centerZ = context.controllerZ + BLOCK_CENTER
-        val firstCandidate = HorizontalPoint(end.x, start.z)
-        val secondCandidate = HorizontalPoint(start.x, end.z)
-        val corner = maxOf(firstCandidate, secondCandidate, compareBy { it.distanceSquaredFrom(centerX, centerZ) })
-        return roundedPathSegments(listOf(start, start.withHorizontal(corner, start.yaw), end))
+        val (cornerX, cornerZ) = TileWallPerimeterPath.adjacentSideCorner(
+            start = start,
+            end = end,
+            centerX = context.controllerX + BLOCK_CENTER,
+            centerZ = context.controllerZ + BLOCK_CENTER,
+        )
+        return roundedPathSegments(listOf(start, start.withHorizontal(HorizontalPoint(cornerX, cornerZ), start.yaw), end))
     }
 
     /**

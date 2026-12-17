@@ -4,15 +4,16 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileDimensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSide
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftTestExtensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.FULL_WALL_SIDE_LAYOUT
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.fullWallPlacements
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
-import kotlin.math.abs
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -28,12 +29,12 @@ class ScatteredDiscardLayoutTest {
     @Test
     fun `every pattern fits the most discards a taiwan river can hold`() {
         TAIWAN_TABLES.forEach { (wallStacks, mostRiverTiles) ->
-            val reach = MahjongTileTableLayout.scatterReach(taiwanTileLayout(), wallStacks)
+            val bounds = MahjongTileTableLayout.scatterBounds(taiwanTileLayout(), wallStacks)
             ScatteredDiscardLayout.PATTERN_SEEDS.forEach { seed ->
-                val slots = ScatteredDiscardLayout.pattern(seed, reach)
+                val slots = ScatteredDiscardLayout.pattern(seed, bounds)
 
                 assertTrue(slots.size >= mostRiverTiles, "Seed $seed has ${slots.size} slots for $wallStacks stacks, needs $mostRiverTiles")
-                slots.forEach { slot -> assertTrue(ScatteredDiscardLayout.fits(slot, reach), "Seed $seed slot leaves the river: $slot") }
+                slots.forEach { slot -> assertTrue(ScatteredDiscardLayout.fits(slot, bounds), "Seed $seed slot leaves the river: $slot") }
                 slots.forEachIndexed { index, first ->
                     slots.drop(index + 1).forEach { second -> assertFalse(ScatteredDiscardLayout.overlaps(first, second), "Seed $seed: $first overlaps $second") }
                 }
@@ -41,15 +42,15 @@ class ScatteredDiscardLayoutTest {
         }
     }
 
-    /** 位置表的每個位置四個角都在牌牆內側，整張牌都在擲骰區之外。角度涵蓋四個方向。 */
+    /** 位置表的每個位置都不碰到實際擺出的牌牆牌（含斜擺），整張牌都在擲骰區之外。角度涵蓋四個方向。 */
     @Test
     fun `patterns keep clear of the walls and the dice area and turn every way`() {
-        val wallInnerFace = TAIWAN_WALL_STACKS / 2.0 * (MahjongTileDimensions.TILE_WIDTH + MahjongTileDimensions.TILE_SMALL_PADDING) -
-            taiwanTileLayout().wallInset - MahjongTileDimensions.TILE_HEIGHT / 2.0
+        val wallTiles = wallFootprints()
         val slots = ScatteredDiscardLayout.pattern(ScatteredDiscardLayout.PATTERN_SEEDS.first(), reach())
 
         slots.forEach { slot ->
-            assertTrue(ScatteredDiscardLayout.corners(slot).all { (x, z) -> abs(x) < wallInnerFace && abs(z) < wallInnerFace }, "Slot reaches a wall: $slot")
+            val polygon = ScatteredDiscardLayout.corners(slot).map { (x, z) -> SeatWallFootprint.Point(x, z) }
+            assertTrue(wallTiles.none { it.overlapsConvex(polygon) }, "Slot reaches a wall: $slot")
             assertTrue(ScatteredDiscardLayout.distanceFromCentre(slot) >= MahjongTileTableLayout.SCATTER_DICE_CLEARANCE, "Slot enters the dice area: $slot")
         }
         assertTrue((0 until QUADRANTS).all { quadrant -> slots.any { (it.angleDegrees / QUARTER_TURN_DEGREES).toInt() == quadrant } })
@@ -153,8 +154,14 @@ class ScatteredDiscardLayoutTest {
         return requests
     }
 
+    /** @return 有花牌的台麻四面完整牌牆每張牌的範圍，以南側座位的方向（也就是桌子座標）表示。 */
+    private fun wallFootprints(): List<SeatWallFootprint> {
+        val clearance = MahjongTileTableLayout.wallClearance(FULL_WALL_SIDE_LAYOUT, taiwanTileLayout(), TAIWAN_WALL_STACKS, fullWallPlacements(TAIWAN_WALL_STACKS))
+        return MahjongTileTableLayout.seatWallClearance(clearance, MahjongTableSide.SOUTH).footprints
+    }
+
     /** @return 有花牌的台麻牌桌的牌河範圍外緣。 */
-    private fun reach(): Double = MahjongTileTableLayout.scatterReach(taiwanTileLayout(), TAIWAN_WALL_STACKS)
+    private fun reach(): ScatterBounds = MahjongTileTableLayout.scatterBounds(taiwanTileLayout(), TAIWAN_WALL_STACKS)
 
     /** @return 內建台麻登記的桌面牌位配置。 */
     private fun taiwanTileLayout(): TableTileLayoutProfile = TableTileLayoutProfileRegistryImpl().apply {
