@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.logic.judgment
 
+import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import kotlin.math.min
 
 /**
@@ -68,6 +69,24 @@ class StandardMeldSearch(private val targetMelds: Int) {
                 val usefulPartials = min(partials, targetMelds - totalMelds)
                 best = min(best, 2 * targetMelds - 2 * totalMelds - usefulPartials)
             }
+        }
+        return best
+    }
+
+    /**
+     * 標準型的向聽數：選定每一種可能的雀頭後的 [meldShanten] 減 1，以及不選雀頭時的 [meldShanten]，取最小值。
+     *
+     * @param counts 34 格的立牌計數。搜尋時暫時取走牌，回傳前還原。
+     * @param initialMelds 已副露的面子數。
+     * @return 標準型向聽數。和牌時為 -1。
+     */
+    fun standardShanten(counts: IntArray, initialMelds: Int): Int {
+        var best = meldShanten(counts, initialMelds)
+        for (index in counts.indices) {
+            if (counts[index] < 2) continue
+            counts[index] -= 2
+            best = min(best, meldShanten(counts, initialMelds) - 1)
+            counts[index] += 2
         }
         return best
     }
@@ -385,47 +404,72 @@ class StandardMeldSearch(private val targetMelds: Int) {
         }
     }
 
-    private companion object {
+    /** 計數陣列的牌種排列。 */
+    companion object {
+        /** 依計數陣列索引排列的 34 種標準牌：萬子、筒子、條子的 1～9，再來是東南西北白發中。 */
+        private val TILES: List<Tile> = listOf(Tile.Suit.Character, Tile.Suit.Dot, Tile.Suit.Bamboo).flatMap { suit ->
+            (1..9).map { number -> Tile.Numeric(suit, number) }
+        } + listOf(Tile.Honor.East, Tile.Honor.South, Tile.Honor.West, Tile.Honor.North, Tile.Honor.White, Tile.Honor.Green, Tile.Honor.Red)
+
+        /** [TILES] 中每種牌的索引。 */
+        private val INDEX_BY_TILE: Map<Tile, Int> = TILES.withIndex().associate { (index, tile) -> tile to index }
+
+        /**
+         * [tile] 在計數陣列中的索引。
+         *
+         * @param tile 要查詢的牌。
+         * @return 索引。不是 34 種標準牌之一（例如花牌）時為 null。
+         */
+        fun indexOf(tile: Tile): Int? = INDEX_BY_TILE[tile]
+
+        /**
+         * 計數陣列中 [index] 代表的牌。
+         *
+         * @param index 0～33 的索引。
+         * @return 該格的標準牌。
+         */
+        fun tileAt(index: Int): Tile = TILES[index]
+
         /** 位元集合使用 Long，每一維最多 8 格。 */
-        const val MAX_TARGET_MELDS = 7
+        private const val MAX_TARGET_MELDS = 7
 
         /** 計數陣列的格數。 */
-        const val TILE_KINDS = 34
+        private const val TILE_KINDS = 34
 
         /** 每個數牌花色的格數。 */
-        const val SUIT_SIZE = 9
+        private const val SUIT_SIZE = 9
 
         /** 字牌的第一格。 */
-        const val HONOR_START = 27
+        private const val HONOR_START = 27
 
         /** 字牌的格數。 */
-        const val HONOR_KINDS = 7
+        private const val HONOR_KINDS = 7
 
         /** 每組牌型的 key 每格佔 4 位元。 */
-        const val GROUP_COUNT_LIMIT = 16
+        private const val GROUP_COUNT_LIMIT = 16
 
         /** 搜尋狀態中每格的張數上限（0～4）。 */
-        const val STATE_COUNTS = 5
+        private const val STATE_COUNTS = 5
 
         /** 不記憶搜尋狀態時的狀態值。 */
-        const val NO_STATE = -1L
+        private const val NO_STATE = -1L
 
         /** 一組牌至少有這麼多張時才記憶搜尋狀態。牌更少時直接搜尋較快。 */
-        const val STATE_MEMO_MIN_TILES = 6
+        private const val STATE_MEMO_MIN_TILES = 6
 
         /** 刻子：從同一格取三張。以下各組都是相對於起始格要取走的位置。 */
-        val TRIPLET = intArrayOf(0, 0, 0)
+        private val TRIPLET = intArrayOf(0, 0, 0)
 
         /** 順子：連續三格各取一張。 */
-        val SEQUENCE = intArrayOf(0, 1, 2)
+        private val SEQUENCE = intArrayOf(0, 1, 2)
 
         /** 對子搭子：從同一格取兩張。 */
-        val PAIR = intArrayOf(0, 0)
+        private val PAIR = intArrayOf(0, 0)
 
         /** 兩面或邊張搭子：相鄰兩格各取一張。 */
-        val ADJACENT = intArrayOf(0, 1)
+        private val ADJACENT = intArrayOf(0, 1)
 
         /** 嵌張搭子：隔一格的兩格各取一張。 */
-        val GAPPED = intArrayOf(0, 2)
+        private val GAPPED = intArrayOf(0, 2)
     }
 }

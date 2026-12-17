@@ -1,8 +1,11 @@
 package com.doublemoon1119.mahjongcraft.logic.judgment
 
+import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 
 /** [StandardMeldSearch] 的公式邊界與記憶化。 */
 class StandardMeldSearchTest {
@@ -44,6 +47,33 @@ class StandardMeldSearchTest {
 
         assertEquals(0, search.maxMelds(counts(4 to 1)))
         assertEquals(1, search.maxMelds(counts(4 to 1, 27 to 1, 28 to 4, 29 to 1)))
+    }
+
+    /** 標準型向聽數取所有雀頭選擇與不選雀頭中的最小值；和牌為 -1，聽牌為 0，並還原計數陣列。 */
+    @Test
+    fun `standard shanten picks the best pair`() {
+        val search = StandardMeldSearch(targetMelds = 4)
+        val complete = counts(0 to 1, 1 to 1, 2 to 1, 9 to 3, 18 to 3, 27 to 3, 31 to 2)
+        val tenpai = counts(0 to 1, 1 to 1, 9 to 3, 18 to 3, 27 to 3, 31 to 2)
+        val noPair = counts(0 to 1, 1 to 1, 2 to 1, 9 to 3, 18 to 3, 27 to 3, 31 to 1)
+
+        assertEquals(-1, search.standardShanten(complete, initialMelds = 0))
+        assertEquals(0, search.standardShanten(tenpai, initialMelds = 0))
+        assertEquals(0, search.standardShanten(noPair, initialMelds = 0))
+        assertEquals(-1, search.standardShanten(counts(31 to 2), initialMelds = 4))
+        assertEquals(counts(0 to 1, 1 to 1, 9 to 3, 18 to 3, 27 to 3, 31 to 2).toList(), tenpai.toList())
+    }
+
+    /** 計數陣列的牌種排列：萬子、筒子、條子的 1～9，再來是東南西北白發中；不在 34 種之內的牌沒有索引。 */
+    @Test
+    fun `tile index follows the count layout`() {
+        assertEquals(0, StandardMeldSearch.indexOf(Tile.Numeric(Tile.Suit.Character, 1)))
+        assertEquals(17, StandardMeldSearch.indexOf(Tile.Numeric(Tile.Suit.Dot, 9)))
+        assertEquals(18, StandardMeldSearch.indexOf(Tile.Numeric(Tile.Suit.Bamboo, 1)))
+        assertEquals(27, StandardMeldSearch.indexOf(Tile.Honor.East))
+        assertEquals(33, StandardMeldSearch.indexOf(Tile.Honor.Red))
+        (0 until 34).forEach { index -> assertEquals(index, StandardMeldSearch.indexOf(StandardMeldSearch.tileAt(index))) }
+        assertNull(StandardMeldSearch.indexOf(Tile.Extension(TileTypeId(namespace = "example", path = "flower_plum"))))
     }
 
     /** 目標面子數必須能放進位元集合。 */
