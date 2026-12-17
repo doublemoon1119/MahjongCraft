@@ -341,8 +341,15 @@ internal object AutotestPlayStep : AutotestStep {
             return check("The fixed match start is queued", false, "The start could not be scheduled: $rejected")
         }
         // 玩家不在伺服器時開局沒有排入，結果不會完成；先確認排入了開局的工作。開局工作失敗時例外往外傳，這一步失敗。
-        if (queued.await() == null) return check("The fixed match start is queued", false, "The local player is not on the server")
-        val result = outcome.await()
+        // 等待依附這個世界：世界關閉時結果不會再完成。
+        when (val read = awaitDeferred("the queued fixed match start", queued)) {
+            is AutotestWaitResult.Failed -> return check("The fixed match start is queued", false, read.reason)
+            is AutotestWaitResult.Ready -> if (read.value == null) return check("The fixed match start is queued", false, "The local player is not on the server")
+        }
+        val result = when (val read = awaitDeferred("the fixed match start", outcome)) {
+            is AutotestWaitResult.Failed -> return check("The fixed match $matchId is adopted with the local player's automatic controls", false, read.reason)
+            is AutotestWaitResult.Ready -> read.value
+        }
         return check("The fixed match $matchId is adopted with the local player's automatic controls", result == Outcome.Success(room.id), "$result")
     }
 

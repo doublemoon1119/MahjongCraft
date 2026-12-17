@@ -526,6 +526,18 @@ internal suspend fun AutotestContext.endMatchAt(
     if (ownedMatchIds != null && matchId !in ownedMatchIds) return false
     val server = captured.server as? MinecraftServer ?: return false
     AutotestWorldServices.debug(server).matchAbort.abortMatch(venueId = venueId, matchId = matchId, reasonId = reasonId, diagnostic = diagnostic)
+    return awaitMatchReturn(venueId, matchId, captured)
+}
+
+/**
+ * 等 [matchId] 這一場回到 [venueId] 的房間，見 [TableHelperWaits.matchReturn]。換成別場、牌桌被移除、或結束卻沒有排定回房時失敗。
+ *
+ * @param venueId 場地識別碼。
+ * @param matchId 要等的那一場。
+ * @param captured 讀取與等待依附的世界、連線與伺服器；預設為現在的。
+ * @return 回到房間時為 true；失敗已記為檢查。
+ */
+internal suspend fun AutotestContext.awaitMatchReturn(venueId: Uuid, matchId: Uuid, captured: AutotestWaitAnchors = waitAnchors()): Boolean {
     val returned = awaitServerOutcome(
         operation = "match $matchId back to the room",
         captured = captured,
