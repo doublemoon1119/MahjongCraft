@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 
-import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
-import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
-import com.doublemoon1119.mahjongcraft.flow.api.extension.WinPresentationRequest
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStep
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStepEvent
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.WinPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.AppliedActionScoring
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPreparation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
@@ -25,8 +25,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.layout.PhysicalWallLayoutTransitionPhase
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.WinCelebrationShowcaseDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.v0.WinCelebrationShowcaseDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPresentationProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongSoundTimelineEntity

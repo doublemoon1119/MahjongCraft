@@ -2,12 +2,12 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.table.info
 
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLine
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLineDisplay
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLineDisplayDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLineProvider
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLineProviderDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoMessageDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLine
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLineDisplay
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLineDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLineProvider
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLineProviderDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoMessageDefinition
 /** [RoundInfoLineDisplayRegistry] 的記憶體實作。 */
 class RoundInfoLineDisplayRegistryImpl : RoundInfoLineDisplayRegistry {
     /** 依局況顯示行 key 索引的翻譯資訊。 */

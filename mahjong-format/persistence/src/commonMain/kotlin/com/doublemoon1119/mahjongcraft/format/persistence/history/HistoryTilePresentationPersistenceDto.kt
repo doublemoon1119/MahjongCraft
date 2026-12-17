@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.history
 
-import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.TypedPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.TypedPersistenceDto
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

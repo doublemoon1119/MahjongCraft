@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.turn
 
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
-import com.doublemoon1119.mahjongcraft.flow.api.event.ActionsPerformedEvent
-import com.doublemoon1119.mahjongcraft.flow.api.event.PerformedActionKind
-import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
-import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.ActionsPerformedEvent
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.PerformedActionKind
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStep
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
@@ -12,7 +12,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.PlayerActionContextResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.playerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.server.game.declaration.DeclareKanUseCase
@@ -26,10 +26,10 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.reaction.RespondToRobbin
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWrite
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.PostActionExhaustiveDrawResolverRegistry
-import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.PersistenceRegistrars
-import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.NetworkDtoRegistrars
-import com.doublemoon1119.mahjongcraft.logic.api.registration.ComponentRegistrar
-import com.doublemoon1119.mahjongcraft.logic.api.registration.MahjongModuleRegistrar
+import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0.PersistenceRegistrars
+import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0.NetworkDtoRegistrars
+import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.ComponentRegistrar
+import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.MahjongModuleRegistrar
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction

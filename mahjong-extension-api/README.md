@@ -10,7 +10,7 @@
 - Connect rule modules, actions, commands, DTO codecs, AI strategies, AI
   opponent models, and server handlers. Each callback receives a register-only
   Registrar from the module that owns the feature, in that module's
-  `api.registration` package; freezing and lookups stay with MahjongCraft.
+  `api.registration.v0` package; freezing and lookups stay with MahjongCraft.
 - Preserve typed boundaries between extension data and authoritative game state.
 
 ## Boundaries
@@ -33,23 +33,23 @@ Extensions may use public types in the packages below. Anything else, including 
 module opts in. Package names are relative to `com.doublemoon1119.mahjongcraft`.
 
 - To add a rule, start from `MahjongExtension` in this module. Each callback receives a registrar from
-  the owning module's `api.registration` package.
-  - Rule modules, tile types and components are registered through `logic.api.registration`. Rules read
+  the owning module's `api.registration.v0` package.
+  - Rule modules, tile types and components are registered through `logic.api.registration.v0`. Rules read
     and produce the match data in `logic.base`, `logic.table`, `logic.judgment`, `logic.module`,
     `logic.component`, `logic.config` and `logic.tile`, including their subpackages.
-  - Custom actions and commands use `flow.server.api.extension`. A command handler receives an
+  - Custom actions and commands use `flow.server.api.extension.v0`. A command handler receives an
     `ExtensionGameCommandContext`, which declares and discards, sets a tile aside, or applies an action
     whose effect the extension defines. MahjongCraft records the history, syncs snapshots and notifies
     observers.
-  - AI strategies and opponent models use `ai.api.extension`. A strategy factory receives
+  - AI strategies and opponent models use `ai.api.extension.v0`. A strategy factory receives
     `AiStrategyServices`, which give the match's rule module, the opponent models and the commands for
     rule-specific actions. To reuse the built-in expected-value strategy with other settings, use
-    `ai.api.expectation`.
-  - Network and save formats for extension data use `format.protocol.api.extension` and
-    `format.persistence.api.extension`.
+    `ai.api.expectation.v0`.
+  - Network and save formats for extension data use `format.protocol.api.extension.v0` and
+    `format.persistence.api.extension.v0`.
   - Round, history and event data that resolvers receive live in `flow.common.game.model`,
     `flow.common.game.history` and `flow.common.game.event`; presentation steps live in
-    `flow.api.extension`.
+    `flow.api.extension.v0`.
 - To show a rule in Minecraft, see the [Minecraft platform guide](../platform/minecraft/README.md). Its
   entrypoints are `MinecraftMahjongExtension` for settings shared by every Minecraft version, such as tile
   appearance and settlement layouts, and `NativeMahjongExtension` for entities, rendering and seats.

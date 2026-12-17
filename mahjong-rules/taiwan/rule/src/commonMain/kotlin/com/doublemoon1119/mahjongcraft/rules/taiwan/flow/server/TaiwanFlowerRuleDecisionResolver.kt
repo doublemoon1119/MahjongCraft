@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.flow.server
 
-import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
-import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStep
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.PublicGameActionIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
@@ -13,10 +13,10 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionWinOut
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.TileReplacementRemoval
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.TileReplacementRound
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.accepts
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolution
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionWin
-import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.WinSettlementScores
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionResolution
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionResolver
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionWin
+import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.v0.WinSettlementScores
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion

@@ -1,13 +1,13 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.catalogue
 
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.BuiltInRuleCatalogueCategoryIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueEntry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueEntryKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueExample
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueTileGroup
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueTileGroupRole
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.catalogueTiles
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.BuiltInRuleCatalogueCategoryIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueEntry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueEntryKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueExample
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueTileGroup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueTileGroupRole
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.catalogueTiles
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.text.TaiwanGameConfigTranslationKeys
 

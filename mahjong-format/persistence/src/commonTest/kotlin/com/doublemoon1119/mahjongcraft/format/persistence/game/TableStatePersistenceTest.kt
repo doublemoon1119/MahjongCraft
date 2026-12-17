@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.game
-import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toDomain
-import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.toDomain
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.core.persistenceJson
 import com.doublemoon1119.mahjongcraft.logic.base.DiceRollResult
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction

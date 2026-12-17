@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history
 
-import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryIntegrityFilter
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryListPage
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryListRequest

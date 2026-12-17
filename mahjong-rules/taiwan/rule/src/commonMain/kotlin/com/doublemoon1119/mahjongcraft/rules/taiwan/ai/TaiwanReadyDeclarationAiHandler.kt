@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.ai
 
-import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
-import com.doublemoon1119.mahjongcraft.ai.api.extension.ExtensionCommandCandidate
-import com.doublemoon1119.mahjongcraft.ai.api.extension.ExtensionGameActionAiHandler
-import com.doublemoon1119.mahjongcraft.ai.api.extension.toOwnHand
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.AiDecisionContext
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.ExtensionCommandCandidate
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.ExtensionGameActionAiHandler
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.toOwnHand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenResult

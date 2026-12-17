@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement
 
-import com.doublemoon1119.mahjongcraft.flow.api.event.CommittedMatchEventBatch
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.CommittedMatchEventBatch
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
@@ -18,7 +18,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.BuiltInAch
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.GameAchievementResolverRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.PlayerAchievements
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.StatisticThreshold
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.achievement.GameAchievementResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.achievement.v0.GameAchievementResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.LinkageIsolatingExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds

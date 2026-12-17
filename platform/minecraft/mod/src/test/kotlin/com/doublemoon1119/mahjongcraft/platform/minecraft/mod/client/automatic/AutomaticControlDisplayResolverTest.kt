@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.AutomaticControlDisplay
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.AutomaticControlDisplayDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.AutomaticControlRuleDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.v0.AutomaticControlDisplay
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.v0.AutomaticControlDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.v0.AutomaticControlRuleDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.automatic.AutomaticControlDisplayRegistryImpl
 import kotlin.test.Test
 import kotlin.test.assertEquals

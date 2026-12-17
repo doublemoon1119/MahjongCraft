@@ -6,8 +6,8 @@ import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleCu
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleCushionSeatService
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleFurnitureBlocks
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleFurnitureSpace
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatGeometry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatRequest
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatGeometry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatRequest
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.util.Mth

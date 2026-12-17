@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.round
 
-import com.doublemoon1119.mahjongcraft.flow.api.extension.WinPresentationRequest
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.WinPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.isIsolatableInSynchronousCall
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ContinuingWinSettlementDetail
@@ -14,7 +14,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.SettledWi
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.cleanup.GameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.command.GameFlowCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaimScope

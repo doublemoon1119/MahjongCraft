@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTileSetAppearanceDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileSetAppearanceDefinition
 
 /**
  * 取得蓋著的牌要畫的牌背外觀：牌面樣式指定了牌身時用該牌身，其餘使用規則的牌組外觀。

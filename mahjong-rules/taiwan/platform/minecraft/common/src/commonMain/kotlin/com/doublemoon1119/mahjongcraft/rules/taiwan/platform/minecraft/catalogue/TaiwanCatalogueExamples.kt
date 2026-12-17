@@ -2,9 +2,9 @@ package com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.catalogu
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueExample
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueTileGroup
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueTileGroupRole
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueExample
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueTileGroup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueTileGroupRole
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 

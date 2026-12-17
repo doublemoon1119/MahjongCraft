@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.example
 
-import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinition
-import com.doublemoon1119.mahjongcraft.ai.api.registration.MahjongAiStrategyRegistrar
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.MahjongAiStrategyDefinition
+import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.MahjongAiStrategyRegistrar
 import com.doublemoon1119.mahjongcraft.example.action.registerExamplePairingRevealHandFactory
 import com.doublemoon1119.mahjongcraft.example.action.registerExamplePairingRevealHandHandler
 import com.doublemoon1119.mahjongcraft.example.ai.ExampleAiStrategyIds
@@ -15,16 +15,16 @@ import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRuleConfig
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRuleModule
 import com.doublemoon1119.mahjongcraft.example.pairing.registerExamplePairingComponents
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.WinSettlementDetailResolverDefinition
-import com.doublemoon1119.mahjongcraft.flow.server.api.registration.ExtensionGameActionCommandFactoryRegistrar
-import com.doublemoon1119.mahjongcraft.flow.server.api.registration.ExtensionGameCommandExecutorRegistrar
-import com.doublemoon1119.mahjongcraft.flow.server.api.registration.RuleDecisionResolverRegistrar
-import com.doublemoon1119.mahjongcraft.flow.server.api.registration.WinSettlementDetailResolverRegistrar
-import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.PersistenceRegistrars
-import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.NetworkDtoRegistrars
-import com.doublemoon1119.mahjongcraft.logic.api.registration.ComponentRegistrar
-import com.doublemoon1119.mahjongcraft.logic.api.registration.MahjongModuleRegistrar
-import com.doublemoon1119.mahjongcraft.logic.api.registration.TileTypeRegistrar
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.WinSettlementDetailResolverDefinition
+import com.doublemoon1119.mahjongcraft.flow.server.api.registration.v0.ExtensionGameActionCommandFactoryRegistrar
+import com.doublemoon1119.mahjongcraft.flow.server.api.registration.v0.ExtensionGameCommandExecutorRegistrar
+import com.doublemoon1119.mahjongcraft.flow.server.api.registration.v0.RuleDecisionResolverRegistrar
+import com.doublemoon1119.mahjongcraft.flow.server.api.registration.v0.WinSettlementDetailResolverRegistrar
+import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0.PersistenceRegistrars
+import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0.NetworkDtoRegistrars
+import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.ComponentRegistrar
+import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.MahjongModuleRegistrar
+import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.TileTypeRegistrar
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.tile.TileTypeDefinition
 

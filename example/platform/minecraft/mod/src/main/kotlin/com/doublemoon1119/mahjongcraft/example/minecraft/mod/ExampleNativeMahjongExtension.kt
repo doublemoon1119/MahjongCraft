@@ -6,13 +6,13 @@ import com.doublemoon1119.mahjongcraft.example.minecraft.mod.character.ExampleAc
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleFurniture
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleSeatPlacements
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.table.ExampleHandRevealChipTablePropKind
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.AiCharacterCapabilityDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.RoomParticipantDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.AiCharacterCapabilityRegistrar
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.RoomParticipantRegistrar
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.SeatPlacementRegistrar
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.SeatProviderRegistrar
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.TablePropKindRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.AiCharacterCapabilityDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.RoomParticipantDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.v0.AiCharacterCapabilityRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.v0.RoomParticipantRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.v0.SeatPlacementRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.v0.SeatProviderRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.v0.TablePropKindRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.NativeMahjongExtension
 
 /** 由各載入器的擴充宣告發現，將同一個範例交給核心、Minecraft 與原生擴充登記流程。 */

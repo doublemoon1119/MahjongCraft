@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.logic.registry.platform
 
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
-import com.doublemoon1119.mahjongcraft.logic.api.registration.TileTypeRegistrar
+import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.TileTypeRegistrar
 import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
 import com.doublemoon1119.mahjongcraft.logic.tile.TileTypeDefinition
 /** 管理內建與第三方擴充牌種定義的 runtime registry。擴充只透過 [TileTypeRegistrar] 登記，查詢與凍結由 MahjongCraft 使用。 */

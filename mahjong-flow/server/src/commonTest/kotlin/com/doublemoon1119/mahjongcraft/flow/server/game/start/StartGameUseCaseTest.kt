@@ -13,7 +13,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentation
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomError
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.command.ControlledGameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.game.preference.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.guarding

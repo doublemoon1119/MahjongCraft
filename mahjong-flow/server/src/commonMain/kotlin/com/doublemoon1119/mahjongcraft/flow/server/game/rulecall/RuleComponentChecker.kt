@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.rulecall
 
-import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.platform.requireValidRuleComponents
+import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.v0.platform.requireValidRuleComponents
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentOwnerType
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentPatch
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet

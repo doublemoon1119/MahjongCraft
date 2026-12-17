@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.table
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 
 /**
  * 由存檔或同步資料中的穩定名稱解析桌面朝向。未知值使用北方作為安全預設。

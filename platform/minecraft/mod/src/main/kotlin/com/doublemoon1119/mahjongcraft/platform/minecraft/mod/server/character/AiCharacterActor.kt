@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.AiCharacterHandle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.AiCharacterHandle
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.Vec3
 

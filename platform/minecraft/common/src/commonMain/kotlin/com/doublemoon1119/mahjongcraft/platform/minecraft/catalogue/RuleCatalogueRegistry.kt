@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue
 
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.RuleCatalogueRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RuleCatalogueRegistrar
 
 /** 供內建與第三方規則登記目錄來源的凍結式 registry。擴充只透過 [RuleCatalogueRegistrar] 登記。 */
 interface RuleCatalogueRegistry : RuleCatalogueRegistrar {

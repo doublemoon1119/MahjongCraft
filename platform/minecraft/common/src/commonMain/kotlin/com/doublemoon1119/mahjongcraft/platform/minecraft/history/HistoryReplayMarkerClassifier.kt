@@ -5,9 +5,9 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayFact
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayTransactionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.MinecraftKanActionTokenKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.BuiltInGameActionIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionReplayMarker
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionVocabulary
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.GameActionReplayMarker
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.GameActionVocabulary
 
 /**
  * 判斷牌譜交易在回放時的標記種類。

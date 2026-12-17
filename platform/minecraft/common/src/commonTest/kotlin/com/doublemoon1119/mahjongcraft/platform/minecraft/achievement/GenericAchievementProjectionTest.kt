@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.achievement
 
-import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettledEvent
-import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettlementKind
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.RoundSettledEvent
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.RoundSettlementKind
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryActionResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft

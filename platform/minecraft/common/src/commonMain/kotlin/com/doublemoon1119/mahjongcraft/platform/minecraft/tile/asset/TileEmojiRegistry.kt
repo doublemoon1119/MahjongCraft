@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.TileEmojiRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TileEmojiRegistrar
 
 /**
  * 管理 asset key（見 [Tile.toAssetKey]）對應牌面 emoji 字元的 runtime registry。擴充只透過 [TileEmojiRegistrar] 登記。

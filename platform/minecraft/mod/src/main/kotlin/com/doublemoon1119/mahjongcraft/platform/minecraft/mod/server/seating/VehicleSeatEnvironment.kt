@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatGeometry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatRequest
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatGeometry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatRequest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongStoolSeatEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.SeatCollisionPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.SeatEnvironment

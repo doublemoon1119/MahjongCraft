@@ -5,13 +5,13 @@ import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRevealHandA
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRuleConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameActionCommandFactoryDefinition
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandContext
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandHandler
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandHandlerDefinition
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.isOwnTurnWindowOpenFor
-import com.doublemoon1119.mahjongcraft.flow.server.api.registration.ExtensionGameActionCommandFactoryRegistrar
-import com.doublemoon1119.mahjongcraft.flow.server.api.registration.ExtensionGameCommandExecutorRegistrar
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.ExtensionGameActionCommandFactoryDefinition
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.ExtensionGameCommandContext
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.ExtensionGameCommandHandler
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.ExtensionGameCommandHandlerDefinition
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.isOwnTurnWindowOpenFor
+import com.doublemoon1119.mahjongcraft.flow.server.api.registration.v0.ExtensionGameActionCommandFactoryRegistrar
+import com.doublemoon1119.mahjongcraft.flow.server.api.registration.v0.ExtensionGameCommandExecutorRegistrar
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import kotlin.uuid.Uuid
 

@@ -1,15 +1,15 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.event
 
-import com.doublemoon1119.mahjongcraft.flow.api.event.MatchEndedEvent
-import com.doublemoon1119.mahjongcraft.flow.api.event.RoundCompletedEvent
-import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettledEvent
-import com.doublemoon1119.mahjongcraft.flow.api.event.WinMethod
-import com.doublemoon1119.mahjongcraft.flow.api.extension.GameEventPublicMarkerResolver
-import com.doublemoon1119.mahjongcraft.flow.api.extension.GameEventPublicMarkerResolverDefinition
-import com.doublemoon1119.mahjongcraft.flow.api.extension.MatchEndPublicMarkerContext
-import com.doublemoon1119.mahjongcraft.flow.api.extension.RulePublicEventMarker
-import com.doublemoon1119.mahjongcraft.flow.api.extension.RulePublicEventQuantity
-import com.doublemoon1119.mahjongcraft.flow.api.extension.WinPublicMarkerContext
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.MatchEndedEvent
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.RoundCompletedEvent
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.RoundSettledEvent
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.WinMethod
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.GameEventPublicMarkerResolver
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.GameEventPublicMarkerResolverDefinition
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.MatchEndPublicMarkerContext
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.RulePublicEventMarker
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.RulePublicEventQuantity
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.WinPublicMarkerContext
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventProjectionReporter
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventPublicMarkerResolverRegistry

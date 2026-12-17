@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.format.persistence
 
-import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPendingKanDoraReveal
 

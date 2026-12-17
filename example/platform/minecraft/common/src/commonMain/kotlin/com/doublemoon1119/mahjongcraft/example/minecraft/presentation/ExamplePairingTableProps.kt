@@ -5,13 +5,13 @@ import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingIds
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingTileType
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.BuiltInTablePropKinds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropContent
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropDescriber
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropLocation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropPlacement
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTileFaces
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.BuiltInTablePropKinds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropContent
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropDescriber
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropTileFaces
 
 /**
  * 描述簡易配對麻將本局中央展示的加分牌。

@@ -1,13 +1,13 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.history
 
-import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryPlayerChange
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableChange
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWallChange
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWallLayoutChange
-import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toDomain
-import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.toDomain
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.RevealedHandSettlementPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.TileWallPhysicalLayoutPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.toDomain

@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.history
 
-import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.IdentifiedTilePersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.IdentifiedTilePersistenceDto
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

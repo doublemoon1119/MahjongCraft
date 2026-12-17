@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.declaration
 
-import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome

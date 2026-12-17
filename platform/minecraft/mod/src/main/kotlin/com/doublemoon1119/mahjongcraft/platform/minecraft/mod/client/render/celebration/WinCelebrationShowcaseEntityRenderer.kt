@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.celebration
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.ShowcaseVisualLayer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.WinCelebrationShowcaseDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.v0.ShowcaseVisualLayer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.v0.WinCelebrationShowcaseDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.celebration.ShowcaseFlightPath.flightPose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.celebration.ShowcaseFlightPath.flightPosition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.celebration.ShowcaseFlightPath.seededUnit

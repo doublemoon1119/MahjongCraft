@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision
 
-import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStep
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionWin
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionWin
 import com.doublemoon1119.mahjongcraft.flow.server.game.preference.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.RuleDecisionPresentationUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.RuleDecisionWinPresentationStager

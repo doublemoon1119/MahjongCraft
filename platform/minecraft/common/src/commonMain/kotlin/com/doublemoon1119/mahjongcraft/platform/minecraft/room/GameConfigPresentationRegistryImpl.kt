@@ -3,8 +3,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.room
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigEditorSpec
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigEditorSpec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationDefinition
 /**
  * [GameConfigPresentationRegistry] 的記憶體實作。
  *

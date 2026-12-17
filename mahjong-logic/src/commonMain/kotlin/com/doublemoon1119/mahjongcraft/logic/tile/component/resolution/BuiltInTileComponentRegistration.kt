@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.logic.tile.component.resolution
 
-import com.doublemoon1119.mahjongcraft.logic.api.registration.ComponentRegistrar
+import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.ComponentRegistrar
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentEffectDefinition
 import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentProjectionDefinition

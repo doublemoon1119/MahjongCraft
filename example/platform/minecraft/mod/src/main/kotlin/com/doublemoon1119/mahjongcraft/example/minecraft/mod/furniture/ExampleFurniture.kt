@@ -4,7 +4,7 @@ import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.ExampleFurnit
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.table.ExampleTables
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.registry.ExampleRegistrar
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.resourceId
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.RegisteredSeatProvider
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.RegisteredSeatProvider
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity

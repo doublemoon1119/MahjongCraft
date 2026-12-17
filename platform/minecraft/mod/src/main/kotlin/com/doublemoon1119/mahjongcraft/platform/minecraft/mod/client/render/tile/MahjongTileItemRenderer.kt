@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftModMetadata
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTileSetAppearanceDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.tileTextureAssetPath
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileSetAppearanceDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.tileTextureAssetPath
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientModels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ItemStackRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.model.FixedMahjongTileModelPreparedData

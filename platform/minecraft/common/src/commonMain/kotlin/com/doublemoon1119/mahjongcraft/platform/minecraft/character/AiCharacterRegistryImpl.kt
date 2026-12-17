@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.character
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterLimits
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterLimits
 
 /** 保存不可變角色描述的登記表。相同 ID 不得覆寫。 */
 class AiCharacterRegistryImpl : AiCharacterRegistry {

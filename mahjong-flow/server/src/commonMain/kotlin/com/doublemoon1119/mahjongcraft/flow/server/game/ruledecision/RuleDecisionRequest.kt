@@ -4,7 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.automation.RuleDecisionAiDriver
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import kotlin.uuid.Uuid

@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.rulecall
 
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleContractViolationException
-import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.PersistenceRegistrars
-import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.NetworkDtoRegistrars
-import com.doublemoon1119.mahjongcraft.logic.api.registration.ComponentRegistrar
-import com.doublemoon1119.mahjongcraft.logic.api.registration.MahjongModuleRegistrar
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0.PersistenceRegistrars
+import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0.NetworkDtoRegistrars
+import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.ComponentRegistrar
+import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.MahjongModuleRegistrar
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentPatch
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRoundTransition

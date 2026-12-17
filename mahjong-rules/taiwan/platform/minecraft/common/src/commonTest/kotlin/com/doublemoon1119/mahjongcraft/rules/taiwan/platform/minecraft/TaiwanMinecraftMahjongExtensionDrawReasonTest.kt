@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.BuiltInExhaustiveDrawReasonTranslationKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.BuiltInExhaustiveDrawReasonTranslationKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.text.TaiwanTranslationKeys

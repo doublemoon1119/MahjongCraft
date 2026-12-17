@@ -2,9 +2,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.sc
 
 import com.doublemoon1119.mahjongcraft.format.protocol.config.GameConfigDto
 import com.doublemoon1119.mahjongcraft.format.protocol.config.toDomain
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigEditorSpec
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigFieldDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationValue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigEditorSpec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigFieldDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogueBrowseContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip

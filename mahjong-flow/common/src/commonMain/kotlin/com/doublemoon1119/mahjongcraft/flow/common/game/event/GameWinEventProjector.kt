@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.event
 
-import com.doublemoon1119.mahjongcraft.flow.api.event.EventQuantity
-import com.doublemoon1119.mahjongcraft.flow.api.event.PublicEventMarker
-import com.doublemoon1119.mahjongcraft.flow.api.event.RoundWinDetail
-import com.doublemoon1119.mahjongcraft.flow.api.event.RoundWinGroup
-import com.doublemoon1119.mahjongcraft.flow.api.event.WinDetailField
-import com.doublemoon1119.mahjongcraft.flow.api.event.WinGroupSource
-import com.doublemoon1119.mahjongcraft.flow.api.event.WinMethod
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.EventQuantity
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.PublicEventMarker
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.RoundWinDetail
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.RoundWinGroup
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.WinDetailField
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.WinGroupSource
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.WinMethod
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinDetails
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.CommittedGameFacts

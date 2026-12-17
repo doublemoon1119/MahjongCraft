@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.flow.server
 
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.CompletedGameActionContext
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.CompletedGameActionContext
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Meld

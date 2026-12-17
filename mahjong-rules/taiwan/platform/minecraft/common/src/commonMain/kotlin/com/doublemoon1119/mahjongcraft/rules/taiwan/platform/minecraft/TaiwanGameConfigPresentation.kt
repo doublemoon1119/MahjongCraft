@@ -2,14 +2,14 @@ package com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.logic.config.RonResolution
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.BuiltInGameConfigFields.RULE
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.BuiltInGameConfigFields.SCORE
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.BuiltInGameConfigFields.boolField
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.BuiltInGameConfigFields.categories
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.BuiltInGameConfigFields.choiceField
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.BuiltInGameConfigFields.intField
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.BuiltInGameConfigOption
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.BuiltInGameConfigFields.RULE
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.BuiltInGameConfigFields.SCORE
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.BuiltInGameConfigFields.boolField
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.BuiltInGameConfigFields.categories
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.BuiltInGameConfigFields.choiceField
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.BuiltInGameConfigFields.intField
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.BuiltInGameConfigOption
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationDefinition
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanGameLength
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds

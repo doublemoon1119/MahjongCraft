@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.character
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterLimits
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterLimits
 import kotlin.uuid.Uuid
 
 /**

@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.TileLabelRegistrar
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileLabel
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TileLabelRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileLabel
 /**
  * 管理 asset key（見 [Tile.toAssetKey]）對應牌面角落標籤（[TileLabel]）的 runtime registry。擴充只透過 [TileLabelRegistrar] 登記。
  *

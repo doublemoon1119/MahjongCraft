@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueEntryKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueEntryKeys
 
 /** 規則一覽畫面使用的集中式翻譯鍵。 */
 object MinecraftRuleCatalogueScreenKeys {

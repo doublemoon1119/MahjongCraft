@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftResourceIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.RegisteredSeatProvider
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.SeatProviderRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftResourceIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.RegisteredSeatProvider
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.v0.SeatProviderRegistrar
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
 

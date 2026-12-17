@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterFace
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.PlayerPortraitSource
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.PlayerPortraitSourceContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterFace
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PlayerPortraitSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PlayerPortraitSourceContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterClientStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.BuiltInAiCharacters

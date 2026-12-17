@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.character
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterFace
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterPreview
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterFace
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterPreview
 
 /**
  * 保留完整頭像與能力描述。

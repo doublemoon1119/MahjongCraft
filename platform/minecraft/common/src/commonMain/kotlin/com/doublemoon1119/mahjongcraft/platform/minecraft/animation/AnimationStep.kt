@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.animation
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftResourceIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftResourceIds
 
 /**
  * 描述動畫佇列裡的一個步驟。[WaitUntil]／[Teleport]／[SetInvisible]／[PlayMotion] 是所有動畫實體共用的

@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.rule
 
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ai.AiStrategyDisplayNameRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.RuleModuleDisplayNameRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RuleModuleDisplayNameRegistrar
 
 /**
  * 開放註冊的麻將規則模組顯示名稱對照表。擴充只透過 [RuleModuleDisplayNameRegistrar] 登記。

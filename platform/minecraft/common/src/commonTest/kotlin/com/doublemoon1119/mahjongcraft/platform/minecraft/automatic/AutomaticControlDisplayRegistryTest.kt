@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.automatic
 
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.AutomaticControlDisplay
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.AutomaticControlDisplayDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.AutomaticControlRuleDisplayDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.BuiltInAutomaticControlTranslationKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.v0.AutomaticControlDisplay
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.v0.AutomaticControlDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.v0.AutomaticControlRuleDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.v0.BuiltInAutomaticControlTranslationKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds

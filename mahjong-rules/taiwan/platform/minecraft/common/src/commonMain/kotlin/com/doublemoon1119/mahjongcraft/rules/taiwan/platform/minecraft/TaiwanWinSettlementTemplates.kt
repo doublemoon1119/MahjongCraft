@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft
 
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.BuiltInWinSettlementFieldIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationFieldId
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.StandardWinSettlementLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementPresentationTemplate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.BuiltInWinSettlementFieldIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationFieldId
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.StandardWinSettlementLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementPresentationTemplate
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.text.TaiwanTranslationKeys
 

@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.room
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.RoomMemberAppearanceContext
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.RoomMemberAppearanceSource
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.RoomMemberAppearanceSourceDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.RoomMemberAppearanceContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.RoomMemberAppearanceSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.RoomMemberAppearanceSourceDefinition
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

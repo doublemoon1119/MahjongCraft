@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.settlement
 
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.MatchSettlementPresentationTemplate
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.MatchSettlementRuleTemplateBindingDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.MatchSettlementPresentationTemplate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.MatchSettlementRuleTemplateBindingDefinition
 /** [MatchSettlementPresentationTemplateRegistry] 的記憶體實作。 */
 class MatchSettlementPresentationTemplateRegistryImpl : MatchSettlementPresentationTemplateRegistry {
     /** 依完整模板 key 保存的模板。 */

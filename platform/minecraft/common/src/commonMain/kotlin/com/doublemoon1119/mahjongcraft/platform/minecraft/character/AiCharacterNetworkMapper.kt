@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.character
 
-import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoomAdmissionState
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterFace
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterPreview
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterFace
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterPreview
 
 /**
  * 只轉換已授權的公開角色描述，不使用保存格式當作線路格式。

@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.format.persistence
 
-import com.doublemoon1119.mahjongcraft.format.persistence.api.config.toDomain
-import com.doublemoon1119.mahjongcraft.format.persistence.api.config.toPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0.toDomain
+import com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiScoreConfig

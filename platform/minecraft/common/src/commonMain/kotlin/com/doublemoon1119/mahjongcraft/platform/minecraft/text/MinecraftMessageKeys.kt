@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.text
 
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.BuiltInExhaustiveDrawReasonTranslationKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.BuiltInExhaustiveDrawReasonTranslationKeys
 
 /** Minecraft 玩家可見訊息使用的 translation key 單一來源。 */
 object MinecraftMessageKeys {

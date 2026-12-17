@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.achievement
 
-import com.doublemoon1119.mahjongcraft.flow.api.event.CommittedMatchEventBatch
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.CommittedMatchEventBatch
 
 /**
  * 合併同一事件批次的通用成果與規則專屬成果，只回傳真人玩家的結果。

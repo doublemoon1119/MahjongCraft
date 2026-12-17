@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatRequest
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatRequest
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.AABB
 import kotlin.uuid.Uuid

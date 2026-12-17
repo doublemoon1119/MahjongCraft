@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.RoomParticipant
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.RoomParticipantDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.RoomParticipantProvider
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.RoomVacancy
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.RoomParticipant
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.RoomParticipantDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.RoomParticipantProvider
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.RoomVacancy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.RoomParticipantRegistry
 import net.minecraft.world.entity.Entity
 import java.lang.reflect.Modifier

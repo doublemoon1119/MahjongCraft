@@ -1,14 +1,14 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.extension
 
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigCategoryDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigEditorSpec
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigFieldDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.ShowcasePalette
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.ShowcaseSound
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.ShowcaseVisualLayer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.WinCelebrationShowcaseDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigCategoryDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigEditorSpec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigFieldDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.v0.ShowcasePalette
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.v0.ShowcaseSound
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.v0.ShowcaseVisualLayer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.v0.WinCelebrationShowcaseDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.showcase.WinCelebrationShowcaseRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig

@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationFieldId
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationFieldId
 
 /**
  * 贏家的和牌內容與結算詳情快照。

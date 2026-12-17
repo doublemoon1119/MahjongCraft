@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.flow
 
-import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResolver
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.WinCelebrationCueResolver
 import com.doublemoon1119.mahjongcraft.logic.judgment.HandValueResult
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandValueResult
 

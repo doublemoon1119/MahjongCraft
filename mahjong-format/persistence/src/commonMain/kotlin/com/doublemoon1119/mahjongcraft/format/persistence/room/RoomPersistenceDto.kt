@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.room
 
-import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.TypedPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.TypedPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.config.GameFlowConfigPersistenceDto
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

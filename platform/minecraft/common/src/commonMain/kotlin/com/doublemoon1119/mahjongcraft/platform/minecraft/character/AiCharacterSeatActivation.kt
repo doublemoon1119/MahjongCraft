@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.character
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterOwnership
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatGeometry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterOwnership
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatGeometry
 
 /** 自有角色先取得安全位置才生成。借用角色的回座行為由提供者決定。 */
 object AiCharacterSeatActivation {

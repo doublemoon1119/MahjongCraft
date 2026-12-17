@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.event.platform
 
-import com.doublemoon1119.mahjongcraft.flow.api.extension.GameEventPublicMarkerResolver
-import com.doublemoon1119.mahjongcraft.flow.api.extension.GameEventPublicMarkerResolverDefinition
-import com.doublemoon1119.mahjongcraft.flow.api.registration.GameEventPublicMarkerResolverRegistrar
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.GameEventPublicMarkerResolver
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.GameEventPublicMarkerResolverDefinition
+import com.doublemoon1119.mahjongcraft.flow.api.registration.v0.GameEventPublicMarkerResolverRegistrar
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 /** 以規則模組 ID 登記、bootstrap 後凍結的公開事件標記解析器。擴充只透過 [GameEventPublicMarkerResolverRegistrar] 登記。 */

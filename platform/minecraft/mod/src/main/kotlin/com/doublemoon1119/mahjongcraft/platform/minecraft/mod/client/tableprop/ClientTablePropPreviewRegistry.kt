@@ -2,9 +2,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop
 
 import com.doublemoon1119.mahjongcraft.extension.ExtensionRegistrationSnapshot
 import com.doublemoon1119.mahjongcraft.extension.ExtensionRegistrationSnapshotCategory
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropKindDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.TablePropPreviewRegistrar
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.TablePropPreviewDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropKindDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.v0.TablePropPreviewRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.v0.TablePropPreviewDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.ExtensionRegistrationCategoryIds
 
 /** 客戶端自己的桌上物件預覽登記表，凍結前不執行任何工廠。 */

@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.event.platform
 
-import com.doublemoon1119.mahjongcraft.flow.api.event.CommittedMatchEventBatch
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.CommittedMatchEventBatch
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 
 /**

@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.format.protocol.config
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ActionTimeControl
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
-import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.NetworkDtoConverter
+import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.NetworkDtoConverter
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.toDomain
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.toDto
 

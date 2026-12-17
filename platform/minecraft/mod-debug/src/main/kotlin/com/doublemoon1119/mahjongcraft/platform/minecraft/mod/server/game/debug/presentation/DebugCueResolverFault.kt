@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation
 
-import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResolver
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.WinCelebrationCueResolver
 import com.doublemoon1119.mahjongcraft.logic.judgment.HandValueResult
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference

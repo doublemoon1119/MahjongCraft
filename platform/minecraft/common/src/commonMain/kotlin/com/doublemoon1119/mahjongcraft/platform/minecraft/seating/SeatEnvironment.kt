@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.seating
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatGeometry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatRequest
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatGeometry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatRequest
 
 /**
  * 協調元件使用的原生安全操作。不提供權威牌局寫入。

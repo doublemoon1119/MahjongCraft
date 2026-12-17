@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.SeatPlacementRegistrar
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.seating.SeatPlacementDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.v0.SeatPlacementRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.seating.v0.SeatPlacementDefinition
 
 /** 保存初始化期間的放置能力，執行期只讀取排序後的獨立清單。 */
 internal class SeatPlacementRegistry : SeatPlacementRegistrar {

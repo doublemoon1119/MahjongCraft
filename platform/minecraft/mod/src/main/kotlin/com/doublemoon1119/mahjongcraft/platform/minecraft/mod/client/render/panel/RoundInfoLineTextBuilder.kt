@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel
 
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoArgument
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLine
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoArgument
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLine
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.toDisplayText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineDisplayRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys

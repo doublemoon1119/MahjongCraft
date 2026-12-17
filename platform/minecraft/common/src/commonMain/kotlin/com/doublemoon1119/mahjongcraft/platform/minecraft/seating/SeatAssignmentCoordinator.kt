@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.seating
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.RegisteredSeatProvider
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatGeometry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatIdentity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatRequest
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatState
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatTarget
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.RegisteredSeatProvider
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatGeometry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatIdentity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatRequest
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatTarget
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
 

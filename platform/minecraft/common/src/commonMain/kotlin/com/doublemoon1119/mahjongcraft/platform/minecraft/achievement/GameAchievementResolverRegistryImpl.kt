@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.achievement
 
-import com.doublemoon1119.mahjongcraft.flow.api.event.CommittedMatchEventBatch
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.CommittedMatchEventBatch
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.achievement.GameAchievementResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.achievement.v0.GameAchievementResolver
 import kotlin.uuid.Uuid
 /** [GameAchievementResolverRegistry] 的記憶體實作。不捕捉判定的程式錯誤。 */
 class GameAchievementResolverRegistryImpl : GameAchievementResolverRegistry {

@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.RoomMemberAppearanceContext
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.RoomMemberAppearanceSource
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.RoomMemberAppearanceSourceDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.RoomMemberAppearanceContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.RoomMemberAppearanceSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.RoomMemberAppearanceSourceDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomMemberAppearanceSourceProviderException
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomMemberAppearanceSourceRegistry
 import kotlinx.coroutines.CancellationException

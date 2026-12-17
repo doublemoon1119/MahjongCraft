@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
-import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryPruningConfirmation
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryDatabaseStatistics
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryDiskRecovery

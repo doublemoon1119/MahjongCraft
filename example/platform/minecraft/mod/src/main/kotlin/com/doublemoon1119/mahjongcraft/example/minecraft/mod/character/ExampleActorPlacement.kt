@@ -7,7 +7,7 @@ import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleCu
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleFurnitureBlocks
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleFurnitureSpace
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.hasCustomName
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatState
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.player.Player

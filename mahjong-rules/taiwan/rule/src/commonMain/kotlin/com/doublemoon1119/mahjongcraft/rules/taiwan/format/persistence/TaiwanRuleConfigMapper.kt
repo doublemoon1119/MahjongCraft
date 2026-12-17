@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.format.persistence
 
-import com.doublemoon1119.mahjongcraft.format.persistence.api.config.toDomain
-import com.doublemoon1119.mahjongcraft.format.persistence.api.config.toPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0.toDomain
+import com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanGameLength
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanScoreConfig

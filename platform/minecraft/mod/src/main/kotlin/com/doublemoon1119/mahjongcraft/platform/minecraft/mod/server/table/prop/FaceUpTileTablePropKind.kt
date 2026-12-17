@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropContent
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTarget
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.TablePropKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropContent
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropTarget
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.v0.TablePropKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.TablePropTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.BuiltInTablePropDefinitions

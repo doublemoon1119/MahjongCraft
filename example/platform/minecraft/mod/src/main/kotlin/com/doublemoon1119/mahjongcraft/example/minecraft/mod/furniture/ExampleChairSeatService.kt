@@ -4,7 +4,7 @@ import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.entity.Exampl
 import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.seating.ExampleFurnitureSeatRules
 import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.seating.ExampleSeatAttempt
 import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.seating.ExampleSeatSupportCleanup
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatState
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer

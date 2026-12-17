@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query
 
-import com.doublemoon1119.mahjongcraft.flow.api.extension.isCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.isCanonicalUuid
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayFactDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayIdentityDto

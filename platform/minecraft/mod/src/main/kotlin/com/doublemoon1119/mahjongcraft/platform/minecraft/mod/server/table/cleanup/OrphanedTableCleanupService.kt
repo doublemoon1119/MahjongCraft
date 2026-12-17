@@ -6,7 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.session.ServerSessionAuthorit
 import com.doublemoon1119.mahjongcraft.flow.server.state.deferringCommitFailures
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.OrphanedVenueRemoval
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.OrphanedVenueRemovalScope
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MinecraftMatchAbortReasonIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.MinecraftMatchAbortReasonIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.OrphanedTablePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger

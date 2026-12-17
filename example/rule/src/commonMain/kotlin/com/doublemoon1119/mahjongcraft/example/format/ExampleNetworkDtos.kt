@@ -12,8 +12,8 @@ import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingGameLength
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRevealHandAction
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRuleConfig
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingScoreConfig
-import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.DtoDefinition
-import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.NetworkDtoRegistrars
+import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.DtoDefinition
+import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0.NetworkDtoRegistrars
 
 /**
  * 登記範例自己使用的網路型別，不修改本體的序列化清單。

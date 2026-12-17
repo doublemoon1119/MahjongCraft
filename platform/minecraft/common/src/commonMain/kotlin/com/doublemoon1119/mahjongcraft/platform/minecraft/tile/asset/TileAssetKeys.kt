@@ -3,8 +3,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.tile.component.platform.BuiltInTileComponentViews
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.assetPrefix
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.standardAssetKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.assetPrefix
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.standardAssetKey
 
 /**
  * 未知/佔位牌（正面朝下、無法辨識）在 Minecraft 資源裡使用的素材識別字串。

@@ -3,10 +3,10 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.prese
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailValue
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.BuiltInGameActionIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationTimelineAnchor
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationValue
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementRevealSequence
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationTimelineAnchor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationValue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementRevealSequence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.WinSettlementDetailSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.WinSettlementMeldSnapshot

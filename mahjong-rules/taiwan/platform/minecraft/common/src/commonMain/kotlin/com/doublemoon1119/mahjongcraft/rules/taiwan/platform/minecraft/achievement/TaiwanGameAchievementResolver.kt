@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.achievement
 
-import com.doublemoon1119.mahjongcraft.flow.api.event.CommittedMatchEventBatch
-import com.doublemoon1119.mahjongcraft.flow.api.event.MatchCompletion
-import com.doublemoon1119.mahjongcraft.flow.api.event.MatchEndedEvent
-import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettledEvent
-import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettlementKind
-import com.doublemoon1119.mahjongcraft.flow.api.event.WinGroupSource
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.achievement.GameAchievementResolver
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.CommittedMatchEventBatch
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.MatchCompletion
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.MatchEndedEvent
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.RoundSettledEvent
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.RoundSettlementKind
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.WinGroupSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.achievement.v0.GameAchievementResolver
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds
 import kotlin.uuid.Uuid

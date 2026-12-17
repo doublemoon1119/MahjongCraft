@@ -2,15 +2,15 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.settlement
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailEntry
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuantity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.BuiltInWinSettlementFieldIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.EntryEmphasis
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.ExtensionPresentationField
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationTile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationValue
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.StandardWinSettlementLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementPresentationFieldSnapshot
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementPresentationTemplate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.BuiltInWinSettlementFieldIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.EntryEmphasis
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.ExtensionPresentationField
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationTile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationValue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.StandardWinSettlementLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementPresentationFieldSnapshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementPresentationTemplate
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiWinSettlementTemplates
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds

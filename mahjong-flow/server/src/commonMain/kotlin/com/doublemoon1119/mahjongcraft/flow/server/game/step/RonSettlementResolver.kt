@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.step
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleContractViolationException
-import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.SettlementExtrasResolver
-import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.WinSettlementScores
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.v0.SettlementExtrasResolver
+import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.v0.WinSettlementScores
 import com.doublemoon1119.mahjongcraft.flow.server.game.reaction.RespondToRobbingUseCase
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile

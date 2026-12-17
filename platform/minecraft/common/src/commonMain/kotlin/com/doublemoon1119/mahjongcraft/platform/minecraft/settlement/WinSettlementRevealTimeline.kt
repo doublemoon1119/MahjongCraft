@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.settlement
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.BuiltInWinSettlementFieldIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationFieldId
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationTimelineAnchor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.BuiltInWinSettlementFieldIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationFieldId
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationTimelineAnchor
 /**
  * 從面板的版面設計讀出「役種逐條揭示完之後」各段內容的出現時間。
  *

@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.settlement
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.MatchSettlementPresentationTemplate
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.MatchSettlementRevealOrder
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.MatchSettlementRuleTemplateBindingDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.MatchSettlementPresentationTemplate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.MatchSettlementRevealOrder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.MatchSettlementRuleTemplateBindingDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
 import kotlin.test.Test
 import kotlin.test.assertEquals

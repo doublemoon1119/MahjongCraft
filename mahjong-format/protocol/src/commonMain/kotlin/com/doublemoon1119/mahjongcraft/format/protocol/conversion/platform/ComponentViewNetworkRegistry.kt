@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform
 
-import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.ComponentViewNetworkRegistrar
+import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0.ComponentViewNetworkRegistrar
 import com.doublemoon1119.mahjongcraft.format.protocol.component.ComponentViewDto
 import com.doublemoon1119.mahjongcraft.format.protocol.component.ComponentViewNetworkConverter
 import com.doublemoon1119.mahjongcraft.format.protocol.component.ComponentViewNetworkDefinition

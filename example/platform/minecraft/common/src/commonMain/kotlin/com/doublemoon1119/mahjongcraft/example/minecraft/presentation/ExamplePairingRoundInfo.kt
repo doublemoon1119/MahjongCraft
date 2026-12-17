@@ -3,14 +3,14 @@ package com.doublemoon1119.mahjongcraft.example.minecraft.presentation
 import com.doublemoon1119.mahjongcraft.example.minecraft.text.ExampleMinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingIds
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRuleConfig
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.RoundInfoLineDisplayRegistrar
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoArgument
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLine
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLineDisplay
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLineDisplayDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLineProvider
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLineProviderDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoMessageDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RoundInfoLineDisplayRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoArgument
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLine
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLineDisplay
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLineDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLineProvider
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLineProviderDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoMessageDefinition
 
 /**
  * 登記簡易配對麻將的局況文字與資料 provider。

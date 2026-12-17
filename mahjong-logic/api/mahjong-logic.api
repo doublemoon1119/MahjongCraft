@@ -1,4 +1,4 @@
-public abstract interface class com/doublemoon1119/mahjongcraft/logic/api/registration/ComponentRegistrar {
+public abstract interface class com/doublemoon1119/mahjongcraft/logic/api/registration/v0/ComponentRegistrar {
 	public abstract fun isFrozen ()Z
 	public abstract fun register (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentType;)V
 	public abstract fun registerEffect (Lcom/doublemoon1119/mahjongcraft/logic/component/definition/ComponentEffectDefinition;)V
@@ -9,11 +9,11 @@ public abstract interface class com/doublemoon1119/mahjongcraft/logic/api/regist
 	public abstract fun registerView (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentViewType;)V
 }
 
-public abstract interface class com/doublemoon1119/mahjongcraft/logic/api/registration/MahjongModuleRegistrar {
+public abstract interface class com/doublemoon1119/mahjongcraft/logic/api/registration/v0/MahjongModuleRegistrar {
 	public abstract fun register (Lcom/doublemoon1119/mahjongcraft/logic/module/MahjongModuleDefinition;)V
 }
 
-public abstract interface class com/doublemoon1119/mahjongcraft/logic/api/registration/TileTypeRegistrar {
+public abstract interface class com/doublemoon1119/mahjongcraft/logic/api/registration/v0/TileTypeRegistrar {
 	public abstract fun isFrozen ()Z
 	public abstract fun register (Lcom/doublemoon1119/mahjongcraft/logic/tile/TileTypeDefinition;)V
 }
@@ -1654,7 +1654,7 @@ public final class com/doublemoon1119/mahjongcraft/logic/module/WinValue$Unknown
 	public fun toString ()Ljava/lang/String;
 }
 
-public abstract interface class com/doublemoon1119/mahjongcraft/logic/registry/ComponentRegistry : com/doublemoon1119/mahjongcraft/logic/api/registration/ComponentRegistrar {
+public abstract interface class com/doublemoon1119/mahjongcraft/logic/registry/ComponentRegistry : com/doublemoon1119/mahjongcraft/logic/api/registration/v0/ComponentRegistrar {
 	public abstract fun effectIds ()Ljava/util/Set;
 	public abstract fun find (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentType;
 	public abstract fun findOwner (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentOwnerType;
@@ -1698,7 +1698,7 @@ public final class com/doublemoon1119/mahjongcraft/logic/registry/ComponentRegis
 	public fun validateState (Lcom/doublemoon1119/mahjongcraft/logic/component/definition/ComponentLifecycleContext;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;)V
 }
 
-public abstract interface class com/doublemoon1119/mahjongcraft/logic/registry/MahjongModuleRegistry : com/doublemoon1119/mahjongcraft/logic/api/registration/MahjongModuleRegistrar {
+public abstract interface class com/doublemoon1119/mahjongcraft/logic/registry/MahjongModuleRegistry : com/doublemoon1119/mahjongcraft/logic/api/registration/v0/MahjongModuleRegistrar {
 	public abstract fun freeze ()V
 	public abstract fun getAllModuleIds ()Ljava/util/Set;
 	public abstract fun getConfigClass (Ljava/lang/String;)Lkotlin/reflect/KClass;
@@ -3601,7 +3601,7 @@ public final class com/doublemoon1119/mahjongcraft/logic/tile/component/TileRegi
 }
 
 public final class com/doublemoon1119/mahjongcraft/logic/tile/component/resolution/BuiltInTileComponentRegistrationKt {
-	public static final fun registerBuiltInTileComponents (Lcom/doublemoon1119/mahjongcraft/logic/api/registration/ComponentRegistrar;)V
+	public static final fun registerBuiltInTileComponents (Lcom/doublemoon1119/mahjongcraft/logic/api/registration/v0/ComponentRegistrar;)V
 }
 
 public final class com/doublemoon1119/mahjongcraft/logic/util/TileExtensionsKt {

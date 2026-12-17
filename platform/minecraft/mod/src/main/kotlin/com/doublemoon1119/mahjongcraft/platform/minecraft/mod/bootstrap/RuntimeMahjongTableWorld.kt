@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.MahjongTableWorld
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.MahjongTables
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.v0.MahjongTableWorld
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.v0.MahjongTables
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.LocatedMahjongTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.TableControllerRef
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime

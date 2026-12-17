@@ -8,8 +8,8 @@ factories an extension registers, and the registrars it registers them through.
 ## Responsibilities
 
 - Define the extension points for custom actions and commands, rule decisions, post-action and post-reaction
-  outcomes, win settlement details and round continuation, in `flow.server.api.extension`.
-- Define the matching registrars in `flow.server.api.registration`.
+  outcomes, win settlement details and round continuation, in `flow.server.api.extension.v0`.
+- Define the matching registrars in `flow.server.api.registration.v0`.
 
 ## Boundaries
 

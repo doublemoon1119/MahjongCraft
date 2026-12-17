@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.HistoryTileSetAsideDisplayRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.HistoryTileSetAsideDisplayRegistrar
 
 /** 牌譜上移出牌區的標題與換牌用語。擴充只透過 [HistoryTileSetAsideDisplayRegistrar] 登記。 */
 interface HistoryTileSetAsideDisplayRegistry : HistoryTileSetAsideDisplayRegistrar {

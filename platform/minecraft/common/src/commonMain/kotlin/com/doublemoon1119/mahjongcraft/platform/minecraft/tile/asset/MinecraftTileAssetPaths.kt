@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftModMetadata
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.tileModelAssetPath
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.tileTextureAssetPath
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.tileModelAssetPath
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.tileTextureAssetPath
 /**
  * 取得牌面貼圖的完整資源 ID。已登記牌種使用其明確資源，其他 key 沿用內建資源路徑。
  *

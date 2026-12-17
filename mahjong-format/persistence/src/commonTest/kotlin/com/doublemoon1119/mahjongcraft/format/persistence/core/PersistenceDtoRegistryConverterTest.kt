@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.core
 
-import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.PersistenceConverter
-import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.PersistenceDtoDefinition
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.PersistenceConverter
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.PersistenceDtoDefinition
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.emptyPersistenceRegistries
 import kotlinx.serialization.Serializable
 import kotlin.test.Test

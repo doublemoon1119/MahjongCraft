@@ -2,10 +2,10 @@ package com.doublemoon1119.mahjongcraft.example.minecraft.mod.character
 
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleChairSeatEntity
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleCushionEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterActionIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterOwnership
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatRequest
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.AiCharacterHandle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterActionIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterOwnership
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatRequest
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.AiCharacterHandle
 import net.minecraft.core.Rotations
 import net.minecraft.util.Mth
 import net.minecraft.world.entity.Entity

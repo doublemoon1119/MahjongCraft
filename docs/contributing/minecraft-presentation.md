@@ -660,9 +660,9 @@ check and maintain public APIs. This section lists the Minecraft contracts; each
 `publicApiAbi.includedNames` and committed `api/` signatures determine its exact protected surface.
 
 - Minecraft common protects every `platform.minecraft.api` package, plus the exact
-  `MinecraftMahjongExtension` entrypoint. Settings an extension registers live in the `api` package for
-  their area, for example tile appearance in `api.tile`, settlement layouts in `api.settlement` and round
-  information in `api.table`.
+  `MinecraftMahjongExtension` entrypoint. Settings an extension registers live in the versioned `api`
+  package for their area, for example tile appearance in `api.tile.v0`, settlement layouts in
+  `api.settlement.v0` and round information in `api.table.v0`.
 - Each Minecraft version's mod module, such as `v1.20.1/mod` and `v1.21.1/mod`, protects every
   `platform.minecraft.mod.api` package, plus the exact `NativeMahjongExtension` and
   `NativeMahjongClientExtension` entrypoints. Loader modules protect nothing of their own.

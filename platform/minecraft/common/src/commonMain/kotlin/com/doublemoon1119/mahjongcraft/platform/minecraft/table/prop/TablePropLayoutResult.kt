@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTarget
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropTarget
 
 /**
  * 桌面物件幾何配置結果。

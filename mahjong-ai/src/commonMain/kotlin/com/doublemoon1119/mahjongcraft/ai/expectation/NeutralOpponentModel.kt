@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.ai.expectation
 
-import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModel
-import com.doublemoon1119.mahjongcraft.ai.api.extension.ReadingDepth
-import com.doublemoon1119.mahjongcraft.ai.api.extension.ThreatEstimate
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.OpponentModel
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.ReadingDepth
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.ThreatEstimate
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.PositionView

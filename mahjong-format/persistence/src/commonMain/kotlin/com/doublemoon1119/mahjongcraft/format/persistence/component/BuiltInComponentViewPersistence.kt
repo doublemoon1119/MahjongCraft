@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.component
 
-import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.ComponentViewPersistenceDefinition
-import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.ComponentViewPersistenceRegistrar
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.ComponentViewPersistenceDefinition
+import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0.ComponentViewPersistenceRegistrar
 import com.doublemoon1119.mahjongcraft.logic.tile.component.platform.BuiltInTileComponentViews
 
 /**

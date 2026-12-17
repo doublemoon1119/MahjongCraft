@@ -1,14 +1,14 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.event
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.ActionsPerformedListener
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.EventBatchCommittedListener
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MahjongCraftEvent
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MahjongCraftEvents
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MatchEndedListener
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MatchStartedListener
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.RoundCompletedListener
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.RoundSettledListener
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.RuleResultsResolvedListener
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.ActionsPerformedListener
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.EventBatchCommittedListener
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.MahjongCraftEvent
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.MahjongCraftEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.MatchEndedListener
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.MatchStartedListener
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.RoundCompletedListener
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.RoundSettledListener
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.RuleResultsResolvedListener
 
 /**
  * 平台橋接使用的事件訂閱點集合。預設建立獨立端點，不改變全域註冊狀態。

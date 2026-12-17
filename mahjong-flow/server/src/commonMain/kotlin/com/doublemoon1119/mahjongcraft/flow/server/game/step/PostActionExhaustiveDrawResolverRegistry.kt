@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.step
 
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.CompletedGameActionContext
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.PostActionExhaustiveDrawResolver
-import com.doublemoon1119.mahjongcraft.flow.server.api.registration.PostActionExhaustiveDrawResolverRegistrar
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.CompletedGameActionContext
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.PostActionExhaustiveDrawResolver
+import com.doublemoon1119.mahjongcraft.flow.server.api.registration.v0.PostActionExhaustiveDrawResolverRegistrar
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule

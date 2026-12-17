@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionConfig
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomSnapshot
-import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.DtoDefinition
+import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.DtoDefinition
 import com.doublemoon1119.mahjongcraft.format.protocol.command.GameActionDto
 import com.doublemoon1119.mahjongcraft.format.protocol.command.GameCommandDto
 import com.doublemoon1119.mahjongcraft.format.protocol.command.toDomain

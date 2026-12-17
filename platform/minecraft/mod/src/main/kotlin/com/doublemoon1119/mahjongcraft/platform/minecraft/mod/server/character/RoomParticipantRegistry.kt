@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.RoomParticipantDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.RoomParticipantRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.RoomParticipantDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.v0.RoomParticipantRegistrar
 
 /** 初始化後只提供已排序能力快照，不在登記期間辨識世界實體。 */
 internal class RoomParticipantRegistry : RoomParticipantRegistrar {

@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.conversion
 
-import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.ComponentViewNetworkRegistrar
+import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0.ComponentViewNetworkRegistrar
 import com.doublemoon1119.mahjongcraft.format.protocol.component.ComponentViewNetworkDefinition
 import com.doublemoon1119.mahjongcraft.format.protocol.component.platform.TransparentTileViewDto
 import com.doublemoon1119.mahjongcraft.logic.tile.component.platform.BuiltInTileComponentViews
