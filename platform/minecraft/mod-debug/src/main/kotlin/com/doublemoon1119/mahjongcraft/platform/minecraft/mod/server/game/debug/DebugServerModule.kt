@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.history.DebugHistoryCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.history.HistoryGenerationController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugDealOccupantProbe
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugDecisionTimeoutHold
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugDecisionTimerHold
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugDrawAttempts
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugEntitySpawnFault
@@ -95,6 +96,7 @@ val debugServerModule: Module = module {
         scoped<DebugWinPresentationProbe>()
         scoped<DebugDrawAttempts>()
         scoped<DebugDecisionTimerHold>()
+        scoped<DebugDecisionTimeoutHold>()
         scoped<MinecraftResultMarkerEnvironment>() bind DebugResultMarkerEnvironment::class
         scoped<DebugResultMarkers>()
         scoped<DebugTableTickRecorder>()

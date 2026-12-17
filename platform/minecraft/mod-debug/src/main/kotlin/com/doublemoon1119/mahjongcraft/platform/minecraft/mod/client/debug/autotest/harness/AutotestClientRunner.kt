@@ -274,7 +274,8 @@ internal class AutotestClientRunner(
      * - 兩邊實際完成的加速刻數記為 `tickLease` 計時，整步都在基準間隔進行的步驟看得出來。
      * - 閘門每個條件成立的刻結束次數記為 `gateClosed` 計時，看得出這一步因哪個條件以原速進行。
      * - 沒有開著的整合伺服器時以原速執行。
-     * - 結束時（含失敗與取消）步驟留下的觀察暫停一律放行，並記為一項失敗的檢查，見 [checkWorldReleased]。
+     * - 結束時（含失敗與取消）步驟留下的觀察暫停一律放行、逾時擋住一律關掉，並各記為一項失敗的檢查，見 [checkWorldReleased] 與
+     *   [AutotestContext.checkDecisionTimeoutsReleased]。
      *
      * @param client 目前客戶端。
      * @param step 要執行的步驟。
@@ -284,7 +285,10 @@ internal class AutotestClientRunner(
         try {
             runLeased(client, step, context)
         } finally {
-            withContext(NonCancellable) { context.checkWorldReleased() }
+            withContext(NonCancellable) {
+                context.checkWorldReleased()
+                context.checkDecisionTimeoutsReleased()
+            }
         }
     }
 

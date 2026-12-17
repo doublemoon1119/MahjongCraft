@@ -297,6 +297,7 @@ class ServerSession(
             offlinePause = offlineMatchPause,
             gameplayAdmission = ports.gameplayAdmission,
             timerHold = ports.decisionTimerHold,
+            timeoutHold = ports.decisionTimeoutHold,
         )
     }
 

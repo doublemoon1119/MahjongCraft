@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tickrate.AutotestFreezeNotices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tickrate.AutotestObservationPauses
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tickrate.AutotestTickRateOwners
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DecisionTimeoutHolds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DecisionTimerHolds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.EntitySpawnRefusals
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.HumanCommandObservers
@@ -105,6 +106,7 @@ class DebugDevelopmentEntrypoint : MahjongCraftDevelopmentEntrypoint {
             register(debug.drawAttempts)
         }
         assembly.get<DecisionTimerHolds>().register(debug.decisionTimerHold)
+        assembly.get<DecisionTimeoutHolds>().register(debug.decisionTimeoutHold)
         assembly.get<InitialDealProbes>().register(debug.dealOccupant)
         assembly.get<ReturnToRoomHolds>().register(debug.returnGate)
         assembly.get<HumanCommandObservers>().register(debug.humanCommands)

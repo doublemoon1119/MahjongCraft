@@ -81,6 +81,20 @@ internal class AutotestContext(
     /** 目前步驟的檢查。遊戲關閉時由另一條執行緒複製，所以是同步的清單。 */
     val checks: MutableList<AutotestCheck> = Collections.synchronizedList(mutableListOf())
 
+    /** 步驟開著、還沒關的逾時擋住，見 [checkDecisionTimeoutsReleased]。只在用戶端主執行緒讀寫。 */
+    val decisionTimeoutHolds: MutableSet<AutoCloseable> = mutableSetOf()
+
+    /**
+     * 步驟結束時確認沒有留下逾時擋住：留下的一律關掉，並記為一項失敗的檢查。
+     */
+    fun checkDecisionTimeoutsReleased() {
+        if (decisionTimeoutHolds.isEmpty()) return
+        val left = decisionTimeoutHolds.size
+        decisionTimeoutHolds.toList().forEach(AutoCloseable::close)
+        decisionTimeoutHolds.clear()
+        check("The step releases its decision timeout holds", passed = false, detail = "$left left open")
+    }
+
     /** 目前步驟的截圖檔名。遊戲關閉時由另一條執行緒複製，所以是同步的清單。 */
     val screenshots: MutableList<String> = Collections.synchronizedList(mutableListOf())
 
