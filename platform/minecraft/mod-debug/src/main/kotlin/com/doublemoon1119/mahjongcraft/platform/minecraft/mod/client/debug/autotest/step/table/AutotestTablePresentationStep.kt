@@ -15,6 +15,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.whileWorldHeld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.applyRoomSettings
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.awaitMatchReturn
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.awaitWhileMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.offeredActions
@@ -31,6 +33,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.presentation.recordTableContent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.presentation.saveTablePresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.presentation.waitUntilTablePresentationsRemoved
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.VenueSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.WinSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongSoundTimelineEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
@@ -346,6 +351,8 @@ internal object AutotestTablePresentationStep : AutotestStep {
         val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result" }
         if (!check("The held-work scenario loads", answered && feedback.succeeded, detail)) return
         if (!check("The held-work scenario presentation finishes", waitUntilTableIdle())) return
+        val matchId = AutotestWorldServices.services().authoritativeStore.state.value.games[tableId]?.matchId
+        if (!check("The held-work scenario has a game at the table", matchId != null) || matchId == null) return
         val riichi = waitForAction(RiichiGameAction.Riichi.id)
         if (!check("Riichi is offered", riichi != null, offeredActions()) || riichi == null) return
 
@@ -358,8 +365,10 @@ internal object AutotestTablePresentationStep : AutotestStep {
         spawnFault.fail(tableId, ACTION_SOUND_SOURCE) { actionSoundSpawns.incrementAndGet() }
         try {
             if (!check("Riichi is accepted", submit(riichi))) return
-            val held = waitUntil { gate.held(tableId).any { it.operation == TABLE_STEPS_OPERATION } }
-            if (!check("The riichi table steps wait before their check", held, gate.held(tableId).toString())) return
+            val held = awaitWhileMatchAt("The riichi table steps wait before their check", tableId, matchId) {
+                gate.held(tableId).any { it.operation == TABLE_STEPS_OPERATION }
+            }
+            if (!held) return
             onServer { _ -> active.invalidate(tableId, checkNotNull(AutotestWorldServices.services().authoritativeStore.state.value.games[tableId]).matchId) }
             gate.open(tableId)
             if (!check("The held riichi presentation finishes", waitUntilTableIdle())) return
@@ -378,7 +387,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
             condition = { server -> winSettlements(server, tableId).any { it.displayConfirmed } },
             trigger = {
                 val accepted = check("Tsumo is accepted", submit(tsumo))
-                if (accepted) check("The tsumo call is voiced", waitUntil { soundsSince(baseline).any { it == RiichiGameActionVoiceSoundIds.TSUMO } })
+                if (accepted) awaitWhileMatchAt("The tsumo call is voiced", tableId, matchId) { soundsSince(baseline).any { it == RiichiGameActionVoiceSoundIds.TSUMO } }
                 accepted
             },
             observe = { check("The win settlement is confirmed and shown", clientWinSettlements(tableId).any { it.displayConfirmed }) },
@@ -388,7 +397,18 @@ internal object AutotestTablePresentationStep : AutotestStep {
         val saved = onServer { server -> winSettlements(server, tableId).map(::saveTablePresentation) }
         if (!check("The win settlement is on the server", saved.isNotEmpty())) return
         if (!check("The table returns to its room", endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest aborts during the win settlement"))) return
-        check("The win settlement is removed with the match", waitUntil { onServer { server -> winSettlements(server, tableId).isEmpty() } })
+        // 回房的正式清除對這一場執行過之後，結算面板不會再被移除。
+        val clears = AutotestWorldServices.debug().removedMatchClears
+        awaitCheck("The win settlement is removed with the match", "the win settlement removal") {
+            onServer { server ->
+                val left = winSettlements(server, tableId).size
+                when {
+                    left == 0 -> AutotestWaitOutcome.Ready(Unit)
+                    clears.wasCleared(tableId, matchId) -> AutotestWaitOutcome.Failed("$left win settlements are left after the match was cleared")
+                    else -> AutotestWaitOutcome.Pending("$left win settlements, the match is not cleared yet")
+                }
+            }
+        }
         checkReloadedTablePresentationsNeverShown(saved, "of an aborted match")
     }
 
@@ -413,18 +433,31 @@ internal object AutotestTablePresentationStep : AutotestStep {
         returnGate.arm(tableId)
         try {
             val started = startAutomaticOneHandMatch(tableId, checkNotNull(original)) ?: return
-            val held = waitUntil { returnGate.heldMatch(tableId) == started.matchId }
-            if (!check("[$name] The match ends and waits before returning to the room", held, "held ${returnGate.heldMatch(tableId)}")) return
+            val held = awaitWhileMatchAt("[$name] The match ends and waits before returning to the room", tableId, started.matchId) {
+                returnGate.heldMatch(tableId) == started.matchId
+            }
+            if (!held) return
             val key = onServer { _ -> services.activeTablePresentations.current(tableId) }
             if (!check("[$name] The ended match has a presentation key", key != null)) return
             val saved = onServer { server -> soundTimelineBoundTo(server, tableId, checkNotNull(key)) }
             val recorded = recordTableContent(name, tableId, started.matchId) ?: return
             check("[$name] The match has table objects before the room return", recorded.props.isNotEmpty())
             returnGate.release(tableId)
-            if (!check("[$name] The table returns to its room", waitUntil { services.roomRepository.getRoom(tableId) != null })) return
-            // 回房提交之後才排入正式清除，先等到它對這一場執行過。
+            if (!awaitMatchReturn(tableId, started.matchId)) return
+            // 回房提交之後才排入正式清除，先等到它對這一場執行過。牌桌已不是這一場回來的房間時清除不會再來。
             val clears = AutotestWorldServices.debug().removedMatchClears
-            if (!check("[$name] The ended match's resources are cleared", waitUntil { onServer { _ -> clears.wasCleared(tableId, started.matchId) } })) return
+            val cleared = awaitServerOutcome(
+                operation = "[$name] the ended match's clear",
+                sample = { server -> clears.wasCleared(tableId, started.matchId) to VenueSnapshot.read(AutotestWorldServices.services(server), tableId) },
+                evaluate = { (wasCleared, venue) ->
+                    when {
+                        wasCleared -> AutotestWaitOutcome.Ready(Unit)
+                        venue.game != null || venue.room?.lastMatchId != started.matchId -> AutotestWaitOutcome.Failed("The table moved on before the clear: $venue")
+                        else -> AutotestWaitOutcome.Pending("Not cleared yet")
+                    }
+                },
+            )
+            if (!check("[$name] The ended match's resources are cleared", cleared is AutotestWaitResult.Ready, (cleared as? AutotestWaitResult.Failed)?.reason)) return
             if (!checkTableCleared(name, tableId, key, recorded)) return
             checkReloadedTablePresentationsNeverShown(listOf(saved), "of a match that returned to its room")
         } finally {
