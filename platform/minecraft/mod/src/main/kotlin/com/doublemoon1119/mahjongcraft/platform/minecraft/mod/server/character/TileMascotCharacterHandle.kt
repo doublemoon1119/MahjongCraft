@@ -1,8 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatRequest
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.AiCharacterAction
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.AiCharacterDiscardAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.AiCharacterHandle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongBotEntity
 
@@ -20,8 +21,8 @@ internal class TileMascotCharacterHandle(
 
     override fun release() = Unit
 
-    override fun animate(actionId: String) {
-        if (actionId == AiCharacterActionIds.DISCARD) entity.swingHand()
+    override fun animate(action: AiCharacterAction) {
+        if (action is AiCharacterDiscardAction) entity.swingHand()
     }
 
     override fun seatAssigned(request: SeatRequest) {

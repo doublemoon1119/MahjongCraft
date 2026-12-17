@@ -487,8 +487,10 @@ already removed entity.
 
 ### Cosmetic feedback
 
-A successful discard can request `AiCharacterActionIds.DISCARD`. Unknown visual action IDs may be
-ignored. These callbacks never submit a game command, change legal actions, or delay match progress.
+`animate` receives an `AiCharacterAction`. Each kind of action is its own class with the fields it
+needs; a successful discard sends `AiCharacterDiscardAction` with the tile's public hand and river
+positions. Adapters check the type to read the fields, and may ignore unknown actions or react to
+their `id` only. Actions carry only public information. These callbacks never submit a game command, change legal actions, or delay match progress.
 `seatAssigned` supplies the current assigned seat and facing, including after a roster change.
 A borrowed adapter decides how to react or return; MahjongCraft does not force a nearby dismounted
 actor back into position. The callback must return promptly, so navigation belongs in the adapter's

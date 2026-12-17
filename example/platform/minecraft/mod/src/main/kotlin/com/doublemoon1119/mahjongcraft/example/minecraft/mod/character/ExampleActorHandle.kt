@@ -2,9 +2,10 @@ package com.doublemoon1119.mahjongcraft.example.minecraft.mod.character
 
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleChairSeatEntity
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleCushionEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatRequest
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.AiCharacterAction
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.AiCharacterDiscardAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.AiCharacterHandle
 import net.minecraft.core.Rotations
 import net.minecraft.util.Mth
@@ -72,8 +73,8 @@ internal class ExampleActorHandle(
     }
 
     /** 只有已成立出牌觸發右臂回饋。 */
-    override fun animate(actionId: String) {
-        if (actionId == AiCharacterActionIds.DISCARD) actor.animateDiscard()
+    override fun animate(action: AiCharacterAction) {
+        if (action is AiCharacterDiscardAction) actor.animateDiscard()
     }
 
     /** 只小幅轉動頭部，不扭轉整個身體，也不讀取任何隱藏牌。 */

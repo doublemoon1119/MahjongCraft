@@ -42,11 +42,11 @@ interface AiCharacterHandle {
     fun seatAssigned(request: SeatRequest) = Unit
 
     /**
-     * 回應已成立操作的視覺回饋，不送出遊戲命令。不認識的識別碼可忽略。
+     * 回應已成立操作的視覺回饋，不送出遊戲命令。不認識的操作可忽略，或只依它的識別碼做通用反應。
      *
-     * @param actionId 完整 namespaced 視覺動作識別碼。
+     * @param action 已成立的操作，以型別判斷讀取該操作的欄位，例如 [AiCharacterDiscardAction]。
      */
-    fun animate(actionId: String) = Unit
+    fun animate(action: AiCharacterAction) = Unit
 
     /**
      * 更新注視目標。只包含公開位置。adapter 可平順轉頭或忽略，不能據此改變遊戲決策。

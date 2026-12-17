@@ -2,7 +2,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
@@ -16,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSeatRiders
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.AiCharacterContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.AiCharacterDiscardAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.ManagedTileEntityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
@@ -454,12 +454,13 @@ class AiCharacterManager internal constructor(
     }
 
     /**
-     * 一次已成立捨牌的回饋。目標必須來自牌河配置，不能使用飛行前的私人手牌位置。
+     * 一次已成立捨牌的回饋。兩個位置都是旁人看得到的牌的位置，不含牌面。
      *
      * @param tableId 桌子 UUID。
      * @param matchId 捨牌所屬的場次。場地目前不是這一場時不記錄。
      * @param seatIndex 已成立動作的公開席位。
      * @param tileId 已成立的捨牌 UUID。
+     * @param source 這張牌打出前在手牌區的位置。
      * @param target 已公開的牌河目標位置。
      */
     fun onDiscard(
@@ -467,13 +468,14 @@ class AiCharacterManager internal constructor(
         matchId: Uuid,
         seatIndex: Int,
         tileId: Uuid,
+        source: Vec3,
         target: Vec3,
     ) {
         if (activeServer == null) return
         val game = persistence.characterSnapshot()?.authoritative?.games?.get(tableId)?.takeIf { it.matchId == matchId } ?: return
         val playerId = game.tableState.players.getOrNull(seatIndex)?.id ?: return
         recentDiscards[tableId] = AiCharacterDiscardLook(matchId, tileId, target, ticks + DISCARD_LOOK_TICKS)
-        bindings.find(tableId, playerId)?.let { actor -> callback(actor, ANIMATE_CALLBACK) { actor.handle.animate(AiCharacterActionIds.DISCARD) } }
+        bindings.find(tableId, playerId)?.let { actor -> callback(actor, ANIMATE_CALLBACK) { actor.handle.animate(AiCharacterDiscardAction(from = source, to = target)) } }
     }
 
     /**

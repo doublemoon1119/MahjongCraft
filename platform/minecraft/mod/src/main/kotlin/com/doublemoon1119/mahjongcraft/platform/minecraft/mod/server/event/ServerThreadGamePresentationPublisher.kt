@@ -550,8 +550,16 @@ class ServerThreadGamePresentationPublisher(
             val tile = ManagedTileEntityIds.find(world, matchId, motion.tileId) ?: return@forEach
             tile.showActionPopup(TileActionPopupKind.DISCARD, landingTime, landingTime + TileAnimationSteps.ACTION_POPUP_DURATION_TICKS)
             val seatIndex = state.players.indexOfFirst { it.id == motion.toRow.ownerId }
-            if (seatIndex >= 0) {
-                characters.onDiscard(tableId = gameId, matchId = matchId, seatIndex = seatIndex, tileId = motion.tileId, target = Vec3(motion.to.x, motion.to.y, motion.to.z))
+            val from = motion.from
+            if (seatIndex >= 0 && from != null) {
+                characters.onDiscard(
+                    tableId = gameId,
+                    matchId = matchId,
+                    seatIndex = seatIndex,
+                    tileId = motion.tileId,
+                    source = Vec3(from.x, from.y, from.z),
+                    target = Vec3(motion.to.x, motion.to.y, motion.to.z),
+                )
             }
         }
         flights.filter { it.toRow.region == TileRegion.MELD || it.toRow.region == TileRegion.SET_ASIDE }

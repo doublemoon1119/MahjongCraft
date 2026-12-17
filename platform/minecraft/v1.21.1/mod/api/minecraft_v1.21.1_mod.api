@@ -1,3 +1,7 @@
+public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/v0/AiCharacterAction {
+	public abstract fun getId ()Ljava/lang/String;
+}
+
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/v0/AiCharacterCapabilityDefinition {
 	public fun <init> (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/v0/AiCharacterProvider;)V
 	public final fun getId ()Ljava/lang/String;
@@ -18,8 +22,18 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/ch
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/v0/AiCharacterContext$Companion {
 }
 
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/v0/AiCharacterDiscardAction : com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/v0/AiCharacterAction {
+	public fun <init> (Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFrom ()Lnet/minecraft/world/phys/Vec3;
+	public fun getId ()Ljava/lang/String;
+	public final fun getTo ()Lnet/minecraft/world/phys/Vec3;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/v0/AiCharacterHandle {
-	public fun animate (Ljava/lang/String;)V
+	public fun animate (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/v0/AiCharacterAction;)V
 	public abstract fun getEntity ()Lnet/minecraft/world/entity/Entity;
 	public abstract fun getOwnership ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/character/v0/AiCharacterOwnership;
 	public fun lookAt (Lnet/minecraft/world/phys/Vec3;)V
