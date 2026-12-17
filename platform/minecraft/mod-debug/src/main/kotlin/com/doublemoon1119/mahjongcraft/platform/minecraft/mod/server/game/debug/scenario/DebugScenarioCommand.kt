@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatch
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomError
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.ManagedTileEntityIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.replyingOnFailure
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioLoadResult
@@ -164,7 +165,7 @@ class DebugScenarioCommand(
     }
 
     /**
-     * 驗證玩家來源，排程情境工作，並在工作完成後輸出結果。
+     * 驗證玩家來源，排程情境工作，並在工作完成後輸出結果。工作失敗時回覆失敗，見 [replyingOnFailure]。
      *
      * @param context 指令來源與情境 ID 引數。
      * @param operation 接收玩家 UUID 與情境 ID 的載入或重建工作。
@@ -181,7 +182,7 @@ class DebugScenarioCommand(
         }
         val scenarioId = ResourceLocationArgument.getId(context, SCENARIO_ID_ARGUMENT).toString()
         scope.launch {
-            val result = operation(player.uuid.toKotlinUuid(), scenarioId)
+            val result = replyingOnFailure(source, dispatchers) { operation(player.uuid.toKotlinUuid(), scenarioId) }
             withContext(dispatchers.main) {
                 when (result) {
                     is DebugGameScenarioLoadResult.Success -> source.sendSuccess(

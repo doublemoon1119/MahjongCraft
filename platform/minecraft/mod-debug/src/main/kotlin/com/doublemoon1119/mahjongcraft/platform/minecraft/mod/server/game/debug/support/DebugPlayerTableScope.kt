@@ -130,7 +130,8 @@ class DebugPlayerTableScope(
     }
 
     /**
-     * 解析呼叫者的牌桌後，在協程中執行 [action]，再回到 main thread 送出它回傳的訊息；呼叫者沒有入座時告知。
+     * 解析呼叫者的牌桌後，在協程中執行 [action]，再回到 main thread 送出它回傳的訊息；呼叫者沒有入座時告知。[action] 失敗時回覆
+     * 失敗，見 [replyingOnFailure]。
      *
      * @param source 指令呼叫來源。
      * @param action 以牌桌與玩家識別碼產生回饋文字。
@@ -143,8 +144,7 @@ class DebugPlayerTableScope(
         val player = requirePlayer(source) ?: return COMMAND_FAILURE
         scope.launch {
             val playerId = player.uuid.toKotlinUuid()
-            val tableId = membershipRepository.getVenueId(playerId)
-            val message = tableId?.let { id -> action(id, playerId) }
+            val message = replyingOnFailure(source, dispatchers) { membershipRepository.getVenueId(playerId)?.let { id -> action(id, playerId) } }
             withContext(dispatchers.main) {
                 if (message == null) {
                     sendNotSeated(source)
