@@ -6,10 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraf
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.AppliedActionScoring
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequest
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationWinner
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.SettledWinPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistry
@@ -17,9 +14,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.declaration.DeclareKanUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.declaration.DeclareTileSetAsideUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHistoryDraft
-import com.doublemoon1119.mahjongcraft.flow.server.game.history.actionScoredHistoryDraft
-import com.doublemoon1119.mahjongcraft.flow.server.game.history.winSettlementHistoryDetails
-import com.doublemoon1119.mahjongcraft.flow.server.game.history.winSettlementWinningTileId
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinSettlementPresentationRequestFactory
@@ -133,45 +127,7 @@ class RespondToRobbingUseCase(
                                     ),
                                 ),
                             )
-                            resolution.declarerId?.let { declarerId ->
-                                resolution.scoring?.let { add(actionScoredHistoryDraft(it)) }
-                                if (resolution.drawnTiles.isNotEmpty()) {
-                                    add(
-                                        element = acceptedActionHistoryDraft(
-                                            actorPlayerId = declarerId,
-                                            action = GameAction.Draw,
-                                            before = before,
-                                            after = after,
-                                            affectedTileIds = resolution.drawnTiles.map { it.id },
-                                        ),
-                                    )
-                                }
-                                resolution.followUp?.let { addAll(it.historyDrafts(declarerId, before, after)) }
-                            }
-                            resolution.abortiveDrawReason?.let { reason ->
-                                add(
-                                    element = acceptedActionHistoryDraft(
-                                        actorPlayerId = resolution.abortiveDrawActorId,
-                                        action = GameAction.ExhaustiveDraw(reason),
-                                        before = before,
-                                        after = after,
-                                    ),
-                                )
-                            }
-                            resolution.settlement?.let { settlement ->
-                                add(
-                                    element = HistoryEventDraft(
-                                        actorPlayerId = resolution.ronDiscarderId,
-                                        fact = HistoryFact.WinSettled(
-                                            outcomeId = settlement.outcomeId,
-                                            winDetails = winSettlementHistoryDetails(settlement),
-                                            responsiblePlayerIds = listOfNotNull(resolution.ronDiscarderId),
-                                            winningTileId = winSettlementWinningTileId(settlement),
-                                        ),
-                                        extensionDataUnavailable = settlement.detailsUnavailable,
-                                    ),
-                                )
-                            }
+                            addAll(resolution.resolutionHistoryDrafts(resolution.declarerId, before, after))
                         }
                     } else {
                         emptyList()
@@ -367,28 +323,9 @@ class RespondToRobbingUseCase(
 
         if (outcome is Outcome.Error) return outcome
         val result = (outcome as Outcome.Success).value
-        val newState = result.tableState
 
-        // 建構胡牌演出內容並寫進交接槽——搶槓成功時 result.ronWinnerIds 可能不只一人，打包成同一筆；
-        // winningTileId 對每位贏家來說都是同一張被搶的加槓/暗槓牌。刻意不直接發布，理由同 DeclareTsumoUseCase。
-        result.ronWinningTileId?.let { winningTileId ->
-            val presentation = SettledWinPresentation(
-                winnerPlayerIds = result.ronWinnerIds,
-                celebration = WinCelebrationRequest(
-                    winningTileId = winningTileId,
-                    isTsumo = false,
-                    revealsWinnerHands = true,
-                    winners = result.ronWinnerIds.map { winnerId ->
-                        WinCelebrationWinner(
-                            seatIndex = newState.players.indexOfFirst { it.id == winnerId },
-                            cueIds = result.ronResolutions[winnerId]?.let {
-                                winCelebrationCueResolverRegistry.resolve(result.ruleModuleId.orEmpty(), it.handValueResult)
-                            }.orEmpty(),
-                        )
-                    },
-                ),
-                settlement = checkNotNull(result.settlement),
-            )
+        // 胡牌演出內容寫進交接槽，刻意不直接發布，理由同 DeclareTsumoUseCase。
+        result.settledWinPresentation(winCelebrationCueResolverRegistry)?.let { presentation ->
             credential?.let { winPresentationHandoff.stage(it, presentation) }
         }
 
@@ -441,21 +378,21 @@ class RespondToRobbingUseCase(
      * @property abortiveDrawActorId 記錄途中流局動作的玩家識別碼，即被搶的宣告者。沒有流局時為 null。
      */
     private data class RobbingResult(
-        val tableState: TableState,
-        val drawnTiles: List<IdentifiedTile> = emptyList(),
-        val scoring: AppliedActionScoring? = null,
-        val followUp: DrawFollowUpApplier.Result? = null,
+        override val tableState: TableState,
+        override val drawnTiles: List<IdentifiedTile> = emptyList(),
+        override val scoring: AppliedActionScoring? = null,
+        override val followUp: DrawFollowUpApplier.Result? = null,
         val declarerId: Uuid? = null,
-        val ronWinnerIds: Set<Uuid> = emptySet(),
-        val ronWinningTileId: Uuid? = null,
-        val ronResolutions: Map<Uuid, WinResolutionResult> = emptyMap(),
-        val ruleModuleId: String? = null,
-        val ronDiscarderId: Uuid? = null,
-        val settlement: WinSettlementPresentationRequest? = null,
+        override val ronWinnerIds: Set<Uuid> = emptySet(),
+        override val ronWinningTileId: Uuid? = null,
+        override val ronResolutions: Map<Uuid, WinResolutionResult> = emptyMap(),
+        override val ruleModuleId: String? = null,
+        override val ronDiscarderId: Uuid? = null,
+        override val settlement: WinSettlementPresentationRequest? = null,
         val steps: List<TableStep>? = null,
-        val abortiveDrawReason: ExhaustiveDrawReason? = null,
-        val abortiveDrawActorId: Uuid? = null,
-    ) {
+        override val abortiveDrawReason: ExhaustiveDrawReason? = null,
+        override val abortiveDrawActorId: Uuid? = null,
+    ) : ReactionWindowResult {
         /** 這次回應是否結束了搶和視窗：全員放過而動作成立、有人搶和成功，或依一炮多響設定流局。 */
         val windowResolved: Boolean
             get() = declarerId != null || ronWinningTileId != null || abortiveDrawReason != null
