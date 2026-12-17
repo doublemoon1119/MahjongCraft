@@ -309,4 +309,10 @@ class MinecraftServerConfigTomlCodecTest {
         }
         assertTrue(failure.message.orEmpty().contains("allowed values"))
     }
+
+    /** 伺服器設定檔不用日期時間型別，理由見 [tomlDateTimeTypes]。 */
+    @Test
+    fun `server config uses no date time types`() {
+        assertEquals(emptySet(), codec.descriptor.tomlDateTimeTypes())
+    }
 }

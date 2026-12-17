@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigTomlCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
@@ -15,6 +16,7 @@ import java.util.UUID
  *
  * - 第一段結束前只改設定檔（關閉物理碰撞），不重新載入：當次有效的設定仍開啟碰撞。牌的碰撞值不存檔，回載時由設定套用。
  *   同時記下一張世界中現有的牌。設定檔在每次執行前由範本重新產生，開始時一定開啟碰撞。
+ * - 第一段也把當次有效的設定輸出成 TOML 再讀回，確認載入器提供的 kotlinx-datetime 版本下設定檔能讀也能寫。
  * - 第二段那張牌：實體非同步載入，時間無法控制。記下載入當下的准入階段、當下的有效設定與牌的碰撞值：
  *   - 載入當下牌的碰撞值必須等於當下的有效設定；
  *   - 讀完設定之後，牌一定是關閉碰撞。
@@ -40,6 +42,9 @@ internal class AutotestCollisionConfig {
      */
     fun AutotestServerContext.disableCollisionInFile(server: MinecraftServer, world: WorldEntryServices) {
         val path = world.configManager.path
+        val current = world.configManager.current
+        val roundTrip = runCatching { MinecraftServerConfigTomlCodec().decode(world.configManager.formattedCurrentToml()) }
+        check("The server config writes TOML that reads back the same", roundTrip.getOrNull() == current, "${roundTrip.exceptionOrNull() ?: roundTrip.getOrNull()}")
         val tile = server.overworld().allEntities.filterIsInstance<MahjongTileEntity>().firstOrNull { it.physicalCollisionEnabled }
         if (!check("A tile with physical collision exists before shutdown", tile != null)) return
         recordedTile = checkNotNull(tile).uuid

@@ -5,6 +5,7 @@ import com.akuleshov7.ktoml.TomlInputConfig
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encodeToString
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.milliseconds
@@ -21,6 +22,9 @@ class MinecraftServerConfigTomlCodec {
             allowEmptyToml = false,
         ),
     )
+
+    /** 設定檔根節點的結構，供測試確認沒有用到 ktoml 的日期時間型別（見 [tomlDateTimeTypes]）。 */
+    internal val descriptor: SerialDescriptor = MinecraftServerConfigTomlDto.serializer().descriptor
 
     /**
      * 將 [content] 解碼並驗證成完整的 [MinecraftServerConfig]。

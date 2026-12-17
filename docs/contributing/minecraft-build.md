@@ -89,6 +89,16 @@ modules. General Gradle configuration, targets, examples and CI are in [Build](b
   target lists in `provided-versions`, such as the Kotlin standard library a Kotlin loader ships, and the SLF4J
   that Minecraft ships. A provided name without known modules fails the build, so a new provided library
   also needs its modules in build-logic.
+- kotlinx-datetime is bundled only because ktoml needs it. ktoml 0.7.1 still refers to the old
+  `kotlinx.datetime.Instant` that kotlinx-datetime 0.7.0 removed, so `libs` uses the compatibility release
+  that keeps it. Fabric Language Kotlin ships kotlinx-datetime 0.8.0 and Fabric loads only the newer copy, so
+  on Fabric the bundled copy is unused and the old type is missing; Kotlin for Forge ships none, so Forge and
+  NeoForge use the bundled copy. Config files read with ktoml therefore must not use date or time types: the
+  config tests check this with `tomlDateTimeTypes`, and the server test writes and reads back the server
+  config on every target. Once ktoml releases a version that includes
+  https://github.com/orchestr7/ktoml/pull/404, which moves to `kotlin.time.Instant` and makes
+  kotlinx-datetime optional, upgrade ktoml and remove the kotlinx-datetime entries from `libs`, the bundled
+  library list and `tomlDateTimeTypes` together.
 - External Kotlin multiplatform libraries use their `jvm-` entries in `libs`, for example `jvm-koin-core`,
   because some packaging cannot identify the JVM variant that a common coordinate redirects to. Other modules
   keep the common coordinates.

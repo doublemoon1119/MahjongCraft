@@ -78,6 +78,8 @@ abstract class MinecraftModLibrariesExtension(private val project: Project) {
         val EXTERNAL_LIBRARY_ALIASES: List<String> = listOf(
             "jvm-koin-core",
             "jvm-ktoml-core",
+            // ktoml 需要的相容版，Forge 與 NeoForge 使用。
+            // 移除條件：ktoml 發布包含 https://github.com/orchestr7/ktoml/pull/404 的版本後，與 libs 中的項目一起移除。
             "jvm-kotlinx-datetime",
             "exposed-core",
             "exposed-jdbc",

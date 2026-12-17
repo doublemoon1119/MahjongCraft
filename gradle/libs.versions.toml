@@ -24,6 +24,10 @@ kotlin = "2.4.20"
 kotlin-api-version = "2.4"
 kotlinx-coroutines = "1.11.0"
 kotlinx-serialization = "1.11.0"
+# ktoml 0.7.1 仍引用 kotlinx-datetime 0.7.0 起移除的舊 kotlinx.datetime.Instant，所以用保留舊型別的相容版。Fabric Language
+# Kotlin 附帶 0.8.0 並蓋過這一份，Forge 與 NeoForge 則使用這一份；設定檔因此不能用日期時間型別（見 tomlDateTimeTypes）。
+# 移除條件：ktoml 發布包含 https://github.com/orchestr7/ktoml/pull/404 的版本後升級 ktoml，移除這個項目、它的函式庫項目與
+# tomlDateTimeTypes。
 kotlinx-datetime = "0.7.1-0.6.x-compat"
 ktoml = "0.7.1"
 exposed = "1.5.0"
