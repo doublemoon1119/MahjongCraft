@@ -8,6 +8,15 @@
 # Singleplayer worlds use separate configuration files.
 # Dedicated servers keep this configuration across world changes.
 
+[rules]
+
+# Rule module IDs that players can choose for new rooms and start matches with.
+# An empty list opens every rule. The first listed rule replaces the default rule when the default is not listed.
+# Unknown IDs are logged as warnings and ignored; if none of the listed IDs is known, every rule stays open.
+# Closing a rule does not stop matches already in progress, and saves and replays of it keep working.
+# Example: selectable = ["mahjongcraft:riichi", "mahjongcraft:taiwan"]
+selectable = []
+
 [player-disconnection]
 
 # Controls what happens to a player's seat after disconnecting from a game that has not started.

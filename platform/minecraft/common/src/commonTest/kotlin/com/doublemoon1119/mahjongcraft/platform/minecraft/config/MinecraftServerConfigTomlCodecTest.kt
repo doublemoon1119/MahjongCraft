@@ -167,6 +167,16 @@ class MinecraftServerConfigTomlCodecTest {
         assertTrue(codec.encode(MinecraftServerConfig()).contains("[history.sqlite]"))
     }
 
+    /** `[rules]` 的開放規則清單照設定的順序讀出，沒寫時代表全部開放。 */
+    @Test
+    fun `test selectable rules keep their order`() {
+        val config = codec.decode("[rules]\nselectable = [\"mahjongcraft:taiwan\", \"mahjongcraft:riichi\"]")
+
+        assertEquals(listOf("mahjongcraft:taiwan", "mahjongcraft:riichi"), config.selectableRuleModuleIds)
+        assertEquals(emptyList(), codec.decode("[rules]").selectableRuleModuleIds)
+        assertEquals(config, codec.decode(codec.encode(config)))
+    }
+
     /** 歷史資料設定的時間預設值與位元組換算。 */
     @Test
     fun `test history defaults use expected durations`() {
@@ -253,7 +263,7 @@ class MinecraftServerConfigTomlCodecTest {
         val encoded = codec.encode(expected)
 
         assertEquals(expected, codec.decode(encoded))
-        assertTrue(encoded.startsWith("[player-disconnection]"))
+        assertTrue(encoded.startsWith("[rules]"))
         assertTrue("#" !in encoded)
     }
 

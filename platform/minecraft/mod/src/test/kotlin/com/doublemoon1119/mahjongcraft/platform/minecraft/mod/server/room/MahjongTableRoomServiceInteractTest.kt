@@ -190,7 +190,7 @@ class MahjongTableRoomServiceInteractTest {
                     }
                 },
             ),
-            defaultGameConfigProvider = { error("A seated player does not create a room") },
+            selectableRules = allocate(),
             createRoom = allocate(),
             joinRoom = allocate(),
             leaveRoom = allocate(),

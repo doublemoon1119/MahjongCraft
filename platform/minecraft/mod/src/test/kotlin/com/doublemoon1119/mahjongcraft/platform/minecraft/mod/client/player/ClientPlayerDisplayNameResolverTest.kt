@@ -160,7 +160,7 @@ class ClientPlayerDisplayNameResolverTest {
 
         assertEquals(listOf("AI 1", "AI 2"), listOf(east, south).map { names.resolve(table, it.toString(), true) })
 
-        state.apply(TableOccupancyPayloadDto(table.toString(), "minecraft:overworld", 0, 64, 0))
+        state.apply(TableOccupancyPayloadDto(table.toString(), "minecraft:overworld", 0, 64, 0, emptyList()))
         assertEquals(listOf("AI 2", "AI 1"), listOf(east, south).map { names.resolve(table, it.toString(), true) })
 
         state.applyRoomView(

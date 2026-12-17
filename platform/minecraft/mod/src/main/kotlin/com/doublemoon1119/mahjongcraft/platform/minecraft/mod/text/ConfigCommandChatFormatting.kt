@@ -43,6 +43,19 @@ fun serverConfigEntries(config: MinecraftServerConfig): List<ConfigPresentationE
  */
 fun serverConfigSections(config: MinecraftServerConfig): List<ConfigPresentationSection> = listOf(
     ConfigPresentationSection(
+        name = Component.translatable(MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_RULES),
+        entries = listOf(
+            element = ConfigPresentationEntry(
+                name = Component.translatable(MinecraftConfigCommandKeys.RULES_SELECTABLE),
+                displayedValue = if (config.selectableRuleModuleIds.isEmpty()) {
+                    Component.translatable(MinecraftConfigCommandKeys.RULES_SELECTABLE_ALL)
+                } else {
+                    Component.literal(config.selectableRuleModuleIds.joinToString(", "))
+                },
+            ),
+        ),
+    ),
+    ConfigPresentationSection(
         name = Component.translatable(MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_PLAYER_DISCONNECTION),
         entries = listOf(
             ConfigPresentationEntry(

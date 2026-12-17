@@ -55,6 +55,7 @@ class MinecraftServerConfigTomlCodec {
 /**
  * TOML 根節點，只負責穩定的設定檔結構。
  *
+ * @property rules 開放哪些規則的設定。
  * @property playerDisconnection 尚未開始的遊戲之玩家斷線設定。
  * @property inactivePlayers 所有真人都只有逾時代打時結束對局的設定。
  * @property offlinePlayers 所有真人都離線時暫停對局的設定。
@@ -65,6 +66,7 @@ class MinecraftServerConfigTomlCodec {
  */
 @Serializable
 private data class MinecraftServerConfigTomlDto(
+    val rules: RulesTomlDto = RulesTomlDto(),
     @SerialName("player-disconnection")
     val playerDisconnection: PlayerDisconnectionTomlDto = PlayerDisconnectionTomlDto(),
     @SerialName("inactive-players")
@@ -132,6 +134,7 @@ private data class MinecraftServerConfigTomlDto(
         ),
         mahjongTilePhysicalCollisionEnabled = mahjongTile.physicalCollisionEnabled,
         history = history.toConfig(),
+        selectableRuleModuleIds = rules.selectable,
     )
 
     /** 建立反映目前 runtime config 的完整 TOML DTO。 */
@@ -143,6 +146,7 @@ private data class MinecraftServerConfigTomlDto(
          * @return 不額外驗證欄位值的 TOML 資料。
          */
         fun fromConfig(config: MinecraftServerConfig): MinecraftServerConfigTomlDto = MinecraftServerConfigTomlDto(
+            rules = RulesTomlDto(selectable = config.selectableRuleModuleIds),
             playerDisconnection = PlayerDisconnectionTomlDto(
                 policy = config.disconnectedPlayerPolicy.configValue,
                 timeoutSeconds = config.disconnectedPlayerTimeout.inWholeSeconds,
@@ -161,6 +165,16 @@ private data class MinecraftServerConfigTomlDto(
         )
     }
 }
+
+/**
+ * 開放哪些規則的 TOML 欄位。
+ *
+ * @property selectable 可以開新房間、選用與開局的規則模組 ID。空清單代表全部開放。
+ */
+@Serializable
+private data class RulesTomlDto(
+    val selectable: List<String> = emptyList(),
+)
 
 /**
  * 尚未開始的遊戲之玩家斷線 TOML 欄位。

@@ -25,10 +25,12 @@ import kotlin.uuid.Uuid
  *
  * @property location 最近一次開啟回覆帶來的桌子位置。
  * @property pendingOpen 開啟回覆在任何桌子內容之前到達，等第一份內容套用後才開啟畫面。
+ * @property selectableRuleModuleIds 最近一次開啟回覆帶來的伺服器開放規則。
  */
 private data class ClientTableInteraction(
     val location: TableLocation,
     val pendingOpen: Boolean,
+    val selectableRuleModuleIds: List<String>,
 )
 
 /**
@@ -99,6 +101,14 @@ class ClientMahjongStateStore(
             gameConfig = game?.config,
         )
     }
+
+    /**
+     * 查詢伺服器開放、房間畫面可以選的規則，來自最近一次開啟這張桌子的回覆。
+     *
+     * @param tableId 桌子 UUID。
+     * @return 開放的規則模組 ID，依伺服器設定的順序。沒收到開啟回覆時為 null。
+     */
+    fun selectableRuleModuleIds(tableId: Uuid): List<String>? = interactions[tableId]?.selectableRuleModuleIds
 
     /**
      * 查詢指定桌子的等待室快照。
@@ -217,7 +227,11 @@ class ClientMahjongStateStore(
         val tableId = parseCanonicalUuidOrNull(payload.tableId) ?: return false
         val location = runCatching { TableLocation(payload.dimensionId, payload.tableX, payload.tableY, payload.tableZ) }.getOrNull() ?: return false
         val hasContent = observer.content(tableId) != null
-        interactions[tableId] = ClientTableInteraction(location = location, pendingOpen = !hasContent)
+        interactions[tableId] = ClientTableInteraction(
+            location = location,
+            pendingOpen = !hasContent,
+            selectableRuleModuleIds = payload.selectableRuleModuleIds,
+        )
         return hasContent
     }
 

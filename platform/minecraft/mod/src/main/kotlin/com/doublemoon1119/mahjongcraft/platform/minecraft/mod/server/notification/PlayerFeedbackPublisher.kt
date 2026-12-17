@@ -147,6 +147,8 @@ class PlayerFeedbackPublisher(
                 player.displayClientMessage(Component.translatable(MinecraftMessageKeys.GAME_START_FAILED), true)
             MinecraftPlayerFeedback.RuleUnavailable ->
                 player.displayClientMessage(Component.translatable(MinecraftMessageKeys.RULE_UNAVAILABLE), true)
+            MinecraftPlayerFeedback.RuleNotOpen ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.RULE_NOT_OPEN), true)
             MinecraftPlayerFeedback.GameConfigInvalid ->
                 player.displayClientMessage(Component.translatable(MinecraftMessageKeys.GAME_CONFIG_INVALID), true)
             MinecraftPlayerFeedback.AiStrategyNotFound ->

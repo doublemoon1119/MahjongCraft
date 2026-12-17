@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.DefaultGameConfigProvider
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomError
@@ -79,7 +78,7 @@ import kotlin.uuid.toKotlinUuid
  * @property roomRepository 查詢等待室狀態。
  * @property gameRepository 查詢對局狀態。
  * @param authority 這個世界 session 的權威狀態與玩家佔用關係；兩者一定屬於同一個 session。
- * @property defaultGameConfigProvider 建立新房間預設設定。
+ * @property selectableRules 伺服器開放的規則：新房間的設定、選規則與開局只用開放的規則。
  * @property createRoom 建立房間的權威操作。
  * @property joinRoom 加入房間的權威操作。
  * @property leaveRoom 離開房間的權威操作。
@@ -114,7 +113,7 @@ class MahjongTableRoomService internal constructor(
     private val roomRepository: RoomRepository,
     private val gameRepository: GameRepository,
     authority: ServerSessionAuthority,
-    private val defaultGameConfigProvider: DefaultGameConfigProvider,
+    private val selectableRules: ServerSelectableRules,
     private val createRoom: CreateRoomUseCase,
     private val joinRoom: JoinRoomUseCase,
     private val leaveRoom: LeaveRoomUseCase,
@@ -245,7 +244,7 @@ class MahjongTableRoomService internal constructor(
                 feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.TableNotReachable)
                 return@launch
             }
-            when (val result = createRoom(tableId, playerId, defaultGameConfigProvider.create())) {
+            when (val result = createRoom(tableId, playerId, selectableRules.newRoomConfig())) {
                 is Outcome.Success -> feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.GameCreated(tableLocationRegistry.get(tableId)?.location))
                 is Outcome.Error -> publishRoomError(playerId, result.error)
             }
@@ -342,7 +341,7 @@ class MahjongTableRoomService internal constructor(
 
             val room = roomRepository.getRoom(tableId)
             if (room == null) {
-                when (val result = createRoom(tableId, playerId, defaultGameConfigProvider.create())) {
+                when (val result = createRoom(tableId, playerId, selectableRules.newRoomConfig())) {
                     is Outcome.Success -> {
                         val location = tableLocationRegistry.get(tableId)?.location
                         feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.GameCreated(location))
@@ -536,6 +535,10 @@ class MahjongTableRoomService internal constructor(
         if (room != null) {
             if (!isPlayable(room.gameConfig.ruleConfig, room.playerIds.size)) {
                 feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.RuleUnavailable)
+                return null
+            }
+            if (!selectableRules.isOpen(room.gameConfig)) {
+                feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.RuleNotOpen)
                 return null
             }
             val offlinePlayerIds = mutableListOf<Uuid>()
@@ -847,7 +850,10 @@ class MahjongTableRoomService internal constructor(
                 return@launch
             }
             val reviewedConfig = when (val review = RoomConfigSubmission.review(newConfig, room.gameConfig, presentations, moduleRegistry)) {
-                is RoomConfigSubmission.Result.Accepted -> review.config
+                is RoomConfigSubmission.Result.Accepted -> review.config.takeIf(selectableRules::isOpen) ?: run {
+                    feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.RuleNotOpen)
+                    return@launch
+                }
                 RoomConfigSubmission.Result.RuleUnavailable -> {
                     feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.RuleUnavailable)
                     return@launch

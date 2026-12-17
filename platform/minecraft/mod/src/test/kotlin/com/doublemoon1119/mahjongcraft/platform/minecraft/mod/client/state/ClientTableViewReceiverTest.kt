@@ -302,7 +302,7 @@ class ClientTableViewReceiverTest {
     private fun removed(tableId: Uuid) = ObserverViewPayloadDto(tableId.toString(), epoch = null, base = ObserverBaseDto.Removed, automaticControl = null)
 
     /** 開啟回覆。 */
-    private fun open(tableId: Uuid) = TableOccupancyPayloadDto(tableId.toString(), "minecraft:overworld", 1, 64, 2)
+    private fun open(tableId: Uuid) = TableOccupancyPayloadDto(tableId.toString(), "minecraft:overworld", 1, 64, 2, emptyList())
 
     /** 擋住一格的標示。 */
     private fun obstruction(tableId: Uuid) = TableSpaceObstructionPayloadDto(tableId.toString(), "minecraft:overworld", listOf(TableSpaceCellDto(1, 65, 2)))

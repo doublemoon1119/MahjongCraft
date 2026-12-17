@@ -8,6 +8,15 @@ object MinecraftConfigCommandKeys {
     /** Server 設定的顯示名稱。 */
     const val SERVER_CONFIG: String = "mahjongcraft.config.server"
 
+    /** 開放規則設定區段的顯示名稱。 */
+    const val SERVER_CONFIG_SECTION_RULES: String = "mahjongcraft.config.section.rules"
+
+    /** 開放的規則欄位。 */
+    const val RULES_SELECTABLE: String = "mahjongcraft.server_config.rules_selectable"
+
+    /** 開放的規則沒有設定、全部開放時顯示的值。 */
+    const val RULES_SELECTABLE_ALL: String = "mahjongcraft.server_config.rules_selectable.all"
+
     /** 斷線玩家設定區段的顯示名稱。 */
     const val SERVER_CONFIG_SECTION_PLAYER_DISCONNECTION: String = "mahjongcraft.config.section.player_disconnection"
 
