@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.checkHandOrderAtRest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.handScreenshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.tableScreenshots
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
@@ -45,6 +46,7 @@ internal object AutotestDealerFlowerStep : AutotestStep {
         context.check("The local player is the dealer", game?.tableState?.let { it.players[it.dealerIndex].id } == playerId)
         if (context.checkHandOrderAtRest(label = "after the dealer's flower replacement", requireTimeline = true) == null) return
         context.tableScreenshots("dealer-flower-replaced")
+        context.handScreenshot("dealer-flower-replaced-hand")
     }
 
     /** 莊家起手有花的場景。 */

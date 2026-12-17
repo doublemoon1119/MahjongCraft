@@ -108,6 +108,20 @@ internal suspend fun AutotestContext.overheadScreenshot(name: String, center: Ve
     screenshotFrom(name, Vec3(center.x, center.y + OVERHEAD_HEIGHT, center.z - OVERHEAD_DISTANCE), yaw = 0f, pitch = OVERHEAD_PITCH)
 }
 
+/**
+ * 從坐著的本人眼睛位置往下看自己的手牌截圖，用來確認手牌牌面看得清楚。鏡頭朝向與本人相同，只把視線壓低。
+ *
+ * @param name 截圖名稱。
+ * @return 截圖成功時為 true。
+ */
+internal suspend fun AutotestContext.handScreenshot(name: String): Boolean {
+    val player = client.player ?: return check("Screenshot $name has a local player", passed = false)
+    return screenshotFrom(name, player.getEyePosition(1.0f), yaw = player.yRot, pitch = HAND_PITCH)
+}
+
+/** 看手牌的鏡頭俯角，坐著時手牌整排都在畫面下半部。 */
+private const val HAND_PITCH = 55f
+
 /** 俯視鏡頭比拍攝位置高多少格。 */
 private const val OVERHEAD_HEIGHT = 5.5
 
