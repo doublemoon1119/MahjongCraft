@@ -9,7 +9,10 @@ minecraft = "1.20.1"
 # Fabric：編譯依賴
 fabric-loader = "0.20.1"
 fabric-api = "0.92.13+1.20.1"
-fabric-language-kotlin = "1.13.14+kotlin.2.4.20"
+# Fabric Language Kotlin：以支援的最舊版本編譯（與 require-fabric-language-kotlin 及 targets.toml 的 provided-versions
+# 一致），開發執行與測試載入最新版本，確認新版仍可用。
+fabric-language-kotlin-compile = "1.13.14+kotlin.2.4.20"
+fabric-language-kotlin-dev = "1.14.4+kotlin.2.5.0"
 
 # Fabric：執行相容範圍（fabric.mod.json 的寫法）
 require-fabric-minecraft = "1.20.1"
@@ -62,7 +65,8 @@ minecraft = { group = "com.mojang", name = "minecraft", version.ref = "minecraft
 # Fabric
 fabric-loader = { group = "net.fabricmc", name = "fabric-loader", version.ref = "fabric-loader" }
 fabric-api = { group = "net.fabricmc.fabric-api", name = "fabric-api", version.ref = "fabric-api" }
-fabric-language-kotlin = { group = "net.fabricmc", name = "fabric-language-kotlin", version.ref = "fabric-language-kotlin" }
+fabric-language-kotlin-compile = { group = "net.fabricmc", name = "fabric-language-kotlin", version.ref = "fabric-language-kotlin-compile" }
+fabric-language-kotlin-dev = { group = "net.fabricmc", name = "fabric-language-kotlin", version.ref = "fabric-language-kotlin-dev" }
 
 # Forge
 kotlinforforge = { group = "thedarkcolour", name = "kotlinforforge", version.ref = "kotlinforforge" }

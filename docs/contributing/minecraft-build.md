@@ -109,6 +109,11 @@ modules. General Gradle configuration, targets, examples and CI are in [Build](b
   `gradle/platform/minecraft/<version>/versions.toml`, named `require-<loader>-<dependency>`. A version used to
   compile the mod is not automatically its minimum supported version. Keep a separate requirement when
   metadata accepts older versions or a version range; do not derive it by trimming the build version.
+- A required language mod that provides libraries at run time, such as Fabric Language Kotlin, has two
+  catalog entries: `-compile`, the oldest supported version, which matches its `require-` entry and the
+  target's `provided-versions`, and `-dev`, the newest version, which development runs and tests load to show
+  that it still works. Loader modules add the first with `modCompileOnly` and the second with
+  `modLocalRuntime`, so neither reaches players or the modules that depend on them.
 - Each version/loader module selects the requirements its metadata needs through
   `MinecraftModPackagingExtension.dependencyRequirements`. Resource processing expands these values and
   tracks them as task inputs. Keep loader-specific keys and compatibility decisions in those modules,

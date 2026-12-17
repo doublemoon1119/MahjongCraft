@@ -87,7 +87,9 @@ dependencies {
     mappings(loom.officialMojangMappings())
     modImplementation(mc1201.fabric.loader)
     modImplementation(mc1201.fabric.api)
-    modImplementation(mc1201.fabric.language.kotlin)
+    // 以支援的最舊 Fabric Language Kotlin 編譯，開發執行與測試載入最新版本。
+    modCompileOnly(mc1201.fabric.language.kotlin.compile)
+    modLocalRuntime(mc1201.fabric.language.kotlin.dev)
 
     // Loom 子專案使用未重新映射的 namedElements，避免在開發環境讀取 intermediary 名稱。
     implementation(project(path = ":minecraft_v1.20.1_fabric", configuration = "namedElements"))
