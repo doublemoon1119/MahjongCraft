@@ -4,15 +4,11 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryListRespon
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryPageDirectionDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryScopeDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsDto
-import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsResponseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundPositionDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateDto
-import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateResponseDto
-import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRuleSettingsRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRuleSettingsResponseDto
-import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySummaryRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySummaryResponseDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseFailure
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseListState
@@ -28,14 +24,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryRoundNavigation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.ClientHistoryQueryState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.ClientHistoryRequestGate
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.ClientHistoryRequestPriority
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.ClientHistoryRequestSlot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.HistoryQueryTransport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.HistoryRoundCache
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.HistoryRoundCacheKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.HistoryRoundResponseValidator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.HistoryRoundValidationResult
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayBuffer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayFetch
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayRound
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.toBrowseFailure
@@ -68,17 +61,17 @@ import kotlin.time.Duration.Companion.seconds
  * @property transport 有 requestId 配對及 session 失效通知的查詢傳輸。
  * @param parentScope 提供 client 排程的父作用域。關閉只取消本瀏覽自己的子作用域。
  * @property json 含已登記擴充網路格式的編碼，用來估算快取內容大小。
- * @property now 判斷間隔的單調時間來源，不使用可被調整的日曆時鐘。
- * @property requestGate 讓查詢遵守伺服器公布的最短間隔。null 時不等待。
- * @property beforeDetailQuery 在詳細資料傳送前等待同 session 的其他唯讀查詢釋放配額。
+ * @param now 判斷間隔的單調時間來源，不使用可被調整的日曆時鐘。
+ * @param requestGate 讓查詢遵守伺服器公布的最短間隔。null 時不等待。
+ * @param beforeDetailQuery 在詳細資料傳送前等待同 session 的其他唯讀查詢釋放配額。
  */
 internal class HistoryBrowseController(
     private val transport: HistoryQueryTransport,
     parentScope: CoroutineScope,
     private val json: StringFormat,
-    private val now: () -> Duration = { System.nanoTime().nanoseconds },
-    private val requestGate: ClientHistoryRequestGate? = null,
-    private val beforeDetailQuery: suspend () -> Unit = {},
+    now: () -> Duration = { System.nanoTime().nanoseconds },
+    requestGate: ClientHistoryRequestGate? = null,
+    beforeDetailQuery: suspend () -> Unit = {},
 ) {
     /** 此瀏覽獨立的協程生命週期，不取消父作用域或其他瀏覽。 */
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
@@ -95,29 +88,14 @@ internal class HistoryBrowseController(
     /** 是否已要求首次列表。子頁重建不重送。 */
     private var opened = false
 
-    /** 最後一次開始傳送的單調時間。 */
-    private var lastSentAt: Duration? = null
-
-    /** 尚未完成的唯一傳輸。 */
-    private var active: Active? = null
-
-    /** 快速切換時只保留一項最新意圖。 */
-    private var pending: Pending? = null
-
     /** 最近失敗且仍可重試的同一查詢。 */
-    private var retryIntent: Intent? = null
+    private var retryIntent: HistoryBrowseIntent? = null
 
     /** 回放中的一局。不在回放時為 null。 */
     private var replayRound: HistoryReplayRound? = null
 
     /** 回放目前這一步之後的牌面預先讀取失敗、自動重試也用完時的狀態。沒有失敗時為 null。 */
     private var replayAheadFailure: HistoryBrowseStatus.Failed? = null
-
-    /** 尚未開始傳送的條件合併／間隔等待。 */
-    private var sendJob: Job? = null
-
-    /** 唯一在途要求的等待上限工作。 */
-    private var timeoutJob: Job? = null
 
     /** 回放暫時失敗後等待自動重試的工作。 */
     private var autoRetryJob: Job? = null
@@ -134,12 +112,36 @@ internal class HistoryBrowseController(
     /** Screen 可觀察的唯讀瀏覽狀態。 */
     val state: StateFlow<HistoryBrowseState> = mutableState.asStateFlow()
 
+    /** 一次只送一項查詢的通道。 */
+    private val channel = HistoryBrowseQueryChannel(
+        transport = transport,
+        scope = scope,
+        now = now,
+        requestGate = requestGate,
+        beforeDetailQuery = beforeDetailQuery,
+        closed = { state.value.closed },
+        listener = object : HistoryBrowseQueryChannel.Listener {
+            override fun isCurrent(intent: HistoryBrowseIntent): Boolean = available() && intent.generation == generation
+
+            override fun satisfyFromCache(intent: HistoryBrowseIntent): Boolean = acceptCachedRound(intent)
+
+            override fun sent() {
+                accept(transport.state.value)
+            }
+
+            override fun timedOut() {
+                fail(HistoryBrowseFailure.CLIENT_TIMEOUT)
+                finish()
+            }
+        },
+    )
+
     /** 目前伺服器公布的有效查詢間隔。 */
     val minimumInterval: Duration
-        get() = transport.minimumInterval.value
+        get() = channel.minimumInterval
 
     init {
-        scope.launch { transport.minimumInterval.collect { schedule() } }
+        scope.launch { transport.minimumInterval.collect { channel.schedule() } }
         scope.launch {
             combine(transport.state, transport.sessionRevision) { result, revision -> result to revision }
                 .collect { (result, revision) ->
@@ -200,8 +202,7 @@ internal class HistoryBrowseController(
     fun canRefresh(): Boolean = available() &&
         state.value.page == HistoryBrowsePage.LIST &&
         state.value.list.status != HistoryBrowseStatus.Loading &&
-        active == null &&
-        pending == null &&
+        channel.idle &&
         !isRefreshCoolingDown()
 
     /**
@@ -210,8 +211,7 @@ internal class HistoryBrowseController(
      * @return 目前查詢失敗、無其他工作且未進入冷卻期時為 true。
      */
     fun canRetry(): Boolean = available() &&
-        active == null &&
-        pending == null &&
+        channel.idle &&
         (retryIntent?.takeIf { it.generation == generation } != null || replayRuleSettingsFailed()) &&
         !isRefreshCoolingDown()
 
@@ -238,8 +238,7 @@ internal class HistoryBrowseController(
      */
     fun canQueryRound(): Boolean = available() &&
         state.value.page in setOf(HistoryBrowsePage.ROUND_EVENTS, HistoryBrowsePage.ROUND_STATE) &&
-        active == null &&
-        pending == null &&
+        channel.idle &&
         !isRefreshCoolingDown()
 
     /**
@@ -259,7 +258,7 @@ internal class HistoryBrowseController(
         mutableState.value = state.value.copy(
             ruleSettings = HistoryBrowseRuleSettingsState(matchId, status = HistoryBrowseStatus.Loading),
         )
-        enqueue(Intent.RuleSettings(generation, matchId, state.value.query), Duration.ZERO)
+        enqueue(HistoryBrowseIntent.RuleSettings(generation, matchId, state.value.query), Duration.ZERO)
         return true
     }
 
@@ -268,10 +267,7 @@ internal class HistoryBrowseController(
      *
      * @return 尚未達到下一次查詢時間時為 true。
      */
-    fun isRefreshCoolingDown(): Boolean {
-        val sentAt = lastSentAt ?: return false
-        return now() < sentAt + minimumInterval
-    }
+    fun isRefreshCoolingDown(): Boolean = channel.isCoolingDown()
 
     /**
      * 查詢下一頁。失敗時保留目前頁。
@@ -351,7 +347,7 @@ internal class HistoryBrowseController(
             rounds = if (state.value.summary?.matchId == matchId) state.value.rounds else emptyMap(),
             selectedRoundNumber = if (state.value.summary?.matchId == matchId) state.value.selectedRoundNumber else null,
         )
-        if (previous == null) enqueue(Intent.Summary(generation, matchId, state.value.query), Duration.ZERO)
+        if (previous == null) enqueue(HistoryBrowseIntent.Summary(generation, matchId, state.value.query), Duration.ZERO)
         return true
     }
 
@@ -371,7 +367,7 @@ internal class HistoryBrowseController(
             page = HistoryBrowsePage.RULE_SETTINGS,
             ruleSettings = cached ?: HistoryBrowseRuleSettingsState(matchId, status = HistoryBrowseStatus.Loading),
         )
-        if (cached == null) enqueue(Intent.RuleSettings(generation, matchId, state.value.query), Duration.ZERO)
+        if (cached == null) enqueue(HistoryBrowseIntent.RuleSettings(generation, matchId, state.value.query), Duration.ZERO)
         return true
     }
 
@@ -585,10 +581,9 @@ internal class HistoryBrowseController(
         if (!available() || state.value.page != HistoryBrowsePage.ROUND_REPLAY) return false
         val round = replayRound ?: return false
         round.moveTo(step)
-        if (pending?.intent is Intent.ReplayStates) {
+        if (channel.pendingIntent is HistoryBrowseIntent.ReplayStates) {
             // 還沒送出的預先讀取以舊位置決定範圍，換成以新位置決定的下一段。
-            pending = null
-            sendJob?.cancel()
+            channel.clearPending()
             round.releaseRequest()
         }
         publishReplay(HistoryBrowseStatus.Loading)
@@ -648,19 +643,19 @@ internal class HistoryBrowseController(
      * 重新要一次。
      */
     private fun requestReplay() {
-        if (active != null || pending != null) return
+        if (!channel.idle) return
         val round = replayRound ?: return
         val matchId = state.value.summary?.matchId ?: return
         val settings = state.value.ruleSettings
         if (settings?.matchId != matchId || settings.status == HistoryBrowseStatus.Loading) {
             mutableState.value = state.value.copy(ruleSettings = HistoryBrowseRuleSettingsState(matchId, status = HistoryBrowseStatus.Loading))
-            enqueue(Intent.RuleSettings(generation, matchId, state.value.query), Duration.ZERO)
+            enqueue(HistoryBrowseIntent.RuleSettings(generation, matchId, state.value.query), Duration.ZERO)
             return
         }
         while (true) {
             val fetch = round.nextRequest() ?: return
             if (fetch is HistoryReplayFetch.Events) {
-                val intent = Intent.ReplayEvents(generation, matchId, state.value.query, round.roundNumber, fetch.start)
+                val intent = HistoryBrowseIntent.ReplayEvents(generation, matchId, state.value.query, round.roundNumber, fetch.start)
                 val cached = roundCache.getEvents(intent.cacheKey())
                 if (cached == null) {
                     round.markRequested(fetch)
@@ -671,7 +666,7 @@ internal class HistoryBrowseController(
                 publishReplay(HistoryBrowseStatus.Loading)
             } else if (fetch is HistoryReplayFetch.States) {
                 round.markRequested(fetch)
-                enqueue(Intent.ReplayStates(generation, matchId, state.value.query, round.roundNumber, fetch.request.start, fetch.request.count), Duration.ZERO)
+                enqueue(HistoryBrowseIntent.ReplayStates(generation, matchId, state.value.query, round.roundNumber, fetch.request.start, fetch.request.count), Duration.ZERO)
                 return
             }
         }
@@ -732,9 +727,8 @@ internal class HistoryBrowseController(
     /** 使待送及重試意圖失效，但讓伺服器已開始的工作正常釋放額度。 */
     private fun abandonPending() {
         generation++
-        pending = null
+        channel.clearPending()
         retryIntent = null
-        sendJob?.cancel()
     }
 
     /**
@@ -760,7 +754,7 @@ internal class HistoryBrowseController(
         val round = currentRound() ?: return
         val matchId = state.value.summary?.matchId ?: return
         updateRound(round.roundNumber) { it.copy(eventsStatus = HistoryBrowseStatus.Loading) }
-        enqueue(Intent.RoundEvents(generation, matchId, state.value.query, round.roundNumber, starts), Duration.ZERO)
+        enqueue(HistoryBrowseIntent.RoundEvents(generation, matchId, state.value.query, round.roundNumber, starts), Duration.ZERO)
     }
 
     /**
@@ -772,7 +766,7 @@ internal class HistoryBrowseController(
         val round = currentRound() ?: return
         val matchId = state.value.summary?.matchId ?: return
         updateRound(round.roundNumber) { it.copy(requestedPosition = position, stateStatus = HistoryBrowseStatus.Loading) }
-        enqueue(Intent.RoundState(generation, matchId, state.value.query, round.roundNumber, position), Duration.ZERO)
+        enqueue(HistoryBrowseIntent.RoundState(generation, matchId, state.value.query, round.roundNumber, position), Duration.ZERO)
     }
 
     /**
@@ -806,8 +800,7 @@ internal class HistoryBrowseController(
         if (!available() || state.value.page == HistoryBrowsePage.LIST) return false
         if (state.value.page != HistoryBrowsePage.FILTERS) {
             generation++
-            pending = null
-            sendJob?.cancel()
+            channel.clearPending()
             retryIntent = null
         }
         replayRound = null
@@ -824,8 +817,7 @@ internal class HistoryBrowseController(
     fun backToSummary(): Boolean {
         if (!available() || state.value.page !in setOf(HistoryBrowsePage.RULE_SETTINGS, HistoryBrowsePage.ROUND_EVENTS, HistoryBrowsePage.ROUND_STATE) || state.value.summary == null) return false
         generation++
-        pending = null
-        sendJob?.cancel()
+        channel.clearPending()
         retryIntent = null
         mutableState.value = state.value.copy(
             page = HistoryBrowsePage.SUMMARY,
@@ -859,7 +851,7 @@ internal class HistoryBrowseController(
      * @return 是否接受重試。
      */
     fun retry(): Boolean {
-        if (!available() || active != null || pending != null) return false
+        if (!available() || !channel.idle) return false
         if (replayRuleSettingsFailed()) {
             // 規則設定標回讀取中，回放的下一項查詢就會重新要求它。
             replayAutoRetries = 0
@@ -870,12 +862,12 @@ internal class HistoryBrowseController(
         val intent = retryIntent?.takeIf { it.generation == generation } ?: return false
         replayAutoRetries = 0
         when (intent) {
-            is Intent.ListQuery -> mutableState.value = state.value.copy(list = state.value.list.copy(status = HistoryBrowseStatus.Loading))
-            is Intent.Summary -> mutableState.value = state.value.copy(summary = state.value.summary?.copy(status = HistoryBrowseStatus.Loading))
-            is Intent.RuleSettings -> mutableState.value = state.value.copy(ruleSettings = state.value.ruleSettings?.copy(status = HistoryBrowseStatus.Loading))
-            is Intent.RoundEvents -> updateRound(intent.roundNumber) { it.copy(eventsStatus = HistoryBrowseStatus.Loading) }
-            is Intent.RoundState -> updateRound(intent.roundNumber) { it.copy(stateStatus = HistoryBrowseStatus.Loading) }
-            is Intent.ReplayStates, is Intent.ReplayEvents -> return retryReplay()
+            is HistoryBrowseIntent.ListQuery -> mutableState.value = state.value.copy(list = state.value.list.copy(status = HistoryBrowseStatus.Loading))
+            is HistoryBrowseIntent.Summary -> mutableState.value = state.value.copy(summary = state.value.summary?.copy(status = HistoryBrowseStatus.Loading))
+            is HistoryBrowseIntent.RuleSettings -> mutableState.value = state.value.copy(ruleSettings = state.value.ruleSettings?.copy(status = HistoryBrowseStatus.Loading))
+            is HistoryBrowseIntent.RoundEvents -> updateRound(intent.roundNumber) { it.copy(eventsStatus = HistoryBrowseStatus.Loading) }
+            is HistoryBrowseIntent.RoundState -> updateRound(intent.roundNumber) { it.copy(stateStatus = HistoryBrowseStatus.Loading) }
+            is HistoryBrowseIntent.ReplayStates, is HistoryBrowseIntent.ReplayEvents -> return retryReplay()
         }
         enqueue(intent, Duration.ZERO)
         return true
@@ -930,7 +922,7 @@ internal class HistoryBrowseController(
     private fun requestFirstPage(debounce: Duration) {
         roundCache.clear()
         mutableState.value = state.value.copy(list = HistoryBrowseListState(status = HistoryBrowseStatus.Loading), summary = null, ruleSettings = null, rounds = emptyMap(), selectedRoundNumber = null)
-        enqueue(Intent.ListQuery(generation, state.value.query, cursor = null, direction = HistoryPageDirectionDto.AFTER), debounce)
+        enqueue(HistoryBrowseIntent.ListQuery(generation, state.value.query, cursor = null, direction = HistoryPageDirectionDto.AFTER), debounce)
     }
 
     /**
@@ -942,7 +934,7 @@ internal class HistoryBrowseController(
     private fun requestList(cursor: String?, direction: HistoryPageDirectionDto) {
         generation++
         mutableState.value = state.value.copy(list = state.value.list.copy(status = HistoryBrowseStatus.Loading), summary = null, ruleSettings = null, rounds = emptyMap(), selectedRoundNumber = null)
-        enqueue(Intent.ListQuery(generation, state.value.query, cursor, direction), Duration.ZERO)
+        enqueue(HistoryBrowseIntent.ListQuery(generation, state.value.query, cursor, direction), Duration.ZERO)
     }
 
     /**
@@ -951,80 +943,13 @@ internal class HistoryBrowseController(
      * @param intent 欲查詢的內容及條件世代。
      * @param debounce 送出之前的條件合併時間。
      */
-    private fun enqueue(intent: Intent, debounce: Duration) {
+    private fun enqueue(intent: HistoryBrowseIntent, debounce: Duration) {
         if (!available() || intent.generation != generation) return
         retryIntent = null
-        if (intent is Intent.ReplayStates) replayAheadFailure = null
-        pending = null
-        sendJob?.cancel()
+        if (intent is HistoryBrowseIntent.ReplayStates) replayAheadFailure = null
+        channel.clearPending()
         if (acceptCachedRound(intent)) return
-        pending = Pending(intent, now() + debounce)
-        schedule()
-    }
-
-    /** 等在途工作完成，並同時遵守條件合併與最短請求間隔。 */
-    private fun schedule() {
-        sendJob?.cancel()
-        if (active != null || state.value.closed) return
-        val next = pending ?: return
-        val readyAt = maxOf(next.readyAt, lastSentAt?.plus(minimumInterval) ?: next.readyAt)
-        sendJob = scope.launch {
-            delay((readyAt - now()).coerceAtLeast(Duration.ZERO))
-            if (state.value.closed || active != null || pending !== next) return@launch
-            pending = null
-            dispatch(next.intent)
-        }
-    }
-
-    /**
-     * 送出唯一查詢並啟動有界等待。傳輸的同步失敗也會即時處理。
-     *
-     * @param intent 仍有效的最新待送意圖。
-     */
-    private suspend fun dispatch(intent: Intent) {
-        if (!available() || intent.generation != generation) return
-        if (acceptCachedRound(intent)) return
-        if (intent !is Intent.ListQuery) beforeDetailQuery()
-        if (!available() || intent.generation != generation) return
-        val slot = requestGate?.awaitSendSlot(ClientHistoryRequestPriority.FOREGROUND)
-        if (!available() || intent.generation != generation) {
-            slot?.settle()
-            return
-        }
-        lastSentAt = now()
-        var requestId: String? = null
-        try {
-            requestId = send(intent)
-        } finally {
-            // 送出本身失敗時這筆查詢不會有回覆，當場交還名額。
-            if (requestId == null) slot?.settle()
-        }
-        active = Active(requestId, intent, slot)
-        timeoutJob = scope.launch {
-            delay(HistoryBrowseTiming.responseTimeout)
-            if (active?.requestId == requestId) {
-                transport.cancel(requestId)
-                fail(HistoryBrowseFailure.CLIENT_TIMEOUT)
-                finish()
-            }
-        }
-        accept(transport.state.value)
-    }
-
-    /**
-     * 依查詢種類送出 [intent]。
-     *
-     * @param intent 要送出的查詢。
-     * @return 傳輸分配的配對鍵。
-     */
-    private fun send(intent: Intent): String = when (intent) {
-        is Intent.ListQuery -> transport.queryList(intent.query.toRequest(intent.cursor, intent.direction))
-        is Intent.Summary -> transport.querySummary(HistorySummaryRequestDto("", intent.matchId, intent.query.scope))
-        is Intent.RuleSettings -> transport.queryRuleSettings(HistoryRuleSettingsRequestDto("", intent.matchId, intent.query.scope))
-        is Intent.RoundEvents -> transport.queryRoundEvents(intent.request())
-        is Intent.RoundState -> transport.queryRoundState(intent.request())
-        is Intent.ReplayStates -> transport.queryRoundState(intent.request())
-        is Intent.ReplayEvents -> transport.queryRoundEvents(intent.request())
+        channel.submit(intent, debounce)
     }
 
     /**
@@ -1034,33 +959,33 @@ internal class HistoryBrowseController(
      */
     private fun accept(result: ClientHistoryQueryState) {
         if (state.value.closed) return
-        val request = active ?: return
+        val request = channel.active ?: return
         when (result) {
             is ClientHistoryQueryState.ListResult -> {
-                if (result.response.requestId != request.requestId || request.intent !is Intent.ListQuery) return
+                if (result.response.requestId != request.requestId || request.intent !is HistoryBrowseIntent.ListQuery) return
                 if (request.intent.generation == generation) acceptList(result.response)
             }
             is ClientHistoryQueryState.SummaryResult -> {
-                if (result.response.requestId != request.requestId || request.intent !is Intent.Summary) return
+                if (result.response.requestId != request.requestId || request.intent !is HistoryBrowseIntent.Summary) return
                 if (request.intent.generation == generation) acceptSummary(result.response, request.intent)
             }
             is ClientHistoryQueryState.RuleSettingsResult -> {
-                if (result.response.requestId != request.requestId || request.intent !is Intent.RuleSettings) return
+                if (result.response.requestId != request.requestId || request.intent !is HistoryBrowseIntent.RuleSettings) return
                 if (request.intent.generation == generation) acceptRuleSettings(result.response, request.intent)
             }
             is ClientHistoryQueryState.RoundEventsResult -> {
                 if (result.response.requestId != request.requestId) return
                 when (val intent = request.intent) {
-                    is Intent.RoundEvents -> if (intent.generation == generation) acceptRoundEvents(result.response, intent)
-                    is Intent.ReplayEvents -> if (intent.generation == generation) acceptReplayEvents(result.response, intent)
+                    is HistoryBrowseIntent.RoundEvents -> if (intent.generation == generation) acceptRoundEvents(result.response, intent)
+                    is HistoryBrowseIntent.ReplayEvents -> if (intent.generation == generation) acceptReplayEvents(result.response, intent)
                     else -> return
                 }
             }
             is ClientHistoryQueryState.RoundStateResult -> {
                 if (result.response.requestId != request.requestId) return
                 when (val intent = request.intent) {
-                    is Intent.RoundState -> if (intent.generation == generation) acceptRoundState(result.response, intent)
-                    is Intent.ReplayStates -> if (intent.generation == generation) acceptReplayStates(result.response, intent)
+                    is HistoryBrowseIntent.RoundState -> if (intent.generation == generation) acceptRoundState(result.response, intent)
+                    is HistoryBrowseIntent.ReplayStates -> if (intent.generation == generation) acceptReplayStates(result.response, intent)
                     else -> return
                 }
             }
@@ -1120,7 +1045,7 @@ internal class HistoryBrowseController(
      * @param response 已配對的摘要回應。
      * @param intent 本次已選對局。
      */
-    private fun acceptSummary(response: HistorySummaryResponseDto, intent: Intent.Summary) {
+    private fun acceptSummary(response: HistorySummaryResponseDto, intent: HistoryBrowseIntent.Summary) {
         response.errorCode?.let {
             fail(it.toBrowseFailure())
             return
@@ -1139,7 +1064,7 @@ internal class HistoryBrowseController(
      * @param response 已配對的規則設定回應。
      * @param intent 本次對局規則設定查詢。
      */
-    private fun acceptRuleSettings(response: HistoryRuleSettingsResponseDto, intent: Intent.RuleSettings) {
+    private fun acceptRuleSettings(response: HistoryRuleSettingsResponseDto, intent: HistoryBrowseIntent.RuleSettings) {
         response.errorCode?.let {
             fail(it.toBrowseFailure())
             return
@@ -1160,7 +1085,7 @@ internal class HistoryBrowseController(
      * @param response 已配對的事件頁回覆。
      * @param intent 原始事件頁意圖。
      */
-    private fun acceptRoundEvents(response: HistoryRoundEventsResponseDto, intent: Intent.RoundEvents) {
+    private fun acceptRoundEvents(response: HistoryRoundEventsResponseDto, intent: HistoryBrowseIntent.RoundEvents) {
         when (val result = HistoryRoundResponseValidator.validateEvents(intent.request(response.requestId), response)) {
             is HistoryRoundValidationResult.Success -> {
                 roundCache.putEvents(intent.cacheKey(), result.value, json.encodeToString(result.value).toByteArray(Charsets.UTF_8).size)
@@ -1177,7 +1102,7 @@ internal class HistoryBrowseController(
      * @param response 已配對的牌面回覆。
      * @param intent 原始牌面意圖。
      */
-    private fun acceptRoundState(response: HistoryRoundStateResponseDto, intent: Intent.RoundState) {
+    private fun acceptRoundState(response: HistoryRoundStateResponseDto, intent: HistoryBrowseIntent.RoundState) {
         when (val result = HistoryRoundResponseValidator.validateStates(intent.request(response.requestId), response)) {
             is HistoryRoundValidationResult.Success -> {
                 val state = result.value.single()
@@ -1195,7 +1120,7 @@ internal class HistoryBrowseController(
      * @param response 已配對的牌面回覆。
      * @param intent 原始回放意圖。
      */
-    private fun acceptReplayStates(response: HistoryRoundStateResponseDto, intent: Intent.ReplayStates) {
+    private fun acceptReplayStates(response: HistoryRoundStateResponseDto, intent: HistoryBrowseIntent.ReplayStates) {
         val round = replayRound ?: return
         when (val result = HistoryRoundResponseValidator.validateStates(intent.request(response.requestId), response)) {
             is HistoryRoundValidationResult.Success -> {
@@ -1213,7 +1138,7 @@ internal class HistoryBrowseController(
      * @param response 已配對的事件頁回覆。
      * @param intent 原始回放意圖。
      */
-    private fun acceptReplayEvents(response: HistoryRoundEventsResponseDto, intent: Intent.ReplayEvents) {
+    private fun acceptReplayEvents(response: HistoryRoundEventsResponseDto, intent: HistoryBrowseIntent.ReplayEvents) {
         val round = replayRound ?: return
         when (val result = HistoryRoundResponseValidator.validateEvents(intent.request(response.requestId), response)) {
             is HistoryRoundValidationResult.Success -> {
@@ -1232,7 +1157,7 @@ internal class HistoryBrowseController(
      * @param events 已驗證的事件頁。
      * @param intent 原始頁面查詢。
      */
-    private fun applyRoundEvents(events: HistoryRoundEventsDto, intent: Intent.RoundEvents) {
+    private fun applyRoundEvents(events: HistoryRoundEventsDto, intent: HistoryBrowseIntent.RoundEvents) {
         updateRound(intent.roundNumber) { round ->
             HistoryRoundNavigation.recordEvents(round, events).copy(
                 eventStartIndices = intent.starts,
@@ -1248,7 +1173,7 @@ internal class HistoryBrowseController(
      * @param data 已驗證的完整牌面。
      * @param intent 原始位置查詢。
      */
-    private fun applyRoundState(data: HistoryRoundStateDto, intent: Intent.RoundState) {
+    private fun applyRoundState(data: HistoryRoundStateDto, intent: HistoryBrowseIntent.RoundState) {
         updateRound(intent.roundNumber) { round ->
             round.copy(
                 state = data,
@@ -1267,12 +1192,12 @@ internal class HistoryBrowseController(
      * @param intent 欲取得的單局資料。
      * @return 是否已由快取滿足需求。
      */
-    private fun acceptCachedRound(intent: Intent): Boolean = when (intent) {
-        is Intent.RoundEvents -> roundCache.getEvents(intent.cacheKey())?.let {
+    private fun acceptCachedRound(intent: HistoryBrowseIntent): Boolean = when (intent) {
+        is HistoryBrowseIntent.RoundEvents -> roundCache.getEvents(intent.cacheKey())?.let {
             applyRoundEvents(it, intent)
             true
         } ?: false
-        is Intent.RoundState -> roundCache.getState(intent.cacheKey())?.let {
+        is HistoryBrowseIntent.RoundState -> roundCache.getState(intent.cacheKey())?.let {
             applyRoundState(it, intent)
             true
         } ?: false
@@ -1284,7 +1209,7 @@ internal class HistoryBrowseController(
      *
      * @return 唯一事件頁條件。
      */
-    private fun Intent.RoundEvents.cacheKey(): HistoryRoundCacheKey.Events = HistoryRoundCacheKey.Events(
+    private fun HistoryBrowseIntent.RoundEvents.cacheKey(): HistoryRoundCacheKey.Events = HistoryRoundCacheKey.Events(
         sessionRevision = sessionRevision,
         matchId = matchId,
         roundNumber = roundNumber,
@@ -1298,7 +1223,7 @@ internal class HistoryBrowseController(
      *
      * @return 唯一事件頁條件。
      */
-    private fun Intent.ReplayEvents.cacheKey(): HistoryRoundCacheKey.Events = HistoryRoundCacheKey.Events(
+    private fun HistoryBrowseIntent.ReplayEvents.cacheKey(): HistoryRoundCacheKey.Events = HistoryRoundCacheKey.Events(
         sessionRevision = sessionRevision,
         matchId = matchId,
         roundNumber = roundNumber,
@@ -1312,7 +1237,7 @@ internal class HistoryBrowseController(
      *
      * @return 唯一局內位置條件。
      */
-    private fun Intent.RoundState.cacheKey(): HistoryRoundCacheKey.State = HistoryRoundCacheKey.State(
+    private fun HistoryBrowseIntent.RoundState.cacheKey(): HistoryRoundCacheKey.State = HistoryRoundCacheKey.State(
         sessionRevision = sessionRevision,
         matchId = matchId,
         roundNumber = roundNumber,
@@ -1326,9 +1251,9 @@ internal class HistoryBrowseController(
      * @param reason 公開失敗種類。
      */
     private fun fail(reason: HistoryBrowseFailure) {
-        val intent = active?.intent?.takeIf { it.generation == generation } ?: return
+        val intent = channel.active?.intent?.takeIf { it.generation == generation } ?: return
         retryIntent = intent
-        val replay = intent is Intent.ReplayStates || intent is Intent.ReplayEvents
+        val replay = intent is HistoryBrowseIntent.ReplayStates || intent is HistoryBrowseIntent.ReplayEvents
         logger.debug("History query failed reason={} request={} autoRetries={}", reason, intent::class.simpleName, if (replay) replayAutoRetries else 0)
         if (replay && reason in TRANSIENT_FAILURES && replayAutoRetries < REPLAY_RETRY_DELAYS.size) {
             val wait = REPLAY_RETRY_DELAYS[replayAutoRetries++]
@@ -1336,7 +1261,7 @@ internal class HistoryBrowseController(
             autoRetryJob?.cancel()
             autoRetryJob = scope.launch {
                 delay(wait)
-                if (retryIntent === intent && active == null && pending == null) retryReplay()
+                if (retryIntent === intent && channel.idle) retryReplay()
             }
             return
         }
@@ -1347,12 +1272,12 @@ internal class HistoryBrowseController(
             else -> Unit
         }
         mutableState.value = when (intent) {
-            is Intent.ListQuery -> state.value.copy(list = state.value.list.copy(status = status))
-            is Intent.Summary -> state.value.copy(summary = state.value.summary?.copy(status = status))
-            is Intent.RuleSettings -> state.value.copy(ruleSettings = state.value.ruleSettings?.copy(status = status))
-            is Intent.RoundEvents -> state.value.withRound(intent.roundNumber) { it.copy(eventsStatus = status) }
-            is Intent.RoundState -> state.value.withRound(intent.roundNumber) { it.copy(stateStatus = status) }
-            is Intent.ReplayStates -> {
+            is HistoryBrowseIntent.ListQuery -> state.value.copy(list = state.value.list.copy(status = status))
+            is HistoryBrowseIntent.Summary -> state.value.copy(summary = state.value.summary?.copy(status = status))
+            is HistoryBrowseIntent.RuleSettings -> state.value.copy(ruleSettings = state.value.ruleSettings?.copy(status = status))
+            is HistoryBrowseIntent.RoundEvents -> state.value.withRound(intent.roundNumber) { it.copy(eventsStatus = status) }
+            is HistoryBrowseIntent.RoundState -> state.value.withRound(intent.roundNumber) { it.copy(stateStatus = status) }
+            is HistoryBrowseIntent.ReplayStates -> {
                 replayRound?.releaseRequest()
                 // 目前這一步已經取得時保留牌面，把失敗記在預先讀取的狀態，畫面才能顯示失敗並重試。
                 state.value.replay?.let { replay ->
@@ -1364,7 +1289,7 @@ internal class HistoryBrowseController(
                     }
                 } ?: state.value
             }
-            is Intent.ReplayEvents -> {
+            is HistoryBrowseIntent.ReplayEvents -> {
                 replayRound?.releaseRequest()
                 state.value.replay?.let { replay ->
                     // 還不知道交易總數時目前這一步也讀不到，一起顯示失敗。
@@ -1376,13 +1301,10 @@ internal class HistoryBrowseController(
 
     /** 解除唯一工作。不是失敗重試，只送出使用者另外提出的最新意圖。回放中且沒有失敗時接著預先讀取。 */
     private fun finish() {
-        timeoutJob?.cancel()
-        timeoutJob = null
-        active?.slot?.settle()
-        active = null
+        channel.release()
         if (retryIntent == null) replayAutoRetries = 0
-        schedule()
-        if (state.value.page == HistoryBrowsePage.ROUND_REPLAY && retryIntent !is Intent.ReplayStates && retryIntent !is Intent.ReplayEvents) requestReplay()
+        channel.schedule()
+        if (state.value.page == HistoryBrowsePage.ROUND_REPLAY && retryIntent !is HistoryBrowseIntent.ReplayStates && retryIntent !is HistoryBrowseIntent.ReplayEvents) requestReplay()
     }
 
     /** 原世界／連線已失效時清除全部資料，並保留可辨識的斷線結果。 */
@@ -1397,174 +1319,11 @@ internal class HistoryBrowseController(
 
     /** 停止此瀏覽的配對與子工作，不影響其他 session 的要求。 */
     private fun stop() {
-        active?.let {
-            transport.cancel(it.requestId)
-            it.slot?.settle()
-        }
-        active = null
-        pending = null
+        channel.cancelAll()
         retryIntent = null
         roundCache.clear()
         scope.cancel()
     }
-
-    /** 查詢意圖的不可變條件與世代。 */
-    private sealed interface Intent {
-        /** 只有同世代回應能更新呈現。 */
-        val generation: Long
-
-        /**
-         * 列表的一頁查詢。
-         *
-         * @property generation 提出意圖時的條件世代。
-         * @property query 有效且正規化的查詢條件。
-         * @property cursor 回覆提供的游標。沒有游標時從第一筆或最後一筆開始。
-         * @property direction 從游標往哪一邊取一頁。
-         */
-        data class ListQuery(
-            override val generation: Long,
-            val query: HistoryBrowseQuery,
-            val cursor: String?,
-            val direction: HistoryPageDirectionDto,
-        ) : Intent
-
-        /**
-         * 同場摘要查詢。
-         *
-         * @property generation 提出意圖時的導航世代。
-         * @property matchId 欲查閱的對局。
-         * @property query 當時的有效查閱範圍。
-         */
-        data class Summary(override val generation: Long, val matchId: String, val query: HistoryBrowseQuery) : Intent
-
-        /**
-         * 同場規則設定查詢。
-         *
-         * @property generation 提出意圖時的條件世代。
-         * @property matchId 欲查閱的對局。
-         * @property query 當時的有效查閱範圍。
-         */
-        data class RuleSettings(override val generation: Long, val matchId: String, val query: HistoryBrowseQuery) : Intent
-
-        /**
-         * 單局事件頁。
-         *
-         * @property generation 導航世代。
-         * @property matchId 對局識別碼。
-         * @property query 有效查閱範圍。
-         * @property roundNumber 局序號。
-         * @property starts 成功後才提交的事件頁起點堆疊。
-         */
-        data class RoundEvents(
-            override val generation: Long,
-            val matchId: String,
-            val query: HistoryBrowseQuery,
-            val roundNumber: Int,
-            val starts: List<Int>,
-        ) : Intent {
-            /**
-             * 建立本次查詢封套。
-             *
-             * @param requestId 傳輸配對鍵。
-             * @return 事件頁要求。
-             */
-            fun request(requestId: String = ""): HistoryRoundEventsRequestDto = HistoryRoundEventsRequestDto(requestId, matchId, query.scope, roundNumber, starts.last(), limit = HistoryRoundNavigation.EVENTS_PAGE_SIZE)
-        }
-
-        /**
-         * 單局完整牌面查詢。
-         *
-         * @property generation 導航世代。
-         * @property matchId 對局識別碼。
-         * @property query 有效查閱範圍。
-         * @property roundNumber 局序號。
-         * @property position 欲確認的局內位置。
-         */
-        data class RoundState(
-            override val generation: Long,
-            val matchId: String,
-            val query: HistoryBrowseQuery,
-            val roundNumber: Int,
-            val position: HistoryRoundPositionDto,
-        ) : Intent {
-            /**
-             * 建立本次查詢封套。
-             *
-             * @param requestId 傳輸配對鍵。
-             * @return 牌面要求。
-             */
-            fun request(requestId: String = ""): HistoryRoundStateRequestDto = HistoryRoundStateRequestDto(requestId, matchId, query.scope, roundNumber, position, count = 1)
-        }
-
-        /**
-         * 回放暫存一次要的一段連續牌面。
-         *
-         * @property generation 提出意圖時的條件世代。
-         * @property matchId 對局識別碼。
-         * @property query 有效查閱範圍。
-         * @property roundNumber 局序號。
-         * @property start 第一步：0 是初始牌面，k 是第 k - 1 筆交易完成後。
-         * @property count 連續幾步。
-         */
-        data class ReplayStates(
-            override val generation: Long,
-            val matchId: String,
-            val query: HistoryBrowseQuery,
-            val roundNumber: Int,
-            val start: Int,
-            val count: Int,
-        ) : Intent {
-            /**
-             * 建立本次查詢封套。
-             *
-             * @param requestId 傳輸配對鍵。
-             * @return 連續牌面要求。
-             */
-            fun request(requestId: String = ""): HistoryRoundStateRequestDto = HistoryRoundStateRequestDto(requestId, matchId, query.scope, roundNumber, HistoryReplayBuffer.positionOf(start), count)
-        }
-
-        /**
-         * 回放在背景讀取的一頁事件。
-         *
-         * @property generation 提出意圖時的條件世代。
-         * @property matchId 對局識別碼。
-         * @property query 有效查閱範圍。
-         * @property roundNumber 局序號。
-         * @property start 這一頁的第一筆交易索引。
-         */
-        data class ReplayEvents(
-            override val generation: Long,
-            val matchId: String,
-            val query: HistoryBrowseQuery,
-            val roundNumber: Int,
-            val start: Int,
-        ) : Intent {
-            /**
-             * 建立本次查詢封套。頁大小與事件頁相同，兩者共用快取。
-             *
-             * @param requestId 傳輸配對鍵。
-             * @return 事件頁要求。
-             */
-            fun request(requestId: String = ""): HistoryRoundEventsRequestDto = HistoryRoundEventsRequestDto(requestId, matchId, query.scope, roundNumber, start, limit = HistoryRoundNavigation.EVENTS_PAGE_SIZE)
-        }
-    }
-
-    /**
-     * 最新待送的唯一意圖。
-     *
-     * @property intent 查詢內容。
-     * @property readyAt 條件合併後最早可送出的單調時間。
-     */
-    private data class Pending(val intent: Intent, val readyAt: Duration)
-
-    /**
-     * 唯一在途工作。
-     *
-     * @property requestId 傳輸實際分配的配對鍵。
-     * @property intent 該要求對應的條件及分頁目標。
-     * @property slot 送出時取得的名額，收到回覆或放棄時交還。沒有共用送出 gate 時為 null。
-     */
-    private data class Active(val requestId: String, val intent: Intent, val slot: ClientHistoryRequestSlot?)
 
     /** 回放自動重試的條件。 */
     private companion object {
