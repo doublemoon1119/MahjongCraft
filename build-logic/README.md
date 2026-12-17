@@ -37,6 +37,11 @@ conventions that depend on `detekt-rules` itself.
 - Keep loader metadata configurable without changing the default product identity or archive name.
 - Provide target-management and repository-verification plugins with separate responsibilities.
 
+`verifyDuplicateCode` is a repository check outside `check`: it runs PMD's copy-paste detector on the
+production Kotlin source sets of every loaded project, the ones Kotlin compiles into each target's `main`
+compilation, and compares the result with `config/duplicate-code/allowed.txt`. PMD loads in an isolated
+classloader through the Gradle worker API, so its dependencies stay off the build-logic classpath.
+
 Repository checks include README presence, Markdown links, release-train version policy, versions that
 platform runtimes provide, the JSON format boundary, sorted and used Minecraft language keys, and
 forbidden temporary-document references in source.
@@ -55,8 +60,8 @@ not inferred by scanning directories.
 ## Dependencies
 
 The included build uses Gradle APIs, the Kotlin Gradle plugin, ktlint, detekt, Kover, KToml,
-Kotlin Serialization and ASM, which reads class files for the public API reference checks. Its
-serialization compiler follows Gradle's embedded Kotlin version.
+Kotlin Serialization, ASM, which reads class files for the public API reference checks, and PMD, which
+finds duplicate code. Its serialization compiler follows Gradle's embedded Kotlin version.
 
 ## Testing
 

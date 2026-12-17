@@ -41,6 +41,8 @@ asm = "9.10.1"
 commonmark = "0.32.0"
 # 依 HTML5 規則解析 Markdown 中的 HTML，供文件連結檢查取出 href、src 與自訂錨點。
 jsoup = "1.22.1"
+# 找出重複的程式碼片段，供重複程式碼檢查使用；在獨立的 classloader 執行，不進入 build-logic 的 classpath。
+pmd = "7.30.0"
 
 # Minecraft build plugins
 # 可建置多個 Minecraft 版本的外掛；各 Minecraft 版本自己的依賴在 gradle/platform/minecraft/<版本>/versions.toml。
@@ -61,6 +63,8 @@ kover-gradle-plugin = { group = "org.jetbrains.kotlinx", name = "kover-gradle-pl
 asm = { group = "org.ow2.asm", name = "asm", version.ref = "asm" }
 commonmark = { group = "org.commonmark", name = "commonmark", version.ref = "commonmark" }
 jsoup = { group = "org.jsoup", name = "jsoup", version.ref = "jsoup" }
+pmd-core = { group = "net.sourceforge.pmd", name = "pmd-core", version.ref = "pmd" }
+pmd-kotlin = { group = "net.sourceforge.pmd", name = "pmd-kotlin", version.ref = "pmd" }
 
 # Kotlin ecosystem libraries
 kotlinx-coroutines = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }

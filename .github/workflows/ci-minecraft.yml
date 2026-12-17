@@ -103,6 +103,45 @@ jobs:
           test-outcome: ${{ steps.server-autotest.outcome }}
           artifact: server-autotest
 
+  # Looks for new duplicate code in the production sources of every target at once, so duplicates across Minecraft
+  # versions and loaders show up; config/duplicate-code/allowed.txt lists the ones kept on purpose. It compiles
+  # nothing and runs beside the other jobs. The full report is kept whether the check passes or not.
+  duplicate-code:
+    name: Duplicate code
+    needs: targets
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      # Every target loads in the same Gradle run, so the job needs every target's JDKs and the examples of any
+      # target that has them.
+      - name: Read the targets
+        id: scope
+        env:
+          MATRIX: ${{ needs.targets.outputs.matrix }}
+        run: |
+          echo "targets=$(jq -r '[.include[].target] | join(",")' <<< "$MATRIX")" >> "$GITHUB_OUTPUT"
+          echo "toolchains=$(jq -c '[.include[].javaToolchains[]] | unique' <<< "$MATRIX")" >> "$GITHUB_OUTPUT"
+          echo "examples=$(jq -r '[.include[].examples] | any' <<< "$MATRIX")" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/setup-target
+        with:
+          java-toolchains: ${{ steps.scope.outputs.toolchains }}
+      - name: Check for new duplicate code
+        run: >-
+          ./gradlew verifyDuplicateCode --stacktrace
+          "-PmahjongcraftTarget=${{ steps.scope.outputs.targets }}"
+          "-PmahjongcraftExample=${{ steps.scope.outputs.examples }}"
+          "-Porg.gradle.java.installations.fromEnv=${JAVA_TOOLCHAIN_VARIABLES}"
+          "-Porg.gradle.java.installations.auto-download=false"
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: duplicate-code-report
+          path: build/reports/duplicate-code/
+          if-no-files-found: ignore
+          retention-days: 14
+
   # Runs each target's automated server test again with the game time sped up, in its own job: the two runs share no
   # run directory, phase records, supervisor evidence or time limit. It does not build or verify the target again.
   accelerated:
@@ -242,7 +281,7 @@ jobs:
   # them. When the change needs verification every job must pass, so a comparison that never ran fails it.
   result:
     name: CI (Minecraft) result
-    needs: [changes, targets, verify, accelerated, compare]
+    needs: [changes, targets, verify, accelerated, compare, duplicate-code]
     if: always()
     runs-on: ubuntu-latest
     steps:

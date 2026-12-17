@@ -73,6 +73,8 @@ dependencies {
     implementation(libs.asm)
     implementation(libs.commonmark)
     implementation(libs.jsoup)
+    // 重複程式碼檢查的 worker 在獨立 classloader 載入 PMD；這裡只供編譯。
+    compileOnly(libs.pmd.core)
     testImplementation(kotlin("test"))
     testImplementation(gradleTestKit())
 }

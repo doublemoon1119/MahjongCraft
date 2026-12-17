@@ -452,6 +452,10 @@ all platforms (see [Build](build.md#continuous-integration)). On top of them it 
   logs, whether the test passed or not. The build writes that folder last, so when the step timed out or the
   build stopped before the summary, the workflow uploads the reports and logs from each server's own
   `run/autotest-server/` instead, as a separate `server-autotest-raw-<target>` upload.
+- A `Duplicate code` job, beside the per-target jobs, runs `verifyDuplicateCode` once with every Minecraft
+  target and their examples selected, so duplicates across versions and loaders show up. It installs every
+  target's JDKs but compiles nothing, and uploads `build/reports/duplicate-code/` as `duplicate-code-report`
+  whether the check passed or not.
 - **A CI run accepts the Minecraft EULA on the runner**, on behalf of the owner of the repository the
   workflow runs in, including a fork, because the server test writes `eula=true` into its run directory.
 - `.github/workflows/ci-minecraft-client.yml`, named `CI (Minecraft client)`, runs each target's client test in
