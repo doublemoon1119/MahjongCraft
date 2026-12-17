@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.AutotestClientFreezes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.AutotestClientTickRate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.DebugClientTickAccess
 import net.minecraft.client.Minecraft
@@ -33,10 +34,10 @@ internal fun probeRequestedTicks(client: Minecraft, elapsedMillis: Long, millis:
 }
 
 /**
- * 用戶端世界目前是否凍結（世界時間與實體都不推進）。需要在用戶端執行緒上呼叫。
+ * 用戶端世界目前是否凍結（世界時間與實體都不推進）。這個版本的原版沒有凍結，依伺服器的凍結通知判斷，見
+ * [AutotestClientFreezes]。需要在用戶端執行緒上呼叫。
  *
  * @param level 用戶端世界。
- * @return 凍結時為 true；沒有凍結的版本一律為 false。
+ * @return 是目前的世界而且凍結時為 true。
  */
-@Suppress("UNUSED_PARAMETER")
-internal fun clientWorldFrozen(level: Level): Boolean = false
+internal fun clientWorldFrozen(level: Level): Boolean = level === Minecraft.getInstance().level && AutotestClientFreezes.levelFrozen()

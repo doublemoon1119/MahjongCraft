@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestClientResultLog
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestClientRunner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.ShowcaseMode
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.AutotestClientFreezes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.showcase.ShowcaseClientRunner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestSelection
 import net.fabricmc.api.ClientModInitializer
@@ -23,6 +24,7 @@ class DebugClientEntrypoint : ClientModInitializer {
         val command = DebugClientCommand(configStore = { GlobalContext.get().get() })
         FabricClientEvents.onRegisterClientCommand(command)
         AutotestClientResultLog.install(json = GlobalContext.get().get(), observers = GlobalContext.get().get())
+        AutotestClientFreezes.install(json = GlobalContext.get().get())
         AutotestSelection.current?.let { AutotestClientRunner(it, autotestClientSteps).register(FabricClientEvents) }
         ShowcaseMode.current?.let { ShowcaseClientRunner(it).register(FabricClientEvents) }
     }

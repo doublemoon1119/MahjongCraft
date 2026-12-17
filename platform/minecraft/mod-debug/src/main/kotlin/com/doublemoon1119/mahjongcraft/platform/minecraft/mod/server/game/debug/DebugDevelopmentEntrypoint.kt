@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap.WorldSto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestMarkerChannel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestSelection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWorldOpenings
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tickrate.AutotestFreezeNotices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tickrate.AutotestObservationPauses
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tickrate.AutotestTickRateOwners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DecisionTimerHolds
@@ -58,6 +59,7 @@ class DebugDevelopmentEntrypoint : MahjongCraftDevelopmentEntrypoint {
     override fun initialize(koin: Koin, events: ServerEvents) {
         // 頻道必須在模組初始化時宣告，客戶端的接收器才能在加入伺服器之前登記。
         AutotestMarkerChannel.channel
+        AutotestFreezeNotices.channel
         koin.get<DebugCommand>().register(events)
         events.onServerStopped(AutotestPacketGate::discardOwnedBy)
         AutotestTickRateOwners.register(events)

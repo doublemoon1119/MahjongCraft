@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture.AutotestLoaderFrameHooks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestClientResultLog
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestClientRunner
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.AutotestClientFreezes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestSelection
 import com.doublemoon1119.mahjongcraft.platform.neoforge.client.loader.NeoForgeClientEvents
 import com.doublemoon1119.mahjongcraft.platform.neoforge.loader.NeoForgeLoaderPlatform
@@ -32,7 +33,10 @@ object MahjongCraftDebugNeoForge {
             NeoForgeClientEvents.onRegisterClientCommand(DebugClientCommand(configStore = { GlobalContext.get().get() }))
             // 載入器建構各模組的順序不由這裡決定，建構時不讀本體開始的 Koin；設定階段在所有模組建構之後、加入任何伺服器之前。
             MOD_BUS.addListener(EventPriority.NORMAL, false, FMLClientSetupEvent::class.java) { event ->
-                event.enqueueWork { AutotestClientResultLog.install(json = GlobalContext.get().get(), observers = GlobalContext.get().get()) }
+                event.enqueueWork {
+                    AutotestClientResultLog.install(json = GlobalContext.get().get(), observers = GlobalContext.get().get())
+                    AutotestClientFreezes.install(json = GlobalContext.get().get())
+                }
             }
             AutotestSelection.current?.let {
                 AutotestClientRunner(it, autotestClientSteps).register(NeoForgeClientEvents)

@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.ServerLoopSampleListener
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.ServerWorldFreezeAccess
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.server.MinecraftServer
 import java.nio.file.Path
@@ -56,23 +57,33 @@ fun setServerTickRate(server: MinecraftServer, ticksPerSecond: Float): Boolean {
 }
 
 /**
- * 伺服器是否以原版 `/tick freeze` 凍結。這個版本沒有這個功能。
+ * 伺服器的世界是否凍結，由除錯模組的主迴圈 mixin 提供（見 [ServerWorldFreezeAccess]）。這個版本沒有原版的 `/tick`，凍結只由
+ * [setServerFrozen] 改變。需要在伺服器主執行緒上呼叫。
  *
  * @param server 目前伺服器。
- * @return 一律為 null。
+ * @return 是否凍結；伺服器沒有掛上主迴圈 mixin 時為 null。
  */
-@Suppress("UnusedParameter") // 與其他版本相同的簽名。
-fun serverFrozen(server: MinecraftServer): Boolean? = null
+fun serverFrozen(server: MinecraftServer): Boolean? = (server as? ServerWorldFreezeAccess)?.`mahjongcraft$worldFrozen`()
 
 /**
- * 凍結或解除凍結世界模擬。這個版本沒有原版的 `/tick freeze`，不改變任何狀態。
+ * 凍結或解除凍結世界模擬，從下一刻開始生效。這個版本不會把凍結狀態同步給玩家，見 [serverFreezeReachesClients]。需要在伺服器主執行緒上呼叫。
  *
  * @param server 目前伺服器。
  * @param frozen 是否凍結。
+ * @return 有設定時為 `true`；伺服器沒有掛上主迴圈 mixin 時為 `false`。
+ */
+fun setServerFrozen(server: MinecraftServer, frozen: Boolean): Boolean {
+    val access = server as? DebugServerTickRateAccess ?: return false
+    access.`mahjongcraft$setWorldFrozen`(frozen)
+    return true
+}
+
+/**
+ * [setServerFrozen] 是否自己把凍結狀態同步給玩家的用戶端。這個版本沒有原版的凍結封包。
+ *
  * @return 一律為 `false`。
  */
-@Suppress("UnusedParameter") // 與其他版本相同的簽名。
-fun setServerFrozen(server: MinecraftServer, frozen: Boolean): Boolean = false
+fun serverFreezeReachesClients(): Boolean = false
 
 /**
  * 設定接收伺服器主迴圈每一輪開頭通知的對象，取代之前的對象。需要在伺服器主執行緒上呼叫。
