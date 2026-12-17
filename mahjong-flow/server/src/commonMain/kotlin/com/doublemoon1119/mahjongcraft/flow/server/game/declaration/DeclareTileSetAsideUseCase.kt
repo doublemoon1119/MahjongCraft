@@ -10,7 +10,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentation
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.isOwnTurnWindowOpenFor
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHistoryDraft
-import com.doublemoon1119.mahjongcraft.flow.server.game.history.actionScoredHistoryDraft
 import com.doublemoon1119.mahjongcraft.flow.server.game.reaction.DeclaredRonResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.reaction.RespondToRobbingUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
@@ -69,14 +68,7 @@ class DeclareTileSetAsideUseCase(
             history = { before, after, result ->
                 if (result is Outcome.Success && before != null && after != null) {
                     val value = result.value
-                    buildList {
-                        add(acceptedActionHistoryDraft(playerId, action, before, after, listOf(value.setAsideTile.id)))
-                        value.scoring?.let { add(actionScoredHistoryDraft(it)) }
-                        if (value.drawnTiles.isNotEmpty()) {
-                            add(acceptedActionHistoryDraft(playerId, GameAction.Draw, before, after, value.drawnTiles.map { it.id }))
-                        }
-                        value.followUp?.let { addAll(it.historyDrafts(playerId, before, after)) }
-                    }
+                    selfDeclarationHistoryDrafts(playerId, acceptedActionHistoryDraft(playerId, action, before, after, listOf(value.setAsideTile.id)), before, after, value)
                 } else {
                     emptyList<HistoryEventDraft>()
                 }
@@ -170,9 +162,9 @@ class DeclareTileSetAsideUseCase(
     private data class SetAsideResult(
         val tableState: TableState,
         val setAsideTile: IdentifiedTile,
-        val drawnTiles: List<IdentifiedTile> = emptyList(),
-        val scoring: AppliedActionScoring? = null,
-        val followUp: DrawFollowUpApplier.Result? = null,
+        override val drawnTiles: List<IdentifiedTile> = emptyList(),
+        override val scoring: AppliedActionScoring? = null,
+        override val followUp: DrawFollowUpApplier.Result? = null,
         val steps: List<TableStep>,
-    )
+    ) : SelfDeclarationDraw
 }

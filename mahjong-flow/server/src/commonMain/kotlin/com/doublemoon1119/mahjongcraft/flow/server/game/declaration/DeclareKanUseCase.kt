@@ -9,7 +9,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentation
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.isOwnTurnWindowOpenFor
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHistoryDraft
-import com.doublemoon1119.mahjongcraft.flow.server.game.history.actionScoredHistoryDraft
 import com.doublemoon1119.mahjongcraft.flow.server.game.reaction.DeclaredRonResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.reaction.RespondToDiscardUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.reaction.RespondToRobbingUseCase
@@ -92,28 +91,9 @@ class DeclareKanUseCase(
             gameId = gameId,
             history = { before, after, result ->
                 if (result is Outcome.Success && before != null && after != null) {
-                    val kan = result.value.kanAction
-                    val drafts = mutableListOf(
-                        acceptedActionHistoryDraft(
-                            actorPlayerId = playerId,
-                            action = kan,
-                            before = before,
-                            after = after,
-                            affectedTileIds = kan.withTiles + kan.tileId,
-                        ),
-                    )
-                    result.value.scoring?.let { drafts += actionScoredHistoryDraft(it) }
-                    if (result.value.drawnTiles.isNotEmpty()) {
-                        drafts += acceptedActionHistoryDraft(
-                            actorPlayerId = playerId,
-                            action = GameAction.Draw,
-                            before = before,
-                            after = after,
-                            affectedTileIds = result.value.drawnTiles.map { it.id },
-                        )
-                    }
-                    result.value.followUp?.let { drafts += it.historyDrafts(playerId, before, after) }
-                    drafts
+                    val value = result.value
+                    val kan = value.kanAction
+                    selfDeclarationHistoryDrafts(playerId, acceptedActionHistoryDraft(playerId, kan, before, after, kan.withTiles + kan.tileId), before, after, value)
                 } else {
                     emptyList<HistoryEventDraft>()
                 }
@@ -233,9 +213,9 @@ class DeclareKanUseCase(
     private data class KanResult(
         val tableState: TableState,
         val kanAction: GameAction.Kan,
-        val drawnTiles: List<IdentifiedTile> = emptyList(),
-        val scoring: AppliedActionScoring? = null,
-        val followUp: DrawFollowUpApplier.Result? = null,
+        override val drawnTiles: List<IdentifiedTile> = emptyList(),
+        override val scoring: AppliedActionScoring? = null,
+        override val followUp: DrawFollowUpApplier.Result? = null,
         val steps: List<TableStep>,
-    )
+    ) : SelfDeclarationDraw
 }
