@@ -108,7 +108,7 @@ import kotlin.uuid.Uuid
  * 驗證 `:mahjong-format-protocol` 的 DTO 來回（領域物件 → DTO → JSON → 解碼 → DTO → 領域物件）不失真。
  *
  * 刻意全部使用真正的 [RiichiRuleConfig]/[TaiwanRuleConfig] 等規則實作建構測試資料，不使用
- * `testing/mahjong-logic` 裡的 `FakeMahjongRuleConfig`/`FakeGameLength`/`FakeScoreConfig`/
+ * `mahjong-logic/testing` 裡的 `FakeMahjongRuleConfig`/`FakeGameLength`/`FakeScoreConfig`/
  * `FakeDiscardPile`——那些是測試專用型別，本來就不會（也不該）註冊進正式的
  * [NetworkDtoRegistries]。
  */

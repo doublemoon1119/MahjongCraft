@@ -49,19 +49,16 @@ dependencyResolutionManagement {
     }
 }
 
-// 預設始終加載的核心模組
-include(":mahjong-logic")
-include(":mahjong-ai")
-
 // 透過重新命名 Gradle 專案物件（Project Name），解決不同層級下同名模組（如 :common）
 // 導致的 Artifact ID 衝突與循環依賴，同時維持實體目錄結構的整潔。
 
-// testing
-include(":testing")
-include(":testing:mahjong-logic")
-project(":testing:mahjong-logic").name = "testing-mahjong-logic"
-include(":testing:mahjong-flow")
-project(":testing:mahjong-flow").name = "testing-mahjong-flow"
+// 預設始終加載的核心模組
+include(":mahjong-logic")
+include(":mahjong-logic:logic")
+project(":mahjong-logic:logic").name = "mahjong-logic"
+include(":mahjong-logic:testing")
+project(":mahjong-logic:testing").name = "mahjong-logic-testing"
+include(":mahjong-ai")
 
 // application
 include(":mahjong-flow")
@@ -81,6 +78,8 @@ include(":mahjong-flow:server")
 project(":mahjong-flow:server").name = "mahjong-flow-server"
 include(":mahjong-flow:client")
 project(":mahjong-flow:client").name = "mahjong-flow-client"
+include(":mahjong-flow:testing")
+project(":mahjong-flow:testing").name = "mahjong-flow-testing"
 include(":mahjong-storage")
 include(":mahjong-storage:history")
 include(":mahjong-storage:history:sqlite")

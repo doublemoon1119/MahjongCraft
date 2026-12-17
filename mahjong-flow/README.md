@@ -14,6 +14,7 @@ clients and servers. The data formats for transport and persistence live in
 | [client](client/README.md) | Client-side state derived from authoritative updates. |
 | [server-api](server-api/README.md) | Extension points and registrars of the authoritative server. |
 | [server](server/README.md) | Authoritative use cases, orchestration, visibility, AI driving, and lifecycle. |
+| [testing](testing/README.md) | Test-only fakes and builders shared by flow, platform and rule tests. |
 
 ## Dependency direction
 
@@ -30,7 +31,7 @@ Native, iOS, or every other Kotlin target is already configured or validated.
 ## Testing
 
 Each implementation module owns focused tests and may reuse fixtures from
-[testing-mahjong-flow](../testing/mahjong-flow/README.md).
+[mahjong-flow-testing](testing/README.md).
 
 From the repository root, run `./gradlew build "-PmahjongcraftTarget=core"` to
 verify all core modules, or use the leaf-module `check` commands documented

@@ -14,7 +14,8 @@ headless history registries, ranking helpers and the recorded replays used by ca
 
 - Only test source sets may depend on this module; production code must not.
 - Fixtures for a single rule belong in that rule's own testing module, for example
-  [Riichi's](../riichi/testing/README.md). Rule-neutral fixtures belong in [`testing`](../../testing/README.md),
+  [Riichi's](../riichi/testing/README.md). Rule-neutral fixtures belong in the [logic](../../mahjong-logic/testing/README.md) and
+  [flow](../../mahjong-flow/testing/README.md) fixture modules,
   which does not depend on any rule.
 
 ## Testing

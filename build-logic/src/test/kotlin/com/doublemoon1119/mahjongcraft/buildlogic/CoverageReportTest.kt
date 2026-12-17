@@ -46,9 +46,9 @@ class CoverageReportTest {
         val tasks = runner(root, "tasks", "--all", "-P$COVERAGE_PROPERTY=true").build().output
 
         assertTrue(merged.contains("--- project app"), merged)
-        assertFalse(merged.contains("project fakes"), merged)
+        assertFalse(merged.contains("support:testing"), merged)
         assertTrue(tasks.contains("app:koverHtmlReport"), tasks)
-        assertFalse(tasks.contains("testing:fakes:koverHtmlReport"), tasks)
+        assertFalse(tasks.contains("support:testing:koverHtmlReport"), tasks)
     }
 
     /** 開關的值不是 true 或 false 時建置失敗。 */
@@ -60,7 +60,7 @@ class CoverageReportTest {
     }
 
     /**
-     * 建立一個一般模組 `:app` 與一個測試輔助模組 `:testing:fakes` 的 fixture，兩者都套用 Kotlin JVM convention。
+     * 建立一個一般模組 `:app` 與一個測試輔助模組 `:support:testing` 的 fixture，兩者都套用 Kotlin JVM convention。
      *
      * @param block 使用 fixture 根目錄的測試內容。
      */
@@ -80,7 +80,7 @@ class CoverageReportTest {
                 text = """
                 rootProject.name = "coverage-fixture"
                 include(":app")
-                include(":testing:fakes")
+                include(":support:testing")
                 """.trimIndent() + "\n",
             )
             root.resolve("build.gradle.kts").writeText(
@@ -94,7 +94,7 @@ class CoverageReportTest {
                 registerCoverageAggregate()
                 """.trimIndent() + "\n",
             )
-            listOf("app", "testing/fakes").forEach { directory ->
+            listOf("app", "support/testing").forEach { directory ->
                 root.resolve(directory).mkdirs()
                 root.resolve("$directory/build.gradle.kts").writeText(
                     text = """

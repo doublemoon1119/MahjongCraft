@@ -43,12 +43,12 @@ class ModuleBoundaryVerificationTest {
     fun `reports shared test fixtures that depend on built-in rules`() {
         val violations = moduleDependencyViolations(
             productionDependencies = emptyMap(),
-            allDependencies = mapOf(":testing:mahjong-flow" to setOf(":mahjong-logic", ":mahjong-rules:taiwan:mahjong-rules-taiwan")),
-            testFixtureProjects = setOf(":testing:mahjong-flow"),
+            allDependencies = mapOf(":mahjong-flow:mahjong-flow-testing" to setOf(":mahjong-logic", ":mahjong-rules:taiwan:mahjong-rules-taiwan")),
+            testFixtureProjects = setOf(":mahjong-flow:mahjong-flow-testing"),
         )
 
         assertEquals(
-            listOf(":testing:mahjong-flow: a shared test fixture module depends on the built-in rule module :mahjong-rules:taiwan:mahjong-rules-taiwan"),
+            listOf(":mahjong-flow:mahjong-flow-testing: a shared test fixture module depends on the built-in rule module :mahjong-rules:taiwan:mahjong-rules-taiwan"),
             violations,
         )
     }
@@ -56,17 +56,17 @@ class ModuleBoundaryVerificationTest {
     /** 正式程式依賴測試輔助模組時回報；測試輔助模組彼此依賴不算。 */
     @Test
     fun `reports production dependencies on test fixture modules`() {
-        val fixtures = setOf(":testing:mahjong-logic", ":mahjong-rules:riichi:mahjong-rules-riichi-testing")
+        val fixtures = setOf(":mahjong-logic:mahjong-logic-testing", ":mahjong-rules:riichi:mahjong-rules-riichi-testing")
         val violations = moduleDependencyViolations(
             productionDependencies = mapOf(
-                ":minecraft_v1.21.1_mod-debug" to setOf(":testing:mahjong-logic"),
-                ":mahjong-rules:riichi:mahjong-rules-riichi-testing" to setOf(":testing:mahjong-logic"),
+                ":minecraft_v1.21.1_mod-debug" to setOf(":mahjong-logic:mahjong-logic-testing"),
+                ":mahjong-rules:riichi:mahjong-rules-riichi-testing" to setOf(":mahjong-logic:mahjong-logic-testing"),
             ),
             allDependencies = emptyMap(),
             testFixtureProjects = fixtures,
         )
 
-        assertEquals(listOf(":minecraft_v1.21.1_mod-debug: production code depends on the test fixture module :testing:mahjong-logic"), violations)
+        assertEquals(listOf(":minecraft_v1.21.1_mod-debug: production code depends on the test fixture module :mahjong-logic:mahjong-logic-testing"), violations)
     }
 
     /** 其他模組的 `internal` 套件算違規；自己的 `internal` 套件、非 MahjongCraft 型別與一般套件不算。 */

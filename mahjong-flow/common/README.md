@@ -28,7 +28,7 @@ depend on a DI framework; platform composition registers its services.
 
 Tests cover shared models, timers, snapshots, ranking calculations, rule decision
 state, event projection, and win celebration cue resolution. Shared fixtures come from
-[testing-mahjong-flow](../../testing/mahjong-flow/README.md).
+[mahjong-flow-testing](../testing/README.md).
 
 From the repository root, run
 `./gradlew :mahjong-flow:mahjong-flow-common:check "-PmahjongcraftTarget=core"`.

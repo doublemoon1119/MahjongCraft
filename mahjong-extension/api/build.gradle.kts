@@ -16,7 +16,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            api(project(":mahjong-logic"))
+            api(project(":mahjong-logic:mahjong-logic"))
             api(project(":mahjong-flow:mahjong-flow-common"))
             api(project(":mahjong-format:mahjong-format-protocol"))
             api(project(":mahjong-format:mahjong-format-persistence"))
@@ -30,7 +30,7 @@ kotlin {
             implementation(project(":mahjong-rules:riichi:mahjong-rules-riichi"))
             implementation(project(":mahjong-rules:taiwan:mahjong-rules-taiwan"))
             implementation(kotlin("test"))
-            implementation(project(":testing:testing-mahjong-flow"))
+            implementation(project(":mahjong-flow:mahjong-flow-testing"))
             implementation(project(":mahjong-rules:mahjong-rules-testing"))
         }
     }

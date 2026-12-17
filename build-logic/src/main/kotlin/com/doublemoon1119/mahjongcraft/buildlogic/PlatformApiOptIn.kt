@@ -14,16 +14,13 @@ private const val SUPPRESS_UNRESOLVED_MARKER_ARG: String = "-Xwarning-level=OPT_
 /** 內建規則的專案路徑前綴。內建規則和第三方擴充一樣，正式程式碼只能使用擴充 API。 */
 private const val RULES_PROJECT_PATH_PREFIX: String = ":mahjong-rules:"
 
-/** 內建規則所在的資料夾，相對於 root project；其下第一層資料夾是規則名稱。 */
-private const val RULES_DIRECTORY: String = "mahjong-rules"
-
 /**
- * 規則測試輔助模組的資料夾名稱。
+ * 測試輔助模組的資料夾名稱。測試輔助模組放在它所輔助的模組群組底下：
  *
+ * - 群組的下一層，例如 `mahjong-logic/testing`、`mahjong-flow/testing`、`mahjong-rules/testing`；
  * - 單一規則的在規則資料夾下，例如 `mahjong-rules/riichi/testing`。
- * - 需要所有內建規則的在 `mahjong-rules/testing`。
  */
-private const val RULE_TEST_FIXTURES_DIRECTORY: String = "testing"
+private const val TEST_FIXTURES_DIRECTORY: String = "testing"
 
 /** 範例模組所在的資料夾，相對於 root project。 */
 private const val EXAMPLE_DIRECTORY: String = "example"
@@ -31,11 +28,11 @@ private const val EXAMPLE_DIRECTORY: String = "example"
 /**
  * 讓 MahjongCraft 自己的編譯同意使用平台 API（[PLATFORM_API_MARKER]）。
  *
- * 扮演第三方擴充的正式程式碼（內建規則與範例）不同意，證明擴充只用擴充 API 就做得到；它們的測試與規則的測試輔助
- * 模組可以組裝平台元件，所以同意。
+ * 扮演第三方擴充的正式程式碼（內建規則與範例）不同意，證明擴充只用擴充 API 就做得到；它們的測試與測試輔助模組
+ * 可以組裝平台元件，所以同意。
  */
 internal fun Project.configurePlatformApiOptIn() {
-    val extensionSide = (path.startsWith(RULES_PROJECT_PATH_PREFIX) && !isRuleTestFixturesModule()) ||
+    val extensionSide = (path.startsWith(RULES_PROJECT_PATH_PREFIX) && !isTestFixturesModule()) ||
         projectDir.toPath().startsWith(rootProject.rootDir.toPath().resolve(EXAMPLE_DIRECTORY))
     tasks.withType<KotlinCompilationTask<*>>().configureEach {
         if (platformApiOptInAllowed(extensionSide, name)) {
@@ -59,28 +56,26 @@ internal fun platformApiOptInAllowed(extensionSide: Boolean, compilation: String
 private val TEST_COMPILATION_TASK: Regex = Regex("compile\\w*TestKotlin\\w*")
 
 /**
- * 判斷專案是否是規則的測試輔助模組（`mahjong-rules/<rule>/testing` 或 `mahjong-rules/testing`）。
+ * 判斷專案是否是測試輔助模組（見 [TEST_FIXTURES_DIRECTORY]）。
  *
- * 它只給測試使用，和測試一樣可以組裝平台元件，不算扮演第三方擴充的正式程式碼。
+ * 它只給測試使用，和測試一樣可以組裝平台元件與使用核心的 `internal` 套件，不量覆蓋率，正式程式碼也不得依賴它。
  *
- * @return 專案目錄是規則的測試輔助資料夾時為 true。
+ * @return 專案目錄是測試輔助資料夾時為 true。
  */
-internal fun Project.isRuleTestFixturesModule(): Boolean =
-    isRuleTestFixturesDirectory(rootProject.rootDir.toPath(), projectDir.toPath())
+internal fun Project.isTestFixturesModule(): Boolean =
+    isTestFixturesDirectory(rootProject.rootDir.toPath(), projectDir.toPath())
 
 /**
- * 判斷目錄是否是規則的測試輔助模組目錄（`mahjong-rules/<rule>/testing` 或 `mahjong-rules/testing`）。
+ * 判斷目錄是否是測試輔助模組目錄：名稱是 [TEST_FIXTURES_DIRECTORY]，位在 root 下第二或第三層。
  *
  * @param root root project 目錄。
  * @param directory 要判斷的模組目錄。
- * @return 目錄正好是規則資料夾下或 `mahjong-rules` 下的測試輔助資料夾時為 true。
+ * @return 是測試輔助資料夾時為 true。
  */
-internal fun isRuleTestFixturesDirectory(root: Path, directory: Path): Boolean {
-    val rulesDirectory = root.resolve(RULES_DIRECTORY)
-    if (!directory.startsWith(rulesDirectory)) return false
-    val relative = rulesDirectory.relativize(directory)
-    val last = relative.getName(relative.nameCount - 1).toString()
-    return relative.nameCount in 1..2 && last == RULE_TEST_FIXTURES_DIRECTORY
+internal fun isTestFixturesDirectory(root: Path, directory: Path): Boolean {
+    if (!directory.startsWith(root) || directory == root) return false
+    val relative = root.relativize(directory)
+    return relative.nameCount in 2..3 && relative.getName(relative.nameCount - 1).toString() == TEST_FIXTURES_DIRECTORY
 }
 
 /** 略過「opt-in 標記找不到」警告；平台 API 與原始寫入的設定都可能加上，只加一次（重複的參數會讓編譯失敗）。 */

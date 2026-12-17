@@ -2,14 +2,14 @@ plugins {
     alias(libs.plugins.mahjongcraft.kotlin.multiplatform)
 }
 
-version = "0.0.0-dev"
+version = libs.versions.logic.version.get()
 
 kotlin {
     jvm()
 
     sourceSets {
         commonMain.dependencies {
-            implementation(project(":mahjong-logic"))
+            implementation(project(":mahjong-logic:mahjong-logic"))
         }
     }
 }

@@ -18,7 +18,7 @@ does not promise future rules, platforms, interfaces, or release schedules.
 
 | Area | Purpose |
 | --- | --- |
-| [Mahjong logic](mahjong-logic/README.md) | Platform-independent tiles, table state, scoring, and rule modules. |
+| [Mahjong logic](mahjong-logic/README.md) | Platform-independent tiles, table state, scoring, and rule modules, with their test fixtures. |
 | [Mahjong flow](mahjong-flow/README.md) | Application state and client/server orchestration. |
 | [Mahjong format](mahjong-format/README.md) | Data exchanged between client and server, and saved data. |
 | [Mahjong storage](mahjong-storage/README.md) | Storage backends for saved data, such as game records. |
@@ -27,7 +27,6 @@ does not promise future rules, platforms, interfaces, or release schedules.
 | [Built-in rules](mahjong-rules/README.md) | The rules that ship with MahjongCraft, built only on the extension API. |
 | [Platforms](platform/README.md) | Runtime adapters, currently including Minecraft. |
 | [Examples](example/README.md) | Opt-in extension examples and their platform adapters. |
-| [Testing](testing/README.md) | Shared test fixtures for logic and flow modules. |
 | [Build logic](build-logic/README.md) | Gradle conventions and platform-target selection. |
 
 ## 🛠️ Building

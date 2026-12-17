@@ -37,14 +37,13 @@ abstract class VerifyProjectVersionPolicyTask : DefaultTask() {
         val violations = projectVersions.get().mapNotNull { (path, actual) ->
             val expected = when {
                 path == ":" -> "0.0.0-dev"
-                path == ":mahjong-logic" -> versions.getValue("logic-version")
+                path == ":mahjong-logic" || path.startsWith(":mahjong-logic:") -> versions.getValue("logic-version")
                 path == ":mahjong-ai" -> versions.getValue("ai-version")
                 path == ":mahjong-extension" || path.startsWith(":mahjong-extension:") -> versions.getValue("extension-api-version")
                 path == ":mahjong-rules" || path.startsWith(":mahjong-rules:") -> versions.getValue("rules-version")
                 path == ":mahjong-flow" || path.startsWith(":mahjong-flow:") -> versions.getValue("flow-version")
                 path == ":mahjong-format" || path.startsWith(":mahjong-format:") -> versions.getValue("format-version")
                 path == ":mahjong-storage" || path.startsWith(":mahjong-storage:") -> versions.getValue("storage-version")
-                path == ":testing" || path.startsWith(":testing:") -> "0.0.0-dev"
                 isMinecraftModuleDirectory(root, directories.getValue(path)) -> versions.getValue(MINECRAFT_MOD_VERSION_ALIAS)
                 path == ":example" || path.startsWith(":example:") -> versions.getValue("extension-api-version")
                 else -> return@mapNotNull "$path has no version policy"

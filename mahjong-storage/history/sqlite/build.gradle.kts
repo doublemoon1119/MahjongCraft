@@ -11,7 +11,7 @@ kotlin {
         jvmMain.dependencies {
             implementation(libs.kotlinx.coroutines)
             implementation(libs.kotlinx.serialization.json)
-            implementation(project(":mahjong-logic"))
+            implementation(project(":mahjong-logic:mahjong-logic"))
             implementation(project(":mahjong-flow:mahjong-flow-common"))
             api(project(":mahjong-flow:mahjong-flow-server"))
             implementation(project(":mahjong-format:mahjong-format-persistence"))
@@ -23,8 +23,8 @@ kotlin {
         jvmTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
-            implementation(project(":testing:testing-mahjong-logic"))
-            implementation(project(":testing:testing-mahjong-flow"))
+            implementation(project(":mahjong-logic:mahjong-logic-testing"))
+            implementation(project(":mahjong-flow:mahjong-flow-testing"))
             implementation(project(":mahjong-rules:mahjong-rules-testing"))
             implementation(project(":mahjong-rules:riichi:mahjong-rules-riichi-testing"))
         }

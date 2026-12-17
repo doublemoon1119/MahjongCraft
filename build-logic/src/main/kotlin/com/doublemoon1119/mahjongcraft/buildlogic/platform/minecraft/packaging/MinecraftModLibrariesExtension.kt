@@ -54,7 +54,7 @@ abstract class MinecraftModLibrariesExtension(private val project: Project) {
         val PROJECT_LIBRARIES: List<String> = listOf(
             ":minecraft_api",
             ":minecraft_common",
-            ":mahjong-logic",
+            ":mahjong-logic:mahjong-logic",
             ":mahjong-ai",
             ":mahjong-flow:mahjong-flow-common",
             ":mahjong-flow:mahjong-flow-client",

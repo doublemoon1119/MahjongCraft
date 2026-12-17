@@ -11,7 +11,7 @@ kotlin {
         commonMain {
             dependencies {
                 api(project(":minecraft_api"))
-                implementation(project(":mahjong-logic"))
+                implementation(project(":mahjong-logic:mahjong-logic"))
                 implementation(project(":mahjong-ai"))
                 implementation(project(":mahjong-flow:mahjong-flow-common"))
                 implementation(project(":mahjong-format:mahjong-format-protocol"))
@@ -29,10 +29,10 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
-            implementation(project(":testing:testing-mahjong-logic"))
+            implementation(project(":mahjong-logic:mahjong-logic-testing"))
             implementation(project(":mahjong-rules:mahjong-rules-testing"))
             implementation(project(":mahjong-rules:riichi:mahjong-rules-riichi-testing"))
-            implementation(project(":testing:testing-mahjong-flow"))
+            implementation(project(":mahjong-flow:mahjong-flow-testing"))
             // 用內建規則的呈現確認 registry 與資源檔的整體結果。
             implementation(project(":mahjong-rules:riichi:mahjong-rules-riichi-minecraft-common"))
             implementation(project(":mahjong-rules:taiwan:mahjong-rules-taiwan-minecraft-common"))

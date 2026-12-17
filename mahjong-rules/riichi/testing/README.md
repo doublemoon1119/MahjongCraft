@@ -15,7 +15,7 @@ value contexts.
 
 - Only test source sets may depend on this module; production code must not.
 - It depends only on the [Riichi rule](../rule/README.md) and the rule-neutral
-  [logic fixtures](../../../testing/mahjong-logic/README.md). Like tests, it may use the platform API to assemble
+  [logic fixtures](../../../mahjong-logic/testing/README.md). Like tests, it may use the platform API to assemble
   components (for example to resolve tile components for a snapshot), so it is exempt from the extension-side
   API checks that apply to the rule itself.
 

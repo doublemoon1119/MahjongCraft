@@ -2,52 +2,24 @@
 
 ## Purpose
 
-`mahjong-logic` is the platform-independent domain layer for MahjongCraft.
+`mahjong-logic` groups the platform-independent domain layer and the test fixtures built on it.
 
-## Responsibilities
+## Modules
 
-- Model tiles, hands, melds, walls, players, table state, and reactions.
-- Define rule-module contracts and registries.
-- Provide the hand-value, scoring and round-result contracts that rules implement, and shared helpers
-  such as shanten calculation and wall layouts.
+| Module | Responsibility |
+| --- | --- |
+| [logic](logic/README.md) | Tiles, hands, walls, table state, rule-module contracts and registries. |
+| [testing](testing/README.md) | Test-only domain fixtures shared by the tests of other modules. |
 
-The rules themselves live in [`mahjong-rules`](../mahjong-rules/README.md).
+## Dependency direction
 
-## Round Openings
-
-A rule can override `MahjongRuleModule.createRoundOpeningProcedure(playerCount)` to request
-several dice rolls, choose the initial dealer, and determine where the wall opens.
-Each request names the player and dice count. The initializer generates the
-results and passes the completed rolls back to the procedure; the rule does not
-roll dice or keep progress in mutable fields.
-
-`TableState.openingDiceRolls` records the current round's results. Selecting the
-initial dealer leaves the player list in its fixed seat order. On later rounds,
-the opening procedure must retain the dealer chosen by match progression.
-Bundled rules use the default single-roll procedure around their existing wall
-opening formula, except Riichi played without building a wall, which uses a fixed
-opening without dice.
-
-## Boundaries
-
-This module does not depend on Minecraft, networking, persistence storage, UI,
-application orchestration, or AI policy. Platform and application concerns
-consume its domain types instead. Seat control, such as whether a human or an
-AI strategy plays a seat, belongs to the application layer rather than the
-player model.
-
-## Dependencies
-
-Production code is intentionally self-contained apart from Kotlin libraries and
-generated project metadata. Test fixtures come from
-[`testing-mahjong-logic`](../testing/mahjong-logic/README.md) and, for Riichi, from
-[the Riichi test fixtures](../mahjong-rules/riichi/testing/README.md).
+`logic` depends on no other MahjongCraft module. `testing` builds on `logic` and may appear only in test
+dependencies.
 
 ## Testing
 
-Tests cover domain models, table transitions, rule configuration, wall layouts,
-legal actions, scoring, yaku, yakuman, and tile interpretation.
+Source directories such as `logic` map to prefixed Gradle project names such as
+`:mahjong-logic:mahjong-logic`. `:mahjong-logic` is a grouping project: its qualified `check` task does not
+aggregate the child test suites.
 
-From the repository root, run
-`./gradlew :mahjong-logic:check "-PmahjongcraftTarget=core"`. See
-[CONTRIBUTING.md](../CONTRIBUTING.md) for project-wide verification commands.
+See [CONTRIBUTING.md](../CONTRIBUTING.md) for project-wide commands.

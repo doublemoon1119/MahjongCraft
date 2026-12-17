@@ -2,7 +2,7 @@ plugins {
     alias(libs.plugins.mahjongcraft.kotlin.multiplatform)
 }
 
-version = "0.0.0-dev"
+version = libs.versions.flow.version.get()
 
 kotlin {
     jvm()
@@ -11,7 +11,7 @@ kotlin {
         commonMain.dependencies {
             implementation(libs.kotlinx.coroutines)
             implementation(libs.kotlinx.coroutines.test)
-            implementation(project(":mahjong-logic"))
+            implementation(project(":mahjong-logic:mahjong-logic"))
             implementation(project(":mahjong-flow:mahjong-flow-common"))
             implementation(project(":mahjong-flow:mahjong-flow-server"))
             implementation(project(":mahjong-format:mahjong-format-protocol"))

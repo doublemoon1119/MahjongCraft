@@ -45,7 +45,7 @@ abstract class VerifyModuleDependenciesTask : DefaultTask() {
  * 找出違反模組依賴規則的依賴：
  *
  * - 核心模組的正式程式不依賴內建規則（`:mahjong-rules`）；核心模組的測試可以用內建規則跑。
- * - 通用測試輔助模組（`:testing`）不論正式或測試都不依賴內建規則。
+ * - 內建規則以外的測試輔助模組（例如 `:mahjong-logic:mahjong-logic-testing`）不論正式或測試都不依賴內建規則。
  * - 測試輔助模組之外的專案，正式程式不依賴測試輔助模組。
  *
  * @param productionDependencies 各專案正式設定宣告的專案依賴。
@@ -68,7 +68,7 @@ internal fun moduleDependencyViolations(
             }
         }
     }
-    allDependencies.toSortedMap().filterKeys { isUnder(it, TESTING_PROJECT) }.forEach { (project, dependencies) ->
+    allDependencies.toSortedMap().filterKeys { it in testFixtureProjects && !isUnder(it, RULES_PROJECT) }.forEach { (project, dependencies) ->
         dependencies.filter { isUnder(it, RULES_PROJECT) }.sorted().forEach { dependency ->
             add("$project: a shared test fixture module depends on the built-in rule module $dependency")
         }
@@ -108,7 +108,6 @@ internal fun Project.declaredProjectDependencies(production: Boolean): Map<Strin
 
 private const val RULES_PROJECT = ":mahjong-rules"
 
-private const val TESTING_PROJECT = ":testing"
 
 /** 核心模組：不依賴任何承載平台或內建規則的函式庫。 */
 private val CORE_PROJECTS: List<String> = listOf(

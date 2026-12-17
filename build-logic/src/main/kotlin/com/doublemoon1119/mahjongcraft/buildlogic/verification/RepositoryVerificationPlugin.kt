@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.buildlogic.verification
 
 import com.doublemoon1119.mahjongcraft.buildlogic.KOTLIN_API_VERSION_ALIAS
 import com.doublemoon1119.mahjongcraft.buildlogic.catalogVersion
-import com.doublemoon1119.mahjongcraft.buildlogic.isRuleTestFixturesModule
+import com.doublemoon1119.mahjongcraft.buildlogic.isTestFixturesModule
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTarget
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTargetCatalog
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.VerifyProvidedVersionsTask
@@ -83,7 +83,7 @@ class RepositoryVerificationPlugin : Plugin<Project> {
             testFixtureProjects.set(
                 project.provider {
                     project.rootProject.allprojects
-                        .filter { it.path.startsWith(":testing:") || it.isRuleTestFixturesModule() }
+                        .filter { it.isTestFixturesModule() }
                         .mapTo(sortedSetOf()) { it.path }
                 },
             )
@@ -171,7 +171,7 @@ private val MINECRAFT_LANG_DIRECTORIES: List<String> = SORTED_MINECRAFT_LANG_DIR
 
 /** 正式程式碼不得使用 JSON 型別的 project。序列化格式只屬於存檔、網路 DTO 與平台轉接層。 */
 private val JSON_FREE_PROJECT_PATHS: Set<String> = setOf(
-    ":mahjong-logic",
+    ":mahjong-logic:mahjong-logic",
     ":mahjong-ai",
     ":mahjong-flow:mahjong-flow-common",
     ":mahjong-flow:mahjong-flow-server",
