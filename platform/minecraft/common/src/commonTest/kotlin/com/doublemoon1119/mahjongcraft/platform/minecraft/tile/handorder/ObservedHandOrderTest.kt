@@ -62,12 +62,13 @@ class ObservedHandOrderTest {
     /** 沿牌排方向依牌張身分排列的開頭是已理好的牌，之後接上的牌是還沒理過的牌。 */
     @Test
     fun `tiles appended after the identity ordered row are unsorted`() {
-        val ids = List(4) { Uuid.random() }.sortedBy(Uuid::toString)
+        // 已理好的牌身分依序排列，接上的牌身分排在它們之前；輸入順序與牌排順序相反，結果不得依輸入順序。
+        val ids = List(4) { index -> Uuid.parse("00000000-0000-0000-0000-00000000001$index") }
         val appended = Uuid.parse("00000000-0000-0000-0000-000000000001")
         val row = ids + appended
         val targets = row.withIndex().associate { (index, id) -> id to standing(x = index.toDouble(), yaw = 0f) }
 
-        assertEquals(listOf(appended), ObservedHandOrder.unsortedFromPositions(row.shuffled(), targets))
+        assertEquals(listOf(appended), ObservedHandOrder.unsortedFromPositions(row.reversed(), targets))
         assertEquals(emptyList(), ObservedHandOrder.unsortedFromPositions(ids, targets))
     }
 

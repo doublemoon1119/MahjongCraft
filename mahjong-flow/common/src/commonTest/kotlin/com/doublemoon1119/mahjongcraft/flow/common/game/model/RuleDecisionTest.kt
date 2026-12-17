@@ -38,9 +38,9 @@ class RuleDecisionTest {
     /** 選牌預設提交依 Uuid 穩定排序並只選最少張數。 */
     @Test
     fun `tile selection default is deterministic`() {
-        val ids = listOf(Uuid.random(), Uuid.random(), Uuid.random(), Uuid.random())
+        val ids = listOf("d", "b", "a", "c").map { last -> Uuid.parse("00000000-0000-0000-0000-00000000000$last") }
         val spec = RuleDecisionInputSpec.TileSelection(ids.toSet(), minCount = 3, maxCount = 3)
-        val expected = ids.sortedBy(Uuid::toString).take(3).toSet()
+        val expected = setOf(ids[2], ids[1], ids[3])
 
         assertEquals(RuleDecisionSubmission.Tiles(expected), spec.defaultSubmission())
     }
