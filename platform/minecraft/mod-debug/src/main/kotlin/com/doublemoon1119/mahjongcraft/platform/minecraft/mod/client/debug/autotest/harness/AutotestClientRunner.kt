@@ -266,7 +266,7 @@ internal class AutotestClientRunner(
     /**
      * 執行步驟；加速的一輪中由執行器取得刻速租約的步驟在租約下執行，見 [AutotestStepTickLease.RUNNER]。
      *
-     * - 閘門在下列任一情況關上：任何一場對局正在自動推進、步驟在原速段落中（見 [atNormalSpeed]）、在線玩家正在倒數決策時間
+     * - 閘門在下列任一情況關上：任何一場對局正在自動推進、在線玩家正在倒數決策時間
      *   （見 [hasOnlinePlayerCountdown]）；
      *   租約一發布就開始，不等加速刻。
      * - 這一步期間所有對局的 AI 決策都不限等待：AI 等待上限以伺服器刻排程，閘門在刻結束才更新，加速時可能少算一刻。原速的一輪保留
@@ -405,8 +405,8 @@ internal class AutotestClientRunner(
         /** 閘門各條件成立的刻結束次數在步驟計時中的名稱。 */
         const val GATE_TIMING = "gateClosed"
 
-        /** 閘門的條件，依序為自動推進、原速段落、在線倒數；也是 [GATE_TIMING] 的欄位名稱。 */
-        val GATE_CONDITIONS = listOf("advancing", "normalSpeedSection", "onlineCountdown")
+        /** 閘門的條件，依序為自動推進、在線倒數；也是 [GATE_TIMING] 的欄位名稱。 */
+        val GATE_CONDITIONS = listOf("advancing", "onlineCountdown")
 
         /** 用戶端自動測試的情境名稱，記在報告的執行身分。 */
         const val SCENARIO = "client-steps"
@@ -428,10 +428,10 @@ internal class AutotestClientRunner(
             }
             val world = AutotestWorldServices.services(server)
             AutotestWorldServices.debug(server).aiDecisionTimeouts.overrideAll(Duration.INFINITE).use {
-                // 每個條件成立的刻結束次數，依序為自動推進、原速段落、在線倒數；在伺服器執行緒寫入。
+                // 每個條件成立的刻結束次數，依序為自動推進、在線倒數；在伺服器執行緒寫入。
                 val closedBy = AtomicLongArray(GATE_CONDITIONS.size)
                 val gateClosed = {
-                    val conditions = listOf(world.advanceManager.isAnyAdvancing(), normalSpeedSections.get() > 0, hasOnlinePlayerCountdown(server, world))
+                    val conditions = listOf(world.advanceManager.isAnyAdvancing(), hasOnlinePlayerCountdown(server, world))
                     conditions.forEachIndexed { index, held -> if (held) closedBy.incrementAndGet(index) }
                     conditions.any { it }
                 }

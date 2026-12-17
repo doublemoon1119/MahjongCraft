@@ -2,6 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.WorldPace
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.waitUntil
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TablePresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration.WinCelebrationEffectEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration.WinCelebrationShowcaseEntity
@@ -97,14 +99,18 @@ internal fun AutotestContext.clientTablePresentation(id: UUID): TablePresentatio
 /**
  * 等到實體在伺服器移除，再等一次同步界線，然後等客戶端也移除。回傳 true 時，伺服器在移除之前送出的封包客戶端都已處理。
  *
+ * - 世界照常運行時，同步界線見 [awaitSyncBoundary]。
+ * - 世界停在觀察暫停中時一刻一刻推進著等（見 [WorldPace.Held]）；每次停住都等用戶端套用，本身就是同步界線。
+ *
  * @param ids 實體識別碼。
+ * @param pace 世界前進的方式。
  * @return 是否已移除。
  */
-internal suspend fun AutotestContext.waitUntilTablePresentationsRemoved(ids: List<UUID>): Boolean {
-    val serverRemoved = waitUntil { onServer { server -> ids.none { id -> server.overworld().getEntity(id) != null } } }
+internal suspend fun AutotestContext.waitUntilTablePresentationsRemoved(ids: List<UUID>, pace: WorldPace = WorldPace.Running): Boolean {
+    val serverRemoved = waitUntil(pace) { onServer { server -> ids.none { id -> server.overworld().getEntity(id) != null } } }
     return serverRemoved &&
-        awaitSyncBoundary() &&
-        waitUntil {
+        (pace is WorldPace.Held || awaitSyncBoundary()) &&
+        waitUntil(pace) {
             ids.none { id -> client.level?.entitiesForRendering()?.any { it.uuid == id } == true }
         }
 }
@@ -119,18 +125,22 @@ internal suspend fun AutotestContext.waitUntilTablePresentationsRemoved(ids: Lis
  *
  * - [validControl] 不為 null 時，在同一個伺服器工作內也載入這份仍然有效的資料並執行第一次 tick，它必須留著：證明那一刻原本的
  *   表演仍有效，[saved] 被移除只能是因為它與 [validControl] 不同的地方。留下的對照之後照常播完。
+ * - 原本的表演有期限時（例如 [validControl] 要在它到期前載入），在觀察暫停中呼叫並傳入 [WorldPace.Held]：所有等待都一刻
+ *   一刻推進，用掉的刻數每次都一樣。
  *
  * @param saved 存檔資料。
  * @param which 說明是哪一種，用於檢查名稱。
  * @param validControl 同一刻應該留下的對照資料；沒有對照時為 null。
+ * @param pace 世界前進的方式。
  */
 internal suspend fun AutotestContext.checkReloadedTablePresentationsNeverShown(
     saved: List<SavedTablePresentation>,
     which: String,
     validControl: List<SavedTablePresentation>? = null,
+    pace: WorldPace = WorldPace.Running,
 ) {
     AutotestDisplayConfirmations.observe { confirmations ->
-        checkConfirmationControl(confirmations, which)
+        checkConfirmationControl(confirmations, which, pace)
         val reloaded = onServer { server ->
             val entities = reloadTablePresentationEntities(server, saved)
             val controls = validControl?.let { reloadTablePresentationEntities(server, it) }.orEmpty()
@@ -140,7 +150,7 @@ internal suspend fun AutotestContext.checkReloadedTablePresentationsNeverShown(
         val (ids, removedOnFirstTick, controlsKept) = reloaded
         if (validControl != null) check("Valid reloaded copies stay on the same tick as the table presentations $which", controlsKept)
         check("Reloaded table presentations $which are removed on their first tick", removedOnFirstTick)
-        check("Reloaded table presentations $which are removed", waitUntilTablePresentationsRemoved(ids))
+        check("Reloaded table presentations $which are removed", waitUntilTablePresentationsRemoved(ids, pace))
         check("The client never shows reloaded table presentations $which", !confirmations.anyConfirmed(ids))
     }
 }
@@ -150,8 +160,9 @@ internal suspend fun AutotestContext.checkReloadedTablePresentationsNeverShown(
  *
  * @param confirmations 客戶端確認紀錄。
  * @param which 說明是哪一種，用於檢查名稱。
+ * @param pace 世界前進的方式。
  */
-private suspend fun AutotestContext.checkConfirmationControl(confirmations: AutotestDisplayConfirmations, which: String) {
+private suspend fun AutotestContext.checkConfirmationControl(confirmations: AutotestDisplayConfirmations, which: String, pace: WorldPace) {
     val active = AutotestWorldServices.services().activeTablePresentations
     val previewTable = Uuid.random()
     val control = onServer { server ->
@@ -166,12 +177,12 @@ private suspend fun AutotestContext.checkConfirmationControl(confirmations: Auto
         entity.uuid
     }
     try {
-        val recorded = waitUntil { confirmations.allConfirmed(listOf(control)) }
+        val recorded = waitUntil(pace) { confirmations.allConfirmed(listOf(control)) }
         check("The client confirmation record has a shown control before reloading table presentations $which", recorded)
     } finally {
         withContext(NonCancellable) { onServer { _ -> active.endPreview(previewTable) } }
     }
-    check("The control sound timeline is removed once its preview ends", waitUntilTablePresentationsRemoved(listOf(control)))
+    check("The control sound timeline is removed once its preview ends", waitUntilTablePresentationsRemoved(listOf(control), pace))
 }
 
 /** 對照聲音時間線播放前的刻數，遠在它被移除之後。 */

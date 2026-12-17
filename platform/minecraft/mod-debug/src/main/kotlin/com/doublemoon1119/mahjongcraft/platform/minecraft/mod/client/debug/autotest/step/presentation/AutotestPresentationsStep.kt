@@ -3,11 +3,12 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.WorldPace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.advanceHeldWorldTo
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.atNormalSpeed
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.holdWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.observationPauseAvailable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.releaseWorld
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.stepHeldWorldUntil
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.overheadScreenshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.presentation.SavedTablePresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.presentation.checkReloadedTablePresentationsNeverShown
@@ -29,11 +30,10 @@ import kotlin.uuid.Uuid
  * 依序觸發和牌、結算等演出的 debug 預覽並截圖。
  *
  * - 播到固定的畫面時，從上方對準預覽截圖。
- * - 伺服器能觀察暫停時（見 [holdWorld]），觸發前先停住世界：預覽在停住時生成，用戶端看到它們之前不會播完；之後放行到觸發後
- *   第 [Presentation.captureTicks] 刻再停住截圖，截完放行。加速與原速都在同一個遊戲時間截圖。
- * - 不能暫停的版本在用戶端看到預覽之後等 [Presentation.captureTicks] 刻截圖。
- * - 截圖之後還要從用戶端觀察預覽與載入的複本，加速時它們可能先到期，所以放行到檢查完複本以原速執行（見 [atNormalSpeed]）；
- *   不能暫停的版本從觸發起就以原速執行。
+ * - 觸發前先停住世界（見 [holdWorld]）：預覽在停住時生成，用戶端看到它們之前不會播完；之後放行到觸發後第
+ *   [Presentation.captureTicks] 刻再停住截圖。加速與原速都在同一個遊戲時間截圖。
+ * - 截圖之後仍停住，檢查載入的複本（見 [checkReloadedPresentations]）：它們和預覽一起到期，所以世界一刻一刻推進（見
+ *   [WorldPace.Held]），用掉的刻數每次都一樣；檢查完才放行。
  * - 等每個預覽播完、清掉自己的實體後，才觸發下一個。
  * - 預覽不屬於任何牌局，在還沒有牌局的世界中執行，所以世界中本 mod 的實體只會因為預覽而增減。
  * - 預覽的結算面板、和牌展示與特效第一次出現在客戶端時就已確認。截圖後檢查它們的存檔資料，見 [checkReloadedPresentations]；
@@ -56,8 +56,8 @@ internal object AutotestPresentationsStep : AutotestStep {
      */
     private suspend fun runPresentation(context: AutotestContext, presentation: Presentation): Boolean {
         val before = context.modEntityPositions().keys
-        val held = context.observationPauseAvailable()
-        val saved = (if (held) showHeld(context, presentation, before) else context.atNormalSpeed { showAndReload(context, presentation, before, held = false) }) ?: return false
+        if (!context.check("The world can hold for presentation ${presentation.name}", context.observationPauseAvailable())) return false
+        val saved = showHeld(context, presentation, before) ?: return false
         val finished = context.waitUntil { (context.modEntityPositions().keys - before).isEmpty() }
         if (!context.check("Presentation ${presentation.name} finishes and removes its entities", finished)) return false
         saved.data?.let { context.checkReloadedTablePresentationsNeverShown(it, "of ${presentation.name} past their end") }
@@ -72,24 +72,7 @@ internal object AutotestPresentationsStep : AutotestStep {
     private class Shown(val data: List<SavedTablePresentation>?)
 
     /**
-     * 觸發、截圖並檢查存檔資料，見 [runPresentation]。不能暫停的版本以原速呼叫。
-     *
-     * @param context 步驟環境。
-     * @param presentation 要觸發的預覽。
-     * @param before 觸發之前本 mod 的實體。
-     * @param held 是否以觀察暫停停在截圖的畫面。
-     * @return 存下的資料；觸發或截圖失敗時為 null。
-     */
-    private suspend fun showAndReload(context: AutotestContext, presentation: Presentation, before: Set<UUID>, held: Boolean): Shown? {
-        if (!showPresentation(context, presentation, before, held)) return null
-        return Shown(context.checkReloadedPresentations(presentation, before))
-    }
-
-    /**
-     * 停住世界觸發並截圖，再以原速放行並檢查載入的複本，見 [runPresentation]。
-     *
-     * - 觸發到截圖都在觀察暫停中，世界前進到截圖的那一刻也是暫停控制的，可以加速。
-     * - 截圖後還要從用戶端觀察預覽與複本，它們依世界時間到期，所以在仍停住時進入原速段落，再放行、檢查複本。
+     * 停住世界觸發並截圖，仍停住時檢查載入的複本，最後放行，見 [runPresentation]。
      *
      * @param context 步驟環境。
      * @param presentation 要觸發的預覽。
@@ -99,11 +82,8 @@ internal object AutotestPresentationsStep : AutotestStep {
     private suspend fun showHeld(context: AutotestContext, presentation: Presentation, before: Set<UUID>): Shown? {
         try {
             if (!context.holdWorld("presentation ${presentation.name}")) return null
-            if (!showPresentation(context, presentation, before, held = true)) return null
-            return context.atNormalSpeed {
-                context.releaseWorld()
-                Shown(context.checkReloadedPresentations(presentation, before))
-            }
+            if (!showPresentation(context, presentation, before)) return null
+            return Shown(context.checkReloadedPresentations(presentation, before))
         } finally {
             withContext(NonCancellable) { context.releaseWorld() }
         }
@@ -115,10 +95,9 @@ internal object AutotestPresentationsStep : AutotestStep {
      * @param context 步驟環境。
      * @param presentation 要觸發的預覽。
      * @param before 觸發之前本 mod 的實體。
-     * @param held 世界是否已在觀察暫停中；是時播到截圖的畫面以觀察暫停停住。
      * @return 播到截圖的畫面時為 true；截圖本身的失敗另記為檢查。
      */
-    private suspend fun showPresentation(context: AutotestContext, presentation: Presentation, before: Set<UUID>, held: Boolean): Boolean {
+    private suspend fun showPresentation(context: AutotestContext, presentation: Presentation, before: Set<UUID>): Boolean {
         val triggeredAt = context.onServer { server -> server.overworld().gameTime }
         if (!context.runCheckedCommand(presentation.command)) return false
         // 一出現就記下預覽的桌上表演，之後任何一個在用戶端看到之前離開伺服器，就不會再等到。
@@ -142,11 +121,7 @@ internal object AutotestPresentationsStep : AutotestStep {
         if (!context.check("Presentation ${presentation.name} pairs its table presentations with the client", paired, pairingDetail)) return false
         val hidden = firstSeen.filterValues { confirmed -> !confirmed }.keys
         context.check("Presentation ${presentation.name} is confirmed when the client first sees it", hidden.isEmpty(), "${hidden.size} of ${firstSeen.size} unconfirmed")
-        if (held) {
-            if (!context.advanceHeldWorldTo("presentation ${presentation.name}", triggeredAt + presentation.captureTicks)) return false
-        } else {
-            context.waitTicks(presentation.captureTicks)
-        }
+        if (!context.advanceHeldWorldTo("presentation ${presentation.name}", triggeredAt + presentation.captureTicks)) return false
         val positions = context.modEntityPositions().filterKeys { it !in before }.values
         if (!context.check("Presentation ${presentation.name} is still showing at the capture time", positions.isNotEmpty())) return false
         // 預覽依玩家的位置擺放，鏡頭對準預覽實體範圍的中心。
@@ -161,6 +136,8 @@ internal object AutotestPresentationsStep : AutotestStep {
      * - 預覽的表演識別碼仍有效：載入的複本確認並顯示，與原本的實體一起播到結束時間後移除。
      * - 存檔中的表演識別碼換成別的：第一次 tick 就移除，客戶端從未把它當成已確認的。
      *
+     * 世界在觀察暫停中，所有等待都一刻一刻推進（見 [WorldPace.Held]），複本與預覽一起到期之前要等到的事，每次用掉的刻數都一樣。
+     *
      * 存下的資料留給 [runPresentation] 在預覽播完、已過結束時間之後再載入一次，那時同樣在第一次 tick 就移除。
      *
      * @param presentation 預覽。
@@ -172,7 +149,8 @@ internal object AutotestPresentationsStep : AutotestStep {
         val saved = onServer { server -> newTablePresentations(server, before).map(::saveTablePresentation) }
         if (!check("Presentation $name has table presentations to reload", saved.isNotEmpty())) return null
         val copies = onServer { server -> reloadTablePresentations(server, saved) }
-        val shown = awaitOutcome("the reloaded table presentations of $name") {
+        val pace = WorldPace.Held("the reloaded table presentations of $name", maxTicks = RELOAD_MAX_HELD_TICKS)
+        val shown = stepHeldWorldUntil(pace.subject, pace.maxTicks) {
             val removed = onServer { server -> copies.filter { id -> server.overworld().getEntity(id) == null } }
             when {
                 copies.all { id -> clientTablePresentation(id)?.displayConfirmed == true } -> AutotestWaitOutcome.Ready(Unit)
@@ -182,7 +160,7 @@ internal object AutotestPresentationsStep : AutotestStep {
         }
         check("Reloaded table presentations of $name are confirmed while their key is current", shown is AutotestWaitResult.Ready, "$shown")
         // 同一刻載入的原識別碼複本必須留著，換了識別碼的複本被移除只能是因為識別碼不符。
-        checkReloadedTablePresentationsNeverShown(saved.map { it.withKey(Uuid.random()) }, "of $name with another key", validControl = saved)
+        checkReloadedTablePresentationsNeverShown(saved.map { it.withKey(Uuid.random()) }, "of $name with another key", validControl = saved, pace = pace)
         return saved
     }
 
@@ -228,7 +206,7 @@ internal object AutotestPresentationsStep : AutotestStep {
      *
      * @property name 截圖與檢查使用的名稱。
      * @property command 不含開頭斜線的指令。
-     * @property captureTicks 觸發後到截圖的遊戲刻數，對應想看的畫面。不能暫停的版本從用戶端看到預覽時起算。
+     * @property captureTicks 觸發後到截圖的遊戲刻數，對應想看的畫面。
      */
     private data class Presentation(val name: String, val command: String, val captureTicks: Int)
 
@@ -241,3 +219,6 @@ internal object AutotestPresentationsStep : AutotestStep {
         Presentation(name = "match-settlement", command = "mahjongcraft debug match_settlement", captureTicks = 160),
     )
 }
+
+/** 檢查載入的複本時最多推進的刻數；複本與預覽一起到期，遠在這之前就會等到或失敗。 */
+private const val RELOAD_MAX_HELD_TICKS = 20L * 60L

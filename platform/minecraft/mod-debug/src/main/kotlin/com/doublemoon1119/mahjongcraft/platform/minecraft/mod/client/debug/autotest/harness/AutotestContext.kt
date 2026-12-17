@@ -60,7 +60,6 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Collections
 import java.util.UUID
-import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLongArray
 import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
@@ -90,9 +89,6 @@ internal class AutotestContext(
 
     /** 目前步驟寫出並登記的牌譜，依登記順序。遊戲關閉時由另一條執行緒複製，所以是同步的清單。 */
     val replays: MutableList<AutotestReplayFingerprint> = Collections.synchronizedList(mutableListOf())
-
-    /** 進行中的原速段落數，見 [atNormalSpeed]。伺服器執行緒在閘門中讀取。 */
-    val normalSpeedSections: AtomicInteger = AtomicInteger()
 
     /** 這一步截圖各階段累計的毫秒數與截圖次數，依 [SCREENSHOT_PHASES] 的順序；步驟結束時寫成一筆耗時分布。 */
     val screenshotPhases: AtomicLongArray = AtomicLongArray(SCREENSHOT_PHASES.size)

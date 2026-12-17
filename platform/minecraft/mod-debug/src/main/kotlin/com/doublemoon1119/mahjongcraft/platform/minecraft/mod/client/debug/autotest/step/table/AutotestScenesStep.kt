@@ -92,7 +92,6 @@ internal object AutotestScenesStep : AutotestStep {
         context.observeWhen(
             subject = "the win settlement",
             condition = { server -> server.overworld().allEntities.any { it is WinSettlementPresentationEntity && it.displayConfirmed } },
-            clientCondition = { context.client.level?.entitiesForRendering()?.any(::isWinSettlement) == true },
             trigger = {
                 val tsumoSounds = AutotestRuntime.peekSounds().size
                 val accepted = context.check("Tsumo is accepted", context.submit(tsumo))

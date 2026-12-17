@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.AutotestClientFreezes
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tickrate.AutotestObservationPauses
 import kotlinx.coroutines.Deferred
@@ -13,6 +14,7 @@ import net.minecraft.server.MinecraftServer
  *
  * - 暫停開始後，等用戶端處理到這一次的凍結通知（見 [AutotestClientFreezes]）才算停好：之前的狀態都已送達，畫面不再變化。
  * - 加速與原速的一輪都用同一套暫停，所以兩者在同一個遊戲時間觀察。
+ * - 有期限的事在暫停中一刻一刻推進著等（見 [stepHeldWorldUntil]），用掉的刻數每次都一樣，不靠世界照常運行時的時間餘裕。
  */
 
 /**
@@ -82,13 +84,11 @@ internal suspend fun AutotestContext.armHold(condition: (MinecraftServer) -> Boo
 /**
  * 觸發一件有期限的事，在它出現的那一刻觀察。
  *
- * - 伺服器能觀察暫停時：先登記 [condition]，執行 [trigger]，在伺服器上 [condition] 第一次成立的刻末停住世界，用戶端套用後
- *   執行 [observe]，最後放行。用戶端一定在那件事到期前收到，加速與原速截到的也是同一個畫面。
- * - 不能暫停的版本：整段以原速執行（見 [atNormalSpeed]），[trigger] 之後等用戶端的 [clientCondition] 成立再執行 [observe]。
+ * 先登記 [condition]，執行 [trigger]，在伺服器上 [condition] 第一次成立的刻末停住世界，用戶端套用後執行 [observe]，最後放行。
+ * 用戶端一定在那件事到期前收到，加速與原速截到的也是同一個畫面。伺服器不能觀察暫停時記為失敗的檢查。
  *
  * @param subject 要觀察的對象，寫入檢查名稱。
  * @param condition 伺服器上該停住的條件，在伺服器執行緒上判斷。
- * @param clientCondition 不能暫停時，用戶端看到那件事的條件。
  * @param trigger 觸發那件事；失敗時回傳 false，失敗已記錄。
  * @param observe 觀察那件事；失敗時回傳 false，失敗已記錄。
  * @return 全部完成時為 true；失敗已記為檢查。
@@ -96,13 +96,10 @@ internal suspend fun AutotestContext.armHold(condition: (MinecraftServer) -> Boo
 internal suspend fun AutotestContext.observeWhen(
     subject: String,
     condition: (MinecraftServer) -> Boolean,
-    clientCondition: suspend () -> Boolean,
     trigger: suspend () -> Boolean,
     observe: suspend () -> Boolean,
 ): Boolean {
-    if (!observationPauseAvailable()) {
-        return atNormalSpeed { trigger() && check("The client shows $subject", waitUntil(clientCondition)) && observe() }
-    }
+    if (!check("The world can hold for $subject", observationPauseAvailable())) return false
     val armed = armHold(condition)
     try {
         return trigger() && awaitHold(subject, armed) && observe()
@@ -122,6 +119,67 @@ internal suspend fun AutotestContext.awaitHold(subject: String, armed: ArmedHold
     val held = awaitDeferred("the hold for $subject", armed.reached)
     if (!check("The world holds for $subject", (held as? AutotestWaitResult.Ready)?.value == true, "$held")) return false
     return awaitClientHold(subject, armed.before)
+}
+
+/**
+ * 在觀察暫停中一刻一刻推進世界，每停一次就判斷 [outcome]，直到它等到或不可能等到。
+ *
+ * - 每次推進一刻，停在那一刻結束時並等用戶端套用，所以判斷時用戶端已處理伺服器在那一刻之前送出的狀態。結果只取決於經過的
+ *   刻數，與加速、原速或機器快慢無關。
+ * - 推進 [maxTicks] 刻仍沒有等到時失敗。
+ * - 呼叫前世界要已在觀察暫停中；結束時世界仍在暫停中（推進失敗時除外），由呼叫端放行。
+ *
+ * @param T 等到時得到的值的型別。
+ * @param subject 要觀察的對象，寫入等待紀錄與失敗原因。
+ * @param maxTicks 最多推進的刻數。
+ * @param outcome 每次停住時的判斷。
+ * @return 等到的值或失敗原因。
+ */
+internal suspend fun <T> AutotestContext.stepHeldWorldUntil(subject: String, maxTicks: Long, outcome: suspend () -> AutotestWaitOutcome<T>): AutotestWaitResult<T> {
+    var stepped = 0L
+    while (true) {
+        when (val current = outcome()) {
+            is AutotestWaitOutcome.Ready -> return AutotestWaitResult.Ready(current.value)
+            is AutotestWaitOutcome.Failed -> return AutotestWaitResult.Failed(current.reason)
+            is AutotestWaitOutcome.Pending -> if (stepped >= maxTicks) return AutotestWaitResult.Failed("$subject: still pending after $stepped held ticks, ${current.observation}")
+        }
+        holdNextTick(subject)?.let { reason -> return AutotestWaitResult.Failed(reason) }
+        stepped++
+    }
+}
+
+/**
+ * 等條件成立，依 [pace] 決定世界怎麼前進：照常運行時見 [AutotestContext.waitUntil]，停在觀察暫停中時見 [stepHeldWorldUntil]。
+ *
+ * @param pace 世界前進的方式。
+ * @param condition 每次檢查的條件。
+ * @return 條件成立時為 true。
+ */
+internal suspend fun AutotestContext.waitUntil(pace: WorldPace, condition: suspend () -> Boolean): Boolean = when (pace) {
+    WorldPace.Running -> waitUntil(condition)
+    is WorldPace.Held -> {
+        val result = stepHeldWorldUntil(pace.subject, pace.maxTicks) { if (condition()) AutotestWaitOutcome.Ready(Unit) else AutotestWaitOutcome.Pending("Not yet") }
+        result is AutotestWaitResult.Ready
+    }
+}
+
+/**
+ * 放行目前的暫停，停在下一刻結束時並等用戶端套用。不記檢查。
+ *
+ * @param subject 要觀察的對象，寫入等待紀錄與失敗原因。
+ * @return 停好時為 null；否則為失敗原因。
+ */
+private suspend fun AutotestContext.holdNextTick(subject: String): String? {
+    val before = AutotestClientFreezes.count()
+    val reached = onServer { server ->
+        AutotestObservationPauses.holdAt(server, server.overworld().gameTime + 1).also { AutotestObservationPauses.release(server) }
+    }
+    val held = awaitDeferred("the next held tick for $subject", reached)
+    if ((held as? AutotestWaitResult.Ready)?.value != true) return "The world does not hold the next tick for $subject: $held"
+    val applied = awaitOutcome("the client applies the next held tick for $subject") {
+        if (AutotestClientFreezes.count() > before) AutotestWaitOutcome.Ready(Unit) else AutotestWaitOutcome.Pending("${AutotestClientFreezes.count()} freezes applied")
+    }
+    return (applied as? AutotestWaitResult.Failed)?.reason
 }
 
 /**
@@ -166,25 +224,6 @@ internal suspend fun <T : Any> AutotestContext.whileWorldHeld(subject: String, b
         return block()
     } finally {
         withContext(NonCancellable) { releaseWorld() }
-    }
-}
-
-/**
- * 以原速執行 [block]：加速的一輪中執行器的閘門在這段期間關上（見 [AutotestClientRunner]），適合要在用戶端看到限時演出、
- * 無法以觀察暫停停住的等待，例如等聲音被要求播放。原速的一輪沒有影響。
- *
- * 閘門在伺服器刻結束時才讀到，所以段落開始後最多再一個加速刻。
- *
- * @param T 結果型別。
- * @param block 要以原速執行的工作。
- * @return [block] 的結果。
- */
-internal suspend fun <T> AutotestContext.atNormalSpeed(block: suspend () -> T): T {
-    normalSpeedSections.incrementAndGet()
-    try {
-        return block()
-    } finally {
-        normalSpeedSections.decrementAndGet()
     }
 }
 

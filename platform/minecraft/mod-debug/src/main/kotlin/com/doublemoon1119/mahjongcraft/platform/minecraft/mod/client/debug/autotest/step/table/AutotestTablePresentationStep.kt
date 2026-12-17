@@ -7,9 +7,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestSoundRequest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.atNormalSpeed
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.WorldPace
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.advanceHeldWorldTo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.entitySectionManager
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.observeWhen
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.waitUntil
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.whileWorldHeld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.applyRoomSettings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
@@ -67,12 +70,15 @@ internal object AutotestTablePresentationStep : AutotestStep {
         if (!context.check("The table is set up", tableId != null)) return
         checkNotNull(tableId)
         try {
-            // 這幾項以遊戲時間排定播放時刻，並在播放之前從用戶端觀察，所以以原速執行。
-            context.atNormalSpeed {
-                context.checkLastTickSound(tableId)
-                context.checkRetrackedPresentations()
-                context.checkUntickedPresentationRetired()
-                context.checkMissingTable(tableId)
+            // 這幾項以遊戲時間排定播放時刻，並在播放之前從用戶端觀察，所以停住世界一刻一刻推進：用掉的刻數每次都一樣。
+            if (context.check("A game is ready before the held presentation checks", context.ensureGameRunning())) {
+                val pace = WorldPace.Held("the held presentation checks", maxTicks = HELD_WAIT_MAX_TICKS)
+                context.whileWorldHeld(pace.subject) {
+                    context.checkLastTickSound(tableId, pace)
+                    context.checkRetrackedPresentations(pace)
+                    context.checkUntickedPresentationRetired(pace)
+                    context.checkMissingTable(tableId, pace)
+                }
             }
             context.checkHeldWorkAfterClear(tableId)
             context.checkNaturalReturnClear(tableId)
@@ -91,9 +97,9 @@ internal object AutotestTablePresentationStep : AutotestStep {
      * - 到期時間是擺放當下的：正好是到期時間，聲音播放後同一個 tick 移除。它也是前一個的對照。
      *
      * @param tableId 牌桌識別碼。
+     * @param pace 世界前進的方式。
      */
-    private suspend fun AutotestContext.checkLastTickSound(tableId: Uuid) {
-        if (!check("A game is ready before the last-tick sound check", ensureGameRunning())) return
+    private suspend fun AutotestContext.checkLastTickSound(tableId: Uuid, pace: WorldPace) {
         val baseline = AutotestRuntime.peekSounds().size
         val removed = onServer { server ->
             val key = checkNotNull(AutotestWorldServices.services(server).activeTablePresentations.current(tableId))
@@ -103,7 +109,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
         }
         check("A sound timeline past its last expiry is removed on its first tick", removed.first)
         check("A sound timeline on its last expiry tick is removed after playing", removed.second)
-        val played = waitUntil { soundsSince(baseline).any { it == CONTROL_SOUND_ID } }
+        val played = waitUntil(pace) { soundsSince(baseline).any { it == CONTROL_SOUND_ID } }
         check("A sound timeline plays its sound on the last expiry tick", played)
         check("A sound timeline past its last expiry plays nothing", played && soundsSince(baseline).none { it == EXPIRED_SOUND_ID })
     }
@@ -143,8 +149,10 @@ internal object AutotestTablePresentationStep : AutotestStep {
      * - 讓區塊的實體停止追蹤再恢復，同一個伺服器工作內完成，實體留在記憶體中。停止追蹤時把它們設回未確認。
      * - 停止追蹤期間讓其中一張桌子的識別碼無效：重新配對後客戶端從未把它當成已確認的，隨後移除。
      * - 另一個：重新配對後再次確認。
+     *
+     * @param pace 世界前進的方式。
      */
-    private suspend fun AutotestContext.checkRetrackedPresentations() {
+    private suspend fun AutotestContext.checkRetrackedPresentations(pace: WorldPace) {
         val active = AutotestWorldServices.services().activeTablePresentations
         val staleTable = Uuid.random()
         val liveTable = Uuid.random()
@@ -167,7 +175,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
             }
         }
         val ids = spawned.mapValues { (_, entity) -> entity.uuid }
-        val shown = waitUntil { ids.values.all { id -> clientTablePresentation(id)?.displayConfirmed == true } }
+        val shown = waitUntil(pace) { ids.values.all { id -> clientTablePresentation(id)?.displayConfirmed == true } }
         if (!check("The client has the spawned sound timelines confirmed", shown)) return
         val firstPairing = ids.values.associateWith { id -> checkNotNull(clientTablePresentation(id)) }
 
@@ -186,15 +194,15 @@ internal object AutotestTablePresentationStep : AutotestStep {
             check("Stopping tracking resets their confirmation", retracked.second)
 
             val stale = checkNotNull(ids[staleTable])
-            check("A re-tracked sound timeline of an invalidated key is removed", waitUntilTablePresentationsRemoved(listOf(stale)))
+            check("A re-tracked sound timeline of an invalidated key is removed", waitUntilTablePresentationsRemoved(listOf(stale), pace))
             check("The client never shows a re-tracked sound timeline of an invalidated key", !retrack.anyConfirmed(listOf(stale)))
 
             val live = checkNotNull(ids[liveTable])
-            val reconfirmed = waitUntil { clientTablePresentation(live)?.takeIf { it !== firstPairing[live] }?.displayConfirmed == true }
+            val reconfirmed = waitUntil(pace) { clientTablePresentation(live)?.takeIf { it !== firstPairing[live] }?.displayConfirmed == true }
             check("A re-tracked sound timeline of an active key is confirmed again", reconfirmed)
             check("The re-tracking confirmation record has the active key's sound timeline", retrack.allConfirmed(listOf(live)))
             onServer { _ -> active.endPreview(liveTable) }
-            check("It is removed once its key is invalidated", waitUntilTablePresentationsRemoved(listOf(live)))
+            check("It is removed once its key is invalidated", waitUntilTablePresentationsRemoved(listOf(live), pace))
         }
     }
 
@@ -205,8 +213,10 @@ internal object AutotestTablePresentationStep : AutotestStep {
      * - 識別碼仍有效時留著，期間沒有 tick。
      * - 結束識別碼後，實體自己沒有 tick 也在下一個 tick 結束之前移除，客戶端也收到移除。
      * - 結束時（包括檢查失敗）把區塊設回可 tick。
+     *
+     * @param pace 世界前進的方式。
      */
-    private suspend fun AutotestContext.checkUntickedPresentationRetired() {
+    private suspend fun AutotestContext.checkUntickedPresentationRetired(pace: WorldPace.Held) {
         val active = AutotestWorldServices.services().activeTablePresentations
         val table = Uuid.random()
         val tableChunk = ChunkPos(AutotestTable.POSITION)
@@ -225,7 +235,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
             }
         }
         try {
-            val shown = waitUntil { clientTablePresentation(entity.uuid)?.displayConfirmed == true }
+            val shown = waitUntil(pace) { clientTablePresentation(entity.uuid)?.displayConfirmed == true }
             if (!check("The client has the sound timeline confirmed", shown)) return
             val untickedAt = onServer { server ->
                 val manager = entitySectionManager(server.overworld())
@@ -233,7 +243,8 @@ internal object AutotestTablePresentationStep : AutotestStep {
                 entity.tickCount.takeIf { !manager.canPositionTick(chunk) }
             }
             if (!check("The chunk is tracked without ticking", untickedAt != null)) return
-            waitTicks(UNTICKED_WAIT_TICKS)
+            val waitUntilTime = onServer { server -> server.overworld().gameTime + UNTICKED_WAIT_TICKS }
+            if (!advanceHeldWorldTo(pace.subject, waitUntilTime)) return
             val kept = onServer { _ -> !entity.isRemoved && entity.tickCount == untickedAt }
             if (!check("An unticked presentation of an active key stays and does not tick", kept)) return
             if (!check("The client still has the unticked sound timeline", clientTablePresentation(entity.uuid) != null)) return
@@ -246,10 +257,10 @@ internal object AutotestTablePresentationStep : AutotestStep {
                     if (!removedByNextTickEnd.isCompleted && ticking.overworld().gameTime >= endedAt + 1) removedByNextTickEnd.complete(entity.isRemoved)
                 }
             }
-            if (!check("The tick after the next one starts", waitUntil { removedByNextTickEnd.isCompleted })) return
+            if (!check("The tick after the next one starts", waitUntil(pace) { removedByNextTickEnd.isCompleted })) return
             check("An unticked presentation is removed by the end of the next tick once its key ends", removedByNextTickEnd.await())
             check("It was removed without ticking", onServer { _ -> entity.tickCount == untickedAt })
-            check("The client receives the removal", waitUntil { clientTablePresentation(entity.uuid) == null })
+            check("The client receives the removal", waitUntil(pace) { clientTablePresentation(entity.uuid) == null })
         } finally {
             withContext(NonCancellable) {
                 onServer { server ->
@@ -269,8 +280,9 @@ internal object AutotestTablePresentationStep : AutotestStep {
      * - 以那個識別碼擺一個已到播放時間的聲音時間線：第一次 tick 就移除，不播放。對照是之後擺在共用牌桌、以它目前識別碼播放的聲音。
      *
      * @param tableId 共用牌桌識別碼，對照聲音屬於它。
+     * @param pace 世界前進的方式。
      */
-    private suspend fun AutotestContext.checkMissingTable(tableId: Uuid) {
+    private suspend fun AutotestContext.checkMissingTable(tableId: Uuid, pace: WorldPace) {
         val services = AutotestWorldServices.services()
         val missingTableId = Uuid.random()
         val tableChunk = ChunkPos(AutotestTable.POSITION)
@@ -292,11 +304,11 @@ internal object AutotestTablePresentationStep : AutotestStep {
             key to saveTablePresentation(template)
         }
         try {
-            val invalidated = waitUntil { onServer { _ -> !services.activeTablePresentations.isActive(missingTableId, key) } }
+            val invalidated = waitUntil(pace) { onServer { _ -> !services.activeTablePresentations.isActive(missingTableId, key) } }
             check("A table confirmed missing has its presentation key invalidated", invalidated)
-            val unindexed = waitUntil { onServer { _ -> services.tableLocationRegistry.get(missingTableId) == null } }
+            val unindexed = waitUntil(pace) { onServer { _ -> services.tableLocationRegistry.get(missingTableId) == null } }
             check("A table confirmed missing leaves the location index", unindexed)
-            checkReloadedTablePresentationsNeverShown(listOf(saved), "of a table confirmed missing")
+            checkReloadedTablePresentationsNeverShown(listOf(saved), "of a table confirmed missing", pace = pace)
             val baseline = AutotestRuntime.peekSounds().size
             val staleRemoved = onServer { server ->
                 val stale = spawnSound(server, missingTableId, key, STALE_SOUND_ID, expiresAfterTicks = SOUND_GRACE_TICKS)
@@ -304,7 +316,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
                 stale.isRemoved
             }
             check("A due sound timeline of a table confirmed missing is removed on its first tick", staleRemoved)
-            val controlled = waitUntil { soundsSince(baseline).any { it == CONTROL_SOUND_ID } }
+            val controlled = waitUntil(pace) { soundsSince(baseline).any { it == CONTROL_SOUND_ID } }
             check("The control sound after the missing table's sound plays", controlled)
             check("A due sound timeline of a table confirmed missing plays nothing", controlled && soundsSince(baseline).none { it == STALE_SOUND_ID })
         } finally {
@@ -364,7 +376,6 @@ internal object AutotestTablePresentationStep : AutotestStep {
         val observed = observeWhen(
             subject = "the win settlement",
             condition = { server -> winSettlements(server, tableId).any { it.displayConfirmed } },
-            clientCondition = { clientWinSettlements(tableId).any { it.displayConfirmed } },
             trigger = {
                 val accepted = check("Tsumo is accepted", submit(tsumo))
                 if (accepted) check("The tsumo call is voiced", waitUntil { soundsSince(baseline).any { it == RiichiGameActionVoiceSoundIds.TSUMO } })
@@ -500,7 +511,10 @@ internal object AutotestTablePresentationStep : AutotestStep {
     private const val RETRACK_PLAY_TICKS = 2_000L
 
     /** 區塊設為只追蹤後，確認有效的表演留著且沒有 tick 前等待的遊戲刻數。 */
-    private const val UNTICKED_WAIT_TICKS = 5
+    private const val UNTICKED_WAIT_TICKS = 5L
+
+    /** 停住世界的檢查中，每項等待最多推進的刻數；遠小於 [RETRACK_PLAY_TICKS]。 */
+    private const val HELD_WAIT_MAX_TICKS = 600L
 
     /** 重新追蹤檢查的實體離所在區塊靠牌桌那一側邊界的距離。 */
     private const val RETRACK_INSET = 1.5
