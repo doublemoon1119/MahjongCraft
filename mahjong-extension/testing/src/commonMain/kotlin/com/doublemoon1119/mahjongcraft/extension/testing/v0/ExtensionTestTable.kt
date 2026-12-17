@@ -289,7 +289,7 @@ class ExtensionTestTable private constructor(
     fun defaultRuleDecision(ruleModuleId: String, ruleConfig: MahjongRuleConfig): RuleDecisionConfig? = registries.ruleDecisionResolverRegistry.findDefaultConfig(ruleModuleId, ruleConfig)
 
     /**
-     * 以正式的網路格式送出再收回規則設定，例如確認設定畫面送來的設定能完整還原。
+     * 以正式的網路格式送出再收回規則設定，例如確認設定畫面送來的設定能完整還原。收回的設定應與送出的相等。
      *
      * @param config 要送出的規則設定。
      * @return 收回的規則設定。

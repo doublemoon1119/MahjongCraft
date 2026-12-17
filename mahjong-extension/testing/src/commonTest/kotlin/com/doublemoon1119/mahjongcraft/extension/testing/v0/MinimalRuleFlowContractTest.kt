@@ -125,6 +125,18 @@ class MinimalRuleFlowContractTest {
         assertEquals(HistoryFact.MatchAborted(ExtensionTestTable.ABORT_REASON_ID), table.historyFacts().last())
     }
 
+    /** 規則設定經過網路格式後是新物件，仍與送出的設定相等。 */
+    @Test
+    fun `rule config is equal after the network round trip`() = runTest {
+        val table = table(ExtensionTestSeat.Human)
+        val config = MinimalTestRuleConfig(roundCount = 2)
+
+        val received = table.networkRoundTrip(config)
+
+        assertEquals(config, received)
+        assertTrue(received !== config)
+    }
+
     /**
      * 建立只登記最簡規則的測試桌。
      *

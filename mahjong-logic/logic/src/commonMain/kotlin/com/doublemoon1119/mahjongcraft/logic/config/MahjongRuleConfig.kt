@@ -7,6 +7,9 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
  * 定義麻將遊戲最基礎的物理配置介面。
  *
  * 此介面僅包含所有麻將規則通用的物理參數，如手牌張數與牌組構成。
+ *
+ * 實作須以內容判斷相等（例如 data class）：存檔讀回與網路收到的設定都是新物件，伺服器與客戶端以相等比較判斷設定是否改變，
+ * 例如客戶端據此決定是否重建房間畫面。
  */
 interface MahjongRuleConfig {
     /** 初始手牌張數（不含摸牌）。例如日本麻將為 13，台灣麻將為 16。 */
