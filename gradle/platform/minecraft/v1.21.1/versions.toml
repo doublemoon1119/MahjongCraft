@@ -9,8 +9,8 @@ minecraft = "1.21.1"
 neoform = "1.21.1-20240808.144430"
 
 # Fabric：編譯依賴
-fabric-loader = "0.19.3"
-fabric-api = "0.116.18+1.21.1"
+fabric-loader = "0.20.1"
+fabric-api = "0.116.19+1.21.1"
 fabric-language-kotlin = "1.13.14+kotlin.2.4.20"
 
 # Fabric：執行相容範圍（fabric.mod.json 的寫法）
@@ -34,7 +34,7 @@ sodium-neoforge = "mc1.21.1-0.6.13-neoforge"
 
 # 共用 mixin 只對註解編譯；各載入器在執行時提供 Mixin 與 MixinExtras。
 mixin = "0.8.5"
-mixinextras = "0.5.4"
+mixinextras = "0.5.5"
 
 # 開發執行時可選載入的相容測試模組（-PmahjongcraftDevMods），從 Modrinth 的 Maven 倉庫取得；
 # ModMenu 與 Iris 同時是編譯依賴（ModMenu 整合與光影陰影 pass 的檢查），但不打包。
@@ -50,8 +50,8 @@ complementary-reimagined = "r5.10"
 # Iris 打包在自己 JAR 中的程式庫。Loom 為開發環境轉換模組時會拿掉內嵌的程式庫，改由 Maven 依賴提供，
 # 但 Modrinth 的 Iris 沒有宣告這些依賴，所以 iris 組合另外列出；版本與 Iris 內嵌的一致。
 jcpp = "1.4.14"
-glsl-transformer = "2.0.1"
-antlr-runtime = "4.13.1"
+glsl-transformer = "2.0.2"
+antlr-runtime = "4.13.2"
 # recipes 組合的配方檢視模組 JEI 與它要求的 MezzConfig。Modrinth 上同一版本號的各載入器檔案是不同版本，
 # 以 Modrinth 版本 ID 指定；行尾註明對應的版本號。
 # JEI 使用 19.56.0.441：之後的 Fabric 版以 Loom 1.18 建置，本專案的 Loom 1.17 無法在開發執行時載入；
