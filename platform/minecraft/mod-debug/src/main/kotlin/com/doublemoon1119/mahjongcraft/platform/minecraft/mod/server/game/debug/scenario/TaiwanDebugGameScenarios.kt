@@ -8,6 +8,8 @@ import com.doublemoon1119.mahjongcraft.logic.base.Meld
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.logic.base.closedKanFaceDownTileIds
+import com.doublemoon1119.mahjongcraft.logic.base.closedKanPubliclyRevealedTileIds
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
@@ -85,6 +87,7 @@ internal object TaiwanDebugGameScenarios {
         TaiwanLastTileFlowerScenario,
         TaiwanBeforePaoPonScenario,
         TaiwanCrowdedMeldsScenario,
+        TaiwanClosedKanWinScenario,
     )
 }
 
@@ -396,6 +399,90 @@ private object TaiwanCrowdedMeldsScenario : DebugGameScenario {
 }
 
 /**
+ * 和牌時翻開暗槓：呼叫者當莊家，有一組一萬的暗槓，剛摸到南就能自摸。對家也有一組白的暗槓。
+ *
+ * - 呼叫者的立牌為二三四萬、五六七筒、七八九條、北北北與南，摸到的牌是另一張南。
+ * - 對家的立牌是 [PAO_OPPONENT_HAND] 的前十三張，另外兩家是 [PAO_OPPONENT_HAND]：都沒有聽牌。
+ * - 台灣麻將不公開暗槓，兩組暗槓都整組朝下。呼叫者自摸攤牌時只有呼叫者的暗槓翻開。
+ * - 八張花都在活牌尾端。
+ */
+private object TaiwanClosedKanWinScenario : DebugGameScenario {
+    override val id: String = "mahjongcraft:taiwan/debug/closed_kan_win"
+
+    override fun build(context: DebugGameScenarioContext): DebugGameScenarioResult {
+        val module = taiwanScenarioModule(context.currentGame)
+        val initialization = formalFirstRoundKeepingSeats(context, module, dealerPlayerId = context.invokingPlayerId)
+        val initial = initialization.tableState
+        val invokerIndex = initial.seatOf(context.invokingPlayerId)
+        val kanOwnerIndex = (invokerIndex + 2) % PLAYER_COUNT
+        val liveTiles = initial.tileWall.getAllTiles()
+        // 兩家有暗槓的人比起手多拿牌：呼叫者多兩張（暗槓的第四張與摸到的牌），對家多一張（暗槓的第四張）。
+        val invokerTiles = initial.handTilesOf(invokerIndex) + liveTiles.take(2)
+        val kanOwnerTiles = initial.handTilesOf(kanOwnerIndex) + liveTiles[2]
+        val otherFaces = initial.players.indices.filter { it != invokerIndex && it != kanOwnerIndex }.flatMap { seatIndex ->
+            initial.handTilesOf(seatIndex).zip(PAO_OPPONENT_HAND) { tile, face -> tile.id to face }
+        }
+        val dealt = initial.withFaces(
+            assignments = buildList {
+                addAll(invokerTiles.zip(CLOSED_KAN_WIN_INVOKER) { tile, face -> tile.id to face })
+                addAll(kanOwnerTiles.zip(List(KONG_SIZE) { Tile.Honor.White } + PAO_OPPONENT_HAND.take(CLOSED_KAN_STANDING)) { tile, face -> tile.id to face })
+                addAll(otherFaces)
+                addAll(flowerFaces(liveTiles.takeLast(ALL_FLOWERS)))
+            },
+        )
+        val faceById = (dealt.players.flatMap { player -> player.hand.tiles + listOfNotNull(player.hand.lastDrawn) } + dealt.tileWall.getAllTiles())
+            .associateBy { it.id }
+        val invokerOwn = invokerTiles.map { faceById.getValue(it.id) }
+        val kanOwnerOwn = kanOwnerTiles.map { faceById.getValue(it.id) }
+        val wall = TileWall(dealt.tileWall.getAllTiles().drop(CLOSED_KAN_EXTRA_TILES))
+        val players = dealt.players.mapIndexed { seatIndex, player ->
+            when (seatIndex) {
+                invokerIndex -> player.copy(
+                    hand = Hand(tiles = invokerOwn.drop(KONG_SIZE).dropLast(1), melds = listOf(closedKan(invokerOwn.take(KONG_SIZE))))
+                        .organize(module.tileOrder)
+                        .copy(lastDrawn = invokerOwn.last()),
+                )
+                kanOwnerIndex -> player.copy(
+                    hand = Hand(tiles = kanOwnerOwn.drop(KONG_SIZE), melds = listOf(closedKan(kanOwnerOwn.take(KONG_SIZE)))).organize(module.tileOrder),
+                )
+                else -> player.copy(hand = player.hand.organize(module.tileOrder))
+            }
+        }
+        val remainingWallIds = (wall.getAllTiles() + dealt.reservedWallTiles).mapTo(mutableSetOf()) { it.id }
+        val state = dealt.copy(
+            players = players,
+            tileWall = wall,
+            physicalWallLayout = dealt.physicalWallLayout?.retainOnly(remainingWallIds),
+            currentPlayerIndex = invokerIndex,
+            turnPhase = TurnPhase.AwaitingAction,
+        )
+        return DebugGameScenarioResult(
+            game = context.currentGame.withTableState(state),
+            wallStructure = requireNotNull(initialization.wallStructure) { "Taiwan initialization did not produce wall structure" },
+            wallLayout = requireNotNull(initialization.initialPhysicalWallLayout) { "Taiwan initialization did not produce physical wall layout" },
+        )
+    }
+
+    /**
+     * 建立一組不公開的暗槓，擺法與正式宣告相同。
+     *
+     * @param tiles 暗槓的四張牌。
+     * @return 暗槓。
+     */
+    private fun closedKan(tiles: List<IdentifiedTile>): Meld {
+        val ordered = tiles.sortedBy { it.id.toString() }
+        return Meld(
+            type = MeldType.ClosedKan,
+            tiles = ordered,
+            sourceTile = null,
+            sourceDirection = RelativeDirection.Self,
+            publiclyRevealedTileIds = closedKanPubliclyRevealedTileIds(ordered, revealsClosedKanTiles = false),
+            faceDownTileIds = closedKanFaceDownTileIds(ordered),
+        )
+    }
+}
+
+/**
  * 讓 [invokerId] 從活牌最前端摸一張牌，成為輪到行動的玩家，階段為等行動。
  *
  * @param invokerId 呼叫者。
@@ -579,6 +666,23 @@ private val CROWDED_HAND: List<Tile> = listOf(
     Tile.Numeric(Tile.Suit.Bamboo, 4),
     Tile.Numeric(Tile.Suit.Bamboo, 6),
 )
+
+/** 和牌時翻開暗槓情境呼叫者的十八張牌：一萬的暗槓、十三張立牌，最後一張是摸到的南。 */
+private val CLOSED_KAN_WIN_INVOKER: List<Tile> = buildList {
+    addAll(List(KONG_SIZE) { Tile.Numeric(Tile.Suit.Character, 1) })
+    (2..4).mapTo(this) { Tile.Numeric(Tile.Suit.Character, it) }
+    (5..7).mapTo(this) { Tile.Numeric(Tile.Suit.Dot, it) }
+    (7..9).mapTo(this) { Tile.Numeric(Tile.Suit.Bamboo, it) }
+    addAll(List(PON_SIZE) { Tile.Honor.North })
+    add(Tile.Honor.South)
+    add(Tile.Honor.South)
+}
+
+/** 有一組暗槓、還沒輪到的人的立牌張數。 */
+private const val CLOSED_KAN_STANDING: Int = 13
+
+/** 和牌時翻開暗槓情境從活牌最前端拿走的張數：呼叫者兩張、對家一張。 */
+private const val CLOSED_KAN_EXTRA_TILES: Int = 3
 
 /** 一組槓的張數。 */
 private const val KONG_SIZE: Int = 4

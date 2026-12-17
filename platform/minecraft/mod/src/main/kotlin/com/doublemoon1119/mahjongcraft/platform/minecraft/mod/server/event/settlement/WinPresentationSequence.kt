@@ -32,11 +32,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.UNKNOWN_TILE_ASSET_KEY
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.backAppearance
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.HandRevealSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.MahjongWinCelebrationPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.WinCelebrationEffectSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongMeldTileGroup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.toTileGroup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
 import kotlinx.coroutines.CancellationException
 import net.minecraft.core.BlockPos
@@ -200,6 +202,7 @@ class WinPresentationSequence(
                 winningTileId = request.winningTileId,
                 isTsumo = request.isTsumo,
                 revealsHand = request.revealsWinnerHands,
+                flippedClosedKanTileIds = if (request.revealsWinnerHands) HandRevealSteps.flippedClosedKanTileIds(melds) else emptyList(),
                 earliestStartGameTime = earliestStartGameTime,
             )
             val result = playerAreaPresenter.presentWinCelebration(presentation, progress)
@@ -322,9 +325,9 @@ class WinPresentationSequence(
     }
 
     /**
-     * 中途和牌演出結束後，還原展示隱藏的真實牌，再將贏家立牌蓋成牌背。副露與榮和張不隨立牌蓋牌。
+     * 中途和牌演出結束後，還原展示隱藏的真實牌，再將贏家立牌蓋成牌背。翻開的暗槓一起蓋回，其他副露與榮和張不隨立牌蓋牌。
      *
-     * - 蓋牌：所有贏家的立牌，依桌況決定。
+     * - 蓋牌：所有贏家的立牌，以及攤牌時翻開的暗槓牌，依桌況決定。
      * - 恢復可見：只恢復 [progress] 記錄的隱形牌。排入恢復失敗時，當場移除這次演出排入的隱形步驟並設為可見，
      *   不動牌上其他待執行的動畫。
      * - 「動畫不阻塞全桌」租約涵蓋慶祝動到的牌、隱形的牌與蓋牌對象，到 [cleanupEndGameTime] 為止。
@@ -349,11 +352,19 @@ class WinPresentationSequence(
         cleanupStartGameTime: Long,
         cleanupEndGameTime: Long,
     ) {
+        val winnerHands = request.winnerPlayerIds.mapNotNull { winnerId ->
+            state.players.firstOrNull { it.id == winnerId }?.hand
+        }
         val plan = WinPresentationCleanupPlan.of(
-            winnerHands = request.winnerPlayerIds.mapNotNull { winnerId ->
-                state.players.firstOrNull { it.id == winnerId }?.hand
-            },
+            winnerHands = winnerHands,
             showcaseHiddenTileIds = progress.hiddenTiles.keys,
+            flippedClosedKanTileIds = if (request.celebration.revealsWinnerHands) {
+                winnerHands.flatMapTo(mutableSetOf()) { hand ->
+                    HandRevealSteps.flippedClosedKanTileIds(hand.melds.map { it.toPresentation(state.config.revealsClosedKanTiles).toTileGroup() })
+                }
+            } else {
+                emptySet()
+            },
         )
         (progress.celebratedTileIds + plan.animatedTileIds).forEach { tileId ->
             isolateTileCleanup(tileId, "exempt") { resolved.findTile(tileId, matchId)?.exemptFromTableBusyUntil(cleanupEndGameTime) }

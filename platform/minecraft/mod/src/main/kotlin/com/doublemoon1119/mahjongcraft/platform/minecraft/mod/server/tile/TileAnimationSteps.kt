@@ -159,8 +159,16 @@ object TileAnimationSteps {
      * @param steps 依序播放的步驟。
      */
     fun schedule(tile: MahjongTileEntity, steps: List<AnimationStep<TilePose>>) {
-        tile.enqueueAll(steps.map { it.toEntityStep() })
+        tile.enqueueAll(entitySteps(steps))
     }
+
+    /**
+     * 把共用姿態的步驟轉成牌 entity 的步驟，給要先和其他步驟串在一起再排入的呼叫端。
+     *
+     * @param steps 共用姿態的步驟。
+     * @return 牌 entity 的步驟。
+     */
+    fun entitySteps(steps: List<AnimationStep<TilePose>>): List<AnimationStep<MahjongTilePose>> = steps.map { it.toEntityStep() }
 
     /**
      * 把共用姿態的步驟轉成實體使用的姿態步驟。
@@ -281,7 +289,8 @@ object TileAnimationSteps {
     ): List<AnimationStep<MahjongTilePose>> = HandRevealSteps.laydown(startPose.toSharedPose(), startGameTime, playGroupSound).map { it.toEntityStep() }
 
     /**
-     * 流局時將未公開手牌由目前姿態平滑蓋成牌背朝上。姿態與動畫步驟一起寫入 entity NBT，重新載入
+     * 將牌從佇列最後排定的姿態平滑蓋成牌背朝上，例如流局時未公開的手牌，或中途和牌演出後贏家倒下的手牌與翻開的暗槓。
+     * 從排定的姿態起算，接在同一張牌還沒播完的倒牌或翻牌之後。姿態與動畫步驟一起寫入 entity NBT，重新載入
      * 世界後會接續尚未完成的旋轉，不會瞬間跳到終點。
      *
      * @param tile 要蓋回牌背的牌 entity。
@@ -289,7 +298,7 @@ object TileAnimationSteps {
      * @param playGroupSound 是否為整組播放一次翻牌聲。
      */
     fun scheduleConceal(tile: MahjongTileEntity, startGameTime: Long, playGroupSound: Boolean = false) {
-        tile.enqueueAll(HandRevealSteps.conceal(tile.tilePose.toSharedPose(), startGameTime, playGroupSound).map { it.toEntityStep() })
+        tile.enqueueAll(HandRevealSteps.conceal(tile.queuedTilePose.toSharedPose(), startGameTime, playGroupSound).map { it.toEntityStep() })
     }
 
     /** 開局發牌動畫起飛階段的相對高度，比照 `EntityMahjongTileWallPresenter.WALL_DROP_HEIGHT`。 */

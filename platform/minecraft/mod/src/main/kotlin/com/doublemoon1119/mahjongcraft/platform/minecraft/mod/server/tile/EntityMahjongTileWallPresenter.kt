@@ -21,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTil
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileWallProjectionContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotionAnimationSpec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileRevealFlipSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallOpeningPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPresentationResult
@@ -182,12 +183,14 @@ class EntityMahjongTileWallPresenter(
             )
             val steps = stepsByTile.getOrPut(tileId) { mutableListOf() }
             steps += AnimationStep.WaitUntil(revealGameTime)
-            steps += revealFlipAnimationSteps(
-                x = worldPlacement.x,
-                y = worldPlacement.y,
-                z = worldPlacement.z,
-                yaw = worldPlacement.yaw,
-                soundGameTime = if (revealSoundScheduled) null else revealGameTime + REVEAL_LIFT_DURATION_TICKS,
+            steps += TileAnimationSteps.entitySteps(
+                steps = TileRevealFlipSteps.steps(
+                    x = worldPlacement.x,
+                    y = worldPlacement.y,
+                    z = worldPlacement.z,
+                    yaw = worldPlacement.yaw,
+                    soundGameTime = if (revealSoundScheduled) null else revealGameTime + TileRevealFlipSteps.LIFT_DURATION_TICKS,
+                ),
             )
             revealSoundScheduled = true
         }
@@ -366,91 +369,8 @@ class EntityMahjongTileWallPresenter(
     )
 
     /**
-     * 建立只在牌牆上的牌正式開始翻面時有效的提示聲音 step。
-     *
-     * @param gameTime 預定播放提示聲的絕對遊戲 tick。
-     * @return 帶播放與過期時刻的提示音效步驟。
-     */
-    private fun wallRevealSound(gameTime: Long): AnimationStep.PlaySound = AnimationStep.PlaySound(
-        soundId = MahjongAnimationSounds.WALL_REVEAL,
-        volume = 0.7f,
-        pitch = 1.0f,
-        playAtGameTime = gameTime,
-        expiresAtGameTime = gameTime + MahjongAnimationSounds.EVENT_GRACE_TICKS,
-    )
-
-    /**
-     * 牌牆上的牌翻面公開的「起飛→翻面→落下」步驟。
-     *
-     * - 牌原地往上抬起，[x]／[z]／[yaw] 不變。
-     * - 在半空中把姿態從 [MahjongTilePose.FACE_DOWN] 轉成 [MahjongTilePose.FACE_UP]，以 180 度旋轉插值，不是瞬間換面。
-     *   [MahjongTilePose.rotationDegrees] 中這兩個姿態正好相差 180 度。
-     * - 再落回原位。做法比照 `EntityMahjongPlayerAreaPresenter` 開局發牌的起飛／翻牌／落下動畫。
-     * - 與開局發牌不同，牌已經在開門後的正確位置，真實座標全程只有 Y 在變，因此不需要隱形並傳送到新座標的轉場。
-     * - 翻面這段的 [AnimationStep.PlayMotion.easeRotation] 傳 `true`，旋轉套用與位移相同的 ease-out 曲線。
-     *   純線性旋轉在接到落下時會突然停住，與位移的減速收尾不一致。
-     * - 只有這個呼叫點使用 ease-out 旋轉。開局發牌翻牌、摸牌換面等其他呼叫點仍是線性旋轉，見 [AnimationStep.PlayMotion.easeRotation] KDoc。
-     *
-     * @param x 動畫往返的世界 X 座標。
-     * @param y 動畫往返的起始世界 Y 座標。
-     * @param z 動畫往返的世界 Z 座標。
-     * @param yaw 動畫期間維持的水平朝向。
-     * @param soundGameTime 選用提示聲的絕對播放 tick。null 時不加聲音步驟。
-     * @return 起飛、翻面與落下的持久化動畫步驟。
-     */
-    private fun revealFlipAnimationSteps(
-        x: Double,
-        y: Double,
-        z: Double,
-        yaw: Float,
-        soundGameTime: Long?,
-    ): List<AnimationStep<MahjongTilePose>> {
-        val peakY = y + REVEAL_LIFT_HEIGHT
-        return buildList {
-            add(AnimationStep.Teleport(x, peakY, z, yaw))
-            add(
-                element = AnimationStep.PlayMotion(
-                    durationTicks = REVEAL_LIFT_DURATION_TICKS,
-                    arcHeight = 0.0,
-                    startOffsetX = 0.0,
-                    startOffsetY = y - peakY,
-                    startOffsetZ = 0.0,
-                    startPoseRotationDegrees = MahjongTilePose.FACE_DOWN.rotationDegrees,
-                    endPoseRotationDegrees = MahjongTilePose.FACE_DOWN.rotationDegrees,
-                ),
-            )
-            if (soundGameTime != null) add(wallRevealSound(soundGameTime))
-            add(AnimationStep.Custom(MahjongTilePose.FACE_UP))
-            add(
-                element = AnimationStep.PlayMotion(
-                    durationTicks = REVEAL_FLIP_DURATION_TICKS,
-                    arcHeight = 0.0,
-                    startOffsetX = 0.0,
-                    startOffsetY = 0.0,
-                    startOffsetZ = 0.0,
-                    startPoseRotationDegrees = MahjongTilePose.FACE_DOWN.rotationDegrees,
-                    endPoseRotationDegrees = MahjongTilePose.FACE_UP.rotationDegrees,
-                    easeRotation = true,
-                ),
-            )
-            add(AnimationStep.Teleport(x, y, z, yaw))
-            add(
-                element = AnimationStep.PlayMotion(
-                    durationTicks = REVEAL_DROP_DURATION_TICKS,
-                    arcHeight = 0.0,
-                    startOffsetX = 0.0,
-                    startOffsetY = peakY - y,
-                    startOffsetZ = 0.0,
-                    startPoseRotationDegrees = MahjongTilePose.FACE_UP.rotationDegrees,
-                    endPoseRotationDegrees = MahjongTilePose.FACE_UP.rotationDegrees,
-                ),
-            )
-        }
-    }
-
-    /**
      * 排定 [revealedTileIds] 對應的既有管理中牌播放「起飛→翻面→落下」動畫（見
-     * [revealFlipAnimationSteps]），公開成正面朝上。找不到對應 entity（例如桌子已被拆掉、或這局已經
+     * [TileRevealFlipSteps]），公開成正面朝上。找不到對應 entity（例如桌子已被拆掉、或這局已經
      * 結束）的牌直接跳過，回傳結果只用來讓呼叫端記 log，不影響已成功排定的牌。牌目前的實際座標
      * （`tile.x`／`tile.y`／`tile.z`／`tile.yaw`）就是動畫的起訖點，不需要重新查詢牌牆結構座標——這張
      * 牌本來就已經在開門後的正確位置，手法同開局發牌動畫（`TileAnimationSteps.scheduleDealBatch`）
@@ -471,8 +391,8 @@ class EntityMahjongTileWallPresenter(
             .associateByLogicalTileId()
             .filterKeys { tileId -> tileId in revealedTileIds }
         managedTiles.values.forEachIndexed { index, tile ->
-            val soundGameTime = if (index == 0) world.gameTime + REVEAL_LIFT_DURATION_TICKS else null
-            tile.enqueueAll(revealFlipAnimationSteps(tile.x, tile.y, tile.z, tile.yRot, soundGameTime))
+            val soundGameTime = if (index == 0) world.gameTime + TileRevealFlipSteps.LIFT_DURATION_TICKS else null
+            TileAnimationSteps.schedule(tile, TileRevealFlipSteps.steps(tile.x, tile.y, tile.z, tile.yRot, soundGameTime))
         }
         val missingTileCount = revealedTileIds.size - managedTiles.size
         if (missingTileCount > 0) {
@@ -511,20 +431,5 @@ class EntityMahjongTileWallPresenter(
 
         /** 每墩負責播放落桌聲音的牌牆層數。 */
         private const val WALL_STACK_SOUND_LAYER: Int = 1
-
-        /** 牌牆上的牌翻面動畫的起飛高度，理由同 [WALL_DROP_HEIGHT]。 */
-        const val REVEAL_LIFT_HEIGHT: Double = 0.4
-
-        /**
-         * 牌牆上的牌翻面動畫起飛階段的時長。比其他牌張動畫的對應時長長，因為這段動畫沒有其他牌同時
-         * 播放分散注意力，需要單獨看得清楚，遊戲內比對後從最初的 4 調到現在的值。
-         */
-        const val REVEAL_LIFT_DURATION_TICKS: Int = 8
-
-        /** 牌牆上的牌翻面動畫本身（[MahjongTilePose.FACE_DOWN] 轉 [MahjongTilePose.FACE_UP]）的時長，理由同 [REVEAL_LIFT_DURATION_TICKS]。 */
-        const val REVEAL_FLIP_DURATION_TICKS: Int = 8
-
-        /** 牌牆上的牌翻面動畫落下階段的時長，理由同 [REVEAL_LIFT_DURATION_TICKS]。 */
-        const val REVEAL_DROP_DURATION_TICKS: Int = 8
     }
 }

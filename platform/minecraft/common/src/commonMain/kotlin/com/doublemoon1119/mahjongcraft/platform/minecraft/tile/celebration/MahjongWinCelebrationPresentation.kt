@@ -34,6 +34,8 @@ import kotlin.uuid.Uuid
  *   - `false`（榮和／搶槓）：[winningTileId] 已經面朝上，省略單獨倒下，直接理牌、等待，再讓立牌一起倒下。
  * @property revealsHand 是否理牌並倒下贏家手牌。為 false 時手牌與 [winningTileId] 都留在原處不動，例如湊齊花牌成立、
  * 與手牌組成無關的和牌。
+ * @property flippedClosedKanTileIds 在手牌倒下的同時翻成牌面朝上的暗槓牌，留在副露區原位。規則不公開暗槓且攤牌時是贏家所有暗槓的牌，
+ * 否則為空。
  * @property earliestStartGameTime 整條演出最早可以開始的絕對 game time，實際起點為 `max(現在, 這個值)`。
  *   - 用於把演出接在某條呈現時間軸的結束之後，讓同一條時間軸上的連續胡牌演出依序播放而不重疊。
  *   - 預設 `0` 代表立刻開始。
@@ -50,5 +52,6 @@ data class MahjongWinCelebrationPresentation(
     val winningTileId: Uuid,
     val isTsumo: Boolean,
     val revealsHand: Boolean,
+    val flippedClosedKanTileIds: List<Uuid>,
     val earliestStartGameTime: Long = 0L,
 )

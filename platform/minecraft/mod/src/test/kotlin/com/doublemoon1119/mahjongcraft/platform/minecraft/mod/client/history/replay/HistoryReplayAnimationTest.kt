@@ -88,13 +88,37 @@ class HistoryReplayAnimationTest {
             toStep = 5,
             before = before,
             after = after,
-            reveals = listOf(HistoryReplayHandRevealMotion(tiles = listOf(0, 1), reveal = HandReveal.Win(winningTile = null))),
+            reveals = listOf(HistoryReplayHandRevealMotion(tiles = listOf(0, 1), reveal = HandReveal.Win(winningTile = null), flippedClosedKanTiles = emptyList())),
         )
 
         assertEquals(HandRevealSteps.winTimings(isTsumo = false).end.toDouble(), animation.durationTicks)
         val sounds = animation.advance(animation.durationTicks)
         assertEquals(listOf(MahjongAnimationSounds.TILE_HAND_TURN), sounds.map { it.soundId })
         assertEquals(TilePose.FACE_UP.rotationDegrees, animation.samples().getValue(0).poseDegrees)
+    }
+
+    /** 贏家整組朝下的暗槓在手牌倒下時翻開，原地落回牌面朝上，動畫等翻完才結束。 */
+    @Test
+    fun `a win flips the winner's hidden closed kan with the hand laydown`() {
+        val hand = tile(index = 0, region = TileRegion.HAND, placement = HAND, pose = TilePose.UPRIGHT)
+        val kan = tile(index = 1, region = TileRegion.MELD, placement = OTHER, pose = TilePose.FACE_DOWN)
+        val animation = HistoryReplayAnimation(
+            roundNumber = 1,
+            toStep = 5,
+            before = mapOf(0 to hand, 1 to kan),
+            after = mapOf(0 to hand.copy(pose = TilePose.FACE_UP), 1 to kan.copy(pose = TilePose.FACE_UP)),
+            reveals = listOf(HistoryReplayHandRevealMotion(tiles = listOf(0), reveal = HandReveal.Win(winningTile = null), flippedClosedKanTiles = listOf(1))),
+        )
+        val timings = HandRevealSteps.winTimings(isTsumo = false, flipsClosedKans = true)
+
+        assertEquals(timings.end.toDouble(), animation.durationTicks)
+        animation.advance(timings.handLaydown.toDouble())
+        assertEquals(TilePose.FACE_DOWN.rotationDegrees, animation.samples().getValue(1).poseDegrees)
+        val sounds = animation.advance(animation.durationTicks)
+        assertTrue(MahjongAnimationSounds.WALL_REVEAL in sounds.map { it.soundId })
+        val settled = animation.samples().getValue(1)
+        assertEquals(TilePose.FACE_UP.rotationDegrees, settled.poseDegrees)
+        assertEquals(OTHER, settled.placement)
     }
 
     /** 攤牌的胡牌：手牌倒完停一下才放特效，兩個聲音照對局中的時刻播放，動畫等特效放完才結束。 */
@@ -107,7 +131,7 @@ class HistoryReplayAnimationTest {
             toStep = 5,
             before = mapOf(0 to first, 1 to second),
             after = mapOf(0 to first.copy(pose = TilePose.FACE_UP), 1 to second.copy(pose = TilePose.FACE_UP)),
-            reveals = listOf(HistoryReplayHandRevealMotion(tiles = listOf(0, 1), reveal = HandReveal.Win(winningTile = null))),
+            reveals = listOf(HistoryReplayHandRevealMotion(tiles = listOf(0, 1), reveal = HandReveal.Win(winningTile = null), flippedClosedKanTiles = emptyList())),
             winningTiles = listOf(7),
         )
         val start = HandRevealSteps.winTimings(isTsumo = false).end + WinCelebrationEffectSteps.START_DELAY_TICKS

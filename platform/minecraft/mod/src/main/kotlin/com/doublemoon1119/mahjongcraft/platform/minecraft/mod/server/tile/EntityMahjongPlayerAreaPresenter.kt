@@ -23,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.WinCe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaPresentationResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongInitialDealPresentation
 import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
@@ -67,6 +68,8 @@ class EntityMahjongPlayerAreaPresenter(
      * 3. 其餘立牌（自摸時排除自摸牌，榮和／搶槓時是全部）在共用的絕對時刻一起倒下。
      *    自摸要等自摸牌倒下播完，再等 [MahjongTileMotionTimings.WIN_PRE_HAND_LAYDOWN_DELAY_TICKS]。
      *    榮和／搶槓省略第 2 步，在理牌到位及短暫停頓後等待同一個常數。
+     *    [MahjongWinCelebrationPresentation.flippedClosedKanTileIds] 的暗槓牌在同一時刻於副露區原地翻開
+     *    （[HandRevealSteps.closedKanFlip]），整段演出的結束時間延到倒牌與翻牌都完成。
      *
      * 其他情況：
      *
@@ -78,7 +81,7 @@ class EntityMahjongPlayerAreaPresenter(
      * - 不計算降臨特效本身。呼叫端（`ServerThreadGamePresentationPublisher`）拿到
      *   [MahjongWinCelebrationResult.handLaydownEndGameTime] 後，另外委託 `WinCelebrationEffectScheduler` 處理，理由見該類別 KDoc。
      *
-     * - 攤牌時在排入理牌之前，先把會排入動畫的牌（立牌，以及自摸或要倒下的和牌張）連同整段演出的結束時間交給
+     * - 攤牌時在排入理牌之前，先把會排入動畫的牌（立牌、要翻開的暗槓牌，以及自摸或要倒下的和牌張）連同整段演出的結束時間交給
      *   [recorder]。這個結束時間就是倒牌完成的時間，找不到和牌張而沒有倒牌時仍保留。
      *
      * @param presentation 胡牌種類、贏牌與整理後手牌等慶祝呈現資料。
@@ -131,11 +134,14 @@ class EntityMahjongPlayerAreaPresenter(
         // 整條慶祝動畫鏈都由這個起點推導；接在呼叫端指定的時間軸之後，讓同一條時間軸上的連續胡牌
         // 演出依序播放而不重疊（預設 0 等同 world.time，維持既有行為）。
         val reorderStartGameTime = maxOf(world.gameTime, presentation.earliestStartGameTime)
-        val timings = HandRevealSteps.winTimings(presentation.isTsumo)
+        val timings = HandRevealSteps.winTimings(
+            isTsumo = presentation.isTsumo,
+            flipsClosedKans = presentation.flippedClosedKanTileIds.isNotEmpty(),
+        )
         // 先記下這位贏家會動到的牌與整段結束時間，之後任何一步丟錯，呼叫端仍知道哪些牌已經排入動畫。
         val animatesWinningTile = presentation.isTsumo || timings.winningTileLaydown != null
         recorder.recordTiles(
-            tileIds = if (animatesWinningTile) standingHandTileIds + presentation.winningTileId else standingHandTileIds,
+            tileIds = standingHandTileIds + presentation.flippedClosedKanTileIds + listOfNotNull(presentation.winningTileId.takeIf { animatesWinningTile }),
             endGameTime = reorderStartGameTime + timings.end,
         )
 
@@ -194,6 +200,16 @@ class EntityMahjongPlayerAreaPresenter(
                 claimedStandingTiles.values.toList()
             }
             TileAnimationSteps.scheduleGroupLaydown(handTiles, reorderStartGameTime + timings.handLaydown)
+            presentation.flippedClosedKanTileIds.mapNotNull(::claimTile).forEachIndexed { index, tile ->
+                TileAnimationSteps.schedule(
+                    tile = tile,
+                    steps = HandRevealSteps.closedKanFlip(
+                        placement = MahjongTileWallPlacement(tile.x, tile.y, tile.z, tile.yRot),
+                        startTick = reorderStartGameTime + timings.handLaydown,
+                        playSound = index == 0,
+                    ),
+                )
+            }
             reorderStartGameTime + timings.end
         }
 

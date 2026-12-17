@@ -187,6 +187,30 @@ class TaiwanDebugGameScenariosTest {
         assertTrue(state.players.filterNot { it.id == invokerId }.none { TaiwanShantenCalculator().calculate(it.hand) is ShantenResult.Tenpai })
     }
 
+    /** 和牌時翻開暗槓情境：呼叫者當莊家，帶著不公開的暗槓聽南、剛摸到南。對家也有一組不公開的暗槓，其他人沒有聽牌。 */
+    @Test
+    fun `closed kan win scenario lets the dealer win with a hidden closed kan`() {
+        val (state, invokerId) = build("mahjongcraft:taiwan/debug/closed_kan_win")
+        val invoker = state.players.single { it.id == invokerId }
+        val invokerIndex = state.players.indexOf(invoker)
+        val kanOwner = state.players[(invokerIndex + 2) % PLAYERS]
+
+        assertEquals(invokerIndex, state.dealerIndex)
+        assertEquals(invokerIndex, state.currentPlayerIndex)
+        assertIs<TurnPhase.AwaitingAction>(state.turnPhase)
+        assertEquals(Tile.Honor.South, invoker.hand.lastDrawn?.tile)
+        assertIs<ShantenResult.Tenpai>(TaiwanShantenCalculator().calculate(invoker.hand.copy(lastDrawn = null)))
+        listOf(invoker to Tile.Numeric(Tile.Suit.Character, 1), kanOwner to Tile.Honor.White).forEach { (player, face) ->
+            val kan = player.hand.melds.single()
+            assertEquals(MeldType.ClosedKan, kan.type)
+            assertEquals(List(4) { face }, kan.tiles.map { it.tile })
+            assertTrue(kan.publiclyRevealedTileIds.isEmpty())
+        }
+        assertEquals(false, state.config.revealsClosedKanTiles)
+        assertTrue(state.players.filterNot { it.id == invokerId }.none { TaiwanShantenCalculator().calculate(it.hand) is ShantenResult.Tenpai })
+        assertTrue(state.players.none { player -> player.hand.allTiles.any { TaiwanTileTypes.isFlower(it.tile) } })
+    }
+
     /**
      * 以四人日麻桌建立情境，確認改用台灣麻將並通過權威情境驗證。
      *

@@ -716,6 +716,7 @@ class DebugGameScenarioTest {
             "mahjongcraft:riichi_three_player/debug/pull_north_with_melds",
             "mahjongcraft:riichi_three_player/debug/rob_north",
             "mahjongcraft:taiwan/debug/before_pao_pon",
+            "mahjongcraft:taiwan/debug/closed_kan_win",
             "mahjongcraft:taiwan/debug/crowded_melds",
             "mahjongcraft:taiwan/debug/dealer_flower",
             "mahjongcraft:taiwan/debug/eight_flowers",

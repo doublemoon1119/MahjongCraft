@@ -37,7 +37,7 @@ class WinPresentationCleanupPlanTest {
             lastDrawn = drawn,
         )
 
-        val plan = WinPresentationCleanupPlan.of(winnerHands = listOf(hand), showcaseHiddenTileIds = emptySet())
+        val plan = WinPresentationCleanupPlan.of(winnerHands = listOf(hand), showcaseHiddenTileIds = emptySet(), flippedClosedKanTileIds = emptySet())
 
         assertEquals(
             expected = (standing + drawn).mapTo(mutableSetOf()) { it.id },
@@ -62,7 +62,7 @@ class WinPresentationCleanupPlanTest {
         val ronTileId = Uuid.random()
         val borrowed = standing.mapTo(mutableSetOf()) { it.id } + ronTileId
 
-        val plan = WinPresentationCleanupPlan.of(winnerHands = listOf(hand), showcaseHiddenTileIds = borrowed)
+        val plan = WinPresentationCleanupPlan.of(winnerHands = listOf(hand), showcaseHiddenTileIds = borrowed, flippedClosedKanTileIds = emptySet())
 
         assertEquals(borrowed, plan.restoreVisibleTileIds)
         assertTrue(ronTileId !in plan.concealTileIds, "The ron tile stays in the discarder's river and is not concealed.")
@@ -73,10 +73,25 @@ class WinPresentationCleanupPlanTest {
     fun `an ordinary win restores nothing because nothing was hidden`() {
         val hand = Hand(tiles = listOf(tile(Tile.Honor.Red)))
 
-        val plan = WinPresentationCleanupPlan.of(winnerHands = listOf(hand), showcaseHiddenTileIds = emptySet())
+        val plan = WinPresentationCleanupPlan.of(winnerHands = listOf(hand), showcaseHiddenTileIds = emptySet(), flippedClosedKanTileIds = emptySet())
 
         assertEquals(emptySet(), plan.restoreVisibleTileIds)
         assertEquals(1, plan.concealTileIds.size)
+    }
+
+    /** 攤牌時翻開的暗槓在這一局繼續時蓋回牌背，其他副露仍不動。 */
+    @Test
+    fun `closed kans flipped at the win are concealed again`() {
+        val pon = meld(MeldType.Pon, 3, RelativeDirection.Left)
+        val closedKan = meld(MeldType.ClosedKan, 4, RelativeDirection.Self)
+        val standing = tile(Tile.Honor.West)
+        val hand = Hand(tiles = listOf(standing), melds = listOf(pon, closedKan))
+        val flipped = closedKan.tiles.mapTo(mutableSetOf()) { it.id }
+
+        val plan = WinPresentationCleanupPlan.of(winnerHands = listOf(hand), showcaseHiddenTileIds = emptySet(), flippedClosedKanTileIds = flipped)
+
+        assertEquals(flipped + standing.id, plan.concealTileIds)
+        assertTrue(pon.tiles.none { it.id in plan.animatedTileIds })
     }
 
     /** 多家同時胡（頭跳以外的規則允許）時，每一位贏家的立牌都要蓋起來。 */
@@ -85,7 +100,7 @@ class WinPresentationCleanupPlanTest {
         val first = Hand(tiles = listOf(tile(Tile.Honor.South)))
         val second = Hand(tiles = listOf(tile(Tile.Honor.North)), melds = listOf(meld(MeldType.Chi, 3, RelativeDirection.Left)))
 
-        val plan = WinPresentationCleanupPlan.of(winnerHands = listOf(first, second), showcaseHiddenTileIds = emptySet())
+        val plan = WinPresentationCleanupPlan.of(winnerHands = listOf(first, second), showcaseHiddenTileIds = emptySet(), flippedClosedKanTileIds = emptySet())
 
         assertEquals(
             expected = setOf(first.tiles[0].id, second.tiles[0].id),

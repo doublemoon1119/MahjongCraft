@@ -20,7 +20,7 @@ import kotlin.uuid.Uuid
  * 回放往後一步時牌的動畫：比較前後兩步的擺放，用對局中同一套規劃與動畫步驟播放，時間以遊戲 tick 計。
  *
  * 有牌從手上打進牌河的玩家在動畫開頭揮一次手，與遊戲中打牌時相同。這一步開始攤牌的手牌不跟著一般的牌動作，等其他牌
- * 動完後照對局中同一套倒牌步驟（[HandRevealSteps]）理牌、倒下或蓋下。
+ * 動完後照對局中同一套倒牌步驟（[HandRevealSteps]）理牌、倒下或蓋下，贏家要翻開的暗槓也在倒牌時翻開。
  *
  * 這一步有胡牌時，照對局中同一套時間軸（[WinCelebrationEffectSteps]）在和牌張上放胡牌特效：攤牌時等手牌全部倒下，
  * 不攤牌時等其他牌動完，再停一下才開始。
@@ -60,7 +60,7 @@ internal class HistoryReplayAnimation(
         private set
 
     init {
-        val revealing = reveals.flatMapTo(mutableSetOf()) { it.tiles }
+        val revealing = reveals.flatMapTo(mutableSetOf()) { it.animatedTiles }
         val motions = TableStepMotionPlanner.plan(
             previous = before.entries.associate { (index, tile) -> HistoryReplayArrangement.tileId(index) to tile },
             next = after.entries.associate { (index, tile) -> HistoryReplayArrangement.tileId(index) to tile },

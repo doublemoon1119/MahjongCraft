@@ -36,7 +36,7 @@ object HistoryReplayArrangement {
      * @param module 這場對局的規則模組，提供牌牆的墩數與桌邊對應。
      * @param tileLayout 規則的桌面牌位配置。
      * @param openHands 是否把每一家的手牌面朝上攤開，與結算攤牌用同一套擺法。否則照保存的姿態。
-     * @param handPoses 取代上述姿態的手牌姿態，依局內牌索引，例如胡牌倒牌與流局蓋牌。
+     * @param handPoses 取代上述姿態的手牌姿態，依局內牌索引，例如胡牌倒牌與流局蓋牌。也可以讓朝下的副露牌朝上，例如和牌時翻開的暗槓。
      * @param sidewaysMarker 牌河標記是否代表橫放。
      * @return 依局內牌索引排列的擺放。沒有桌面位置的牌（例如沒有實體牌牆時的牌牆牌）不列入。
      */
@@ -67,7 +67,7 @@ object HistoryReplayArrangement {
         } else {
             null
         }
-        val table = arrangementState(state, dealerIndex, notes, sidewaysMarker)
+        val table = arrangementState(state, dealerIndex, notes, sidewaysMarker, handPoses.filterValues { it == TilePose.FACE_UP }.keys)
         val wallTiles = (state.wallTiles + state.reservedTiles).toSet()
         val handTiles = state.players.flatMap { it.handTiles + listOfNotNull(it.lastDrawn) }.toSet()
         val arranged = TableTileArrangement.arrange(
@@ -130,6 +130,7 @@ object HistoryReplayArrangement {
      * @param dealerIndex 莊家在桌況玩家清單中的位置。
      * @param notes 牌譜保存的擺放附註。
      * @param sidewaysMarker 牌河標記是否代表橫放。
+     * @param faceUpMeldTiles 改成朝上擺放的副露牌，依局內牌索引，例如和牌時翻開的暗槓。
      * @return 擺牌用桌況。玩家依桌況中的順序排列，與對局中相同。
      */
     private fun arrangementState(
@@ -137,6 +138,7 @@ object HistoryReplayArrangement {
         dealerIndex: Int,
         notes: ReplayTableNotes,
         sidewaysMarker: (String) -> Boolean,
+        faceUpMeldTiles: Set<Int>,
     ): TableArrangementState = TableArrangementState(
         players = state.players.map { player ->
             val markedIndex = player.discards.indexOfFirst { discard -> discard.markers.any(sidewaysMarker) }
@@ -145,13 +147,14 @@ object HistoryReplayArrangement {
                 standingTileIds = player.handTiles.map(::tileId),
                 drawnTileId = player.lastDrawn?.let(::tileId),
                 melds = player.melds.map { meld ->
+                    val faceDownTiles = meld.faceDownTileIds - faceUpMeldTiles
                     MahjongMeldTileGroup(
                         type = meld.type.toDomain(),
                         tileIds = meld.tiles.map(::tileId),
                         calledTileId = meld.sourceTile?.let(::tileId),
                         sourceDirection = meld.sourceDirection?.toDomain() ?: RelativeDirection.Self,
-                        allTilesFaceDown = meld.faceDownTileIds.size == meld.tiles.size,
-                        faceDownTileIds = meld.faceDownTileIds.map(::tileId).toSet(),
+                        allTilesFaceDown = faceDownTiles.size == meld.tiles.size,
+                        faceDownTileIds = faceDownTiles.map(::tileId).toSet(),
                     )
                 },
                 setAsideTiles = player.tileAreas.flatMap { area -> area.tiles.map { TableArrangementState.SetAsideTile(tileId(it), area.areaId) } },

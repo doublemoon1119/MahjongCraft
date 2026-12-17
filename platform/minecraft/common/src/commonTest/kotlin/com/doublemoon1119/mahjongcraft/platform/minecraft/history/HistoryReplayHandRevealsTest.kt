@@ -1,13 +1,28 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayFactDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayIdentityDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayMeldDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayPlayerIdentityDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayPlayerStateDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayTransactionDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayWinningHandDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundOutcomeDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundPositionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryWinnerDetailsDto
+import com.doublemoon1119.mahjongcraft.format.protocol.model.MeldTypeDto
+import com.doublemoon1119.mahjongcraft.format.protocol.model.WindDto
+import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.MatchRoundPhaseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.MatchRoundPositionDto
+import com.doublemoon1119.mahjongcraft.logic.base.MeldType
+import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
+import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.HandRevealSteps
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongMeldTileGroup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileRevealFlipSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -55,6 +70,116 @@ class HistoryReplayHandRevealsTest {
         assertEquals(3, HandRevealSteps.groupSoundIndex(listOf(TilePose.UPRIGHT, TilePose.FACE_UP, TilePose.FACE_UP, TilePose.UPRIGHT, TilePose.UPRIGHT)))
         assertNull(HandRevealSteps.groupSoundIndex(listOf(TilePose.FACE_UP)))
     }
+
+    /** 同時翻開暗槓時，倒牌結束的時刻延到翻牌做完。沒有要翻的暗槓時照倒牌的時長。 */
+    @Test
+    fun `win timings wait for the closed kan flip`() {
+        val plain = HandRevealSteps.winTimings(isTsumo = false)
+        val flipping = HandRevealSteps.winTimings(isTsumo = false, flipsClosedKans = true)
+        assertEquals(plain.handLaydown, flipping.handLaydown)
+        assertEquals(flipping.handLaydown + TileRevealFlipSteps.DURATION_TICKS, flipping.end)
+        assertTrue(flipping.end > plain.end)
+    }
+
+    /** 暗槓在手牌倒下的時刻起飛、在半空翻成牌面朝上，再落回原位。 */
+    @Test
+    fun `a closed kan tile flips in place when the hand lays down`() {
+        val placement = MahjongTileWallPlacement(x = 1.5, y = 2.0, z = -3.25, yaw = 90f)
+        val steps = HandRevealSteps.closedKanFlip(placement, startTick = 20L, playSound = true)
+
+        assertEquals(AnimationStep.WaitUntil(20L), steps.first())
+        assertEquals(listOf(AnimationStep.Custom(TilePose.FACE_UP)), steps.filterIsInstance<AnimationStep.Custom<TilePose>>())
+        assertEquals(AnimationStep.Teleport(placement.x, placement.y, placement.z, placement.yaw), steps.filterIsInstance<AnimationStep.Teleport>().last())
+        assertEquals(TileRevealFlipSteps.DURATION_TICKS, steps.filterIsInstance<AnimationStep.PlayMotion>().sumOf { it.durationTicks })
+        assertEquals(listOf(20L + TileRevealFlipSteps.LIFT_DURATION_TICKS), steps.filterIsInstance<AnimationStep.PlaySound>().map { it.playAtGameTime })
+        assertTrue(HandRevealSteps.closedKanFlip(placement, startTick = 20L, playSound = false).none { it is AnimationStep.PlaySound })
+    }
+
+    /** 只翻整組朝下的暗槓。只有兩端朝下的暗槓（規則公開暗槓時）與其他副露都不翻。 */
+    @Test
+    fun `only closed kans laid fully face down flip at a win`() {
+        val hidden = meldGroup(MeldType.ClosedKan, ids = 1..4, faceDown = 1..4)
+        val endsDown = meldGroup(MeldType.ClosedKan, ids = 5..8, faceDown = listOf(5, 8))
+        val pon = meldGroup(MeldType.Pon, ids = 9..11, faceDown = emptyList())
+
+        assertEquals(hidden.tileIds, HandRevealSteps.flippedClosedKanTileIds(listOf(endsDown, hidden, pon)))
+        assertEquals(emptyList(), HandRevealSteps.flippedClosedKanTileIds(listOf(endsDown, pon)))
+    }
+
+    /** 牌譜回放中倒牌的贏家，整組朝下的暗槓也朝上。流局公開的手牌不翻暗槓。 */
+    @Test
+    fun `replayed winners show their hidden closed kans face up`() {
+        val player = HistoryReplayPlayerStateDto(
+            initialSeatIndex = 0,
+            handTiles = listOf(20, 21),
+            melds = listOf(
+                HistoryReplayMeldDto(MeldTypeDto.ClosedKan, listOf(1, 2, 3, 4), null, null, faceDownTileIds = setOf(1, 2, 3, 4), publiclyRevealedTileIds = emptySet()),
+                HistoryReplayMeldDto(MeldTypeDto.ClosedKan, listOf(5, 6, 7, 8), null, null, faceDownTileIds = setOf(5, 8), publiclyRevealedTileIds = setOf(5, 6, 7, 8)),
+            ),
+            lastDrawn = null,
+            discards = emptyList(),
+            score = 0,
+            seatWind = WindDto.EAST,
+            tileAreas = emptyList(),
+        )
+        assertEquals(listOf(1, 2, 3, 4), HistoryReplayHandReveals.flippedClosedKanTiles(player))
+
+        val state = roundState(player)
+        val won = HistoryReplayHandReveals.handPoses(state, mapOf(0 to HandReveal.Win(winningTile = null)))
+        assertEquals(listOf(1, 2, 3, 4, 20, 21).associateWith { TilePose.FACE_UP }, won)
+        val drawn = HistoryReplayHandReveals.handPoses(state, mapOf(0 to HandReveal.DrawRevealed))
+        assertEquals(listOf(20, 21).associateWith { TilePose.FACE_UP }, drawn)
+    }
+
+    /**
+     * 建立副露的擺放資料，牌的識別碼由數字產生。
+     *
+     * @param type 副露種類。
+     * @param ids 組成副露的牌。
+     * @param faceDown 朝下擺放的牌。
+     * @return 副露的擺放資料。
+     */
+    private fun meldGroup(type: MeldType, ids: Iterable<Int>, faceDown: Iterable<Int>): MahjongMeldTileGroup {
+        val tileIds = ids.map(HistoryReplayArrangement::tileId)
+        val faceDownIds = faceDown.mapTo(mutableSetOf(), HistoryReplayArrangement::tileId)
+        return MahjongMeldTileGroup(
+            type = type,
+            tileIds = tileIds,
+            calledTileId = null,
+            sourceDirection = RelativeDirection.Self,
+            allTilesFaceDown = faceDownIds.size == tileIds.size,
+            faceDownTileIds = faceDownIds,
+        )
+    }
+
+    /**
+     * 建立只有一位玩家的牌面。
+     *
+     * @param player 玩家的牌面。
+     * @return 牌面。
+     */
+    private fun roundState(player: HistoryReplayPlayerStateDto): HistoryRoundStateDto = HistoryRoundStateDto(
+        identity = HistoryReplayIdentityDto("match", "venue", listOf(HistoryReplayPlayerIdentityDto(0, "player", null))),
+        roundNumber = 1,
+        position = HistoryRoundPositionDto.Initial,
+        tileCatalog = emptyList(),
+        players = listOf(player),
+        wallTiles = emptyList(),
+        reservedTiles = emptyList(),
+        currentPlayerSeat = 0,
+        dealerSeat = 0,
+        prevalentWind = WindDto.EAST,
+        roundPosition = MatchRoundPositionDto(0, WindDto.EAST, 1, MatchRoundPhaseDto.REGULAR),
+        comboCount = 0,
+        finishedPlayerSeats = emptySet(),
+        hasPendingReaction = false,
+        hasPendingRobbingReaction = false,
+        outcome = null,
+        wallPlacements = null,
+        discardOrder = emptyList(),
+        tilePoses = emptyMap(),
+        presentationNotes = null,
+    )
 
     /**
      * 建立只有一筆胡牌結算的交易。

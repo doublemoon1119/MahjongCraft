@@ -503,7 +503,11 @@ internal class HistoryReplayTableScene(
         val previous = reveals(sortedBefore, notesBefore)
         return reveals(sortedAfter, notesAfter).filter { (index, reveal) -> previous[index] != reveal }.map { (index, reveal) ->
             val player = sortedAfter.players[index]
-            HistoryReplayHandRevealMotion(tiles = player.handTiles + listOfNotNull(player.lastDrawn), reveal = reveal)
+            HistoryReplayHandRevealMotion(
+                tiles = player.handTiles + listOfNotNull(player.lastDrawn),
+                reveal = reveal,
+                flippedClosedKanTiles = if (reveal is HandReveal.Win) HistoryReplayHandReveals.flippedClosedKanTiles(player) else emptyList(),
+            )
         }
     }
 
