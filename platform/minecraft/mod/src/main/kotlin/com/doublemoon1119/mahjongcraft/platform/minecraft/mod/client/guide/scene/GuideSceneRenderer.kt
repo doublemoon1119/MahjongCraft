@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileDimensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.SceneEntityTranslucency
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.celebration.WinCelebrationEffectGeometry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.MahjongPlayerInfoEntityRenderer
@@ -514,16 +514,16 @@ internal class GuideSceneRenderer : AutoCloseable {
 
     /** 以牌的幾何中心為原點時，牌的最小角。 */
     private fun tileModelMin(): Vector3f = Vector3f(
-        -(MahjongTileDimensions.TILE_WIDTH / 2.0).toFloat(),
-        -(MahjongTileDimensions.TILE_HEIGHT / 2.0).toFloat(),
-        -(MahjongTileDimensions.TILE_DEPTH / 2.0).toFloat(),
+        -(MahjongTileSize.BASE.width / 2.0).toFloat(),
+        -(MahjongTileSize.BASE.height / 2.0).toFloat(),
+        -(MahjongTileSize.BASE.depth / 2.0).toFloat(),
     )
 
     /** 以牌的幾何中心為原點時，牌的最大角。 */
     private fun tileModelMax(): Vector3f = Vector3f(
-        (MahjongTileDimensions.TILE_WIDTH / 2.0).toFloat(),
-        (MahjongTileDimensions.TILE_HEIGHT / 2.0).toFloat(),
-        (MahjongTileDimensions.TILE_DEPTH / 2.0).toFloat(),
+        (MahjongTileSize.BASE.width / 2.0).toFloat(),
+        (MahjongTileSize.BASE.height / 2.0).toFloat(),
+        (MahjongTileSize.BASE.depth / 2.0).toFloat(),
     )
 
     /**
@@ -840,7 +840,7 @@ internal class GuideSceneRenderer : AutoCloseable {
             )
             return ProjectedBounds(minX = minX, maxX = maxX, minY = minY, maxY = maxY)
         }
-        val tileReach = MahjongTileDimensions.TILE_HEIGHT.toFloat()
+        val tileReach = MahjongTileSize.BASE.height.toFloat()
         scene.tiles.forEach { tile ->
             val center = Vector3f(tile.x.toFloat(), tile.y.toFloat(), tile.z.toFloat())
             includeBox(Vector3f(center).sub(tileReach, 0f, tileReach), Vector3f(center).add(tileReach, tileReach, tileReach))

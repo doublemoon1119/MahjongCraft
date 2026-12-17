@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.ruler
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileDimensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -15,8 +15,8 @@ object MahjongRulerDimensions {
     /** 牌尺長度相當於幾張牌並排的寬度。 */
     private const val LENGTH_IN_TILES: Int = 18
 
-    /** 牌尺長度。 */
-    const val LENGTH: Double = MahjongTileDimensions.TILE_WIDTH * LENGTH_IN_TILES
+    /** 牌尺長度，以標準大小的牌計算。規則縮小桌上的牌時，牌尺不跟著縮短。 */
+    val LENGTH: Double = MahjongTileSize.BASE.width * LENGTH_IN_TILES
 
     /** 牌尺截面較寬的一邊。豎放時是高度，平放時是寬度。 */
     const val BROAD_SIDE: Double = 0.085

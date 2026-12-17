@@ -176,6 +176,7 @@ class WinPresentationSequence(
                 tableLocation = resolved.location,
                 tableFacing = resolved.facing,
                 seatLayout = MahjongTableSeatLayout.forPlayerCount(state.players.size),
+                tileLayout = arranger.tileLayoutFor(state),
                 seatIndex = requestedWinner.seatIndex,
                 organizedStandingTileIds = organizedHand.tiles.map { it.id },
                 handShift = MahjongPlayerAreaLayout.handShift(

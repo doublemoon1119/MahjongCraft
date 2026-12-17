@@ -2796,12 +2796,27 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v
 	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/BuiltInMinecraftTileAppearanceIds;
 }
 
-public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/MahjongTileDimensions {
-	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/MahjongTileDimensions;
-	public static final field TILE_DEPTH D
-	public static final field TILE_HEIGHT D
-	public static final field TILE_SMALL_PADDING D
-	public static final field TILE_WIDTH D
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/MahjongTileSize {
+	public static final field Companion Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/MahjongTileSize$Companion;
+	public fun <init> (DDDD)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun component4 ()D
+	public final fun copy (DDDD)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/MahjongTileSize;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/MahjongTileSize;DDDDILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/MahjongTileSize;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDepth ()D
+	public final fun getHeight ()D
+	public final fun getPadding ()D
+	public final fun getWidth ()D
+	public fun hashCode ()I
+	public final fun scaled (D)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/MahjongTileSize;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/MahjongTileSize$Companion {
+	public final fun getBASE ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/MahjongTileSize;
 }
 
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/MinecraftRuleTileAppearanceDefinition {
@@ -2929,11 +2944,13 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableTileLayoutProfile {
 	public static final field Companion Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableTileLayoutProfile$Companion;
 	public static final field MAX_WALL_YAW D
+	public static final field MIN_TILE_SCALE D
 	public static final field WALL_YAW_STEP D
 	public fun <init> ()V
-	public fun <init> (DLcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableWallStagger;DDLcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableMeldArea;ZLcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableAddedKanPlacement;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableDiscardArea;Z)V
-	public synthetic fun <init> (DLcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableWallStagger;DDLcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableMeldArea;ZLcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableAddedKanPlacement;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableDiscardArea;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (DLcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableWallStagger;DDLcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableMeldArea;ZLcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableAddedKanPlacement;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableDiscardArea;ZD)V
+	public synthetic fun <init> (DLcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableWallStagger;DDLcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableMeldArea;ZLcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableAddedKanPlacement;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableDiscardArea;ZDILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()D
+	public final fun component10 ()D
 	public final fun component2 ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableWallStagger;
 	public final fun component3 ()D
 	public final fun component4 ()D
@@ -2942,14 +2959,16 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v
 	public final fun component7 ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableAddedKanPlacement;
 	public final fun component8 ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableDiscardArea;
 	public final fun component9 ()Z
-	public final fun copy (DLcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableWallStagger;DDLcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableMeldArea;ZLcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableAddedKanPlacement;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableDiscardArea;Z)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableTileLayoutProfile;
-	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableTileLayoutProfile;DLcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableWallStagger;DDLcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableMeldArea;ZLcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableAddedKanPlacement;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableDiscardArea;ZILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableTileLayoutProfile;
+	public final fun copy (DLcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableWallStagger;DDLcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableMeldArea;ZLcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableAddedKanPlacement;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableDiscardArea;ZD)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableTileLayoutProfile;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableTileLayoutProfile;DLcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableWallStagger;DDLcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableMeldArea;ZLcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableAddedKanPlacement;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableDiscardArea;ZDILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableTileLayoutProfile;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAddedKan ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableAddedKanPlacement;
 	public final fun getClaimedTileSideways ()Z
 	public final fun getDiscardArea ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableDiscardArea;
 	public final fun getHighlightsLatestDiscard ()Z
 	public final fun getMeldArea ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableMeldArea;
+	public final fun getTileScale ()D
+	public final fun getTileSize ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/MahjongTileSize;
 	public final fun getWallCornerOverhang ()D
 	public final fun getWallInset ()D
 	public final fun getWallStagger ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TableWallStagger;

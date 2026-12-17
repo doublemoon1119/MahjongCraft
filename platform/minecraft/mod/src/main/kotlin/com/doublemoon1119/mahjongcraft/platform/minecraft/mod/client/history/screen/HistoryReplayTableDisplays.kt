@@ -57,6 +57,7 @@ internal class HistoryReplayTableDisplays(private val session: HistoryBrowseSess
             placements = placements,
             ruleModuleId = module.id,
             playerCount = state.players.size,
+            tileLayout = session.tileLayoutProfiles.profileFor(module.id),
             arranged = arranged,
             definitions = previews.definitions,
         )

@@ -7,7 +7,7 @@ import kotlin.math.roundToLong
 /**
  * 依規則決定的桌面牌位配置。距離以 block 為單位，相對於通用的標準擺法。
  *
- * 牌的大小與桌子的大小所有規則共用，這裡只調整牌在桌上的位置。
+ * 桌子的大小所有規則共用。牌可以依 [tileScale] 縮小，其餘欄位調整牌在桌上的位置。
  *
  * @property wallInset 牌牆整體往桌心移動的距離。`0` 為標準位置。
  * @property wallStagger 四面牌牆錯開的方向。
@@ -26,6 +26,8 @@ import kotlin.math.roundToLong
  * @property discardArea 牌河的擺法。
  * @property highlightsLatestDiscard 是否讓最後打出、仍留在牌河的那張牌外框持續發光，方便在牌河裡找到它。玩家可以在
  * 自己的顯示設定關掉，但規則沒開時無法打開。
+ * @property tileScale 桌上的牌相對 [MahjongTileSize.BASE] 的縮放倍率，範圍是 [MIN_TILE_SCALE] 到 `1.0`。牌與牌之間的
+ * 距離跟著縮放，牌與桌緣、桌角之間的距離不縮放。拿在手上的牌與介面上的牌不受影響。
  */
 data class TableTileLayoutProfile(
     val wallInset: Double = 0.0,
@@ -37,8 +39,10 @@ data class TableTileLayoutProfile(
     val addedKan: TableAddedKanPlacement = TableAddedKanPlacement.BESIDE_CLAIMED_TILE,
     val discardArea: TableDiscardArea = TableDiscardArea.ROWS,
     val highlightsLatestDiscard: Boolean = false,
+    val tileScale: Double = 1.0,
 ) {
     init {
+        require(tileScale.isFinite() && tileScale in MIN_TILE_SCALE..1.0) { "Tile scale must be between $MIN_TILE_SCALE and 1: $tileScale" }
         require(wallInset.isFinite() && wallInset >= 0.0) { "Wall inset must be a non-negative finite distance: $wallInset" }
         require(wallCornerOverhang.isFinite() && wallCornerOverhang >= 0.0) {
             "Wall corner overhang must be a non-negative finite distance: $wallCornerOverhang"
@@ -58,6 +62,9 @@ data class TableTileLayoutProfile(
         }
     }
 
+    /** 這個配置下桌上一張牌的尺寸。 */
+    val tileSize: MahjongTileSize = MahjongTileSize.BASE.scaled(tileScale)
+
     /** 標準配置。 */
     companion object {
         /** 所有欄位都是標準擺法的配置。沒有登記配置的規則使用它。 */
@@ -65,6 +72,9 @@ data class TableTileLayoutProfile(
 
         /** 牌牆斜擺角度的刻度：實體朝向同步給客戶端時一圈分成 256 格。 */
         const val WALL_YAW_STEP: Double = 360.0 / 256.0
+
+        /** 牌最小的縮放倍率。暫定值，依實際畫面確認牌面仍看得清楚、手牌仍點得到後再定。 */
+        const val MIN_TILE_SCALE: Double = 0.5
 
         /** 牌牆斜擺的最大角度。 */
         const val MAX_WALL_YAW: Double = 45.0

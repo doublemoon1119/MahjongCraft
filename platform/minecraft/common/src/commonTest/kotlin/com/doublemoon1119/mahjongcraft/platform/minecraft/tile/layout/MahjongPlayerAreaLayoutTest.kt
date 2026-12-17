@@ -11,7 +11,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallSideReference
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSide
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileDimensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftTestExtensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
@@ -102,19 +102,19 @@ class MahjongPlayerAreaLayoutTest {
     @Test
     fun `yielding hand keeps exactly the corner gap`() {
         forEachLayout { input, layout ->
-            val handRight = MahjongTileTableLayout.handRowEdges(input.standingTileIds.size, hasDrawnTile = true).right - layout.handShift
+            val handRight = MahjongTileTableLayout.handRowEdges(MahjongTileSize.BASE, input.standingTileIds.size, hasDrawnTile = true).right - layout.handShift
             val cornerTiles = layout.melds.flatten() + layout.setAside
             val cornerReach = cornerTiles.maxOfOrNull { tile -> requireNotNull(tile.alongOffsetFromCorner) + tile.halfAlong() } ?: 0.0
             val gap = MahjongTileTableLayout.MELD_AREA_CORNER_OFFSET - cornerReach - handRight
             if (layout.handShift > 0.0) {
                 assertTrue(
-                    actual = gap >= MahjongTileTableLayout.HAND_CORNER_GAP - EPSILON &&
-                        gap <= MahjongTileTableLayout.HAND_CORNER_GAP + 2 * MahjongTileDimensions.TILE_SMALL_PADDING + EPSILON,
+                    actual = gap >= MahjongTileTableLayout.handCornerGap(MahjongTileSize.BASE) - EPSILON &&
+                        gap <= MahjongTileTableLayout.handCornerGap(MahjongTileSize.BASE) + 2 * MahjongTileSize.BASE.padding + EPSILON,
                     message = "hand leaves $gap before the corner area in $input",
                 )
             } else {
                 assertEquals(0.0, layout.handShift, EPSILON)
-                assertTrue(gap >= MahjongTileTableLayout.HAND_CORNER_GAP - EPSILON || cornerReach == 0.0, "centred hand reaches the corner area in $input")
+                assertTrue(gap >= MahjongTileTableLayout.handCornerGap(MahjongTileSize.BASE) - EPSILON || cornerReach == 0.0, "centred hand reaches the corner area in $input")
             }
         }
     }
@@ -216,7 +216,7 @@ class MahjongPlayerAreaLayoutTest {
             val layout = MahjongPlayerAreaLayout.compute(input)
             val rowXs = (layout.melds.flatten() + layout.setAside).map { MahjongTileTableLayout.MELD_AREA_CORNER_OFFSET - requireNotNull(it.alongOffsetFromCorner) }
             val rowCentre = (rowXs.min() + rowXs.max()) / 2.0
-            val handEdges = MahjongTileTableLayout.handRowEdges(input.standingTileIds.size, false)
+            val handEdges = MahjongTileTableLayout.handRowEdges(MahjongTileSize.BASE, input.standingTileIds.size, false)
             val standingCentre = (handEdges.left + handEdges.right) / 2.0 - MahjongPlayerAreaLayout.compute(input.copy(drawnTileId = null)).handShift
 
             assertEquals(standingCentre, rowCentre, EPSILON)
@@ -317,7 +317,7 @@ class MahjongPlayerAreaLayoutTest {
         val added = meld.getValue(addedKan.tileIds.last()).placement
 
         val distance = hypot(added.x - claimed.x, added.z - claimed.z)
-        assertEquals(MahjongTileDimensions.TILE_WIDTH + MahjongTileDimensions.TILE_SMALL_PADDING, distance, EPSILON)
+        assertEquals(MahjongTileSize.BASE.width + MahjongTileSize.BASE.padding, distance, EPSILON)
     }
 
     /** 台麻的副露全部直立，加槓四張排成一列。 */
@@ -377,8 +377,8 @@ class MahjongPlayerAreaLayoutTest {
                     x = tile.x,
                     z = tile.z,
                     relativeYawRadians = tile.yaw * PI / HALF_TURN_DEGREES,
-                    width = MahjongTileDimensions.TILE_WIDTH,
-                    depth = MahjongTileDimensions.TILE_HEIGHT,
+                    width = MahjongTileSize.BASE.width,
+                    depth = MahjongTileSize.BASE.height,
                 )
             }
         }
@@ -469,10 +469,10 @@ class MahjongPlayerAreaLayoutTest {
             Footprint.of(
                 label = "drawn slot",
                 center = slot,
-                halfAlong = MahjongTileDimensions.TILE_WIDTH / 2.0,
-                halfAcross = if (input.tilePoseStates.any { it.tileId == input.drawnTileId && it.pose == TilePose.FACE_UP }) MahjongTileDimensions.TILE_HEIGHT / 2.0 else MahjongTileDimensions.TILE_DEPTH / 2.0,
+                halfAlong = MahjongTileSize.BASE.width / 2.0,
+                halfAcross = if (input.tilePoseStates.any { it.tileId == input.drawnTileId && it.pose == TilePose.FACE_UP }) MahjongTileSize.BASE.height / 2.0 else MahjongTileSize.BASE.depth / 2.0,
                 alongIsX = alongIsX,
-                height = MahjongTileDimensions.TILE_HEIGHT,
+                height = MahjongTileSize.BASE.height,
             )
         }
         return tileFootprints + listOfNotNull(drawnFootprint)
@@ -492,6 +492,7 @@ class MahjongPlayerAreaLayoutTest {
                 controllerZ = input.controllerZ,
                 tableFacing = input.tableFacing,
                 seatLayout = input.seatLayout,
+                tileLayout = TableTileLayoutProfile.STANDARD,
                 seatIndex = input.seatIndex,
                 handSize = 2,
                 tileIndex = tileIndex,
@@ -502,21 +503,21 @@ class MahjongPlayerAreaLayoutTest {
 
     /** @return 這張牌沿排列方向的半寬。 */
     private fun MahjongAreaTilePlacement.halfAlong(): Double = when (footprint) {
-        MahjongTileFootprint.STANDING, MahjongTileFootprint.LYING -> MahjongTileDimensions.TILE_WIDTH / 2.0
-        MahjongTileFootprint.LYING_SIDEWAYS -> MahjongTileDimensions.TILE_HEIGHT / 2.0
+        MahjongTileFootprint.STANDING, MahjongTileFootprint.LYING -> MahjongTileSize.BASE.width / 2.0
+        MahjongTileFootprint.LYING_SIDEWAYS -> MahjongTileSize.BASE.height / 2.0
     }
 
     /** @return 這張牌從底部量起的高度。 */
     private fun MahjongAreaTilePlacement.height(): Double = when (footprint) {
-        MahjongTileFootprint.STANDING -> MahjongTileDimensions.TILE_HEIGHT
-        MahjongTileFootprint.LYING, MahjongTileFootprint.LYING_SIDEWAYS -> MahjongTileDimensions.TILE_DEPTH
+        MahjongTileFootprint.STANDING -> MahjongTileSize.BASE.height
+        MahjongTileFootprint.LYING, MahjongTileFootprint.LYING_SIDEWAYS -> MahjongTileSize.BASE.depth
     }
 
     /** @return 這張牌垂直於排列方向的半寬。 */
     private fun MahjongAreaTilePlacement.halfAcross(): Double = when (footprint) {
-        MahjongTileFootprint.STANDING -> MahjongTileDimensions.TILE_DEPTH / 2.0
-        MahjongTileFootprint.LYING -> MahjongTileDimensions.TILE_HEIGHT / 2.0
-        MahjongTileFootprint.LYING_SIDEWAYS -> MahjongTileDimensions.TILE_WIDTH / 2.0
+        MahjongTileFootprint.STANDING -> MahjongTileSize.BASE.depth / 2.0
+        MahjongTileFootprint.LYING -> MahjongTileSize.BASE.height / 2.0
+        MahjongTileFootprint.LYING_SIDEWAYS -> MahjongTileSize.BASE.width / 2.0
     }
 
     /**

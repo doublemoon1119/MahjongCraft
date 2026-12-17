@@ -43,7 +43,7 @@ object MahjongTableAreaLayout {
                 if (others.isEmpty()) {
                     MahjongSeatAreaObstacles.EMPTY
                 } else {
-                    val local = MahjongTileTableLayout.seatWallClearance(MahjongTableWallClearance(stacksPerSide = 0, footprints = others), seatLayout.sideOf(seatIndex))
+                    val local = MahjongTileTableLayout.seatWallClearance(MahjongTableWallClearance(stacksPerSide = 0, tileSize = tileLayout.tileSize, footprints = others), seatLayout.sideOf(seatIndex))
                     MahjongSeatAreaObstacles(local.footprints)
                 }
             }

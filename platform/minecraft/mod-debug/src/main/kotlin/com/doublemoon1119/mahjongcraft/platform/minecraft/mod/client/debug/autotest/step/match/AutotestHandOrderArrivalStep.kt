@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match
 
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileDimensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
@@ -455,7 +455,7 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
      */
     private fun visiblePoint(tile: MahjongTileEntity): Vec3 {
         val base = GlobalContext.get().get<ClientHandTileLayoutController>().display(tile)?.position?.let { Vec3(it.x, it.y, it.z) } ?: tile.position()
-        return base.add(0.0, MahjongTileDimensions.TILE_DEPTH / 2, 0.0)
+        return base.add(0.0, MahjongTileSize.BASE.depth / 2, 0.0)
     }
 
     /**
@@ -465,9 +465,9 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
      * @return 範圍。
      */
     private fun visibleBounds(tile: MahjongTileEntity): AABB {
-        val base = visiblePoint(tile).subtract(0.0, MahjongTileDimensions.TILE_DEPTH / 2, 0.0)
-        val half = MahjongTileDimensions.TILE_WIDTH / 2
-        return AABB(base.x - half, base.y, base.z - half, base.x + half, base.y + MahjongTileDimensions.TILE_HEIGHT, base.z + half)
+        val base = visiblePoint(tile).subtract(0.0, MahjongTileSize.BASE.depth / 2, 0.0)
+        val half = MahjongTileSize.BASE.width / 2
+        return AABB(base.x - half, base.y, base.z - half, base.x + half, base.y + MahjongTileSize.BASE.height, base.z + half)
     }
 
     /**

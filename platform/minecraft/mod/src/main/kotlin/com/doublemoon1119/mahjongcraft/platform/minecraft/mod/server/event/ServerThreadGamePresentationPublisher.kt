@@ -627,6 +627,7 @@ class ServerThreadGamePresentationPublisher(
                     tableLocation = resolved.location,
                     tableFacing = resolved.facing,
                     seatLayout = MahjongTableSeatLayout.forPlayerCount(tableState.players.size),
+                    tileLayout = arranger.tileLayoutFor(tableState),
                     seatIndex = seatIndex,
                     holderId = playerId,
                     decisionKey = decisionKey,

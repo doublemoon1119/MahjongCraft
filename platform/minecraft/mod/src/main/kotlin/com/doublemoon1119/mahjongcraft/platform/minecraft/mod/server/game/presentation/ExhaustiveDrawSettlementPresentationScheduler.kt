@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawHand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.ExhaustiveDrawSettlementPlayerSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.ExhaustiveDrawSettlementPresentationEntity
@@ -44,6 +45,7 @@ class ExhaustiveDrawSettlementPresentationScheduler(
      * @param presentationKey 舞台所屬的表演識別碼，見 [ActiveTablePresentations]。
      * @param controllerPos 牌桌 controller 方塊位置。
      * @param tableFacing 牌桌朝向。
+     * @param tileLayout 該規則的桌面牌位配置。
      * @param placement 舞台的世界位置與朝向。
      * @param request 流局結算顯示資料。
      * @param waitingTileAssetsBySeat 各座位聽牌等待牌的素材 key。
@@ -59,6 +61,7 @@ class ExhaustiveDrawSettlementPresentationScheduler(
         presentationKey: Uuid,
         controllerPos: BlockPos,
         tableFacing: MahjongTableFacing,
+        tileLayout: TableTileLayoutProfile,
         placement: MahjongTileWallPlacement,
         request: ExhaustiveDrawSettlementPresentationRequest,
         waitingTileAssetsBySeat: Map<Int, List<String>>,
@@ -117,6 +120,7 @@ class ExhaustiveDrawSettlementPresentationScheduler(
                         controllerZ = controllerPos.z,
                         tableFacing = tableFacing,
                         seatLayout = MahjongTableSeatLayout.forPlayerCount(request.players.size),
+                        tileLayout = tileLayout,
                         seatIndex = player.ranking.seatIndex,
                         handSize = handTileIds.size,
                         tileIndex = handTileIds.size - 1 - orderIndex,

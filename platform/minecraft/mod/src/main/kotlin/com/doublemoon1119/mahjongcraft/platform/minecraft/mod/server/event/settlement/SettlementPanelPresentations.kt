@@ -135,6 +135,7 @@ class SettlementPanelPresentations(
             presentationKey = presentationKey,
             controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
             tableFacing = resolved.facing,
+            tileLayout = arranger.tileLayoutFor(tableState),
             placement = MahjongTileTableLayout.showcaseStagePlacement(
                 controllerX = resolved.location.x,
                 controllerY = resolved.location.y,

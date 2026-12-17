@@ -21,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.state.TableTileArranger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatCollisionScope
@@ -51,6 +52,7 @@ import kotlin.uuid.toJavaUuid
  * @property tableLocations 不載入世界的位置索引。
  * @property failurePolicy 擴充失敗隔離政策。
  * @property tracking 公開角色接管標記。
+ * @property arranger 查詢規則的桌面牌位配置，找出手牌所在的位置。
  */
 class AiCharacterManager internal constructor(
     private val persistence: AuthoritativeStatePersistence,
@@ -62,6 +64,7 @@ class AiCharacterManager internal constructor(
     private val tableLocations: TableLocationRegistry,
     private val failurePolicy: ExtensionFailurePolicy,
     private val tracking: AiCharacterTracking,
+    private val arranger: TableTileArranger,
 ) {
     /** 角色能力及公開回饋的診斷。 */
     private val logger = mahjongCraftLogger(AiCharacterManager::class)
@@ -378,6 +381,7 @@ class AiCharacterManager internal constructor(
                 controllerZ = seating.location.z,
                 tableFacing = seating.facing,
                 seatLayout = MahjongTableSeatLayout.forPlayerCount(roster.size),
+                tileLayout = arranger.tileLayoutFor(game.tableState),
                 seatIndex = index,
                 anchor = TableSeatAnchor.HAND_ROW_CENTER,
                 offset = TableSeatOffset(),

@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableSeatAnchor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.BuiltInTablePropDefinitions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropBounds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropLayoutResult
@@ -49,6 +50,7 @@ class RiichiTablePropsTest {
                     controllerZ = 0,
                     tableFacing = MahjongTableFacing.NORTH,
                     seatLayout = seats,
+                    tileLayout = TableTileLayoutProfile.STANDARD,
                     seatIndex = dealerSeatIndex,
                     index = index,
                     count = MAXIMUM_DORA_INDICATORS,
@@ -61,6 +63,7 @@ class RiichiTablePropsTest {
                 tableLocation = TableLocation("minecraft:overworld", 0, 0, 0),
                 tableFacing = MahjongTableFacing.NORTH,
                 seatLayout = seats,
+                tileLayout = TableTileLayoutProfile.STANDARD,
                 placements = RiichiTableProps.describe(table) { null },
                 tilePlacements = centerTiles,
             )
@@ -118,6 +121,7 @@ class RiichiTablePropsTest {
             controllerZ = CONTROLLER_Z,
             tableFacing = facing,
             seatLayout = MahjongTableSeatLayout.FOUR_PLAYER,
+            tileLayout = TableTileLayoutProfile.STANDARD,
             seatIndex = location.seatIndex,
             anchor = location.anchor,
             offset = location.offset,

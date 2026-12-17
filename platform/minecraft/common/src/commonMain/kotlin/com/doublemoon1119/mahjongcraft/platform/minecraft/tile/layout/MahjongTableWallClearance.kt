@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 
 /**
  * 牌牆在這一局剩下的時間裡可能佔到的桌面範圍，供手牌、副露等牌列讓開牌牆。
@@ -8,10 +9,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTa
  * 由 [MahjongTileTableLayout.wallClearance] 依規則回報的牌牆位置建立，以不含桌子世界朝向的桌面座標保存。
  *
  * @property stacksPerSide 牌牆每面的墩數。
+ * @property tileSize 桌上牌的尺寸，每個位置都是這麼大的一張牌。
  * @property footprints 牌牆每張牌可能佔到的位置與朝向，以桌面座標表示。
  */
 class MahjongTableWallClearance internal constructor(
     val stacksPerSide: Int,
+    internal val tileSize: MahjongTileSize,
     internal val footprints: List<TableWallFootprint>,
 ) {
     /**

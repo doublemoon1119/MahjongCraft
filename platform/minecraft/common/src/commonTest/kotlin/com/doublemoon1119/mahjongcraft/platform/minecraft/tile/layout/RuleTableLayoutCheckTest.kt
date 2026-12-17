@@ -15,8 +15,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropTarget
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileDimensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableDiscardArea
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftTestExtensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.BuiltInTablePropDefinitions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropBounds
@@ -59,7 +60,7 @@ import kotlin.uuid.Uuid
  * - 任兩張牌不重疊，也不碰到牌牆；擺上的規則桌面物件也不碰到任何牌；
  * - 每張牌與擺上的規則桌面物件都在桌面上；規則桌面物件的配置不失敗；
  * - 牌河放得下（散放的位置表不會用完）；
- * - 不同座位的牌之間至少隔 [MahjongTileTableLayout.HAND_CORNER_GAP]。隔不到的情況必須列在 [ACCEPTED_GAP_SHORTFALLS]。
+ * - 不同座位的牌之間至少隔 [MahjongTileTableLayout.handCornerGap]。隔不到的情況必須列在 [ACCEPTED_GAP_SHORTFALLS]。
  */
 class RuleTableLayoutCheckTest {
     /** 內建規則最擠的桌況沒有重疊、出界或牌河放不下，間距不足的情況與允許清單一致。 */
@@ -357,6 +358,7 @@ class RuleTableLayoutCheckTest {
             tableLocation = TableLocation(dimensionId = "minecraft:overworld", x = 0, y = 0, z = 0),
             tableFacing = MahjongTableFacing.NORTH,
             seatLayout = seatLayout,
+            tileLayout = TableTileLayoutProfile.STANDARD,
             placements = props,
             tilePlacements = tiles.values.map { it.placement },
         ).targets(PROP_KINDS)
@@ -504,7 +506,7 @@ class RuleTableLayoutCheckTest {
                     first.ownerId != second.ownerId &&
                     first.region != TileRegion.DISCARD &&
                     second.region != TileRegion.DISCARD &&
-                    first.intersects(second, margin = MahjongTileTableLayout.HAND_CORNER_GAP / 2.0)
+                    first.intersects(second, margin = MahjongTileTableLayout.handCornerGap(MahjongTileSize.BASE) / 2.0)
                 ) {
                     gapShortfall = true
                 }
@@ -524,11 +526,11 @@ class RuleTableLayoutCheckTest {
             ownerId = tile.row.ownerId,
             centerX = placement.x,
             centerZ = placement.z,
-            halfAlong = MahjongTileDimensions.TILE_WIDTH / 2.0,
-            halfAcross = (if (upright) MahjongTileDimensions.TILE_DEPTH else MahjongTileDimensions.TILE_HEIGHT) / 2.0,
+            halfAlong = MahjongTileSize.BASE.width / 2.0,
+            halfAcross = (if (upright) MahjongTileSize.BASE.depth else MahjongTileSize.BASE.height) / 2.0,
             yawRadians = placement.yaw * PI / HALF_TURN_DEGREES,
             minY = placement.y,
-            maxY = placement.y + if (upright) MahjongTileDimensions.TILE_HEIGHT else MahjongTileDimensions.TILE_DEPTH,
+            maxY = placement.y + if (upright) MahjongTileSize.BASE.height else MahjongTileSize.BASE.depth,
         )
     }
 
@@ -618,7 +620,7 @@ class RuleTableLayoutCheckTest {
             ),
         )
 
-        /** 已知座位之間隔不到 [MahjongTileTableLayout.HAND_CORNER_GAP] 的情況，見 [Case.gapKey]。 */
+        /** 已知座位之間隔不到 [MahjongTileTableLayout.handCornerGap] 的情況，見 [Case.gapKey]。 */
         val ACCEPTED_GAP_SHORTFALLS: Set<String> = sortedSetOf()
     }
 }

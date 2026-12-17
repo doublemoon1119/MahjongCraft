@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropTarget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableSeatAnchor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableSeatOffset
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import kotlin.test.Test
@@ -132,6 +133,7 @@ class TablePropSyncTest {
             tableLocation = TableLocation(dimensionId = "minecraft:overworld", x = 12, y = 64, z = -7),
             tableFacing = MahjongTableFacing.EAST,
             seatLayout = MahjongTableSeatLayout.FOUR_PLAYER,
+            tileLayout = TableTileLayoutProfile.STANDARD,
             placements = listOf(placement),
         )
 
@@ -141,6 +143,7 @@ class TablePropSyncTest {
             controllerZ = -7,
             tableFacing = MahjongTableFacing.EAST,
             seatLayout = MahjongTableSeatLayout.FOUR_PLAYER,
+            tileLayout = TableTileLayoutProfile.STANDARD,
             seatIndex = 2,
             anchor = TableSeatAnchor.MELD_CORNER,
             offset = assertIs<TablePropLocation.Seat>(placement.location).offset,

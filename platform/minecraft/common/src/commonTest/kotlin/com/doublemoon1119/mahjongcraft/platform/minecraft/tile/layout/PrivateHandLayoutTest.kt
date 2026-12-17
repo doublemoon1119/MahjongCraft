@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.platform.PublicHandOrder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileDimensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
@@ -626,7 +626,7 @@ class PrivateHandLayoutTest {
     @Test
     fun `all seat directions retain their own row geometry`() {
         listOf(0.0f, 90.0f, 180.0f, 270.0f).forEach { yaw ->
-            val step = MahjongTileDimensions.TILE_WIDTH + MahjongTileDimensions.TILE_SMALL_PADDING
+            val step = MahjongTileSize.BASE.width + MahjongTileSize.BASE.padding
             val angle = yaw * PI / 180.0
             val first = transform(0.0).copy(yawDegrees = yaw)
             val second = TileDisplayTransform(
@@ -1080,6 +1080,7 @@ class PrivateHandLayoutTest {
                     controllerZ = 0,
                     tableFacing = tableFacing,
                     seatLayout = SEAT_LAYOUT,
+                    tileLayout = TableTileLayoutProfile.STANDARD,
                     seatIndex = seatIndex,
                     handSize = standing.size,
                     tileIndex = standing.size - 1 - orderIndex,
@@ -1093,6 +1094,7 @@ class PrivateHandLayoutTest {
                     controllerZ = 0,
                     tableFacing = tableFacing,
                     seatLayout = SEAT_LAYOUT,
+                    tileLayout = TableTileLayoutProfile.STANDARD,
                     seatIndex = seatIndex,
                     standingTileCount = standing.size,
                     handShift = shift,
@@ -1192,7 +1194,7 @@ class PrivateHandLayoutTest {
             startPoseRotationDegrees = 0.0f,
             endPoseRotationDegrees = 90.0f,
         ),
-        startOffset = DiceAnimationVector(-8.0 * (MahjongTileDimensions.TILE_WIDTH + MahjongTileDimensions.TILE_SMALL_PADDING), 0.0, 0.0),
+        startOffset = DiceAnimationVector(-8.0 * (MahjongTileSize.BASE.width + MahjongTileSize.BASE.padding), 0.0, 0.0),
         startYawOffset = 0.0f,
     )
 
@@ -1202,7 +1204,7 @@ class PrivateHandLayoutTest {
     /** 建立指定格位的直立牌，牌距採用正式牌寬加微小間距。 */
     private fun transform(slot: Double): TileDisplayTransform = TileDisplayTransform(
         position = DiceAnimationVector(
-            x = slot * (MahjongTileDimensions.TILE_WIDTH + MahjongTileDimensions.TILE_SMALL_PADDING),
+            x = slot * (MahjongTileSize.BASE.width + MahjongTileSize.BASE.padding),
             y = 0.0,
             z = 0.0,
         ),

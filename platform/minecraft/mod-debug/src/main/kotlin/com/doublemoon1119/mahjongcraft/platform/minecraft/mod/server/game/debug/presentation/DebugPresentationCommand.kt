@@ -562,6 +562,7 @@ class DebugPresentationCommand(
             presentationKey = activeTablePresentations.previewKey(previewTableId),
             controllerPos = BlockPos(layout.controllerX, layout.controllerY, layout.controllerZ),
             tableFacing = layout.tableFacing,
+            tileLayout = layout.tileLayout,
             placement = layout.showcaseStagePlacement(),
             request = ExhaustiveDrawSettlementPresentationRequest(reasonId, players),
             waitingTileAssetsBySeat = players.filter { it.handDisclosure == ExhaustiveDrawHandDisclosure.TENPAI }

@@ -215,6 +215,7 @@ class TablePropRestoration(
                 tableLocation = resolved.location,
                 tableFacing = resolved.facing,
                 seatLayout = MahjongTableSeatLayout.forPlayerCount(state.players.size),
+                tileLayout = arranger.tileLayoutFor(state),
                 placements = arranger.describerFor(state)?.describe(state, arranger.publicTileFaces(state)).orEmpty(),
                 tilePlacements = arranger.arrange(resolved.location, resolved.facing, state, emptyList(), arranger.roundWallReach(state)).values.map { it.placement },
             )

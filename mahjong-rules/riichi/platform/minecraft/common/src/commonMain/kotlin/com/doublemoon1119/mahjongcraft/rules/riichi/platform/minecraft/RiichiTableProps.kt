@@ -11,7 +11,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropTileFaces
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableSeatAnchor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableSeatOffset
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileDimensions
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.carriedOverRiichiSticks
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiFamilyRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.riichiDeclaration
@@ -45,8 +44,11 @@ object RiichiTableProps : TablePropDescriber {
     /** 角落最多擺出的棒子數，共五層。 */
     internal const val MAX_CORNER_STICKS: Int = STICKS_PER_ROW * 5
 
+    /** 相鄰兩根點棒之間的小間隙（單位：方塊），避免表面重疊閃爍。點棒不隨牌的大小縮放。 */
+    private const val STICK_PADDING: Double = 0.0025
+
     /** 角落一疊相鄰兩根沿排列方向的間距（單位：方塊）。 */
-    private const val CORNER_STICK_STEP: Double = MahjongScoringStickDimensions.STICK_DEPTH + MahjongTileDimensions.TILE_SMALL_PADDING
+    private const val CORNER_STICK_STEP: Double = MahjongScoringStickDimensions.STICK_DEPTH + STICK_PADDING
 
     override fun describe(tableState: TableState, tileFaces: TablePropTileFaces): List<TablePropPlacement> {
         val comboSticks = tableState.comboCount.coerceAtMost(MAX_CORNER_STICKS)
@@ -84,7 +86,7 @@ object RiichiTableProps : TablePropDescriber {
     private fun cornerStick(seatIndex: Int, stackIndex: Int, variant: String): TablePropPlacement {
         val column = stackIndex % STICKS_PER_ROW
         val layer = stackIndex / STICKS_PER_ROW
-        val layerHeight = MahjongScoringStickDimensions.STICK_HEIGHT + MahjongTileDimensions.TILE_SMALL_PADDING
+        val layerHeight = MahjongScoringStickDimensions.STICK_HEIGHT + STICK_PADDING
         return TablePropPlacement(
             id = "mahjongcraft:riichi/sticks/corner/$seatIndex/$stackIndex",
             kind = BuiltInTablePropKinds.SCORING_STICK,

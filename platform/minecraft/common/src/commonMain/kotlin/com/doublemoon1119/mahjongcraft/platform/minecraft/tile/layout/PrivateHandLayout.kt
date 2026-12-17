@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout
 
 import com.doublemoon1119.mahjongcraft.logic.base.platform.PublicHandOrder
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileDimensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TableStepMotionPlanner
@@ -540,7 +540,7 @@ class PrivateHandLayout {
         const val HANDOFF_GRACE_TICKS = 3.0
 
         /** 與共享牌區相同的固定牌距，不由相鄰實體距離反推。 */
-        const val TILE_STEP = MahjongTileDimensions.TILE_WIDTH + MahjongTileDimensions.TILE_SMALL_PADDING
+        val TILE_STEP = MahjongTileSize.BASE.width + MahjongTileSize.BASE.padding
 
         /** 封包座標量化誤差容許值，小於半張牌距。 */
         const val GEOMETRY_EPSILON = 0.004

@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSide
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftTestExtensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.FULL_WALL_SIDE_LAYOUT
@@ -36,7 +37,7 @@ class ScatteredDiscardLayoutTest {
                 assertTrue(slots.size >= mostRiverTiles, "Seed $seed has ${slots.size} slots for $wallStacks stacks, needs $mostRiverTiles")
                 slots.forEach { slot -> assertTrue(ScatteredDiscardLayout.fits(slot, bounds), "Seed $seed slot leaves the river: $slot") }
                 slots.forEachIndexed { index, first ->
-                    slots.drop(index + 1).forEach { second -> assertFalse(ScatteredDiscardLayout.overlaps(first, second), "Seed $seed: $first overlaps $second") }
+                    slots.drop(index + 1).forEach { second -> assertFalse(ScatteredDiscardLayout.overlaps(first, second, MahjongTileSize.BASE), "Seed $seed: $first overlaps $second") }
                 }
             }
         }
@@ -49,9 +50,9 @@ class ScatteredDiscardLayoutTest {
         val slots = ScatteredDiscardLayout.pattern(ScatteredDiscardLayout.PATTERN_SEEDS.first(), reach())
 
         slots.forEach { slot ->
-            val polygon = ScatteredDiscardLayout.corners(slot).map { (x, z) -> SeatWallFootprint.Point(x, z) }
+            val polygon = ScatteredDiscardLayout.corners(slot, MahjongTileSize.BASE).map { (x, z) -> SeatWallFootprint.Point(x, z) }
             assertTrue(wallTiles.none { it.overlapsConvex(polygon) }, "Slot reaches a wall: $slot")
-            assertTrue(ScatteredDiscardLayout.distanceFromCentre(slot) >= MahjongTileTableLayout.SCATTER_DICE_CLEARANCE, "Slot enters the dice area: $slot")
+            assertTrue(ScatteredDiscardLayout.distanceFromCentre(slot, MahjongTileSize.BASE) >= MahjongTileTableLayout.SCATTER_DICE_CLEARANCE, "Slot enters the dice area: $slot")
         }
         assertTrue((0 until QUADRANTS).all { quadrant -> slots.any { (it.angleDegrees / QUARTER_TURN_DEGREES).toInt() == quadrant } })
     }
@@ -79,11 +80,11 @@ class ScatteredDiscardLayoutTest {
     fun `a full taiwan round never stacks discards`() {
         val slots = ScatteredDiscardLayout.pattern(ScatteredDiscardLayout.PATTERN_SEEDS.first(), reach())
         val requests = fullRound(Random(SEED))
-        val placed = ScatteredDiscardLayout.assign(slots, ScatteredDiscardLayout.PATTERN_SEEDS.first(), requests)
+        val placed = ScatteredDiscardLayout.assign(slots, ScatteredDiscardLayout.PATTERN_SEEDS.first(), requests, MahjongTileSize.BASE)
         val inRiver = requests.filterNot { it.isTaken }.map { placed.getValue(it.tileId) }
 
         assertTrue(inRiver.all { it.y == 0.0 }, "A discard was stacked")
-        inRiver.forEachIndexed { index, first -> inRiver.drop(index + 1).forEach { second -> assertFalse(ScatteredDiscardLayout.overlaps(first, second)) } }
+        inRiver.forEachIndexed { index, first -> inRiver.drop(index + 1).forEach { second -> assertFalse(ScatteredDiscardLayout.overlaps(first, second, MahjongTileSize.BASE)) } }
         requests.take(EARLY_DISCARDS).forEach { request ->
             val discard = placed.getValue(request.tileId)
             assertTrue(discard.x * request.towardX + discard.z * request.towardZ > 0.0, "Early discard $discard is not on its discarder's side")
@@ -95,10 +96,10 @@ class ScatteredDiscardLayoutTest {
     fun `discards keep their place as the round goes on`() {
         val slots = ScatteredDiscardLayout.pattern(ScatteredDiscardLayout.PATTERN_SEEDS.first(), reach())
         val requests = fullRound(Random(SEED))
-        val all = ScatteredDiscardLayout.assign(slots, ScatteredDiscardLayout.PATTERN_SEEDS.first(), requests)
+        val all = ScatteredDiscardLayout.assign(slots, ScatteredDiscardLayout.PATTERN_SEEDS.first(), requests, MahjongTileSize.BASE)
 
         (1 until requests.size).forEach { count ->
-            val prefix = ScatteredDiscardLayout.assign(slots, ScatteredDiscardLayout.PATTERN_SEEDS.first(), requests.take(count))
+            val prefix = ScatteredDiscardLayout.assign(slots, ScatteredDiscardLayout.PATTERN_SEEDS.first(), requests.take(count), MahjongTileSize.BASE)
             requests.take(count - 1).forEach { request -> assertEquals(all.getValue(request.tileId), prefix.getValue(request.tileId)) }
         }
     }

@@ -12,7 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSide
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLine
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileDimensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongStoolBlock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableBlock
@@ -85,6 +85,7 @@ internal object GuideScenes {
                 controllerZ = 0,
                 tableFacing = MahjongTableFacing.NORTH,
                 seatLayout = MahjongTableSeatLayout.FOUR_PLAYER,
+                tileLayout = TableTileLayoutProfile.STANDARD,
                 seatIndex = seatIndex,
                 handSize = faces.size,
                 tileIndex = faces.lastIndex - displayIndex,
@@ -98,7 +99,7 @@ internal object GuideScenes {
                 glow = glows[displayIndex],
             )
         }
-        val margin = MahjongTileDimensions.TILE_WIDTH
+        val margin = MahjongTileSize.BASE.width
         return GuideScene(
             blocks = tableBlocks(),
             figures = emptyList(),
@@ -109,7 +110,7 @@ internal object GuideScenes {
                 minY = tiles.minOf { it.y },
                 minZ = tiles.minOf { it.z } - HAND_FOCUS_DEPTH,
                 maxX = tiles.maxOf { it.x } + margin,
-                maxY = tiles.maxOf { it.y } + MahjongTileDimensions.TILE_HEIGHT,
+                maxY = tiles.maxOf { it.y } + MahjongTileSize.BASE.height,
                 maxZ = tiles.maxOf { it.z } + margin,
             ),
         )
@@ -158,6 +159,7 @@ internal object GuideScenes {
                     controllerZ = 0,
                     tableFacing = MahjongTableFacing.NORTH,
                     seatLayout = MahjongTableSeatLayout.FOUR_PLAYER,
+                    tileLayout = TableTileLayoutProfile.STANDARD,
                     seatIndex = seatIndex,
                     handSize = faces.size,
                     tileIndex = faces.lastIndex - displayIndex,
@@ -173,6 +175,7 @@ internal object GuideScenes {
                     controllerZ = 0,
                     tableFacing = MahjongTableFacing.NORTH,
                     seatLayout = MahjongTableSeatLayout.FOUR_PLAYER,
+                    tileLayout = TableTileLayoutProfile.STANDARD,
                     seatIndex = seatIndex,
                     discardIndex = discardIndex,
                     isSidewaysMarked = false,
@@ -191,15 +194,16 @@ internal object GuideScenes {
             }
         }
         val meld = MELD_FACES.mapIndexed { index, face ->
-            val step = MahjongTileDimensions.TILE_WIDTH + MahjongTileDimensions.TILE_SMALL_PADDING
+            val step = MahjongTileSize.BASE.width + MahjongTileSize.BASE.padding
             val placement = MahjongTileTableLayout.meldPlacement(
                 controllerX = 0,
                 controllerY = 0,
                 controllerZ = 0,
                 tableFacing = MahjongTableFacing.NORTH,
                 seatLayout = MahjongTableSeatLayout.FOUR_PLAYER,
+                tileLayout = TableTileLayoutProfile.STANDARD,
                 seatIndex = meldSeat,
-                alongOffsetFromCorner = MahjongTileDimensions.TILE_WIDTH / 2.0 + index * step,
+                alongOffsetFromCorner = MahjongTileSize.BASE.width / 2.0 + index * step,
                 isSidewaysTile = false,
             )
             GuideSceneTile(

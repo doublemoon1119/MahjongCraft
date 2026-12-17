@@ -12,7 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableLayoutConstants
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableSeatAnchor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableSeatOffset
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileDimensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableWallStagger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
@@ -69,9 +69,9 @@ class MahjongTileTableLayoutTest {
         val first = wallPlacement(position = TileWallPosition(side = 0, stack = 0, layer = 0))
         val last = wallPlacement(position = TileWallPosition(side = 0, stack = STACKS_PER_SIDE - 1, layer = 0))
         val middle = wallPlacement(position = TileWallPosition(side = 0, stack = (STACKS_PER_SIDE - 1) / 2, layer = 0))
-        val stackStep = MahjongTileDimensions.TILE_WIDTH + MahjongTileDimensions.TILE_SMALL_PADDING
-        val cornerInterlockShift = MahjongTileDimensions.TILE_HEIGHT / 2.0 +
-            MahjongTileDimensions.TILE_WIDTH * MahjongTileTableLayout.CORNER_GAP_RATIO
+        val stackStep = MahjongTileSize.BASE.width + MahjongTileSize.BASE.padding
+        val cornerInterlockShift = MahjongTileSize.BASE.height / 2.0 +
+            MahjongTileSize.BASE.width * MahjongTileTableLayout.CORNER_GAP_RATIO
 
         assertEquals((STACKS_PER_SIDE - 1) * stackStep, first.x - last.x, ABSOLUTE_TOLERANCE)
         assertEquals(cornerInterlockShift, middle.x - CONTROLLER_CENTER_X, ABSOLUTE_TOLERANCE)
@@ -107,9 +107,9 @@ class MahjongTileTableLayoutTest {
             assertEquals(CONTROLLER_CENTER_X - rightPlacement.x, leftPlacement.x - CONTROLLER_CENTER_X, ABSOLUTE_TOLERANCE)
             assertEquals(rightPlacement.z, leftPlacement.z, ABSOLUTE_TOLERANCE)
         }
-        val band = MahjongTileTableLayout.handRowBand()
-        val rightSpan = MahjongTileTableLayout.rowSpan(fullWallClearance(right, STACKS_PER_SIDE), band.left, band.right)
-        val leftSpan = MahjongTileTableLayout.rowSpan(fullWallClearance(left, STACKS_PER_SIDE), band.left, band.right)
+        val band = MahjongTileTableLayout.handRowBand(MahjongTileSize.BASE)
+        val rightSpan = MahjongTileTableLayout.rowSpan(fullWallClearance(right, STACKS_PER_SIDE), band.left, band.right, size = MahjongTileSize.BASE)
+        val leftSpan = MahjongTileTableLayout.rowSpan(fullWallClearance(left, STACKS_PER_SIDE), band.left, band.right, size = MahjongTileSize.BASE)
 
         assertEquals(-rightSpan.right, leftSpan.left, ABSOLUTE_TOLERANCE)
         assertEquals(-rightSpan.left, leftSpan.right, ABSOLUTE_TOLERANCE)
@@ -131,7 +131,7 @@ class MahjongTileTableLayoutTest {
 
         val straightWall = ownWall(straight)
         val tiltedWall = ownWall(tilted)
-        val stackStep = MahjongTileDimensions.TILE_WIDTH + MahjongTileDimensions.TILE_SMALL_PADDING
+        val stackStep = MahjongTileSize.BASE.width + MahjongTileSize.BASE.padding
         // 每一墩上下兩層各一張。
         val (leftEnd, rightEnd) = tiltedWall.first() to tiltedWall.last()
 
@@ -173,6 +173,7 @@ class MahjongTileTableLayoutTest {
                 controllerZ = -4,
                 tableFacing = MahjongTableFacing.EAST,
                 seatLayout = seatLayout,
+                tileLayout = TableTileLayoutProfile.STANDARD,
                 seatIndex = seat,
                 anchor = TableSeatAnchor.HAND_ROW_CENTER,
                 offset = TableSeatOffset(),
@@ -183,6 +184,7 @@ class MahjongTileTableLayoutTest {
                 controllerZ = -4,
                 tableFacing = MahjongTableFacing.EAST,
                 seatLayout = seatLayout,
+                tileLayout = TableTileLayoutProfile.STANDARD,
                 seatIndex = seat,
                 handSize = 1,
                 tileIndex = 0,
@@ -196,8 +198,8 @@ class MahjongTileTableLayoutTest {
     /**
      * 四面牌牆的所有墩（含四個角落）躺平後的世界 footprint 彼此都不該重疊——角落偏移量必須
      * 考慮牌本身的寬度，不能只讓端點座標重合。footprint 沿墩排列方向的
-     * 半寬是 [MahjongTileDimensions.TILE_WIDTH]／2，垂直於側面方向的半寬是
-     * [MahjongTileDimensions.TILE_HEIGHT]／2（牌立起時的高度，躺平後變成水平方向的寬度），依 yaw
+     * 半寬是 [MahjongTileSize.BASE.width]／2，垂直於側面方向的半寬是
+     * [MahjongTileSize.BASE.height]／2（牌立起時的高度，躺平後變成水平方向的寬度），依 yaw
      * 判斷這張牌的兩個方向何者對應世界 X／Z。允許邊界剛好貼齊（觸碰但不重疊），只有兩個 footprint
      * 各自的 X 範圍與 Z 範圍都有正的重疊時才視為真正碰撞。
      */
@@ -268,7 +270,7 @@ class MahjongTileTableLayoutTest {
     fun `short two-sided walls keep the dice area clear`() {
         val centerX = CONTROLLER_CENTER_X
         val centerZ = CONTROLLER_CENTER_Z
-        val minimumClearDistance = 0.3 + MahjongTileDimensions.TILE_HEIGHT / 2.0
+        val minimumClearDistance = 0.3 + MahjongTileSize.BASE.height / 2.0
         val arrangements = listOf(listOf(0, 1), listOf(0, 2))
 
         MahjongTableFacing.entries.forEach { facing ->
@@ -299,7 +301,7 @@ class MahjongTileTableLayoutTest {
     /** 標準 17 墩與 18 墩牌牆仍使用各自原本的外側距離。 */
     @Test
     fun `standard wall spans remain unchanged`() {
-        val stackStep = MahjongTileDimensions.TILE_WIDTH + MahjongTileDimensions.TILE_SMALL_PADDING
+        val stackStep = MahjongTileSize.BASE.width + MahjongTileSize.BASE.padding
         val seventeen = wallPlacement(
             position = TileWallPosition(side = 0, stack = 8, layer = 0),
             stacksPerSide = 17,
@@ -313,6 +315,68 @@ class MahjongTileTableLayoutTest {
         assertEquals(18 / 2.0 * stackStep, eighteen.z - CONTROLLER_CENTER_Z, ABSOLUTE_TOLERANCE)
     }
 
+    /** 縮小的牌：牌與牌的間距、牌牆層高跟著縮小，手牌離桌緣的留白不變。 */
+    @Test
+    fun `scaled tiles shrink their spacing but keep the margin to the table edge`() {
+        val scaled = TableTileLayoutProfile(tileScale = SCALE)
+        val size = MahjongTileSize.BASE.scaled(SCALE)
+        val first = handPlacement(MahjongTableSeatLayout.FOUR_PLAYER, tileLayout = scaled, tileIndex = 0)
+        val last = handPlacement(MahjongTableSeatLayout.FOUR_PLAYER, tileLayout = scaled, tileIndex = HAND_SIZE - 1)
+        val lower = wallPlacement(position = TileWallPosition(side = 0, stack = 0, layer = 0), tileLayout = scaled)
+        val upper = wallPlacement(position = TileWallPosition(side = 0, stack = 0, layer = 1), tileLayout = scaled)
+
+        assertEquals((HAND_SIZE - 1) * (size.width + size.padding), first.x - last.x, ABSOLUTE_TOLERANCE)
+        assertEquals(
+            expected = MahjongTileTableLayout.TABLE_HALF_EXTENT - size.depth / 2.0 - MahjongTileTableLayout.HAND_EDGE_MARGIN,
+            actual = first.z - CONTROLLER_CENTER_Z,
+            absoluteTolerance = ABSOLUTE_TOLERANCE,
+        )
+        assertEquals(size.depth + size.padding, upper.y - lower.y, ABSOLUTE_TOLERANCE)
+    }
+
+    /** 縮小的牌排成標準 17 墩時，牌牆仍停在標準牌牆的位置；墩數多到超過那個長度時才往外移。 */
+    @Test
+    fun `scaled walls keep the standard distance until they grow longer`() {
+        val scaled = TableTileLayoutProfile(tileScale = SCALE)
+        val size = MahjongTileSize.BASE.scaled(SCALE)
+        val standardSpan = STACKS_PER_SIDE / 2.0 * (MahjongTileSize.BASE.width + MahjongTileSize.BASE.padding)
+        val seventeen = wallPlacement(position = TileWallPosition(side = 0, stack = 8, layer = 0), tileLayout = scaled)
+        val longWall = wallPlacement(
+            position = TileWallPosition(side = 0, stack = 0, layer = 0),
+            stacksPerSide = LONG_WALL_STACKS,
+            tileLayout = scaled,
+        )
+
+        assertEquals(standardSpan, seventeen.z - CONTROLLER_CENTER_Z, ABSOLUTE_TOLERANCE)
+        assertEquals(LONG_WALL_STACKS / 2.0 * (size.width + size.padding), longWall.z - CONTROLLER_CENTER_Z, ABSOLUTE_TOLERANCE)
+    }
+
+    /** 縮小的牌河三排都不碰到牌牆，第三排與牌牆之間的留白也跟著縮小。 */
+    @Test
+    fun `scaled discard rows stay clear of the wall`() {
+        val scaled = TableTileLayoutProfile(tileScale = SCALE)
+        val size = MahjongTileSize.BASE.scaled(SCALE)
+        val lastSafeRow = discardPlacement(
+            seatLayout = MahjongTableSeatLayout.FOUR_PLAYER,
+            tileLayout = scaled,
+            discardIndex = (MahjongTileTableLayout.DISCARD_SAFE_ROWS - 1) * MahjongTileTableLayout.DISCARD_TILES_PER_ROW,
+        )
+        val wall = wallPlacement(position = TileWallPosition(side = 0, stack = 8, layer = 0), tileLayout = scaled)
+        val rowOuterEdge = lastSafeRow.z - CONTROLLER_CENTER_Z + size.height / 2.0
+        val wallInnerFace = wall.z - CONTROLLER_CENTER_Z - size.height / 2.0
+
+        assertEquals(MahjongTileTableLayout.discardWallClearanceMargin(size) + size.padding, wallInnerFace - rowOuterEdge, ABSOLUTE_TOLERANCE)
+    }
+
+    /** 牌的縮放倍率超出範圍時拒絕。 */
+    @Test
+    fun `tile scale must stay within its range`() {
+        assertFailsWith<IllegalArgumentException> { TableTileLayoutProfile(tileScale = TableTileLayoutProfile.MIN_TILE_SCALE - 0.01) }
+        assertFailsWith<IllegalArgumentException> { TableTileLayoutProfile(tileScale = 1.01) }
+        assertFailsWith<IllegalArgumentException> { TableTileLayoutProfile(tileScale = Double.NaN) }
+        assertEquals(MahjongTileSize.BASE.scaled(SCALE), TableTileLayoutProfile(tileScale = SCALE).tileSize)
+    }
+
     /** 上層應比下層高出一個牌深，水平位置不變。 */
     @Test
     fun `upper layer sits one tile depth above lower layer`() {
@@ -321,7 +385,7 @@ class MahjongTileTableLayoutTest {
 
         assertEquals(lower.x, upper.x, ABSOLUTE_TOLERANCE)
         assertEquals(lower.z, upper.z, ABSOLUTE_TOLERANCE)
-        val expectedLayerHeight = MahjongTileDimensions.TILE_DEPTH + MahjongTileDimensions.TILE_SMALL_PADDING
+        val expectedLayerHeight = MahjongTileSize.BASE.depth + MahjongTileSize.BASE.padding
         assertEquals(expectedLayerHeight, upper.y - lower.y, ABSOLUTE_TOLERANCE)
     }
 
@@ -419,7 +483,7 @@ class MahjongTileTableLayoutTest {
         val baseRadius = hypot(base.x - CONTROLLER_CENTER_X, base.z - CONTROLLER_CENTER_Z)
         val shiftedRadius = hypot(shifted.x - CONTROLLER_CENTER_X, shifted.z - CONTROLLER_CENTER_Z)
 
-        assertEquals(MahjongTileDimensions.TILE_HEIGHT, baseRadius - shiftedRadius, ABSOLUTE_TOLERANCE)
+        assertEquals(MahjongTileSize.BASE.height, baseRadius - shiftedRadius, ABSOLUTE_TOLERANCE)
         assertEquals(base.y, shifted.y, ABSOLUTE_TOLERANCE)
     }
 
@@ -433,7 +497,7 @@ class MahjongTileTableLayoutTest {
         )
 
         assertEquals(
-            expected = MahjongTileDimensions.TILE_DEPTH + MahjongTileDimensions.TILE_SMALL_PADDING,
+            expected = MahjongTileSize.BASE.depth + MahjongTileSize.BASE.padding,
             actual = shifted.y - base.y,
             absoluteTolerance = ABSOLUTE_TOLERANCE,
         )
@@ -475,9 +539,9 @@ class MahjongTileTableLayoutTest {
             )
             val horizontalDistance = hypot(shifted.x - base.x, shifted.z - base.z)
 
-            assertEquals(MahjongTileDimensions.TILE_HEIGHT * 0.5, horizontalDistance, ABSOLUTE_TOLERANCE)
+            assertEquals(MahjongTileSize.BASE.height * 0.5, horizontalDistance, ABSOLUTE_TOLERANCE)
             assertEquals(
-                expected = (MahjongTileDimensions.TILE_DEPTH + MahjongTileDimensions.TILE_SMALL_PADDING) * 0.5,
+                expected = (MahjongTileSize.BASE.depth + MahjongTileSize.BASE.padding) * 0.5,
                 actual = shifted.y - base.y,
                 absoluteTolerance = ABSOLUTE_TOLERANCE,
             )
@@ -501,7 +565,7 @@ class MahjongTileTableLayoutTest {
         val first = handPlacement(MahjongTableSeatLayout.FOUR_PLAYER, tileIndex = 0)
         val last = handPlacement(MahjongTableSeatLayout.FOUR_PLAYER, tileIndex = HAND_SIZE - 1)
         val middle = handPlacement(MahjongTableSeatLayout.FOUR_PLAYER, tileIndex = (HAND_SIZE - 1) / 2)
-        val stackStep = MahjongTileDimensions.TILE_WIDTH + MahjongTileDimensions.TILE_SMALL_PADDING
+        val stackStep = MahjongTileSize.BASE.width + MahjongTileSize.BASE.padding
 
         assertEquals((HAND_SIZE - 1) * stackStep, first.x - last.x, ABSOLUTE_TOLERANCE)
         assertEquals(CONTROLLER_CENTER_X, middle.x, ABSOLUTE_TOLERANCE)
@@ -544,8 +608,8 @@ class MahjongTileTableLayoutTest {
     fun `drawn tile sits beyond the hand row edge with a visible gap`() {
         val firstStanding = handPlacement(MahjongTableSeatLayout.FOUR_PLAYER, handSize = HAND_SIZE, tileIndex = 0)
         val drawn = drawnTilePlacement(MahjongTableSeatLayout.FOUR_PLAYER, standingTileCount = HAND_SIZE)
-        val stackStep = MahjongTileDimensions.TILE_WIDTH + MahjongTileDimensions.TILE_SMALL_PADDING
-        val gap = MahjongTileDimensions.TILE_WIDTH * MahjongTileTableLayout.DRAWN_TILE_GAP_RATIO
+        val stackStep = MahjongTileSize.BASE.width + MahjongTileSize.BASE.padding
+        val gap = MahjongTileSize.BASE.width * MahjongTileTableLayout.DRAWN_TILE_GAP_RATIO
 
         assertEquals(stackStep + gap, drawn.x - firstStanding.x, ABSOLUTE_TOLERANCE)
         assertEquals(firstStanding.z, drawn.z, ABSOLUTE_TOLERANCE)
@@ -624,11 +688,11 @@ class MahjongTileTableLayoutTest {
         assertNotEquals(lastTileOfSafeRows.z, fourthRowFirstTile.z)
     }
 
-    /** 角落有物件時，第一組副露與物件之間隔一個 [MahjongTileTableLayout.MELD_GROUP_GAP]。沒有物件時從桌角開始。 */
+    /** 角落有物件時，第一組副露與物件之間隔一個 [MahjongTileTableLayout.meldGroupGap]。沒有物件時從桌角開始。 */
     @Test
     fun `meld start leaves a group gap after corner props only when there are any`() {
-        assertEquals(0.0, MahjongTileTableLayout.meldStartOffset(0.0), ABSOLUTE_TOLERANCE)
-        assertEquals(0.3 + MahjongTileTableLayout.MELD_GROUP_GAP, MahjongTileTableLayout.meldStartOffset(0.3), ABSOLUTE_TOLERANCE)
+        assertEquals(0.0, MahjongTileTableLayout.meldStartOffset(0.0, MahjongTileSize.BASE), ABSOLUTE_TOLERANCE)
+        assertEquals(0.3 + MahjongTileTableLayout.meldGroupGap(MahjongTileSize.BASE), MahjongTileTableLayout.meldStartOffset(0.3, MahjongTileSize.BASE), ABSOLUTE_TOLERANCE)
     }
 
     /** [MahjongTileTableLayout.handPlacement] 帶上非零 `handShift` 時，整排牌等量往玩家自己方向平移，牌與牌間距不變。 */
@@ -638,7 +702,7 @@ class MahjongTileTableLayoutTest {
         val unshifted = handPlacement(MahjongTableSeatLayout.FOUR_PLAYER, tileIndex = 0)
         val shiftedFirst = handPlacement(MahjongTableSeatLayout.FOUR_PLAYER, tileIndex = 0, handShift = shift)
         val shiftedLast = handPlacement(MahjongTableSeatLayout.FOUR_PLAYER, tileIndex = HAND_SIZE - 1, handShift = shift)
-        val stackStep = MahjongTileDimensions.TILE_WIDTH + MahjongTileDimensions.TILE_SMALL_PADDING
+        val stackStep = MahjongTileSize.BASE.width + MahjongTileSize.BASE.padding
 
         assertEquals(shift, unshifted.x - shiftedFirst.x, ABSOLUTE_TOLERANCE)
         assertEquals((HAND_SIZE - 1) * stackStep, shiftedFirst.x - shiftedLast.x, ABSOLUTE_TOLERANCE)
@@ -736,6 +800,7 @@ class MahjongTileTableLayoutTest {
     private fun handPlacement(
         seatLayout: MahjongTableSeatLayout,
         tableFacing: MahjongTableFacing = MahjongTableFacing.NORTH,
+        tileLayout: TableTileLayoutProfile = TableTileLayoutProfile.STANDARD,
         seatIndex: Int = 0,
         handSize: Int = HAND_SIZE,
         tileIndex: Int = 0,
@@ -746,6 +811,7 @@ class MahjongTileTableLayoutTest {
         controllerZ = -4,
         tableFacing = tableFacing,
         seatLayout = seatLayout,
+        tileLayout = tileLayout,
         seatIndex = seatIndex,
         handSize = handSize,
         tileIndex = tileIndex,
@@ -756,6 +822,7 @@ class MahjongTileTableLayoutTest {
     private fun drawnTilePlacement(
         seatLayout: MahjongTableSeatLayout,
         tableFacing: MahjongTableFacing = MahjongTableFacing.NORTH,
+        tileLayout: TableTileLayoutProfile = TableTileLayoutProfile.STANDARD,
         seatIndex: Int = 0,
         standingTileCount: Int = HAND_SIZE,
         handShift: Double = 0.0,
@@ -765,6 +832,7 @@ class MahjongTileTableLayoutTest {
         controllerZ = -4,
         tableFacing = tableFacing,
         seatLayout = seatLayout,
+        tileLayout = tileLayout,
         seatIndex = seatIndex,
         standingTileCount = standingTileCount,
         handShift = handShift,
@@ -774,6 +842,7 @@ class MahjongTileTableLayoutTest {
     private fun discardPlacement(
         seatLayout: MahjongTableSeatLayout,
         tableFacing: MahjongTableFacing = MahjongTableFacing.NORTH,
+        tileLayout: TableTileLayoutProfile = TableTileLayoutProfile.STANDARD,
         seatIndex: Int = 0,
         discardIndex: Int = 0,
         isSidewaysMarked: Boolean = false,
@@ -785,6 +854,7 @@ class MahjongTileTableLayoutTest {
         controllerZ = -4,
         tableFacing = tableFacing,
         seatLayout = seatLayout,
+        tileLayout = tileLayout,
         seatIndex = seatIndex,
         discardIndex = discardIndex,
         isSidewaysMarked = isSidewaysMarked,
@@ -808,8 +878,8 @@ class MahjongTileTableLayoutTest {
 
     /** 依 yaw 判斷躺平牌的沿墩排列方向與垂直方向何者對應世界 X／Z，算出其 footprint。 */
     private fun MahjongTileWallPlacement.toFootprint(): Footprint {
-        val alongHalf = MahjongTileDimensions.TILE_WIDTH / 2.0
-        val perpendicularHalf = MahjongTileDimensions.TILE_HEIGHT / 2.0
+        val alongHalf = MahjongTileSize.BASE.width / 2.0
+        val perpendicularHalf = MahjongTileSize.BASE.height / 2.0
         val normalizedYaw = ((yaw % FULL_YAW_DEGREES) + FULL_YAW_DEGREES) % FULL_YAW_DEGREES
         val (halfX, halfZ) = if (normalizedYaw == 0.0f || normalizedYaw == 180.0f) {
             alongHalf to perpendicularHalf
@@ -837,6 +907,7 @@ class MahjongTileTableLayoutTest {
                     controllerZ = 0,
                     tableFacing = facing,
                     seatLayout = MahjongTableSeatLayout.FOUR_PLAYER,
+                    tileLayout = TableTileLayoutProfile.STANDARD,
                     seatIndex = seat,
                     handSize = 13,
                     tileIndex = 0,
@@ -847,6 +918,7 @@ class MahjongTileTableLayoutTest {
                     controllerZ = 0,
                     tableFacing = facing,
                     seatLayout = MahjongTableSeatLayout.FOUR_PLAYER,
+                    tileLayout = TableTileLayoutProfile.STANDARD,
                     seatIndex = seat,
                     alongOffsetFromCorner = 0.1,
                     isSidewaysTile = false,
@@ -866,6 +938,12 @@ class MahjongTileTableLayoutTest {
         const val ALONG_X: Double = 0.9
 
         const val STACKS_PER_SIDE: Int = 17
+
+        /** 縮小測試使用的牌縮放倍率。 */
+        const val SCALE: Double = 0.8
+
+        /** 縮小的牌排成比標準牌牆還長的墩數。 */
+        const val LONG_WALL_STACKS: Int = 22
         const val SIDE_COUNT: Int = 4
         const val THREE_PLAYER_SIDE_COUNT: Int = 3
         const val THREE_PLAYER_STACKS_PER_SIDE: Int = 18

@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion
 
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPosition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileDimensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import kotlin.math.PI
@@ -156,8 +156,8 @@ object MahjongTileMotionTimings {
      * 同一排內越過其他牌時的提起高度：牌往前進方向傾斜後，後方較低的那個角剛好貼著直立牌的上緣滑過。牌繞底部中心傾斜，
      * 後角比底部中心低半個牌寬乘上傾斜角的正弦。
      */
-    val ROW_ARC_HEIGHT: Double = MahjongTileDimensions.TILE_HEIGHT +
-        MahjongTileDimensions.TILE_WIDTH / 2.0 * sin(ROW_ARC_LEAN_DEGREES * PI / 180.0)
+    val ROW_ARC_HEIGHT: Double = MahjongTileSize.BASE.height +
+        MahjongTileSize.BASE.width / 2.0 * sin(ROW_ARC_LEAN_DEGREES * PI / 180.0)
 
     /** 同一排內越過其他牌的時長：提起、沿上緣滑行、落下插入。 */
     const val ROW_ARC_DURATION_TICKS: Int = 12

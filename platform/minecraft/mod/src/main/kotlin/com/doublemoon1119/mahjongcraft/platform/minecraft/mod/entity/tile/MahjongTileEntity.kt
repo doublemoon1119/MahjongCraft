@@ -4,7 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuidO
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.TablePresentationBusyPolicy
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileDimensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.AnimatedMahjongEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.GameManagedEntityNbt
@@ -564,13 +564,13 @@ class MahjongTileEntity(
 
     companion object {
         /** 麻將牌世界寬度。與 [MahjongTileTableLayout] 共用同一組數值來源。 */
-        const val TILE_WIDTH = MahjongTileDimensions.TILE_WIDTH.toFloat()
+        val TILE_WIDTH = MahjongTileSize.BASE.width.toFloat()
 
         /** 麻將牌世界高度。 */
-        const val TILE_HEIGHT = MahjongTileDimensions.TILE_HEIGHT.toFloat()
+        val TILE_HEIGHT = MahjongTileSize.BASE.height.toFloat()
 
         /** 麻將牌世界深度。 */
-        const val TILE_DEPTH = MahjongTileDimensions.TILE_DEPTH.toFloat()
+        val TILE_DEPTH = MahjongTileSize.BASE.depth.toFloat()
 
         /** 牌面世界存檔 key。 */
         private const val NBT_KEY_TILE = "Tile"

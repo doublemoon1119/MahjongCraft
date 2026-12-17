@@ -9,7 +9,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayerSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.MatchRoundPosition
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileDimensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
@@ -313,11 +313,11 @@ class ClientHandTileLayoutController(
     fun adjustedBox(entity: MahjongTileEntity): AABB {
         val transform = display(entity) ?: return entity.boundingBox
         val angle = Math.toRadians(transform.poseDegrees.toDouble())
-        val height = abs(cos(angle)) * MahjongTileDimensions.TILE_HEIGHT + abs(sin(angle)) * MahjongTileDimensions.TILE_DEPTH
+        val height = abs(cos(angle)) * MahjongTileSize.BASE.height + abs(sin(angle)) * MahjongTileSize.BASE.depth
         // 沿用原生的正方形底面包圍方式，旋轉時仍包住整張牌。
         val width = max(
-            a = MahjongTileDimensions.TILE_WIDTH,
-            b = abs(sin(angle)) * MahjongTileDimensions.TILE_HEIGHT + abs(cos(angle)) * MahjongTileDimensions.TILE_DEPTH,
+            a = MahjongTileSize.BASE.width,
+            b = abs(sin(angle)) * MahjongTileSize.BASE.height + abs(cos(angle)) * MahjongTileSize.BASE.depth,
         )
         val position = transform.position
         return AABB(

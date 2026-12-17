@@ -62,6 +62,7 @@ class EntityMahjongTileSelectionConfirmPresenter(
                 controllerZ = controllerPos.z,
                 tableFacing = presentation.tableFacing,
                 seatLayout = presentation.seatLayout,
+                tileLayout = presentation.tileLayout,
                 seatIndex = presentation.seatIndex,
                 segmentIndex = segmentIndex,
             )

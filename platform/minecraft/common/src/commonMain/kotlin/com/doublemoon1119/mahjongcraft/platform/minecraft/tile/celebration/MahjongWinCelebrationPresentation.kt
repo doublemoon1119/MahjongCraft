@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaLayout
 import kotlin.uuid.Uuid
@@ -18,6 +19,7 @@ import kotlin.uuid.Uuid
  * @property tableLocation 麻將桌 controller 的位置。
  * @property tableFacing 麻將桌 controller 的世界水平朝向。
  * @property seatLayout 這桌玩家席位對應的固定桌面布局。
+ * @property tileLayout 該規則的桌面牌位配置，決定牌的大小與位置。
  * @property seatIndex 贏家在 `TableState.players` 的固定座位 index。
  * @property organizedStandingTileIds 贏家目前立牌依規則模組牌序整理後的目標順序。
  *   - 不論玩家是否啟用自動整理手牌，胡牌慶祝演出一律整理一次。
@@ -46,6 +48,7 @@ data class MahjongWinCelebrationPresentation(
     val tableLocation: TableLocation,
     val tableFacing: MahjongTableFacing,
     val seatLayout: MahjongTableSeatLayout,
+    val tileLayout: TableTileLayoutProfile,
     val seatIndex: Int,
     val organizedStandingTileIds: List<Uuid>,
     val handShift: Double,

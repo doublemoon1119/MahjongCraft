@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropKindDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropTarget
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropLayoutResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
@@ -24,6 +25,7 @@ object HistoryReplayTableProps {
      * @param placements 牌譜記下的桌上物件。
      * @param ruleModuleId 該局規則。
      * @param playerCount 玩家人數。
+     * @param tileLayout 該規則的桌面牌位配置。
      * @param arranged 回放擺好的牌桌。
      * @param definitions 客戶端認得的物件種類。
      * @return 各物件的位置。擺不下時為空。
@@ -32,6 +34,7 @@ object HistoryReplayTableProps {
         placements: List<TablePropPlacement>,
         ruleModuleId: String,
         playerCount: Int,
+        tileLayout: TableTileLayoutProfile,
         arranged: Map<Int, ArrangedTile>,
         definitions: Map<String, TablePropKindDefinition>,
     ): List<TablePropTarget> {
@@ -44,6 +47,7 @@ object HistoryReplayTableProps {
             tableLocation = TableLocation(dimensionId = REPLAY_DIMENSION_ID, x = 0, y = 0, z = 0),
             tableFacing = MahjongTableFacing.NORTH,
             seatLayout = MahjongTableSeatLayout.forPlayerCount(playerCount),
+            tileLayout = tileLayout,
             placements = known,
             tilePlacements = arranged.values.map { it.placement },
         )

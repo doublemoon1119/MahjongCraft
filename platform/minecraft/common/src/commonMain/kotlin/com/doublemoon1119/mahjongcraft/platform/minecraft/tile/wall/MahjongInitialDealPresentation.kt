@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall
 import com.doublemoon1119.mahjongcraft.logic.table.TilePoseState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaLayout
 import kotlin.uuid.Uuid
@@ -15,6 +16,7 @@ import kotlin.uuid.Uuid
  * @property tableLocation 麻將桌 controller 的位置。
  * @property tableFacing 麻將桌 controller 的世界水平朝向。
  * @property seatLayout 這桌玩家席位對應的固定桌面布局。
+ * @property tileLayout 該規則的桌面牌位配置，決定牌的大小與位置。
  * @property handTileIdsBySeatIndex 每個座位最終手牌的完整牌 Uuid 列表，鍵為座位 index。
  *   - 依牌加入手牌的時間順序排列，不是畫面左右順序，實作端反過來對應左右格位。
  *   - 這份順序只決定發牌動畫本身：哪張牌在哪一批抵達、抵達當下落在哪一格。
@@ -39,6 +41,7 @@ data class MahjongInitialDealPresentation(
     val tableLocation: TableLocation,
     val tableFacing: MahjongTableFacing,
     val seatLayout: MahjongTableSeatLayout,
+    val tileLayout: TableTileLayoutProfile,
     val handTileIdsBySeatIndex: Map<Int, List<Uuid>>,
     val postFlipHandTileIdsBySeatIndex: Map<Int, List<Uuid>>,
     val dealerSeatIndex: Int,

@@ -236,6 +236,7 @@ class OpeningInitialDeal(
             tableLocation = resolved.location,
             tableFacing = resolved.facing,
             seatLayout = seatLayout,
+            tileLayout = arranger.tileLayoutFor(tableState),
             handTileIdsBySeatIndex = deal.handTileIdsBySeatIndex,
             postFlipHandTileIdsBySeatIndex = tableState.players.withIndex().associate { (seatIndex, player) ->
                 seatIndex to player.hand.tiles.map { it.id }
