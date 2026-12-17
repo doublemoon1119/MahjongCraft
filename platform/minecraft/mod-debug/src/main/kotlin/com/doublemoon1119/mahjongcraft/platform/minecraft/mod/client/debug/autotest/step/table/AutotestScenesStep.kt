@@ -82,8 +82,9 @@ internal object AutotestScenesStep : AutotestStep {
         if (!context.check("Riichi is offered", riichi != null, context.offeredActions()) || riichi == null) return
         val choices = riichi.action.tileSelection?.eligibleTileIds.orEmpty()
         if (!context.check("Riichi has a single discard choice", choices.size == 1, "${choices.size} choices")) return
+        val riichiSounds = AutotestRuntime.peekSounds().size
         if (!context.check("Riichi is accepted", context.submit(riichi))) return
-        context.check("The riichi call is voiced", context.waitForSound(RiichiGameActionVoiceSoundIds.RIICHI))
+        context.check("The riichi call is voiced", context.waitForSound(RiichiGameActionVoiceSoundIds.RIICHI, after = riichiSounds))
 
         val tsumo = context.waitForAction(BuiltInGameActionIds.TSUMO)
         if (!context.check("Tsumo is offered on the ippatsu draw", tsumo != null, context.offeredActions()) || tsumo == null) return
@@ -93,8 +94,9 @@ internal object AutotestScenesStep : AutotestStep {
             condition = { server -> server.overworld().allEntities.any { it is WinSettlementPresentationEntity && it.displayConfirmed } },
             clientCondition = { context.client.level?.entitiesForRendering()?.any(::isWinSettlement) == true },
             trigger = {
+                val tsumoSounds = AutotestRuntime.peekSounds().size
                 val accepted = context.check("Tsumo is accepted", context.submit(tsumo))
-                if (accepted) context.check("The tsumo call is voiced", context.waitForSound(RiichiGameActionVoiceSoundIds.TSUMO))
+                if (accepted) context.check("The tsumo call is voiced", context.waitForSound(RiichiGameActionVoiceSoundIds.TSUMO, after = tsumoSounds))
                 accepted
             },
             observe = {
@@ -191,20 +193,26 @@ internal object AutotestScenesStep : AutotestStep {
         if (!context.check("The decision screen opens for the pon", context.waitForScreen("PlayerDecisionScreen"))) return
         context.waitTicks(SCREEN_SETTLE_TICKS)
         context.screenshot("pon-decision-screen")
+        val ponSounds = AutotestRuntime.peekSounds().size
         if (!context.check("Pon is accepted", context.submit(pon))) return
-        context.check("The pon call is voiced", context.waitForSound(RiichiGameActionVoiceSoundIds.PON))
+        context.check("The pon call is voiced", context.waitForSound(RiichiGameActionVoiceSoundIds.PON, after = ponSounds))
         if (!context.check("The pon presentation finishes", context.waitUntilTableIdle())) return
         context.tableScreenshots("before-pao-pon-called")
     }
 
     /**
-     * 等到指定的聲音被要求播放。
+     * 等到指定的聲音在送出動作之後被要求播放。
+     *
+     * - 只看送出前已記下的 [after] 筆之後的聲音，同一步驟較早的場景留下的同一個聲音不算。
+     * - 呼叫的場景裡，送出之後其他三家做不出同一個宣告：一發自摸的其他三家是只會摸切的腳本 AI，碰之後輪到本機玩家打牌，
+     *   這一步不打。所以等到的就是本機玩家的宣告聲。
      *
      * @param soundId 聲音識別碼。
-     * @return 在時限內被要求播放時為 true。
+     * @param after 送出動作之前已記下的聲音筆數。
+     * @return 等到時為 true。
      */
-    private suspend fun AutotestContext.waitForSound(soundId: String): Boolean = waitUntil {
-        AutotestRuntime.peekSounds().any { it.soundId == soundId }
+    private suspend fun AutotestContext.waitForSound(soundId: String, after: Int): Boolean = waitUntil {
+        AutotestRuntime.peekSounds().drop(after).any { it.soundId == soundId }
     }
 
     /**

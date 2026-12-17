@@ -406,16 +406,7 @@ private fun AutotestContext.requestNextMatchAtAnotherSeat(room: Room, captured: 
  * 等到伺服器在等本機玩家這一輪的動作（摸牌後或鳴牌後出牌），而且對局可以接受操作，見 [isGameReady]。
  *
  * - 這時沒有其他玩家在決定要不要回應、沒有開著的規則選擇，對局在本機玩家動作或計時用完之前不會往前。
- * - 適合在強制結束本局之前呼叫：強制結束只在穩定的摸打階段接受。
  * - 等待期間這一場結束或離開牌桌時直接記錄失敗；指定 [sameRoundAs] 時，換到別場或下一局也直接記錄失敗。
- *
- * @param sameRoundAs 要等的那一局的對局；null 時不限哪一局。
- * @return 時限內輪到本機玩家動作時為 true。
- */
-internal suspend fun AutotestContext.waitForLocalTurn(sameRoundAs: Game? = null): Boolean = awaitLocalTurn(sameRoundAs) != null
-
-/**
- * 與 [waitForLocalTurn] 相同，回傳判斷成立時讀到的對局。
  *
  * @param sameRoundAs 要等的那一局的對局；null 時不限哪一局。
  * @return 輪到本機玩家動作時讀到的對局。等不到時已記錄失敗並回傳 null。
@@ -446,22 +437,23 @@ private suspend fun AutotestContext.awaitLocalTurn(sameRoundAs: Game? = null): G
 }
 
 /**
- * 等到輪到本機玩家動作（見 [waitForLocalTurn]），停住牌桌的決策計時，讓對局停在這一輪直到交出的持有關掉。
+ * 等到輪到本機玩家動作（見 [awaitLocalTurn]），停住牌桌的決策計時，讓對局停在這一輪直到交出的持有關掉。
  *
  * - 這一輪只等本機玩家，計時停住之後對局不會自己前進，例如之後的步驟要強制結束本局或存檔離開。
  * - 停住之前計時可能剛好用完：停住並校正之後再確認仍是等待成立時讀到的那個決策（同一場、同一個決策修訂）；
  *   不是時放開，等下一次輪到本機玩家。
- * - 每一次重試都要對局前進過；這一場結束、離開牌桌或換成別場時失敗而結束。
+ * - 每一次重試都要對局前進過；這一場結束、離開牌桌或換成別場時失敗而結束。指定 [sameRoundAs] 時換到下一局也失敗而結束。
  *
+ * @param sameRoundAs 要停在的那一局的對局；null 時不限哪一局。
  * @return 持有，關掉時計時恢復。等不到本機玩家這一輪時已記錄失敗並回傳 null。
  */
-internal suspend fun AutotestContext.holdLocalTurn(): AutoCloseable? {
+internal suspend fun AutotestContext.holdLocalTurn(sameRoundAs: Game? = null): AutoCloseable? {
     val tableId = AutotestTable.tableId ?: return null
     val services = AutotestWorldServices.services()
     val debug = AutotestWorldServices.debug()
     var expectedMatch: Uuid? = null
     while (true) {
-        val turn = awaitLocalTurn() ?: return null
+        val turn = awaitLocalTurn(sameRoundAs) ?: return null
         if (expectedMatch != null && turn.matchId != expectedMatch) {
             return null.also { check("The local player's turn stays in match $expectedMatch", passed = false, detail = "now match ${turn.matchId}") }
         }

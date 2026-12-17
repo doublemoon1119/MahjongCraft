@@ -10,7 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endRoundByCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitForLocalTurn
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.holdLocalTurn
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.ManagedTileEntityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningWallState
@@ -105,8 +105,8 @@ internal object AutotestWallFailureStep : AutotestStep {
                 ),
             )
         }
-        if (!waitForLocalTurn(sameRoundAs = started)) return
-        if (!endRoundByCommand()) return
+        val turn = holdLocalTurn(sameRoundAs = started) ?: return
+        if (!turn.use { endRoundByCommand() }) return
 
         val attempted = waitUntil { refused.get() != null || leftMatch(tableId, started) }
         if (!check("The next hand tries to build its wall", attempted && refused.get() != null, matchState(tableId, started))) return
