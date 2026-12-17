@@ -6,7 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.command.AutomatedAdvance
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.ForceEndRoundUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.ForcedRoundEndResult
-import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
+import com.doublemoon1119.mahjongcraft.flow.server.session.ServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.ForcedRoundEndValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
@@ -36,23 +36,27 @@ import kotlin.uuid.toKotlinUuid
  *   補全依呼叫者的牌桌列出選項，沒有入座時不補。
  * - 只在穩定的摸打階段接受，其他時候回覆原因，對局不變。
  *
- * @property gameRepository 讀取呼叫者牌桌目前的對局。
+ * @param authority 這個世界 session 的權威狀態、對局、房間與玩家佔用關係，全部屬於同一個 session。
  * @property moduleRegistry 解析這一局的規則。
  * @property forceEndRound 強制結束本局。
  * @property advanceManager 結束後請求推進，讓局末流程接著進行。
- * @property membershipRepository 供補全解析呼叫者目前入座的牌桌。
  * @property scope 執行補全所需的非同步查詢。
  * @property playerTableScope 解析呼叫者目前入座的牌桌，世界暫停時不結束本局。
  */
 class DebugRoundCommand(
-    private val gameRepository: GameRepository,
+    authority: ServerSessionAuthority,
     private val moduleRegistry: MahjongModuleRegistry,
     private val forceEndRound: ForceEndRoundUseCase,
     private val advanceManager: AutomatedAdvanceManager,
-    private val membershipRepository: PlayerMembershipRepository,
     private val scope: AppCoroutineScope,
     private val playerTableScope: DebugPlayerTableScope,
 ) {
+    /** [authority] 的對局倉庫。 */
+    private val gameRepository = authority.games
+
+    /** [authority] 的玩家佔用關係。 */
+    private val membershipRepository = authority.memberships
+
     /**
      * 強制結束呼叫者這一局。結束後請求推進；規則失敗時記錄失敗。
      *

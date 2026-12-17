@@ -25,6 +25,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositor
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.GameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.component.table.platform.initializeRuleComponents
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
@@ -64,6 +65,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfi
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledNetworkJson
+import com.doublemoon1119.mahjongcraft.rules.testing.testServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.flow.server.emptyRuleDecisionResolverRegistry
@@ -520,9 +522,8 @@ class MahjongTableGameActionServiceTest {
 
         /** 合法動作的候選。 */
         private val candidateResolver = GameActionCandidateResolver(
-            gameRepository = gameRepo,
+            authority = testServerSessionAuthority(store = AuthoritativeStateStore(), memberships = membership, games = gameRepo),
             moduleRegistry = moduleRegistry,
-            membershipRepository = membership,
             getPlayerDecisionOptions = GetPlayerDecisionOptionsUseCase(gameRepo, AutomaticDecisionEvaluator(moduleRegistry, visibility)),
             visibilityPolicy = visibility,
         )
@@ -546,8 +547,7 @@ class MahjongTableGameActionServiceTest {
         /** 被測的服務。 */
         val service = MahjongTableGameActionService(
             scope = scope,
-            gameRepository = platformReads,
-            membershipRepository = membership,
+            authority = testServerSessionAuthority(store = AuthoritativeStateStore(), memberships = membership, games = platformReads),
             gameFlowCoordinator = coordinator,
             advanceManager = AutomatedAdvanceManager(
                 scope = scope,

@@ -11,14 +11,12 @@ import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomError
 import com.doublemoon1119.mahjongcraft.flow.server.game.command.AutomatedAdvanceManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.PlayerActionContextResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.playerDecisionIdentity
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.checkGameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.guarding
 import com.doublemoon1119.mahjongcraft.flow.server.game.start.StartGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.GameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.MembershipClaimResult
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
-import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.claimPublishedParticipant
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.AddAiPlayerUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.AllowRoomParticipantUseCase
@@ -75,9 +73,7 @@ import kotlin.uuid.toKotlinUuid
  *
  * @property scope 執行房間與遊戲操作的協程作用域。
  * @property persistence 讓已預檢角色與開局共用保存交易。
- * @property roomRepository 查詢等待室狀態。
- * @property gameRepository 查詢對局狀態。
- * @param authority 這個世界 session 的權威狀態與玩家佔用關係；兩者一定屬於同一個 session。
+ * @param authority 這個世界 session 的權威狀態、對局、房間與玩家佔用關係，全部屬於同一個 session。
  * @property selectableRules 伺服器開放的規則：新房間的設定、選規則與開局只用開放的規則。
  * @property createRoom 建立房間的權威操作。
  * @property joinRoom 加入房間的權威操作。
@@ -110,8 +106,6 @@ import kotlin.uuid.toKotlinUuid
 class MahjongTableRoomService internal constructor(
     private val scope: AppCoroutineScope,
     private val persistence: AuthoritativeStatePersistence,
-    private val roomRepository: RoomRepository,
-    private val gameRepository: GameRepository,
     authority: ServerSessionAuthority,
     private val selectableRules: ServerSelectableRules,
     private val createRoom: CreateRoomUseCase,
@@ -142,6 +136,12 @@ class MahjongTableRoomService internal constructor(
     private val occupancyReplies: TableOccupancyReplies,
     private val gameplayAdmission: GameplayAdmission,
 ) {
+    /** [authority] 的房間倉庫。 */
+    private val roomRepository = authority.rooms
+
+    /** [authority] 的對局倉庫。 */
+    private val gameRepository = authority.games
+
     /** [authority] 的權威狀態儲存。 */
     private val authoritativeStateStore = authority.store
 

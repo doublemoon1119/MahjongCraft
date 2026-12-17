@@ -25,6 +25,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.World
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.testServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.TestCoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
@@ -396,11 +397,14 @@ class PlayerConnectionLifecycleServiceTest {
             timeoutScope = timeoutScope,
             dispatchers = dispatchers,
             configState = configState,
-            membershipRepository = object : PlayerMembershipRepository by memberships {
-                override suspend fun getVenueId(playerId: Uuid): Uuid? = memberships.getVenueId(playerId).also { onMembershipRead() }
-            },
-            roomRepository = roomRepository,
-            gameRepository = gameRepository,
+            authority = testServerSessionAuthority(
+                store = store,
+                memberships = object : PlayerMembershipRepository by memberships {
+                    override suspend fun getVenueId(playerId: Uuid): Uuid? = memberships.getVenueId(playerId).also { onMembershipRead() }
+                },
+                games = gameRepository,
+                rooms = roomRepository,
+            ),
             leaveRoom = leaveRoom,
             playerIdentityStore = ServerPlayerIdentityStore(ServerHolder()),
             observerViews = object : ObserverViewRequester {

@@ -4,16 +4,20 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.cleanup.releaseRemovedVe
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionTimerManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.presence.OfflineMatchPause
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateCleaner
 import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateRestoreResult
 import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateRestorer
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
+import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import kotlin.uuid.Uuid
 
 /**
- * 一個世界 session 的權威狀態與成員資格。
+ * 一個世界 session 的權威狀態、對局、房間與成員資格。
+ *
+ * 同時用到成員資格與對局或房間的元件從這裡取得全部，不另外取得各自的倉庫，所以一定屬於同一個 session。
  *
  * 讀入存檔、清除衍生狀態與釋放成員資格都要用同一個 session 的儲存與成員資格，所以只經由這個物件進行：恢復與清除元件
  * 在這裡以 [store] 與 [memberships] 建立，不另外傳入。其餘參數仍要來自同一個 session，所以平台從
@@ -21,6 +25,8 @@ import kotlin.uuid.Uuid
  *
  * @property store 這個 session 的權威狀態儲存。
  * @property memberships 這個 session 的玩家成員資格。
+ * @property games 這個 session 的對局倉庫，讀寫 [store] 中的對局。
+ * @property rooms 這個 session 的房間倉庫，讀寫 [store] 中的房間。
  * @param decisionTimerManager 這個 session 的決策計時管理器。
  * @param decisionAvailabilityService 這個 session 的決策可用狀態同步。
  * @param offlineMatchPause 這個 session 的離線暫停。
@@ -28,6 +34,8 @@ import kotlin.uuid.Uuid
 class ServerSessionAuthority(
     val store: AuthoritativeStateStore,
     val memberships: PlayerMembershipRepository,
+    val games: GameRepository,
+    val rooms: RoomRepository,
     decisionTimerManager: GameDecisionTimerManager,
     decisionAvailabilityService: GameDecisionAvailabilityService,
     offlineMatchPause: OfflineMatchPause,

@@ -16,10 +16,9 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.decision.PlayerActionCon
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.PlayerActionContextResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.playerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.guarding
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.GameplayAdmission
-import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
+import com.doublemoon1119.mahjongcraft.flow.server.session.ServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ManagedTileClickDto
@@ -69,8 +68,7 @@ import kotlin.uuid.toKotlinUuid
  * - 摸牌（[GameCommand.Draw]）不在這裡開放，由 [MahjongAutoDrawService]／`AiTurnDriver` 自動觸發，玩家不能手動摸牌。
  *
  * @property scope 承接指令觸發的 suspend 呼叫。
- * @property gameRepository 權威對局數據倉庫，用於解析手牌／桌況。
- * @property membershipRepository 玩家目前桌子（房間／對局共用同一個 Uuid）的歸屬查詢。
+ * @param authority 這個世界 session 的權威狀態、對局、房間與玩家佔用關係，全部屬於同一個 session。
  * @property gameFlowCoordinator 對局命令的分派與自動銜接入口。
  * @property advanceManager 命令分派後請求推進 AI／強制自動操作玩家，推進的最後會補做真人玩家的自動摸牌。
  * @property candidateResolver 查詢目前合法動作清單，供 [showHand] 使用。與 `action` 指令 Tab 補全共用同一份查詢，
@@ -94,8 +92,7 @@ import kotlin.uuid.toKotlinUuid
  */
 class MahjongTableGameActionService(
     private val scope: AppCoroutineScope,
-    private val gameRepository: GameRepository,
-    private val membershipRepository: PlayerMembershipRepository,
+    authority: ServerSessionAuthority,
     private val gameFlowCoordinator: GameFlowCoordinator,
     private val advanceManager: AutomatedAdvanceManager,
     private val candidateResolver: GameActionCandidateResolver,
@@ -114,6 +111,12 @@ class MahjongTableGameActionService(
     private val gameplayAdmission: GameplayAdmission,
     private val immediateFeedback: ImmediatePlayerFeedback,
 ) {
+    /** [authority] 的對局倉庫。 */
+    private val gameRepository = authority.games
+
+    /** [authority] 的玩家佔用關係。 */
+    private val membershipRepository = authority.memberships
+
     /** 對局命令與自動銜接失敗時的專用 logger。 */
     private val logger = mahjongCraftLogger(MahjongTableGameActionService::class)
 

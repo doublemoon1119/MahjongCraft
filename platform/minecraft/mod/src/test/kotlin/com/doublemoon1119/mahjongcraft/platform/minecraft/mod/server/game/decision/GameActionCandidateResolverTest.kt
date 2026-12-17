@@ -22,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationCom
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.testing.testServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
@@ -146,9 +147,8 @@ class GameActionCandidateResolverTest {
         val registry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val policy = GameVisibilityPolicyImpl(registry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
         return GameActionCandidateResolver(
-            gameRepository = repository,
+            authority = testServerSessionAuthority(store = AuthoritativeStateStore(), memberships = membership, games = repository),
             moduleRegistry = registry,
-            membershipRepository = membership,
             getPlayerDecisionOptions = GetPlayerDecisionOptionsUseCase(repository, AutomaticDecisionEvaluator(registry, policy)),
             visibilityPolicy = policy,
         )

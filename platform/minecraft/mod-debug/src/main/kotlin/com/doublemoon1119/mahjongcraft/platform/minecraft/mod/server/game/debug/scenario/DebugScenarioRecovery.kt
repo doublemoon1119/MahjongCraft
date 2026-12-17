@@ -4,8 +4,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomError
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
 import com.doublemoon1119.mahjongcraft.flow.server.session.ServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.GameEventExclusions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.room.DebugRoomCommand
@@ -29,9 +27,7 @@ import kotlin.uuid.Uuid
  *
  * @property loader 換上情境。
  * @property registry 受理時確認情境存在。
- * @param authority 這個世界 session 的權威狀態與玩家佔用關係；兩者一定屬於同一個 session。
- * @property gameRepository 讀牌桌上的對局。
- * @property roomRepository 讀牌桌上的房間。
+ * @param authority 這個世界 session 的權威狀態、對局、房間與玩家佔用關係，全部屬於同一個 session。
  * @property exclusions 重開的場次預先排除成就與事件。
  * @property clock 期限的時鐘。
  */
@@ -39,11 +35,15 @@ class DebugScenarioRecovery(
     private val loader: DebugGameScenarioLoader,
     private val registry: DebugGameScenarioRegistry,
     authority: ServerSessionAuthority,
-    private val gameRepository: GameRepository,
-    private val roomRepository: RoomRepository,
     private val exclusions: GameEventExclusions,
     private val clock: MonotonicClock,
 ) {
+    /** [authority] 的對局倉庫。 */
+    private val gameRepository = authority.games
+
+    /** [authority] 的房間倉庫。 */
+    private val roomRepository = authority.rooms
+
     /** [authority] 的權威狀態儲存。 */
     private val stateStore = authority.store
 

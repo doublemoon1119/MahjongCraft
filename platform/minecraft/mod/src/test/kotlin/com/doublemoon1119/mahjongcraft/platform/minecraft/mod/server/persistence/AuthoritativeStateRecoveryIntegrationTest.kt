@@ -825,6 +825,8 @@ class AuthoritativeStateRecoveryIntegrationTest {
         private val authority = ServerSessionAuthority(
             store = store,
             memberships = memberships,
+            games = gameRepository,
+            rooms = roomRepository,
             decisionTimerManager = timerManager,
             decisionAvailabilityService = GameDecisionAvailabilityService(
                 busyGate = busyGate,
