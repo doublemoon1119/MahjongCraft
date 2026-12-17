@@ -9,7 +9,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
-import org.lwjgl.glfw.GLFW
 
 /**
  * 麻將手冊快捷畫面：一列一個入口，點入口開啟對應的功能頁，功能頁返回時回到這裡。
@@ -62,31 +61,19 @@ internal class HandbookScreen(
 
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val layout = layout()
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && layout.isOverScrollbar(mouseX, mouseY)) {
-            if (scroll.beginDrag(mouseY, layout.scrollbar)) init()
-            return true
-        }
+        if (scroll.handlePress(button, layout.isOverScrollbar(mouseX, mouseY), mouseY, layout.scrollbar, ::init)) return true
         return super.mouseClicked(mouseX, mouseY, button)
     }
 
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && scroll.dragging) {
-            if (scroll.dragTo(mouseY, layout().scrollbar)) init()
-            return true
-        }
-        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
-    }
+    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = scroll.handleDrag(button, mouseY, { layout().scrollbar }, ::init) ||
+        super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
 
     /** 結束清單的捲軸拖曳。 */
     override fun endPointerDrags() {
         scroll.endDrag()
     }
 
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        val handled = button == GLFW.GLFW_MOUSE_BUTTON_LEFT && scroll.dragging
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) scroll.endDrag()
-        return handled || super.mouseReleased(mouseX, mouseY, button)
-    }
+    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean = scroll.handleRelease(button) || super.mouseReleased(mouseX, mouseY, button)
 
     override fun isPauseScreen(): Boolean = false
 

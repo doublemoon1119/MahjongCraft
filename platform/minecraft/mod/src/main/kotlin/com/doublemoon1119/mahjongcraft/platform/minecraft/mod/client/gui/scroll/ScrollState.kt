@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll
 
+import org.lwjgl.glfw.GLFW
+
 /**
  * 可捲動清單目前的捲動位置與 scrollbar 拖曳狀態。統一滾輪、拖曳與版面重建收斂共用的行為，
  * 讓多個畫面的清單捲動維持一致的邊界與抓取點語意。
@@ -71,6 +73,50 @@ internal class ScrollState {
     /** 結束拖曳。 */
     fun endDrag() {
         dragging = false
+    }
+
+    /**
+     * 滑鼠按下：左鍵按在 scrollbar 上時開始拖曳。
+     *
+     * @param button 按下的滑鼠鍵。
+     * @param overScrollbar 游標是否在 scrollbar 上。
+     * @param mouseY 游標的縱座標。
+     * @param layout 目前捲軸的幾何資訊。
+     * @param onScrolled 索引改變時呼叫，例如重建 widgets。
+     * @return 是否由 scrollbar 處理。
+     */
+    fun handlePress(button: Int, overScrollbar: Boolean, mouseY: Double, layout: ScrollbarLayout, onScrolled: () -> Unit): Boolean {
+        if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT || !overScrollbar) return false
+        if (beginDrag(mouseY, layout)) onScrolled()
+        return true
+    }
+
+    /**
+     * 滑鼠拖曳：左鍵拖曳 scrollbar 中時依游標更新索引。
+     *
+     * @param button 拖曳的滑鼠鍵。
+     * @param mouseY 游標的縱座標。
+     * @param layout 取得目前捲軸的幾何資訊；只在拖曳中呼叫。
+     * @param onScrolled 索引改變時呼叫，例如重建 widgets。
+     * @return 是否由 scrollbar 處理。
+     */
+    fun handleDrag(button: Int, mouseY: Double, layout: () -> ScrollbarLayout, onScrolled: () -> Unit): Boolean {
+        if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT || !dragging) return false
+        if (dragTo(mouseY, layout())) onScrolled()
+        return true
+    }
+
+    /**
+     * 滑鼠放開：左鍵放開時結束拖曳。
+     *
+     * @param button 放開的滑鼠鍵。
+     * @return 放開的是否為拖曳 scrollbar 中的左鍵。
+     */
+    fun handleRelease(button: Int): Boolean {
+        if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return false
+        val handled = dragging
+        endDrag()
+        return handled
     }
 
     /** 將索引重置至頂端，例如切換分類時。不改變拖曳狀態或抓取偏移。 */
