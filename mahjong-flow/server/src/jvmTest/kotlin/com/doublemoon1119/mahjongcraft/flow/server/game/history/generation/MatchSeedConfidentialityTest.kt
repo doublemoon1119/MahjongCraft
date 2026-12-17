@@ -4,7 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailu
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryOutboxEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionExecutor
+import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AiDecisionExecutor
 import com.doublemoon1119.mahjongcraft.format.persistence.core.persistenceJson
 import com.doublemoon1119.mahjongcraft.format.persistence.game.GameRuntimeStatePersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.toRuntimeStatePersistenceDto

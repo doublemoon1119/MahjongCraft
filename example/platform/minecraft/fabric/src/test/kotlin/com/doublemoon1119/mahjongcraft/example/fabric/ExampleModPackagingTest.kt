@@ -39,7 +39,7 @@ class ExampleModPackagingTest {
                 "com/doublemoon1119/mahjongcraft/example/fabric/ExampleModClient.class",
                 "com/doublemoon1119/mahjongcraft/example/minecraft/mod/ExampleNativeMahjongClientExtension.class",
                 "com/doublemoon1119/mahjongcraft/example/minecraft/mod/character/ExampleActorEntity.class",
-                "com/doublemoon1119/mahjongcraft/example/minecraft/mod/furniture/block/ExampleBenchBlock.class",
+                "com/doublemoon1119/mahjongcraft/example/minecraft/mod/furniture/ExampleBenchBlock.class",
                 "fabric.mod.json",
                 "assets/mahjongcraft_example/icon.png",
                 "assets/mahjongcraft_example/lang/en_us.json",

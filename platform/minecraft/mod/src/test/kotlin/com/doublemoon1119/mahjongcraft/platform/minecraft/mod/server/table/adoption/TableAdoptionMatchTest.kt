@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption
 
-import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
+import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedOwnershipFixtures
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTileEntityIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.ArrangedTile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallPlacement
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileRowKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.ManagedTileEntityIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.ArrangedTile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileRowKey
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull

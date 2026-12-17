@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.logic.table
 
-import com.doublemoon1119.mahjongcraft.logic.table.opening.DiceRollSource
 import kotlin.random.Random
 
 /**

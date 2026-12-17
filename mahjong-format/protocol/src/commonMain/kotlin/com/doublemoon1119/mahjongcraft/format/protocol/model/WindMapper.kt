@@ -1,5 +1,5 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.model
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 
 /**
  * 將領域資料轉換為網路 DTO。

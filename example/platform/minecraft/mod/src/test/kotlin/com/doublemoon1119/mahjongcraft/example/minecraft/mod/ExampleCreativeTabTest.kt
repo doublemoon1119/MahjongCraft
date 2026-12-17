@@ -2,7 +2,6 @@ package com.doublemoon1119.mahjongcraft.example.minecraft.mod
 
 import com.doublemoon1119.mahjongcraft.example.minecraft.character.ExampleCharacterIds
 import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.ExampleFurnitureIds
-import com.doublemoon1119.mahjongcraft.example.minecraft.mod.registry.ExampleItemGroups
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

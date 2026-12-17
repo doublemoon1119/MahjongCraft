@@ -1,6 +1,38 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture.AutotestCaptureStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.environment.AutotestAccelerationStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.environment.AutotestCaptureStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.environment.AutotestConnectionStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.environment.AutotestEnterWorldStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.environment.AutotestHistoryFixturesStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.environment.AutotestItemsStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.environment.AutotestOfflinePauseStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.environment.AutotestReopenWorldsStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.environment.AutotestResourcesStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.environment.AutotestSaveStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.environment.AutotestScreensStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.environment.AutotestStopTimeoutStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.environment.AutotestWorldSimulationStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match.AutotestDealerFlowerStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match.AutotestHandOrderArrivalStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match.AutotestMatchSettlementReloadStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match.AutotestMatchSwitchStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match.AutotestOpeningRetirementStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match.AutotestPlayStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match.AutotestReplayStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match.AutotestResultChatStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match.AutotestUnsortedHandSortStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.presentation.AutotestDrawPresentationStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.presentation.AutotestPresentationsStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.presentation.AutotestWinPresentationStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.table.AutotestScenarioStressStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.table.AutotestScenesStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.table.AutotestTableOverlapStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.table.AutotestTablePresentationStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.table.AutotestTableReplacementStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.table.AutotestTableStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.table.AutotestWallFailureStep
 
 /** 用戶端自動測試的全部步驟，依執行順序。第一個步驟建立並進入測試世界；最後一個步驟離開它，改開其他新建的世界。 */
 internal val autotestClientSteps: List<AutotestStep> = buildList {

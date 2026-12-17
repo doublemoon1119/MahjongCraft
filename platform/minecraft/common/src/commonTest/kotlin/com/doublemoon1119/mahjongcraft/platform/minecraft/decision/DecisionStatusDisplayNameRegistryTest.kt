@@ -5,10 +5,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.decision.DecisionS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.decision.DecisionStatusDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardReadinessAnalyzer
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanDiscardReadinessAnalyzer
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanMinecraftMahjongExtension
 import kotlin.test.Test
 import kotlin.test.assertEquals

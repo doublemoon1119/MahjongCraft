@@ -2,20 +2,20 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.automaticControlSnapshotFor
+import com.doublemoon1119.mahjongcraft.flow.server.game.automation.automaticControlSnapshotFor
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverDecisionProjector
 import com.doublemoon1119.mahjongcraft.flow.server.session.ServerSessionAuthority
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlResyncReplyDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlResyncRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlSnapshotDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.toDto
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.ClientRequestIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.ObserverConnectionRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.PlayerReplyTarget
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableStateDelivery
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.connection.ObserverConnectionRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateDelivery
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.PlayerReplyTarget
 import net.minecraft.server.level.ServerPlayer
 import kotlin.uuid.Uuid
 

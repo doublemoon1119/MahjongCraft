@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.flow.server
 
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 
 /** 日麻公開事件標記與數值單位的完整識別碼。 */

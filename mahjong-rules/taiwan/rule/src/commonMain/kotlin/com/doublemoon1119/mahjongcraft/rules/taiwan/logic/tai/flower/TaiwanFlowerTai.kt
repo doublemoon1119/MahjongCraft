@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.flower
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiResult
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes

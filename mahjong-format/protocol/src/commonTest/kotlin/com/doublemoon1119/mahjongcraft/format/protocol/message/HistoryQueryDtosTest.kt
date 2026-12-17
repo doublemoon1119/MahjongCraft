@@ -11,12 +11,12 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryWi
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryWinDetailValue
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryWinnerDetails
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.format.protocol.model.RuleDecisionTimingDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.SuitDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.WindDto
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.MatchRoundPhaseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.MatchRoundPositionDto
 import com.doublemoon1119.mahjongcraft.logic.base.Tile

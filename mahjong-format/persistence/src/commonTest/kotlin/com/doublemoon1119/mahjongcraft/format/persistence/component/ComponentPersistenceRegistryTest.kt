@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.component
 
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.ComponentPersistenceDefinition
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.TypedPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toPersistenceDto
@@ -8,17 +9,17 @@ import com.doublemoon1119.mahjongcraft.format.persistence.core.UnregisteredPersi
 import com.doublemoon1119.mahjongcraft.format.persistence.core.persistenceJson
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
+import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile.DiscardEntry
+import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponents
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileFaceAccess
-import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.rules.riichi.format.persistence.toDomain
 import com.doublemoon1119.mahjongcraft.rules.riichi.format.persistence.toPersistenceDto
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardComponents
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardPile
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.isRiichiDeclaration
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.isRiichiDeclaration
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

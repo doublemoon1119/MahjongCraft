@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.SkinTextures
 import com.mojang.authlib.GameProfile
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.RemotePlayer

@@ -15,7 +15,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.Clie
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientModels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviewRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import net.fabricmc.api.ClientModInitializer
 import org.koin.core.context.GlobalContext
 

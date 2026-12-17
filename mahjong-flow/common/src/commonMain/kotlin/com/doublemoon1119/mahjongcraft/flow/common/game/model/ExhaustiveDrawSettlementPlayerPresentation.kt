@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.model
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import kotlin.uuid.Uuid
 
 /**

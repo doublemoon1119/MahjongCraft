@@ -4,8 +4,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.ActionTimeControl
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.NetworkDtoConverter
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.toDomain
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.toDto
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.toDomain
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.toDto
 
 /**
  * 將 [GameConfig] 轉換成網路 DTO。

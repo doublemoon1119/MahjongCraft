@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.achievement
 
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 
 /**
  * 統計門檻：玩家的統計值至少要達到 [atLeast]。

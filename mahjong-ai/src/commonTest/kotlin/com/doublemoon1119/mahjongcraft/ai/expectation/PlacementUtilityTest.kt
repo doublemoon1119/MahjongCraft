@@ -4,11 +4,11 @@ import com.doublemoon1119.mahjongcraft.ai.api.expectation.ExpectationParameters
 import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.module
 import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.player
 import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.table
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.MatchRoundPosition
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameLength
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiGameLength
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.toRiichiSnapshotForTests
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -23,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.core.persistenceJson
 import com.doublemoon1119.mahjongcraft.format.persistence.game.InterruptedDecisionBasePersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.PendingGameTransitionPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceDto
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
@@ -31,10 +32,9 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanDiscardPile
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.failOnSkippedHistoryEvent
 import kotlinx.serialization.SerializationException

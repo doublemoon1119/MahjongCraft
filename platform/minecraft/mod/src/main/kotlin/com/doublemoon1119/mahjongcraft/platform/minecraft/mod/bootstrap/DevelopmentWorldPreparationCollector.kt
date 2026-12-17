@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap
 
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.WinRoundContinuationResolver
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DevelopmentWorldPreparation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldScopeSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.world.DevelopmentWorldPreparation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldScopeSource
 import kotlin.reflect.KClass
 
 /**

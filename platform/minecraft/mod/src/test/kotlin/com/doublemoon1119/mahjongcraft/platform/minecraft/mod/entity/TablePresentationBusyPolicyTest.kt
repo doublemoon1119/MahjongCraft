@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.TablePresentationBusyPolicy
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -52,7 +52,7 @@ class TablePresentationBusyPolicyTest {
     @Test
     fun `an ordinary continuing win never makes the table busy while its tiles animate`() {
         val presentationEnd = 1_000L
-        val exemptUntil = presentationEnd + MahjongTileTableLayout.WIN_LAYDOWN_DURATION_TICKS
+        val exemptUntil = presentationEnd + MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS
         listOf(500L, presentationEnd - 1, presentationEnd, exemptUntil - 1).forEach { now ->
             assertFalse(
                 actual = TablePresentationBusyPolicy.tileBlocksTableBusy(
@@ -75,7 +75,7 @@ class TablePresentationBusyPolicyTest {
     fun `a continuing yakuman blocks only until its showcase ends, not through the conceal animation`() {
         val showcaseEnd = 800L
         val presentationEnd = 1_000L
-        val exemptUntil = presentationEnd + MahjongTileTableLayout.WIN_LAYDOWN_DURATION_TICKS
+        val exemptUntil = presentationEnd + MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS
 
         /**
          * 合併牌桌演出與牌動畫的忙碌判斷。

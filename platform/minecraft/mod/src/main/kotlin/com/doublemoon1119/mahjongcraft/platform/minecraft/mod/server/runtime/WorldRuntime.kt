@@ -2,6 +2,10 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldAdmission
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.OpenWorld
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldPacketHandlers
 import net.minecraft.server.MinecraftServer
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantLock
@@ -21,12 +25,12 @@ import kotlin.concurrent.withLock
  */
 @MahjongCraftPlatformApi
 class WorldRuntime(
-    val server: MinecraftServer,
+    override val server: MinecraftServer,
     val services: WorldEntryServices,
     val resources: WorldRuntimeResources = WorldRuntimeResources.unmanaged(),
     val events: WorldServerEvents = WorldServerEvents(),
-    val packets: WorldPacketHandlers = WorldPacketHandlers(),
-) {
+    override val packets: WorldPacketHandlers = WorldPacketHandlers(),
+) : OpenWorld {
     /** 停止柵欄失敗的記錄器。 */
     private val logger = mahjongCraftLogger(WorldRuntime::class)
 
@@ -38,7 +42,7 @@ class WorldRuntime(
 
     /** 目前的准入階段。只由 [advanceAdmission] 推進，不會倒退；任何執行緒都可以讀。 */
     @Volatile
-    var admission: WorldAdmission = WorldAdmission.EARLY
+    override var admission: WorldAdmission = WorldAdmission.EARLY
         private set
 
     /** 保護准入推進與停止柵欄的鎖。 */
@@ -82,7 +86,7 @@ class WorldRuntime(
      * @param kind 入口的種類。
      * @return 收到時為 `true`。
      */
-    fun admits(kind: WorldEntryKind): Boolean = admission.admits(kind)
+    override fun admits(kind: WorldEntryKind): Boolean = admission.admits(kind)
 
     /**
      * 登記一個停止柵欄。第一次進入 [WorldAdmission.STOPPING] 或之後的階段時，在新階段對外可見之前依登記順序執行一次。

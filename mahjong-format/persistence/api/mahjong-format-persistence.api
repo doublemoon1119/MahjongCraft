@@ -45,6 +45,32 @@ public final class com/doublemoon1119/mahjongcraft/format/persistence/api/config
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
+public abstract interface class com/doublemoon1119/mahjongcraft/format/persistence/api/extension/ComponentPersistenceConverter {
+	public abstract fun decode (Ljava/util/List;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;
+	public abstract fun encode (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;)Ljava/util/List;
+}
+
+public final class com/doublemoon1119/mahjongcraft/format/persistence/api/extension/ComponentPersistenceDefinition {
+	public fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentType;Lkotlinx/serialization/KSerializer;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
+	public final fun getComponent ()Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentType;
+	public final fun getSerializer ()Lkotlinx/serialization/KSerializer;
+	public final fun getToDomain ()Lkotlin/jvm/functions/Function1;
+	public final fun getToDto ()Lkotlin/jvm/functions/Function1;
+}
+
+public abstract interface class com/doublemoon1119/mahjongcraft/format/persistence/api/extension/ComponentViewPersistenceConverter {
+	public abstract fun decode (Ljava/util/List;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentViewSet;
+	public abstract fun encode (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentViewSet;)Ljava/util/List;
+}
+
+public final class com/doublemoon1119/mahjongcraft/format/persistence/api/extension/ComponentViewPersistenceDefinition {
+	public fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentViewType;Lkotlinx/serialization/KSerializer;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
+	public final fun getSerializer ()Lkotlinx/serialization/KSerializer;
+	public final fun getToDomain ()Lkotlin/jvm/functions/Function1;
+	public final fun getToDto ()Lkotlin/jvm/functions/Function1;
+	public final fun getViewType ()Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentViewType;
+}
+
 public final class com/doublemoon1119/mahjongcraft/format/persistence/api/extension/DiscardEntryPersistenceDto {
 	public static final field Companion Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/DiscardEntryPersistenceDto$Companion;
 	public fun <init> (Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/IdentifiedTilePersistenceDto;ZLjava/util/List;)V
@@ -76,8 +102,8 @@ public final class com/doublemoon1119/mahjongcraft/format/persistence/api/extens
 }
 
 public final class com/doublemoon1119/mahjongcraft/format/persistence/api/extension/DiscardEntryPersistenceMapperKt {
-	public static final fun toDomain (Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/DiscardEntryPersistenceDto;Lcom/doublemoon1119/mahjongcraft/format/persistence/component/ComponentPersistenceConverter;)Lcom/doublemoon1119/mahjongcraft/logic/table/DiscardPile$DiscardEntry;
-	public static final fun toPersistenceDto (Lcom/doublemoon1119/mahjongcraft/logic/table/DiscardPile$DiscardEntry;Lcom/doublemoon1119/mahjongcraft/format/persistence/component/ComponentPersistenceConverter;)Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/DiscardEntryPersistenceDto;
+	public static final fun toDomain (Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/DiscardEntryPersistenceDto;Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/ComponentPersistenceConverter;)Lcom/doublemoon1119/mahjongcraft/logic/table/DiscardPile$DiscardEntry;
+	public static final fun toPersistenceDto (Lcom/doublemoon1119/mahjongcraft/logic/table/DiscardPile$DiscardEntry;Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/ComponentPersistenceConverter;)Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/DiscardEntryPersistenceDto;
 }
 
 public final class com/doublemoon1119/mahjongcraft/format/persistence/api/extension/HonorPersistenceValue : java/lang/Enum {
@@ -128,9 +154,14 @@ public final class com/doublemoon1119/mahjongcraft/format/persistence/api/extens
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
+public final class com/doublemoon1119/mahjongcraft/format/persistence/api/extension/IdentifiedTilePersistenceMapperKt {
+	public static final fun toDomain (Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/IdentifiedTilePersistenceDto;Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/ComponentPersistenceConverter;)Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;
+	public static final fun toPersistenceDto (Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/ComponentPersistenceConverter;)Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/IdentifiedTilePersistenceDto;
+}
+
 public abstract interface class com/doublemoon1119/mahjongcraft/format/persistence/api/extension/PersistenceConverter {
-	public abstract fun getComponentViews ()Lcom/doublemoon1119/mahjongcraft/format/persistence/component/ComponentViewPersistenceConverter;
-	public abstract fun getComponents ()Lcom/doublemoon1119/mahjongcraft/format/persistence/component/ComponentPersistenceConverter;
+	public abstract fun getComponentViews ()Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/ComponentViewPersistenceConverter;
+	public abstract fun getComponents ()Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/ComponentPersistenceConverter;
 	public abstract fun getDiscardPiles ()Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/PersistenceDtoConverter;
 	public abstract fun getExhaustiveDrawReasons ()Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/PersistenceDtoConverter;
 	public abstract fun getExtensionGameActions ()Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/PersistenceDtoConverter;
@@ -288,6 +319,11 @@ public final class com/doublemoon1119/mahjongcraft/format/persistence/api/extens
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
+public final class com/doublemoon1119/mahjongcraft/format/persistence/api/extension/TilePersistenceMapperKt {
+	public static final fun toDomain (Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/TilePersistenceDto;)Lcom/doublemoon1119/mahjongcraft/logic/base/Tile;
+	public static final fun toPersistenceDto (Lcom/doublemoon1119/mahjongcraft/logic/base/Tile;)Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/TilePersistenceDto;
+}
+
 public final class com/doublemoon1119/mahjongcraft/format/persistence/api/extension/TypedPersistenceDto {
 	public static final field Companion Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/TypedPersistenceDto$Companion;
 	public fun <init> (Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;)V
@@ -318,12 +354,12 @@ public final class com/doublemoon1119/mahjongcraft/format/persistence/api/extens
 
 public abstract interface class com/doublemoon1119/mahjongcraft/format/persistence/api/registration/ComponentPersistenceRegistrar {
 	public abstract fun getRegistrationKeys ()Ljava/util/Set;
-	public abstract fun register (Lcom/doublemoon1119/mahjongcraft/format/persistence/component/ComponentPersistenceDefinition;)V
+	public abstract fun register (Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/ComponentPersistenceDefinition;)V
 }
 
 public abstract interface class com/doublemoon1119/mahjongcraft/format/persistence/api/registration/ComponentViewPersistenceRegistrar {
 	public abstract fun getRegistrationKeys ()Ljava/util/Set;
-	public abstract fun register (Lcom/doublemoon1119/mahjongcraft/format/persistence/component/ComponentViewPersistenceDefinition;)V
+	public abstract fun register (Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/ComponentViewPersistenceDefinition;)V
 }
 
 public abstract interface class com/doublemoon1119/mahjongcraft/format/persistence/api/registration/PersistenceDtoRegistrar {
@@ -374,37 +410,11 @@ public final class com/doublemoon1119/mahjongcraft/format/persistence/component/
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public abstract interface class com/doublemoon1119/mahjongcraft/format/persistence/component/ComponentPersistenceConverter {
-	public abstract fun decode (Ljava/util/List;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;
-	public abstract fun encode (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;)Ljava/util/List;
-}
-
-public final class com/doublemoon1119/mahjongcraft/format/persistence/component/ComponentPersistenceDefinition {
-	public fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentType;Lkotlinx/serialization/KSerializer;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
-	public final fun getComponent ()Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentType;
-	public final fun getSerializer ()Lkotlinx/serialization/KSerializer;
-	public final fun getToDomain ()Lkotlin/jvm/functions/Function1;
-	public final fun getToDto ()Lkotlin/jvm/functions/Function1;
-}
-
 public final class com/doublemoon1119/mahjongcraft/format/persistence/component/ComponentUnitPersistenceDto {
 	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/format/persistence/component/ComponentUnitPersistenceDto;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 	public fun toString ()Ljava/lang/String;
-}
-
-public abstract interface class com/doublemoon1119/mahjongcraft/format/persistence/component/ComponentViewPersistenceConverter {
-	public abstract fun decode (Ljava/util/List;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentViewSet;
-	public abstract fun encode (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentViewSet;)Ljava/util/List;
-}
-
-public final class com/doublemoon1119/mahjongcraft/format/persistence/component/ComponentViewPersistenceDefinition {
-	public fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentViewType;Lkotlinx/serialization/KSerializer;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
-	public final fun getSerializer ()Lkotlinx/serialization/KSerializer;
-	public final fun getToDomain ()Lkotlin/jvm/functions/Function1;
-	public final fun getToDto ()Lkotlin/jvm/functions/Function1;
-	public final fun getViewType ()Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentViewType;
 }
 

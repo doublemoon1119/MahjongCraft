@@ -10,15 +10,15 @@ import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.TileValue
-import com.doublemoon1119.mahjongcraft.logic.base.internal.toPublicFaceView
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.logic.tile.component.resolution.internal.toPublicFaceView
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinSettlementIds
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiHandValueResult
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPointResult
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiWallProgress
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiWallProgress
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandValueResult
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiPointResult
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuResult
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
@@ -125,7 +125,7 @@ class RiichiWinSettlementDetailResolverTest {
     fun `yakuman win lists multipliers and the yakuman total`() {
         val state = FakeRiichiTableStateFactory.create(config = config)
         val result = RiichiHandValueResult(
-            yakuResults = listOf(RiichiYakuResult.doubleYakuman(RiichiYakuType.KokushiMusou13), RiichiYakuResult.yakuman(RiichiYakuType.Tenhou)),
+            yakuResults = listOf(RiichiYakuResult.doubleYakuman(RiichiYakuType.KokushiMusou13Wait), RiichiYakuResult.yakuman(RiichiYakuType.Tenhou)),
             totalHan = -3,
             totalFu = 0,
             pointResult = RiichiPointResult.Ron(96000),
@@ -136,7 +136,7 @@ class RiichiWinSettlementDetailResolverTest {
         assertEquals(
             expected = WinSettlementDetailValue.Entries(
                 entries = listOf(
-                    RiichiWinSettlementIds.yakumanEntry(RiichiYakuType.KokushiMusou13, 2),
+                    RiichiWinSettlementIds.yakumanEntry(RiichiYakuType.KokushiMusou13Wait, 2),
                     RiichiWinSettlementIds.yakumanEntry(RiichiYakuType.Tenhou, 1),
                 ),
             ),

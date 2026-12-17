@@ -3,19 +3,20 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.extension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterFace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropContent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.BuiltInAiCharacters
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.AiCharacterPreviewDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.AiCharacterPreviewHandle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.client.AiCharacterPreviewDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.client.AiCharacterPreviewHandle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.AiCharacterPreviewRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.TablePropPreviewRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.TablePropPreviewDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongBotEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongScoringStickEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TablePropTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongBotEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongScoringStickEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.TablePropTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.NativeMahjongClientExtension
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.stick.MahjongScoringStickDenomination
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.BuiltInTablePropDefinitions
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.toAssetKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.BuiltInTablePropDefinitions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
 import net.minecraft.world.entity.Entity
 
 /**
@@ -31,7 +32,7 @@ internal class BuiltInNativeMahjongClientExtension(
     override fun registerCharacterPreviews(registry: AiCharacterPreviewRegistrar) {
         registry.register(
             definition = AiCharacterPreviewDefinition(BuiltInAiCharacters.TILE_MASCOT_CAPABILITY_ID) { world, character ->
-                val model = MahjongBotEntity(world = world)
+                val model = MahjongBotEntity(type = ModEntities.mahjongBot, world = world)
                 model.faceAssetKey = (character.face as? AiCharacterFace.Tile)?.assetKey ?: model.faceAssetKey
                 object : AiCharacterPreviewHandle {
                     override val entity: Entity = model
@@ -49,7 +50,7 @@ internal class BuiltInNativeMahjongClientExtension(
             definition = TablePropPreviewDefinition(BuiltInTablePropDefinitions.SCORING_STICK) { world, target ->
                 val value = (target.content as? TablePropContent.CustomVariant)?.value
                 val denomination = MahjongScoringStickDenomination.entries.firstOrNull { it.points.toString() == value }
-                denomination?.let { MahjongScoringStickEntity(world = world).apply { this.denomination = it } }
+                denomination?.let { MahjongScoringStickEntity(type = ModEntities.mahjongScoringStick, world = world).apply { this.denomination = it } }
             },
         )
         registry.register(
@@ -59,7 +60,7 @@ internal class BuiltInNativeMahjongClientExtension(
                 if (content == null || appearance == null) {
                     null
                 } else {
-                    TablePropTileEntity(world = world).apply {
+                    TablePropTileEntity(type = ModEntities.tablePropTile, world = world).apply {
                         assetKey = content.face.toAssetKey(tileAssets)
                         appearanceId = appearance.id
                     }

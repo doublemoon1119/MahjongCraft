@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.logic.base
 
-import com.doublemoon1119.mahjongcraft.logic.table.opening.OpeningDiceRoll
 import kotlin.uuid.Uuid
 
 /**

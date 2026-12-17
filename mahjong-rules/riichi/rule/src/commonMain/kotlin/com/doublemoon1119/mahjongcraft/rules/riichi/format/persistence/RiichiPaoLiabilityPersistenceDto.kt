@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.format.persistence
 
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.RelativeDirectionPersistenceDto
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPaoLiability
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPaoLiability
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

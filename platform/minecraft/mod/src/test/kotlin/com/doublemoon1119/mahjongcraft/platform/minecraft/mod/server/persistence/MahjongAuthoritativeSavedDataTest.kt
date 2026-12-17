@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomParticipantIdentity
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoomParticipantIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeSavePublication
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
@@ -14,7 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterP
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.BuiltInAiCharacters
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readCompressedNbt
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledComponentValidator
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.failOnSkippedHistoryEvent

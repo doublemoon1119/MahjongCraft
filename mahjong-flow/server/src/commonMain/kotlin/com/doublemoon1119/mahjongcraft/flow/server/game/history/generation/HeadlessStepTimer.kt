@@ -9,7 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSnapshot
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
-import com.doublemoon1119.mahjongcraft.flow.server.state.HistoryRecordingObserver
+import com.doublemoon1119.mahjongcraft.flow.server.state.result.HistoryRecordingObserver
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot

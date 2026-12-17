@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.history.replay
 
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentViewSet
-import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
+import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 
 /**
  * 重播時一張牌目前的呈現結果，取自保存的呈現變化。

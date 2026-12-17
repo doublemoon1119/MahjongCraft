@@ -6,11 +6,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationSte
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TablePresentationSettlementListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPresentationProbe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPresentationSettlement
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ResolvedTableContext
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TableContextResolver
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.TablePresentationBusyTracker
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TablePresentationBusyTracker
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.ResolvedTableContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.TableContextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.findManagedTile
 import kotlinx.coroutines.CancellationException
 import kotlin.uuid.Uuid

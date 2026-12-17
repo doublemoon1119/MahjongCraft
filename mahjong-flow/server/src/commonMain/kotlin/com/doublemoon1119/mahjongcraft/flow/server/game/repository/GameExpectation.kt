@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.repository
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
-import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VersionedGame
 
 /** 條件式寫入範圍（見 [runWithExpectation]）比對權威對局的條件。 */
 internal sealed interface GameExpectation {

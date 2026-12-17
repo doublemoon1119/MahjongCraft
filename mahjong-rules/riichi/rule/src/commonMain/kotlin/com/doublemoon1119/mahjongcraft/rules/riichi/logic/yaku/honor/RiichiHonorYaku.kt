@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.honor
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiFuuro
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuResult
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
@@ -11,7 +11,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
  *
  * 包含以下役種：
  * - 場風 (Bakaze/RoundWind)：手牌中有與圈風相同的風牌刻子/槓
- * - 自風 (Tonmyakze/SeatWind)：手牌中有與自風相同的風牌刻子/槓
+ * - 自風 (Jikaze/SeatWind)：手牌中有與自風相同的風牌刻子/槓
  * - 役牌 (Yakuhai)：手牌中有三元牌（白、發、中）的刻子/槓，每種三元牌各自是一個役種
  *
  * @param handTiles 手牌中的牌（不含副露、不含和牌張，不含赤寶牌標記）。

@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.service
 
-import com.doublemoon1119.mahjongcraft.flow.api.extension.MeldPresentation
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.MeldPresentation
 import com.doublemoon1119.mahjongcraft.logic.base.Meld
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig

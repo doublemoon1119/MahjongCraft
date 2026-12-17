@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.membership.repository
 
-import com.doublemoon1119.mahjongcraft.flow.server.state.RawAuthoritativeWrite
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.RawAuthoritativeWrite
 import kotlin.uuid.Uuid
 
 /** 伺服器內玩家與場地唯一歸屬關係的權威存取介面。 */

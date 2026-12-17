@@ -4,7 +4,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharac
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatRequest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.AiCharacterHandle
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongBotEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongBotEntity
 
 /**
  * 內建角色保持面向牌桌，只提供出牌回饋。注視沿用介面的無動作預設。

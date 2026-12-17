@@ -17,7 +17,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugTilePreviewSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.text.DebugTextCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldCommandLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.showcase.WinCelebrationShowcaseRegistry
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
@@ -79,9 +81,11 @@ class DebugCommand internal constructor(
 
     /** 建立完整的 debug 指令樹。 */
     internal fun build(): LiteralArgumentBuilder<CommandSourceStack> {
-        val commands = DebugWorldCommands(WorldCommandLookup(holder))
+        val lookup = WorldCommandLookup(holder)
+
+        fun <T> commands(handler: (DebugWorldServices) -> T): WorldCommands<T> = lookup.select { handler(it.debugServices()) }
         val presentation = DebugPresentationCommand.Tree(
-            commands = commands,
+            commands = commands { it.presentation },
             showcaseRegistry = showcaseRegistry,
             exhaustiveDrawReasonDisplayNameRegistry = exhaustiveDrawReasonDisplayNameRegistry,
             tilePreviewSupport = tilePreviewSupport,
@@ -89,30 +93,38 @@ class DebugCommand internal constructor(
         return literal(MinecraftModMetadata.MOD_ID).then(
             literal(DEBUG_SUBCOMMAND)
                 .requires { it.hasPermission(OP_PERMISSION_LEVEL) }
-                .then(DebugScenarioCommand.build(commands, scenarioRegistry))
+                .then(DebugScenarioCommand.build(commands { it.scenario }, scenarioRegistry))
                 .then(presentation.buildWinCommand())
                 .then(presentation.buildShowcaseCommand())
-                .then(DebugAnimationCommand.buildDiceCommand(commands))
-                .then(DebugAnimationCommand.buildDealCommand(commands, tilePreviewSupport))
-                .then(DebugAnimationCommand.buildDrawCommand(commands, tilePreviewSupport))
-                .then(DebugAnimationCommand.buildDiscardCommand(commands, tilePreviewSupport))
+                .then(DebugAnimationCommand.buildDiceCommand(commands { it.animation }))
+                .then(DebugAnimationCommand.buildDealCommand(commands { it.animation }, tilePreviewSupport))
+                .then(DebugAnimationCommand.buildDrawCommand(commands { it.animation }, tilePreviewSupport))
+                .then(DebugAnimationCommand.buildDiscardCommand(commands { it.animation }, tilePreviewSupport))
                 .then(presentation.buildExhaustiveDrawSettlementCommand())
-                .then(DebugTextCommand.buildHoveredTextCommand(commands))
+                .then(DebugTextCommand.buildHoveredTextCommand(commands { it.text }))
                 .then(presentation.buildWinSettlementCommand())
                 .then(presentation.buildMatchSettlementCommand())
-                .then(DebugProgressionCommand.buildMatchProgressionCommand(commands))
-                .then(DebugDecisionCommand.buildDecisionHudCommand(commands))
-                .then(DebugAnimationCommand.buildMeldCommand(commands, tilePreviewSupport))
+                .then(DebugProgressionCommand.buildMatchProgressionCommand(commands { it.progression }))
+                .then(DebugDecisionCommand.buildDecisionHudCommand(commands { it.decision }))
+                .then(DebugAnimationCommand.buildMeldCommand(commands { it.animation }, tilePreviewSupport))
                 .then(presentation.buildContinuingWinCommand())
                 .then(presentation.buildWinShowcaseOverrideCommand())
-                .then(DebugDecisionCommand.buildRuleDecisionCommand(commands))
-                .then(DebugRoundCommand.buildRoundCommand(commands))
-                .then(DebugRoomCommand.build(commands))
-                .then(DebugHistoryCommand.build(commands))
-                .then(DebugStressCommand.build(commands))
-                .then(DebugSeatedParticipantCommand.build(commands)),
+                .then(DebugDecisionCommand.buildRuleDecisionCommand(commands { it.decision }))
+                .then(DebugRoundCommand.buildRoundCommand(commands { it.round }))
+                .then(DebugRoomCommand.build(commands { it.room }))
+                .then(DebugHistoryCommand.build(commands { it.history }))
+                .then(DebugStressCommand.build(commands { it.stress }))
+                .then(DebugSeatedParticipantCommand.build(commands { it.seatedParticipant })),
         )
     }
+
+    /**
+     * 取得存檔組裝時附加的 debug 處理物件。
+     *
+     * @return debug 處理物件。
+     * @throws IllegalStateException 所屬存檔沒有附加 debug 處理物件時拋出。
+     */
+    private fun WorldRuntime.debugServices(): DebugWorldServices = checkNotNull(attachment(DebugWorldServices.KEY)) { "The open world has no debug services attached" }
 
     private companion object {
         /** debug 指令樹要求的最低權限等級。 */

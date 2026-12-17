@@ -2,15 +2,15 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
-import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.rule.DebugNotenDeclarationRiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RIICHI_GAME_ACTION
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDeclarationKind
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiDeclaration
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiDeclarationEffect
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RIICHI_GAME_ACTION
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDeclarationKind
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.riichiDeclaration
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.riichiDeclarationEffect
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import kotlin.test.Test
 import kotlin.test.assertEquals

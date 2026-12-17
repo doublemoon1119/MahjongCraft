@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.stress
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionExecutor
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionObserver
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionOutcome
+import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AiDecisionExecutor
+import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AiDecisionObserver
+import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AiDecisionOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressAiDecisions
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi

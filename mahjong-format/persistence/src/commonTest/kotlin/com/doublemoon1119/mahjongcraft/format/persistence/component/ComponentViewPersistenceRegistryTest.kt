@@ -1,5 +1,8 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.component
 
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.ComponentViewPersistenceDefinition
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toDomain
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.component.platform.ComponentViewPersistenceRegistry
 import com.doublemoon1119.mahjongcraft.format.persistence.core.UnregisteredPersistenceTypeException
 import com.doublemoon1119.mahjongcraft.format.persistence.core.persistenceJson
@@ -10,7 +13,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentViewSet
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentViewType
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiTableComponentViews
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiTableComponentViews
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileComponentViews
 import kotlin.test.Test
 import kotlin.test.assertEquals

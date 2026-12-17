@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.api.event
 
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import kotlin.jvm.JvmSynthetic
 import kotlin.uuid.Uuid
 

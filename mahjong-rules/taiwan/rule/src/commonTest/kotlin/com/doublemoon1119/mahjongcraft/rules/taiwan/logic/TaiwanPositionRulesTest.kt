@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileValue
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.module.DeclarationEffect
 import com.doublemoon1119.mahjongcraft.logic.module.PositionView
@@ -11,7 +12,13 @@ import com.doublemoon1119.mahjongcraft.logic.module.WinValue
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.action.TAIWAN_DECLARE_READY_ACTION
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanPlayerComponentViews
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanPlayerComponents
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanReadyKind
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.testing.toTaiwanSnapshotForTests
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory

@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.room
 
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomParticipantIdentity
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoomParticipantIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomSnapshot
-import com.doublemoon1119.mahjongcraft.platform.minecraft.character.SeatedParticipantSources
+import com.doublemoon1119.mahjongcraft.platform.minecraft.participant.SeatedParticipantSources
 import kotlin.uuid.Uuid
 
 /**

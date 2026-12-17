@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.text
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionValidator
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import kotlin.uuid.Uuid
 
 /**

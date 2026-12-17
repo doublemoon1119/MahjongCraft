@@ -3,10 +3,10 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.UNKNOWN_TILE_ASSET_KEY
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.tileTextureResourceId
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.toAssetKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.UNKNOWN_TILE_ASSET_KEY
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.tileTextureResourceId
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
 import net.minecraft.client.gui.Font
 import net.minecraft.locale.Language
 import net.minecraft.network.chat.Style

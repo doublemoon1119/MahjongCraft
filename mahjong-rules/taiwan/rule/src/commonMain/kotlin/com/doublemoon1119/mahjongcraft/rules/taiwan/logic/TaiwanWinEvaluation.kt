@@ -4,6 +4,16 @@ import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.action.TaiwanWinAvailability
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanPlayerComponents
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanWinSituation
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPlayerTileAreaIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.declaration.TaiwanReadyDeclarationRules
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower.TAIWAN_REVEAL_FLOWER_ACTION
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanHandValueCalculator
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanHandValueContextCalculator
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanHandValueResult
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
 
 /**

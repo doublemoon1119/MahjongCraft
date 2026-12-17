@@ -3,9 +3,10 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropContent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTarget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.TablePropKind
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongScoringStickEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongScoringStickEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.stick.MahjongScoringStickDenomination
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.BuiltInTablePropDefinitions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.BuiltInTablePropDefinitions
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.AABB
@@ -33,7 +34,7 @@ object ScoringStickTablePropKind : TablePropKind {
     override fun create(world: ServerLevel, target: TablePropTarget): Entity? {
         val denomination = MahjongScoringStickDenomination.entries.firstOrNull { it.points.toString() == (target.content as? TablePropContent.CustomVariant)?.value }
             ?: return null
-        return MahjongScoringStickEntity(world = world).apply {
+        return MahjongScoringStickEntity(type = ModEntities.mahjongScoringStick, world = world).apply {
             tablePropRuleModuleId = target.ruleModuleId
             moveTo(target.x, target.y, target.z, target.yaw, 0.0f)
             tablePropPlacementId = target.id

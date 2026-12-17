@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.logic.tile.component
 
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import kotlin.uuid.Uuid
 
 /**

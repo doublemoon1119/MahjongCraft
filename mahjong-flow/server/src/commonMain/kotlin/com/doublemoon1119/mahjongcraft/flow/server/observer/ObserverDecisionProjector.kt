@@ -5,8 +5,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.error.platform.isIsolatableIn
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverDecisionPrompt
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.ActiveDecisionTimer
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.ActiveDecisionTimer
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionAuthorityResolver
 import kotlin.uuid.Uuid
 
 /**

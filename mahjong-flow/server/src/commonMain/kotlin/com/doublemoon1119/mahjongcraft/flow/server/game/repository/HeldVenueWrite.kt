@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.repository
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
-import com.doublemoon1119.mahjongcraft.flow.server.state.UnavailableVenueWrite
-import com.doublemoon1119.mahjongcraft.flow.server.state.VenueCommitReceipt
-import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
-import com.doublemoon1119.mahjongcraft.flow.server.state.collectingCommitReceipts
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.UnavailableVenueWrite
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueCommitReceipt
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueWriteProof
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.collectingCommitReceipts
 import kotlin.uuid.Uuid
 
 /**

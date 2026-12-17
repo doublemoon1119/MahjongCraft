@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.logic.table.seat
 
-import com.doublemoon1119.mahjongcraft.logic.table.opening.OpeningDiceRoll
-import com.doublemoon1119.mahjongcraft.logic.table.opening.WallOpening
+import com.doublemoon1119.mahjongcraft.logic.base.OpeningDiceRoll
+import com.doublemoon1119.mahjongcraft.logic.table.layout.WallOpening
 import kotlin.uuid.Uuid
 
 /**

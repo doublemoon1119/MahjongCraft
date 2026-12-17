@@ -8,13 +8,13 @@ import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettlementKind
 import com.doublemoon1119.mahjongcraft.flow.api.event.RoundWinDetail
 import com.doublemoon1119.mahjongcraft.flow.api.event.RuleResultsResolvedEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.WinGroupSource
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInMatchEndReasonIds
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.achievement.GameAchievementResolver
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.server.RiichiGameEventPublicMarkerIds
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
 import kotlin.uuid.Uuid
 

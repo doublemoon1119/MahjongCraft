@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.logic.judgment
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileValue
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 
 /**
  * 手牌價值計算所需的上下文資訊介面。

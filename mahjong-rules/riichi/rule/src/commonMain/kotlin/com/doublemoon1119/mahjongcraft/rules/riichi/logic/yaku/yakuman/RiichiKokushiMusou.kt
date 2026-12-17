@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.yakuman
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiHandDecomposer
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandDecomposer
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiHandStructure
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuResult
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
@@ -49,7 +49,7 @@ fun calculateRiichiKokushiMusou(
     // 一般國士無雙：胡牌張與雀頭不同（表示本來就有 1 個對子 + 12 張單張）
     return if (winningTile == kokushiMusou.headTile) {
         // 國士無雙十三面 - 雙倍役滿
-        RiichiYakuResult.doubleYakuman(RiichiYakuType.KokushiMusou13)
+        RiichiYakuResult.doubleYakuman(RiichiYakuType.KokushiMusou13Wait)
     } else {
         // 一般國士無雙 - 役滿
         RiichiYakuResult.yakuman(RiichiYakuType.KokushiMusou)

@@ -1,7 +1,5 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.api.extension
 
-import com.doublemoon1119.mahjongcraft.format.persistence.component.ComponentPersistenceConverter
-import com.doublemoon1119.mahjongcraft.format.persistence.component.ComponentViewPersistenceConverter
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig

@@ -3,10 +3,10 @@ package com.doublemoon1119.mahjongcraft.logic.tile.component.internal
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponents
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileAreaEntry
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileFaceAccess
-import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 /**
  * 提供一般牌區的姿態與公開預設，規則可以明確替換某區預設。

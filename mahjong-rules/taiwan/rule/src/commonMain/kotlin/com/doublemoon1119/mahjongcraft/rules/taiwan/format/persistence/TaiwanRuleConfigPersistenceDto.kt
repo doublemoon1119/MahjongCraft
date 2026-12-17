@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.format.persistence
 
 import com.doublemoon1119.mahjongcraft.format.persistence.api.config.MultiRonPolicyPersistenceDto
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

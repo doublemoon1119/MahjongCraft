@@ -2,20 +2,20 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AutomatedAdvanceManager
+import com.doublemoon1119.mahjongcraft.flow.server.game.command.AutomatedAdvanceManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ForceEndRoundUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.usecase.ForcedRoundEndResult
+import com.doublemoon1119.mahjongcraft.flow.server.game.round.ForceEndRoundUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.game.round.ForcedRoundEndResult
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.ForcedRoundEndValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.DebugOptionParse
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.debugOptionErrorMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.debugOptionSuggestions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPlayerTableScope
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.suggestAsync
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.suggestAsync
 import com.mojang.brigadier.arguments.StringArgumentType
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.suggestion.Suggestions
@@ -103,15 +103,15 @@ class DebugRoundCommand(
          * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
          * @return 包含強制結束本局的指令節點。
          */
-        fun buildRoundCommand(commands: DebugWorldCommands): LiteralArgumentBuilder<CommandSourceStack> = literal(ROUND_SUBCOMMAND)
+        fun buildRoundCommand(commands: WorldCommands<DebugRoundCommand>): LiteralArgumentBuilder<CommandSourceStack> = literal(ROUND_SUBCOMMAND)
             .then(
                 literal(END_SUBCOMMAND)
-                    .executes { context -> commands.execute(context.source) { it.round.endRound(context.source, optionsText = null) } }
+                    .executes { context -> commands.execute(context.source) { it.endRound(context.source, optionsText = null) } }
                     .then(
                         argument(OPTIONS_ARGUMENT, StringArgumentType.greedyString())
-                            .suggests { context, builder -> commands.suggest(context.source, builder) { it.round.suggestOptions(context.source, builder) } }
+                            .suggests { context, builder -> commands.suggest(context.source, builder) { it.suggestOptions(context.source, builder) } }
                             .executes { context ->
-                                commands.execute(context.source) { it.round.endRound(context.source, StringArgumentType.getString(context, OPTIONS_ARGUMENT)) }
+                                commands.execute(context.source) { it.endRound(context.source, StringArgumentType.getString(context, OPTIONS_ARGUMENT)) }
                             },
                     ),
             )

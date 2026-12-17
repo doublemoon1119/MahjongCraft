@@ -1,25 +1,25 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.toDomain
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.toDomain
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.toDomain
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.TilePoseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.toDomain
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
-import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
-import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePoseState
+import com.doublemoon1119.mahjongcraft.logic.table.TilePose
+import com.doublemoon1119.mahjongcraft.logic.table.TilePoseState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TableTileLayoutProfile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.ArrangedTile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongMeldTileGroup
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallProjectionContext
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallSideLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TableArrangementState
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TableTileArrangement
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TableTileArrangementInput
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongMeldTileGroup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileWallProjectionContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileWallSideLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableArrangementState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileArrangement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileArrangementInput
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.ArrangedTile
 import kotlin.uuid.Uuid
 
 /**

@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.character.ResultNamesPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.ResultMatchKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.RoundResultKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.participant.ResultNamesPayload
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

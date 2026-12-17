@@ -7,8 +7,8 @@ import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModel
 import com.doublemoon1119.mahjongcraft.ai.api.extension.ReadingDepth
 import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
+import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 
 /**

@@ -1,16 +1,16 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile
 
-import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
+import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.MahjongAnimationSounds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.AnimatedMahjongEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTilePose
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandRevealSteps
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallPlacement
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PlannedTileMotion
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PlannedTileMotionSteps
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.HandRevealSteps
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.PlannedTileMotion
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.PlannedTileMotionSteps
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 
 /**
  * 麻將牌各種動畫（開局發牌、摸牌、捨牌、鳴牌、胡牌慶祝演出的理牌重排與倒牌）的單張牌排程邏輯。
@@ -32,7 +32,7 @@ object TileAnimationSteps {
      * - 起飛終點高度（`peakY`）是牌目前高度（`wallY`）加上 [DEAL_LIFT_HEIGHT]，不統一對齊 [finalPlacement] 的高度。
      *   同一批兩墩牌的上下兩層高度不同，用同一個絕對高度會讓兩層在起飛途中收斂到同一高度，看起來像下層的牌消失。
      *   相對原高度往上抬固定量，兩層的高度差維持不變。
-     * - 起飛播完的瞬間，牌隱形並重新排列到手牌列上空。接著維持 [MahjongTileTableLayout.DEAL_SNAP_GAP_TICKS] 的隱形，
+     * - 起飛播完的瞬間，牌隱形並重新排列到手牌列上空。接著維持 [MahjongTileMotionTimings.DEAL_SNAP_GAP_TICKS] 的隱形，
      *   讓重新排成一列看起來是一個轉場，不是無縫瞬移。
      * - 翻牌那一刻牌背仍朝上，先瞬間換到 [postFlipPlacement] 再原地翻起。它可能與 [finalPlacement] 不同格，
      *   見 `MahjongInitialDealPresentation` KDoc。背面朝上的牌外觀相同，換位看不出來。
@@ -64,9 +64,9 @@ object TileAnimationSteps {
         val wallZ = tile.z
         val wallYaw = tile.yRot
         val peakY = wallY + DEAL_LIFT_HEIGHT
-        val snapGapEndGameTime = liftAbsoluteGameTime + MahjongTileTableLayout.DEAL_LIFT_DURATION_TICKS +
-            MahjongTileTableLayout.DEAL_SNAP_GAP_TICKS
-        val viewingEndGameTime = flipAbsoluteGameTime + MahjongTileTableLayout.DEAL_FLIP_DURATION_TICKS +
+        val snapGapEndGameTime = liftAbsoluteGameTime + MahjongTileMotionTimings.DEAL_LIFT_DURATION_TICKS +
+            MahjongTileMotionTimings.DEAL_SNAP_GAP_TICKS
+        val viewingEndGameTime = flipAbsoluteGameTime + MahjongTileMotionTimings.DEAL_FLIP_DURATION_TICKS +
             DEAL_VIEWING_BUFFER_TICKS
         tile.enqueueAll(
             steps = buildList {
@@ -77,7 +77,7 @@ object TileAnimationSteps {
                         elements = listOf(
                             AnimationStep.Teleport(wallX, peakY, wallZ, wallYaw),
                             AnimationStep.PlayMotion(
-                                durationTicks = MahjongTileTableLayout.DEAL_LIFT_DURATION_TICKS,
+                                durationTicks = MahjongTileMotionTimings.DEAL_LIFT_DURATION_TICKS,
                                 arcHeight = 0.0,
                                 startOffsetX = 0.0,
                                 startOffsetY = wallY - peakY,
@@ -91,7 +91,7 @@ object TileAnimationSteps {
                             AnimationStep.Custom(MahjongTilePose.FACE_DOWN),
                             AnimationStep.SetInvisible(false),
                             AnimationStep.PlayMotion(
-                                durationTicks = MahjongTileTableLayout.DEAL_DROP_DURATION_TICKS,
+                                durationTicks = MahjongTileMotionTimings.DEAL_DROP_DURATION_TICKS,
                                 arcHeight = 0.0,
                                 startOffsetX = 0.0,
                                 startOffsetY = peakY - finalPlacement.y,
@@ -106,7 +106,7 @@ object TileAnimationSteps {
                     add(AnimationStep.Teleport(finalPlacement.x, finalPlacement.y, finalPlacement.z, finalPlacement.yaw))
                     add(AnimationStep.Custom(MahjongTilePose.FACE_DOWN))
                     add(AnimationStep.SetInvisible(false))
-                    add(dropMotion(MahjongTileTableLayout.DRAW_LIFT_HEIGHT, MahjongTilePose.FACE_DOWN))
+                    add(dropMotion(MahjongTileMotionTimings.DRAW_LIFT_HEIGHT, MahjongTilePose.FACE_DOWN))
                 }
                 add(AnimationStep.WaitUntil(flipAbsoluteGameTime))
                 if (playFlipSound) add(handTurnSound(flipAbsoluteGameTime))
@@ -120,7 +120,7 @@ object TileAnimationSteps {
                         ),
                         AnimationStep.Custom(endPose),
                         AnimationStep.PlayMotion(
-                            durationTicks = MahjongTileTableLayout.DEAL_FLIP_DURATION_TICKS,
+                            durationTicks = MahjongTileMotionTimings.DEAL_FLIP_DURATION_TICKS,
                             arcHeight = 0.0,
                             startOffsetX = 0.0,
                             startOffsetY = 0.0,
@@ -178,7 +178,7 @@ object TileAnimationSteps {
 
     /** 從目的地正上方落下，在既定桌面格位結束。 */
     private fun dropMotion(height: Double, pose: MahjongTilePose): AnimationStep.PlayMotion = AnimationStep.PlayMotion(
-        durationTicks = MahjongTileTableLayout.DRAW_DROP_DURATION_TICKS,
+        durationTicks = MahjongTileMotionTimings.DRAW_DROP_DURATION_TICKS,
         arcHeight = 0.0,
         startOffsetX = 0.0,
         startOffsetY = height,

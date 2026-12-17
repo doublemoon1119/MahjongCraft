@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.yakuman
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiHandDecomposer
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiHandValueCalculator
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandDecomposer
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandValueCalculator
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiHandValueCalculatorTestBase
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiHandValueContextFactory
@@ -105,7 +105,7 @@ class RiichiKokushiMusouTest : RiichiHandValueCalculatorTestBase() {
         }
 
         assertTrue(result.isNotEmpty(), "Should be Kokushi Musou 13-men")
-        assertTrue(result.all { it.yaku == RiichiYakuType.KokushiMusou13 }, "Yaku type should be KokushiMusou13")
+        assertTrue(result.all { it.yaku == RiichiYakuType.KokushiMusou13Wait }, "Yaku type should be KokushiMusou13Wait")
         assertTrue(result.all { it.isDoubleYakuman }, "Should be double yakuman")
         assertTrue(result.all { it.han == -2 }, "Han should be -2 for double yakuman")
     }
@@ -213,6 +213,6 @@ class RiichiKokushiMusouTest : RiichiHandValueCalculatorTestBase() {
         assertTrue(result.isYakuman, "Should be yakuman")
         assertEquals(-2, result.totalHan, "Total han should be -2 for double yakuman")
         assertEquals(1, result.yakuResults.size, "Should have 1 yaku result")
-        assertEquals(RiichiYakuType.KokushiMusou13, result.yakuResults[0].yaku, "Yaku should be KokushiMusou13")
+        assertEquals(RiichiYakuType.KokushiMusou13Wait, result.yakuResults[0].yaku, "Yaku should be KokushiMusou13Wait")
     }
 }

@@ -2,33 +2,34 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.show
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.format.protocol.message.RoomActionDto
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.entity.MahjongTableBlockEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.AutotestContext
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.AutotestTable
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.AutotestWorldServices
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.RequestedStart
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.ensureGameRunning
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.offeredActions
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.submit
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.waitForAction
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.waitUntilTableIdle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.RequestedStart
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.offeredActions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.submit
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitForAction
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitUntilTableIdle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.addClientOnlyEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.hasRenderedAllTerrain
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.sendToServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTableOccupancyKind
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongStoolSeatEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinCelebrationEffectEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration.WinCelebrationEffectEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongStoolSeatEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
 import kotlinx.coroutines.CompletableDeferred
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
@@ -531,7 +532,7 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         if (!context.check("The player sits on a stool", seat != null) || seat == null) return false
         val center = Vec3.atBottomCenterOf(site)
         val yaw = Math.toDegrees(atan2(-(center.x - seat.x), center.z - seat.z)).toFloat()
-        val standInSeat = MahjongStoolSeatEntity(world = level).apply { moveTo(seat.x, seat.y, seat.z, yaw, 0f) }
+        val standInSeat = MahjongStoolSeatEntity(type = ModEntities.mahjongStoolSeat, world = level).apply { moveTo(seat.x, seat.y, seat.z, yaw, 0f) }
         addClientOnlyEntity(level, standInSeat)
         val standIn = ShowcaseStandIn(level).apply {
             moveTo(seat.x, seat.y, seat.z, yaw, STAND_IN_PITCH)
@@ -811,7 +812,7 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         const val LIGHTNING_CAPTURE_DELAY_TICKS = 2
 
         /** 和牌特效開始後第幾個遊戲刻截圖，對應閃電落下、電流往外擴散的畫面。 */
-        const val WIN_CAPTURE_TICK = MahjongTileTableLayout.WIN_LIGHTNING_START_TICK + LIGHTNING_CAPTURE_DELAY_TICKS
+        const val WIN_CAPTURE_TICK = MahjongTileMotionTimings.WIN_LIGHTNING_START_TICK + LIGHTNING_CAPTURE_DELAY_TICKS
 
         /** 一個區塊的寬度，單位為方塊。 */
         const val CHUNK_SIZE = 16.0

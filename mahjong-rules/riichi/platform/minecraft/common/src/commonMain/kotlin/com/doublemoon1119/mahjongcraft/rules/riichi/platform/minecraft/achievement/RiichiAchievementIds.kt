@@ -49,10 +49,10 @@ object RiichiAchievementIds {
         RiichiYakuType.KokushiMusou to MahjongCraftMetadata.id("riichi/yakuman/kokushi_musou"),
         RiichiYakuType.ChurenPoto to MahjongCraftMetadata.id("riichi/yakuman/churen_poto"),
         RiichiYakuType.Tsuuiisou to MahjongCraftMetadata.id("riichi/yakuman/tsuuiisou"),
-        RiichiYakuType.Ryuuuiisou to MahjongCraftMetadata.id("riichi/yakuman/ryuuiisou"),
+        RiichiYakuType.Ryuuiisou to MahjongCraftMetadata.id("riichi/yakuman/ryuuiisou"),
         RiichiYakuType.Suuankou to MahjongCraftMetadata.id("riichi/yakuman/suuankou"),
-        RiichiYakuType.Sukantsu to MahjongCraftMetadata.id("riichi/yakuman/suukantsu"),
-        RiichiYakuType.Shousuushi to MahjongCraftMetadata.id("riichi/yakuman/shousuushii"),
+        RiichiYakuType.Suukantsu to MahjongCraftMetadata.id("riichi/yakuman/suukantsu"),
+        RiichiYakuType.Shousuushii to MahjongCraftMetadata.id("riichi/yakuman/shousuushii"),
         RiichiYakuType.Daisangen to MahjongCraftMetadata.id("riichi/yakuman/daisangen"),
         RiichiYakuType.Chinroutou to MahjongCraftMetadata.id("riichi/yakuman/chinroutou"),
         RiichiYakuType.Tenhou to MahjongCraftMetadata.id("riichi/yakuman/tenhou"),
@@ -61,8 +61,8 @@ object RiichiAchievementIds {
 
     /** 雙倍役滿役種的成果 ID。 */
     private val DOUBLE_YAKUMAN_IDS: Map<RiichiYakuType, String> = mapOf(
-        RiichiYakuType.KokushiMusou13 to MahjongCraftMetadata.id("riichi/yakuman/kokushi_musou_13_wait"),
-        RiichiYakuType.ChurenPoto9 to MahjongCraftMetadata.id("riichi/yakuman/junsei_churen_poto"),
+        RiichiYakuType.KokushiMusou13Wait to MahjongCraftMetadata.id("riichi/yakuman/kokushi_musou_13_wait"),
+        RiichiYakuType.JunseiChurenPoto to MahjongCraftMetadata.id("riichi/yakuman/junsei_churen_poto"),
         RiichiYakuType.SuuankouTanki to MahjongCraftMetadata.id("riichi/yakuman/suuankou_tanki"),
         RiichiYakuType.Daisuushii to MahjongCraftMetadata.id("riichi/yakuman/daisuushii"),
     )

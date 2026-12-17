@@ -1,10 +1,11 @@
 package com.doublemoon1119.mahjongcraft.logic.tile.component
 
-import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentPatch
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentType
+import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
+import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

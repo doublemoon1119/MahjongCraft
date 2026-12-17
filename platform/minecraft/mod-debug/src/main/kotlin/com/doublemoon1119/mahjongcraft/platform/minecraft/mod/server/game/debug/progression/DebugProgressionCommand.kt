@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.progression
 
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.MatchProgressionContext
 import com.doublemoon1119.mahjongcraft.logic.table.MatchRoundPhase
@@ -8,13 +9,12 @@ import com.doublemoon1119.mahjongcraft.logic.table.MatchRoundPosition
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftModMetadata
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPlayerTableScope
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameLength
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiMatchProgressionPolicy
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiGameLength
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands.literal
@@ -183,11 +183,11 @@ class DebugProgressionCommand(
          * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
          * @return 包含各預覽情境的指令節點。
          */
-        fun buildMatchProgressionCommand(commands: DebugWorldCommands): LiteralArgumentBuilder<CommandSourceStack> = literal(MATCH_PROGRESSION_SUBCOMMAND).then(
+        fun buildMatchProgressionCommand(commands: WorldCommands<DebugProgressionCommand>): LiteralArgumentBuilder<CommandSourceStack> = literal(MATCH_PROGRESSION_SUBCOMMAND).then(
             MatchProgressionPreview.entries.fold(literal(RIICHI_ARGUMENT)) { node, preview ->
                 node.then(
                     literal(preview.commandName).executes { context ->
-                        commands.execute(context.source) { it.progression.previewMatchProgression(context.source, preview) }
+                        commands.execute(context.source) { it.previewMatchProgression(context.source, preview) }
                     },
                 )
             },

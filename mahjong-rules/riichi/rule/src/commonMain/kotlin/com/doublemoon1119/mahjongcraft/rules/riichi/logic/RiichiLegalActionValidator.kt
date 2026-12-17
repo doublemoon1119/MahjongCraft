@@ -17,7 +17,24 @@ import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.util.isHonor
 import com.doublemoon1119.mahjongcraft.logic.util.isTerminal
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RIICHI_GAME_ACTION
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RIICHI_PULL_NORTH_GAME_ACTION
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RiichiClosedKanStructure
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RIICHI_STICK_POINTS
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPlayerComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.RiichiShantenCalculator
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.isRiichiFirstGoAround
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.riichiDeclaration
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.riichiFuritenTiles
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.riichiPotHasRoomForStick
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandValueCalculator
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandValueContextCalculator
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiQualifyingHan
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.qualifyingHan
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.wall.RiichiSupplementalDrawPolicy
 
 /**
  * 日本麻將規則的合法動作判定器。

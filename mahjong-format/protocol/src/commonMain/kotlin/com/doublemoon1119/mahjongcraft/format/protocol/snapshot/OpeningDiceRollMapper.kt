@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.snapshot
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
-import com.doublemoon1119.mahjongcraft.logic.table.opening.DiceRollResult
-import com.doublemoon1119.mahjongcraft.logic.table.opening.OpeningDiceRoll
+import com.doublemoon1119.mahjongcraft.logic.base.DiceRollResult
+import com.doublemoon1119.mahjongcraft.logic.base.OpeningDiceRoll
 
 /** 將領域擲骰結果轉成網路 DTO。 */
 fun OpeningDiceRoll.toDto(): OpeningDiceRollDto = OpeningDiceRollDto(

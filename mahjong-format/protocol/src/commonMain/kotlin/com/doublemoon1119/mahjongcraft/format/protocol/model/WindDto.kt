@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.model
 
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import kotlinx.serialization.Serializable
 
 /** [Wind] 的網路 DTO。 */

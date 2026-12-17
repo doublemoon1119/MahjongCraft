@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.example.minecraft.mod.character.client
 
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.character.ExampleActors
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.AiCharacterPreviewHandle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.client.AiCharacterPreviewHandle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.client.AiCharacterPreviewProvider
 import net.minecraft.world.entity.Entity
 

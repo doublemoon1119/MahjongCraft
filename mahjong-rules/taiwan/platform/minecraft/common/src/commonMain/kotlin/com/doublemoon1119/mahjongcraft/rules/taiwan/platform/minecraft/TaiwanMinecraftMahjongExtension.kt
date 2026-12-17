@@ -67,15 +67,16 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileLabelText
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanDiscardReadinessAnalyzer
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanGameAction
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanPlayerTileAreaIds
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanPublicIndicatorIds
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanReadyKind
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.action.TaiwanGameAction
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanReadyKind
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPlayerTileAreaIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPublicIndicatorIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.achievement.TaiwanGameAchievementResolver
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.catalogue.TaiwanCatalogueProvider
+import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.text.TaiwanTranslationKeys
 
 /**
  * 台麻的 Minecraft 呈現整合，與平台無關的台麻 extension 使用同一個 extension ID。

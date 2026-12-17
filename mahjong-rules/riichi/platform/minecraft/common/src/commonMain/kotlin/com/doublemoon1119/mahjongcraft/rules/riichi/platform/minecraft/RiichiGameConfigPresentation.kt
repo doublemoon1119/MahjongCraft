@@ -13,10 +13,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigLoc
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigVariantDefinition
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameLength
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiScoreConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiGameLength
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiScoreConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.text.RiichiGameConfigTranslationKeys
 
 /** 日麻設定畫面的 schema：規則與分數欄位可編輯。共用流程欄位由 registry 登記時附加。 */
 internal fun riichiGameConfigPresentation(): GameConfigPresentationDefinition = GameConfigPresentationDefinition(

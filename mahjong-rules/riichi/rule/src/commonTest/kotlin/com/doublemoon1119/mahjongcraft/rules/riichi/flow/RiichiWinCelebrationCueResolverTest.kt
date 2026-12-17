@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.flow
 
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiHandValueResult
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPointResult
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandValueResult
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiPointResult
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuResult
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledWinCelebrationCueResolverRegistry
@@ -53,10 +53,10 @@ class RiichiWinCelebrationCueResolverTest {
     /** 古役役滿和一般役滿一樣列出展示理由。 */
     @Test
     fun `lists local yakuman`() {
-        val result = resultOf(RiichiYakuResult.yakuman(RiichiYakuType.Renhou), RiichiYakuResult.doubleYakuman(RiichiYakuType.Daichisei), RiichiYakuResult.yakuman(RiichiYakuType.IshinoUeSannen))
+        val result = resultOf(RiichiYakuResult.yakuman(RiichiYakuType.Renhou), RiichiYakuResult.doubleYakuman(RiichiYakuType.Daichisei), RiichiYakuResult.yakuman(RiichiYakuType.IshiNoUeNiMoSannen))
 
         assertEquals(
-            expected = listOf("mahjongcraft:riichi/yakuman/daichisei", "mahjongcraft:riichi/yakuman/renhou", "mahjongcraft:riichi/yakuman/ishino_ue_sannen"),
+            expected = listOf("mahjongcraft:riichi/yakuman/daichisei", "mahjongcraft:riichi/yakuman/renhou", "mahjongcraft:riichi/yakuman/ishi_no_ue_ni_mo_sannen"),
             actual = registry.resolve(RiichiRuleModuleIds.RIICHI, result),
         )
     }
@@ -64,10 +64,10 @@ class RiichiWinCelebrationCueResolverTest {
     /** 役種名稱中的數字前面也加底線。 */
     @Test
     fun `separates digits in yaku names`() {
-        val result = resultOf(RiichiYakuResult.doubleYakuman(RiichiYakuType.KokushiMusou13), RiichiYakuResult.doubleYakuman(RiichiYakuType.ChurenPoto9))
+        val result = resultOf(RiichiYakuResult.doubleYakuman(RiichiYakuType.KokushiMusou13Wait), RiichiYakuResult.doubleYakuman(RiichiYakuType.JunseiChurenPoto))
 
         assertEquals(
-            expected = listOf("mahjongcraft:riichi/yakuman/kokushi_musou_13", "mahjongcraft:riichi/yakuman/churen_poto_9"),
+            expected = listOf("mahjongcraft:riichi/yakuman/kokushi_musou_13_wait", "mahjongcraft:riichi/yakuman/junsei_churen_poto"),
             actual = registry.resolve(RiichiRuleModuleIds.RIICHI, result),
         )
     }

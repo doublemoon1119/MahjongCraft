@@ -6,6 +6,7 @@ plugins {
 publicApiAbi {
     includedNames.addAll(
         "com.doublemoon1119.mahjongcraft.ai.api.**",
+        "com.doublemoon1119.mahjongcraft.ai.expectation.ExpectedValueAiStrategy",
     )
 }
 

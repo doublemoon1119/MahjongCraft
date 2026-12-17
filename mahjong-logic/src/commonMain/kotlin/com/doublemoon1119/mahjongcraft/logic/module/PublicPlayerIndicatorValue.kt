@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.logic.module
 
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 
 /** 規則可安全公開給所有玩家與旁觀者的座位狀態。 */
 sealed interface PublicPlayerIndicatorValue {

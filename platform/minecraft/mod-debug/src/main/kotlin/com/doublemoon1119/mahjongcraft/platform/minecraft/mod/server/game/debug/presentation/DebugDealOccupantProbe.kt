@@ -1,9 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.InitialDealProbe
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTileEntityIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.ManagedTileEntityIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 import net.minecraft.server.level.ServerLevel
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
@@ -63,7 +64,7 @@ internal class DebugDealOccupantProbe : InitialDealProbe {
         val current = armed?.takeIf { it.tableId == tableId && it.matchId == matchId } ?: return
         armed = null
         val uuid = ManagedTileEntityIds.entityId(matchId, tileId).toJavaUuid()
-        val occupant = ManagedTileEntityIds.create(world, tableId, current.occupantMatchId, tileId).apply {
+        val occupant = ManagedTileEntityIds.create(ModEntities.mahjongTile, world, tableId, current.occupantMatchId, tileId).apply {
             setUUID(uuid)
             moveTo(placement.x, placement.y, placement.z, placement.yaw, 0.0f)
         }

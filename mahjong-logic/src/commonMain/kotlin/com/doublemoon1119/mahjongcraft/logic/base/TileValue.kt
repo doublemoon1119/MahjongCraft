@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.logic.base
 
-import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 
 /**
@@ -16,7 +15,7 @@ data class TileValue(
     val components: ComponentSet = ComponentSet.EMPTY,
 ) {
     init {
-        components.requireTarget(BuiltInComponentOwners.TILE)
+        components.requireTarget(TILE_COMPONENT_OWNER)
     }
 }
 

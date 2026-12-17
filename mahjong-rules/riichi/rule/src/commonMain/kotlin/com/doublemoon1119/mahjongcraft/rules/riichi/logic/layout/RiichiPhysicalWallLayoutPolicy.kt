@@ -2,16 +2,16 @@ package com.doublemoon1119.mahjongcraft.rules.riichi.logic.layout
 
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.layout.InitialPhysicalWallLayoutContext
-import com.doublemoon1119.mahjongcraft.logic.table.layout.InitialPhysicalWallLayoutDecision
-import com.doublemoon1119.mahjongcraft.logic.table.layout.PhysicalWallLayoutPolicy
-import com.doublemoon1119.mahjongcraft.logic.table.layout.PhysicalWallLayoutTransitionContext
-import com.doublemoon1119.mahjongcraft.logic.table.layout.PhysicalWallLayoutTransitionDecision
-import com.doublemoon1119.mahjongcraft.logic.table.layout.ReplenishingReservedWallPhysicalLayoutPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.layout.ReservedWallInitialShape
 import com.doublemoon1119.mahjongcraft.logic.table.layout.ReservedWallTrackScope
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiTableComponents
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiWallProgress
+import com.doublemoon1119.mahjongcraft.logic.table.layout.policy.InitialPhysicalWallLayoutDecision
+import com.doublemoon1119.mahjongcraft.logic.table.layout.policy.PhysicalWallLayoutPolicy
+import com.doublemoon1119.mahjongcraft.logic.table.layout.policy.PhysicalWallLayoutTransitionContext
+import com.doublemoon1119.mahjongcraft.logic.table.layout.policy.PhysicalWallLayoutTransitionDecision
+import com.doublemoon1119.mahjongcraft.logic.table.layout.policy.ReplenishingReservedWallPhysicalLayoutPolicy
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiWallProgress
 
 /**
  * 日本麻將（四人或三人）的獨立王牌區、特殊嶺上牌位置與補牌後的補位布局。

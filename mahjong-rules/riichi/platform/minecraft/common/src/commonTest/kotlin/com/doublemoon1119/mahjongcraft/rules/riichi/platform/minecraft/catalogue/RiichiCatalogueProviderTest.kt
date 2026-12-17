@@ -7,7 +7,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.TileValue
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.BuiltInRuleCatalogueCategoryIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueEntryKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueExample
@@ -17,22 +17,22 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogueRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogueResolution
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistryImpl
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.UNKNOWN_TILE_ASSET_KEY
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.allTileAssetKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.toAssetKey
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiHandValueCalculator
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.UNKNOWN_TILE_ASSET_KEY
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.allTileAssetKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandValueCalculator
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
-import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiGameConfigTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.text.RiichiGameConfigTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiHandValueContextFactory
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import kotlin.random.Random
 import kotlin.test.Test
@@ -294,9 +294,9 @@ private fun evaluateExample(type: RiichiYakuType, example: RuleCatalogueExample)
         },
         roundWind = if (type == RiichiYakuType.RoundWind) Wind.WEST else Wind.EAST,
         isRiichi = type in riichiTypes,
-        isDoubleRiichi = type == RiichiYakuType.DoubleRiichi || type == RiichiYakuType.IshinoUeSannen,
+        isDoubleRiichi = type == RiichiYakuType.DoubleRiichi || type == RiichiYakuType.IshiNoUeNiMoSannen,
         isIppatsu = type == RiichiYakuType.Ippatsu,
-        isLastDraw = type == RiichiYakuType.Haitei || type == RiichiYakuType.IipinMoyue || type == RiichiYakuType.IshinoUeSannen,
+        isLastDraw = type == RiichiYakuType.Haitei || type == RiichiYakuType.IipinMoyue || type == RiichiYakuType.IshiNoUeNiMoSannen,
         isLastDiscard = type == RiichiYakuType.Houtei || type == RiichiYakuType.ChuupinRaoyui,
         isRobbingKan = type == RiichiYakuType.Chankan,
         isRinshanKaihou = type == RiichiYakuType.RinshanKaihou,
@@ -323,18 +323,18 @@ private val meldRoles = setOf(RuleCatalogueTileGroupRole.OPEN_MELD, RuleCatalogu
 
 /** 使用自摸情境驗證的役種。 */
 private val tsumoTypes = setOf(
-    RiichiYakuType.Menzentsumo,
+    RiichiYakuType.MenzenTsumo,
     RiichiYakuType.RinshanKaihou,
     RiichiYakuType.Haitei,
     RiichiYakuType.Tenhou,
     RiichiYakuType.Chiihou,
     RiichiYakuType.Suuankou,
     RiichiYakuType.IipinMoyue,
-    RiichiYakuType.IshinoUeSannen,
+    RiichiYakuType.IshiNoUeNiMoSannen,
 )
 
 /** 使用已立直情境驗證的役種。 */
-private val riichiTypes = setOf(RiichiYakuType.Riichi, RiichiYakuType.DoubleRiichi, RiichiYakuType.Ippatsu, RiichiYakuType.IshinoUeSannen)
+private val riichiTypes = setOf(RiichiYakuType.Riichi, RiichiYakuType.DoubleRiichi, RiichiYakuType.Ippatsu, RiichiYakuType.IshiNoUeNiMoSannen)
 
 /**
  * 將已明確標記的範例副露轉成測試模型。

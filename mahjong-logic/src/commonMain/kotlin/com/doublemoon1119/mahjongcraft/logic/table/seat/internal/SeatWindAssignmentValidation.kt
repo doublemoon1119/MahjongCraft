@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.logic.table.seat.internal
 
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.seat.SeatWindAssignmentContext
 import com.doublemoon1119.mahjongcraft.logic.table.seat.SeatWindAssignmentPolicy
 import kotlin.uuid.Uuid

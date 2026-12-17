@@ -1,9 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongDiceEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongDicePoint
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongDiceEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongDicePoint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModSounds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import net.minecraft.core.Direction
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.InteractionResult
@@ -28,7 +29,7 @@ class MahjongDiceItem(settings: Properties) : Item(settings) {
 
         val world = context.level as ServerLevel
         val hitPos = context.clickLocation
-        val entity = MahjongDiceEntity(world = world).apply {
+        val entity = MahjongDiceEntity(type = ModEntities.mahjongDice, world = world).apply {
             point = MahjongDicePoint.ONE
             moveTo(hitPos.x, hitPos.y, hitPos.z, context.rotation + 180.0f, 0.0f)
             if (!player.isShiftKeyDown) {

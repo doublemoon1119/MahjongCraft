@@ -1,8 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile
 
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftModMetadata
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.tileTextureAssetPath
 /**
  * 描述一套牌共用的 Minecraft 外觀資源。
  *

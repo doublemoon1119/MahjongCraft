@@ -5,10 +5,10 @@ import com.doublemoon1119.mahjongcraft.logic.base.Meld
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiHandValueCalculator
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiHandValueContext
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiHandValueResult
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandValueCalculator
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandValueContext
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandValueResult
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiHandStructure
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiJanto
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiMentsu
@@ -169,10 +169,10 @@ class RiichiLocalYakuTest {
         val tsumo = context(plainHand(), m(9), isTsumo = true, isRiichi = true, isDoubleRiichi = true, isLastDraw = true)
         val ron = context(plainHand(), m(9), isRiichi = true, isDoubleRiichi = true, isLastDiscard = true)
 
-        assertTrue(local.calculate(tsumo).has(RiichiYakuType.IshinoUeSannen))
-        assertTrue(local.calculate(ron).has(RiichiYakuType.IshinoUeSannen))
-        assertFalse(local.calculate(tsumo.copy(isDoubleRiichi = false)).has(RiichiYakuType.IshinoUeSannen))
-        assertFalse(local.calculate(tsumo.copy(isLastDraw = false)).has(RiichiYakuType.IshinoUeSannen))
+        assertTrue(local.calculate(tsumo).has(RiichiYakuType.IshiNoUeNiMoSannen))
+        assertTrue(local.calculate(ron).has(RiichiYakuType.IshiNoUeNiMoSannen))
+        assertFalse(local.calculate(tsumo.copy(isDoubleRiichi = false)).has(RiichiYakuType.IshiNoUeNiMoSannen))
+        assertFalse(local.calculate(tsumo.copy(isLastDraw = false)).has(RiichiYakuType.IshiNoUeNiMoSannen))
     }
 
     /** 大七星：七種字牌各一對為雙倍役滿，取代字一色。未啟用古役時仍是字一色。 */

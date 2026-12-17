@@ -1,29 +1,30 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile
 
 import com.doublemoon1119.mahjongcraft.logic.base.platform.PublicHandOrder
-import com.doublemoon1119.mahjongcraft.logic.table.platform.GameInitializer
-import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
-import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePoseState
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.logic.table.TilePose
+import com.doublemoon1119.mahjongcraft.logic.table.TilePoseState
+import com.doublemoon1119.mahjongcraft.logic.table.setup.platform.GameInitializer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.InitialDealProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPresentationProbes
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTileEntityIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.ManagedTileEntityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableWorldEntityClearer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TablePropPresenter
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandRevealSteps
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongInitialDealPresentation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongPlayerAreaPresentationResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.TableWorldEntityClearer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresenter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongPlayerAreaPresenter
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongWinCelebrationPresentation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongWinCelebrationResult
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.WinCelebrationInstallRecorder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.HandRevealSteps
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.MahjongWinCelebrationPresentation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.MahjongWinCelebrationResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.WinCelebrationInstallRecorder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaPresentationResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongInitialDealPresentation
 import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.Registries
 import net.minecraft.resources.ResourceKey
@@ -62,11 +63,11 @@ class EntityMahjongPlayerAreaPresenter(
      *    [MahjongWinCelebrationPresentation.organizedStandingTileIds] 裡每一張牌都在同一時刻瞬間到達整理後格位
      *    （[TileAnimationSteps.scheduleInstantReorder]）。自摸胡牌張保留在 [MahjongTileTableLayout.drawnTilePlacement]
      *    的右側間隔位置，其餘牌使用 [MahjongTileTableLayout.handPlacement]。
-     *    定位後等待 [MahjongTileTableLayout.WIN_POST_REORDER_DELAY_TICKS] 再開始倒牌。
+     *    定位後等待 [MahjongTileMotionTimings.WIN_POST_REORDER_DELAY_TICKS] 再開始倒牌。
      * 2. 只有自摸（[MahjongWinCelebrationPresentation.isTsumo]）才有：自摸牌（[MahjongWinCelebrationPresentation.winningTileId]）
      *    單獨倒下（[TileAnimationSteps.scheduleLaydown]），從立牌轉成平放牌面朝上，位置不變。
      * 3. 其餘立牌（自摸時排除自摸牌，榮和／搶槓時是全部）在共用的絕對時刻一起倒下。
-     *    自摸要等自摸牌倒下播完，再等 [MahjongTileTableLayout.WIN_PRE_HAND_LAYDOWN_DELAY_TICKS]。
+     *    自摸要等自摸牌倒下播完，再等 [MahjongTileMotionTimings.WIN_PRE_HAND_LAYDOWN_DELAY_TICKS]。
      *    榮和／搶槓省略第 2 步，在理牌到位及短暫停頓後等待同一個常數。
      *
      * 其他情況：
@@ -216,14 +217,14 @@ class EntityMahjongPlayerAreaPresenter(
      * - 依 [MahjongInitialDealPresentation.dealBatchSizes] 分輪，每一輪依序輪流對每個座位各排定一次「起飛→落下」動畫。
      *   莊家先抓一批，換下一家抓一批，輪完一圈才回到莊家，與 [GameInitializer] 實際發牌的輪轉順序一致，
      *   從 [MahjongInitialDealPresentation.dealerSeatIndex] 開始。
-     * - 「輪次×座位」攤平成一個全域循序索引交給 [MahjongTileTableLayout.dealBatchStartDelayTicks]，
+     * - 「輪次×座位」攤平成一個全域循序索引交給 [MahjongTileMotionTimings.dealBatchStartDelayTicks]，
      *   每一次抓取都播完才輪到下一次，理由同 [MahjongPlayerAreaPresenter.presentInitialDeal] KDoc。
      * - 每張牌的起點是 entity 目前的實際座標，也就是牌牆生成時的位置，不重新查詢牌山結構座標。
      *   終點是 [MahjongTileTableLayout.handPlacement] 算出的最終手牌格位。不建立新 entity。
      * - [MahjongInitialDealPresentation.handTileIdsBySeatIndex] 各座位清單的順序是加入手牌的時間軸，不是畫面左右順序，
      *   反過來對應 `tileIndex`。
      * - 全部座位的最後一次抓取都落地後，統一排定一次翻牌動畫。已領走的牌先趁牌背朝上瞬間換到整理後的格位，
-     *   再同時原地翻起。觸發時機由 [MahjongTileTableLayout.dealFlipStartDelayTicks] 依總抓取次數算出。
+     *   再同時原地翻起。觸發時機由 [MahjongTileMotionTimings.dealFlipStartDelayTicks] 依總抓取次數算出。
      * - 沒有實體牌牆時（[MahjongInitialDealPresentation.hasPhysicalWall] 為 false），先移除這張桌子上不屬於這次發牌的管理中牌，
      *   例如上一局留下的牌牆、手牌、牌河與副露；這次發牌的牌已存在就沿用，缺的在手牌位置生成。
      *
@@ -276,7 +277,7 @@ class EntityMahjongPlayerAreaPresenter(
         // 所有牌共用同一個算好的絕對翻牌時刻，不靠每張牌各自用減法反推剩餘等待時間湊出同一個目標，
         // 理由見 AnimationStep.WaitUntil KDoc。
         val flipAbsoluteGameTime = world.gameTime + presentation.extraLeadDelayTicks +
-            MahjongTileTableLayout.dealFlipStartDelayTicks(totalTurnCount)
+            MahjongTileMotionTimings.dealFlipStartDelayTicks(totalTurnCount)
         var batchStart = 0
         val flipSoundSeatIndices = mutableSetOf<Int>()
         presentation.dealBatchSizes.forEachIndexed { batchIndex, batchSize ->
@@ -287,7 +288,7 @@ class EntityMahjongPlayerAreaPresenter(
                 // 掉落動畫沒播完的 step（見 AnimationStep.WaitUntil KDoc），如果用相對 Wait 表達，殘留
                 // 得比較久的牌會被拖慢、晚起飛，導致同一次抓的牌看起來分批起飛而不是一起。
                 val liftAbsoluteGameTime = world.gameTime + presentation.extraLeadDelayTicks +
-                    MahjongTileTableLayout.dealBatchStartDelayTicks(globalTurnIndex)
+                    MahjongTileMotionTimings.dealBatchStartDelayTicks(globalTurnIndex)
                 var dealSoundScheduled = false
                 tileIds.drop(batchStart).take(batchSize).forEachIndexed { indexInBatch, tileId ->
                     val orderIndex = batchStart + indexInBatch

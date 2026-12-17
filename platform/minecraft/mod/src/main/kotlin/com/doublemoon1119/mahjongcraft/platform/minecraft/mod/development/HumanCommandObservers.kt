@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AdoptedHumanCommand
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.HumanCommandObserver
+import com.doublemoon1119.mahjongcraft.flow.server.game.command.AdoptedHumanCommand
+import com.doublemoon1119.mahjongcraft.flow.server.game.command.HumanCommandObserver
 import java.util.concurrent.CopyOnWriteArrayList
 
 /** 登記的 [HumanCommandObserver]，依登記順序逐一通知。沒有登記時不做任何事。 */

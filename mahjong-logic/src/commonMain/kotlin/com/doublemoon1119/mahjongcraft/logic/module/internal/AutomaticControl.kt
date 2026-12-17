@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.logic.module.internal
 
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 
 /**
  * 驗證規則模組公開的本局自動操作控制 ID。

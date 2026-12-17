@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.common.game.model.platform
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.module.internal.requireValidAutomaticControlIds
 import kotlin.uuid.Uuid
 /**

@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.history
 
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentViewSet
-import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
+import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 
 /**
  * 一張牌在某筆交易提交後解算出的呈現結果。讀牌譜時直接使用，不重新執行規則。

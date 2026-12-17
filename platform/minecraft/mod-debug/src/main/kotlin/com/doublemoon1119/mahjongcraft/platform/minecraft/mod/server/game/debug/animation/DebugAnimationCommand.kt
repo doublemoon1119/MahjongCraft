@@ -2,33 +2,35 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
-import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
+import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSide
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceRollAnimationSpec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollTimeline
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceTableLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.DiceRollPresentationEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongDiceEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongDicePoint
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTilePose
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MeldActionPopupTile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TileActionPopupKind
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.ActiveDiceRolls
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.toMahjongTableFacing
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldCommands
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toMahjongTableFacing
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.ActiveDiceRolls
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.DiceRollPresentationEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongDiceEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongDicePoint
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MeldActionPopupTile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.TileActionPopupKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewDefaults
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewEntityLifecycle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugTilePreviewSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.TileAnimationSteps
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.support.DebugVirtualTableLayoutFactory
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallPlacement
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PlannedTileMotion
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileMotionKind
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileRowKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.PlannedTileMotion
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotionKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileRowKey
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands.literal
@@ -102,7 +104,7 @@ class DebugAnimationCommand(
         val endGameTime = revealGameTime + DiceRollAnimationSpec.EXTRA_VIEWING_TICKS
         activeDiceRolls.registerPreview { rollKey ->
             val dice = placements.zip(points).map { (placement, point) ->
-                MahjongDiceEntity(world = world).apply {
+                MahjongDiceEntity(type = ModEntities.mahjongDice, world = world).apply {
                     moveTo(
                         placement.finalPosition.x,
                         placement.finalPosition.y,
@@ -119,7 +121,7 @@ class DebugAnimationCommand(
                     )
                 }.also(world::addFreshEntity)
             }
-            val stage = DiceRollPresentationEntity(world = world).apply {
+            val stage = DiceRollPresentationEntity(type = ModEntities.diceRollPresentation, world = world).apply {
                 moveTo(
                     layout.controllerX + DEBUG_BLOCK_CENTER,
                     layout.controllerY + DEBUG_TABLETOP_HEIGHT + DiceRollPresentationEntity.HEIGHT_ABOVE_TABLETOP,
@@ -186,10 +188,10 @@ class DebugAnimationCommand(
 
         val liftAbsoluteGameTime = world.gameTime
         val flipAbsoluteGameTime = liftAbsoluteGameTime +
-            MahjongTileTableLayout.DEAL_LIFT_DURATION_TICKS +
-            MahjongTileTableLayout.DEAL_SNAP_GAP_TICKS +
-            MahjongTileTableLayout.DEAL_DROP_DURATION_TICKS +
-            MahjongTileTableLayout.DEAL_FLIP_GAP_TICKS
+            MahjongTileMotionTimings.DEAL_LIFT_DURATION_TICKS +
+            MahjongTileMotionTimings.DEAL_SNAP_GAP_TICKS +
+            MahjongTileMotionTimings.DEAL_DROP_DURATION_TICKS +
+            MahjongTileMotionTimings.DEAL_FLIP_GAP_TICKS
         tiles.forEachIndexed { index, tile ->
             TileAnimationSteps.scheduleDealBatch(
                 tile = tile,
@@ -201,7 +203,7 @@ class DebugAnimationCommand(
                 playFlipSound = index == 0,
             )
         }
-        val endGameTime = flipAbsoluteGameTime + MahjongTileTableLayout.DEAL_FLIP_DURATION_TICKS + PREVIEW_VIEWING_BUFFER_TICKS
+        val endGameTime = flipAbsoluteGameTime + MahjongTileMotionTimings.DEAL_FLIP_DURATION_TICKS + PREVIEW_VIEWING_BUFFER_TICKS
         entityLifecycle.schedule(world, endGameTime, tiles)
         return COMMAND_SUCCESS
     }
@@ -231,9 +233,9 @@ class DebugAnimationCommand(
         val tile = tilePreviewSupport.spawnFreeTile(world, sourcePlacement, MahjongTilePose.FACE_DOWN, assetKey)
         TileAnimationSteps.schedulePlannedMotion(tile, previewMotion(tile, TileMotionKind.DRAW, TileRegion.WALL, TileRegion.DRAWN, sourcePlacement, finalPlacement, TilePose.FACE_DOWN, TilePose.UPRIGHT), world.gameTime)
         val endGameTime = world.gameTime +
-            MahjongTileTableLayout.DRAW_LIFT_DURATION_TICKS +
-            MahjongTileTableLayout.DRAW_SNAP_GAP_TICKS +
-            MahjongTileTableLayout.DRAW_DROP_DURATION_TICKS +
+            MahjongTileMotionTimings.DRAW_LIFT_DURATION_TICKS +
+            MahjongTileMotionTimings.DRAW_SNAP_GAP_TICKS +
+            MahjongTileMotionTimings.DRAW_DROP_DURATION_TICKS +
             PREVIEW_VIEWING_BUFFER_TICKS
         entityLifecycle.schedule(world, endGameTime, listOf(tile))
         return COMMAND_SUCCESS
@@ -262,9 +264,9 @@ class DebugAnimationCommand(
         val finalPlacement = layout.discardPlacement(discardIndex = 0)
         val tile = tilePreviewSupport.spawnFreeTile(world, sourcePlacement, MahjongTilePose.STANDING, assetKey)
         TileAnimationSteps.schedulePlannedMotion(tile, previewMotion(tile, TileMotionKind.FLIGHT, TileRegion.HAND, TileRegion.DISCARD, sourcePlacement, finalPlacement, TilePose.UPRIGHT, TilePose.FACE_UP), world.gameTime)
-        val landingTime = world.gameTime + MahjongTileTableLayout.DISCARD_FLIGHT_DURATION_TICKS
+        val landingTime = world.gameTime + MahjongTileMotionTimings.DISCARD_FLIGHT_DURATION_TICKS
         tile.showActionPopup(TileActionPopupKind.DISCARD, landingTime, landingTime + TileAnimationSteps.ACTION_POPUP_DURATION_TICKS)
-        val endGameTime = world.gameTime + MahjongTileTableLayout.DISCARD_FLIGHT_DURATION_TICKS + PREVIEW_VIEWING_BUFFER_TICKS
+        val endGameTime = world.gameTime + MahjongTileMotionTimings.DISCARD_FLIGHT_DURATION_TICKS + PREVIEW_VIEWING_BUFFER_TICKS
         entityLifecycle.schedule(world, endGameTime, listOf(tile))
         return COMMAND_SUCCESS
     }
@@ -309,13 +311,13 @@ class DebugAnimationCommand(
         val popupTiles = tiles.mapIndexed { slot, tile ->
             MeldActionPopupTile(tileId = tile.uuid.toKotlinUuid(), claimed = type == MeldType.Chi && slot == sidewaysSlot)
         }
-        val landingTime = world.gameTime + MahjongTileTableLayout.DISCARD_FLIGHT_DURATION_TICKS
+        val landingTime = world.gameTime + MahjongTileMotionTimings.DISCARD_FLIGHT_DURATION_TICKS
         tiles.first().showMeldActionPopup(
             tiles = popupTiles,
             startGameTime = landingTime,
             endGameTime = landingTime + TileAnimationSteps.ACTION_POPUP_DURATION_TICKS,
         )
-        val endGameTime = world.gameTime + MahjongTileTableLayout.DISCARD_FLIGHT_DURATION_TICKS + PREVIEW_VIEWING_BUFFER_TICKS
+        val endGameTime = world.gameTime + MahjongTileMotionTimings.DISCARD_FLIGHT_DURATION_TICKS + PREVIEW_VIEWING_BUFFER_TICKS
         entityLifecycle.schedule(world, endGameTime, tiles)
         return COMMAND_SUCCESS
     }
@@ -389,13 +391,13 @@ class DebugAnimationCommand(
         }
         // 加槓的四張牌面相同，比照決策卡片不標鳴取牌。
         val popupTiles = tiles.map { tile -> MeldActionPopupTile(tileId = tile.uuid.toKotlinUuid(), claimed = false) }
-        val landingTime = world.gameTime + MahjongTileTableLayout.DISCARD_FLIGHT_DURATION_TICKS
+        val landingTime = world.gameTime + MahjongTileMotionTimings.DISCARD_FLIGHT_DURATION_TICKS
         tiles.first().showMeldActionPopup(
             tiles = popupTiles,
             startGameTime = landingTime,
             endGameTime = landingTime + TileAnimationSteps.ACTION_POPUP_DURATION_TICKS,
         )
-        val endGameTime = world.gameTime + MahjongTileTableLayout.DISCARD_FLIGHT_DURATION_TICKS + PREVIEW_VIEWING_BUFFER_TICKS
+        val endGameTime = world.gameTime + MahjongTileMotionTimings.DISCARD_FLIGHT_DURATION_TICKS + PREVIEW_VIEWING_BUFFER_TICKS
         entityLifecycle.schedule(world, endGameTime, tiles)
         return COMMAND_SUCCESS
     }
@@ -408,11 +410,11 @@ class DebugAnimationCommand(
          * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
          * @return `dice` 指令節點。
          */
-        internal fun buildDiceCommand(commands: DebugWorldCommands): LiteralArgumentBuilder<CommandSourceStack> = literal(DICE_SUBCOMMAND)
-            .executes { ctx -> commands.execute(ctx.source) { it.animation.previewDice(ctx.source, DEFAULT_DEBUG_DICE_COUNT) } }
-            .then(literal(TWO_DICE_ARGUMENT).executes { ctx -> commands.execute(ctx.source) { it.animation.previewDice(ctx.source, 2) } })
-            .then(literal(THREE_DICE_ARGUMENT).executes { ctx -> commands.execute(ctx.source) { it.animation.previewDice(ctx.source, 3) } })
-            .then(literal(MULTI_ROUND_ARGUMENT).executes { ctx -> commands.execute(ctx.source) { it.animation.previewMultiRoundDice(ctx.source) } })
+        internal fun buildDiceCommand(commands: WorldCommands<DebugAnimationCommand>): LiteralArgumentBuilder<CommandSourceStack> = literal(DICE_SUBCOMMAND)
+            .executes { ctx -> commands.execute(ctx.source) { it.previewDice(ctx.source, DEFAULT_DEBUG_DICE_COUNT) } }
+            .then(literal(TWO_DICE_ARGUMENT).executes { ctx -> commands.execute(ctx.source) { it.previewDice(ctx.source, 2) } })
+            .then(literal(THREE_DICE_ARGUMENT).executes { ctx -> commands.execute(ctx.source) { it.previewDice(ctx.source, 3) } })
+            .then(literal(MULTI_ROUND_ARGUMENT).executes { ctx -> commands.execute(ctx.source) { it.previewMultiRoundDice(ctx.source) } })
 
         /**
          * 建立 `deal [tile]` 子指令。
@@ -421,7 +423,7 @@ class DebugAnimationCommand(
          * @param tilePreview 提供牌面補全的共用支援。
          * @return `deal` 指令節點。
          */
-        internal fun buildDealCommand(commands: DebugWorldCommands, tilePreview: DebugTilePreviewSupport): LiteralArgumentBuilder<CommandSourceStack> = tilePreview.withOptionalTileArgument(literal(DEAL_SUBCOMMAND)) { source, tile -> commands.execute(source) { it.animation.previewDeal(source, tile) } }
+        internal fun buildDealCommand(commands: WorldCommands<DebugAnimationCommand>, tilePreview: DebugTilePreviewSupport): LiteralArgumentBuilder<CommandSourceStack> = tilePreview.withOptionalTileArgument(literal(DEAL_SUBCOMMAND)) { source, tile -> commands.execute(source) { it.previewDeal(source, tile) } }
 
         /**
          * 建立 `draw [tile]` 子指令。
@@ -430,7 +432,7 @@ class DebugAnimationCommand(
          * @param tilePreview 提供牌面補全的共用支援。
          * @return `draw` 指令節點。
          */
-        internal fun buildDrawCommand(commands: DebugWorldCommands, tilePreview: DebugTilePreviewSupport): LiteralArgumentBuilder<CommandSourceStack> = tilePreview.withOptionalTileArgument(literal(DRAW_SUBCOMMAND)) { source, tile -> commands.execute(source) { it.animation.previewDraw(source, tile) } }
+        internal fun buildDrawCommand(commands: WorldCommands<DebugAnimationCommand>, tilePreview: DebugTilePreviewSupport): LiteralArgumentBuilder<CommandSourceStack> = tilePreview.withOptionalTileArgument(literal(DRAW_SUBCOMMAND)) { source, tile -> commands.execute(source) { it.previewDraw(source, tile) } }
 
         /**
          * 建立 `discard [tile]` 子指令。
@@ -439,7 +441,7 @@ class DebugAnimationCommand(
          * @param tilePreview 提供牌面補全的共用支援。
          * @return `discard` 指令節點。
          */
-        internal fun buildDiscardCommand(commands: DebugWorldCommands, tilePreview: DebugTilePreviewSupport): LiteralArgumentBuilder<CommandSourceStack> = tilePreview.withOptionalTileArgument(literal(DISCARD_SUBCOMMAND)) { source, tile -> commands.execute(source) { it.animation.previewDiscard(source, tile) } }
+        internal fun buildDiscardCommand(commands: WorldCommands<DebugAnimationCommand>, tilePreview: DebugTilePreviewSupport): LiteralArgumentBuilder<CommandSourceStack> = tilePreview.withOptionalTileArgument(literal(DISCARD_SUBCOMMAND)) { source, tile -> commands.execute(source) { it.previewDiscard(source, tile) } }
 
         /**
          * 建立 `meld <chi|pon|kan|added_kan> [tile]` 子指令。
@@ -448,25 +450,25 @@ class DebugAnimationCommand(
          * @param tilePreview 提供牌面補全的共用支援。
          * @return `meld` 指令節點。
          */
-        internal fun buildMeldCommand(commands: DebugWorldCommands, tilePreview: DebugTilePreviewSupport): LiteralArgumentBuilder<CommandSourceStack> = literal(MELD_SUBCOMMAND)
+        internal fun buildMeldCommand(commands: WorldCommands<DebugAnimationCommand>, tilePreview: DebugTilePreviewSupport): LiteralArgumentBuilder<CommandSourceStack> = literal(MELD_SUBCOMMAND)
             .then(
                 tilePreview.withOptionalTileArgument(literal(CHI_ARGUMENT)) { source, tile ->
-                    commands.execute(source) { it.animation.previewMeld(source, MeldType.Chi, tile) }
+                    commands.execute(source) { it.previewMeld(source, MeldType.Chi, tile) }
                 },
             )
             .then(
                 tilePreview.withOptionalTileArgument(literal(PON_ARGUMENT)) { source, tile ->
-                    commands.execute(source) { it.animation.previewMeld(source, MeldType.Pon, tile) }
+                    commands.execute(source) { it.previewMeld(source, MeldType.Pon, tile) }
                 },
             )
             .then(
                 tilePreview.withOptionalTileArgument(literal(KAN_ARGUMENT)) { source, tile ->
-                    commands.execute(source) { it.animation.previewMeld(source, MeldType.OpenKan, tile) }
+                    commands.execute(source) { it.previewMeld(source, MeldType.OpenKan, tile) }
                 },
             )
             .then(
                 tilePreview.withOptionalTileArgument(literal(ADDED_KAN_ARGUMENT)) { source, tile ->
-                    commands.execute(source) { it.animation.previewAddedKanMeld(source, tile) }
+                    commands.execute(source) { it.previewAddedKanMeld(source, tile) }
                 },
             )
 

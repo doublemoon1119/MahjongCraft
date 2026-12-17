@@ -2,24 +2,24 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.MahjongRooms
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.MahjongTables
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.MahjongCraftDevelopmentEntrypoint
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.ModBlockRegistration
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.world.MahjongCraftDevelopmentEntrypoint
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.ModItemGroups
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.ModItemRegistration
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.metadata.RuntimeMetadata
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModAchievements
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModBlocks
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModEntities
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModItemGroups
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModItems
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModSounds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement.ModAchievements
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigCommand
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.InGameCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.action.InGameCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldCommandLookup
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
 import org.koin.core.Koin
 
 /**
@@ -49,23 +49,25 @@ class MahjongCraftBootstrap(
      * @param developmentTools 開發環境找到的開發工具。正式環境為空。
      */
     fun initialize(developmentTools: List<MahjongCraftDevelopmentEntrypoint>) {
-        ModItems.register(registrar)
+        ModItemRegistration.register(registrar)
         ModSounds.register(registrar)
         ModEntities.register(registrar)
         ModAchievements.register(registrar)
         val holder = koin.get<WorldRuntimeHolder>()
-        MahjongTables.install { level -> holder.findOwnedBy(level.server) }
+        MahjongTables.install { level -> holder.findOwnedBy(level.server)?.let(::RuntimeMahjongTableWorld) }
         MahjongRooms.installAdmission { entity -> entity.level().server?.let { holder.find(it, WorldEntryKind.BUSINESS) } != null }
-        ModBlocks.register(registrar = registrar, seatLookup = { level -> holder.find(level.server, WorldEntryKind.BUSINESS)?.services?.stoolSeatService })
+        ModBlockRegistration.register(registrar = registrar, sitOnStool = { level, pos, player ->
+            holder.find(level.server, WorldEntryKind.BUSINESS)?.services?.stoolSeatService?.sit(level, pos, player)
+        })
         ModItemGroups.register(registrar)
 
         WorldRuntimeLifecycle(koin = koin, developmentTools = developmentTools).install(events)
 
         val commands = WorldCommandLookup(holder)
-        ServerConfigCommand.register(events, commands)
-        HistoryCommand.register(events, commands)
-        RoomCommand.register(events, commands)
-        InGameCommand.register(events, commands)
+        ServerConfigCommand.register(events, commands.select { it.services.configCommand })
+        HistoryCommand.register(events, commands.select { it.services.historyCommand })
+        RoomCommand.register(events, commands.select { it.services.roomCommand })
+        InGameCommand.register(events, commands.select { it.services.inGameCommand })
         developmentTools.forEach { it.initialize(koin, events) }
 
         logger.info(koin.get<RuntimeMetadata>().initializationMessage())

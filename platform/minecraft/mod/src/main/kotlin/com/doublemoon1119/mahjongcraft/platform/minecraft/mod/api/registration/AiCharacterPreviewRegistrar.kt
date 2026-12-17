@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.AiCharacterPreviewDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.client.AiCharacterPreviewDefinition
 
 /** 只在客戶端初始化使用的預覽能力登記入口，不在伺服器載入工廠。 */
 interface AiCharacterPreviewRegistrar {

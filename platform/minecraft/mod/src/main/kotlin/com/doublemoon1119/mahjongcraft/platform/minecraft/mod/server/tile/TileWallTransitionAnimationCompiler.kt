@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTilePose
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileWallMotionSegment
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileWallTransitionMotionPlan
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.shortestYawDeltaDegrees
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.shortestYawDeltaDegrees
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.TileWallMotionSegment
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.TileWallTransitionMotionPlan
 import kotlin.uuid.Uuid
 
 /** 將已驗證的牌牆世界路徑編譯為各牌共用 phase barrier 的持久化動畫步驟。 */

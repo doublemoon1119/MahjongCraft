@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionObserver
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionOutcome
+import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AiDecisionObserver
+import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AiDecisionOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestTiming
 import kotlinx.coroutines.Job
 import java.util.concurrent.ConcurrentHashMap

@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.stick.MahjongScoringStickItemData
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileItemData
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MahjongTileItemData
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.Tag
 import net.minecraft.world.item.ItemStack

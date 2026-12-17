@@ -3,9 +3,9 @@ package com.doublemoon1119.mahjongcraft.flow.common.game.service
 import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResolver
 import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiHandValueResult
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiPointResult
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandValueResult
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiPointResult
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals

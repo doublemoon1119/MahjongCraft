@@ -5,9 +5,10 @@ import com.doublemoon1119.mahjongcraft.ai.RegisteredAiStrategyServices
 import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ai.AiStrategyDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigCommand
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.InGameCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.action.InGameCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldAdmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.mojang.brigadier.CommandDispatcher
 import com.mojang.brigadier.arguments.StringArgumentType
@@ -48,8 +49,8 @@ class WorldCommandLookupTest {
     fun `the command tree is rebuilt for every dispatcher`() {
         val events = RecordingServerEvents()
         val lookup = WorldCommandLookup(WorldRuntimeHolder())
-        ServerConfigCommand.register(events, lookup)
-        HistoryCommand.register(events, lookup)
+        ServerConfigCommand.register(events, lookup.select { it.services.configCommand })
+        HistoryCommand.register(events, lookup.select { it.services.historyCommand })
         val first = CommandDispatcher<CommandSourceStack>()
         val second = CommandDispatcher<CommandSourceStack>()
 
@@ -73,10 +74,10 @@ class WorldCommandLookupTest {
     fun `production command trees mount only their own subcommands`() {
         val events = RecordingServerEvents()
         val lookup = WorldCommandLookup(WorldRuntimeHolder())
-        ServerConfigCommand.register(events, lookup)
-        HistoryCommand.register(events, lookup)
-        RoomCommand.register(events, lookup)
-        InGameCommand.register(events, lookup)
+        ServerConfigCommand.register(events, lookup.select { it.services.configCommand })
+        HistoryCommand.register(events, lookup.select { it.services.historyCommand })
+        RoomCommand.register(events, lookup.select { it.services.roomCommand })
+        InGameCommand.register(events, lookup.select { it.services.inGameCommand })
         val dispatcher = CommandDispatcher<CommandSourceStack>()
 
         events.commands.forEach { it(dispatcher) }
@@ -98,7 +99,7 @@ class WorldCommandLookupTest {
         val events = RecordingServerEvents()
         val holder = WorldRuntimeHolder()
         val lookup = WorldCommandLookup(holder)
-        RoomCommand.register(events, lookup)
+        RoomCommand.register(events, lookup.select { it.services.roomCommand })
         val dispatcher = CommandDispatcher<CommandSourceStack>()
         events.commands.forEach { it(dispatcher) }
         val server = WorldRuntimeTestSupport.server()
@@ -134,7 +135,7 @@ class WorldCommandLookupTest {
     fun `commands are refused once the world starts stopping`() {
         val events = RecordingServerEvents()
         val holder = WorldRuntimeHolder()
-        RoomCommand.register(events, WorldCommandLookup(holder))
+        RoomCommand.register(events, WorldCommandLookup(holder).select { it.services.roomCommand })
         val dispatcher = CommandDispatcher<CommandSourceStack>()
         events.commands.forEach { it(dispatcher) }
         val server = WorldRuntimeTestSupport.server()

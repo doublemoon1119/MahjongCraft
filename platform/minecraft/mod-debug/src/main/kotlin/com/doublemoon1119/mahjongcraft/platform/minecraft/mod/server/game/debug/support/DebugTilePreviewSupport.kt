@@ -1,14 +1,15 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTilePose
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.BuiltInMinecraftTileAppearances
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallPlacement
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.UNKNOWN_TILE_ASSET_KEY
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.allTileAssetKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.backAppearance
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.normalizedTileAssetKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.BuiltInMinecraftTileAppearances
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.UNKNOWN_TILE_ASSET_KEY
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.allTileAssetKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.backAppearance
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.normalizedTileAssetKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 import com.mojang.brigadier.arguments.StringArgumentType
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
@@ -107,7 +108,7 @@ class DebugTilePreviewSupport(private val tileAssetRegistry: MinecraftTileAssetR
         pose: MahjongTilePose,
         assetKey: String,
     ): MahjongTileEntity {
-        val tile = MahjongTileEntity(world = world).apply {
+        val tile = MahjongTileEntity(type = ModEntities.mahjongTile, world = world).apply {
             setUUID(Uuid.random().toJavaUuid())
             moveTo(placement.x, placement.y, placement.z, placement.yaw, 0.0f)
             tilePose = pose

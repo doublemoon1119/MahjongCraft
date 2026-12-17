@@ -1,15 +1,17 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.WinRoundContinuationResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.platform.WinRoundContinuationChain
+import com.doublemoon1119.mahjongcraft.flow.server.game.round.WinRoundContinuationResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.round.platform.WinRoundContinuationChain
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigUpdateResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.WorldScope
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.MahjongCraftDevelopmentEntrypoint
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.world.MahjongCraftDevelopmentEntrypoint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ServerConfirmedDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
@@ -27,19 +29,20 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataProblem
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.attachPersistenceState
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldAdmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldAssembly
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEventRouter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldFailures
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldPacketRoutes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeAttachmentKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeResources
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldScopeSource
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.hasNoOtherLiveConnection
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.HistoryOutboxWriter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldAdmission
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldPacketRoutes
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldScopeSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.hasNoOtherLiveConnection
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryOutboxWriter
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -53,6 +56,7 @@ import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration
+import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
 /**
@@ -82,7 +86,7 @@ class WorldRuntimeLifecycle(
 
     /**
      * 向載入器註冊建立執行環境的回呼、事件路由、封包路由、需要伺服器確認的實體在停止追蹤時的確認重設（[ServerConfirmedDisplay]），
-     * 並設定受管理實體判斷擁有者時讀取的執行環境來源（[ManagedEntityOwnership]）。
+     * 並設定受管理實體判斷擁有者時讀取的存檔狀態來源（[ManagedEntityOwnership]）。
      *
      * @param events 載入器的伺服器事件。
      */
@@ -91,7 +95,7 @@ class WorldRuntimeLifecycle(
         koin.get<WorldEventRouter>().install(events)
         ServerConfirmedDisplay.installTrackingReset(events)
         WorldPacketRoutes.install(koin.get<NetworkJson>(), holder)
-        ManagedEntityOwnership.attach(holder)
+        ManagedEntityOwnership.attach { server -> holder.find(server, WorldEntryKind.BUSINESS)?.services?.let(::ServicesManagedEntityWorld) }
     }
 
     /**
@@ -746,4 +750,16 @@ class WorldRuntimeLifecycle(
         /** 組裝時附加在執行環境上的這次存檔的停止時限。 */
         val STOP_TIMINGS: WorldRuntimeAttachmentKey<WorldStopTimings> = WorldRuntimeAttachmentKey("mahjongcraft:stop_timings")
     }
+}
+
+/**
+ * 以一個存檔的服務回答 [ManagedEntityOwnership] 的判斷。
+ *
+ * @property services 存檔的服務。
+ */
+private class ServicesManagedEntityWorld(private val services: WorldEntryServices) : ManagedEntityWorld {
+    override val publishedState: AuthoritativeStateSnapshot?
+        get() = if (services.dataStatus.isMahjongAvailable) services.authoritativeStore.state.value else null
+
+    override fun awaitsAdoption(tableId: Uuid): Boolean = services.tableAdoptionCandidates.get(tableId) != null
 }

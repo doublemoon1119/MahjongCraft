@@ -20,7 +20,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSett
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementPresentationTemplate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementRuleTemplateBindingDefinition
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinSettlementIds
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiWinSettlementTemplates
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanWinSettlementTemplates
 import kotlin.test.Test

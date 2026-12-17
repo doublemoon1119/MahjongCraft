@@ -4,31 +4,29 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayerSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.MatchRoundPosition
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
-import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
+import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MahjongTileDimensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.development.HandTileRenderProbe
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.development.HandTileRenderProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderEntryPayloadDto
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderResetPayloadDto
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderSample
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderTimelines
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.LocalHandRelease
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.ObservedHandOrder
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrder
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.PrivateHandOrderEntry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileDisplayInput
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileDisplayMotion
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileDisplayTransform
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileMotionAnimationSpec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderEntryPayloadDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderResetPayloadDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderSample
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderTimelines
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.LocalHandRelease
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.ObservedHandOrder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrderEntry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.PrivateHandLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileDisplayInput
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileDisplayMotion
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotionAnimationSpec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileDisplayTransform
 import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.world.phys.AABB
@@ -231,6 +229,16 @@ class ClientHandTileLayoutController(
      */
     @MahjongCraftPlatformApi
     fun handOrderTimelineGenerations(tableId: Uuid, matchId: Uuid): Set<Long> = timelines.openingGenerations(tableId, matchId)
+
+    /**
+     * 供自動測試確認伺服器送出的手牌排列項目是否都已收到，見 [HandOrderTimelines.nextSequence]。
+     *
+     * @param tableId 桌子。
+     * @param logId 伺服器的排列紀錄。
+     * @return 下一個待收序號。沒有保存這份紀錄時為 null。
+     */
+    @MahjongCraftPlatformApi
+    fun handOrderNextSequence(tableId: Uuid, logId: Uuid): Long? = timelines.nextSequence(tableId, logId)
 
     /**
      * 取得這一家的布局。換回合（包含連莊）時清除上一輪的暫存。

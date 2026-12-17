@@ -11,15 +11,14 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusi
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionRegistration
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionWriteSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.currentRoundConclusionClaimScope
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.ruleStep
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
-import com.doublemoon1119.mahjongcraft.flow.server.state.DepartedMatchListener
-import com.doublemoon1119.mahjongcraft.flow.server.state.RawAuthoritativeWrite
-import com.doublemoon1119.mahjongcraft.flow.server.state.UnavailableVenueWrite
-import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
-import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
-import com.doublemoon1119.mahjongcraft.logic.component.platform.AuthoritativeComponentValidator
+import com.doublemoon1119.mahjongcraft.flow.server.state.result.DepartedMatchListener
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.RawAuthoritativeWrite
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.UnavailableVenueWrite
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueWriteProof
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VersionedGame
+import com.doublemoon1119.mahjongcraft.logic.component.table.platform.AuthoritativeComponentValidator
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid
 

@@ -8,11 +8,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueEntryKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueLabel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueProvider
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
-import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanGameConfigTranslationKeys
-import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanTaiTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.text.TaiwanGameConfigTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.text.TaiwanTaiTranslationKeys
 
 /** 台灣麻將預設台表、特殊花胡與流局說明的圖鑑來源。 */
 class TaiwanCatalogueProvider : RuleCatalogueProvider {

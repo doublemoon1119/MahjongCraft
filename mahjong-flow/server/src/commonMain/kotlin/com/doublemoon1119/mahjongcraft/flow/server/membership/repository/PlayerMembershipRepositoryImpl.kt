@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.membership.repository
 
-import com.doublemoon1119.mahjongcraft.flow.server.state.RawAuthoritativeWrite
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.RawAuthoritativeWrite
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock

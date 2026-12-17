@@ -207,6 +207,11 @@ All modules must strictly follow the rules below to form a one-way dependency ch
   rules or the examples. `verifyInternalPackageUsage` checks the compiled production classes of every module
   outside the core and the test fixtures, which also catches inferred types that never appear in an import. See
   [Public API Compatibility](extensions-and-registries.md#public-api-compatibility) for the three layers.
+- **No package cycles**: Within a module, packages depend on each other in one direction only. When two
+  packages need each other, move the shared types to a lower package or let the lower package define an
+  interface that the higher one implements. A feature package and its `internal` and `platform` access tiers count
+  as one package. `verifyPackageCycles` checks the compiled production classes of every module and fails on
+  any cycle.
 - **Authoritative state changes**: Production platform code must route every authoritative game-state change
   through a `:mahjong-flow` use case or coordinator. It must not copy or mutate `TableState`, hands, tile
   walls, pending reactions, round progression, or equivalent state and write the result directly to

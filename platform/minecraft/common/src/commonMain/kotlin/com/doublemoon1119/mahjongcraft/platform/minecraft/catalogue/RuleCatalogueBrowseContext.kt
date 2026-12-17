@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue
 
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 
 /**
  * 開啟目錄時的唯讀脈絡，不因切換規則而改寫原設定。

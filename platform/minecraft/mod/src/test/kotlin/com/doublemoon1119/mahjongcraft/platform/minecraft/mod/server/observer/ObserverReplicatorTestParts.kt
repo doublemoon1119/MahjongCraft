@@ -2,9 +2,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSampleSource
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.DecisionTimerSamples
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionAuthorityResolver
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.DecisionTimerSampleSource
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.DecisionTimerSamples
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionAuthorityResolver
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverDecisionProjector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.time.Duration

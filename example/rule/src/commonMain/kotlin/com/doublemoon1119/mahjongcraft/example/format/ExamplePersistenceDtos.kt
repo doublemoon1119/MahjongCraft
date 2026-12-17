@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.example.format
 
-import com.doublemoon1119.mahjongcraft.example.action.ExamplePairingRevealHandAction
 import com.doublemoon1119.mahjongcraft.example.format.persistence.ExamplePairingDiscardPilePersistenceDto
 import com.doublemoon1119.mahjongcraft.example.format.persistence.ExamplePairingExhaustiveDrawReasonPersistenceDto
 import com.doublemoon1119.mahjongcraft.example.format.persistence.ExamplePairingRevealHandActionPersistenceDto
@@ -8,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.example.format.persistence.ExamplePairing
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingDiscardPile
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingIds
+import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRevealHandAction
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRuleConfig
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.PersistenceDtoDefinition
 import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.PersistenceRegistrars

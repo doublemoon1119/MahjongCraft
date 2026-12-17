@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile
 
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayerSnapshot
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.HandOrderSample
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderSample
 import kotlin.uuid.Uuid
 
 /**

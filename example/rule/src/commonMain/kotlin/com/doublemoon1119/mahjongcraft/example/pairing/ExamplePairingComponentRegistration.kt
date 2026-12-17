@@ -1,14 +1,14 @@
 package com.doublemoon1119.mahjongcraft.example.pairing
 
 import com.doublemoon1119.mahjongcraft.logic.api.registration.ComponentRegistrar
-import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentEffectDefinition
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentLifecycleDefinition
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRoundTransition
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
+import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentEffectDefinition
+import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentLifecycleDefinition
+import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
+import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponents
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileFaceAccess
-import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
 
 /**
  * 登記範例組件的建立、換局、攤牌與公開牌面效果。加分牌與攤牌狀態只供伺服器使用，不交付觀察者。

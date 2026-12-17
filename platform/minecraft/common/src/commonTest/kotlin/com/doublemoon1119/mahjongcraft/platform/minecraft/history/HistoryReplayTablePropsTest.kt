@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropLoc
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TableSeatAnchor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TableSeatOffset
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.BuiltInTablePropDefinitions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.BuiltInTablePropDefinitions
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayFactDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayTransactionDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateDto
-import com.doublemoon1119.mahjongcraft.logic.tile.component.TilePose
+import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 
 /**
  * 牌譜回放中哪幾家攤牌，與對局中的演出相同：

@@ -1,7 +1,5 @@
 package com.doublemoon1119.mahjongcraft.logic.table.layout
 
-import com.doublemoon1119.mahjongcraft.logic.table.opening.WallOpening
-
 /**
  * 固定於開門面的連續保留牌軌道。
  *

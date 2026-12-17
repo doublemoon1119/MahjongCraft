@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.example.minecraft.mod
 
-import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.block.ExampleBenchGeometry
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleBenchGeometry
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int

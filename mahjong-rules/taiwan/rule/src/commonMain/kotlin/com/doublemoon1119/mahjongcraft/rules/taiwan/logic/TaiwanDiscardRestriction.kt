@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.rules.taiwan.logic
 
 import com.doublemoon1119.mahjongcraft.logic.judgment.SwapCallRestriction
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanPlayerComponents
 import kotlin.uuid.Uuid
 
 /**

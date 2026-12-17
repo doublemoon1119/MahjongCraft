@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeTiming
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.measuringTimeNow
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner
 import org.joml.Vector2i
 import org.joml.Vector2ic

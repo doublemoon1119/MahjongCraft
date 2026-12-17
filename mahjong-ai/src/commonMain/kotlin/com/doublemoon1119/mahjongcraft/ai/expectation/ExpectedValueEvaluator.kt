@@ -20,7 +20,6 @@ import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.closedKanFaceDownTileIds
 import com.doublemoon1119.mahjongcraft.logic.base.closedKanPubliclyRevealedTileIds
-import com.doublemoon1119.mahjongcraft.logic.base.internal.toKnownTile
 import com.doublemoon1119.mahjongcraft.logic.base.internal.toSnapshot
 import com.doublemoon1119.mahjongcraft.logic.base.toValue
 import com.doublemoon1119.mahjongcraft.logic.module.DeclarationEffect
@@ -29,6 +28,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.PositionRules
 import com.doublemoon1119.mahjongcraft.logic.module.PositionView
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardEntrySnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.mapTiles
+import com.doublemoon1119.mahjongcraft.logic.tile.internal.toKnownTile
 import kotlin.math.min
 import kotlin.uuid.Uuid
 /**

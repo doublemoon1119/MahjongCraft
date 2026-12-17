@@ -1,16 +1,16 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.testing
 
-import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentProjectionContext
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentReadContext
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentProjectionContext
+import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentReadContext
+import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
+import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.registerTaiwanPlayerComponents
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.registerTaiwanTableComponents
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.registerTaiwanPlayerComponents
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.registerTaiwanTableComponents
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import kotlin.uuid.Uuid
 
 /**

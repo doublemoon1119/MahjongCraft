@@ -3,9 +3,10 @@ package com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.hud.HudPreviewAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.hud.HudPreviewScenarioDefinition
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameAction
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RiichiGameAction
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.text.RiichiTranslationKeys
 
 /**
  * 日麻在 HUD 位置編輯器中的操作面板預覽情境，依切換順序排列。

@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.format.persistence
 
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanReadyKind
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanReadyKind
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

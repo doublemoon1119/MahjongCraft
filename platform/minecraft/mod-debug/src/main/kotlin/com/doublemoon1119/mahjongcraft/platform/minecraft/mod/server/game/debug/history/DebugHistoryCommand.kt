@@ -3,13 +3,12 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.debug.HistoryDebugKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldCommands
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.text.historyGenerationProgressMessage
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.prefixedConfigMessage
-import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HeadlessHistoryScenarios
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HistoryGenerationStartResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixtures
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.HistoryOutboxWriter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.scenario.HeadlessHistoryScenarios
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryOutboxWriter
 import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
@@ -143,7 +142,7 @@ class DebugHistoryCommand(
          * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
          * @return 歷史指令節點。
          */
-        fun build(commands: DebugWorldCommands): LiteralArgumentBuilder<CommandSourceStack> = literal(HISTORY_SUBCOMMAND)
+        fun build(commands: WorldCommands<DebugHistoryCommand>): LiteralArgumentBuilder<CommandSourceStack> = literal(HISTORY_SUBCOMMAND)
             .then(
                 literal(GENERATE_SUBCOMMAND)
                     .then(
@@ -151,7 +150,7 @@ class DebugHistoryCommand(
                             .suggests { _, builder -> SharedSuggestionProvider.suggest(HeadlessHistoryScenarios.all.map { it.identifier }, builder) }
                             .then(
                                 argument(COUNT_ARGUMENT, IntegerArgumentType.integer(MIN_COUNT, MAX_COUNT))
-                                    .executes { context -> commands.execute(context.source) { it.history.generate(context) } },
+                                    .executes { context -> commands.execute(context.source) { it.generate(context) } },
                             ),
                     ),
             )
@@ -159,11 +158,11 @@ class DebugHistoryCommand(
                 literal(FIXTURE_SUBCOMMAND).then(
                     argument(FIXTURE_ARGUMENT, ResourceLocationArgument.id())
                         .suggests { _, builder -> SharedSuggestionProvider.suggest(HistoryFixtures.ALL.map { it.id }, builder) }
-                        .executes { context -> commands.execute(context.source) { it.history.fixture(context) } },
+                        .executes { context -> commands.execute(context.source) { it.fixture(context) } },
                 ),
             )
-            .then(literal(STATUS_SUBCOMMAND).executes { context -> commands.execute(context.source) { it.history.status(context) } })
-            .then(literal(CANCEL_SUBCOMMAND).executes { context -> commands.execute(context.source) { it.history.cancel(context) } })
+            .then(literal(STATUS_SUBCOMMAND).executes { context -> commands.execute(context.source) { it.status(context) } })
+            .then(literal(CANCEL_SUBCOMMAND).executes { context -> commands.execute(context.source) { it.cancel(context) } })
 
         /** 歷史生成指令群組名稱。 */
         const val HISTORY_SUBCOMMAND = "history"

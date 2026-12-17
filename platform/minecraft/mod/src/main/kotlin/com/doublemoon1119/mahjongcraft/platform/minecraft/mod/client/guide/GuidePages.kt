@@ -4,8 +4,8 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.guide.MinecraftGuideScreenKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.previewAction
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.previewPrompt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.previewAction
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.previewPrompt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideScene
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneTileGlow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideScenes

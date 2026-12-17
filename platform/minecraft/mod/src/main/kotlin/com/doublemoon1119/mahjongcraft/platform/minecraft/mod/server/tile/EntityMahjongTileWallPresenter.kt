@@ -6,28 +6,30 @@ import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPosition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.MahjongAnimationSounds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.AnimatedMahjongEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTileEntityIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.associateByLogicalTileId
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.ManagedTileEntityIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.associateByLogicalTileId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableWorldEntityClearer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallOpeningPresentation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallPresentation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallPresentationResult
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallPresenter
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallProjectionContext
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallTransitionPresentation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileWallTransitionResult
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileMotionAnimationSpec
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileWallTransitionMotionDecision
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.TileWallTransitionMotionPlanner
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.TableWorldEntityClearer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileWallProjectionContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotionAnimationSpec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallOpeningPresentation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPresentation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPresentationResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPresenter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallTransitionPresentation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallTransitionResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.TileWallTransitionMotionDecision
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.TileWallTransitionMotionPlanner
 import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.Registries
 import net.minecraft.resources.ResourceKey
@@ -106,7 +108,7 @@ class EntityMahjongTileWallPresenter(
                 stacksPerSide = stacksPerSide,
                 placement = if (restoresFinalStateImmediately) finalPlacement else TileWallPlacement(assemblyPosition),
             )
-            assemblyPosition to ManagedTileEntityIds.create(world, presentation.tableId, presentation.matchId, tileId).apply {
+            assemblyPosition to ManagedTileEntityIds.create(ModEntities.mahjongTile, world, presentation.tableId, presentation.matchId, tileId).apply {
                 moveTo(placement.x, placement.y, placement.z, placement.yaw, 0.0f)
                 tilePose = if (restoresFinalStateImmediately && tileId in presentation.revealedTileIds) {
                     MahjongTilePose.FACE_UP
@@ -275,7 +277,7 @@ class EntityMahjongTileWallPresenter(
     /**
      * - 每面牌牆從玩家右側（[TileWallPosition.stack] 為 `0`，見 [MahjongTileTableLayout.wallPlacement] KDoc）到左側依序從半空掉落，形成波浪。
      *   `stack` 越大，延遲越久才開始掉落。
-     * - 四面牌牆各自套用同一套延遲公式（[MahjongTileTableLayout.WAVE_STEP_TICKS]）並同時開始，因此波浪同步。
+     * - 四面牌牆各自套用同一套延遲公式（[MahjongTileMotionTimings.WAVE_STEP_TICKS]）並同時開始，因此波浪同步。
      * - `layer` 不影響延遲，同一墩兩層一起落下。
      * - 牌已經 `moveTo` 到掉落終點，這裡只疊加半空起點的動畫。起訖姿態都是 [MahjongTilePose.FACE_DOWN]，只有位置在動。
      * - 延遲到期前先以 [AnimationStep.SetInvisible] 隱形，見 [AnimatedMahjongEntity] KDoc。
@@ -291,7 +293,7 @@ class EntityMahjongTileWallPresenter(
         tilesWithPosition: List<Pair<TileWallPosition, MahjongTileEntity>>,
     ) {
         tilesWithPosition.forEach { (position, tile) ->
-            val startDelayTicks = MahjongTileTableLayout.wallDropStartDelayTicks(position.stack)
+            val startDelayTicks = MahjongTileMotionTimings.wallDropStartDelayTicks(position.stack)
             val initialPose = tile.tilePose
             val steps = mutableListOf<AnimationStep<MahjongTilePose>>(
                 AnimationStep.SetInvisible(true),

@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionExecutor
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionObserver
+import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AiDecisionExecutor
+import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AiDecisionObserver
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.uuid.Uuid
 

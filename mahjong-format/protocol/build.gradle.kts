@@ -8,6 +8,7 @@ publicApiAbi {
     includedNames.addAll(
         "com.doublemoon1119.mahjongcraft.format.protocol.api.**",
         "com.doublemoon1119.mahjongcraft.format.protocol.rule.**",
+        "com.doublemoon1119.mahjongcraft.format.protocol.conversion.**",
         "com.doublemoon1119.mahjongcraft.format.protocol.component.**",
     )
 }

@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.logic.table.seat
 
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import kotlin.uuid.Uuid
 /** 依規則將本局所有玩家指派至唯一自風的 policy。 */
 fun interface SeatWindAssignmentPolicy {

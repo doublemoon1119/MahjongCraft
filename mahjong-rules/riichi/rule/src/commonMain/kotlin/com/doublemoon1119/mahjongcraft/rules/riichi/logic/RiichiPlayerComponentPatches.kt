@@ -6,6 +6,9 @@ import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentPatch
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPlayerComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.riichiDeclaration
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiPaoDetector
 
 /**
  * 立直且仍有一發資格時，產生結束一發資格的變更。

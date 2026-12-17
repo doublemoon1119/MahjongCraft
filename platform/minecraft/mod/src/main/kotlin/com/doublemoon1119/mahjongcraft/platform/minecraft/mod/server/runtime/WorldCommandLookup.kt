@@ -1,6 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.mojang.brigadier.suggestion.Suggestions
 import com.mojang.brigadier.suggestion.SuggestionsBuilder
@@ -66,6 +68,23 @@ class WorldCommandLookup(private val holder: WorldRuntimeHolder) {
     }
 
     /** Brigadier 結果碼。 */
+    /**
+     * 建立以所屬存檔某個處理者執行指令的入口。
+     *
+     * @param T 處理者的型別。
+     * @param handler 從執行環境取出處理者。
+     * @return 找不到存檔時的結果與補全的再次確認都與這個查找相同的指令入口。
+     */
+    fun <T> select(handler: (WorldRuntime) -> T): WorldCommands<T> = object : WorldCommands<T> {
+        override fun execute(source: CommandSourceStack, action: (T) -> Int): Int = this@WorldCommandLookup.execute(source) { action(handler(it)) }
+
+        override fun suggest(
+            source: CommandSourceStack,
+            builder: SuggestionsBuilder,
+            action: (T) -> CompletableFuture<Suggestions>,
+        ): CompletableFuture<Suggestions> = this@WorldCommandLookup.suggest(source, builder) { action(handler(it)) }
+    }
+
     private companion object {
         /** Brigadier 失敗回傳值。 */
         const val COMMAND_FAILURE: Int = 0

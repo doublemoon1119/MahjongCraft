@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.testing
 
-import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.history.matchRanks
 import kotlin.uuid.Uuid

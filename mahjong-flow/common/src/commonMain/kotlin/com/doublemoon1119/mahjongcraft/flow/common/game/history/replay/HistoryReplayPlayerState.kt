@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.history.replay
 
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 
 /**
  * 歷史玩家桌況。

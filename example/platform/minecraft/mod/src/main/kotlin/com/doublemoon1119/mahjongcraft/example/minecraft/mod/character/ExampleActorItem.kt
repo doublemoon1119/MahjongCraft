@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.example.minecraft.mod.character
 
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleFurnitureBlocks
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleFurnitureUseItem
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.ExampleTooltipItem
 import com.doublemoon1119.mahjongcraft.example.minecraft.text.ExampleCharacterMessageKeys
 import net.minecraft.network.chat.Component
@@ -15,7 +16,9 @@ import net.minecraft.world.item.context.UseOnContext
  *
  * @param settings 原生物品設定。
  */
-class ExampleActorItem(settings: Properties) : ExampleTooltipItem(settings) {
+class ExampleActorItem(settings: Properties) :
+    ExampleTooltipItem(settings),
+    ExampleFurnitureUseItem {
     /** 座位使用命中本格，其餘使用一般方塊外側。權限及耗材由建立服務核對。 */
     override fun useOn(context: UseOnContext): InteractionResult {
         val player = context.player ?: return InteractionResult.PASS

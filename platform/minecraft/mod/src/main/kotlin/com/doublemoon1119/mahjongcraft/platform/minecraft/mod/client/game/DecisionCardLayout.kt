@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hudCoordinate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.hudCoordinate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ClaimedTileMarker
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.HorizontalScrollLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.HorizontalScrollThumb
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.HorizontalScrollLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.HorizontalScrollThumb
 
 /**
  * 一個矩形版位。

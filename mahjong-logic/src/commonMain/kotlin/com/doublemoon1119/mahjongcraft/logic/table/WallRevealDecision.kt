@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.logic.table
 
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentPatch
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import kotlin.uuid.Uuid
 
 /** 規則對牌牆公開狀態的強型別決策。 */

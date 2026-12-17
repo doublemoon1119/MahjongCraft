@@ -3,9 +3,9 @@ package com.doublemoon1119.mahjongcraft.ai.expectation
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.component.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentType
+import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.uuid.Uuid

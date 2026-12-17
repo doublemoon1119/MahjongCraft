@@ -8,9 +8,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryDiskUs
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetentionCandidate
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStore
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStoredMatchState
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.maintenance.measureDiskUsage
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.maintenance.recoverDiskSpaceInLease
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.maintenance.retentionCandidatesInTransaction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull

@@ -5,8 +5,8 @@
     64
   ],
   "textures": {
-    "dice": "mahjongcraft:item/dice/dice",
-    "particle": "mahjongcraft:item/dice/dice"
+    "dice": "mahjongcraft:item/mahjong_dice",
+    "particle": "mahjongcraft:item/mahjong_dice"
   },
   "elements": [
     {

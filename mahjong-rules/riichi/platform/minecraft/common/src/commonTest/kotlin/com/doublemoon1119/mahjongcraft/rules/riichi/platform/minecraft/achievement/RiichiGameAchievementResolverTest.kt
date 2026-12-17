@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.achievement
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventPublicMarkerResolver
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventPublicMarkerResolverDefinition
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.RulePublicEventMarker
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.WinPublicMarkerContext
+import com.doublemoon1119.mahjongcraft.flow.api.extension.GameEventPublicMarkerResolver
+import com.doublemoon1119.mahjongcraft.flow.api.extension.GameEventPublicMarkerResolverDefinition
+import com.doublemoon1119.mahjongcraft.flow.api.extension.RulePublicEventMarker
+import com.doublemoon1119.mahjongcraft.flow.api.extension.WinPublicMarkerContext
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventPublicMarkerResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
@@ -17,30 +17,30 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetai
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuantity
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
-import com.doublemoon1119.mahjongcraft.logic.module.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInMatchEndReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.GameAchievementDetector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.GameAchievementResolverRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.server.RiichiGameEventPublicMarkerIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.server.RiichiGameEventPublicMarkerResolver
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiScoreConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiScoreConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledMatchRanks
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
@@ -181,16 +181,16 @@ class RiichiGameAchievementResolverTest {
             RiichiYakuType.KokushiMusou,
             RiichiYakuType.ChurenPoto,
             RiichiYakuType.Tsuuiisou,
-            RiichiYakuType.Ryuuuiisou,
+            RiichiYakuType.Ryuuiisou,
             RiichiYakuType.Suuankou,
-            RiichiYakuType.Sukantsu,
-            RiichiYakuType.Shousuushi,
+            RiichiYakuType.Suukantsu,
+            RiichiYakuType.Shousuushii,
             RiichiYakuType.Daisangen,
             RiichiYakuType.Chinroutou,
             RiichiYakuType.Tenhou,
             RiichiYakuType.Chiihou,
-            RiichiYakuType.KokushiMusou13,
-            RiichiYakuType.ChurenPoto9,
+            RiichiYakuType.KokushiMusou13Wait,
+            RiichiYakuType.JunseiChurenPoto,
             RiichiYakuType.SuuankouTanki,
             RiichiYakuType.Daisuushii,
         )
@@ -631,5 +631,5 @@ class RiichiGameAchievementResolverTest {
     )
 
     /** 測試用的雙倍役滿役種。 */
-    private val doubleYakuman = setOf(RiichiYakuType.KokushiMusou13, RiichiYakuType.ChurenPoto9, RiichiYakuType.SuuankouTanki, RiichiYakuType.Daisuushii, RiichiYakuType.Daichisei)
+    private val doubleYakuman = setOf(RiichiYakuType.KokushiMusou13Wait, RiichiYakuType.JunseiChurenPoto, RiichiYakuType.SuuankouTanki, RiichiYakuType.Daisuushii, RiichiYakuType.Daichisei)
 }

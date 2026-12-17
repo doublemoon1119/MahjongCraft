@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.api.room
 
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 
 /**
  * 一個規則的玩法：玩家在設定頁上方選擇，決定規則的幾項固定玩法差異，例如把透明牌與不砌牌牆一起開啟。

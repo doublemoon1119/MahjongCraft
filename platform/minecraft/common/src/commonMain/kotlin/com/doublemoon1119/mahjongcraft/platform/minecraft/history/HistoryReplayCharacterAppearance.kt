@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterFace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.BuiltInAiCharacters
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.UNKNOWN_TILE_ASSET_KEY
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.UNKNOWN_TILE_ASSET_KEY
 
 /** 牌譜回放中 AI 角色的畫法：內建機器人外觀或角色自己的預覽模型。 */
 object HistoryReplayCharacterAppearance {

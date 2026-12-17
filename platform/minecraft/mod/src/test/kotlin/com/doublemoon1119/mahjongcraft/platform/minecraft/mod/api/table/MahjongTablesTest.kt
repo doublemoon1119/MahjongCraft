@@ -1,7 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldAdmission
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap.RuntimeMahjongTableWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldAdmission
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
@@ -64,13 +65,13 @@ class MahjongTablesTest {
             "cleaned" to WorldRuntimeTestSupport.runtime(admission = WorldAdmission.CLEANED).also { it.markAuthorityLoaded() },
         )
         skipped.forEach { (name, runtime) ->
-            MahjongTables.install { runtime }
+            MahjongTables.install { RuntimeMahjongTableWorld(runtime) }
             val failure = runCatching { MahjongTables.onControllerRemoved(world = level, controllerPos = BlockPos.ZERO) }.exceptionOrNull()
             assertNull(failure, "$name: the removal read the world")
         }
 
         val stopping = WorldRuntimeTestSupport.runtime(admission = WorldAdmission.STOPPING).also { it.markAuthorityLoaded() }
-        MahjongTables.install { stopping }
+        MahjongTables.install { RuntimeMahjongTableWorld(stopping) }
         assertFails("stopping after the authority loaded must look up the controller") {
             MahjongTables.onControllerRemoved(world = level, controllerPos = BlockPos.ZERO)
         }

@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.flow.server
 
 import com.doublemoon1119.mahjongcraft.flow.api.event.MatchCompletion
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.MatchEndPublicMarkerContext
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.WinPublicMarkerContext
+import com.doublemoon1119.mahjongcraft.flow.api.extension.MatchEndPublicMarkerContext
+import com.doublemoon1119.mahjongcraft.flow.api.extension.WinPublicMarkerContext
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInMatchEndReasonIds
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiScoreConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiScoreConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory

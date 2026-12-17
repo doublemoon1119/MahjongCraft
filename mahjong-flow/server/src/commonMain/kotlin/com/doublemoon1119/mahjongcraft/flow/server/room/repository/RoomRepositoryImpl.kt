@@ -3,8 +3,8 @@ package com.doublemoon1119.mahjongcraft.flow.server.room.repository
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
-import com.doublemoon1119.mahjongcraft.flow.server.state.RawAuthoritativeWrite
-import com.doublemoon1119.mahjongcraft.flow.server.state.VenueWriteProof
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.RawAuthoritativeWrite
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueWriteProof
 import kotlin.uuid.Uuid
 
 /**

@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.game
 
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.MatchRoundPhase
 import com.doublemoon1119.mahjongcraft.logic.table.MatchRoundPosition
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
 
 /**
  * 將權威局位轉成 persistence DTO。

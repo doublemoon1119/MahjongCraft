@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.example.format
 
-import com.doublemoon1119.mahjongcraft.example.action.ExamplePairingRevealHandAction
 import com.doublemoon1119.mahjongcraft.example.action.ExamplePairingRevealHandCommand
 import com.doublemoon1119.mahjongcraft.example.format.network.ExamplePairingExhaustiveDrawReasonDto
 import com.doublemoon1119.mahjongcraft.example.format.network.ExamplePairingGameLengthDto
@@ -10,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.example.format.network.ExamplePairingRule
 import com.doublemoon1119.mahjongcraft.example.format.network.ExamplePairingScoreConfigDto
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingGameLength
+import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRevealHandAction
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRuleConfig
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingScoreConfig
 import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.DtoDefinition

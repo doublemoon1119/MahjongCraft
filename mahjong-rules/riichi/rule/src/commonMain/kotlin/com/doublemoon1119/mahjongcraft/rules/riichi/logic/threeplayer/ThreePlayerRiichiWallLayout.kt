@@ -5,8 +5,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallLayout
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallLayoutResult
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallSideArrangement
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallSideReference
+import com.doublemoon1119.mahjongcraft.logic.table.layout.WallOpening
 import com.doublemoon1119.mahjongcraft.logic.table.layout.WallRingLayoutSupport
-import com.doublemoon1119.mahjongcraft.logic.table.opening.WallOpening
 
 /**
  * 三人日本麻將的 108 張牌牆布局：三面牌牆分別在三位玩家面前，每面 18 墩、每墩 2 層。

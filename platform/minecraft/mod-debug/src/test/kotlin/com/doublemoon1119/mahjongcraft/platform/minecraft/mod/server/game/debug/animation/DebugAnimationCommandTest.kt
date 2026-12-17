@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.animation
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.testDebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugTilePreviewSupport
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.testDebugWorldCommands
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MinecraftTileAssetRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistryImpl
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.tree.CommandNode
 import net.minecraft.commands.CommandSourceStack
@@ -17,7 +17,7 @@ class DebugAnimationCommandTest {
     private val tilePreview = DebugTilePreviewSupport(MinecraftTileAssetRegistryImpl())
 
     /** 沒有開啟存檔的指令查找；只檢查指令樹結構。 */
-    private val commands = testDebugWorldCommands()
+    private val commands = testDebugWorldCommands<DebugAnimationCommand>()
 
     /** `dice` 保留預設執行路徑與兩個固定骰數子節點。 */
     @Test

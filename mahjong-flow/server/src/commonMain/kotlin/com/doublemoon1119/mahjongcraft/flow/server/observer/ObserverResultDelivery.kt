@@ -10,8 +10,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverConn
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverResultSender
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverVenueSource
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.flow.server.state.MatchResultFact
 import com.doublemoon1119.mahjongcraft.flow.server.state.PublishedAuthoritativeState
+import com.doublemoon1119.mahjongcraft.flow.server.state.result.MatchResultFact
 import kotlin.uuid.Uuid
 
 /**

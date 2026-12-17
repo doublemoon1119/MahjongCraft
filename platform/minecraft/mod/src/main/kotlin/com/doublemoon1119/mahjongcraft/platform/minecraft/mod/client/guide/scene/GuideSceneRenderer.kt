@@ -2,13 +2,13 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scen
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MahjongTileDimensions
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.MahjongBotEntityRenderer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.MahjongPlayerInfoEntityRenderer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.MahjongTileEntityRenderer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.MahjongTileItemRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.SceneEntityTranslucency
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.WinCelebrationEffectGeometry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.celebration.WinCelebrationEffectGeometry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.MahjongPlayerInfoEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.scaleKeepingNormals
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table.MahjongBotEntityRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileEntityRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileItemRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.LatestDiscardHighlightController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.MatchingTileHighlightController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
@@ -18,11 +18,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.fin
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.framePartialTick
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.overrideCameraFacingRotation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setColor
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongBotEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongPlayerInfoEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongRoundInfoEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongStoolSeatEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.BuiltInMinecraftTileAppearances
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongBotEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongPlayerInfoEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongRoundInfoEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongStoolSeatEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.BuiltInMinecraftTileAppearances
 import com.mojang.blaze3d.platform.Lighting
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.BufferBuilder
@@ -701,7 +702,7 @@ internal class GuideSceneRenderer : AutoCloseable {
     private fun seatEntity(world: ClientLevel): Entity {
         seatEntity?.takeIf { it.level() === world }?.let { return it }
         seatEntity?.discard()
-        return MahjongStoolSeatEntity(world = world).also { seatEntity = it }
+        return MahjongStoolSeatEntity(type = ModEntities.mahjongStoolSeat, world = world).also { seatEntity = it }
     }
 
     /**
@@ -713,7 +714,7 @@ internal class GuideSceneRenderer : AutoCloseable {
     private fun figureEntity(world: ClientLevel): MahjongBotEntity {
         figureEntity?.takeIf { it.level() === world }?.let { return it }
         figureEntity?.discard()
-        return MahjongBotEntity(world = world).also { figureEntity = it }
+        return MahjongBotEntity(type = ModEntities.mahjongBot, world = world).also { figureEntity = it }
     }
 
     /**
@@ -725,7 +726,7 @@ internal class GuideSceneRenderer : AutoCloseable {
     private fun roundInfoEntity(world: ClientLevel): MahjongRoundInfoEntity {
         roundInfoEntity?.takeIf { it.level() === world }?.let { return it }
         roundInfoEntity?.discard()
-        return MahjongRoundInfoEntity(world = world).also { roundInfoEntity = it }
+        return MahjongRoundInfoEntity(type = ModEntities.mahjongRoundInfo, world = world).also { roundInfoEntity = it }
     }
 
     /**
@@ -737,7 +738,7 @@ internal class GuideSceneRenderer : AutoCloseable {
     private fun playerInfoEntity(world: ClientLevel): MahjongPlayerInfoEntity {
         playerInfoEntity?.takeIf { it.level() === world }?.let { return it }
         playerInfoEntity?.discard()
-        return MahjongPlayerInfoEntity(world = world).also { playerInfoEntity = it }
+        return MahjongPlayerInfoEntity(type = ModEntities.mahjongPlayerInfo, world = world).also { playerInfoEntity = it }
     }
 
     /** 釋放預覽實體。 */

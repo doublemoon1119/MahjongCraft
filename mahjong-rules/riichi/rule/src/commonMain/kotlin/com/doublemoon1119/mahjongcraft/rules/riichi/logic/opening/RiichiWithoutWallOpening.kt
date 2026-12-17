@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.logic.opening
 
+import com.doublemoon1119.mahjongcraft.logic.table.layout.WallOpening
 import com.doublemoon1119.mahjongcraft.logic.table.opening.FixedOpeningProcedure
-import com.doublemoon1119.mahjongcraft.logic.table.opening.WallOpening
 
 /**
  * 不砌牌牆時四人與三人日麻共用的開局程序：不擲骰，開門位置固定在莊家面前的牌牆、右數兩墩。

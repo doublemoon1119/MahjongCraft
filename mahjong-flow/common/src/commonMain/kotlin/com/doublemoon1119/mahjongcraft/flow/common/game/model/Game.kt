@@ -1,7 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.model
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomAdmissionState
 import com.doublemoon1119.mahjongcraft.logic.module.internal.requireValidAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
@@ -18,14 +17,14 @@ import kotlin.uuid.Uuid
  * @property remainingReserveByPlayerId 每位玩家在整場遊戲中尚未使用的保留思考時間。
  * @property forcedAutoPlayPlayerIds 已耗盡思考時間、目前這一次決策必須由伺服器自動操作的玩家。
  *   - 只鎖住逾時當下那一次決策，不會永久接管。
- *   - `com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.GameFlowCoordinator` 替這裡的玩家送出自動命令後立即移除。
+ *   - `com.doublemoon1119.mahjongcraft.flow.server.game.command.GameFlowCoordinator` 替這裡的玩家送出自動命令後立即移除。
  *   - 玩家的下一次決策仍會拿到完整的基本思考時間。
  * @property enabledAutomaticControlIdsByPlayerId 每位玩家在目前這一局啟用的自動操作控制 ID。沒有出現在
  *   map 中的玩家視為未啟用任何控制。本狀態與逾時用的 [forcedAutoPlayPlayerIds] 無關，並在換局時清空。
  * @property automaticControlRevision 本局自動操作集合的單調 revision。接受實際變更或進入下一局時遞增，
  *   供更新用例拒絕以舊快照為基礎的提交。
  * @property isMatchOver 整場對局是否已依規則的 `GameLength` 結束
- *   （見 `com.doublemoon1119.mahjongcraft.flow.server.game.usecase.AdvanceRoundUseCase`）。
+ *   （見 `com.doublemoon1119.mahjongcraft.flow.server.game.round.AdvanceRoundUseCase`）。
  *   - 一旦成立，`tableState` 維持結束當下的樣子不再變動。
  *   - `AiTurnDriver`／`ForcedAutoPlayDriver` 都會檢查這個欄位並提前跳過，避免重複摸牌或重複觸發流局結算。
  * @property pendingTransition 呈現結束後尚待完成的權威流程。`null` 代表沒有待收斂的流程。
@@ -35,7 +34,7 @@ import kotlin.uuid.Uuid
  * @property pendingRuleDecision 尚待完成的規則選擇視窗。開著時一般摸打、自動操作與換局都暫停。沒有視窗時為 null。
  * @property ruleDecisionWin 規則選擇流程剛成立、尚待結束本局流程取用的和牌結果。沒有時為 null。
  * @property hostId 開局時的房主 Uuid，取自原本的 `Room.hostId`。
- *   - `com.doublemoon1119.mahjongcraft.flow.server.game.usecase.StartGameUseCase` 把 Room 轉換成 Game 後，
+ *   - `com.doublemoon1119.mahjongcraft.flow.server.game.start.StartGameUseCase` 把 Room 轉換成 Game 後，
  *     房主身分不再能從 `Room` 讀出。保留在這裡，讓對局結束轉回 Room（見 `ReturnToRoomUseCase`）時能還原同一位房主。
  *   - 預設值取第一位玩家，只供未指定房主的測試情境使用。
  *   - `tableState` 沒有任何玩家時（同樣只見於測試情境）退回隨機值，不受下方驗證約束。

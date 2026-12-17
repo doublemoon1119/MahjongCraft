@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.example.minecraft.mod.character
 
-import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.entity.ExampleChairSeatEntity
-import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.entity.ExampleCushionEntity
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleChairSeatEntity
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleCushionEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatRequest

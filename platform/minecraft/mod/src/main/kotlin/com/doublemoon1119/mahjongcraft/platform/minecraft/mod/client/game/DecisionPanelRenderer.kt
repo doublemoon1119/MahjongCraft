@@ -5,8 +5,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPlaye
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CardBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ClaimedTileMarker
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.HorizontalScrollbar
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.wrapLinesBalanced
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.HorizontalScrollbar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.wrapLinesBalanced
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftHudKeys
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics

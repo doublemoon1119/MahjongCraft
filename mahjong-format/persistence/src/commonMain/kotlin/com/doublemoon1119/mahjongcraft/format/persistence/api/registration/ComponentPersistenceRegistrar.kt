@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.api.registration
 
-import com.doublemoon1119.mahjongcraft.format.persistence.component.ComponentPersistenceDefinition
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.ComponentPersistenceDefinition
 
 /** 擴充登記組件的保存格式時取得的登記介面。編碼、解碼與凍結由 MahjongCraft 進行。 */
 interface ComponentPersistenceRegistrar {

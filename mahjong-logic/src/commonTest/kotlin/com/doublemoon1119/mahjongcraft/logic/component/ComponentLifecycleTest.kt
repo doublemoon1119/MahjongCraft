@@ -1,5 +1,9 @@
 package com.doublemoon1119.mahjongcraft.logic.component
 
+import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentLifecycleContext
+import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentLifecycleDefinition
+import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test

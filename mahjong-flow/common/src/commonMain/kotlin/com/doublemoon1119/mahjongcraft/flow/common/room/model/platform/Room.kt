@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.common.room.model.platform
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchResult
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.RoomAdmissionState
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoomAdmissionState
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import kotlin.uuid.Uuid
 /**

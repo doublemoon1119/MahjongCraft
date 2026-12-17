@@ -11,7 +11,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.SkippedHistory
 import com.doublemoon1119.mahjongcraft.format.persistence.migration.PersistenceMigrationRegistry
 import com.doublemoon1119.mahjongcraft.format.persistence.migration.buildBuiltInPersistenceMigrationRegistry
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRegistries
-import com.doublemoon1119.mahjongcraft.logic.component.platform.AuthoritativeComponentValidator
+import com.doublemoon1119.mahjongcraft.logic.component.table.platform.AuthoritativeComponentValidator
 
 /**
  * 權威狀態的 JSON 編解碼、版本遷移與 DTO 對應，不依賴平台 API。

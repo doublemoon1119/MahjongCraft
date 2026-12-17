@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.metadata
 
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 
 /**
  * MahjongCraft 跨平台共用的專案識別資訊。

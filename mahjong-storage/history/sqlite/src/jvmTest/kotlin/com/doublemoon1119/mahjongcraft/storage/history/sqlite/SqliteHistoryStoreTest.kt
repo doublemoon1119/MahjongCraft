@@ -1,21 +1,5 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.archive.archive
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.archive.readGenerationReceipt
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.archive.readReplayIds
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.archive.readReplayPayload
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.archive.readTerminalIds
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.archive.recordTerminals
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.query.readCharacterAppearances
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.HistoryPendingClassification
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.PendingHistoryRecord
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.appendPending
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.appendPendingBatch
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.classifyPendingMatches
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.readPending
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.readRecordingStops
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.recordGaps
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.recordRecordingStops
 import kotlinx.coroutines.test.runTest
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager

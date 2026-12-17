@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.logic.table.opening
 
+import com.doublemoon1119.mahjongcraft.logic.table.layout.WallOpening
 import kotlin.uuid.Uuid
 
 /**

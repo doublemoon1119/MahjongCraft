@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.yakuman
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiHandDecomposer
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandDecomposer
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiHandStructure
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiMentsu
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuResult
@@ -12,7 +12,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
  *
  * 四喜系列役種要求手牌包含東、南、西、北四種風牌的刻子（面子）。
  *
- * ## 小四喜 (Shousuushi) - 役滿
+ * ## 小四喜 (Shousuushii) - 役滿
  * - 包含東、南、西、北四種風牌的刻子
  * - 雀頭由兩張風牌形成
  * - 門清或副露皆可
@@ -72,7 +72,7 @@ fun calculateRiichiSuushii(
 
     // 三個風牌刻子，且雀頭為風牌是為小四喜
     if (windKotsuCount == 3 && standard.pair.tile in windTiles) {
-        return RiichiYakuResult.yakuman(RiichiYakuType.Shousuushi)
+        return RiichiYakuResult.yakuman(RiichiYakuType.Shousuushii)
     }
 
     return null

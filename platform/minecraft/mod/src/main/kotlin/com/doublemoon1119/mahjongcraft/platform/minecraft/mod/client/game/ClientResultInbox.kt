@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.character.ResultNamesPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.ResultMatchKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.RoundResultKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.participant.ResultNamesPayload
 
 /**
  * 客戶端收到的局結算與終局結果，決定哪些要印成聊天。只在客戶端主執行緒使用。

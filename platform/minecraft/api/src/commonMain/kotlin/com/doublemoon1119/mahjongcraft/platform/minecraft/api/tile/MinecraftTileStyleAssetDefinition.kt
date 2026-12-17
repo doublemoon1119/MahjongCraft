@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile
 
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 
 /**
  * 將「外觀樣式＋基本牌面」綁定到 Minecraft 牌面資源 key，例如赤五樣式的五萬使用 `m5_red`。

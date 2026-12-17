@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.example.ai
 
 import com.doublemoon1119.mahjongcraft.ai.api.expectation.ExpectationParameters
-import com.doublemoon1119.mahjongcraft.ai.api.expectation.ExpectedValueAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.api.expectation.FutureRiskTiles
 import com.doublemoon1119.mahjongcraft.ai.api.expectation.InformationLevel
 import com.doublemoon1119.mahjongcraft.ai.api.extension.AiStrategyServices
 import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategy
+import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectedValueAiStrategy
 
 /**
  * 範例用的謹慎 AI：沿用內建的期望值策略，只調整資訊範圍與估計參數，比內建高級更重視防守。

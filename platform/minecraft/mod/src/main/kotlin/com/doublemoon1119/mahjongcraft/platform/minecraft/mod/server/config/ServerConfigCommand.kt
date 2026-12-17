@@ -8,9 +8,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.MahjongTileCollisionService
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldCommandLookup
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldOpenCheck
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.forCurrentConnection
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldOpenCheck
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.forCurrentConnection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.configReloadFailureMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.prefixedConfigMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.readableBy
@@ -136,7 +136,7 @@ class ServerConfigCommand(
          * @param events 提供指令登記時機的伺服器事件來源。
          * @param commands 以指令來源找出所屬存檔的查找。
          */
-        fun register(events: ServerEvents, commands: WorldCommandLookup) {
+        fun register(events: ServerEvents, commands: WorldCommands<ServerConfigCommand>) {
             events.onRegisterCommands { dispatcher ->
                 dispatcher.register(
                     literal(MinecraftModMetadata.MOD_ID)
@@ -145,12 +145,12 @@ class ServerConfigCommand(
                                 .requires { source -> source.hasPermission(REQUIRED_PERMISSION_LEVEL) }
                                 .then(
                                     literal("reload").executes { context ->
-                                        commands.execute(context.source) { it.services.configCommand.reload(context.source) }
+                                        commands.execute(context.source) { it.reload(context.source) }
                                     },
                                 )
                                 .then(
                                     literal("show").executes { context ->
-                                        commands.execute(context.source) { it.services.configCommand.show(context.source) }
+                                        commands.execute(context.source) { it.show(context.source) }
                                     },
                                 ),
                         ),

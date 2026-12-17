@@ -7,7 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.History
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ActionTimeControl
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
-import com.doublemoon1119.mahjongcraft.flow.server.game.orchestration.AiDecisionOutcome
+import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AiDecisionOutcome
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInMatchEndReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.DisconnectedPlayerPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.event.GameEventContexts
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toTableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestAiSegment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestAiSegmentEvidence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestArrivalEvidence
@@ -49,24 +50,24 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.serv
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.serverTickRate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.setServerLoopSampleListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.setServerTickRate
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongLobbyInfoEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongPlayerInfoEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongRoundInfoEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongScoringStickEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileSelectionConfirmEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTileEntityIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongLobbyInfoEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongPlayerInfoEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongRoundInfoEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongScoringStickEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileSelectionConfirmEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.ManagedTileEntityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestServerTable.Companion.playerId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomMemberCandidateResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldAssembly
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.get
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.toTableLocation
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiGameLength
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -1209,11 +1210,11 @@ internal class AutotestServerRunner(private val koin: Koin) {
         checkOwnership(server, table, matchId = matchId) { tableId, ownerMatchId ->
             val level = server.overworld()
             listOf(
-                "tile" to ManagedTileEntityIds.create(level, tableId, ownerMatchId, Uuid.random()),
-                "point stick" to MahjongScoringStickEntity(world = level).apply { assignMatchOwner(tableId, ownerMatchId) },
-                "round info" to MahjongRoundInfoEntity(world = level).apply { assignToTable(tableId, ownerMatchId) },
-                "player info" to MahjongPlayerInfoEntity(world = level).apply { assignToTable(tableId, ownerMatchId, table.position) },
-                "tile selection confirm button" to MahjongTileSelectionConfirmEntity(world = level).apply {
+                "tile" to ManagedTileEntityIds.create(ModEntities.mahjongTile, level, tableId, ownerMatchId, Uuid.random()),
+                "point stick" to MahjongScoringStickEntity(type = ModEntities.mahjongScoringStick, world = level).apply { assignMatchOwner(tableId, ownerMatchId) },
+                "round info" to MahjongRoundInfoEntity(type = ModEntities.mahjongRoundInfo, world = level).apply { assignToTable(tableId, ownerMatchId) },
+                "player info" to MahjongPlayerInfoEntity(type = ModEntities.mahjongPlayerInfo, world = level).apply { assignToTable(tableId, ownerMatchId, table.position) },
+                "tile selection confirm button" to MahjongTileSelectionConfirmEntity(type = ModEntities.mahjongTileSelectionConfirm, world = level).apply {
                     assignToHolder(
                         tableId = tableId,
                         matchId = ownerMatchId,
@@ -1286,7 +1287,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
      * @param tableId 指派的牌桌識別碼。
      * @return 房間提示。
      */
-    private fun lobbyInfo(server: MinecraftServer, table: AutotestServerTable, tableId: Uuid): Entity = MahjongLobbyInfoEntity(world = server.overworld()).apply { assignToTable(tableId, table.position) }
+    private fun lobbyInfo(server: MinecraftServer, table: AutotestServerTable, tableId: Uuid): Entity = MahjongLobbyInfoEntity(type = ModEntities.mahjongLobbyInfo, world = server.overworld()).apply { assignToTable(tableId, table.position) }
 
     /** 三張牌桌再開一場，等各桌機器人的決策時間都開始倒數。 */
     private suspend fun AutotestServerContext.startSecondMatch() {

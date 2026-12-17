@@ -56,7 +56,7 @@ placed higher, at the height of the floating displays, does not stop the game fr
 The loader entry points are [`ExampleMod.kt`](src/main/kotlin/com/doublemoon1119/mahjongcraft/example/fabric/ExampleMod.kt)
 and [`ExampleModClient.kt`](src/main/kotlin/com/doublemoon1119/mahjongcraft/example/fabric/ExampleModClient.kt).
 Furniture and seating behavior is covered by focused tests such as
-[`ExampleCushionPlacementTest.kt`](../mod/src/test/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/mod/ExampleCushionPlacementTest.kt),
+[`ExampleCushionPlacementTest.kt`](../mod/src/test/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/mod/furniture/ExampleCushionPlacementTest.kt),
 [`ExampleFurnitureSeatRulesTest.kt`](../common/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/ExampleFurnitureSeatRulesTest.kt),
 and [`ExampleGameEventChatTest.kt`](../mod/src/test/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/mod/event/ExampleGameEventChatTest.kt).
 These tests exercise decision and geometry seams.

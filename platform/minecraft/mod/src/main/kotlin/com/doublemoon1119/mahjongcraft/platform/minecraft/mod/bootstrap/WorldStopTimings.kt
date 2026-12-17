@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
-import com.doublemoon1119.mahjongcraft.flow.server.game.service.GameDecisionTimerManager
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionTimerManager
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.ServerStopRunner
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.writer.HISTORY_SHUTDOWN_FLUSH_TIMEOUT
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HISTORY_SHUTDOWN_FLUSH_TIMEOUT
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 

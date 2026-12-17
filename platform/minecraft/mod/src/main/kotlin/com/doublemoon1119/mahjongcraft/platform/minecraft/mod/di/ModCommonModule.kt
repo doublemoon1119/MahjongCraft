@@ -8,7 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.di.persistenceFormatMo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.environment.MinecraftEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.metadata.RuntimeMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.environment.LoaderMinecraftEnvironment
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.LoggingWinCelebrationCueFailureReporter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.report.LoggingWinCelebrationCueFailureReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.LoggingSkippedHistoryEventReporter
 import org.koin.dsl.bind
 import org.koin.dsl.module

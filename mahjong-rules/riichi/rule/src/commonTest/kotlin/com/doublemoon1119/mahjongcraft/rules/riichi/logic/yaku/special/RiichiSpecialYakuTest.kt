@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.special
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiHandValueCalculator
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandValueCalculator
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiHandValueCalculatorTestBase
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiHandValueContextFactory
@@ -168,15 +168,15 @@ class RiichiSpecialYakuTest : RiichiHandValueCalculatorTestBase() {
      * 門前清自摸，應獲得 1 翻。
      */
     @Test
-    fun `test menzentsumo yaku`() {
+    fun `test menzen tsumo yaku`() {
         val hand = FakeHandFactory.create(createBasicHand())
         val winningTile = Tile.Numeric(Tile.Suit.Character, 1)
 
         val context = FakeRiichiHandValueContextFactory.create(hand, winningTile, isTsumo = true, isMenzen = true)
         val result = calculator.calculate(context)
 
-        val menzentsumoResult = result.yakuResults.find { it.yaku == RiichiYakuType.Menzentsumo }
-        assertEquals(1, menzentsumoResult?.han, "Menzentsumo should be 1 han")
+        val menzenTsumoResult = result.yakuResults.find { it.yaku == RiichiYakuType.MenzenTsumo }
+        assertEquals(1, menzenTsumoResult?.han, "MenzenTsumo should be 1 han")
     }
 
     /**
@@ -185,15 +185,15 @@ class RiichiSpecialYakuTest : RiichiHandValueCalculatorTestBase() {
      * 榮和時不應獲得門前清自摸。
      */
     @Test
-    fun `test menzentsumo not valid for ron`() {
+    fun `test menzen tsumo not valid for ron`() {
         val hand = FakeHandFactory.create(createBasicHand())
         val winningTile = Tile.Numeric(Tile.Suit.Character, 1)
 
         val context = FakeRiichiHandValueContextFactory.create(hand, winningTile, isTsumo = false, isMenzen = true)
         val result = calculator.calculate(context)
 
-        val menzentsumoResult = result.yakuResults.find { it.yaku == RiichiYakuType.Menzentsumo }
-        assertEquals(null, menzentsumoResult, "Menzentsumo should not be valid for Ron")
+        val menzenTsumoResult = result.yakuResults.find { it.yaku == RiichiYakuType.MenzenTsumo }
+        assertEquals(null, menzenTsumoResult, "MenzenTsumo should not be valid for Ron")
     }
 
     /**
@@ -202,7 +202,7 @@ class RiichiSpecialYakuTest : RiichiHandValueCalculatorTestBase() {
      * 副露時不應獲得門前清自摸。
      */
     @Test
-    fun `test menzentsumo not valid with meld`() {
+    fun `test menzen tsumo not valid with meld`() {
         val hand = FakeHandFactory.create(
             tiles = listOf(
                 Tile.Numeric(Tile.Suit.Character, 2),
@@ -232,7 +232,7 @@ class RiichiSpecialYakuTest : RiichiHandValueCalculatorTestBase() {
         val context = FakeRiichiHandValueContextFactory.create(hand, winningTile, isTsumo = true, isMenzen = false)
         val result = calculator.calculate(context)
 
-        val menzentsumoResult = result.yakuResults.find { it.yaku == RiichiYakuType.Menzentsumo }
-        assertEquals(null, menzentsumoResult, "Menzentsumo should not be valid with meld")
+        val menzenTsumoResult = result.yakuResults.find { it.yaku == RiichiYakuType.MenzenTsumo }
+        assertEquals(null, menzenTsumoResult, "MenzenTsumo should not be valid with meld")
     }
 }

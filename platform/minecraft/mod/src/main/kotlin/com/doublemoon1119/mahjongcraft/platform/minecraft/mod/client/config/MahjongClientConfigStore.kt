@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config
 import com.akuleshov7.ktoml.Toml
 import com.akuleshov7.ktoml.TomlInputConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftModMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.ClientConfigCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.LoaderPlatform
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigCommand
@@ -132,16 +133,17 @@ class MahjongClientConfigStore private constructor(private val resolvePath: () -
         return try {
             createDefaultFileIfMissing()
             val updated = restoreMissingFields(Files.readString(path, StandardCharsets.UTF_8))
-                .let { updateBoolean(it, TILE_LABELS_ENABLED_KEY, TILE_LABELS_ENABLED_LINE, config.tileLabelsEnabled) }
-                .let { updateBoolean(it, AUTO_SORT_HAND_ENABLED_KEY, AUTO_SORT_HAND_ENABLED_LINE, config.autoSortHandEnabled) }
-                .let { updateDouble(it, DECISION_PANEL_Y_KEY, DECISION_PANEL_Y_LINE, config.hudLayout.decisionPanelY) }
-                .let { updateDouble(it, COMPACT_PROMPT_X_KEY, COMPACT_PROMPT_X_LINE, config.hudLayout.compactPromptX) }
-                .let { updateDouble(it, COMPACT_PROMPT_Y_KEY, COMPACT_PROMPT_Y_LINE, config.hudLayout.compactPromptY) }
-                .let { updateDouble(it, DISCARD_ANALYSIS_Y_KEY, DISCARD_ANALYSIS_Y_LINE, config.hudLayout.discardAnalysisY) }
+                .let { updateBoolean(it, TILE_LABELS_ENABLED_KEY, section = null, TILE_LABELS_ENABLED_LINE, config.tileLabelsEnabled) }
+                .let { updateBoolean(it, AUTO_SORT_HAND_ENABLED_KEY, section = null, AUTO_SORT_HAND_ENABLED_LINE, config.autoSortHandEnabled) }
+                .let { updateDouble(it, DECISION_PANEL_Y_KEY, HUD_LAYOUT_SECTION, DECISION_PANEL_Y_LINE, config.hudLayout.decisionPanelY) }
+                .let { updateDouble(it, COMPACT_PROMPT_X_KEY, HUD_LAYOUT_SECTION, COMPACT_PROMPT_X_LINE, config.hudLayout.compactPromptX) }
+                .let { updateDouble(it, COMPACT_PROMPT_Y_KEY, HUD_LAYOUT_SECTION, COMPACT_PROMPT_Y_LINE, config.hudLayout.compactPromptY) }
+                .let { updateDouble(it, DISCARD_ANALYSIS_Y_KEY, HUD_LAYOUT_SECTION, DISCARD_ANALYSIS_Y_LINE, config.hudLayout.discardAnalysisY) }
                 .let {
                     updateDouble(
                         content = it,
                         key = AUTOMATIC_CONTROL_STATUS_X_KEY,
+                        section = HUD_LAYOUT_SECTION,
                         lineRegex = AUTOMATIC_CONTROL_STATUS_X_LINE,
                         number = config.hudLayout.automaticControlStatusX,
                     )
@@ -150,13 +152,14 @@ class MahjongClientConfigStore private constructor(private val resolvePath: () -
                     updateDouble(
                         content = it,
                         key = AUTOMATIC_CONTROL_STATUS_Y_KEY,
+                        section = HUD_LAYOUT_SECTION,
                         lineRegex = AUTOMATIC_CONTROL_STATUS_Y_LINE,
                         number = config.hudLayout.automaticControlStatusY,
                     )
                 }
                 .let { content ->
                     VISIBILITY_FIELDS.fold(content) { result, field ->
-                        updateBoolean(result, field.key, field.line, field.read(config.presentationVisibility))
+                        updateBoolean(result, field.key, PRESENTATION_VISIBILITY_SECTION, field.line, field.read(config.presentationVisibility))
                     }
                 }
             check(toml.decodeFromString<MahjongClientConfigState>(updated) == config) {
@@ -199,36 +202,43 @@ class MahjongClientConfigStore private constructor(private val resolvePath: () -
     }
 
     /**
-     * 替換受控 Boolean 欄位，保留行尾空白及註解。
+     * 替換受控 Boolean 欄位，保留行尾空白及註解。只替換欄位所屬段落中的那一行。
      *
      * @param content 原始 TOML 文字。
      * @param key 診斷訊息使用的欄位鍵。
+     * @param section 欄位所屬的段落。最上層時為 null。
      * @param lineRegex 擷取等號前段與行尾內容的比對式。
      * @param enabled 要寫入的值。
      * @return 替換後的 TOML 文字。
-     * @throws IllegalStateException 找不到指定欄位時。
+     * @throws IllegalStateException 欄位所屬的段落中找不到這個欄位時。
      */
-    private fun updateBoolean(content: String, key: String, lineRegex: Regex, enabled: Boolean): String {
-        check(lineRegex.containsMatchIn(content)) { "Missing controlled client config field '$key'" }
-        return lineRegex.replace(content) { match ->
-            match.groupValues[1] + enabled + match.groupValues[2]
-        }
+    private fun updateBoolean(content: String, key: String, section: String?, lineRegex: Regex, enabled: Boolean): String = checkNotNull(replaceFieldInSection(content, section, lineRegex) { match -> match.groupValues[1] + enabled + match.groupValues[2] }) {
+        missingFieldMessage(key, section)
     }
 
     /**
-     * 替換受控 Double 欄位，保留行尾空白及註解。
+     * 替換受控 Double 欄位，保留行尾空白及註解。只替換欄位所屬段落中的那一行。
      *
      * @param content 原始 TOML 文字。
      * @param key 診斷訊息使用的欄位鍵。
+     * @param section 欄位所屬的段落。最上層時為 null。
      * @param lineRegex 擷取等號前段與行尾內容的比對式。
      * @param number 要寫入的值。
      * @return 替換後的 TOML 文字。
-     * @throws IllegalStateException 找不到指定欄位時。
+     * @throws IllegalStateException 欄位所屬的段落中找不到這個欄位時。
      */
-    private fun updateDouble(content: String, key: String, lineRegex: Regex, number: Double): String {
-        check(lineRegex.containsMatchIn(content)) { "Missing controlled client config field '$key'" }
-        return lineRegex.replace(content) { match -> match.groupValues[1] + number + match.groupValues[2] }
+    private fun updateDouble(content: String, key: String, section: String?, lineRegex: Regex, number: Double): String = checkNotNull(replaceFieldInSection(content, section, lineRegex) { match -> match.groupValues[1] + number + match.groupValues[2] }) {
+        missingFieldMessage(key, section)
     }
+
+    /**
+     * 找不到受控欄位時的錯誤訊息。
+     *
+     * @param key 欄位鍵。
+     * @param section 欄位所屬的段落。最上層時為 null。
+     * @return 指出欄位與段落的訊息。
+     */
+    private fun missingFieldMessage(key: String, section: String?): String = "Missing controlled client config field '$key' in ${section?.let { "section [$it]" } ?: "the top level"}"
 
     /**
      * 在設定檔缺少時原樣複製打包的帶註解範本。

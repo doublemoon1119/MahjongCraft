@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.flow
 
-import com.doublemoon1119.mahjongcraft.logic.base.NamespacedId
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
 import kotlin.test.Test
 import kotlin.test.assertEquals

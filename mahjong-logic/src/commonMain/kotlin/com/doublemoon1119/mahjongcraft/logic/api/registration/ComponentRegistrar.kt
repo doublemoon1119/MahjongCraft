@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.logic.api.registration
 
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentEffectDefinition
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentLifecycleDefinition
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentLifecycleScope
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentOwnerType
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentProjectionDefinition
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentType
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentViewType
+import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentEffectDefinition
+import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentLifecycleDefinition
+import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentProjectionDefinition
 
 /** 擴充登記組件、效果、投影與生命週期時取得的登記介面。查詢、解析與凍結由 MahjongCraft 進行。 */
 interface ComponentRegistrar {

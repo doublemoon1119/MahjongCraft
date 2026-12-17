@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation
 
-import com.doublemoon1119.mahjongcraft.flow.api.extension.MeldPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawHandDisclosure
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPlayerPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchSettlementPlayerPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchSettlementPresentationRequest
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.MeldPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPlayer
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailEntry
@@ -20,28 +20,28 @@ import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInPaymentReasonIds
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTileEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongTilePose
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.WinCelebrationCinematicTimeline
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.toMahjongTableFacing
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.ExhaustiveDrawSettlementPresentationScheduler
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.MatchSettlementPresentationScheduler
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.TileEntityLookup
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinCelebrationEffectScheduler
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinCelebrationShowcaseScheduler
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.WinSettlementPresentationScheduler
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldCommands
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toMahjongTableFacing
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ActiveTablePresentations
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration.WinCelebrationCinematicTimeline
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.action.TileEntityLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.debugOptionsArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPlayerTableScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewDefaults
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewEntityLifecycle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugTilePreviewSupport
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.showcaseWingCards
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.ActiveTablePresentations
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.ExhaustiveDrawSettlementPresentationScheduler
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.MatchSettlementPresentationScheduler
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.WinCelebrationEffectScheduler
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.WinCelebrationShowcaseScheduler
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.WinSettlementPresentationScheduler
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.showcaseWingCards
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.TileAnimationSteps
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinRoundContinuationMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinRoundContinuationState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinShowcaseOverride
@@ -49,21 +49,22 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.supp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.support.DebugVirtualTableLayoutFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.showcase.WinCelebrationShowcaseRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongMeldTileGroup
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongPlayerAreaLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongTileTableLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.STANDARD_TILE_ASSET_KEYS
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.winningHandFaceDownIndices
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.STANDARD_TILE_ASSET_KEYS
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.winningHandFaceDownIndices
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongMeldTileGroup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinCelebrationCueIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinSettlementIds
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinSettlementIds
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiResult
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.flower.calculateTaiwanEightFlowers
@@ -651,13 +652,13 @@ class DebugPresentationCommand(
                 listOf(
                     RiichiYakuType.Riichi to 1,
                     RiichiYakuType.Ippatsu to 1,
-                    RiichiYakuType.Menzentsumo to 1,
+                    RiichiYakuType.MenzenTsumo to 1,
                     RiichiYakuType.Pinfu to 1,
                     RiichiYakuType.Tanyao to 1,
                     RiichiYakuType.Iipeikou to 1,
                     RiichiYakuType.SanshokuDoujun to 2,
-                    RiichiYakuType.Ittuitsu to 2,
-                    RiichiYakuType.Honchan to 2,
+                    RiichiYakuType.Ittsuu to 2,
+                    RiichiYakuType.Chanta to 2,
                     RiichiYakuType.Toitoi to 2,
                     RiichiYakuType.Honitsu to 3,
                     RiichiYakuType.Chinitsu to 6,
@@ -693,7 +694,7 @@ class DebugPresentationCommand(
                             value = WinSettlementDetailValue.Entries(
                                 entries = if (yakuman) {
                                     listOf(
-                                        RiichiWinSettlementIds.yakumanEntry(RiichiYakuType.KokushiMusou13, 2),
+                                        RiichiWinSettlementIds.yakumanEntry(RiichiYakuType.KokushiMusou13Wait, 2),
                                         RiichiWinSettlementIds.yakumanEntry(RiichiYakuType.Daisangen, 1),
                                     )
                                 } else if (preview != WinSettlementPreview.NAGASHI) {
@@ -936,7 +937,7 @@ class DebugPresentationCommand(
         }
 
         val reorderStartGameTime = world.gameTime
-        val reorderEndGameTime = reorderStartGameTime + MahjongTileTableLayout.WIN_POST_REORDER_DELAY_TICKS
+        val reorderEndGameTime = reorderStartGameTime + MahjongTileMotionTimings.WIN_POST_REORDER_DELAY_TICKS
         handTiles.forEachIndexed { index, tile ->
             TileAnimationSteps.scheduleInstantReorder(
                 tile = tile,
@@ -950,22 +951,22 @@ class DebugPresentationCommand(
         if (isTsumo) {
             winningTile = handTiles.first()
             val winTileLaydownStartGameTime = reorderEndGameTime
-            val winTileLaydownEndGameTime = winTileLaydownStartGameTime + MahjongTileTableLayout.WIN_LAYDOWN_DURATION_TICKS
+            val winTileLaydownEndGameTime = winTileLaydownStartGameTime + MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS
             TileAnimationSteps.scheduleLaydown(winningTile, winTileLaydownStartGameTime, playGroupSound = true)
-            val restLaydownStartGameTime = winTileLaydownEndGameTime + MahjongTileTableLayout.WIN_PRE_HAND_LAYDOWN_DELAY_TICKS
+            val restLaydownStartGameTime = winTileLaydownEndGameTime + MahjongTileMotionTimings.WIN_PRE_HAND_LAYDOWN_DELAY_TICKS
             val restTiles = handTiles - winningTile
             TileAnimationSteps.scheduleGroupLaydown(restTiles, restLaydownStartGameTime)
-            handLaydownEndGameTime = restLaydownStartGameTime + MahjongTileTableLayout.WIN_LAYDOWN_DURATION_TICKS
+            handLaydownEndGameTime = restLaydownStartGameTime + MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS
         } else {
             val discardedPlacement = layout.discardPlacement(discardIndex = 0)
             winningTile = tilePreviewSupport.spawnFreeTile(world, discardedPlacement, MahjongTilePose.FACE_UP, assetKey)
-            val handLaydownStartGameTime = reorderEndGameTime + MahjongTileTableLayout.WIN_PRE_HAND_LAYDOWN_DELAY_TICKS
+            val handLaydownStartGameTime = reorderEndGameTime + MahjongTileMotionTimings.WIN_PRE_HAND_LAYDOWN_DELAY_TICKS
             TileAnimationSteps.scheduleGroupLaydown(handTiles, handLaydownStartGameTime)
-            handLaydownEndGameTime = handLaydownStartGameTime + MahjongTileTableLayout.WIN_LAYDOWN_DURATION_TICKS
+            handLaydownEndGameTime = handLaydownStartGameTime + MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS
         }
 
-        val effectStartGameTime = handLaydownEndGameTime + MahjongTileTableLayout.WIN_PRE_EFFECT_DELAY_TICKS
-        val effectEndGameTime = effectStartGameTime + MahjongTileTableLayout.WIN_EFFECT_DURATION_TICKS
+        val effectStartGameTime = handLaydownEndGameTime + MahjongTileMotionTimings.WIN_PRE_EFFECT_DELAY_TICKS
+        val effectEndGameTime = effectStartGameTime + MahjongTileMotionTimings.WIN_EFFECT_DURATION_TICKS
         val allSpawnedTiles = if (isTsumo) handTiles else handTiles + winningTile
         val previewTableId = Uuid.random()
         effectScheduler.schedule(
@@ -1047,7 +1048,7 @@ class DebugPresentationCommand(
      * @property tilePreviewSupport 提供 `tile` 引數節點與牌面補全。
      */
     internal class Tree(
-        private val commands: DebugWorldCommands,
+        private val commands: WorldCommands<DebugPresentationCommand>,
         private val showcaseRegistry: WinCelebrationShowcaseRegistry,
         private val exhaustiveDrawReasonDisplayNameRegistry: ExhaustiveDrawReasonDisplayNameRegistry,
         private val tilePreviewSupport: DebugTilePreviewSupport,
@@ -1059,7 +1060,7 @@ class DebugPresentationCommand(
          * @param body 以處理物件與指令情境執行指令。
          * @return 接好執行器的原節點。
          */
-        private fun <T : ArgumentBuilder<CommandSourceStack, T>> T.executesIn(body: DebugPresentationCommand.(CommandContext<CommandSourceStack>) -> Int): T = executes { context -> commands.execute(context.source) { it.presentation.body(context) } }
+        private fun <T : ArgumentBuilder<CommandSourceStack, T>> T.executesIn(body: DebugPresentationCommand.(CommandContext<CommandSourceStack>) -> Int): T = executes { context -> commands.execute(context.source) { it.body(context) } }
 
         /**
          * 加入可省略的 `tile` 引數，執行時以所屬存檔的 [DebugPresentationCommand] 執行 [body]。
@@ -1072,7 +1073,7 @@ class DebugPresentationCommand(
             node: LiteralArgumentBuilder<CommandSourceStack>,
             body: DebugPresentationCommand.(CommandSourceStack, String?) -> Int,
         ): LiteralArgumentBuilder<CommandSourceStack> = tilePreviewSupport.withOptionalTileArgument(node) { source, tile ->
-            commands.execute(source) { it.presentation.body(source, tile) }
+            commands.execute(source) { it.body(source, tile) }
         }
 
         /**
@@ -1189,7 +1190,7 @@ class DebugPresentationCommand(
                 debugOptionsArgument(OPTIONS_ARGUMENT, RiichiExhaustiveDrawPreviewOptions.SYNTAX).executes { context ->
                     // 選項有誤時在這裡丟出指令錯誤，不進入存檔的處理物件。
                     val options = RiichiExhaustiveDrawPreviewOptions.from(context, OPTIONS_ARGUMENT)
-                    commands.execute(context.source) { it.presentation.previewRiichiExhaustiveDraw(context.source, options) }
+                    commands.execute(context.source) { it.previewRiichiExhaustiveDraw(context.source, options) }
                 },
             )
 
@@ -1289,19 +1290,19 @@ class DebugPresentationCommand(
             allowMultiple: Boolean,
             onExecute: DebugPresentationCommand.(CommandSourceStack, String?) -> Int,
         ): LiteralArgumentBuilder<CommandSourceStack> {
-            node.executes { ctx -> commands.execute(ctx.source) { it.presentation.onExecute(ctx.source, null) } }
+            node.executes { ctx -> commands.execute(ctx.source) { it.onExecute(ctx.source, null) } }
             return if (allowMultiple) {
                 node.then(
                     argument(CUE_ARGUMENT, StringArgumentType.greedyString())
                         .suggests(::suggestShowcaseCueList)
-                        .executes { ctx -> commands.execute(ctx.source) { it.presentation.onExecute(ctx.source, StringArgumentType.getString(ctx, CUE_ARGUMENT)) } },
+                        .executes { ctx -> commands.execute(ctx.source) { it.onExecute(ctx.source, StringArgumentType.getString(ctx, CUE_ARGUMENT)) } },
                 )
             } else {
                 node.then(
                     argument(CUE_ARGUMENT, ResourceLocationArgument.id())
                         .suggests(::suggestSingleShowcaseCue)
                         .executes { ctx ->
-                            commands.execute(ctx.source) { it.presentation.onExecute(ctx.source, ResourceLocationArgument.getId(ctx, CUE_ARGUMENT).toString()) }
+                            commands.execute(ctx.source) { it.onExecute(ctx.source, ResourceLocationArgument.getId(ctx, CUE_ARGUMENT).toString()) }
                         },
                 )
             }
@@ -1410,7 +1411,7 @@ class DebugPresentationCommand(
         val DEFAULT_SHOWCASE_CUE: String = RiichiWinCelebrationCueIds.yakuman(RiichiYakuType.KokushiMusou)
 
         /** `showcase melds` 省略 cue 時使用的演出。 */
-        val MELD_SHOWCASE_CUE: String = RiichiWinCelebrationCueIds.yakuman(RiichiYakuType.Sukantsu)
+        val MELD_SHOWCASE_CUE: String = RiichiWinCelebrationCueIds.yakuman(RiichiYakuType.Suukantsu)
 
         /** `showcase melds` 的單騎待牌，也是和牌張。 */
         const val MELD_SHOWCASE_WAIT_ASSET: String = "north"

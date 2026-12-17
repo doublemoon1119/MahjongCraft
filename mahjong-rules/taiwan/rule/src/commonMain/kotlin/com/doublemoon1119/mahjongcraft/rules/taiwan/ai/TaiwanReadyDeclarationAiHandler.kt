@@ -9,7 +9,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenResult
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanDeclareReadyCommand
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanGameAction
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.action.TaiwanGameAction
 
 /**
  * 台灣麻將宣告聽牌動作的 AI action handler。

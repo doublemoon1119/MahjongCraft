@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.example.minecraft.mod.character
 
 import com.doublemoon1119.mahjongcraft.example.minecraft.character.ExampleCharacterIds
-import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.entity.ExampleCushionEntity
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleCushionEntity
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.registry.ExampleEntityTypes
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.registry.ExampleRegistrar
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.resourceId

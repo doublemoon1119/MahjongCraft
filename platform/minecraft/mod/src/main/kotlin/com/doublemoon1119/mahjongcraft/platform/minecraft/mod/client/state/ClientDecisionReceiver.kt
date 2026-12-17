@@ -7,7 +7,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionTimer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.toDomain
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.ClientDecisionPromptStore
 import kotlin.uuid.Uuid
 
 /**

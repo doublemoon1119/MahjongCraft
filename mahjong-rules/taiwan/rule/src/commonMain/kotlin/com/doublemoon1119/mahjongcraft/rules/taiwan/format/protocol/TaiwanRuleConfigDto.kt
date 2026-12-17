@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.rules.taiwan.format.protocol
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.GameLengthDto
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.MahjongRuleConfigDto
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.MultiRonPolicyDto
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

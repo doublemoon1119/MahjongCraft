@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.api.registration
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameEventPublicMarkerResolverDefinition
+import com.doublemoon1119.mahjongcraft.flow.api.extension.GameEventPublicMarkerResolverDefinition
 
 /** 擴充登記事件公開標記解析器時取得的登記介面。查詢與凍結由 MahjongCraft 進行。 */
 interface GameEventPublicMarkerResolverRegistrar {

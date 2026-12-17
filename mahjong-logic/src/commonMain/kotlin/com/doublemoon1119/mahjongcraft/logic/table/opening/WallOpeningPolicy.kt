@@ -1,5 +1,8 @@
 package com.doublemoon1119.mahjongcraft.logic.table.opening
 
+import com.doublemoon1119.mahjongcraft.logic.base.DiceRollResult
+import com.doublemoon1119.mahjongcraft.logic.table.layout.WallOpening
+
 /**
  * 將權威骰子結果轉換為特定麻將規則的牌牆開門位置。
  *

@@ -28,26 +28,6 @@ public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecra
 	public fun seatAssigned (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/seating/SeatRequest;)V
 }
 
-public final class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/AiCharacterPreviewDefinition {
-	public fun <init> (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/client/AiCharacterPreviewProvider;)V
-	public final fun getId ()Ljava/lang/String;
-	public final fun getProvider ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/client/AiCharacterPreviewProvider;
-}
-
-public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/AiCharacterPreviewHandle {
-	public abstract fun close ()V
-	public abstract fun getEntity ()Lnet/minecraft/world/entity/Entity;
-	public fun getPortraitRegion ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/AiCharacterPreviewRegion;
-}
-
-public final class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/AiCharacterPreviewRegion {
-	public fun <init> (FFFF)V
-	public final fun getBottom ()F
-	public final fun getLeft ()F
-	public final fun getRight ()F
-	public final fun getTop ()F
-}
-
 public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/AiCharacterProvider {
 	public abstract fun acquire (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/AiCharacterContext;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/AiCharacterHandle;
 }
@@ -89,8 +69,28 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/ch
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/RoomVacancy$Companion {
 }
 
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/client/AiCharacterPreviewDefinition {
+	public fun <init> (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/client/AiCharacterPreviewProvider;)V
+	public final fun getId ()Ljava/lang/String;
+	public final fun getProvider ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/client/AiCharacterPreviewProvider;
+}
+
+public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/client/AiCharacterPreviewHandle {
+	public abstract fun close ()V
+	public abstract fun getEntity ()Lnet/minecraft/world/entity/Entity;
+	public fun getPortraitRegion ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/client/AiCharacterPreviewRegion;
+}
+
 public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/client/AiCharacterPreviewProvider {
-	public abstract fun create (Lnet/minecraft/client/multiplayer/ClientLevel;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/character/AiCharacterDefinition;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/AiCharacterPreviewHandle;
+	public abstract fun create (Lnet/minecraft/client/multiplayer/ClientLevel;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/character/AiCharacterDefinition;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/client/AiCharacterPreviewHandle;
+}
+
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/client/AiCharacterPreviewRegion {
+	public fun <init> (FFFF)V
+	public final fun getBottom ()F
+	public final fun getLeft ()F
+	public final fun getRight ()F
+	public final fun getTop ()F
 }
 
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/event/GameEventContexts {
@@ -107,7 +107,7 @@ public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecra
 public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/registration/AiCharacterPreviewRegistrar {
 	public abstract fun getRegistrationKeys ()Ljava/util/Set;
 	public abstract fun isFrozen ()Z
-	public abstract fun register (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/AiCharacterPreviewDefinition;)V
+	public abstract fun register (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/character/client/AiCharacterPreviewDefinition;)V
 }
 
 public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/registration/RoomParticipantRegistrar {

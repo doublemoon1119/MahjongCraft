@@ -1,7 +1,6 @@
 package com.doublemoon1119.mahjongcraft.logic.table.layout
 
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
-import com.doublemoon1119.mahjongcraft.logic.table.opening.WallOpening
 
 /**
  * 規則提供的牌牆布局能力，將洗好的完整牌列依 [WallOpening] 排列成正式的摸牌順序與牌牆結構。

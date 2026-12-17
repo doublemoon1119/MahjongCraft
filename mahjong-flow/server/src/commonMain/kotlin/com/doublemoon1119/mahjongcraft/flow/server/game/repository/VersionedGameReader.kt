@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.repository
 
-import com.doublemoon1119.mahjongcraft.flow.server.state.VersionedGame
+import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VersionedGame
 import kotlin.uuid.Uuid
 
 /** 包裝其他倉庫或測試用的內部 [GameRepository] 實作提供的版本讀取，供流程以版本作為中止依據。[GameRepositoryImpl] 直接提供。 */

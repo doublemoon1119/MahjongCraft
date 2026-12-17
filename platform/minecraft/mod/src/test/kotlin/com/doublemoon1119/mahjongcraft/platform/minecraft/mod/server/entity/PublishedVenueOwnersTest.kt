@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity
 
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedOwnershipFixtures
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.PublishedVenueOwners
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

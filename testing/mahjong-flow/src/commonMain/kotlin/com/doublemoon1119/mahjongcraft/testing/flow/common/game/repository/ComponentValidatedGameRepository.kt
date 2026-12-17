@@ -2,9 +2,9 @@ package com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository
 
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentRegistry
-import com.doublemoon1119.mahjongcraft.logic.component.internal.requireRegisteredComponents
-import com.doublemoon1119.mahjongcraft.logic.component.platform.AuthoritativeComponentValidator
+import com.doublemoon1119.mahjongcraft.logic.component.table.internal.requireRegisteredComponents
+import com.doublemoon1119.mahjongcraft.logic.component.table.platform.AuthoritativeComponentValidator
+import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
 
 /**
  * 建立驗證組件的測試倉庫，不省略定義、對象或必要值檢查。

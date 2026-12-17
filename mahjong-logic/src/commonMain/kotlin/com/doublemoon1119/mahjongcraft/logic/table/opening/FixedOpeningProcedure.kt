@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.logic.table.opening
 
+import com.doublemoon1119.mahjongcraft.logic.table.layout.WallOpening
+
 /**
  * 不擲骰的固定開局程序：莊家沿用賽程決定的莊家（第一局為暫定擲骰者），開門位置固定為 [wallOpening]。
  *

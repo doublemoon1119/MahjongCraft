@@ -4,24 +4,24 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.ActionTimeControl
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.format.protocol.config.toDto
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.format.protocol.rule.platform.NetworkJson
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftConfigCommandKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigManager
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugWorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewDefaults
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.buildMatchResultChatText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.buildRoundResultChatText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.configShowMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.serverConfigEntries
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementTextKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
-import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.text.RiichiTranslationKeys
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import kotlinx.serialization.encodeToString
 import net.minecraft.commands.CommandSourceStack
@@ -216,36 +216,36 @@ class DebugTextCommand(
          * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
          * @return 可掛入 debug 指令樹的節點。
          */
-        fun buildHoveredTextCommand(commands: DebugWorldCommands): LiteralArgumentBuilder<CommandSourceStack> = literal(HOVERED_TEXT_SUBCOMMAND)
+        fun buildHoveredTextCommand(commands: WorldCommands<DebugTextCommand>): LiteralArgumentBuilder<CommandSourceStack> = literal(HOVERED_TEXT_SUBCOMMAND)
             .then(
                 literal(EXHAUSTIVE_DRAW_SETTLEMENT_ARGUMENT)
-                    .executes { context -> commands.execute(context.source) { it.text.previewExhaustiveDrawSettlementHoveredText(context.source) } },
+                    .executes { context -> commands.execute(context.source) { it.previewExhaustiveDrawSettlementHoveredText(context.source) } },
             )
             .then(
                 literal(WIN_SETTLEMENT_ARGUMENT)
-                    .executes { context -> commands.execute(context.source) { it.text.previewWinSettlementHoveredText(context.source) } },
+                    .executes { context -> commands.execute(context.source) { it.previewWinSettlementHoveredText(context.source) } },
             )
             .then(
                 literal(MATCH_SETTLEMENT_ARGUMENT)
-                    .executes { context -> commands.execute(context.source) { it.text.previewMatchSettlementHoveredText(context.source) } },
+                    .executes { context -> commands.execute(context.source) { it.previewMatchSettlementHoveredText(context.source) } },
             )
             .then(
                 literal(GAME_CREATED_LOCATION_ARGUMENT)
-                    .executes { context -> commands.execute(context.source) { it.text.previewGameCreatedLocationHoveredText(context.source) } },
+                    .executes { context -> commands.execute(context.source) { it.previewGameCreatedLocationHoveredText(context.source) } },
             )
             .then(
                 literal(GAME_CONFIG_ARGUMENT)
-                    .then(literal(SHOW_ARGUMENT).executes { context -> commands.execute(context.source) { it.text.previewGameConfigHoveredText(context.source, SHOW_ARGUMENT) } })
+                    .then(literal(SHOW_ARGUMENT).executes { context -> commands.execute(context.source) { it.previewGameConfigHoveredText(context.source, SHOW_ARGUMENT) } })
                     .then(
                         literal(CHANGED_ARGUMENT)
-                            .executes { context -> commands.execute(context.source) { it.text.previewGameConfigHoveredText(context.source, CHANGED_ARGUMENT) } },
+                            .executes { context -> commands.execute(context.source) { it.previewGameConfigHoveredText(context.source, CHANGED_ARGUMENT) } },
                     )
                     .then(
                         literal(UNCHANGED_ARGUMENT)
-                            .executes { context -> commands.execute(context.source) { it.text.previewGameConfigHoveredText(context.source, UNCHANGED_ARGUMENT) } },
+                            .executes { context -> commands.execute(context.source) { it.previewGameConfigHoveredText(context.source, UNCHANGED_ARGUMENT) } },
                     ),
             )
-            .then(literal(SERVER_CONFIG_ARGUMENT).executes { context -> commands.execute(context.source) { it.text.previewServerConfigHoveredText(context.source) } })
+            .then(literal(SERVER_CONFIG_ARGUMENT).executes { context -> commands.execute(context.source) { it.previewServerConfigHoveredText(context.source) } })
 
         /** `hovered_text` 子指令 literal。 */
         const val HOVERED_TEXT_SUBCOMMAND: String = "hovered_text"

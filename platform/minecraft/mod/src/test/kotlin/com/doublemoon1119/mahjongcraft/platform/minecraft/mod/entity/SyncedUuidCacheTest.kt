@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.SyncedUuidCache
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

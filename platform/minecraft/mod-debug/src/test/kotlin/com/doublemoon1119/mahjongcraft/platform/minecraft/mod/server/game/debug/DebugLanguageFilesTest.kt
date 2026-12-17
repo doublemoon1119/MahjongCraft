@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.debug.DebugOptionKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.debug.HistoryDebugKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.debug.StressDebugKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.DebugMessageKeys
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive

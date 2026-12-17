@@ -2,16 +2,16 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
-import com.doublemoon1119.mahjongcraft.logic.table.Wind
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterFace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.BuiltInAiCharacters
-import com.doublemoon1119.mahjongcraft.platform.minecraft.character.ResultNamePlayerDto
-import com.doublemoon1119.mahjongcraft.platform.minecraft.character.toCharacterSnapshot
-import com.doublemoon1119.mahjongcraft.platform.minecraft.character.toResultNameDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.ResultMatchKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.participant.ResultNamePlayerDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.participant.toCharacterSnapshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.participant.toResultNameDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.usesNumberedAiName
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
