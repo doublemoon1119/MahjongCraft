@@ -40,6 +40,10 @@ abstract class WriteCiTargetMatrixTask : DefaultTask() {
     @get:OutputFile
     abstract val outputFile: RegularFileProperty
 
+    /** 寫出的升級測試矩陣檔案，見 [ciUpgradeMatrix]。 */
+    @get:OutputFile
+    abstract val upgradeOutputFile: RegularFileProperty
+
     init {
         doNotTrackState("Reads the platform target catalog and module directories on every run")
     }
@@ -50,8 +54,13 @@ abstract class WriteCiTargetMatrixTask : DefaultTask() {
         val targets = PlatformTargetCatalog.loadAll(rootDirectory.get().asFile)
         val file = outputFile.get().asFile
         file.parentFile.mkdirs()
-        file.writeText(ciTargetMatrix(coreJavaToolchain.get(), targets, platform.orNull?.trim()?.takeIf(String::isNotEmpty)))
+        val selected = platform.orNull?.trim()?.takeIf(String::isNotEmpty)
+        file.writeText(ciTargetMatrix(coreJavaToolchain.get(), targets, selected))
         logger.lifecycle("Wrote CI target matrix to {}", file)
+        val upgrades = upgradeOutputFile.get().asFile
+        upgrades.parentFile.mkdirs()
+        upgrades.writeText(ciUpgradeMatrix(targets, selected))
+        logger.lifecycle("Wrote CI upgrade matrix to {}", upgrades)
     }
 }
 
@@ -75,6 +84,38 @@ internal fun ciTargetMatrix(coreJavaToolchain: Int, targets: List<PlatformTarget
             platformTargets.forEach { target ->
                 val javaToolchains = (listOf(target.javaToolchain) + target.additionalJavaToolchains).distinct()
                 add(ciTarget(target.id, javaToolchains, examples = target.exampleModules.isNotEmpty()))
+            }
+        },
+    )
+}.toString()
+
+/**
+ * CI 升級測試矩陣的 JSON：`include` 中每一格是一組升級，有建立存檔的 `source`、開啟存檔的 `target`，以及兩者需要的 JDK 版本。
+ *
+ * - 依 catalog 中每個 target 的升級來源（[PlatformTarget.upgradeSources]）列出，順序與 target 及來源的順序相同。
+ * - 指定 [platform] 時只列那個平台的升級；`core` 或沒有任何升級時 `include` 為空。
+ *
+ * @param targets 目錄中的平台目標。
+ * @param platform 只列出這個平台的升級；null 時列出全部。
+ * @return 單行 JSON。
+ */
+internal fun ciUpgradeMatrix(targets: List<PlatformTarget>, platform: String? = null): String = buildJsonObject {
+    val byId = targets.associateBy(PlatformTarget::id)
+    put(
+        "include",
+        buildJsonArray {
+            targets.filter { platform == null || it.platform == platform }.forEach { target ->
+                target.upgradeSources.forEach { sourceId ->
+                    val source = byId.getValue(sourceId)
+                    val javaToolchains = listOf(source, target).flatMap { listOf(it.javaToolchain) + it.additionalJavaToolchains }.distinct()
+                    add(
+                        buildJsonObject {
+                            put("source", sourceId)
+                            put("target", target.id)
+                            put("javaToolchains", buildJsonArray { javaToolchains.forEach { add(JsonPrimitive(it)) } })
+                        },
+                    )
+                }
             }
         },
     )

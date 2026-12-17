@@ -2,15 +2,20 @@ import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.AUTOTEST_SE
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.AUTOTEST_SERVER_RUN_DIRECTORY
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.AUTOTEST_SERVER_START
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.AUTOTEST_STARTUP_FAULT_RUN_DIRECTORY
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.AUTOTEST_UPGRADE_CHECK
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.AUTOTEST_UPGRADE_CREATE
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.AUTOTEST_UPGRADE_RUN_DIRECTORY
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.SERVER_RUN_DIRECTORY
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotest.registerAutotestClientTasks
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotest.registerAutotestServerTasks
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotest.registerAutotestStartupFaultTasks
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotest.registerAutotestUpgradeTasks
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotestClientArguments
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotestClientEnvironment
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotestServerSystemProperties
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotestStartupFaultSystemProperties
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotestSystemProperties
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotestUpgradeSystemProperties
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.clientRunDirectory
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeResourcesOf
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeSharedVersionSources
@@ -91,11 +96,25 @@ loom {
             runDirectory.set(layout.projectDirectory.dir(AUTOTEST_STARTUP_FAULT_RUN_DIRECTORY))
             systemProperties.putAll(autotestStartupFaultSystemProperties())
         }
+        // 升級測試：較舊版本建立地圖、較新版本開啟同一份地圖，只由 autotestUpgradeCreate 與 autotestUpgradeCheck 任務執行。
+        register("autotestServerUpgradeCreate") {
+            server()
+            generateRunConfig.set(false)
+            runDirectory.set(layout.projectDirectory.dir(AUTOTEST_UPGRADE_RUN_DIRECTORY))
+            systemProperties.putAll(autotestUpgradeSystemProperties(AUTOTEST_UPGRADE_CREATE))
+        }
+        register("autotestServerUpgradeCheck") {
+            server()
+            generateRunConfig.set(false)
+            runDirectory.set(layout.projectDirectory.dir(AUTOTEST_UPGRADE_RUN_DIRECTORY))
+            systemProperties.putAll(autotestUpgradeSystemProperties(AUTOTEST_UPGRADE_CHECK))
+        }
     }
 }
 registerAutotestClientTasks(clientTask = "runClient")
 registerAutotestServerTasks(startTask = "runAutotestServerStart", resumeTask = "runAutotestServerResume")
 registerAutotestStartupFaultTasks(runTask = "runAutotestServerStartupFault")
+registerAutotestUpgradeTasks(createRunTask = "runAutotestServerUpgradeCreate", checkRunTask = "runAutotestServerUpgradeCheck")
 
 // 一起編譯跨版本共用的 platform/minecraft/fabric；這裡只放 1.20.1 的 Fabric 專屬部分，例如網路傳輸與 mod 的設定檔。
 includeSharedVersionSources()

@@ -36,11 +36,12 @@ class TargetManagementPlugin : Plugin<Project> {
         }
         project.tasks.register("writeCiTargetMatrix", WriteCiTargetMatrixTask::class.java) {
             group = "mahjong"
-            description = "Writes the targets CI verifies, with their Java toolchains, as a GitHub Actions matrix."
+            description = "Writes the targets CI verifies and the world upgrades it tests, with their Java toolchains, as GitHub Actions matrices."
             this.rootDirectory.set(rootDirectory)
             coreJavaToolchain.set(project.provider { project.catalogVersion("core-java-toolchain").toInt() })
             platform.set(project.providers.gradleProperty("ciPlatform"))
             outputFile.set(project.layout.buildDirectory.file("ci/target-matrix.json"))
+            upgradeOutputFile.set(project.layout.buildDirectory.file("ci/upgrade-matrix.json"))
         }
         project.tasks.register(CI_ARTIFACTS_TASK_NAME, Sync::class.java) {
             group = "mahjong"

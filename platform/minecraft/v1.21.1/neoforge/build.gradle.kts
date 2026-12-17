@@ -2,15 +2,20 @@ import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.AUTOTEST_SE
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.AUTOTEST_SERVER_RUN_DIRECTORY
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.AUTOTEST_SERVER_START
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.AUTOTEST_STARTUP_FAULT_RUN_DIRECTORY
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.AUTOTEST_UPGRADE_CHECK
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.AUTOTEST_UPGRADE_CREATE
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.AUTOTEST_UPGRADE_RUN_DIRECTORY
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.SERVER_RUN_DIRECTORY
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotest.registerAutotestClientTasks
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotest.registerAutotestServerTasks
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotest.registerAutotestStartupFaultTasks
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotest.registerAutotestUpgradeTasks
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotestClientArguments
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotestClientEnvironment
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotestServerSystemProperties
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotestStartupFaultSystemProperties
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotestSystemProperties
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotestUpgradeSystemProperties
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.clientRunDirectory
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.hideForgeDeprecationsOfVanillaApis
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeResourcesOf
@@ -108,6 +113,21 @@ neoForge {
             autotestStartupFaultSystemProperties().forEach { (name, value) -> systemProperty(name, value) }
             programArgument("--nogui")
         }
+        // 升級測試：較舊版本建立地圖、較新版本開啟同一份地圖，只由 autotestUpgradeCreate 與 autotestUpgradeCheck 任務執行。
+        create("autotestServerUpgradeCreate") {
+            server()
+            disableIdeRun()
+            gameDirectory.set(layout.projectDirectory.dir(AUTOTEST_UPGRADE_RUN_DIRECTORY))
+            autotestUpgradeSystemProperties(AUTOTEST_UPGRADE_CREATE).forEach { (name, value) -> systemProperty(name, value) }
+            programArgument("--nogui")
+        }
+        create("autotestServerUpgradeCheck") {
+            server()
+            disableIdeRun()
+            gameDirectory.set(layout.projectDirectory.dir(AUTOTEST_UPGRADE_RUN_DIRECTORY))
+            autotestUpgradeSystemProperties(AUTOTEST_UPGRADE_CHECK).forEach { (name, value) -> systemProperty(name, value) }
+            programArgument("--nogui")
+        }
     }
 }
 // 開發執行時可選載入的相容測試模組，以 -PmahjongcraftDevMods 選擇；不打包，也不成為模組的依賴。
@@ -124,6 +144,7 @@ devMods {
 registerAutotestClientTasks(clientTask = "runClient")
 registerAutotestServerTasks(startTask = "runAutotestServerStart", resumeTask = "runAutotestServerResume")
 registerAutotestStartupFaultTasks(runTask = "runAutotestServerStartupFault")
+registerAutotestUpgradeTasks(createRunTask = "runAutotestServerUpgradeCreate", checkRunTask = "runAutotestServerUpgradeCheck")
 
 dependencies {
     implementation(mc1211.kotlinforforge)

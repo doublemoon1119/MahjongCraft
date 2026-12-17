@@ -353,6 +353,38 @@ Each kind of run in detail:
 - The check does not use the server's exit code. Gradle stops a server that is still running after five
   minutes.
 
+### World Upgrade Test
+
+- The world upgrade test opens a world made by an older target on a newer one and checks that MahjongCraft's
+  data survived Minecraft's upgrade; [Persistence](persistence.md#minecraft-version-upgrades) lists the rules
+  it guards. A target lists the targets it upgrades from under `upgrade-from` in its `targets.toml`; today
+  1.20.1 Fabric upgrades to 1.21.1 Fabric, and 1.20.1 Forge to 1.21.1 NeoForge.
+- Each half runs in its own build with one target selected. Neither `autotestServer` nor `autotest` runs it:
+
+  ```shell
+  ./gradlew autotestUpgradeCreate "-PmahjongcraftTarget=minecraft-v1.20.1-fabric"
+  ./gradlew autotestUpgradeCheck "-PmahjongcraftTarget=minecraft-v1.21.1-fabric" "-PmahjongcraftUpgradeSource=minecraft-v1.20.1-fabric"
+  ```
+
+- Both halves use the loader module's own run directory, `run/autotest-upgrade`, prepared like the server
+  test's with a new run identifier. The port is the server test's port plus 200.
+- `autotestUpgradeCreate` starts the older target's server. A bot places a riichi table, opens a room, fills
+  it with AI and starts a match as the dealer, which then waits for the bot's discard. Tiles with faces other
+  than the default and every scoring stick denomination go into a chest and the bot's inventory. The server
+  records the match progress and the items in `autotest-upgrade/report.json` and stops, which saves the world
+  and the bot. When every check passed, the task copies the world and the report to
+  `build/autotest-upgrade/<target>/`.
+- `autotestUpgradeCheck` takes that world from the target named by `-PmahjongcraftUpgradeSource`, which must
+  be listed under the target's `upgrade-from`. It fails when the older target has not created one. The newer
+  target's server reads the match before its first tick, then checks:
+  - The table block keeps its table, and the match is restored with the same room members and progress.
+  - MahjongCraft's data is loaded, whatever name the loader gives the mod's data pack.
+  - Every chest slot and, after the bot joins again, every inventory slot keeps its tile face or stick
+    denomination.
+  - MahjongCraft logged no errors.
+- The task copies the report to `build/autotest-upgrade/<source>-to-<target>/` and fails with each failed
+  check. Gradle stops a server that is still running after 15 minutes.
+
 ### Running Every Target
 
 - The root `autotest` task runs every selected target's client and server tests in one build. With
@@ -456,8 +488,12 @@ all platforms (see [Build](build.md#continuous-integration)). On top of them it 
   target and their examples selected, so duplicates across versions and loaders show up. It installs every
   target's JDKs but compiles nothing, and uploads `build/reports/duplicate-code/` as `duplicate-code-report`
   whether the check passed or not.
+- A `World upgrade` job runs the [world upgrade test](#world-upgrade-test) for each upgrade the target
+  catalog lists, both halves on the same runner, and uploads `build/autotest-upgrade/` with the servers' logs
+  as `world-upgrade-<source>-to-<target>` whether the test passed or not.
 - **A CI run accepts the Minecraft EULA on the runner**, on behalf of the owner of the repository the
-  workflow runs in, including a fork, because the server test writes `eula=true` into its run directory.
+  workflow runs in, including a fork, because the server and world upgrade tests write `eula=true` into their
+  run directories.
 - `.github/workflows/ci-minecraft-client.yml`, named `CI (Minecraft client)`, runs each target's client test in
   its own job, separate from the verification so a slow or unstable client test does not change its result.
   It runs on every push and pull request and can be started by hand. The runner has no display and no GPU,

@@ -60,6 +60,29 @@ class CiTargetMatrixTest {
     }
 
     /**
+     * 升級矩陣依目標與來源的順序列出每一組升級，帶出兩者需要的全部 JDK；指定平台時只列那個平台，沒有升級時為空。
+     */
+    @Test
+    fun `upgrade matrix lists every upgrade with both targets' JDKs`() {
+        val targets = listOf(
+            platformTarget(id = "minecraft-v1.20.1-fabric", javaToolchain = 17, additionalJavaToolchains = listOf(21), exampleModules = emptyList()),
+            platformTarget(id = "minecraft-v1.20.1-forge", javaToolchain = 17, additionalJavaToolchains = listOf(21), exampleModules = emptyList()),
+            platformTarget(id = "minecraft-v1.21.1-fabric", javaToolchain = 21, additionalJavaToolchains = emptyList(), exampleModules = emptyList())
+                .copy(upgradeSources = listOf("minecraft-v1.20.1-fabric")),
+            platformTarget(id = "minecraft-v1.21.1-neoforge", javaToolchain = 21, additionalJavaToolchains = emptyList(), exampleModules = emptyList())
+                .copy(upgradeSources = listOf("minecraft-v1.20.1-forge")),
+        )
+
+        assertEquals(
+            expected = """{"include":[""" +
+                """{"source":"minecraft-v1.20.1-fabric","target":"minecraft-v1.21.1-fabric","javaToolchains":[17,21]},""" +
+                """{"source":"minecraft-v1.20.1-forge","target":"minecraft-v1.21.1-neoforge","javaToolchains":[17,21]}]}""",
+            actual = ciUpgradeMatrix(targets, platform = "minecraft"),
+        )
+        assertEquals("""{"include":[]}""", ciUpgradeMatrix(targets, platform = "core"))
+    }
+
+    /**
      * 建立測試用的平台目標。
      *
      * @param id 目標 ID。

@@ -29,6 +29,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestPacketGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestServerRunner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestStartupFaultRunner
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestUpgradeRunner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldAssembly
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.get
@@ -42,7 +43,7 @@ import org.koin.core.module.Module
  * debug 模組接上本體的進入點。
  *
  * - 程序初始化：載入 debug 服務，登記 `/mahjongcraft debug` 指令樹，伺服器停止時丟掉自動測試在它上面扣住封包的收送方式，登記自動測試的刻速擁有者。開發執行帶自動測試設定時，掛上專用伺服器的自動測試；
- *   帶啟動故障測試設定時，掛上啟動失敗的故障注入。
+ *   帶啟動故障測試設定時，掛上啟動失敗的故障注入；帶升級測試設定時，掛上跨 Minecraft 版本開啟地圖的升級測試。
  * - 每次開啟存檔的第一段：建立這次存檔的胡牌後續模式狀態，以它登記可切換胡牌後本局繼續流程的解析器，並提供給這次存檔的容器；
  *   伺服器自動測試的存檔另外提供不限時的停止時限。
  * - 第二段：建立並附加 [DebugWorldServices]，接上和牌展示調整與牌桌結束通知，登記 debug 的
@@ -54,6 +55,9 @@ class DebugDevelopmentEntrypoint : MahjongCraftDevelopmentEntrypoint {
 
     /** 啟動故障測試。這次執行不做時為 null。 */
     private var startupFault: AutotestStartupFaultRunner? = null
+
+    /** 跨 Minecraft 版本開啟地圖的升級測試。這次執行不做時為 null。 */
+    private var upgrade: AutotestUpgradeRunner? = null
 
     override fun koinModules(): List<Module> = listOf(debugServerModule)
 
@@ -71,6 +75,8 @@ class DebugDevelopmentEntrypoint : MahjongCraftDevelopmentEntrypoint {
         }
         // 啟動故障測試只在 autotestServerStartupFault 任務啟動的伺服器上執行。
         if (AutotestStartupFaultRunner.requested()) startupFault = AutotestStartupFaultRunner(koin.get()).also { it.register(events) }
+        // 升級測試只在 autotestUpgradeCreate 與 autotestUpgradeCheck 任務啟動的伺服器上執行。
+        AutotestUpgradeRunner.requestedPhase()?.let { phase -> upgrade = AutotestUpgradeRunner(koin, phase).also { it.register(events) } }
     }
 
     override fun prepareWorld(preparation: DevelopmentWorldPreparation): DevelopmentWorldHook {
@@ -139,6 +145,7 @@ class DebugDevelopmentEntrypoint : MahjongCraftDevelopmentEntrypoint {
         }
         serverAutotest?.attachWorld(runtime, assembly)
         startupFault?.attachWorld(runtime)
+        upgrade?.attachWorld(runtime)
         AutotestWorldOpenings.opened(runtime)
     }
 }

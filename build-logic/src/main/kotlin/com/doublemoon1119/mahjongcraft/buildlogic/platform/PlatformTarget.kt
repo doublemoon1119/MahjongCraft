@@ -13,6 +13,7 @@ package com.doublemoon1119.mahjongcraft.buildlogic.platform
  * @property attributes 由各平台自行定義並解讀的額外屬性。
  * @property providedVersions 執行環境提供、建置產物不附帶的函式庫版本，key 為 `libs` version catalog 的版本名稱。
  * `kotlin` 指 Kotlin 標準函式庫。
+ * @property upgradeSources 存檔要能由這個 target 開啟的較舊 target ID，各自有一組升級測試；沒有時為空。
  */
 data class PlatformTarget(
     val id: String,
@@ -24,4 +25,5 @@ data class PlatformTarget(
     val exampleModules: List<String> = emptyList(),
     val attributes: Map<String, String>,
     val providedVersions: Map<String, String> = emptyMap(),
+    val upgradeSources: List<String> = emptyList(),
 )

@@ -31,6 +31,7 @@ private data class PlatformTargetCatalogDocument(
  * @property exampleModules 啟用範例建置時額外載入的 module paths。
  * @property attributes 平台自行定義的附加欄位。
  * @property providedVersions 執行環境提供的函式庫版本。
+ * @property upgradeFrom 存檔要能由這個 target 開啟的較舊 target ID。
  */
 @Serializable
 private data class PlatformTargetDefinition(
@@ -48,6 +49,8 @@ private data class PlatformTargetDefinition(
     val attributes: Map<String, String> = emptyMap(),
     @SerialName("provided-versions")
     val providedVersions: Map<String, String> = emptyMap(),
+    @SerialName("upgrade-from")
+    val upgradeFrom: List<String> = emptyList(),
 )
 
 /** 解析並驗證受版控的平台 target TOML。 */
@@ -78,6 +81,7 @@ object PlatformTargetCatalog {
     fun loadAll(rootDirectory: File): List<PlatformTarget> {
         val targets = targetFiles(rootDirectory).flatMap(::parse)
         validateTargets(targets, rootDirectory)
+        validateUpgradeSources(targets)
         return targets
     }
 
@@ -124,6 +128,7 @@ object PlatformTargetCatalog {
                 exampleModules = definition.exampleModules.map(::normalizeModulePath),
                 attributes = definition.attributes,
                 providedVersions = definition.providedVersions.mapKeys { it.key.trim() }.mapValues { it.value.trim() },
+                upgradeSources = definition.upgradeFrom.map(String::trim),
             )
         }
     }
@@ -217,6 +222,28 @@ object PlatformTargetCatalog {
             }
             if (target.modules.isEmpty()) throw GradleException("Platform target ${target.id} has no modules")
             validateModulePaths(target, rootDirectory)
+        }
+    }
+
+    /**
+     * 驗證升級來源：每個來源都是同一個平台的另一個 target，同一個 target 不重複列出。來源可能在別的 target 檔案，所以只在載入
+     * 全部 target 時驗證。
+     *
+     * @param targets catalog 中全部的 target。
+     * @throws GradleException 來源重複、指向自己、不存在或屬於別的平台時拋出。
+     */
+    internal fun validateUpgradeSources(targets: List<PlatformTarget>) {
+        val byId = targets.associateBy(PlatformTarget::id)
+        targets.forEach { target ->
+            val repeated = target.upgradeSources.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+            if (repeated.isNotEmpty()) throw GradleException("Platform target ${target.id} repeats upgrade sources: ${repeated.sorted()}")
+            target.upgradeSources.forEach { sourceId ->
+                val source = byId[sourceId] ?: throw GradleException("Platform target ${target.id} upgrades from unknown target $sourceId")
+                if (source.id == target.id) throw GradleException("Platform target ${target.id} cannot upgrade from itself")
+                if (source.platform != target.platform) {
+                    throw GradleException("Platform target ${target.id} upgrades from $sourceId of platform ${source.platform}")
+                }
+            }
         }
     }
 

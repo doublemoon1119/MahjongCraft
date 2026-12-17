@@ -1,6 +1,6 @@
-# Lists one platform's build targets as a job matrix. The repository must be checked out first.
-# The targets come from gradle/platform/<platform>/<version>/targets.toml through the writeCiTargetMatrix task,
-# so a new target of the platform is verified without editing the platform's workflow.
+# Lists one platform's build targets, and the world upgrades between them, as job matrices. The repository must be
+# checked out first. Both come from gradle/platform/<platform>/<version>/targets.toml through the writeCiTargetMatrix
+# task, so a new target or upgrade of the platform is verified without editing the platform's workflow.
 name: List targets
 description: Writes the build targets of one platform as a GitHub Actions matrix.
 
@@ -16,6 +16,9 @@ outputs:
   matrix:
     description: 'The matrix as JSON: {"include": [{"target", "javaToolchains", "examples"}]}.'
     value: ${{ steps.matrix.outputs.matrix }}
+  upgrades:
+    description: 'The world upgrades as JSON: {"include": [{"source", "target", "javaToolchains"}]}.'
+    value: ${{ steps.matrix.outputs.upgrades }}
 
 runs:
   using: composite
@@ -33,3 +36,4 @@ runs:
       run: |
         ./gradlew writeCiTargetMatrix "-PciPlatform=${CI_PLATFORM}"
         echo "matrix=$(cat build/ci/target-matrix.json)" >> "$GITHUB_OUTPUT"
+        echo "upgrades=$(cat build/ci/upgrade-matrix.json)" >> "$GITHUB_OUTPUT"

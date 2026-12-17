@@ -37,6 +37,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.targets.outputs.matrix }}
+      upgrades: ${{ steps.targets.outputs.upgrades }}
     steps:
       - uses: actions/checkout@v7
       - id: targets
@@ -139,6 +140,49 @@ jobs:
         with:
           name: duplicate-code-report
           path: build/reports/duplicate-code/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Opens a world made by an older target on a newer one: the older target's server sets up a table with a match in
+  # progress and puts tiles and scoring sticks into a chest and a bot's inventory, then the newer target's server opens
+  # the same world and checks that the table, the match and every item's face and denomination are kept. One job per
+  # upgrade listed under upgrade-from in the target catalog; the world is made fresh in each run and handed over
+  # through the build directory. Both servers write eula=true into their own run directory on the runner, as the
+  # automated server test does. The worlds, reports and server logs are kept whether the test passes or not.
+  upgrade:
+    name: World upgrade (${{ matrix.source }} to ${{ matrix.target }})
+    needs: targets
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.targets.outputs.upgrades) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-target
+        with:
+          java-toolchains: ${{ toJSON(matrix.javaToolchains) }}
+      - name: Create a world on the older target
+        run: >-
+          ./gradlew autotestUpgradeCreate --stacktrace
+          "-PmahjongcraftTarget=${{ matrix.source }}"
+          "-Porg.gradle.java.installations.fromEnv=${JAVA_TOOLCHAIN_VARIABLES}"
+          "-Porg.gradle.java.installations.auto-download=false"
+      - name: Open the world on the newer target
+        run: >-
+          ./gradlew autotestUpgradeCheck --stacktrace
+          "-PmahjongcraftTarget=${{ matrix.target }}"
+          "-PmahjongcraftUpgradeSource=${{ matrix.source }}"
+          "-Porg.gradle.java.installations.fromEnv=${JAVA_TOOLCHAIN_VARIABLES}"
+          "-Porg.gradle.java.installations.auto-download=false"
+      - name: Upload the worlds and reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: world-upgrade-${{ matrix.source }}-to-${{ matrix.target }}
+          path: |
+            build/autotest-upgrade/
+            platform/minecraft/*/*/run/autotest-upgrade/logs/
           if-no-files-found: ignore
           retention-days: 14
 
@@ -281,7 +325,7 @@ jobs:
   # them. When the change needs verification every job must pass, so a comparison that never ran fails it.
   result:
     name: CI (Minecraft) result
-    needs: [changes, targets, verify, accelerated, compare, duplicate-code]
+    needs: [changes, targets, verify, accelerated, compare, duplicate-code, upgrade]
     if: always()
     runs-on: ubuntu-latest
     steps:

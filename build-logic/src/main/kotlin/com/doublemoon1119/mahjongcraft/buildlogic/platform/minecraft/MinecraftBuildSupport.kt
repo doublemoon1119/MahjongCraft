@@ -331,6 +331,24 @@ fun Project.autotestServerSystemProperties(phase: String): Map<String, String> {
 /** 啟動故障測試的執行目錄名稱，相對於模組資料夾。 */
 const val AUTOTEST_STARTUP_FAULT_RUN_DIRECTORY: String = "run/autotest-startup-fault"
 
+/** 升級測試兩段共用的執行目錄，見 `registerAutotestUpgradeTasks`。 */
+const val AUTOTEST_UPGRADE_RUN_DIRECTORY: String = "run/autotest-upgrade"
+
+/** 升級測試建立地圖的段落。 */
+const val AUTOTEST_UPGRADE_CREATE: String = "create"
+
+/** 升級測試開啟升級後地圖並檢查的段落。 */
+const val AUTOTEST_UPGRADE_CHECK: String = "check"
+
+/**
+ * 升級測試要傳給伺服器的系統屬性：段落與執行測試的模組名稱。
+ *
+ * @param phase [AUTOTEST_UPGRADE_CREATE] 或 [AUTOTEST_UPGRADE_CHECK]。
+ * @return 系統屬性。
+ */
+fun Project.autotestUpgradeSystemProperties(phase: String): Map<String, String> =
+    mapOf("mahjongcraft.autotest.upgrade" to phase, "mahjongcraft.autotest.target" to name)
+
 /**
  * 啟動故障測試要傳給伺服器的系統屬性：debug 模組在存檔執行環境發布之後讓啟動失敗，並寫出證據。
  *

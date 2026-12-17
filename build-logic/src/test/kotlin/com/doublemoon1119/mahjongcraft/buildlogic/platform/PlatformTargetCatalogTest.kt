@@ -263,6 +263,48 @@ class PlatformTargetCatalogTest {
         assertFailsWith<GradleException> { PlatformTargetCatalog.loadAll(root) }
     }
 
+    /** 升級來源可以在別的檔案；載入全部 target 時讀出並驗證。 */
+    @Test
+    fun `loads upgrade sources across files`() = withFixture { root ->
+        createModule(root, "platform/new")
+        createModule(root, "platform/old")
+        writeVersionTargets(root, "minecraft/v1.20.1", target("minecraft-old", "platform/old"))
+        writeVersionTargets(root, "minecraft/v1.21.1", target("minecraft-new", "platform/new", upgradeFrom = listOf("minecraft-old")))
+
+        assertEquals(listOf(emptyList(), listOf("minecraft-old")), PlatformTargetCatalog.loadAll(root).map(PlatformTarget::upgradeSources))
+    }
+
+    /** 升級來源不存在、指向自己、重複或屬於別的平台時拒絕。 */
+    @Test
+    fun `rejects invalid upgrade sources`() {
+        fun target(id: String, platform: String = "minecraft", upgradeSources: List<String> = emptyList()) = PlatformTarget(
+            id = id,
+            platform = platform,
+            javaToolchain = 21,
+            javaRelease = 21,
+            modules = emptyList(),
+            attributes = emptyMap(),
+            upgradeSources = upgradeSources,
+        )
+        val old = target("minecraft-old")
+        val messages = listOf(
+            listOf(old, target("minecraft-new", upgradeSources = listOf("minecraft-missing"))),
+            listOf(target("minecraft-new", upgradeSources = listOf("minecraft-new"))),
+            listOf(old, target("minecraft-new", upgradeSources = listOf("minecraft-old", "minecraft-old"))),
+            listOf(target("web-old", platform = "web"), target("minecraft-new", upgradeSources = listOf("web-old"))),
+        ).map { targets -> assertFailsWith<GradleException> { PlatformTargetCatalog.validateUpgradeSources(targets) }.message }
+
+        assertEquals(
+            listOf(
+                "Platform target minecraft-new upgrades from unknown target minecraft-missing",
+                "Platform target minecraft-new cannot upgrade from itself",
+                "Platform target minecraft-new repeats upgrade sources: [minecraft-old]",
+                "Platform target minecraft-new upgrades from web-old of platform web",
+            ),
+            messages,
+        )
+    }
+
     /** 沒有任何 target 檔案時只剩 core。 */
     @Test
     fun `loads no targets without target files`() = withFixture { root ->
@@ -310,15 +352,17 @@ class PlatformTargetCatalogTest {
      *
      * @param id target ID。
      * @param module target 載入的 module 路徑。
+     * @param upgradeFrom 升級來源的 target ID。
      * @return 含預設 Java 與 Minecraft loader attribute 的 target 定義。
      */
-    private fun target(id: String, module: String): String = """
+    private fun target(id: String, module: String, upgradeFrom: List<String> = emptyList()): String = """
         [[targets]]
         id = "$id"
         platform = "minecraft"
         java-toolchain = 17
         java-release = 17
         modules = ["$module"]
+        upgrade-from = [${upgradeFrom.joinToString { "\"$it\"" }}]
 
         [targets.attributes]
         minecraft-version = "v1.20.1"
