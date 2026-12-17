@@ -295,7 +295,7 @@ class OpeningInitialDeal(
             }
         }
         if (result != MahjongPlayerAreaPresentationResult.TABLE_NOT_FOUND) {
-            presentCenterRowArrival(gameId, control.matchId, resolved, dealArrangement, handFlipEndGameTime)
+            presentCenterRowArrival(gameId, control.matchId, resolved, dealArrangement, arranger.tileLayoutFor(tableState).tileScale, handFlipEndGameTime)
         }
         resolved.tableState.extendPresentationUntil(handFlipEndGameTime)
         tableProps.present(server, gameId, control.matchId, tableState)
@@ -339,6 +339,7 @@ class OpeningInitialDeal(
      * @param matchId 開局所屬的場次。
      * @param resolved 已解析的桌子與世界。
      * @param arrangement 開局的整桌擺放。
+     * @param tileScale 這一桌規則的牌縮放倍率。
      * @param startGameTime 落下開始的遊戲時間。
      */
     private fun presentCenterRowArrival(
@@ -346,12 +347,13 @@ class OpeningInitialDeal(
         matchId: Uuid,
         resolved: ResolvedTableContext,
         arrangement: Map<Uuid, ArrangedTile>,
+        tileScale: Double,
         startGameTime: Long,
     ) {
         arrangement.values.filter { it.row.group == TableTileArrangement.CENTER_ROW_GROUP }.forEachIndexed { index, arranged ->
             val existing = resolved.findTile(arranged.tileId, matchId)
-            val tile = existing ?: spawnTableTile(spawnGateway, resolved.world, gameId, matchId, arranged.tileId, arranged.placement) ?: return@forEachIndexed
-            tile.assignToTable(gameId, matchId, arranged.tileId)
+            val tile = existing ?: spawnTableTile(spawnGateway, resolved.world, gameId, matchId, arranged.tileId, arranged.placement, tileScale) ?: return@forEachIndexed
+            tile.assignToTable(gameId, matchId, arranged.tileId, tileScale)
             val motion = PlannedTileMotion(
                 tileId = arranged.tileId,
                 kind = if (existing == null) TileMotionKind.DROP else TileMotionKind.PLACE,

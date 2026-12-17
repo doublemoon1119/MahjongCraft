@@ -123,6 +123,8 @@ object MahjongTileMotionTimings {
      * 摸牌動畫起飛階段的相對高度，跟開局發牌動畫共用同一套「起飛→隱形傳送→落下」節奏（見
      * `TileAnimationSteps.schedulePlannedMotion` 的 [TileMotionKind.DRAW]），差別只在摸牌落下時直接是目的地的姿態、
      * 不需要額外的翻牌步驟——摸牌是單張、高頻的動作，直接面向玩家出現比蓋牌後再翻更符合直覺。
+     *
+     * 這是標準大小的牌使用的高度，其他大小以 [scaledHeight] 換算。
      */
     const val DRAW_LIFT_HEIGHT: Double = 0.4
 
@@ -155,9 +157,20 @@ object MahjongTileMotionTimings {
     /**
      * 同一排內越過其他牌時的提起高度：牌往前進方向傾斜後，後方較低的那個角剛好貼著直立牌的上緣滑過。牌繞底部中心傾斜，
      * 後角比底部中心低半個牌寬乘上傾斜角的正弦。
+     *
+     * @param size 桌上的牌大小。
+     * @return 提起高度。
      */
-    val ROW_ARC_HEIGHT: Double = MahjongTileSize.BASE.height +
-        MahjongTileSize.BASE.width / 2.0 * sin(ROW_ARC_LEAN_DEGREES * PI / 180.0)
+    fun rowArcHeight(size: MahjongTileSize): Double = size.height + size.width / 2.0 * sin(ROW_ARC_LEAN_DEGREES * PI / 180.0)
+
+    /**
+     * 依桌上的牌大小換算抬起或落下的高度，讓動作與牌維持相同比例。
+     *
+     * @param height 標準大小（[MahjongTileSize.BASE]）的牌使用的高度，例如 [DRAW_LIFT_HEIGHT]。
+     * @param size 桌上的牌大小。
+     * @return 這個大小的牌使用的高度。
+     */
+    fun scaledHeight(height: Double, size: MahjongTileSize): Double = height * size.height / MahjongTileSize.BASE.height
 
     /** 同一排內越過其他牌的時長：提起、沿上緣滑行、落下插入。 */
     const val ROW_ARC_DURATION_TICKS: Int = 12

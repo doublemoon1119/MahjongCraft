@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.MahjongAnimationSounds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileRowKey
 import kotlin.test.Test
@@ -50,16 +51,16 @@ class PlannedTileMotionStepsTest {
                 ),
                 AnimationStep.PlaySound(MahjongAnimationSounds.DRAW_TILE_LAND, 0.35f, 1.1f, end, end + MahjongAnimationSounds.EVENT_GRACE_TICKS),
             ),
-            actual = PlannedTileMotionSteps.steps(motion, START),
+            actual = PlannedTileMotionSteps.steps(motion, START, MahjongTileSize.BASE),
         )
     }
 
     /** 飛到牌河是一段拋物線，落地播放捨牌聲。飛到副露區播放副露聲。不播聲音時沒有聲音步驟。 */
     @Test
     fun `flights arc to the destination with the landing sound of the area`() {
-        val discard = PlannedTileMotionSteps.steps(motion(TileMotionKind.FLIGHT, TileRegion.HAND, TileRegion.DISCARD, TilePose.UPRIGHT, TilePose.FACE_UP), START)
-        val meld = PlannedTileMotionSteps.steps(motion(TileMotionKind.FLIGHT, TileRegion.DISCARD, TileRegion.MELD, TilePose.FACE_UP, TilePose.FACE_UP), START)
-        val silent = PlannedTileMotionSteps.steps(motion(TileMotionKind.FLIGHT, TileRegion.HAND, TileRegion.DISCARD, TilePose.UPRIGHT, TilePose.FACE_UP), START, playLandingSound = false)
+        val discard = PlannedTileMotionSteps.steps(motion(TileMotionKind.FLIGHT, TileRegion.HAND, TileRegion.DISCARD, TilePose.UPRIGHT, TilePose.FACE_UP), START, MahjongTileSize.BASE)
+        val meld = PlannedTileMotionSteps.steps(motion(TileMotionKind.FLIGHT, TileRegion.DISCARD, TileRegion.MELD, TilePose.FACE_UP, TilePose.FACE_UP), START, MahjongTileSize.BASE)
+        val silent = PlannedTileMotionSteps.steps(motion(TileMotionKind.FLIGHT, TileRegion.HAND, TileRegion.DISCARD, TilePose.UPRIGHT, TilePose.FACE_UP), START, MahjongTileSize.BASE, playLandingSound = false)
 
         val flight = discard.filterIsInstance<AnimationStep.PlayMotion>().single()
         assertEquals(MahjongTileMotionTimings.DISCARD_ARC_HEIGHT, flight.arcHeight)
@@ -73,14 +74,14 @@ class PlannedTileMotionStepsTest {
     /** 立著越過其他牌的弧線往前傾。平移、翻面與直接擺放沒有落地聲。 */
     @Test
     fun `upright arcs lean and row moves are silent`() {
-        val arc = PlannedTileMotionSteps.steps(motion(TileMotionKind.ARC, TileRegion.HAND, TileRegion.HAND, TilePose.UPRIGHT, TilePose.UPRIGHT), START)
+        val arc = PlannedTileMotionSteps.steps(motion(TileMotionKind.ARC, TileRegion.HAND, TileRegion.HAND, TilePose.UPRIGHT, TilePose.UPRIGHT), START, MahjongTileSize.BASE)
         val kinds = listOf(TileMotionKind.SLIDE, TileMotionKind.TURN, TileMotionKind.PLACE)
 
         val motion = arc.filterIsInstance<AnimationStep.PlayMotion>().single()
         assertTrue(motion.liftCarryLower)
         assertEquals(MahjongTileMotionTimings.ROW_ARC_LEAN_DEGREES, motion.leanDegrees)
         kinds.forEach { kind ->
-            assertTrue(PlannedTileMotionSteps.steps(motion(kind, TileRegion.HAND, TileRegion.HAND, TilePose.UPRIGHT, TilePose.FACE_UP), START).none { it is AnimationStep.PlaySound })
+            assertTrue(PlannedTileMotionSteps.steps(motion(kind, TileRegion.HAND, TileRegion.HAND, TilePose.UPRIGHT, TilePose.FACE_UP), START, MahjongTileSize.BASE).none { it is AnimationStep.PlaySound })
         }
     }
 
@@ -91,11 +92,26 @@ class PlannedTileMotionStepsTest {
         val slide = motion(TileMotionKind.SLIDE, TileRegion.HAND, TileRegion.HAND, TilePose.UPRIGHT, TilePose.UPRIGHT)
         val melds = List(2) { motion(TileMotionKind.FLIGHT, TileRegion.HAND, TileRegion.MELD, TilePose.UPRIGHT, TilePose.FACE_UP) }
 
-        val steps = PlannedTileMotionSteps.forStep(listOf(discard, slide) + melds, START)
+        val steps = PlannedTileMotionSteps.forStep(listOf(discard, slide) + melds, START, MahjongTileSize.BASE)
 
         assertEquals(AnimationStep.WaitUntil(START), steps.getValue(discard.tileId).first())
         assertEquals(AnimationStep.WaitUntil(START + MahjongTileMotionTimings.DISCARD_FLIGHT_DURATION_TICKS), steps.getValue(slide.tileId).first())
         assertEquals(1, melds.count { meld -> steps.getValue(meld.tileId).any { it is AnimationStep.PlaySound } })
+    }
+
+    /** 縮小的牌：摸牌抬起、越過其他牌與翻牌抬起的高度都依牌的高度等比縮小，捨牌拋物線不變。 */
+    @Test
+    fun `lift heights follow the tile size`() {
+        val size = MahjongTileSize.BASE.scaled(SCALE)
+        val draw = PlannedTileMotionSteps.steps(motion(TileMotionKind.DRAW, TileRegion.WALL, TileRegion.DRAWN, TilePose.FACE_DOWN, TilePose.UPRIGHT), START, size)
+        val arc = PlannedTileMotionSteps.steps(motion(TileMotionKind.ARC, TileRegion.HAND, TileRegion.HAND, TilePose.UPRIGHT, TilePose.UPRIGHT), START, size)
+        val flight = PlannedTileMotionSteps.steps(motion(TileMotionKind.FLIGHT, TileRegion.HAND, TileRegion.DISCARD, TilePose.UPRIGHT, TilePose.FACE_UP), START, size)
+        val flip = TileRevealFlipSteps.steps(FROM.x, FROM.y, FROM.z, FROM.yaw, size, soundGameTime = null)
+
+        assertEquals(FROM.y + MahjongTileMotionTimings.DRAW_LIFT_HEIGHT * SCALE, draw.filterIsInstance<AnimationStep.Teleport>().first().y, TOLERANCE)
+        assertEquals(MahjongTileMotionTimings.rowArcHeight(MahjongTileSize.BASE) * SCALE, arc.filterIsInstance<AnimationStep.PlayMotion>().single().arcHeight, TOLERANCE)
+        assertEquals(MahjongTileMotionTimings.DISCARD_ARC_HEIGHT, flight.filterIsInstance<AnimationStep.PlayMotion>().single().arcHeight)
+        assertEquals(FROM.y + TileRevealFlipSteps.LIFT_HEIGHT * SCALE, flip.filterIsInstance<AnimationStep.Teleport>().first().y, TOLERANCE)
     }
 
     /**
@@ -132,5 +148,11 @@ class PlannedTileMotionStepsTest {
 
         /** 牌列的主人。 */
         val OWNER: Uuid = Uuid.random()
+
+        /** 縮小測試使用的牌縮放倍率。 */
+        const val SCALE: Double = 0.8
+
+        /** 浮點數比較的容許誤差。 */
+        const val TOLERANCE: Double = 1e-9
     }
 }

@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.MahjongAnimationSounds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongMeldTileGroup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileRevealFlipSteps
@@ -68,15 +69,22 @@ object HandRevealSteps {
      *
      * @param placement 這張牌在副露區的位置與朝向，翻完落回同一處。
      * @param startTick 開始的遊戲 tick，通常是 [WinRevealTimings.handLaydown]。
+     * @param size 這張牌的大小，決定起飛的高度。
      * @param playSound 是否播放翻牌聲。同一批翻開的牌只需要其中一張播放。
      * @return 動作步驟。
      */
-    fun closedKanFlip(placement: MahjongTileWallPlacement, startTick: Long, playSound: Boolean): List<AnimationStep<TilePose>> {
+    fun closedKanFlip(
+        placement: MahjongTileWallPlacement,
+        startTick: Long,
+        size: MahjongTileSize,
+        playSound: Boolean,
+    ): List<AnimationStep<TilePose>> {
         val flip = TileRevealFlipSteps.steps(
             x = placement.x,
             y = placement.y,
             z = placement.z,
             yaw = placement.yaw,
+            size = size,
             soundGameTime = if (playSound) startTick + TileRevealFlipSteps.LIFT_DURATION_TICKS else null,
         )
         return listOf(AnimationStep.WaitUntil(startTick)) + flip

@@ -29,7 +29,7 @@ object TileAnimationSteps {
      * - [liftAbsoluteGameTime]／[flipAbsoluteGameTime] 是呼叫端算好、同一批牌共用的絕對時刻（[AnimationStep.WaitUntil]），不是相對等待。
      *   [AnimatedMahjongEntity.enqueueAll] 疊加進去的既有佇列可能還有其他 step，用絕對時刻才能讓這批牌同時起飛、同時翻牌，
      *   見 [AnimationStep.WaitUntil] KDoc。
-     * - 起飛終點高度（`peakY`）是牌目前高度（`wallY`）加上 [DEAL_LIFT_HEIGHT]，不統一對齊 [finalPlacement] 的高度。
+     * - 起飛終點高度（`peakY`）是牌目前高度（`wallY`）加上 [DEAL_LIFT_HEIGHT]（依牌的大小換算），不統一對齊 [finalPlacement] 的高度。
      *   同一批兩墩牌的上下兩層高度不同，用同一個絕對高度會讓兩層在起飛途中收斂到同一高度，看起來像下層的牌消失。
      *   相對原高度往上抬固定量，兩層的高度差維持不變。
      * - 起飛播完的瞬間，牌隱形並重新排列到手牌列上空。接著維持 [MahjongTileMotionTimings.DEAL_SNAP_GAP_TICKS] 的隱形，
@@ -63,7 +63,7 @@ object TileAnimationSteps {
         val wallY = tile.y
         val wallZ = tile.z
         val wallYaw = tile.yRot
-        val peakY = wallY + DEAL_LIFT_HEIGHT
+        val peakY = wallY + MahjongTileMotionTimings.scaledHeight(DEAL_LIFT_HEIGHT, tile.tileSize)
         val snapGapEndGameTime = liftAbsoluteGameTime + MahjongTileMotionTimings.DEAL_LIFT_DURATION_TICKS +
             MahjongTileMotionTimings.DEAL_SNAP_GAP_TICKS
         val viewingEndGameTime = flipAbsoluteGameTime + MahjongTileMotionTimings.DEAL_FLIP_DURATION_TICKS +
@@ -106,7 +106,7 @@ object TileAnimationSteps {
                     add(AnimationStep.Teleport(finalPlacement.x, finalPlacement.y, finalPlacement.z, finalPlacement.yaw))
                     add(AnimationStep.Custom(MahjongTilePose.FACE_DOWN))
                     add(AnimationStep.SetInvisible(false))
-                    add(dropMotion(MahjongTileMotionTimings.DRAW_LIFT_HEIGHT, MahjongTilePose.FACE_DOWN))
+                    add(dropMotion(MahjongTileMotionTimings.scaledHeight(MahjongTileMotionTimings.DRAW_LIFT_HEIGHT, tile.tileSize), MahjongTilePose.FACE_DOWN))
                 }
                 add(AnimationStep.WaitUntil(flipAbsoluteGameTime))
                 if (playFlipSound) add(handTurnSound(flipAbsoluteGameTime))
@@ -149,7 +149,7 @@ object TileAnimationSteps {
         startGameTime: Long,
         playLandingSound: Boolean = true,
     ) {
-        schedule(tile, PlannedTileMotionSteps.steps(motion, startGameTime, playLandingSound))
+        schedule(tile, PlannedTileMotionSteps.steps(motion, startGameTime, tile.tileSize, playLandingSound))
     }
 
     /**
@@ -301,7 +301,7 @@ object TileAnimationSteps {
         tile.enqueueAll(HandRevealSteps.conceal(tile.queuedTilePose.toSharedPose(), startGameTime, playGroupSound).map { it.toEntityStep() })
     }
 
-    /** 開局發牌動畫起飛階段的相對高度，比照 `EntityMahjongTileWallPresenter.WALL_DROP_HEIGHT`。 */
+    /** 開局發牌動畫起飛階段的相對高度，比照 `EntityMahjongTileWallPresenter.WALL_DROP_HEIGHT`。這是標準大小的牌使用的高度。 */
     private const val DEAL_LIFT_HEIGHT: Double = 0.4
 
     /**

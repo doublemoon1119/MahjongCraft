@@ -107,7 +107,7 @@ class EntityMahjongTileWallPresenter(
                 stacksPerSide = stacksPerSide,
                 placement = if (restoresFinalStateImmediately) finalPlacement else TileWallPlacement(assemblyPosition),
             )
-            assemblyPosition to ManagedTileEntityIds.create(ModEntities.mahjongTile, world, presentation.tableId, presentation.matchId, tileId).apply {
+            assemblyPosition to ManagedTileEntityIds.create(ModEntities.mahjongTile, world, presentation.tableId, presentation.matchId, tileId, presentation.tileLayout.tileScale).apply {
                 moveTo(placement.x, placement.y, placement.z, placement.yaw, 0.0f)
                 tilePose = if (restoresFinalStateImmediately && tileId in presentation.revealedTileIds) {
                     MahjongTilePose.FACE_UP
@@ -189,6 +189,7 @@ class EntityMahjongTileWallPresenter(
                     y = worldPlacement.y,
                     z = worldPlacement.z,
                     yaw = worldPlacement.yaw,
+                    size = request.tileLayout.tileSize,
                     soundGameTime = if (revealSoundScheduled) null else revealGameTime + TileRevealFlipSteps.LIFT_DURATION_TICKS,
                 ),
             )
@@ -268,7 +269,7 @@ class EntityMahjongTileWallPresenter(
         val worldPlacements = layout.placements.mapValues { (_, placement) -> context.project(placement) }
         worldPlacements.forEach { (tileId, worldPlacement) ->
             val tile = tilesById.getValue(tileId)
-            tile.assignToTable(tableId, matchId, tileId)
+            tile.assignToTable(tableId, matchId, tileId, context.tileLayout.tileScale)
             tile.tilePose = if (tileId in revealedTileIds) MahjongTilePose.FACE_UP else MahjongTilePose.FACE_DOWN
             tile.teleportExistingManagedTile(worldPlacement)
         }
@@ -304,7 +305,7 @@ class EntityMahjongTileWallPresenter(
                     durationTicks = TileMotionAnimationSpec.DEFAULT_DURATION_TICKS,
                     arcHeight = 0.0,
                     startOffsetX = 0.0,
-                    startOffsetY = WALL_DROP_HEIGHT,
+                    startOffsetY = MahjongTileMotionTimings.scaledHeight(WALL_DROP_HEIGHT, tile.tileSize),
                     startOffsetZ = 0.0,
                     startPoseRotationDegrees = initialPose.rotationDegrees,
                     endPoseRotationDegrees = initialPose.rotationDegrees,
@@ -392,7 +393,7 @@ class EntityMahjongTileWallPresenter(
             .filterKeys { tileId -> tileId in revealedTileIds }
         managedTiles.values.forEachIndexed { index, tile ->
             val soundGameTime = if (index == 0) world.gameTime + TileRevealFlipSteps.LIFT_DURATION_TICKS else null
-            TileAnimationSteps.schedule(tile, TileRevealFlipSteps.steps(tile.x, tile.y, tile.z, tile.yRot, soundGameTime))
+            TileAnimationSteps.schedule(tile, TileRevealFlipSteps.steps(tile.x, tile.y, tile.z, tile.yRot, tile.tileSize, soundGameTime))
         }
         val missingTileCount = revealedTileIds.size - managedTiles.size
         if (missingTileCount > 0) {
@@ -426,7 +427,7 @@ class EntityMahjongTileWallPresenter(
 
     /** 正式牌牆建立與查詢使用的固定參數。 */
     private companion object {
-        /** 牌牆生成掉落動畫的半空起點高度，相對掉落終點的世界 Y 偏移。 */
+        /** 牌牆生成掉落動畫的半空起點高度，相對掉落終點的世界 Y 偏移。這是標準大小的牌使用的高度，其他大小依牌的高度等比換算。 */
         const val WALL_DROP_HEIGHT: Double = 0.8
 
         /** 每墩負責播放落桌聲音的牌牆層數。 */

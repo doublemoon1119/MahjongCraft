@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.HandRevealSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongMeldTileGroup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
@@ -85,14 +86,14 @@ class HistoryReplayHandRevealsTest {
     @Test
     fun `a closed kan tile flips in place when the hand lays down`() {
         val placement = MahjongTileWallPlacement(x = 1.5, y = 2.0, z = -3.25, yaw = 90f)
-        val steps = HandRevealSteps.closedKanFlip(placement, startTick = 20L, playSound = true)
+        val steps = HandRevealSteps.closedKanFlip(placement, startTick = 20L, size = MahjongTileSize.BASE, playSound = true)
 
         assertEquals(AnimationStep.WaitUntil(20L), steps.first())
         assertEquals(listOf(AnimationStep.Custom(TilePose.FACE_UP)), steps.filterIsInstance<AnimationStep.Custom<TilePose>>())
         assertEquals(AnimationStep.Teleport(placement.x, placement.y, placement.z, placement.yaw), steps.filterIsInstance<AnimationStep.Teleport>().last())
         assertEquals(TileRevealFlipSteps.DURATION_TICKS, steps.filterIsInstance<AnimationStep.PlayMotion>().sumOf { it.durationTicks })
         assertEquals(listOf(20L + TileRevealFlipSteps.LIFT_DURATION_TICKS), steps.filterIsInstance<AnimationStep.PlaySound>().map { it.playAtGameTime })
-        assertTrue(HandRevealSteps.closedKanFlip(placement, startTick = 20L, playSound = false).none { it is AnimationStep.PlaySound })
+        assertTrue(HandRevealSteps.closedKanFlip(placement, startTick = 20L, size = MahjongTileSize.BASE, playSound = false).none { it is AnimationStep.PlaySound })
     }
 
     /** 只翻整組朝下的暗槓。只有兩端朝下的暗槓（規則公開暗槓時）與其他副露都不翻。 */

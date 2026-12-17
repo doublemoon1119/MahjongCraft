@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.MahjongAnimationSounds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import kotlin.uuid.Uuid
 
 /**
@@ -22,14 +23,15 @@ object PlannedTileMotionSteps {
      *
      * @param motions 同一步規劃好的動作。
      * @param startGameTime 這一步開始的絕對遊戲 tick。
+     * @param size 桌上的牌大小，決定抬起與越過其他牌的高度。
      * @return 每張牌依序播放的步驟。
      */
-    fun forStep(motions: List<PlannedTileMotion>, startGameTime: Long): Map<Uuid, List<AnimationStep<TilePose>>> {
+    fun forStep(motions: List<PlannedTileMotion>, startGameTime: Long, size: MahjongTileSize): Map<Uuid, List<AnimationStep<TilePose>>> {
         val soundTileIds = motions.groupBy { it.kind to it.toRow }.values.mapTo(mutableSetOf()) { group -> group.first().tileId }
         val phaseStarts = TableStepMotionPlanner.phaseStartTicks(motions)
         return motions.associate { motion ->
             val motionStart = startGameTime + phaseStarts.getValue(TableStepMotionPlanner.phaseOf(motion.kind))
-            motion.tileId to steps(motion, motionStart, playLandingSound = motion.tileId in soundTileIds)
+            motion.tileId to steps(motion, motionStart, size, playLandingSound = motion.tileId in soundTileIds)
         }
     }
 
@@ -38,14 +40,21 @@ object PlannedTileMotionSteps {
      *
      * @param motion 規劃好的動作。
      * @param startGameTime 動作開始的絕對遊戲 tick。
+     * @param size 桌上的牌大小，決定抬起與越過其他牌的高度。
      * @param playLandingSound 是否播放落地聲。同一組一起落地的牌只需要其中一張播放。
      * @return 依序播放的步驟。自訂步驟是牌的姿態。
      */
-    fun steps(motion: PlannedTileMotion, startGameTime: Long, playLandingSound: Boolean = true): List<AnimationStep<TilePose>> {
+    fun steps(
+        motion: PlannedTileMotion,
+        startGameTime: Long,
+        size: MahjongTileSize,
+        playLandingSound: Boolean = true,
+    ): List<AnimationStep<TilePose>> {
         val to = motion.to
         val toPose = motion.toPose
         val from = motion.from
         val fromPose = motion.fromPose ?: toPose
+        val liftHeight = MahjongTileMotionTimings.scaledHeight(MahjongTileMotionTimings.DRAW_LIFT_HEIGHT, size)
         val steps = mutableListOf<AnimationStep<TilePose>>(AnimationStep.WaitUntil(startGameTime))
         val endGameTime = startGameTime + TableStepMotionPlanner.durationTicks(motion.kind)
         when (motion.kind) {
@@ -54,12 +63,12 @@ object PlannedTileMotionSteps {
                 steps += AnimationStep.Custom(toPose)
                 if (motion.kind == TileMotionKind.DROP) {
                     steps += AnimationStep.SetInvisible(false)
-                    steps += dropMotion(MahjongTileMotionTimings.DRAW_LIFT_HEIGHT, toPose)
+                    steps += dropMotion(liftHeight, toPose)
                 }
             }
             TileMotionKind.DRAW -> {
                 val origin = checkNotNull(from)
-                val peakY = origin.y + MahjongTileMotionTimings.DRAW_LIFT_HEIGHT
+                val peakY = origin.y + liftHeight
                 steps += AnimationStep.Teleport(origin.x, peakY, origin.z, origin.yaw)
                 steps += AnimationStep.Custom(fromPose)
                 steps += AnimationStep.PlayMotion(
@@ -88,7 +97,7 @@ object PlannedTileMotionSteps {
                     durationTicks = TableStepMotionPlanner.durationTicks(motion.kind),
                     arcHeight = when (motion.kind) {
                         TileMotionKind.FLIGHT -> MahjongTileMotionTimings.DISCARD_ARC_HEIGHT
-                        TileMotionKind.ARC -> MahjongTileMotionTimings.ROW_ARC_HEIGHT
+                        TileMotionKind.ARC -> MahjongTileMotionTimings.rowArcHeight(size)
                         else -> 0.0
                     },
                     startOffsetX = origin.x - to.x,

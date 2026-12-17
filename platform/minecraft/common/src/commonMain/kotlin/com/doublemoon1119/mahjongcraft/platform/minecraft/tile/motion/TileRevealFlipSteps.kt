@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.MahjongAnimationSounds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 
 /**
  * 牌背朝上平放的牌翻成牌面朝上的「起飛→翻面→落下」步驟，例如翻開牌牆上的寶牌指示牌，或和牌時翻開贏家的暗槓。
@@ -15,7 +16,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.MahjongAnima
  * - 時長比其他牌的動作長：翻牌時沒有其他牌同時移動分散注意力，需要單獨看得清楚。
  */
 object TileRevealFlipSteps {
-    /** 起飛的高度，相對牌原本位置的世界 Y 偏移。 */
+    /** 起飛的高度，相對牌原本位置的世界 Y 偏移。這是標準大小的牌使用的高度，其他大小依牌的高度等比換算。 */
     const val LIFT_HEIGHT: Double = 0.4
 
     /** 起飛的時長。 */
@@ -37,6 +38,7 @@ object TileRevealFlipSteps {
      * @param y 牌原本的世界 Y 座標。
      * @param z 牌的世界 Z 座標。
      * @param yaw 牌的水平朝向。
+     * @param size 這張牌的大小，決定起飛的高度。
      * @param soundGameTime 翻牌聲的絕對播放 tick，通常是起飛結束、開始翻面的時刻。null 時不播放，例如同一批翻開的牌只讓其中一張播放。
      * @return 起飛、翻面與落下的步驟。
      */
@@ -45,9 +47,10 @@ object TileRevealFlipSteps {
         y: Double,
         z: Double,
         yaw: Float,
+        size: MahjongTileSize,
         soundGameTime: Long?,
     ): List<AnimationStep<TilePose>> {
-        val peakY = y + LIFT_HEIGHT
+        val peakY = y + MahjongTileMotionTimings.scaledHeight(LIFT_HEIGHT, size)
         return buildList {
             add(AnimationStep.Teleport(x, peakY, z, yaw))
             add(

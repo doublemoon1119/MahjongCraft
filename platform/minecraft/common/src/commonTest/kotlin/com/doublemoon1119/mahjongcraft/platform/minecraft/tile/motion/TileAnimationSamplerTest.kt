@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion
 
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileRowKey
@@ -16,7 +17,7 @@ class TileAnimationSamplerTest {
     /** 開始前停在原位。飛行途中與牌實體用同一套軌跡。播完停在目的地。 */
     @Test
     fun `flight follows the shared trajectory`() {
-        val steps = PlannedTileMotionSteps.steps(motion(TileMotionKind.FLIGHT, TileRegion.HAND, TileRegion.DISCARD), START)
+        val steps = PlannedTileMotionSteps.steps(motion(TileMotionKind.FLIGHT, TileRegion.HAND, TileRegion.DISCARD), START, MahjongTileSize.BASE)
         val duration = MahjongTileMotionTimings.DISCARD_FLIGHT_DURATION_TICKS
 
         val before = TileAnimationSampler.sample(steps, FROM, TilePose.UPRIGHT, START - 1.0)
@@ -42,7 +43,7 @@ class TileAnimationSamplerTest {
     /** 摸牌抬起後隱形，等一下才在目的地出現並落下。聲音只在落地那一刻。 */
     @Test
     fun `draw hides between lifting and dropping`() {
-        val steps = PlannedTileMotionSteps.steps(motion(TileMotionKind.DRAW, TileRegion.WALL, TileRegion.DRAWN), START)
+        val steps = PlannedTileMotionSteps.steps(motion(TileMotionKind.DRAW, TileRegion.WALL, TileRegion.DRAWN), START, MahjongTileSize.BASE)
         val hiddenAt = START + MahjongTileMotionTimings.DRAW_LIFT_DURATION_TICKS + MahjongTileMotionTimings.DRAW_SNAP_GAP_TICKS / 2.0
         val end = START + TableStepMotionPlanner.durationTicks(TileMotionKind.DRAW).toDouble()
 

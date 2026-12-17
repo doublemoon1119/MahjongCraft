@@ -453,12 +453,14 @@ internal class HistoryReplayTableScene(
     private fun startAnimation(roundNumber: Int, toStep: Int, before: HistoryRoundStateDto, after: HistoryRoundStateDto): HistoryReplayAnimation? {
         val from = arrangement(before) ?: return null
         val to = arrangement(after) ?: return null
+        val module = session.ruleModule(after) ?: return null
         return HistoryReplayAnimation(
             roundNumber = roundNumber,
             toStep = toStep,
             before = from,
             after = to,
             reveals = newReveals(before, after),
+            tileSize = session.tileLayoutProfiles.profileFor(module.id).tileSize,
             winningTiles = if (session.replayVisibility.winEffect) HistoryReplayWinEffects.winningTiles(transactions(after), toStep) else emptyList(),
         ).takeIf { it.durationTicks > 0 }
     }

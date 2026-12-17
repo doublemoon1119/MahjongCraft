@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.TablePresentationBusyPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.AnimatedMahjongEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.GameManagedEntityNbt
@@ -27,7 +28,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.UNKNOWN_TILE_ASSET_KEY
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.nextTileAssetKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.normalizedTileAssetKey
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
@@ -130,6 +130,17 @@ class MahjongTileEntity(
             val normalized = if (managedByGame) UNKNOWN_TILE_ASSET_KEY else value.normalizedTileAssetKey(GlobalContext.get().get<MinecraftTileAssetRegistry>())
             entityData.set(TILE_ASSET_KEY, normalized)
         }
+
+    /**
+     * 牌相對標準大小（[MahjongTileSize.BASE]）的縮放倍率，由所屬牌桌規則的桌面牌位配置決定。自由放置的牌為 `1.0`。
+     * 改變後立即更新 bounding box，模型也以同一個倍率繪製。
+     */
+    val tileScale: Double
+        get() = entityData[TILE_SCALE].toDouble()
+
+    /** 這張牌的大小，由 [tileScale] 換算。 */
+    val tileSize: MahjongTileSize
+        get() = MahjongTileSize.BASE.scaled(tileScale)
 
     /** 牌相對於表面的姿態。改變後立即更新 bounding box。 */
     var tilePose: MahjongTilePose
@@ -381,14 +392,17 @@ class MahjongTileEntity(
      * @param tableId 所屬麻將桌 UUID。
      * @param matchId 所屬場次 UUID。
      * @param tileId 邏輯牌識別碼。
+     * @param tileScale 所屬牌桌規則的牌縮放倍率，見 [TableTileLayoutProfile.tileScale]。
      */
-    fun assignToTable(tableId: Uuid, matchId: Uuid, tileId: Uuid) {
+    fun assignToTable(tableId: Uuid, matchId: Uuid, tileId: Uuid, tileScale: Double) {
         check(!level().isClientSide) { "Managed tiles must be assigned by the server" }
+        require(tileScale.isValidTileScale()) { "Tile scale $tileScale is outside the supported range" }
         check(uuid == ManagedTileEntityIds.entityId(matchId, tileId).toJavaUuid()) { "A managed tile must use the entity id derived from its match and tile" }
         managedByGame = true
         managedTableId = tableId
         managedMatchId = matchId
         logicalTileId = tileId
+        entityData.set(TILE_SCALE, tileScale.toFloat())
         TableBusySources.refresh(this)
     }
 
@@ -423,21 +437,24 @@ class MahjongTileEntity(
     /** 允許麻將牌成為攻擊目標。與控制視線選取的 [isPickable] 分開處理。 */
     override fun isAttackable(): Boolean = !isRemoved
 
-    /** 依直立或平放姿態提供實際尺寸。 */
-    override fun getDimensions(pose: Pose): EntityDimensions = when (tilePose) {
-        MahjongTilePose.STANDING -> EntityDimensions.fixed(TILE_WIDTH, TILE_HEIGHT)
-        MahjongTilePose.FACE_UP, MahjongTilePose.FACE_DOWN -> EntityDimensions.fixed(TILE_HEIGHT, TILE_DEPTH)
+    /** 依直立或平放姿態與 [tileSize] 提供實際尺寸。 */
+    override fun getDimensions(pose: Pose): EntityDimensions {
+        val size = tileSize
+        return when (tilePose) {
+            MahjongTilePose.STANDING -> EntityDimensions.fixed(size.width.toFloat(), size.height.toFloat())
+            MahjongTilePose.FACE_UP, MahjongTilePose.FACE_DOWN -> EntityDimensions.fixed(size.height.toFloat(), size.depth.toFloat())
+        }
     }
 
     /**
-     * 姿態同步後立即重算 bounding box，並保留切換前的底面高度。
+     * 姿態或縮放倍率同步後立即重算 bounding box，並保留切換前的底面高度。
      *
      * [refreshDimensions] 在 entity 由直立縮成平放尺寸時可能調整位置。重新以原本底面定位可避免模型與
      * bounding box 一起浮離所放置的表面。Server 本地更新與 client tracked data 同步都經過此入口。
      */
     override fun onSyncedDataUpdated(data: EntityDataAccessor<*>) {
         super.onSyncedDataUpdated(data)
-        if (data == TILE_POSE) {
+        if (data == TILE_POSE || data == TILE_SCALE) {
             val bottomY = boundingBox.minY
             refreshDimensions()
             setPos(x, bottomY, z)
@@ -508,6 +525,7 @@ class MahjongTileEntity(
     override fun defineSyncedData(data: SyncedDataDefiner) {
         data.define(TILE_ASSET_KEY, UNKNOWN_TILE_ASSET_KEY)
         data.define(TILE_POSE, MahjongTilePose.STANDING.name)
+        data.define(TILE_SCALE, 1.0f)
         data.define(PHYSICAL_COLLISION_ENABLED, true)
         data.define(MANAGED_BY_GAME, false)
         data.define(MANAGED_TABLE_ID, "")
@@ -537,6 +555,7 @@ class MahjongTileEntity(
         managedTableId = management.tableId
         managedMatchId = management.matchId
         logicalTileId = nbt.getString(NBT_KEY_LOGICAL_TILE_ID).takeIf(String::isNotBlank)?.let(::parseCanonicalUuidOrNull)
+        entityData.set(TILE_SCALE, nbt.getFloat(NBT_KEY_TILE_SCALE).takeIf { it.toDouble().isValidTileScale() } ?: 1.0f)
         tileAssetKey = nbt.getString(NBT_KEY_TILE)
         tilePose = MahjongTilePose.fromNameOrDefault(nbt.getString(NBT_KEY_POSE))
         entityData.set(ACTION_POPUP_KIND, TileActionPopupKindNbt.read(nbt, NBT_KEY_ACTION_POPUP_KIND).name)
@@ -554,6 +573,7 @@ class MahjongTileEntity(
         nbt.putString(NBT_KEY_POSE, tilePose.name)
         GameManagedEntityNbt.write(nbt, managedByGame, managedTableId, managedMatchId)
         logicalTileId?.let { nbt.putString(NBT_KEY_LOGICAL_TILE_ID, it.toString()) }
+        nbt.putFloat(NBT_KEY_TILE_SCALE, entityData[TILE_SCALE])
         TileActionPopupKindNbt.write(nbt, NBT_KEY_ACTION_POPUP_KIND, actionPopupKind)
         nbt.putLong(NBT_KEY_ACTION_POPUP_START_GAME_TIME, actionPopupStartGameTime)
         nbt.putLong(NBT_KEY_ACTION_POPUP_END_GAME_TIME, actionPopupEndGameTime)
@@ -563,13 +583,13 @@ class MahjongTileEntity(
     }
 
     companion object {
-        /** 麻將牌世界寬度。與 [MahjongTileTableLayout] 共用同一組數值來源。 */
+        /** 標準大小的麻將牌世界寬度，牌模型以這個大小建立。實際大小見 [tileSize]。 */
         val TILE_WIDTH = MahjongTileSize.BASE.width.toFloat()
 
-        /** 麻將牌世界高度。 */
+        /** 標準大小的麻將牌世界高度。 */
         val TILE_HEIGHT = MahjongTileSize.BASE.height.toFloat()
 
-        /** 麻將牌世界深度。 */
+        /** 標準大小的麻將牌世界深度。 */
         val TILE_DEPTH = MahjongTileSize.BASE.depth.toFloat()
 
         /** 牌面世界存檔 key。 */
@@ -577,6 +597,9 @@ class MahjongTileEntity(
 
         /** 姿態世界存檔 key。 */
         private const val NBT_KEY_POSE = "Pose"
+
+        /** 牌縮放倍率的世界存檔 key。 */
+        private const val NBT_KEY_TILE_SCALE = "TileScale"
 
         /** 邏輯牌識別碼的保存鍵。 */
         private const val NBT_KEY_LOGICAL_TILE_ID = "LogicalTileId"
@@ -612,6 +635,18 @@ class MahjongTileEntity(
         /** 同步完整副露提示排列。 */
         private val MELD_ACTION_POPUP_TILES: EntityDataAccessor<String> =
             SynchedEntityData.defineId(MahjongTileEntity::class.java, EntityDataSerializers.STRING)
+
+        /** 同步牌的縮放倍率，見 [tileScale]。 */
+        private val TILE_SCALE: EntityDataAccessor<Float> =
+            SynchedEntityData.defineId(MahjongTileEntity::class.java, EntityDataSerializers.FLOAT)
+
+        /**
+         * 倍率是否在規則可設定的範圍內。
+         *
+         * @receiver 要檢查的倍率。
+         * @return 在範圍內時為 true。
+         */
+        private fun Double.isValidTileScale(): Boolean = isFinite() && this in TableTileLayoutProfile.MIN_TILE_SCALE..1.0
 
         /** 以名稱同步姿態。宣告順序不影響同步語意。 */
         private val TILE_POSE: EntityDataAccessor<String> =

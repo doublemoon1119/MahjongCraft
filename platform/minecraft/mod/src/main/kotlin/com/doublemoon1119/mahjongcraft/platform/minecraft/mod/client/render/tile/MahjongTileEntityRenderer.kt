@@ -142,6 +142,9 @@ class MahjongTileEntityRenderer(
         if (lean != null && lean.degrees != 0.0f) {
             matrices.mulPose(Quaternionf().rotateAxis(Math.toRadians(lean.degrees.toDouble()).toFloat(), lean.axisX.toFloat(), 0.0f, lean.axisZ.toFloat()))
         }
+        // 牌模型以標準大小建立；以牌底中心為原點等比縮放到這張牌的大小，姿態補償位移與牌面文字跟著一起縮放。
+        val scale = entity.tileScale.toFloat()
+        matrices.scale(scale, scale, scale)
         matrices.mulPose(
             Axis.YP.rotationDegrees(
                 -(localDisplay?.yawDegrees ?: entity.yRot) + 180.0f - (animationFrame?.yawOffsetDegrees ?: 0.0f),

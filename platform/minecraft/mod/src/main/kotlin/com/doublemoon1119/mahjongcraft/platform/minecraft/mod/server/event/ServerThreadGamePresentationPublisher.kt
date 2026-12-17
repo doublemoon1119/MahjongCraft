@@ -477,12 +477,14 @@ class ServerThreadGamePresentationPublisher(
             dropsOnArrival = { tileId -> state.physicalWallLayout == null && resolved.findTile(tileId, matchId) == null },
         )
         val phaseStarts = TableStepMotionPlanner.phaseStartTicks(motions)
-        val tileSteps = PlannedTileMotionSteps.forStep(motions, startGameTime)
+        val tileLayout = arranger.tileLayoutFor(state)
+        val tileScale = tileLayout.tileScale
+        val tileSteps = PlannedTileMotionSteps.forStep(motions, startGameTime, tileLayout.tileSize)
         motions.forEach { motion ->
             val tile = resolved.findTile(motion.tileId, matchId) ?: (
-                if (motion.kind == TileMotionKind.DROP) spawnTableTile(spawnGateway, resolved.world, gameId, matchId, motion.tileId, motion.to) else null
+                if (motion.kind == TileMotionKind.DROP) spawnTableTile(spawnGateway, resolved.world, gameId, matchId, motion.tileId, motion.to, tileScale) else null
                 ) ?: return@forEach
-            tile.assignToTable(gameId, matchId, motion.tileId)
+            tile.assignToTable(gameId, matchId, motion.tileId, tileScale)
             TileAnimationSteps.schedule(tile, tileSteps.getValue(motion.tileId))
         }
         if (handOrderSource != null) {
@@ -700,15 +702,16 @@ class ServerThreadGamePresentationPublisher(
         presentedTables.remove(gameId)
         val arrangement = arranger.arrange(resolved.location, resolved.facing, state, emptyList(), arranger.roundWallReach(state))
         val spawned = mutableListOf<MahjongTileEntity>()
+        val tileScale = arranger.tileLayoutFor(state).tileScale
         arrangement.values.forEach { arranged ->
-            val tile = spawnTableTile(spawnGateway, resolved.world, gameId, matchId, arranged.tileId, arranged.placement)
+            val tile = spawnTableTile(spawnGateway, resolved.world, gameId, matchId, arranged.tileId, arranged.placement, tileScale)
             if (tile == null) {
                 logger.warn("Snapshot presentation gameId={} failed to spawn tile {}", gameId, arranged.tileId)
                 spawned.forEach(MahjongTileEntity::discard)
                 return false
             }
             spawned += tile
-            tile.assignToTable(gameId, matchId, arranged.tileId)
+            tile.assignToTable(gameId, matchId, arranged.tileId, tileScale)
             val placement = arranged.placement
             TileAnimationSteps.schedule(
                 tile = tile,

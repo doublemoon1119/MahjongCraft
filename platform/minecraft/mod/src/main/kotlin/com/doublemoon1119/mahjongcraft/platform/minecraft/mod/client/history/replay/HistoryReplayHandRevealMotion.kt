@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.re
 
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HandReveal
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryReplayHandReveals
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.HandRevealSteps
@@ -30,9 +31,10 @@ internal data class HistoryReplayHandRevealMotion(
      * @param before 這一步開始時的擺放。
      * @param after 這一步結束時的擺放，倒下或蓋下後的位置與姿態。
      * @param startTick 攤牌開始的 tick，例如這一步其他牌動完的時刻。
+     * @param tileSize 這一局規則的桌上牌大小，決定翻開暗槓時抬起的高度。
      * @return 每張牌的動作與全部做完的 tick。
      */
-    fun steps(before: Map<Int, ArrangedTile>, after: Map<Int, ArrangedTile>, startTick: Long): RevealSteps {
+    fun steps(before: Map<Int, ArrangedTile>, after: Map<Int, ArrangedTile>, startTick: Long, tileSize: MahjongTileSize): RevealSteps {
         val present = tiles.filter { it in before && it in after }
         fun startPose(index: Int): TilePose = before.getValue(index).pose
         val steps = mutableMapOf<Int, List<AnimationStep<TilePose>>>()
@@ -41,7 +43,7 @@ internal data class HistoryReplayHandRevealMotion(
                 val flipped = flippedClosedKanTiles.filter { it in before }
                 val timings = HandRevealSteps.winTimings(isTsumo = reveal.winningTile != null, flipsClosedKans = flipped.isNotEmpty())
                 flipped.forEachIndexed { order, index ->
-                    steps[index] = HandRevealSteps.closedKanFlip(before.getValue(index).placement, startTick + timings.handLaydown, playSound = order == 0)
+                    steps[index] = HandRevealSteps.closedKanFlip(before.getValue(index).placement, startTick + timings.handLaydown, tileSize, playSound = order == 0)
                 }
                 val standing = present.filter { it != reveal.winningTile }
                 val soundIndex = HandRevealSteps.groupSoundIndex(standing.map(::startPose))

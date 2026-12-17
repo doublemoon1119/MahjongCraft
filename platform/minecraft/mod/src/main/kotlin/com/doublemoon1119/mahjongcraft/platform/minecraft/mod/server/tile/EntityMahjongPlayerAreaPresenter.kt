@@ -161,7 +161,7 @@ class EntityMahjongPlayerAreaPresenter(
                 tileIndex = standingHandTileIds.size - 1 - orderIndex,
                 handShift = handShift,
             )
-            tile.assignToTable(presentation.tableId, presentation.matchId, tileId)
+            tile.assignToTable(presentation.tableId, presentation.matchId, tileId, presentation.tileLayout.tileScale)
             TileAnimationSteps.scheduleInstantReorder(tile, placement, reorderStartGameTime)
         }
 
@@ -179,7 +179,7 @@ class EntityMahjongPlayerAreaPresenter(
                     standingTileCount = standingHandTileIds.size,
                     handShift = handShift,
                 )
-                tile.assignToTable(presentation.tableId, presentation.matchId, presentation.winningTileId)
+                tile.assignToTable(presentation.tableId, presentation.matchId, presentation.winningTileId, presentation.tileLayout.tileScale)
                 TileAnimationSteps.scheduleInstantReorder(
                     tile = tile,
                     finalPlacement = placement,
@@ -208,6 +208,7 @@ class EntityMahjongPlayerAreaPresenter(
                     steps = HandRevealSteps.closedKanFlip(
                         placement = MahjongTileWallPlacement(tile.x, tile.y, tile.z, tile.yRot),
                         startTick = reorderStartGameTime + timings.handLaydown,
+                        size = tile.tileSize,
                         playSound = index == 0,
                     ),
                 )
@@ -327,7 +328,7 @@ class EntityMahjongPlayerAreaPresenter(
                             ?.takeIf { it.managedTableId == presentation.tableId }
                             ?: run {
                                 dealProbes.beforeTileSpawn(world, presentation.tableId, presentation.matchId, tileId, placement)
-                                spawnTableTile(spawnGateway, world, presentation.tableId, presentation.matchId, tileId, placement)
+                                spawnTableTile(spawnGateway, world, presentation.tableId, presentation.matchId, tileId, placement, presentation.tileLayout.tileScale)
                             }.also { if (it == null) missingTileCount++ }
                     } ?: return@forEachIndexed
                     val postFlipOrderIndex = postFlipOrderIndexBySeat.getValue(seatIndex).getValue(tileId)
@@ -343,7 +344,7 @@ class EntityMahjongPlayerAreaPresenter(
                         tileIndex = tileIds.size - 1 - postFlipOrderIndex,
                         handShift = handShiftBySeat.getValue(seatIndex),
                     )
-                    tile.assignToTable(presentation.tableId, presentation.matchId, tileId)
+                    tile.assignToTable(presentation.tableId, presentation.matchId, tileId, presentation.tileLayout.tileScale)
                     TileAnimationSteps.scheduleDealBatch(
                         tile = tile,
                         finalPlacement = placement,

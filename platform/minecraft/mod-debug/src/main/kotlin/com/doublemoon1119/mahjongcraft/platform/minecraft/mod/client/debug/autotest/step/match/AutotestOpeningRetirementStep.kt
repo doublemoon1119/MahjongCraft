@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceRollAnimationSpec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
@@ -120,7 +121,7 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
             val level = server.overworld()
             if (!entitySectionManager(level).canPositionTick(chunk)) return@onServer null
             listOf(
-                ManagedTileEntityIds.create(ModEntities.mahjongTile, level, tableId, matchId, Uuid.random()),
+                ManagedTileEntityIds.create(ModEntities.mahjongTile, level, tableId, matchId, Uuid.random(), TableTileLayoutProfile.STANDARD.tileScale),
                 MahjongScoringStickEntity(type = ModEntities.mahjongScoringStick, world = level).apply { assignMatchOwner(tableId, matchId) },
             ).mapIndexed { index, entity ->
                 entity.moveTo(origin.x + index, origin.y, origin.z, 0f, 0f)
