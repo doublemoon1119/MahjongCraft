@@ -301,20 +301,33 @@ internal class AutotestContext(
     }
 
     /**
-     * 等到條件成立，沒有時限，見 [awaitOutcome]。
+     * 等到條件成立，最多等整合伺服器跑 [maxServerTicks] 刻，見 [awaitOutcome]。
      *
      * - 用戶端離開開始等待時的世界、連線換掉，或整合伺服器換掉或停止時，等待失敗，原因記為一項檢查。
+     * - 整合伺服器從開始等待起跑過 [maxServerTicks] 刻仍沒有等到時，等待失敗。上限以伺服器的刻數計算，不看真實時間：
+     *   機器忙時伺服器的刻也跟著慢，結果不受機器快慢影響。世界停在觀察暫停中、或刻加速時，伺服器照樣計刻。
+     * - 這個上限只是兜底：等待的狀態不可能再發生時能直接判斷的，改用 [awaitOutcome] 給出明確的失敗條件。
+     * - 沒有整合伺服器時沒有刻數上限。
      * - 等待紀錄以呼叫的位置（檔名與行號）表示在等什麼。
      * - 要等的就是進入或離開世界時，改用 [waitToEnterWorld] 或 [waitToLeaveWorld]。
      *
+     * @param maxServerTicks 最多等的伺服器刻數。
      * @param condition 每次檢查的條件。
      * @return 條件成立時為 true。
      */
-    suspend fun waitUntil(condition: suspend () -> Boolean): Boolean {
+    suspend fun waitUntil(maxServerTicks: Int = DEFAULT_WAIT_SERVER_TICKS, condition: suspend () -> Boolean): Boolean {
         val captured = waitAnchors()
         val server = captured.server as? MinecraftServer
         val operation = callSite()
-        return waitForCondition(operation, lifetime = { waitLifetimeEnd(operation, captured, waitAnchors(), serverRunning = server?.isRunning == true) }, condition = condition)
+        val startTick = server?.tickCount ?: 0
+        val lifetime = {
+            waitLifetimeEnd(operation, captured, waitAnchors(), serverRunning = server?.isRunning == true)
+                ?: server?.let { current ->
+                    val elapsed = current.tickCount - startTick
+                    "No result after $elapsed server ticks (limit $maxServerTicks)".takeIf { elapsed > maxServerTicks }
+                }
+        }
+        return waitForCondition(operation, lifetime = lifetime, condition = condition)
     }
 
     /**
@@ -756,6 +769,13 @@ internal class AutotestContext(
 
         /** 截圖耗時分布的欄位，依序為等狀態送達、等那一幀畫好、存成 PNG 的毫秒數，以及截圖次數。 */
         val SCREENSHOT_PHASES = listOf("settleMillis", "frameMillis", "writeMillis", "count")
+
+        /**
+         * [waitUntil] 預設最多等的伺服器刻數：遊戲時間 5 分鐘。
+         *
+         * 一般的等待在幾刻到幾百刻之內結束。需要更久的等待（例如整場加速打完）在呼叫時給出自己的上限。
+         */
+        internal const val DEFAULT_WAIT_SERVER_TICKS = 6000
 
         private const val SETTLE_PHASE = 0
         private const val FRAME_PHASE = 1

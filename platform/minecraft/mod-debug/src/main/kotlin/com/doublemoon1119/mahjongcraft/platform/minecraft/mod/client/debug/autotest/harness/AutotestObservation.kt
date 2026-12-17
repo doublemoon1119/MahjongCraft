@@ -156,7 +156,7 @@ internal suspend fun <T> AutotestContext.stepHeldWorldUntil(subject: String, max
  * @return 條件成立時為 true。
  */
 internal suspend fun AutotestContext.waitUntil(pace: WorldPace, condition: suspend () -> Boolean): Boolean = when (pace) {
-    WorldPace.Running -> waitUntil(condition)
+    WorldPace.Running -> waitUntil(condition = condition)
     is WorldPace.Held -> {
         val result = stepHeldWorldUntil(pace.subject, pace.maxTicks) { if (condition()) AutotestWaitOutcome.Ready(Unit) else AutotestWaitOutcome.Pending("Not yet") }
         result is AutotestWaitResult.Ready
