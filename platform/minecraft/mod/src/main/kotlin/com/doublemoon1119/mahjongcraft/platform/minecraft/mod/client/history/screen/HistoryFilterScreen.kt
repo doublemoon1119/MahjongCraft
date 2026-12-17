@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.ScrollState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseFilterField
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseFilterInput
@@ -52,14 +53,8 @@ internal class HistoryFilterScreen(
     /** 每一列的控制項，依列的順序排列。 */
     private val rowWidgets = mutableMapOf<FilterRow, List<AbstractWidget>>()
 
-    /** 第一個可見列的索引。 */
-    private var scrollIndex = 0
-
-    /** 是否正在拖曳捲軸。 */
-    private var scrollDragging = false
-
-    /** 拖曳時游標在捲軸滑塊內的抓取偏移。 */
-    private var scrollGrabOffset = 0.0
+    /** 第一個可見列與捲軸拖曳狀態。 */
+    private val scroll = ScrollState()
 
     /** 規則選擇器的展開清單。 */
     private val dropdown = DropdownOverlay()
@@ -88,7 +83,7 @@ internal class HistoryFilterScreen(
         seedFromQueryIfNeeded()
         fields.clear()
         rowWidgets.clear()
-        scrollDragging = false
+        scroll.endDrag()
         rows().forEach { row ->
             rowWidgets[row] = when (row) {
                 FilterRow.RULE -> listOf(addRenderableWidget(ruleSelector()).also { ruleButton = it })
@@ -107,7 +102,7 @@ internal class HistoryFilterScreen(
                 FilterRow.AI -> listOf(addChoiceButton { cycleAi() }.also { aiButton = it })
             }
         }
-        scrollIndex = scrollIndex.coerceIn(0, maximumScroll())
+        scroll.clamp(maximumScroll())
         val footer = layout.footer(buttonCount = 2)
         resetButton = addRenderableWidget(
             RestartableMarqueeButtonWidget.builder(Component.translatable(MinecraftHistoryScreenKeys.RESET)) { reset() }
@@ -134,7 +129,7 @@ internal class HistoryFilterScreen(
     private fun placeRows() {
         val layout = layout
         rows().forEachIndexed { index, row ->
-            val visibleIndex = index - scrollIndex
+            val visibleIndex = index - scroll.index
             val visible = visibleIndex in 0 until layout.visibleFieldCount
             val controlY = layout.fieldControlY(layout.fieldRowTop(visibleIndex.coerceAtLeast(0)))
             val widgets = rowWidgets[row].orEmpty()
@@ -471,21 +466,14 @@ internal class HistoryFilterScreen(
         if (dropdown.mouseScrolled(font, height, amount)) return true
         val layout = layout
         if (mouseY >= layout.fieldsTop && mouseY < layout.fieldsBottom && amount != 0.0) {
-            scrollTo(scrollIndex + if (amount < 0) 1 else -1)
+            if (scroll.scrollBy(amount, maximumScroll())) scrolled()
             return true
         }
         return super.mouseWheelScrolled(mouseX, mouseY, amount)
     }
 
-    /**
-     * 捲動到指定的第一個可見列。
-     *
-     * @param index 第一個可見列的索引。
-     */
-    private fun scrollTo(index: Int) {
-        val next = index.coerceIn(0, maximumScroll())
-        if (next == scrollIndex) return
-        scrollIndex = next
+    /** 捲動後收起清單並重新擺放各列。 */
+    private fun scrolled() {
         dropdown.close()
         placeRows()
     }
@@ -493,33 +481,22 @@ internal class HistoryFilterScreen(
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
         if (dropdown.mouseClicked(font, height, mouseX, mouseY, button)) return true
         val layout = layout
-        val scrollbar = layout.scrollbar(fieldCount = rows().size, scrollIndex = scrollIndex)
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && scrollbar.maximumScroll > 0 && layout.isOverScrollbar(mouseX, mouseY)) {
-            scrollDragging = true
-            scrollGrabOffset = scrollbar.grabOffset(mouseY)
-            scrollTo(scrollbar.scrollIndexFor(mouseY, scrollGrabOffset))
-            return true
-        }
+        val scrollbar = layout.scrollbar(fieldCount = rows().size, scrollIndex = scroll.index)
+        if (scroll.handlePress(button, scrollbar.maximumScroll > 0 && layout.isOverScrollbar(mouseX, mouseY), mouseY, scrollbar, ::scrolled)) return true
         return super.mouseClicked(mouseX, mouseY, button)
     }
 
     /** 規則清單展開時不將拖曳傳遞至背景控制項。拖曳捲軸時逐列捲動。 */
     override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
         if (dropdown.isOpen) return true
-        if (scrollDragging && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-            scrollTo(layout.scrollbar(fieldCount = rows().size, scrollIndex = scrollIndex).scrollIndexFor(mouseY, scrollGrabOffset))
-            return true
-        }
+        if (scroll.handleDrag(button, mouseY, { layout.scrollbar(fieldCount = rows().size, scrollIndex = scroll.index) }, ::scrolled)) return true
         return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
     }
 
     /** 規則清單展開時不將放開滑鼠事件傳遞至背景控制項。放開左鍵時結束拖曳。 */
     override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
         if (dropdown.isOpen) return true
-        if (scrollDragging && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-            scrollDragging = false
-            return true
-        }
+        if (scroll.handleRelease(button)) return true
         return super.mouseReleased(mouseX, mouseY, button)
     }
 
@@ -530,7 +507,7 @@ internal class HistoryFilterScreen(
         val layout = layout
         val input = session.filterDraft.input
         rows().forEachIndexed { index, row ->
-            val visibleIndex = index - scrollIndex
+            val visibleIndex = index - scroll.index
             if (visibleIndex !in 0 until layout.visibleFieldCount) return@forEachIndexed
             val rowTop = layout.fieldRowTop(visibleIndex)
             layout.fieldStripe(visibleIndex).renderIfStriped(context, index)
@@ -553,7 +530,7 @@ internal class HistoryFilterScreen(
         ruleButton?.tooltip = Tooltip.create(ruleTooltip())
         ruleButton?.message = ruleDisplayLabel()
         resetButton?.active = input != HistoryBrowseFilterInput()
-        VerticalScrollbar.render(context, layout.scrollbarLeft, layout.scrollbar(fieldCount = rows().size, scrollIndex = scrollIndex))
+        VerticalScrollbar.render(context, layout.scrollbarLeft, layout.scrollbar(fieldCount = rows().size, scrollIndex = scroll.index))
         renderWidgets(context, dropdown.pointer(mouseX), dropdown.pointer(mouseY), delta)
         dropdown.render(context, font, height, mouseX, mouseY)
     }
