@@ -711,7 +711,7 @@ class WinSettlementPresentationEntityRenderer(
                 settledTick = WinSettlementPresentationEntity.RANKING_SETTLED_SOUND_TICKS.toDouble(),
                 rankChanged = snapshot.previousRank != snapshot.currentRank,
             )
-            renderRankingSettledHighlight(layout.panelHalfWidth, y, rowAlpha, settledEffect, matrices, consumers)
+            SettlementRankingHighlightRenderer.render(layout.panelHalfWidth, y, rowAlpha, settledEffect, matrices, consumers)
             matrices.pushPose()
             matrices.translate(0f, y, 0f)
             matrices.scale(settledEffect.rowScale, settledEffect.rowScale, 1f)
@@ -723,7 +723,7 @@ class WinSettlementPresentationEntityRenderer(
                 x = 0f,
                 y = 0f,
                 align = Align.RIGHT,
-                color = color(mixRgb(0xFFD45A, 0xFFFFFF, settledEffect.rankWhiteness), rowAlpha),
+                color = color(SettlementRankingHighlightRenderer.mixRgb(0xFFD45A, 0xFFFFFF, settledEffect.rankWhiteness), rowAlpha),
                 scale = 1f,
                 matrices = matrices,
                 consumers = consumers,
@@ -740,84 +740,6 @@ class WinSettlementPresentationEntityRenderer(
             }
             matrices.popPose()
         }
-    }
-
-    /**
-     * 繪製排名落定列的底色高亮與橫向掃光。
-     *
-     * @param panelHalfWidth 排名面板半寬。
-     * @param y 排名列頂部 Y 座標。
-     * @param alpha 排名列透明度。
-     * @param effect 落定效果的縮放、透明度與掃光進度。
-     * @param matrices 目前的模型矩陣。
-     * @param consumers 提供高亮頂點緩衝。
-     */
-    private fun renderRankingSettledHighlight(
-        panelHalfWidth: Float,
-        y: Float,
-        alpha: Float,
-        effect: SettlementRankingSettledEffect.State,
-        matrices: PoseStack,
-        consumers: MultiBufferSource,
-    ) {
-        if (!effect.active) return
-        val left = -panelHalfWidth + 5f
-        val right = panelHalfWidth - 5f
-        renderHighlightQuad(left, right, y - 3f, y + 11f, alpha * effect.highlightAlpha, matrices, consumers)
-        val sweepCenter = left + (right - left) * effect.sweepProgress
-        renderHighlightQuad(
-            left = maxOf(left, sweepCenter - RANKING_SWEEP_HALF_WIDTH),
-            right = minOf(right, sweepCenter + RANKING_SWEEP_HALF_WIDTH),
-            top = y - 3f,
-            bottom = y + 11f,
-            alpha = alpha * effect.highlightAlpha * 1.6f,
-            matrices = matrices,
-            consumers = consumers,
-        )
-    }
-
-    /**
-     * 以金色繪製單一半透明矩形高亮。
-     *
-     * @param left 矩形左緣。
-     * @param right 矩形右緣。
-     * @param top 矩形上緣。
-     * @param bottom 矩形下緣。
-     * @param alpha 矩形透明度。
-     * @param matrices 目前的模型矩陣。
-     * @param consumers 提供高亮頂點緩衝。
-     */
-    private fun renderHighlightQuad(
-        left: Float,
-        right: Float,
-        top: Float,
-        bottom: Float,
-        alpha: Float,
-        matrices: PoseStack,
-        consumers: MultiBufferSource,
-    ) {
-        if (right <= left || alpha <= 0f) return
-        val matrix = matrices.last().pose()
-        val buffer = consumers.getBuffer(WorldPanelRenderType.layer)
-        val a = (alpha.coerceIn(0f, 1f) * 255).roundToInt()
-        buffer.addVertex(matrix, left, top, RANKING_HIGHLIGHT_Z).setColor(255, 205, 92, a).finishVertex()
-        buffer.addVertex(matrix, right, top, RANKING_HIGHLIGHT_Z).setColor(255, 238, 178, a).finishVertex()
-        buffer.addVertex(matrix, right, bottom, RANKING_HIGHLIGHT_Z).setColor(255, 238, 178, a).finishVertex()
-        buffer.addVertex(matrix, left, bottom, RANKING_HIGHLIGHT_Z).setColor(255, 205, 92, a).finishVertex()
-    }
-
-    /**
-     * 逐通道混合兩個 RGB 顏色。
-     *
-     * @param from 混合起點 RGB 顏色。
-     * @param to 混合終點 RGB 顏色。
-     * @param progress 由起點往終點的混合進度。
-     * @return 混合後的 RGB 顏色。
-     */
-    private fun mixRgb(from: Int, to: Int, progress: Float): Int {
-        val amount = progress.coerceIn(0f, 1f)
-        fun channel(shift: Int): Int = (((from shr shift) and 0xFF) + ((((to shr shift) and 0xFF) - ((from shr shift) and 0xFF)) * amount)).roundToInt()
-        return (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
     }
 
     /**
@@ -985,7 +907,5 @@ class WinSettlementPresentationEntityRenderer(
         const val SCALE = 0.02f
         const val PANEL_PADDING = 12f
         const val MIN_VISIBLE_ALPHA = 0.02f
-        const val RANKING_SWEEP_HALF_WIDTH = 18f
-        const val RANKING_HIGHLIGHT_Z = 0.25f
     }
 }
