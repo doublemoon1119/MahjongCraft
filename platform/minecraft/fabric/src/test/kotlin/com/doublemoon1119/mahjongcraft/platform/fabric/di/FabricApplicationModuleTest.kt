@@ -23,8 +23,11 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.action.ExtensionGameActi
 import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AiDecisionExecutor
 import com.doublemoon1119.mahjongcraft.flow.server.game.command.AutomatedAdvanceManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.command.ExtensionGameCommandExecutorRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.command.GameDecisionTimeoutService
 import com.doublemoon1119.mahjongcraft.flow.server.game.command.GameFlowCoordinator
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.DecisionTimerHold
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.DecisionTimerSampleSource
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GetPlayerDecisionOptionsUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
@@ -76,6 +79,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.Iris
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ShadowPassProbe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.time.PauseAwareClientMonotonicClock
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DecisionTimerHolds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.di.modClientModule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.LinkageIsolatingExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.MahjongCraftExtensions
@@ -87,14 +91,17 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.Serv
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigManager
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.MahjongTileCollisionService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement.ObserverResultPublication
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.action.MahjongTableGameActionService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.DecisionTimerScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.GameActionCandidateResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.PlayerDecisionPromptFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.AutomaticControlResyncReplySender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.TableLocationPersistence
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.PlayerConnectionLifecycleService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.BuiltInDefaultGameConfigProvider
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomMemberCandidateResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.isSingletonCreated
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.BuiltInSeatProviderIds
@@ -147,6 +154,8 @@ import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.core.scope.Scope
 import sun.misc.Unsafe
+import java.lang.reflect.Field
+import java.lang.reflect.Modifier
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -526,6 +535,94 @@ class FabricApplicationModuleTest {
         assertSame(koin.get<ClientCoroutineScope>(), koin.get<CoroutineScope>())
         assertSame(koin.get<ClientThreadCoroutineDispatcher>(), koin.get<CoroutineDispatcher>())
     }
+
+    /**
+     * 存檔、玩家進出與旁觀同步等平台服務取用的 flow server 零件，都是這個存檔的 [ServerSession] 建立的那一份。
+     *
+     * - 只看型別和 session 的某個服務相同的欄位；這些欄位必須正是 session 裡的同一個物件，不能是另外組出來的一份。
+     * - 沒有任何欄位的零件不帶 session 狀態，各自建立一份也一樣，不檢查。
+     */
+    @Test
+    fun `platform services use the parts of their own session`() {
+        val koin = startKoin {
+            allowOverride(false)
+            modules(fabricServerModule)
+        }.koin
+        val world = worldScope(koin)
+        val session = world.get<ServerSession>()
+        val sessionParts = ServerSession::class.java.methods
+            .filter { it.parameterCount == 0 && it.name.startsWith("get") && it.declaringClass == ServerSession::class.java }
+            .mapNotNull { it.invoke(session) }
+            .filter { hasInstanceFields(it.javaClass) }
+        val sessionClasses = sessionParts.mapTo(mutableSetOf()) { it.javaClass }
+        val services = listOf(
+            world.get<AuthoritativeStatePersistence>(),
+            world.get<MahjongTableRoomService>(),
+            world.get<PlayerConnectionLifecycleService>(),
+            world.get<TableLifecycleService>(),
+            world.get<OrphanedTableCleanupService>(),
+            world.get<GameActionCandidateResolver>(),
+            world.get<MahjongTableGameActionService>(),
+            world.get<RoomMemberCandidateResolver>(),
+        )
+
+        for (service in services) {
+            val parts = fieldValues(service).filter { it.javaClass in sessionClasses }
+            assertTrue(parts.isNotEmpty(), "${service.javaClass.simpleName} uses no session part")
+            for (part in parts) {
+                assertTrue(
+                    actual = sessionParts.any { it === part },
+                    message = "${service.javaClass.simpleName} uses a ${part.javaClass.simpleName} from another session",
+                )
+            }
+        }
+    }
+
+    /** 登記到存檔的決策計時停住條件，同時讓決策逾時與決策可用狀態兩邊看到。 */
+    @Test
+    fun `a registered decision timer hold reaches the timeout and availability services`() {
+        val koin = startKoin {
+            allowOverride(false)
+            modules(fabricServerModule)
+        }.koin
+        val world = worldScope(koin)
+        val venueId = Uuid.random()
+        world.get<DecisionTimerHolds>().register { it == venueId }
+
+        for (service in listOf(world.get<GameDecisionTimeoutService>(), world.get<GameDecisionAvailabilityService>())) {
+            val hold = fieldValues(service).filterIsInstance<DecisionTimerHold>().single()
+            assertTrue(hold.holds(venueId), "${service.javaClass.simpleName} does not see the registered hold")
+            assertFalse(hold.holds(Uuid.random()))
+        }
+    }
+
+    /**
+     * 讀出物件自己與父類別宣告的所有欄位值。
+     *
+     * @param target 要讀的物件。
+     * @return 不為 null 的欄位值。
+     */
+    private fun fieldValues(target: Any): List<Any> = instanceFields(target.javaClass)
+        .mapNotNull { field -> field.apply { isAccessible = true }.get(target) }
+        .toList()
+
+    /**
+     * 型別自己或父類別是否宣告了實例欄位。
+     *
+     * @param type 要檢查的型別。
+     * @return 有實例欄位時為 true。
+     */
+    private fun hasInstanceFields(type: Class<*>): Boolean = instanceFields(type).any()
+
+    /**
+     * 列出型別自己與父類別宣告的實例欄位。
+     *
+     * @param type 要列的型別。
+     * @return 非 static 的欄位。
+     */
+    private fun instanceFields(type: Class<*>): Sequence<Field> = generateSequence(type) { it.superclass }
+        .flatMap { it.declaredFields.asSequence() }
+        .filterNot { Modifier.isStatic(it.modifiers) }
 
     /**
      * 建立一個存檔 scope，來源物件帶一個略過建構的伺服器與不判定任何情況的胡牌後續判定。
