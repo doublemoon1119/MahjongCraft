@@ -575,6 +575,7 @@ class ClientMahjongStateStoreTest {
         tableX = TABLE_LOCATION.x,
         tableY = TABLE_LOCATION.y,
         tableZ = TABLE_LOCATION.z,
+        selectableRuleModuleIds = emptyList(),
     )
 
     /**

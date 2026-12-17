@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverConnection
-import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverRoundDeliveryState
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverResultDeliveryState
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestMarker
@@ -116,13 +116,13 @@ class DebugResultMarkersTest {
     /** 指定的局結算還在待處理時留到下一刻，排出之後的那一刻送出。 */
     @Test
     fun `a request waits until the round is passed`() {
-        environment.state = ObserverRoundDeliveryState.PENDING
-        val request = markers.request(RUN_ID, connection, scope(), expected = key)
+        environment.state = ObserverResultDeliveryState.PENDING
+        val request = markers.request(RUN_ID, connection, scope(), expected = DebugResultMarkerTarget.Round(key))
         markers.process(server)
         assertFalse(request.result.isCompleted)
         assertTrue(environment.sent.isEmpty())
 
-        environment.state = ObserverRoundDeliveryState.PASSED
+        environment.state = ObserverResultDeliveryState.PASSED
         markers.process(server)
         assertEquals(request.marker, sentMarker(request))
         assertEquals(listOf<Pair<ObserverConnection, AutotestMarker>>(connection to request.marker), environment.sent)
@@ -131,10 +131,10 @@ class DebugResultMarkersTest {
     /** 待處理時交付記下卡住的錯誤就以那個錯誤結束，不再等。 */
     @Test
     fun `a stuck delivery fails the request with its cause`() {
-        environment.state = ObserverRoundDeliveryState.PENDING
+        environment.state = ObserverResultDeliveryState.PENDING
         val stuck = IllegalStateException("identity dispatch failure")
         environment.failure = stuck
-        val request = markers.request(RUN_ID, connection, scope(), expected = key)
+        val request = markers.request(RUN_ID, connection, scope(), expected = DebugResultMarkerTarget.Round(key))
         markers.process(server)
 
         assertSame(stuck, completionCause(request)?.cause)
@@ -144,9 +144,9 @@ class DebugResultMarkersTest {
     /** 交付不再認得連線或這一局時結束請求。 */
     @Test
     fun `a delivery that no longer knows the connection or round fails the request`() {
-        for (state in listOf(ObserverRoundDeliveryState.NOT_REGISTERED, ObserverRoundDeliveryState.GONE)) {
+        for (state in listOf(ObserverResultDeliveryState.NOT_REGISTERED, ObserverResultDeliveryState.GONE)) {
             environment.state = state
-            val request = markers.request(RUN_ID, connection, scope(), expected = key)
+            val request = markers.request(RUN_ID, connection, scope(), expected = DebugResultMarkerTarget.Round(key))
             markers.process(server)
             assertTrue(failureOf(request).contains(state.name), state.name)
         }
@@ -186,12 +186,12 @@ class DebugResultMarkersTest {
     /** 取消的請求不再送出；停服時結束所有還沒完成的請求。 */
     @Test
     fun `cancel and stop end pending requests without sending`() {
-        environment.state = ObserverRoundDeliveryState.PENDING
-        val cancelled = markers.request(RUN_ID, connection, scope(), expected = key)
-        val stopped = markers.request(RUN_ID, connection, scope(), expected = key)
+        environment.state = ObserverResultDeliveryState.PENDING
+        val cancelled = markers.request(RUN_ID, connection, scope(), expected = DebugResultMarkerTarget.Round(key))
+        val stopped = markers.request(RUN_ID, connection, scope(), expected = DebugResultMarkerTarget.Round(key))
         markers.cancel(cancelled)
         markers.stop()
-        environment.state = ObserverRoundDeliveryState.PASSED
+        environment.state = ObserverResultDeliveryState.PASSED
         markers.process(server)
 
         assertIs<CancellationException>(completionCause(cancelled))
@@ -209,7 +209,7 @@ class DebugResultMarkersTest {
     /** 測試決定回傳值的環境，記下送出的標記。 */
     private inner class FakeEnvironment : DebugResultMarkerEnvironment {
         /** 交付進度。 */
-        var state = ObserverRoundDeliveryState.PASSED
+        var state = ObserverResultDeliveryState.PASSED
 
         /** 卡住的交付錯誤。 */
         var failure: Throwable? = null
@@ -236,7 +236,7 @@ class DebugResultMarkersTest {
             currentSource = true
         }
 
-        override fun deliveryState(connection: ObserverConnection, venueId: Uuid, key: RoundResultKey) = state
+        override fun deliveryState(connection: ObserverConnection, venueId: Uuid, target: DebugResultMarkerTarget) = state
 
         override fun deliveryFailure(connection: ObserverConnection, venueId: Uuid): Throwable? = failure
 

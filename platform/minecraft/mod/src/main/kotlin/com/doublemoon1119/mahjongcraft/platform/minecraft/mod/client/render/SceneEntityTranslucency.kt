@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftModMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.mojang.blaze3d.vertex.DefaultVertexFormat

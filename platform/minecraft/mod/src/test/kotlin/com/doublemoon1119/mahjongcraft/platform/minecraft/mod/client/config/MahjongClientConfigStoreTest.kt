@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.tomlDateTimeTypes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MahjongHudLayoutConfig
 import java.nio.file.Files
 import java.nio.file.Path
@@ -148,6 +149,12 @@ class MahjongClientConfigStoreTest {
         assertTrue(Files.readString(path).contains("meld-popup-enabled = true"))
         assertTrue(Files.readString(path).contains("tile-labels-enabled = false"))
         assertEquals(MahjongClientConfigState(), store.current)
+    }
+
+    /** 客戶端設定檔不用日期時間型別，理由見 [tomlDateTimeTypes]。 */
+    @Test
+    fun `client config uses no date time types`() {
+        assertEquals(emptySet(), MahjongClientConfigState.serializer().descriptor.tomlDateTimeTypes())
     }
 
     /**

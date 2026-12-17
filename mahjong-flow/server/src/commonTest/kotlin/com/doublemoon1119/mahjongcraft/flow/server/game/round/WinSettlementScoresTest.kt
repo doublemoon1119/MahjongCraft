@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.round
 
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleContractViolationException
-import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.WinSettlementScores
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.v0.WinSettlementScores
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.module.WinSettlementResult
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer

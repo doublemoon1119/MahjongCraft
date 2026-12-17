@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.preference
 
-import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository

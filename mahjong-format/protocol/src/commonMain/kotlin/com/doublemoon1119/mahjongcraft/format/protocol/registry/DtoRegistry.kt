@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.registry
 
-import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.DtoConverter
-import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.DtoDefinition
-import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.NetworkDtoConverter
-import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.DtoRegistrar
+import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.DtoConverter
+import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.DtoDefinition
+import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.NetworkDtoConverter
+import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0.DtoRegistrar
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import kotlinx.serialization.KSerializer

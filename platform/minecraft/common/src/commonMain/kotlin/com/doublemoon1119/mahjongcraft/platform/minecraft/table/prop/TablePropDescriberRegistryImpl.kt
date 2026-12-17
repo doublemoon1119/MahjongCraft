@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop
 
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropDescriber
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropDescriberDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropDescriber
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropDescriberDefinition
 /** [TablePropDescriberRegistry] 的記憶體實作。 */
 class TablePropDescriberRegistryImpl : TablePropDescriberRegistry {
     /** 依規則模組識別碼索引的描述。 */

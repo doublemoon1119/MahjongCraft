@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.location
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.MahjongTableStructureBlock
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.v0.MahjongTableStructureBlock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.TableControllerRef
 import net.minecraft.core.BlockPos

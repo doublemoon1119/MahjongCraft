@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.room
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatState
 
 /** 本桌全部等待席位的檢查結果，不依名冊編號推測實體已離座。 */
 enum class SeatedParticipantPresence {

@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop
 
-import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toDomain
-import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.toDomain
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.component.platform.ComponentViewPersistenceRegistry
 import com.doublemoon1119.mahjongcraft.format.persistence.game.TileFaceViewPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.toDomain

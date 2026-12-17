@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.event
 
-import com.doublemoon1119.mahjongcraft.flow.api.event.CommittedMatchEventBatch
-import com.doublemoon1119.mahjongcraft.flow.api.event.MatchEvent
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.CommittedMatchEventBatch
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.MatchEvent
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
@@ -12,8 +12,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MahjongCraftEvent
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MatchStartedListener
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.MahjongCraftEvent
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.MatchStartedListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig

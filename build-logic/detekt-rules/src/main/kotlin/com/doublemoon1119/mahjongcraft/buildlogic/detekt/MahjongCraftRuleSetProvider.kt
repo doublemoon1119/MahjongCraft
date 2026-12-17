@@ -6,7 +6,7 @@ import dev.detekt.api.RuleSet
 import dev.detekt.api.RuleSetId
 import dev.detekt.api.RuleSetProvider
 
-/** 提供 MahjongCraft 專用的檢查規則集合：KDoc 格式與參數標籤、多行呼叫的參數名稱、自動測試不以實際時間等待，以及直接寫入權威狀態的 opt-in。 */
+/** 提供 MahjongCraft 專用的檢查規則集合：KDoc 格式與參數標籤、多行呼叫的參數名稱、自動測試不以實際時間等待、直接寫入權威狀態的 opt-in，以及不直接讀取系統時間。 */
 class MahjongCraftRuleSetProvider : RuleSetProvider {
     /** 規則集合在 detekt 中使用的識別碼。 */
     override val ruleSetId: RuleSetId = RuleSetId("mahjongcraft")
@@ -21,6 +21,7 @@ class MahjongCraftRuleSetProvider : RuleSetProvider {
             RuleName("MultilineCallArgumentName") to { config: Config -> MultilineCallArgumentNameRule(config) },
             RuleName("AutotestTimedWait") to { config: Config -> AutotestTimedWaitRule(config) },
             RuleName("RawAuthoritativeWriteOptIn") to { config: Config -> RawAuthoritativeWriteOptInRule(config) },
+            RuleName("DirectSystemTime") to { config: Config -> DirectSystemTimeRule(config) },
         ),
     )
 }

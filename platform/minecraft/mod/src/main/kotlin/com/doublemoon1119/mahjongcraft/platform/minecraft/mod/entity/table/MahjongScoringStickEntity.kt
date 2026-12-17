@@ -1,16 +1,17 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table
 
-import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuidOrNull
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.stick.MahjongScoringStickDimensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.stick.v0.MahjongScoringStickDimensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.MatchOwnedTableProp
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.v0.MatchOwnedTableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.AnimatedMahjongEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.GameManagedEntityNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.RecheckedManagedEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedMotionAnimation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.TablePropIdentityNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.data.MahjongScoringStickItemStackData
@@ -75,28 +76,24 @@ class MahjongScoringStickEntity(
 
     /** 是否正在播放由伺服器啟動的掉落動畫，理由同 [MahjongTileEntity.animating]。 */
     var animating: Boolean
-        get() = entityData[ANIMATING]
-        private set(value) = entityData.set(ANIMATING, value)
+        get() = MOTION.isAnimating(entityData)
+        private set(value) = MOTION.setAnimating(entityData, value)
 
     /** 動畫開始時的 server game time。 */
     val animationStartGameTime: Long
-        get() = entityData[ANIMATION_START_GAME_TIME]
+        get() = MOTION.startGameTime(entityData)
 
     /** 動畫總長度，以 server ticks 表示。 */
     val animationDurationTicks: Int
-        get() = entityData[ANIMATION_DURATION_TICKS]
+        get() = MOTION.durationTicks(entityData)
 
     /** 拋物線最高額外高度。點棒掉落固定為純直落，恆為 `0`。 */
     val animationArcHeight: Double
-        get() = entityData[ANIMATION_ARC_HEIGHT].toDouble()
+        get() = MOTION.arcHeight(entityData)
 
     /** 動畫起點相對 entity 最終位置的向量。 */
     val animationStartOffset: DiceAnimationVector
-        get() = DiceAnimationVector(
-            x = entityData[ANIMATION_START_OFFSET_X].toDouble(),
-            y = entityData[ANIMATION_START_OFFSET_Y].toDouble(),
-            z = entityData[ANIMATION_START_OFFSET_Z].toDouble(),
-        )
+        get() = MOTION.startOffset(entityData)
 
     init {
         setNoGravity(true)
@@ -193,12 +190,7 @@ class MahjongScoringStickEntity(
      * @param startGameTime 動畫的絕對開始遊戲時間。
      */
     override fun applyPlayMotion(step: AnimationStep.PlayMotion, startGameTime: Long) {
-        entityData.set(ANIMATION_START_GAME_TIME, startGameTime)
-        entityData.set(ANIMATION_DURATION_TICKS, step.durationTicks)
-        entityData.set(ANIMATION_ARC_HEIGHT, step.arcHeight.toFloat())
-        entityData.set(ANIMATION_START_OFFSET_X, step.startOffsetX.toFloat())
-        entityData.set(ANIMATION_START_OFFSET_Y, step.startOffsetY.toFloat())
-        entityData.set(ANIMATION_START_OFFSET_Z, step.startOffsetZ.toFloat())
+        MOTION.start(entityData, step, startGameTime)
         animating = true
     }
 
@@ -242,13 +234,7 @@ class MahjongScoringStickEntity(
         data.define(DENOMINATION, MahjongScoringStickDenomination.P100.name)
         data.define(MANAGED_BY_GAME, false)
         data.define(MANAGED_TABLE_ID, "")
-        data.define(ANIMATING, false)
-        data.define(ANIMATION_START_GAME_TIME, 0L)
-        data.define(ANIMATION_DURATION_TICKS, 1)
-        data.define(ANIMATION_ARC_HEIGHT, 0.0f)
-        data.define(ANIMATION_START_OFFSET_X, 0.0f)
-        data.define(ANIMATION_START_OFFSET_Y, 0.0f)
-        data.define(ANIMATION_START_OFFSET_Z, 0.0f)
+        MOTION.define(data)
     }
 
     /**
@@ -306,32 +292,7 @@ class MahjongScoringStickEntity(
         private val MANAGED_TABLE_ID: EntityDataAccessor<String> =
             SynchedEntityData.defineId(MahjongScoringStickEntity::class.java, EntityDataSerializers.STRING)
 
-        /** 同步是否正在播放掉落動畫。 */
-        private val ANIMATING: EntityDataAccessor<Boolean> =
-            SynchedEntityData.defineId(MahjongScoringStickEntity::class.java, EntityDataSerializers.BOOLEAN)
-
-        /** 同步動畫開始的 server game time。 */
-        private val ANIMATION_START_GAME_TIME: EntityDataAccessor<Long> =
-            SynchedEntityData.defineId(MahjongScoringStickEntity::class.java, EntityDataSerializers.LONG)
-
-        /** 同步動畫總長度（ticks）。 */
-        private val ANIMATION_DURATION_TICKS: EntityDataAccessor<Int> =
-            SynchedEntityData.defineId(MahjongScoringStickEntity::class.java, EntityDataSerializers.INT)
-
-        /** 同步動畫拋物線最高額外高度。 */
-        private val ANIMATION_ARC_HEIGHT: EntityDataAccessor<Float> =
-            SynchedEntityData.defineId(MahjongScoringStickEntity::class.java, EntityDataSerializers.FLOAT)
-
-        /** 同步動畫起點相對終點的 X 偏移。 */
-        private val ANIMATION_START_OFFSET_X: EntityDataAccessor<Float> =
-            SynchedEntityData.defineId(MahjongScoringStickEntity::class.java, EntityDataSerializers.FLOAT)
-
-        /** 同步動畫起點相對終點的 Y 偏移。 */
-        private val ANIMATION_START_OFFSET_Y: EntityDataAccessor<Float> =
-            SynchedEntityData.defineId(MahjongScoringStickEntity::class.java, EntityDataSerializers.FLOAT)
-
-        /** 同步動畫起點相對終點的 Z 偏移。 */
-        private val ANIMATION_START_OFFSET_Z: EntityDataAccessor<Float> =
-            SynchedEntityData.defineId(MahjongScoringStickEntity::class.java, EntityDataSerializers.FLOAT)
+        /** 伺服器啟動的移動動畫的同步欄位。 */
+        private val MOTION = SyncedMotionAnimation(MahjongScoringStickEntity::class.java)
     }
 }

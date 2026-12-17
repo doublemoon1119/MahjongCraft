@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.ruler
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MahjongTileDimensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileDimensions
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos

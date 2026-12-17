@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.text
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.RuleWordingRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RuleWordingRegistrar
 
 /**
  * 依規則選擇共用文字說法的凍結式 registry。沒有專屬機制、但說法因規則而異的共用文字在這裡登記。

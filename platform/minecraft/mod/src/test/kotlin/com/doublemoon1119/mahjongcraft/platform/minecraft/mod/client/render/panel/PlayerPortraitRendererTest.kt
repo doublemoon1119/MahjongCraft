@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.PlayerPortraitSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PlayerPortraitSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerPortraitSourceProviderException
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.ResolvedPlayerPortraitSource
 import kotlinx.coroutines.CancellationException

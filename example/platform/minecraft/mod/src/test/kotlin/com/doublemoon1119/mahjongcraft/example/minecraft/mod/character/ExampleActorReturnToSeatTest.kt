@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.example.minecraft.mod.character
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatGeometry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatGeometry
 import net.minecraft.world.phys.AABB
 import kotlin.test.Test
 import kotlin.test.assertEquals

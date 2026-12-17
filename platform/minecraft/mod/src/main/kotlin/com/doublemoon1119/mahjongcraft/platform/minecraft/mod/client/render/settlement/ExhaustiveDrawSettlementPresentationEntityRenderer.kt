@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement
 
-import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPlayer
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPresentation
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.BuiltInExhaustiveDrawReasonTranslationKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTileSetAppearanceDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.BuiltInExhaustiveDrawReasonTranslationKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileSetAppearanceDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
@@ -241,7 +241,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             else -> 0xC8C8C8
         }
 
-        renderRankingSettledHighlight(layout.panelHalfWidth, y, alpha, settledEffect, matrices, vertexConsumers)
+        SettlementRankingHighlightRenderer.render(layout.panelHalfWidth, y, alpha, settledEffect, matrices, vertexConsumers)
         matrices.pushPose()
         matrices.translate(0f, y, 0f)
         matrices.scale(settledEffect.rowScale, settledEffect.rowScale, 1f)
@@ -253,7 +253,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             anchorX = 0f,
             y = 0f,
             alignment = Alignment.RIGHT,
-            color = withAlpha(mixRgb(0xFFD86A, 0xFFFFFF, settledEffect.rankWhiteness), alpha),
+            color = withAlpha(SettlementRankingHighlightRenderer.mixRgb(0xFFD86A, 0xFFFFFF, settledEffect.rankWhiteness), alpha),
             matrices = matrices,
             vertexConsumers = vertexConsumers,
         )
@@ -266,91 +266,6 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         drawText(Component.literal(score.toString()), layout.scoreRightX, 0f, Alignment.RIGHT, withAlpha(0xFFF3C4, alpha), matrices, vertexConsumers)
         drawText(Component.literal(deltaText), layout.deltaRightX, 0f, Alignment.RIGHT, withAlpha(deltaColor, alpha), matrices, vertexConsumers)
         matrices.popPose()
-    }
-
-    /**
-     * 在已變動名次列後方繪製掃過的強調底光。
-     *
-     * @param panelHalfWidth 面板半寬。
-     * @param y 名次列垂直位置。
-     * @param alpha 排名階段透明度。
-     * @param effect 名次穩定效果狀態。
-     * @param matrices 目前繪製矩陣。
-     * @param vertexConsumers 頂點消費者。
-     */
-    private fun renderRankingSettledHighlight(
-        panelHalfWidth: Float,
-        y: Float,
-        alpha: Float,
-        effect: SettlementRankingSettledEffect.State,
-        matrices: PoseStack,
-        vertexConsumers: MultiBufferSource,
-    ) {
-        if (!effect.active) return
-        val left = -panelHalfWidth + 5f
-        val right = panelHalfWidth - 5f
-        renderHighlightQuad(left, right, y - 3f, y + 11f, alpha * effect.highlightAlpha, matrices, vertexConsumers)
-        val sweepCenter = left + (right - left) * effect.sweepProgress
-        renderHighlightQuad(
-            left = maxOf(left, sweepCenter - RANKING_SWEEP_HALF_WIDTH),
-            right = minOf(right, sweepCenter + RANKING_SWEEP_HALF_WIDTH),
-            top = y - 3f,
-            bottom = y + 11f,
-            alpha = alpha * effect.highlightAlpha * 1.6f,
-            matrices = matrices,
-            vertexConsumers = vertexConsumers,
-        )
-    }
-
-    /**
-     * 繪製指定矩形的漸層強調 quad。
-     *
-     * @param left 矩形左界。
-     * @param right 矩形右界。
-     * @param top 矩形上界。
-     * @param bottom 矩形下界。
-     * @param alpha 透明度。
-     * @param matrices 目前繪製矩陣。
-     * @param vertexConsumers 頂點消費者。
-     */
-    private fun renderHighlightQuad(
-        left: Float,
-        right: Float,
-        top: Float,
-        bottom: Float,
-        alpha: Float,
-        matrices: PoseStack,
-        vertexConsumers: MultiBufferSource,
-    ) {
-        if (right <= left || alpha <= 0f) return
-        val matrix = matrices.last().pose()
-        val buffer = vertexConsumers.getBuffer(WorldPanelRenderType.layer)
-        val a = (alpha.coerceIn(0f, 1f) * 255).roundToInt()
-        buffer.addVertex(matrix, left, top, RANKING_HIGHLIGHT_Z).setColor(255, 205, 92, a).finishVertex()
-        buffer.addVertex(matrix, right, top, RANKING_HIGHLIGHT_Z).setColor(255, 238, 178, a).finishVertex()
-        buffer.addVertex(matrix, right, bottom, RANKING_HIGHLIGHT_Z).setColor(255, 238, 178, a).finishVertex()
-        buffer.addVertex(matrix, left, bottom, RANKING_HIGHLIGHT_Z).setColor(255, 205, 92, a).finishVertex()
-    }
-
-    /**
-     * 依進度逐色頻道混合兩個 RGB 顏色。
-     *
-     * @param from 起始 RGB 顏色。
-     * @param to 目標 RGB 顏色。
-     * @param progress 混色進度，會限制在 0 到 1。
-     * @return 混合後的 RGB 顏色。
-     */
-    private fun mixRgb(from: Int, to: Int, progress: Float): Int {
-        val amount = progress.coerceIn(0f, 1f)
-
-        /**
-         * 混合 RGB 顏色中指定位移的單一色彩頻道。
-         *
-         * @param shift 色彩頻道的位元位移。
-         * @return 混合後的頻道值。
-         */
-        fun channel(shift: Int): Int = (((from shr shift) and 0xFF) + ((((to shr shift) and 0xFF) - ((from shr shift) and 0xFF)) * amount)).roundToInt()
-        return (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
     }
 
     /**
@@ -600,16 +515,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
      * @return 排名面板欄位及尺寸。
      */
     private fun measureLayout(reasonId: String, players: List<ExhaustiveDrawSettlementPlayerSnapshot>): TableLayout {
-        val scoreWidth = SettlementRankingLayout.contentColumnWidth(
-            contentWidths = players.flatMap { listOf(it.previousScore, it.currentScore) }.map { textRenderer.width(it.toString()).toFloat() },
-            padding = SettlementRankingLayout.NUMERIC_COLUMN_PADDING,
-            minWidth = SettlementRankingLayout.MIN_SCORE_COLUMN_WIDTH,
-        )
-        val deltaWidth = SettlementRankingLayout.contentColumnWidth(
-            contentWidths = players.map { textRenderer.width(SettlementRankingLayout.formatDelta(it.currentScore - it.previousScore)).toFloat() },
-            padding = SettlementRankingLayout.NUMERIC_COLUMN_PADDING,
-            minWidth = SettlementRankingLayout.MIN_DELTA_COLUMN_WIDTH,
-        )
+        val (scoreWidth, deltaWidth) = SettlementRankingLayout.scoreColumnWidths(players.map { it.previousScore to it.currentScore }, textRenderer::width)
         val statusWidth = SettlementRankingLayout.contentColumnWidth(
             contentWidths = players.map { player -> settlementStatusText(reasonId, player)?.let(textRenderer::width)?.toFloat() ?: 0f },
             padding = STATUS_COLUMN_PADDING,
@@ -765,7 +671,5 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         const val WAIT_TILE_HEIGHT = 16f
         const val WAIT_TILE_GAP = 2f
         const val TILE_FACE_Z = 0f
-        const val RANKING_SWEEP_HALF_WIDTH = 18f
-        const val RANKING_HIGHLIGHT_Z = 0.25f
     }
 }

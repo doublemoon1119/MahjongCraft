@@ -1,13 +1,13 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.automation
 
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
-import com.doublemoon1119.mahjongcraft.ai.api.extension.RuleDecisionAiContext
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.RuleDecisionAiContext
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.accepts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.outsideRule
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.AutomatedRuleDecision

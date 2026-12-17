@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationEntry
 import kotlin.test.Test

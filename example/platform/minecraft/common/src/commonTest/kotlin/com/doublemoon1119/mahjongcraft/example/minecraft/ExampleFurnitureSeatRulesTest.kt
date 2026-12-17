@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.example.minecraft
 
 import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.seating.ExampleFurnitureSeatRules
 import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.seating.ExampleSeatAttempt
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

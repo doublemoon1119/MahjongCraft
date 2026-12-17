@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.ai
 
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.ai.AiStrategyDisplayNameDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.ai.v0.AiStrategyDisplayNameDefinition
 /**
  * [AiStrategyDisplayNameRegistry] 的預設記憶體實作。
  *

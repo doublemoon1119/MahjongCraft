@@ -361,6 +361,47 @@ class ObserverResultDeliveryTest {
         assertEquals(1, fixture.sender.attempts.size)
     }
 
+    /** 終局的交付進度：收下與送出之前是待處理，送出之後是已越過；換載入代數時不再保存。 */
+    @Test
+    fun `the match result delivery state follows admission and the connection's position`() = runTest {
+        val fixture = Fixture()
+        val game = fixture.start(game())
+        val host = fixture.connect(hostId)
+        val generation = fixture.store.published.value.loadGeneration
+
+        fun state() = fixture.delivery.matchResultDeliveryState(host, venueId, generation, game.matchId)
+
+        assertEquals(ObserverResultDeliveryState.PENDING, state(), "The current match has no saved result yet")
+        fixture.finish()
+        assertEquals(ObserverResultDeliveryState.PENDING, state(), "The final is not admitted yet")
+        fixture.drain()
+        assertEquals(ObserverResultDeliveryState.PENDING, state(), "The final is admitted but not sent")
+        fixture.delivery.drain()
+        assertEquals(listOf<Sent>(Sent.Match(host, game.matchId)), fixture.sender.sent)
+        assertEquals(ObserverResultDeliveryState.PASSED, state())
+        assertEquals(ObserverResultDeliveryState.GONE, fixture.delivery.matchResultDeliveryState(host, venueId, generation + 1, game.matchId))
+        fixture.connect(hostId)
+        assertEquals(ObserverResultDeliveryState.NOT_REGISTERED, state(), "A replaced connection has no ledger")
+    }
+
+    /** 中止的一場確定沒有終局：連線越過它之後是不再保存。 */
+    @Test
+    fun `an aborted match reports its final as gone once passed`() = runTest {
+        val fixture = Fixture()
+        val aborted = fixture.start(game())
+        val host = fixture.connect(hostId)
+        fixture.reveal()
+        val generation = fixture.store.published.value.loadGeneration
+
+        fun state() = fixture.delivery.matchResultDeliveryState(host, venueId, generation, aborted.matchId)
+
+        fixture.delivery.drain()
+        assertEquals(ObserverResultDeliveryState.PENDING, state(), "The current match's final is not passed")
+        fixture.start(game())
+        fixture.delivery.drain()
+        assertEquals(ObserverResultDeliveryState.GONE, state())
+    }
+
     /** 交付進度依連線的位置回報：處理之前是待處理，送出或越過之後是已越過；沒有帳本或已換線的連線是沒有登記。 */
     @Test
     fun `the delivery state follows the connection's position`() = runTest {
@@ -374,20 +415,20 @@ class ObserverResultDeliveryTest {
 
         fun state(connection: ObserverConnection, sequence: Int) = fixture.delivery.roundDeliveryState(connection, venueId, generation, game.matchId, sequence)
 
-        assertEquals(ObserverRoundDeliveryState.PENDING, state(old, 0))
+        assertEquals(ObserverResultDeliveryState.PENDING, state(old, 0))
         fixture.sender.outcomes += ObserverResultSendOutcome.Skipped
         fixture.delivery.drain()
-        assertEquals(ObserverRoundDeliveryState.PASSED, state(old, 0), "A permanently skipped round is passed")
-        assertEquals(ObserverRoundDeliveryState.PASSED, state(old, 1))
-        assertEquals(ObserverRoundDeliveryState.PASSED, state(guest, 1))
-        assertEquals(ObserverRoundDeliveryState.GONE, state(old, 2), "A sequence that was never revealed is not held")
-        assertEquals(ObserverRoundDeliveryState.GONE, fixture.delivery.roundDeliveryState(old, venueId, generation + 1, game.matchId, 0))
+        assertEquals(ObserverResultDeliveryState.PASSED, state(old, 0), "A permanently skipped round is passed")
+        assertEquals(ObserverResultDeliveryState.PASSED, state(old, 1))
+        assertEquals(ObserverResultDeliveryState.PASSED, state(guest, 1))
+        assertEquals(ObserverResultDeliveryState.GONE, state(old, 2), "A sequence that was never revealed is not held")
+        assertEquals(ObserverResultDeliveryState.GONE, fixture.delivery.roundDeliveryState(old, venueId, generation + 1, game.matchId, 0))
 
         val replacement = fixture.connect(hostId)
-        assertEquals(ObserverRoundDeliveryState.NOT_REGISTERED, state(old, 0), "A replaced connection has no ledger")
-        assertEquals(ObserverRoundDeliveryState.PENDING, state(replacement, 0), "A new ledger has not processed the venue yet")
+        assertEquals(ObserverResultDeliveryState.NOT_REGISTERED, state(old, 0), "A replaced connection has no ledger")
+        assertEquals(ObserverResultDeliveryState.PENDING, state(replacement, 0), "A new ledger has not processed the venue yet")
         fixture.delivery.unregister(guest)
-        assertEquals(ObserverRoundDeliveryState.NOT_REGISTERED, state(guest, 1))
+        assertEquals(ObserverResultDeliveryState.NOT_REGISTERED, state(guest, 1))
     }
 
     /** 封包不夠、待交付的失效與未確認的終局事實都讓交付進度留在待處理，送出之後才越過。 */
@@ -403,24 +444,24 @@ class ObserverResultDeliveryTest {
         fixture.reveal()
         fixture.sender.outcomes += ObserverResultSendOutcome.BudgetShort
         fixture.delivery.drain()
-        assertEquals(ObserverRoundDeliveryState.PENDING, state(0), "Short of packets")
+        assertEquals(ObserverResultDeliveryState.PENDING, state(0), "Short of packets")
         fixture.sender.outcomes += ObserverResultSendOutcome.Deferred(packets = 1)
         fixture.delivery.drain()
-        assertEquals(ObserverRoundDeliveryState.PENDING, state(0), "Deferred after a partial send")
+        assertEquals(ObserverResultDeliveryState.PENDING, state(0), "Deferred after a partial send")
         fixture.invalidated += venueId
         fixture.delivery.drain()
-        assertEquals(ObserverRoundDeliveryState.PENDING, state(0), "A pending invalidation")
+        assertEquals(ObserverResultDeliveryState.PENDING, state(0), "A pending invalidation")
         fixture.invalidated.clear()
         fixture.delivery.drain()
-        assertEquals(ObserverRoundDeliveryState.PASSED, state(0))
+        assertEquals(ObserverResultDeliveryState.PASSED, state(0))
 
         fixture.reveal()
         fixture.finish()
         fixture.delivery.drain()
-        assertEquals(ObserverRoundDeliveryState.PENDING, state(1), "Paused by the match's unacknowledged final")
+        assertEquals(ObserverResultDeliveryState.PENDING, state(1), "Paused by the match's unacknowledged final")
         fixture.drain()
         fixture.delivery.drain()
-        assertEquals(ObserverRoundDeliveryState.PASSED, state(1))
+        assertEquals(ObserverResultDeliveryState.PASSED, state(1))
     }
 
     /** 重新載入之後，舊載入代數的交付進度都是已不保存。 */
@@ -432,12 +473,12 @@ class ObserverResultDeliveryTest {
         fixture.reveal()
         val generation = fixture.store.published.value.loadGeneration
         fixture.delivery.drain()
-        assertEquals(ObserverRoundDeliveryState.PASSED, fixture.delivery.roundDeliveryState(host, venueId, generation, game.matchId, 0))
+        assertEquals(ObserverResultDeliveryState.PASSED, fixture.delivery.roundDeliveryState(host, venueId, generation, game.matchId, 0))
 
         fixture.store.load(AuthoritativeStateSnapshot(games = mapOf(venueId to game)))
-        assertEquals(ObserverRoundDeliveryState.GONE, fixture.delivery.roundDeliveryState(host, venueId, generation, game.matchId, 0), "Before the delivery has synchronised")
+        assertEquals(ObserverResultDeliveryState.GONE, fixture.delivery.roundDeliveryState(host, venueId, generation, game.matchId, 0), "Before the delivery has synchronised")
         fixture.delivery.drain()
-        assertEquals(ObserverRoundDeliveryState.GONE, fixture.delivery.roundDeliveryState(host, venueId, generation, game.matchId, 0))
+        assertEquals(ObserverResultDeliveryState.GONE, fixture.delivery.roundDeliveryState(host, venueId, generation, game.matchId, 0))
     }
 
     /** 換線後舊連線的帳本移除，新連線從登記之後開始；登出只移除那一條。 */

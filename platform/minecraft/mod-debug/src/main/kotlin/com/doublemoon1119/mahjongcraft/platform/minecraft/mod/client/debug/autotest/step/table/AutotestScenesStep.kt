@@ -1,9 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.table
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.BuiltInGameActionIds
+import com.doublemoon1119.mahjongcraft.flow.server.game.command.HumanCommandSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestHumanCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
@@ -25,7 +28,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.WinSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiGameActionVoiceSoundIds
-import kotlinx.coroutines.withContext
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.Entity
@@ -80,8 +82,9 @@ internal object AutotestScenesStep : AutotestStep {
         if (!context.check("Riichi is offered", riichi != null, context.offeredActions()) || riichi == null) return
         val choices = riichi.action.tileSelection?.eligibleTileIds.orEmpty()
         if (!context.check("Riichi has a single discard choice", choices.size == 1, "${choices.size} choices")) return
+        val riichiSounds = AutotestRuntime.peekSounds().size
         if (!context.check("Riichi is accepted", context.submit(riichi))) return
-        context.check("The riichi call is voiced", context.waitForSound(RiichiGameActionVoiceSoundIds.RIICHI))
+        context.check("The riichi call is voiced", context.waitForSound(RiichiGameActionVoiceSoundIds.RIICHI, after = riichiSounds))
 
         val tsumo = context.waitForAction(BuiltInGameActionIds.TSUMO)
         if (!context.check("Tsumo is offered on the ippatsu draw", tsumo != null, context.offeredActions()) || tsumo == null) return
@@ -89,10 +92,10 @@ internal object AutotestScenesStep : AutotestStep {
         context.observeWhen(
             subject = "the win settlement",
             condition = { server -> server.overworld().allEntities.any { it is WinSettlementPresentationEntity && it.displayConfirmed } },
-            clientCondition = { context.client.level?.entitiesForRendering()?.any(::isWinSettlement) == true },
             trigger = {
+                val tsumoSounds = AutotestRuntime.peekSounds().size
                 val accepted = context.check("Tsumo is accepted", context.submit(tsumo))
-                if (accepted) context.check("The tsumo call is voiced", context.waitForSound(RiichiGameActionVoiceSoundIds.TSUMO))
+                if (accepted) context.check("The tsumo call is voiced", context.waitForSound(RiichiGameActionVoiceSoundIds.TSUMO, after = tsumoSounds))
                 accepted
             },
             observe = {
@@ -106,11 +109,9 @@ internal object AutotestScenesStep : AutotestStep {
      * 輪到本機玩家打牌時，以玩家右鍵的方式點剛摸到的牌，等伺服器把它打進牌河。
      *
      * - 點擊經過遊戲的實體互動，與玩家在遊戲中右鍵相同。
-     * - 先等本機提示與伺服器為這位玩家建立的提示相同，點擊帶的就是伺服器會核對的決策鍵。提示隨決策計時送出，停住計時時伺服器不建立
-     *   新的計時，所以要在停住之前收到。
-     * - 收到之後停住決策計時，打出的必定是點的那張，不會是逾時自動打牌；客戶端保留已收到的提示。
-     * - 對局不見了、換了一局，或本機玩家的牌河在等待期間變了（這一巡已經過去），就不可能再等到，等待以失敗結束。停住計時之後
-     *   本機沒有提示、伺服器也沒有這位玩家的計時時，提示不會再送來，等待同樣以失敗結束。
+     * - 先等本機提示與伺服器為這位玩家建立的提示相同，點擊帶的就是伺服器會核對的決策鍵。
+     * - 牌進牌河之後讀伺服器採用的真人命令，確認打出這張牌的是玩家自己，而不是逾時代打。
+     * - 對局不見了、換了一局，或本機玩家的牌河在等待期間變了（這一巡已經過去），就不可能再等到，等待以失敗結束。
      *
      * @param context 步驟環境。
      */
@@ -121,38 +122,31 @@ internal object AutotestScenesStep : AutotestStep {
         val services = AutotestWorldServices.services()
         val debug = AutotestWorldServices.debug()
         val start = services.gameRepository.getGame(tableId)?.turnMarker(playerId)
-        val prompted = awaitOwnTurnPrompt(context, tableId, playerId, start, held = false)
+        val prompted = awaitOwnTurnPrompt(context, tableId, playerId, start)
         val promptedDetail = (prompted as? AutotestWaitResult.Failed)?.reason ?: context.offeredActions()
         if (!context.check("The local player's discard is prompted", prompted is AutotestWaitResult.Ready, promptedDetail)) return
-        debug.decisionTimerHold.open(tableId).use {
-            // 停住之後校正一次：之前讀到「沒有停住」的校正都已結束，它們建立的計時在這次校正暫停。
-            withContext(services.dispatchers.main) { debug.decisionAvailability.reconcile(tableId) }
-            val synced = awaitOwnTurnPrompt(context, tableId, playerId, start, held = true)
-            val detail = (synced as? AutotestWaitResult.Failed)?.reason ?: context.offeredActions()
-            if (!context.check("The discard prompt stays while the timer is held", synced is AutotestWaitResult.Ready, detail)) return
-            val drawn = services.gameRepository.getGame(tableId)?.tableState?.players?.firstOrNull { it.id == playerId }?.hand?.lastDrawn
-            if (!context.check("The local player has a drawn tile", drawn != null) || drawn == null) return
-            val tile = currentMatchTiles(context.client, tableId)[drawn.id]
-            if (!context.check("The drawn tile is on the client", tile != null) || tile == null) return
-            context.client.gameMode?.interact(player, tile, InteractionHand.MAIN_HAND)
-            val discarded = context.waitUntil {
-                services.gameRepository.getGame(tableId)?.tableState?.players?.firstOrNull { it.id == playerId }?.discardPile?.entries?.lastOrNull()?.tile?.id == drawn.id
-            }
-            context.check("Clicking the drawn tile discards it", discarded)
+        val game = services.gameRepository.getGame(tableId)
+        val drawn = game?.tableState?.players?.firstOrNull { it.id == playerId }?.hand?.lastDrawn
+        if (!context.check("The local player has a drawn tile", drawn != null) || game == null || drawn == null) return
+        val tile = currentMatchTiles(context.client, tableId)[drawn.id]
+        if (!context.check("The drawn tile is on the client", tile != null) || tile == null) return
+        context.client.gameMode?.interact(player, tile, InteractionHand.MAIN_HAND)
+        val discarded = context.waitUntil {
+            services.gameRepository.getGame(tableId)?.tableState?.players?.firstOrNull { it.id == playerId }?.discardPile?.entries?.lastOrNull()?.tile?.id == drawn.id
         }
+        if (!context.check("Clicking the drawn tile discards it", discarded)) return
+        val commands = debug.humanCommands.commands(game.matchId).filter { it.playerId == playerId }
+        val source = commands.lastOrNull { (it.command as? GameCommand.Discard)?.tileId == drawn.id }?.source
+        context.check("The player's own click discards the tile", source == HumanCommandSource.PLAYER, "source $source; ${AutotestHumanCommands.summary(commands)}")
     }
 
     /**
-     * 等本機提示與伺服器為本機玩家建立的打牌提示相同。
-     *
-     * - 本機玩家這一巡已經過去或換了一局（見 [turnMarker]）時以失敗結束。
-     * - [held] 時決策計時停住，伺服器不建立新的計時，也就不會送出新的提示：本機沒有提示、伺服器也沒有這位玩家的計時時以失敗結束。
+     * 等本機提示與伺服器為本機玩家建立的打牌提示相同。本機玩家這一巡已經過去或換了一局（見 [turnMarker]）時以失敗結束。
      *
      * @param context 步驟環境。
      * @param tableId 牌桌。
      * @param playerId 本機玩家。
      * @param start 開始等待之前的標記。
-     * @param held 決策計時是否已停住。
      * @return 等待結果。
      */
     private suspend fun awaitOwnTurnPrompt(
@@ -160,23 +154,18 @@ internal object AutotestScenesStep : AutotestStep {
         tableId: Uuid,
         playerId: Uuid,
         start: Triple<Uuid, Int, Int?>?,
-        held: Boolean,
     ): AutotestWaitResult<Unit> {
         val services = AutotestWorldServices.services()
-        val operation = if (held) "The local player's discard prompt stays while the timer is held" else "The local player's discard prompt matches the server's"
-        return context.awaitOutcome(operation) {
+        return context.awaitOutcome("The local player's discard prompt matches the server's") {
             val key = context.currentPrompt?.decisionKey
             val game = services.gameRepository.getGame(tableId)
             val serverKey = game?.let { services.decisionPromptFactory.create(it, playerId, PlayerDecisionPhase.OWN_TURN)?.decisionKey }
             val marker = game?.turnMarker(playerId)
-            val timer = services.decisionTimerManager.getStatuses(tableId)[playerId]
             when {
                 key != null && key == serverKey -> AutotestWaitOutcome.Ready(Unit)
                 start == null || marker != start ->
                     AutotestWaitOutcome.Failed("The local player's turn passed or the game changed while waiting: $start -> $marker, client $key")
-                held && key == null && timer == null ->
-                    AutotestWaitOutcome.Failed("The timer is held with no timer for the local player, so the prompt cannot arrive; server own turn $serverKey")
-                else -> AutotestWaitOutcome.Pending("client $key, server own turn $serverKey, server timers $timer")
+                else -> AutotestWaitOutcome.Pending("client $key, server own turn $serverKey")
             }
         }
     }
@@ -203,20 +192,26 @@ internal object AutotestScenesStep : AutotestStep {
         if (!context.check("The decision screen opens for the pon", context.waitForScreen("PlayerDecisionScreen"))) return
         context.waitTicks(SCREEN_SETTLE_TICKS)
         context.screenshot("pon-decision-screen")
+        val ponSounds = AutotestRuntime.peekSounds().size
         if (!context.check("Pon is accepted", context.submit(pon))) return
-        context.check("The pon call is voiced", context.waitForSound(RiichiGameActionVoiceSoundIds.PON))
+        context.check("The pon call is voiced", context.waitForSound(RiichiGameActionVoiceSoundIds.PON, after = ponSounds))
         if (!context.check("The pon presentation finishes", context.waitUntilTableIdle())) return
         context.tableScreenshots("before-pao-pon-called")
     }
 
     /**
-     * 等到指定的聲音被要求播放。
+     * 等到指定的聲音在送出動作之後被要求播放。
+     *
+     * - 只看送出前已記下的 [after] 筆之後的聲音，同一步驟較早的場景留下的同一個聲音不算。
+     * - 呼叫的場景裡，送出之後其他三家做不出同一個宣告：一發自摸的其他三家是只會摸切的腳本 AI，碰之後輪到本機玩家打牌，
+     *   這一步不打。所以等到的就是本機玩家的宣告聲。
      *
      * @param soundId 聲音識別碼。
-     * @return 在時限內被要求播放時為 true。
+     * @param after 送出動作之前已記下的聲音筆數。
+     * @return 等到時為 true。
      */
-    private suspend fun AutotestContext.waitForSound(soundId: String): Boolean = waitUntil {
-        AutotestRuntime.peekSounds().any { it.soundId == soundId }
+    private suspend fun AutotestContext.waitForSound(soundId: String, after: Int): Boolean = waitUntil {
+        AutotestRuntime.peekSounds().drop(after).any { it.soundId == soundId }
     }
 
     /**

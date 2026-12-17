@@ -14,25 +14,6 @@ import kotlin.math.min
  * 負責根據立直麻將的規則（包含標準型、七對子、國士無雙）分析手牌。
  */
 class RiichiShantenCalculator : ShantenCalculator {
-
-    /** 三十四種標準牌到計數陣列索引的對照，赤牌先正規化後查詢。 */
-    private val tileMap: Map<Tile, Int> = buildMap {
-        // 萬子 1-9 (0-8)
-        (1..9).forEach { put(Tile.Numeric(Tile.Suit.Character, it), it - 1) }
-        // 筒子 1-9 (9-17)
-        (1..9).forEach { put(Tile.Numeric(Tile.Suit.Dot, it), it + 8) }
-        // 條子 1-9 (18-26)
-        (1..9).forEach { put(Tile.Numeric(Tile.Suit.Bamboo, it), it + 17) }
-        // 字牌 (27-33)
-        put(Tile.Honor.East, 27)
-        put(Tile.Honor.South, 28)
-        put(Tile.Honor.West, 29)
-        put(Tile.Honor.North, 30)
-        put(Tile.Honor.White, 31)
-        put(Tile.Honor.Green, 32)
-        put(Tile.Honor.Red, 33)
-    }
-
     /**
      * 計算給定手牌在立直麻將規則下的向聽數。
      *
@@ -45,7 +26,7 @@ class RiichiShantenCalculator : ShantenCalculator {
         hand.standingTiles.forEach { identifiedTile ->
             // 忽略赤寶牌標記，將其視為普通牌處理
             val tileKey = identifiedTile.tile
-            tileMap[tileKey]?.let { index ->
+            StandardMeldSearch.indexOf(tileKey)?.let { index ->
                 counts[index]++
             }
         }
@@ -55,7 +36,7 @@ class RiichiShantenCalculator : ShantenCalculator {
         val search = StandardMeldSearch(targetMelds = 4)
 
         // 計算標準型向聽數 (4面子 + 1雀頭)
-        val standardShanten = calculateStandardShanten(search, counts, exposedMeldsCount)
+        val standardShanten = search.standardShanten(counts, exposedMeldsCount)
 
         // 計算七對子向聽數 (七對子必須門前清，即 exposedMeldsCount == 0)
         var sevenPairsShanten = 8
@@ -118,9 +99,7 @@ class RiichiShantenCalculator : ShantenCalculator {
 
             // 檢查是否可以胡牌
             if (canWin(search, tempCounts, exposedMeldsCount)) {
-                tileMap.entries.find { it.value == i }?.key?.let { tile ->
-                    winningTiles.add(tile)
-                }
+                winningTiles.add(StandardMeldSearch.tileAt(i))
             }
         }
 
@@ -180,36 +159,6 @@ class RiichiShantenCalculator : ShantenCalculator {
         }
 
         return false
-    }
-
-    /**
-     * 計算標準型 (4面子 + 1雀頭) 的向聽數。
-     *
-     * @param search 這次計算使用的面子搜尋。
-     * @param counts 立牌的計數陣列。
-     * @param initialMelds 已副露的面子數。
-     * @return 所有雀頭選擇與無雀頭情況中的最小標準型向聽數。
-     */
-    private fun calculateStandardShanten(search: StandardMeldSearch, counts: IntArray, initialMelds: Int): Int {
-        var minShanten = 8 // 立直麻將的初始最大向聽數
-
-        // 情況 A: 有雀頭
-        for (i in counts.indices) {
-            if (counts[i] >= 2) {
-                counts[i] -= 2
-                // 雀頭已定，面子搜尋的結果未扣雀頭，這裡再減去雀頭的 1
-                val shanten = search.meldShanten(counts, initialMelds)
-                minShanten = min(minShanten, shanten - 1)
-                counts[i] += 2
-            }
-        }
-
-        // 情況 B: 無雀頭（或尚未找到雀頭）
-        // 雀頭數為 0，目標是凑齊 4 組面子，最後缺的雀頭視為一個搭子缺口
-        val shantenNoPair = search.meldShanten(counts, initialMelds)
-        minShanten = min(minShanten, shantenNoPair)
-
-        return minShanten
     }
 
     /**

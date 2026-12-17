@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.history.HistoryTileAreaDisplayDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.history.HistoryTileReplacementDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.history.v0.HistoryTileAreaDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.history.v0.HistoryTileReplacementDisplayDefinition
 /** [HistoryTileSetAsideDisplayRegistry] 的記憶體實作。 */
 class HistoryTileSetAsideDisplayRegistryImpl : HistoryTileSetAsideDisplayRegistry {
     /** 依牌區識別碼保存標題翻譯 key。 */

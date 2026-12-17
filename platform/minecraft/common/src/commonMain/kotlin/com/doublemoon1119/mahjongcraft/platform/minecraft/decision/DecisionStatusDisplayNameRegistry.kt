@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.decision
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.DecisionStatusDisplayNameRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.DecisionStatusDisplayNameRegistrar
 
 /**
  * 管理捨牌分析狀態（例如振聽、和牌資格）顯示名稱的凍結式 registry。擴充只透過 [DecisionStatusDisplayNameRegistrar] 登記。

@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.buildlogic.verification
 
 import com.doublemoon1119.mahjongcraft.buildlogic.KOTLIN_API_VERSION_ALIAS
 import com.doublemoon1119.mahjongcraft.buildlogic.catalogVersion
-import com.doublemoon1119.mahjongcraft.buildlogic.isRuleTestFixturesModule
+import com.doublemoon1119.mahjongcraft.buildlogic.isTestFixturesModule
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTarget
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTargetCatalog
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.VerifyProvidedVersionsTask
@@ -12,6 +12,10 @@ import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.resources.V
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.artifacts.VersionCatalogsExtension
+import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
+import org.jetbrains.kotlin.gradle.dsl.KotlinSingleTargetExtension
+import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation
 import java.io.File
 
 /**
@@ -83,7 +87,7 @@ class RepositoryVerificationPlugin : Plugin<Project> {
             testFixtureProjects.set(
                 project.provider {
                     project.rootProject.allprojects
-                        .filter { it.path.startsWith(":testing:") || it.isRuleTestFixturesModule() }
+                        .filter { it.isTestFixturesModule() }
                         .mapTo(sortedSetOf()) { it.path }
                 },
             )
@@ -133,6 +137,7 @@ class RepositoryVerificationPlugin : Plugin<Project> {
             this.rootDirectory.set(rootDirectory)
             langDirectories.set(MINECRAFT_LANG_DIRECTORIES.map { rootDirectory.dir(it).asFile })
         }
+        registerDuplicateCodeCheck(project)
         project.tasks.named("check").configure {
             dependsOn(
                 verifyNoDocsTempReferences,
@@ -149,6 +154,61 @@ class RepositoryVerificationPlugin : Plugin<Project> {
         }
     }
 }
+
+/**
+ * 註冊 `verifyDuplicateCode`，不串接到 `check`：一般開發與本機 lint 不執行，由完整驗證與 CI 的獨立工作執行。
+ *
+ * @param project root project。
+ */
+private fun registerDuplicateCodeCheck(project: Project) {
+    val scanner = project.configurations.create("duplicateCodeScanner") {
+        isCanBeConsumed = false
+        isCanBeResolved = true
+        description = "PMD libraries that the duplicate code check loads in an isolated classloader."
+        // 只在執行檢查、解析 classpath 時才讀取版本目錄，沒有 PMD 版本的 project 仍可套用這個外掛。
+        defaultDependencies {
+            val catalog = project.extensions.getByType(VersionCatalogsExtension::class.java).named("libs")
+            listOf("pmd-core", "pmd-kotlin").forEach { alias -> add(project.dependencies.create(catalog.findLibrary(alias).get().get())) }
+        }
+    }
+    project.tasks.register("verifyDuplicateCode", VerifyDuplicateCodeTask::class.java) {
+        group = "verification"
+        description = "Fails on duplicate code in production Kotlin sources that the allow list does not explain."
+        sourceDirectories.from(project.provider { productionKotlinSourceDirectories(project) })
+        allowList.set(project.layout.projectDirectory.file(DUPLICATE_CODE_ALLOW_LIST))
+        minimumTokens.set(DUPLICATE_CODE_MINIMUM_TOKENS)
+        rootDirectory.set(project.layout.projectDirectory)
+        scannerClasspath.from(scanner)
+        reportDirectory.set(project.layout.buildDirectory.dir("reports/duplicate-code"))
+    }
+}
+
+/**
+ * 每個已載入 Kotlin project 的正式原始碼目錄。
+ *
+ * - 取每個 Kotlin target 名為 `main` 的 compilation，也就是 Kotlin Gradle plugin 用來產出正式成品的編譯，連同它依賴的
+ *   source set，例如 `commonMain` 與 `jvmMain`；測試 compilation 的 source set 不在其中。
+ * - 排除 project build 目錄中產生的原始碼。
+ * - 多個 project 共用的目錄只列一次。
+ *
+ * @param project root project。
+ * @return 依路徑排序的目錄。
+ */
+private fun productionKotlinSourceDirectories(project: Project): List<File> = project.rootProject.allprojects.flatMap { candidate ->
+    val compilations: List<KotlinCompilation<*>> = when (val kotlin = candidate.extensions.findByType(KotlinProjectExtension::class.java)) {
+        is KotlinMultiplatformExtension -> kotlin.targets.mapNotNull { it.compilations.findByName(KotlinCompilation.MAIN_COMPILATION_NAME) }
+        is KotlinSingleTargetExtension<*> -> listOfNotNull(kotlin.target.compilations.findByName(KotlinCompilation.MAIN_COMPILATION_NAME))
+        else -> emptyList()
+    }
+    val buildDirectory = candidate.layout.buildDirectory.get().asFile
+    compilations.flatMap { it.allKotlinSourceSets }.flatMap { it.kotlin.srcDirs }.filterNot { it.startsWith(buildDirectory) }
+}.distinct().sorted()
+
+/** 刻意保留的重複程式碼清單，相對於 root project。 */
+private const val DUPLICATE_CODE_ALLOW_LIST: String = "config/duplicate-code/allowed.txt"
+
+/** 算作重複的最少 token 數。 */
+private const val DUPLICATE_CODE_MINIMUM_TOKENS: Int = 100
 
 /** Minecraft 平台語系檔目錄，相對於 root project。 */
 private const val MINECRAFT_LANG_DIRECTORY: String = "platform/minecraft/common/src/jvmMain/resources/assets/mahjongcraft/lang"
@@ -171,13 +231,13 @@ private val MINECRAFT_LANG_DIRECTORIES: List<String> = SORTED_MINECRAFT_LANG_DIR
 
 /** 正式程式碼不得使用 JSON 型別的 project。序列化格式只屬於存檔、網路 DTO 與平台轉接層。 */
 private val JSON_FREE_PROJECT_PATHS: Set<String> = setOf(
-    ":mahjong-logic",
+    ":mahjong-logic:mahjong-logic",
     ":mahjong-ai",
     ":mahjong-flow:mahjong-flow-common",
     ":mahjong-flow:mahjong-flow-server",
     ":mahjong-flow:mahjong-flow-server-api",
     ":mahjong-flow:mahjong-flow-client",
-    ":mahjong-extension-api",
+    ":mahjong-extension:mahjong-extension-api",
     ":mahjong-rules:riichi:mahjong-rules-riichi",
     ":mahjong-rules:taiwan:mahjong-rules-taiwan",
     ":example:example-rule",

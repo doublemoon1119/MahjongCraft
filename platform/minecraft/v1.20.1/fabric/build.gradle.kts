@@ -2,15 +2,20 @@ import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.AUTOTEST_SE
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.AUTOTEST_SERVER_RUN_DIRECTORY
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.AUTOTEST_SERVER_START
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.AUTOTEST_STARTUP_FAULT_RUN_DIRECTORY
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.AUTOTEST_UPGRADE_CHECK
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.AUTOTEST_UPGRADE_CREATE
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.AUTOTEST_UPGRADE_RUN_DIRECTORY
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.SERVER_RUN_DIRECTORY
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotest.registerAutotestClientTasks
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotest.registerAutotestServerTasks
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotest.registerAutotestStartupFaultTasks
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotest.registerAutotestUpgradeTasks
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotestClientArguments
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotestClientEnvironment
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotestServerSystemProperties
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotestStartupFaultSystemProperties
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotestSystemProperties
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotestUpgradeSystemProperties
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.clientRunDirectory
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeResourcesOf
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeSharedVersionSources
@@ -91,11 +96,25 @@ loom {
             runDirectory.set(layout.projectDirectory.dir(AUTOTEST_STARTUP_FAULT_RUN_DIRECTORY))
             systemProperties.putAll(autotestStartupFaultSystemProperties())
         }
+        // 升級測試：較舊版本建立地圖、較新版本開啟同一份地圖，只由 autotestUpgradeCreate 與 autotestUpgradeCheck 任務執行。
+        register("autotestServerUpgradeCreate") {
+            server()
+            generateRunConfig.set(false)
+            runDirectory.set(layout.projectDirectory.dir(AUTOTEST_UPGRADE_RUN_DIRECTORY))
+            systemProperties.putAll(autotestUpgradeSystemProperties(AUTOTEST_UPGRADE_CREATE))
+        }
+        register("autotestServerUpgradeCheck") {
+            server()
+            generateRunConfig.set(false)
+            runDirectory.set(layout.projectDirectory.dir(AUTOTEST_UPGRADE_RUN_DIRECTORY))
+            systemProperties.putAll(autotestUpgradeSystemProperties(AUTOTEST_UPGRADE_CHECK))
+        }
     }
 }
 registerAutotestClientTasks(clientTask = "runClient")
 registerAutotestServerTasks(startTask = "runAutotestServerStart", resumeTask = "runAutotestServerResume")
 registerAutotestStartupFaultTasks(runTask = "runAutotestServerStartupFault")
+registerAutotestUpgradeTasks(createRunTask = "runAutotestServerUpgradeCreate", checkRunTask = "runAutotestServerUpgradeCheck")
 
 // 一起編譯跨版本共用的 platform/minecraft/fabric；這裡只放 1.20.1 的 Fabric 專屬部分，例如網路傳輸與 mod 的設定檔。
 includeSharedVersionSources()
@@ -124,7 +143,9 @@ dependencies {
     mappings(loom.officialMojangMappings())
     modImplementation(mc1201.fabric.loader)
     modImplementation(mc1201.fabric.api)
-    modImplementation(mc1201.fabric.language.kotlin)
+    // 以支援的最舊 Fabric Language Kotlin 編譯，開發執行與測試載入最新版本。
+    modCompileOnly(mc1201.fabric.language.kotlin.compile)
+    modLocalRuntime(mc1201.fabric.language.kotlin.dev)
     // ModMenu 整合只對 ModMenu 的 API 編譯；玩家有安裝 ModMenu 時才會載入整合的進入點。
     modCompileOnly(mc1201.mod.menu)
     // 光影的陰影判斷只對 Iris 的 API 編譯；沒有安裝 Iris 時不會載入 Iris 的類別。
@@ -145,7 +166,7 @@ dependencies {
     testImplementation(kotlin("test"))
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(project(":mahjong-ai"))
-    testImplementation(project(":testing:testing-mahjong-logic"))
-    testImplementation(project(":testing:testing-mahjong-flow"))
+    testImplementation(project(":mahjong-logic:mahjong-logic-testing"))
+    testImplementation(project(":mahjong-flow:mahjong-flow-testing"))
     testImplementation(project(":mahjong-rules:mahjong-rules-testing"))
 }

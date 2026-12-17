@@ -3,8 +3,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.table.info
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoArgument
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLine
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoArgument
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLine
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject

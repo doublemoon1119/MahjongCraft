@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.character
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterOwnership
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterOwnership
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.uuid.Uuid
 

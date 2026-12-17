@@ -4,20 +4,20 @@ import com.doublemoon1119.mahjongcraft.example.ExampleExtensionIds
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingComponentIds
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingIds
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.MinecraftTileAssetRegistrar
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.TileEmojiRegistrar
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.TileLabelRegistrar
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftRuleTileAppearanceDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTileAssetDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTileResources
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTileSetAppearanceDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTileStyleAssetDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileEmojiDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileLabel
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileLabelColor
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileLabelDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileLabelText
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.standardAssetKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.MinecraftTileAssetRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TileEmojiRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TileLabelRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftRuleTileAppearanceDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileAssetDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileResources
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileSetAppearanceDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileStyleAssetDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileEmojiDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileLabel
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileLabelColor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileLabelDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileLabelText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.standardAssetKey
 
 /**
  * 登記範例牌組的共用外觀、簡易配對麻將使用的倒置一萬牌面，以及公開牌面使用的不同顏色牌身。

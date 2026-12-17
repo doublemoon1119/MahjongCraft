@@ -7,7 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRo
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundPosition
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundState
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundTileCatalog
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.hasPendingReaction
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.hasPendingReaction
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryScopeDto

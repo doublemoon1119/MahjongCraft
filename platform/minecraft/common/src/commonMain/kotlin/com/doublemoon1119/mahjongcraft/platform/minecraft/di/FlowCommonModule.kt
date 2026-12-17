@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.TileTypeRegistry
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.TileTypeRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RuleDecisionDefaults
 import org.koin.dsl.bind
 import org.koin.dsl.module
 import org.koin.plugin.module.dsl.single
@@ -31,5 +32,6 @@ val flowCommonModule = module {
     single<WinCelebrationCueResolverRegistryImpl>() bind WinCelebrationCueResolverRegistry::class
 
     single<RuleDecisionResolverRegistry>()
+    single<RuleDecisionDefaults> { RuleDecisionDefaults(get<RuleDecisionResolverRegistry>()::findDefaultConfig) }
     single<GameEventPublicMarkerResolverRegistry>()
 }

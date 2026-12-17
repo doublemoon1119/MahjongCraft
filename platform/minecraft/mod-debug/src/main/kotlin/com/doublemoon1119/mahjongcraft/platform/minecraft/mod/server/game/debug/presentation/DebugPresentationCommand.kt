@@ -22,7 +22,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInPaymentReasonIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toMahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration.WinCelebrationCinematicTimeline

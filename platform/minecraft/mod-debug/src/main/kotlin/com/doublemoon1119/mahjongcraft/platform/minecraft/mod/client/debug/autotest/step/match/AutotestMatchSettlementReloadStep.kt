@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.BuiltInGameActionIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepTickLease
@@ -13,10 +13,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endRoundByCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.holdLocalTurn
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.offeredActions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.submit
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitForAction
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitForLocalTurn
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitUntilTableIdle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.MatchSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.TablePresentationCleaner
@@ -110,7 +110,7 @@ internal object AutotestMatchSettlementReloadStep : AutotestStep {
         val savingGate = AutotestWorldServices.debug().returnGate
         savingGate.arm(tableId)
         val handEnded = when (case) {
-            Case.REBUILD -> waitForLocalTurn(sameRoundAs = started) && endRoundByCommand()
+            Case.REBUILD -> holdLocalTurn(sameRoundAs = started)?.use { endRoundByCommand() } == true
             Case.ADOPT, Case.NO_PANEL, Case.ENDED_PANEL -> {
                 val tsumo = waitForAction(BuiltInGameActionIds.TSUMO)
                 check("[$name] Tsumo is offered", tsumo != null, offeredActions()) && tsumo != null && check("[$name] Tsumo is accepted", submit(tsumo))

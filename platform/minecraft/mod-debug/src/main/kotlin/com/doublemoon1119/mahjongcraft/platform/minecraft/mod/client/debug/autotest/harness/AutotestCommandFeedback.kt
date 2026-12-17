@@ -33,7 +33,12 @@ internal class AutotestCommandFeedback(val command: String) : CommandSource {
     val succeeded: Boolean
         get() = result != null && failures.isEmpty()
 
-    /** 是否已經收到任何回饋。 */
+    /**
+     * 是否已經收到任何回饋。
+     *
+     * - 開發指令在每條路徑都會回覆，背景工作失敗時也會（見 `replyingOnFailure`），所以等這個值不會等不到。
+     * - 唯一不回覆的情況是世界關閉時取消背景工作，那時等待也因世界改變而結束。
+     */
     val answered: Boolean
         get() = successes.isNotEmpty() || failures.isNotEmpty()
 

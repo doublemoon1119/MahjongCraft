@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.ai
 
-import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
-import com.doublemoon1119.mahjongcraft.ai.api.extension.AiStrategyServices
-import com.doublemoon1119.mahjongcraft.ai.api.extension.ExtensionCommandCandidate
-import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModel
-import com.doublemoon1119.mahjongcraft.ai.api.extension.ReadingDepth
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.AiDecisionContext
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.AiStrategyServices
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.ExtensionCommandCandidate
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.OpponentModel
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.ReadingDepth
 import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule

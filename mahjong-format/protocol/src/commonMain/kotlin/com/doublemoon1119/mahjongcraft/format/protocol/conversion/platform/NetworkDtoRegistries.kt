@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExtensionGameCommand
-import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.NetworkDtoConverter
-import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.NetworkDtoRegistrars
+import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.NetworkDtoConverter
+import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0.NetworkDtoRegistrars
 import com.doublemoon1119.mahjongcraft.format.protocol.registry.DtoRegistry
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.ExhaustiveDrawReasonDto
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.ExtensionGameActionDto

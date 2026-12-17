@@ -144,7 +144,7 @@ Thus visible and concealed tiles share their body style without leaking hidden i
 
 ## Seat extension contract
 
-The `api.seating` package defines the cross-version contract for objects that can seat a
+The `api.seating.v0` package defines the cross-version contract for objects that can seat a
 MahjongCraft participant at one of the table's fixed seat positions. A provider receives a
 `SeatRequest` and returns candidates for that exact position; it must not search for a nearby
 replacement, move the rider during resolution, or create a seat before `trySit`.
@@ -174,7 +174,7 @@ every furniture mod; a third-party integration must provide its own adapter and 
 
 ## Table contract
 
-The `api.table` package defines the cross-loader contract for a Mahjong table. A table is any block
+The `api.table.v0` package defines the cross-loader contract for a Mahjong table. A table is any block
 whose block entity implements `MahjongTableController`; there is no registration step. The
 controller exposes a `MahjongTableControllerState`, which the block entity creates once with the
 function that marks it for saving, such as `setChanged`, and a `MahjongTableFacing`.

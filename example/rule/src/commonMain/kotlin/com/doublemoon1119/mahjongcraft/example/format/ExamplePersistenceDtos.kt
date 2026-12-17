@@ -9,8 +9,8 @@ import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingExhaustiveD
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingIds
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRevealHandAction
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRuleConfig
-import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.PersistenceDtoDefinition
-import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.PersistenceRegistrars
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.PersistenceDtoDefinition
+import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0.PersistenceRegistrars
 
 /**
  * 登記範例自己的保存型別。網路 DTO 不作為存檔格式使用。

@@ -1,15 +1,15 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.command
 
 import com.doublemoon1119.mahjongcraft.ai.RandomAiStrategy
-import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
-import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionPhase
-import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategy
-import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinition
-import com.doublemoon1119.mahjongcraft.flow.api.event.ActionsPerformedEvent
-import com.doublemoon1119.mahjongcraft.flow.api.event.MatchCompletion
-import com.doublemoon1119.mahjongcraft.flow.api.event.MatchEndedEvent
-import com.doublemoon1119.mahjongcraft.flow.api.event.RoundCompletedEvent
-import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettledEvent
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.AiDecisionContext
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.AiDecisionPhase
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.MahjongAiStrategy
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.MahjongAiStrategyDefinition
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.ActionsPerformedEvent
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.MatchCompletion
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.MatchEndedEvent
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.RoundCompletedEvent
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.RoundSettledEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
@@ -35,7 +35,7 @@ import kotlin.uuid.Uuid
  * - 驗證編排層本身（[GameFlowCoordinator]／[AiTurnDriver]／連莊過莊自動銜接）撐得住一整場對局，不會卡住、分數守恆。
  * - 對局環境使用與 AI 對局模擬共用的 [SimulationRuntime]。
  * - 使用 [FakeAiStrategy]（見下方）而非 [RandomAiStrategy]，因為此測試關心流程銜接，不是策略強弱。
- *   固定策略對相同情境給出相同命令，但牌山仍是隨機的，不保證每次對局經過相同路徑。
+ *   固定策略對相同情境給出相同命令；開局亂數與整場種子都固定，每次執行經過相同路徑。
  */
 class FullMatchIntegrationTest {
     /**

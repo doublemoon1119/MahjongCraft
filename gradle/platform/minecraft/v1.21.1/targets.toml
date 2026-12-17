@@ -24,6 +24,8 @@ example-modules = [
     "example/platform/minecraft/v1.21.1/mod",
     "example/platform/minecraft/v1.21.1/fabric",
 ]
+# 存檔要能由這個 target 開啟的較舊 target，每一組有一個升級測試（autotestUpgradeCheck）。
+upgrade-from = ["minecraft-v1.20.1-fabric"]
 
 [targets.attributes]
 minecraft-version = "v1.21.1"
@@ -59,6 +61,8 @@ example-modules = [
     "example/platform/minecraft/v1.21.1/mod",
     "example/platform/minecraft/v1.21.1/neoforge",
 ]
+# 存檔要能由這個 target 開啟的較舊 target，每一組有一個升級測試（autotestUpgradeCheck）。
+upgrade-from = ["minecraft-v1.20.1-forge"]
 
 [targets.attributes]
 minecraft-version = "v1.21.1"

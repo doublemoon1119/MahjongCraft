@@ -104,6 +104,9 @@ sealed interface MinecraftPlayerFeedback {
     /** 房間設定的規則目前無法在麻將桌上使用，設定未套用或無法開始對局。 */
     data object RuleUnavailable : MinecraftPlayerFeedback
 
+    /** 伺服器設定沒有開放房間設定的規則，設定未套用或無法開始對局。 */
+    data object RuleNotOpen : MinecraftPlayerFeedback
+
     /** 送來的房間設定包含房間畫面無法產生的內容，未套用。 */
     data object GameConfigInvalid : MinecraftPlayerFeedback
 

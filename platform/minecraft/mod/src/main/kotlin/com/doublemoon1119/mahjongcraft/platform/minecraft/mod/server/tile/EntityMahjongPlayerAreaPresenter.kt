@@ -7,7 +7,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.setup.platform.GameInitialize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.InitialDealProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPresentationProbes
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.ManagedTileEntityIds
@@ -26,13 +25,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTil
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongInitialDealPresentation
 import net.minecraft.core.BlockPos
-import net.minecraft.core.registries.Registries
-import net.minecraft.resources.ResourceKey
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
-import net.minecraft.world.phys.AABB
 import kotlin.uuid.Uuid
 
 /**
@@ -43,18 +38,21 @@ import kotlin.uuid.Uuid
  *   才算得出來，見 [MahjongPlayerAreaPresenter] 的 KDoc。
  *
  * @property spawnGateway 主執行緒實體生成閘道。
- * @property server 這個世界的伺服器，以它解析桌子所在的世界。
+ * @param server 這個世界的伺服器，以它解析桌子所在的世界。
  * @property probes 開發工具觀察贏家手牌理牌的探針。
  * @property dealProbes 開發工具觀察開局發牌的探針。
  */
 class EntityMahjongPlayerAreaPresenter(
     private val spawnGateway: EntitySpawnGateway,
-    private val server: MinecraftServer,
+    server: MinecraftServer,
     private val probes: WinPresentationProbes,
     private val dealProbes: InitialDealProbes,
 ) : MahjongPlayerAreaPresenter,
     TableWorldEntityClearer {
     private val logger = mahjongCraftLogger(EntityMahjongPlayerAreaPresenter::class)
+
+    /** 這張桌子在世界中的正式管理中麻將牌。 */
+    private val tiles = ManagedTableTiles(server)
 
     /**
      * 依序完成三件事：
@@ -91,7 +89,7 @@ class EntityMahjongPlayerAreaPresenter(
         presentation: MahjongWinCelebrationPresentation,
         recorder: WinCelebrationInstallRecorder,
     ): MahjongWinCelebrationResult {
-        val world = resolveWorld(presentation.tableLocation)
+        val world = tiles.world(presentation.tableLocation)
             ?: return MahjongWinCelebrationResult(MahjongPlayerAreaPresentationResult.TABLE_NOT_FOUND, null)
         val controllerPos = presentation.tableLocation.toBlockPos()
         val table = MahjongTableLookup.find(world, controllerPos, presentation.tableId)
@@ -232,7 +230,7 @@ class EntityMahjongPlayerAreaPresenter(
      * @return 桌子無效時為 `TABLE_NOT_FOUND`。缺少既有牌時為 `SPAWN_FAILED`。否則為 `PRESENTED`。
      */
     override fun presentInitialDeal(presentation: MahjongInitialDealPresentation): MahjongPlayerAreaPresentationResult {
-        val world = resolveWorld(presentation.tableLocation) ?: return MahjongPlayerAreaPresentationResult.TABLE_NOT_FOUND
+        val world = tiles.world(presentation.tableLocation) ?: return MahjongPlayerAreaPresentationResult.TABLE_NOT_FOUND
         val controllerPos = presentation.tableLocation.toBlockPos()
         val table = MahjongTableLookup.find(world, controllerPos, presentation.tableId)
             ?: return MahjongPlayerAreaPresentationResult.TABLE_NOT_FOUND
@@ -242,7 +240,7 @@ class EntityMahjongPlayerAreaPresenter(
 
         if (!presentation.hasPhysicalWall) {
             val dealTileIds = presentation.handTileIdsBySeatIndex.values.flatten().toSet()
-            findManagedTiles(world, presentation.tableId, presentation.matchId, controllerPos)
+            tiles.find(world, presentation.tableId, presentation.matchId, controllerPos)
                 .filter { tile -> tile.logicalTileId !in dealTileIds }
                 .forEach(MahjongTileEntity::discard)
         }
@@ -367,84 +365,16 @@ class EntityMahjongPlayerAreaPresenter(
      * @param tableLocation 桌子位置。
      * @return 移除的管理中牌 entity 數量。
      */
-    override fun clear(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { world ->
-        findManagedTiles(world, tableId, matchId, tableLocation.toBlockPos()).onEach(MahjongTileEntity::discard).size
-    } ?: 0
+    override fun clear(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation): Int = tiles.clear(tableId, matchId, tableLocation)
 
-    /**
-     * 清除指定 controller 周圍且 table UUID 相符的所有正式管理中麻將牌，不分場次。
-     *
-     * @param tableId 桌子 UUID。
-     * @param tableLocation 桌子位置。
-     * @return 移除的管理中牌 entity 數量。
-     */
-    override fun clearTable(tableId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
+    /** 見 [ManagedTableTiles.clearTable]。 */
+    override fun clearTable(tableId: Uuid, tableLocation: TableLocation): Int = tiles.clearTable(tableId, tableLocation)
 
     /** 見 [TableWorldEntityClearer.findIn]。 */
-    override fun findIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): List<Entity> = findManagedTiles(world, tableId, matchId = null, controllerPos = controllerPos)
+    override fun findIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): List<Entity> = tiles.findIn(world, tableId, controllerPos)
 
-    /**
-     * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體。
-     *
-     * @param world 桌子所在的伺服器世界。
-     * @param tableId 桌子 UUID。
-     * @param controllerPos 桌子控制方塊位置。
-     * @return 移除的實體數量。
-     */
-    override fun clearIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): Int {
-        val tiles = findManagedTiles(world, tableId, matchId = null, controllerPos = controllerPos)
-        tiles.forEach(MahjongTileEntity::discard)
-        return tiles.size
-    }
-
-    /**
-     * 由版本無關 dimension ID 取得這個世界的伺服器上的世界。
-     *
-     * @param location 桌子位置。
-     * @return 對應的已載入伺服器世界。無法解析時為 null。
-     */
-    private fun resolveWorld(location: TableLocation): ServerLevel? {
-        val identifier = ResourceLocation.tryParse(location.dimensionId) ?: return null
-        val worldKey = ResourceKey.create(Registries.DIMENSION, identifier)
-        return server.getLevel(worldKey)
-    }
-
-    /**
-     * 只查詢桌子結構附近並以同步 UUID 精確篩選，避免掃描整個 dimension。
-     *
-     * @param world 要搜尋的伺服器世界。
-     * @param tableId 桌子 UUID。
-     * @param matchId 場次。null 表示不分場次（只用在整張桌子的清除）。
-     * @param controllerPos controller 方塊位置。
-     * @return 由該桌（與該場次）管理的牌 entity。
-     */
-    private fun findManagedTiles(
-        world: ServerLevel,
-        tableId: Uuid,
-        matchId: Uuid?,
-        controllerPos: BlockPos,
-    ): List<MahjongTileEntity> = world.getEntitiesOfClass(
-        MahjongTileEntity::class.java,
-        AABB(controllerPos).inflate(TILE_SEARCH_HORIZONTAL, TILE_SEARCH_VERTICAL, TILE_SEARCH_HORIZONTAL),
-    ) { tile -> tile.managedTableId == tableId }
-        .let { tiles -> ManagedEntityOwnership.scopeToMatch(world, tiles, tableId, matchId, MahjongTileEntity::managedMatchId) }
-
-    /**
-     * 將版本無關 table location 轉回 Minecraft 方塊座標。
-     *
-     * @return 對應的 Minecraft 方塊座標。
-     */
-    private fun TableLocation.toBlockPos(): BlockPos = BlockPos(x, y, z)
-
-    /** 正式手牌／副露建立與查詢使用的固定參數。 */
-    private companion object {
-
-        /** controller 周圍查詢正式手牌／副露的水平半徑。 */
-        const val TILE_SEARCH_HORIZONTAL: Double = 2.0
-
-        /** controller 周圍查詢正式手牌／副露的垂直半徑。 */
-        const val TILE_SEARCH_VERTICAL: Double = 2.0
-    }
+    /** 見 [TableWorldEntityClearer.clearIn]。 */
+    override fun clearIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): Int = tiles.clearIn(world, tableId, controllerPos)
 
     /** 依逐張共同姿態轉成原生姿態。未指定的牌保持直立。 */
     private fun poseFor(tileId: Uuid, states: List<TilePoseState>): MahjongTilePose = when (

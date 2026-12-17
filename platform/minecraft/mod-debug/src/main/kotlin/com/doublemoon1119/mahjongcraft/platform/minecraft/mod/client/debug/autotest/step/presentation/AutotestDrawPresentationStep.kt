@@ -64,6 +64,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTableTickRecording
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.result.DebugResultMarkerRequest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.result.DebugResultMarkerScope
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.result.DebugResultMarkerTarget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.room.DebugRoomCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugHeldScenarioOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugHeldScenarioShape
@@ -884,7 +885,7 @@ internal object AutotestDrawPresentationStep : AutotestStep {
      */
     private suspend fun AutotestContext.eventsUntilMarker(held: HeldDraw, expected: RoundResultKey?, roundSerials: Set<Int>, owned: CaseResources): List<AutotestClientResultEvent>? {
         val debug = AutotestWorldServices.debug()
-        val request = onServer { _ -> debug.resultMarkers.request(runId, held.connection, held.scope(roundSerials), expected) }
+        val request = onServer { _ -> debug.resultMarkers.request(runId, held.connection, held.scope(roundSerials), expected?.let(DebugResultMarkerTarget::Round)) }
         owned.markers += request
         val sent = when (val result = awaitDeferred("the result marker on the server", request.result)) {
             is AutotestWaitResult.Ready -> result.value

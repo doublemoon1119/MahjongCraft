@@ -4,7 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoomAdmissionState
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoomParticipantIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterParticipantCapture
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.BuiltInAiCharacters

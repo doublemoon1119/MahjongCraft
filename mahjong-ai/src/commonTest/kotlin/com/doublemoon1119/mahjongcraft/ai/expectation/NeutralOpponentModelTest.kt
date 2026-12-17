@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.ai.expectation
 
-import com.doublemoon1119.mahjongcraft.ai.api.extension.ReadingDepth
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.ReadingDepth
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection

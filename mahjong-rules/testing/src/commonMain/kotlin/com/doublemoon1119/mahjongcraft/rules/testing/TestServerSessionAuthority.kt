@@ -7,8 +7,11 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionTim
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.PlayerDecisionTimerFactory
 import com.doublemoon1119.mahjongcraft.flow.server.game.presence.OfflineMatchPause
 import com.doublemoon1119.mahjongcraft.flow.server.game.presence.PlayerPresence
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
+import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.session.ServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
@@ -24,30 +27,35 @@ import kotlin.time.Duration
  *
  * @param store 測試的權威狀態儲存。
  * @param memberships 測試的玩家成員資格。
- * @return 綁定 [store] 與 [memberships] 的權威狀態入口。
+ * @param games 測試的對局倉庫，預設為讀寫 [store] 並驗證內建元件的倉庫。
+ * @param rooms 測試的房間倉庫，預設為讀寫 [store] 的倉庫。
+ * @return 綁定 [store]、[memberships]、[games] 與 [rooms] 的權威狀態入口。
  */
 fun testServerSessionAuthority(
     store: AuthoritativeStateStore,
     memberships: PlayerMembershipRepository = PlayerMembershipRepositoryImpl(),
+    games: GameRepository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry),
+    rooms: RoomRepository = RoomRepositoryImpl(store),
 ): ServerSessionAuthority {
     val clock = object : MonotonicClock {
         override fun now(): Duration = Duration.ZERO
     }
-    val gameRepository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
     val timerManager = GameDecisionTimerManager(
-        gameRepository = gameRepository,
+        gameRepository = games,
         authorityResolver = GameDecisionAuthorityResolver(),
         timerFactory = PlayerDecisionTimerFactory(clock),
         clock = clock,
     )
     val offlinePause = OfflineMatchPause(
-        gameRepository = gameRepository,
+        gameRepository = games,
         presence = PlayerPresence { true },
         clock = clock,
     )
     return ServerSessionAuthority(
         store = store,
         memberships = memberships,
+        games = games,
+        rooms = rooms,
         decisionTimerManager = timerManager,
         decisionAvailabilityService = GameDecisionAvailabilityService(
             busyGate = FakeGamePresentationBusyGate(),

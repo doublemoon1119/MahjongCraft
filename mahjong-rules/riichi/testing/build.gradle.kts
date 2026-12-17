@@ -11,7 +11,7 @@ kotlin {
         commonMain.dependencies {
             // 測試輔助只給測試原始碼使用，正式程式不得依賴這個模組。
             api(project(":mahjong-rules:riichi:mahjong-rules-riichi"))
-            api(project(":testing:testing-mahjong-logic"))
+            api(project(":mahjong-logic:mahjong-logic-testing"))
         }
     }
 }

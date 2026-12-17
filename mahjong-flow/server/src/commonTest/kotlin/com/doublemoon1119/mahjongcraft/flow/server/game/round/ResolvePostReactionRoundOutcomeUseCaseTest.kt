@@ -15,9 +15,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetai
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailField
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailValue
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.PostReactionRoundOutcomeResolver
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.WinSettlementDetailResolver
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.WinSettlementDetailResolverDefinition
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.PostReactionRoundOutcomeResolver
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.WinSettlementDetailResolver
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.WinSettlementDetailResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionCredential
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinSettlementDetailFailureReporter

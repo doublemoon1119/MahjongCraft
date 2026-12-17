@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterBindingKey
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.seating.SeatPlacementContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.seating.v0.SeatPlacementContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.BlockUseInterception
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger

@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.rule
 
-import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.PersistenceDtoDefinition
-import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toDomain
-import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toPersistenceDto
-import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.PersistenceRegistrars
-import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.DtoDefinition
-import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.NetworkDtoRegistrars
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.PersistenceDtoDefinition
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.toDomain
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.toPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0.PersistenceRegistrars
+import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.DtoDefinition
+import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0.NetworkDtoRegistrars
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.MahjongRuleConfigDto
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.rules.riichi.format.persistence.ThreePlayerRiichiRuleConfigPersistenceDto

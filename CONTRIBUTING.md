@@ -60,6 +60,12 @@ kind of change you are making; the rules in them apply even when this file does 
   when they recompile themselves, so ordinary builds do not recompile them every time.
 - When the change touches `build-logic`, including its detekt rules, also run `./gradlew -p build-logic build`.
   The root build compiles `build-logic` but does not run its tests.
+- Before pushing a larger change, run `./gradlew verifyDuplicateCode` with every target selected and
+  `-PmahjongcraftExample=true`. It looks for duplicate code of at least 100 tokens in the production Kotlin
+  sources, identifiers and literals ignored, and fails on any duplicate that
+  [`config/duplicate-code/allowed.txt`](config/duplicate-code/allowed.txt) does not list, or on an entry there
+  that no longer matches any duplicate. Merge a new duplicate, or add an entry with the reason it stays. The
+  full report is in `build/reports/duplicate-code/report.txt`. `build` does not run this check; CI does.
 - CI reruns the same verification for every target on pushes and pull requests, and also builds and tests
   `build-logic` (see [Build](docs/contributing/build.md#continuous-integration)); it does not replace this
   local check.

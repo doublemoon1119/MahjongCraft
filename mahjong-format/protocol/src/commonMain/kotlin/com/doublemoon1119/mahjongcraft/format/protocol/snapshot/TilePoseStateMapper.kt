@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.snapshot
 
-import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.logic.table.TilePoseState
 

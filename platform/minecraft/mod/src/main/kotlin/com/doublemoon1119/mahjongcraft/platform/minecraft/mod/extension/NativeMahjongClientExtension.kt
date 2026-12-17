@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.AiCharacterPreviewRegistrar
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.TablePropPreviewRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.v0.AiCharacterPreviewRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.v0.TablePropPreviewRegistrar
 
 /**
  * 獨立的客戶端擴充入口。由載入器另外找出（Fabric 為 `mahjongcraft:client_extension` entrypoint），不由伺服器掃描。

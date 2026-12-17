@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.room
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigEditorSpec
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationValue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigEditorSpec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationValue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

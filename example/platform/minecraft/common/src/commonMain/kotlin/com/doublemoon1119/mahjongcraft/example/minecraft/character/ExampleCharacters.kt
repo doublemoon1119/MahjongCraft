@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.example.minecraft.character
 
 import com.doublemoon1119.mahjongcraft.example.minecraft.text.ExampleCharacterMessageKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterFace
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterPreview
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterFace
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterPreview
 
 /** 可由各版本轉接層登記的角色描述，不建立實體或查詢世界。 */
 object ExampleCharacters {

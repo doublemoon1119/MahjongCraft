@@ -20,12 +20,12 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.MinecraftKanActionTokenKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionReplayMarker
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.MinecraftMatchAbortReasonIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.EntryEmphasis
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationFieldId
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.StandardWinSettlementLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.text.BuiltInRuleWordingIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.GameActionReplayMarker
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.MinecraftMatchAbortReasonIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.EntryEmphasis
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationFieldId
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.StandardWinSettlementLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.text.v0.BuiltInRuleWordingIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryReplayMarkerClassifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryTileSetAsideDisplayRegistry
@@ -38,7 +38,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.text.RuleWordingRegist
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.minecraftAbortReasonTranslationKey
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.BuiltInGameActionIds as MinecraftBuiltInGameActionIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds as MinecraftBuiltInGameActionIds
 
 /**
  * 將已驗證的單局歷史 DTO 轉成畫面可直接使用的事件呈現模型。

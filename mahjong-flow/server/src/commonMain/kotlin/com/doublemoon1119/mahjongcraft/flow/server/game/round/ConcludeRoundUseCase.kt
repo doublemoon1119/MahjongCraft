@@ -11,7 +11,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.concludedDrawOutcome
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.applyTo
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.abortIfCurrent
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository

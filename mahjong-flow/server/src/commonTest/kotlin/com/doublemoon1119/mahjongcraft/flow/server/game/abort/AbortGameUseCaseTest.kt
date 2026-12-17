@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.abort
 
-import com.doublemoon1119.mahjongcraft.flow.api.event.MatchEndedEvent
-import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettledEvent
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.MatchEndedEvent
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.RoundSettledEvent
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
@@ -17,8 +17,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolution
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionResolution
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.cleanup.AbortNotAdoptedReason
 import com.doublemoon1119.mahjongcraft.flow.server.game.command.ControlledGameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionWriteSource

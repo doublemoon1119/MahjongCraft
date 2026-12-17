@@ -21,7 +21,7 @@ class MinecraftServerConfigTest {
         assertEquals(MinecraftHistoryConfig.DEFAULT_INCLUDE_INTERRUPTED_MATCHES, config.history.includeInterruptedMatches)
         assertEquals(MinecraftHistoryConfig.DEFAULT_MAX_MATCHES, config.history.maxMatches)
         assertEquals(MinecraftHistoryConfig.DEFAULT_RETENTION, config.history.retention)
-        assertEquals(MinecraftHistoryConfig.DEFAULT_MAX_DISK_MIB, config.history.maxDiskMiB)
+        assertEquals(MinecraftSqliteHistoryConfig.DEFAULT_MAX_DISK_MIB, config.history.sqlite.maxDiskMiB)
     }
 
     /** 各破壞政策應依 Room／Game 占用狀態產生固定結果。 */

@@ -2,8 +2,8 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.round
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundContinuationContext
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.WinRoundContinuationResolver
-import com.doublemoon1119.mahjongcraft.flow.server.api.registration.WinRoundContinuationResolverRegistrar
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.WinRoundContinuationResolver
+import com.doublemoon1119.mahjongcraft.flow.server.api.registration.v0.WinRoundContinuationResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.registrationKey
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.requireRegistrable
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.resolutionOrder

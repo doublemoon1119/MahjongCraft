@@ -5,9 +5,9 @@ import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistryImpl
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.BuiltInGameActionIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionVocabulary
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionVocabularyDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.GameActionVocabulary
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.GameActionVocabularyDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.BundledMinecraftMahjongExtensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.literalText

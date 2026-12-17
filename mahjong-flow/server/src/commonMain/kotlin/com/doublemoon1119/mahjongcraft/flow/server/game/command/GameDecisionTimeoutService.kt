@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.command
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationBusyGate
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.DecisionTimeoutHold
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.DecisionTimerHold
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionTimerManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.TimedOutPlayerDecision
@@ -19,6 +20,7 @@ import kotlin.uuid.Uuid
  * @property offlinePause 認領交易內最後一次確認對局沒有因所有真人離線而暫停。null 時不因離線而不認領。
  * @property gameplayAdmission 認領交易內最後一次確認准許遊戲推進。不准許時不認領，逾時的決策留到之後認領。
  * @property timerHold 認領交易內最後一次確認場地的決策計時沒有停住，見 [DecisionTimerHold]。停住時不認領。
+ * @property timeoutHold 認領交易內最後一次確認場地的逾時沒有被擋住，見 [DecisionTimeoutHold]。擋住時不認領，逾時的決策留到之後認領。
  */
 class GameDecisionTimeoutService(
     private val timerManager: GameDecisionTimerManager,
@@ -27,6 +29,7 @@ class GameDecisionTimeoutService(
     private val offlinePause: OfflineMatchPause? = null,
     private val gameplayAdmission: GameplayAdmission,
     private val timerHold: DecisionTimerHold = DecisionTimerHold.NONE,
+    private val timeoutHold: DecisionTimeoutHold = DecisionTimeoutHold.NONE,
 ) {
     /**
      * 處理目前所有已完整逾時的決策：認領逾時並為受影響的對局請求推進，不等待推進完成。
@@ -66,7 +69,7 @@ class GameDecisionTimeoutService(
     }
 
     /**
-     * 交易讀到的對局目前是否可以認領逾時：准許遊戲推進、呈現沒有在播放、計時沒有停住，也沒有因所有真人離線而暫停。只讀已發布的狀態
+     * 交易讀到的對局目前是否可以認領逾時：准許遊戲推進、呈現沒有在播放、計時沒有停住、逾時沒有被擋住，也沒有因所有真人離線而暫停。只讀已發布的狀態
      * 與准許狀態，不查詢世界。
      *
      * @param game 交易讀到的對局。
@@ -75,5 +78,6 @@ class GameDecisionTimeoutService(
     private fun isAvailable(game: Game): Boolean = gameplayAdmission.isOpen() &&
         !busyGate.isBusyFor(game.id, game.matchId) &&
         !timerHold.holds(game.id) &&
+        !timeoutHold.holds(game.id) &&
         offlinePause?.isPaused(game) != true
 }

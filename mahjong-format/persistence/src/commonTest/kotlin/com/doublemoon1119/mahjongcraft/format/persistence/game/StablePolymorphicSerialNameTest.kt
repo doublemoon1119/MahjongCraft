@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.game
 
-import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.HonorPersistenceValue
-import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.SuitPersistenceDto
-import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.TilePersistenceDto
-import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.TypedPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.HonorPersistenceValue
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.SuitPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.TilePersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.TypedPersistenceDto
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject

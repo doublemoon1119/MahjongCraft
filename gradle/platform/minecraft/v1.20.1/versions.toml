@@ -7,9 +7,12 @@
 minecraft = "1.20.1"
 
 # Fabric：編譯依賴
-fabric-loader = "0.19.3"
-fabric-api = "0.92.11+1.20.1"
-fabric-language-kotlin = "1.13.14+kotlin.2.4.20"
+fabric-loader = "0.20.1"
+fabric-api = "0.92.13+1.20.1"
+# Fabric Language Kotlin：以支援的最舊版本編譯（與 require-fabric-language-kotlin 及 targets.toml 的 provided-versions
+# 一致），開發執行與測試載入最新版本，確認新版仍可用。
+fabric-language-kotlin-compile = "1.13.14+kotlin.2.4.20"
+fabric-language-kotlin-dev = "1.14.4+kotlin.2.5.0"
 
 # Fabric：執行相容範圍（fabric.mod.json 的寫法）
 require-fabric-minecraft = "1.20.1"
@@ -28,7 +31,7 @@ oculus = "1.20.1-1.8.0"
 embeddium = "0.3.31+mc1.20.1"
 
 # 共用 mixin 使用的 MixinExtras；與 Fabric Loader 附帶的版本一致，Forge 1.20.1 沒有附帶，由 mod 以 jar-in-jar 附帶。
-mixinextras = "0.5.4"
+mixinextras = "0.5.5"
 
 # Forge：執行相容範圍（mods.toml 的 Maven 版本範圍寫法）
 require-forge-minecraft = "[1.20.1,1.20.2)"
@@ -46,8 +49,8 @@ complementary-reimagined = "r5.10"
 # Iris 打包在自己 JAR 中的程式庫。Loom 為開發環境轉換模組時會拿掉內嵌的程式庫，改由 Maven 依賴提供，
 # 但 Modrinth 的 Iris 沒有宣告這些依賴，所以 iris 組合另外列出；版本與 Iris 內嵌的一致。
 jcpp = "1.4.14"
-glsl-transformer = "2.0.1"
-antlr-runtime = "4.13.1"
+glsl-transformer = "2.0.2"
+antlr-runtime = "4.13.2"
 # recipes 組合的配方檢視模組 JEI。Modrinth 上同一版本號的各載入器檔案是不同版本，以 Modrinth 版本 ID 指定；
 # 行尾註明對應的版本號。使用 15.49.0.194：之後的版本要求 Fabric Loader 0.19.4 以上，本專案使用 0.19.3；
 # Forge 用同一版本，兩個載入器的組合內容一致。
@@ -62,7 +65,8 @@ minecraft = { group = "com.mojang", name = "minecraft", version.ref = "minecraft
 # Fabric
 fabric-loader = { group = "net.fabricmc", name = "fabric-loader", version.ref = "fabric-loader" }
 fabric-api = { group = "net.fabricmc.fabric-api", name = "fabric-api", version.ref = "fabric-api" }
-fabric-language-kotlin = { group = "net.fabricmc", name = "fabric-language-kotlin", version.ref = "fabric-language-kotlin" }
+fabric-language-kotlin-compile = { group = "net.fabricmc", name = "fabric-language-kotlin", version.ref = "fabric-language-kotlin-compile" }
+fabric-language-kotlin-dev = { group = "net.fabricmc", name = "fabric-language-kotlin", version.ref = "fabric-language-kotlin-dev" }
 
 # Forge
 kotlinforforge = { group = "thedarkcolour", name = "kotlinforforge", version.ref = "kotlinforforge" }

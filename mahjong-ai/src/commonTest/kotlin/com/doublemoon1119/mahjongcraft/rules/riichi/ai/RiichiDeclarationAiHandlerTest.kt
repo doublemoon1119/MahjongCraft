@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.ai
 
-import com.doublemoon1119.mahjongcraft.ai.api.extension.ExtensionCommandCandidate
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.ExtensionCommandCandidate
 import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.context
 import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.extensionRegistry
 import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.hand

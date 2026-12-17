@@ -2,9 +2,9 @@ package com.doublemoon1119.mahjongcraft.example.format
 
 import com.doublemoon1119.mahjongcraft.example.format.persistence.ExamplePairingDiscardPilePersistenceDto
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingDiscardPile
-import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.ComponentPersistenceConverter
-import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toDomain
-import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.toPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.ComponentPersistenceConverter
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.toDomain
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.game.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.toDomain

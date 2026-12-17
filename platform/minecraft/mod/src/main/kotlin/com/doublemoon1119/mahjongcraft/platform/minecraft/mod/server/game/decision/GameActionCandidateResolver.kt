@@ -7,8 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.decision.PlayerActionCon
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.playerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.server.game.model.PlayerDecisionOptions
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
+import com.doublemoon1119.mahjongcraft.flow.server.session.ServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
@@ -24,19 +23,23 @@ import kotlin.uuid.Uuid
  * 原本的簡寫，其餘依序加上 `_2`／`_3`……後綴避免碰撞。[Tile.Extension] 沒有簡寫可用，直接用它本身的
  * `namespace:path` 字串當 token。
  *
- * @property gameRepository 權威對局數據倉庫。
+ * @param authority 這個世界 session 的權威狀態、對局、房間與玩家佔用關係，全部屬於同一個 session。
  * @property moduleRegistry 解析對局規則模組的登錄表。
- * @property membershipRepository 玩家目前所在桌子（房間／對局共用同一個 Uuid）的歸屬查詢。
  * @property getPlayerDecisionOptions 查詢完整合法動作、選牌需求與捨牌分析的 Flow use case。
  * @property visibilityPolicy 依本人的讀取權裁切牌面與外觀。
  */
 class GameActionCandidateResolver(
-    private val gameRepository: GameRepository,
+    authority: ServerSessionAuthority,
     private val moduleRegistry: MahjongModuleRegistry,
-    private val membershipRepository: PlayerMembershipRepository,
     private val getPlayerDecisionOptions: GetPlayerDecisionOptionsUseCase,
     private val visibilityPolicy: GameVisibilityPolicy,
 ) {
+    /** [authority] 的對局倉庫。 */
+    private val gameRepository = authority.games
+
+    /** [authority] 的玩家佔用關係。 */
+    private val membershipRepository = authority.memberships
+
     /**
      * 列出玩家目前手牌（含剛摸到的牌）作為捨牌或動作選牌候選。
      *

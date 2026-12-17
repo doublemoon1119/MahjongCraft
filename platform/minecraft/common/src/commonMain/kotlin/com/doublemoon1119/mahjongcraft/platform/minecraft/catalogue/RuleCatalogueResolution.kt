@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogue
 
 /**
  * 目錄解析結果，區分缺少來源與配置不匹配。

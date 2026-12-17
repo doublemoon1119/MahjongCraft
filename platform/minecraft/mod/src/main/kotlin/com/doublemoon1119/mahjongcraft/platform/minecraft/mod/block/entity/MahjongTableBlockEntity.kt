@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.entity
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableController
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableControllerState
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.readNbt
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.writeNbt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableControllerState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.v0.readNbt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.v0.writeNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toMahjongTableFacing
 import net.minecraft.core.BlockPos
 import net.minecraft.nbt.CompoundTag

@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.event
 
-import com.doublemoon1119.mahjongcraft.flow.api.extension.GameEventPublicMarkerResolver
-import com.doublemoon1119.mahjongcraft.flow.api.extension.GameEventPublicMarkerResolverDefinition
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.GameEventPublicMarkerResolver
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.GameEventPublicMarkerResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventPublicMarkerResolverRegistry
 import kotlin.test.Test
 import kotlin.test.assertEquals

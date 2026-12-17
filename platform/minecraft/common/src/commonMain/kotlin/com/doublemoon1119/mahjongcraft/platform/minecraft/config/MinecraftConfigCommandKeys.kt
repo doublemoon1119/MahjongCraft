@@ -8,6 +8,15 @@ object MinecraftConfigCommandKeys {
     /** Server 設定的顯示名稱。 */
     const val SERVER_CONFIG: String = "mahjongcraft.config.server"
 
+    /** 開放規則設定區段的顯示名稱。 */
+    const val SERVER_CONFIG_SECTION_RULES: String = "mahjongcraft.config.section.rules"
+
+    /** 開放的規則欄位。 */
+    const val RULES_SELECTABLE: String = "mahjongcraft.server_config.rules_selectable"
+
+    /** 開放的規則沒有設定、全部開放時顯示的值。 */
+    const val RULES_SELECTABLE_ALL: String = "mahjongcraft.server_config.rules_selectable.all"
+
     /** 斷線玩家設定區段的顯示名稱。 */
     const val SERVER_CONFIG_SECTION_PLAYER_DISCONNECTION: String = "mahjongcraft.config.section.player_disconnection"
 
@@ -336,8 +345,8 @@ object MinecraftConfigCommandKeys {
     /** 歷史資料保留天數欄位。 */
     const val HISTORY_RETENTION_DAYS: String = "mahjongcraft.server_config.history_retention_days"
 
-    /** 歷史資料磁碟空間上限欄位。 */
-    const val HISTORY_MAX_DISK_MIB: String = "mahjongcraft.server_config.history_max_disk_mib"
+    /** SQLite 牌譜資料庫的磁碟空間上限欄位。 */
+    const val HISTORY_SQLITE_MAX_DISK_MIB: String = "mahjongcraft.server_config.history_sqlite_max_disk_mib"
 
     /** 保留斷線玩家座位選項。 */
     const val KEEP_SEAT: String = "mahjongcraft.server_config.option.keep_seat"

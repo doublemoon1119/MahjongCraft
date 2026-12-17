@@ -80,6 +80,13 @@ fun setServerFrozen(server: MinecraftServer, frozen: Boolean): Boolean {
 }
 
 /**
+ * [setServerFrozen] 是否自己把凍結狀態同步給玩家的用戶端。原版的凍結會送出凍結封包。
+ *
+ * @return 一律為 `true`。
+ */
+fun serverFreezeReachesClients(): Boolean = true
+
+/**
  * 設定接收伺服器主迴圈每一輪開頭通知的對象，取代之前的對象。需要在伺服器主執行緒上呼叫。
  *
  * @param server 目前伺服器。

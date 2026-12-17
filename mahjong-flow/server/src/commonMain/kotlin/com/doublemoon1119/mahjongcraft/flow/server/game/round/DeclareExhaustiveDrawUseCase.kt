@@ -7,9 +7,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleContractViolationException
-import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.ScoreChanges
-import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.SettlementExtrasResolver
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.v0.ScoreChanges
+import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.v0.SettlementExtrasResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.abortIfCurrent
 import com.doublemoon1119.mahjongcraft.flow.server.game.declaration.DeclareTsumoUseCase

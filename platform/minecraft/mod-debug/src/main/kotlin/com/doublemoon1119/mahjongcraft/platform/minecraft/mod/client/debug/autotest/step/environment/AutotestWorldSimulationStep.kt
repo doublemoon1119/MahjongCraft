@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.client.game.ClientDecisionTimerState
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.DecisionTimeStatus
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.ActivePlayerDecisionStatus
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.BuiltInGameActionIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepTickLease
@@ -38,7 +38,7 @@ import kotlin.uuid.toKotlinUuid
  * - 單步一次：遊戲時間與主世界時間各前進一個 tick，計時少 50 毫秒；客戶端收到扣掉這一步、仍停住的倒數。
  * - 凍結中把刻速改成每秒 10 刻再解除凍結：客戶端倒數以一半的速率前進，遊戲時間恢復前進；改回每秒 20 刻後速率回到 1。
  * - 結束時不論成敗都解除凍結並改回每秒 20 刻。
- * - 沒有凍結的版本只記錄不適用。
+ * - 沒有原版 `/tick` 指令的版本只記錄不適用。
  */
 internal object AutotestWorldSimulationStep : AutotestStep {
     override val id: String = "world-simulation"
@@ -46,8 +46,8 @@ internal object AutotestWorldSimulationStep : AutotestStep {
     override val tickLease: AutotestStepTickLease = AutotestStepTickLease.NONE
 
     override suspend fun run(context: AutotestContext) {
-        if (context.onServer { server -> serverFrozen(server) } == null) {
-            context.check("This version has no world freeze, so game time follows every server tick", passed = true)
+        if (context.onServer { server -> server.commands.dispatcher.root.getChild(TICK_COMMAND) } == null) {
+            context.check("This version has no vanilla tick command to freeze, step or change the tick rate", passed = true)
             return
         }
         if (!context.check("A game is ready at the table", context.ensureGameRunning())) return
@@ -224,6 +224,9 @@ internal object AutotestWorldSimulationStep : AutotestStep {
             }
         }
     }
+
+    /** 原版凍結、單步與改變刻速的指令名稱。 */
+    private const val TICK_COMMAND = "tick"
 
     /** 凍結後觀察不變的伺服器 tick 數。 */
     private const val HELD_TICKS = 10

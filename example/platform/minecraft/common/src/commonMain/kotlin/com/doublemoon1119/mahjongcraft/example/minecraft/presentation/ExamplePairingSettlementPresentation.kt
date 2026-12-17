@@ -5,18 +5,18 @@ import com.doublemoon1119.mahjongcraft.example.minecraft.text.ExampleMinecraftMe
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailEntry
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuantity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.WinSettlementPresentationTemplateRegistrar
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.BuiltInWinSettlementFieldIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.FallbackWinSettlementDetailTextFormatter
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationContainerStyle
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationFieldId
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.PresentationValue
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementDetailTextFormatter
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementDetailTextFormatterDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementPresentationFieldProviderDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementPresentationTemplate
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.WinSettlementRuleTemplateBindingDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.WinSettlementPresentationTemplateRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.BuiltInWinSettlementFieldIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.FallbackWinSettlementDetailTextFormatter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationContainerStyle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationFieldId
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationValue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementDetailTextFormatter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementDetailTextFormatterDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementPresentationFieldProviderDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementPresentationTemplate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementRuleTemplateBindingDefinition
 
 /**
  * 登記簡易配對麻將使用的胡牌結算模板與付款詳情格式器。

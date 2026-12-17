@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigEditorSpec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigEditorSpec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.PixelIcon
@@ -158,10 +158,7 @@ internal class MultiChoiceScreen(
 
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val layout = layout()
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && layout.isOverScrollbar(mouseX, mouseY)) {
-            if (scroll.beginDrag(mouseY, layout.scrollbar)) init()
-            return true
-        }
+        if (scroll.handlePress(button, layout.isOverScrollbar(mouseX, mouseY), mouseY, layout.scrollbar, ::init)) return true
         if (super.mouseClicked(mouseX, mouseY, button)) return true
         val index = layout.optionAt(mouseX, mouseY)
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && index != null) {
@@ -176,24 +173,15 @@ internal class MultiChoiceScreen(
         return false
     }
 
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && scroll.dragging) {
-            if (scroll.dragTo(mouseY, layout().scrollbar)) init()
-            return true
-        }
-        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
-    }
+    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = scroll.handleDrag(button, mouseY, { layout().scrollbar }, ::init) ||
+        super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
 
     /** 結束選項清單的捲軸拖曳。 */
     override fun endPointerDrags() {
         scroll.endDrag()
     }
 
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        val handled = button == GLFW.GLFW_MOUSE_BUTTON_LEFT && scroll.dragging
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) scroll.endDrag()
-        return handled || super.mouseReleased(mouseX, mouseY, button)
-    }
+    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean = scroll.handleRelease(button) || super.mouseReleased(mouseX, mouseY, button)
 
     /** 放棄這次的勾選並返回房間設定頁。 */
     override fun onClose() {

@@ -21,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AutomatedAdva
 import com.doublemoon1119.mahjongcraft.flow.server.game.cleanup.GameFailureDiagnosticsReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.command.ExtensionGameCommandExecutorRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.command.HumanCommandObserver
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.DecisionTimeoutHold
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.DecisionTimerHold
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.ObserverVenueSynchronizer
 import com.doublemoon1119.mahjongcraft.flow.server.game.presence.MatchAbsenceSettings
@@ -83,6 +84,9 @@ internal class ScopeServerSessionPorts(private val scope: Scope) : ServerSession
         get() = scope.get()
 
     override val coroutineDispatchers: CoroutineDispatchers
+        get() = scope.get()
+
+    override val decisionTimeoutHold: DecisionTimeoutHold
         get() = scope.get()
 
     override val decisionTimerHold: DecisionTimerHold

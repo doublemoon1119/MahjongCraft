@@ -5,6 +5,7 @@ import com.akuleshov7.ktoml.TomlInputConfig
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encodeToString
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.milliseconds
@@ -21,6 +22,9 @@ class MinecraftServerConfigTomlCodec {
             allowEmptyToml = false,
         ),
     )
+
+    /** 設定檔根節點的結構，供測試確認沒有用到 ktoml 的日期時間型別（見 [tomlDateTimeTypes]）。 */
+    internal val descriptor: SerialDescriptor = MinecraftServerConfigTomlDto.serializer().descriptor
 
     /**
      * 將 [content] 解碼並驗證成完整的 [MinecraftServerConfig]。
@@ -55,6 +59,7 @@ class MinecraftServerConfigTomlCodec {
 /**
  * TOML 根節點，只負責穩定的設定檔結構。
  *
+ * @property rules 開放哪些規則的設定。
  * @property playerDisconnection 尚未開始的遊戲之玩家斷線設定。
  * @property inactivePlayers 所有真人都只有逾時代打時結束對局的設定。
  * @property offlinePlayers 所有真人都離線時暫停對局的設定。
@@ -65,6 +70,7 @@ class MinecraftServerConfigTomlCodec {
  */
 @Serializable
 private data class MinecraftServerConfigTomlDto(
+    val rules: RulesTomlDto = RulesTomlDto(),
     @SerialName("player-disconnection")
     val playerDisconnection: PlayerDisconnectionTomlDto = PlayerDisconnectionTomlDto(),
     @SerialName("inactive-players")
@@ -132,6 +138,7 @@ private data class MinecraftServerConfigTomlDto(
         ),
         mahjongTilePhysicalCollisionEnabled = mahjongTile.physicalCollisionEnabled,
         history = history.toConfig(),
+        selectableRuleModuleIds = rules.selectable,
     )
 
     /** 建立反映目前 runtime config 的完整 TOML DTO。 */
@@ -143,6 +150,7 @@ private data class MinecraftServerConfigTomlDto(
          * @return 不額外驗證欄位值的 TOML 資料。
          */
         fun fromConfig(config: MinecraftServerConfig): MinecraftServerConfigTomlDto = MinecraftServerConfigTomlDto(
+            rules = RulesTomlDto(selectable = config.selectableRuleModuleIds),
             playerDisconnection = PlayerDisconnectionTomlDto(
                 policy = config.disconnectedPlayerPolicy.configValue,
                 timeoutSeconds = config.disconnectedPlayerTimeout.inWholeSeconds,
@@ -161,6 +169,16 @@ private data class MinecraftServerConfigTomlDto(
         )
     }
 }
+
+/**
+ * 開放哪些規則的 TOML 欄位。
+ *
+ * @property selectable 可以開新房間、選用與開局的規則模組 ID。空清單代表全部開放。
+ */
+@Serializable
+private data class RulesTomlDto(
+    val selectable: List<String> = emptyList(),
+)
 
 /**
  * 尚未開始的遊戲之玩家斷線 TOML 欄位。
@@ -244,7 +262,7 @@ private data class MahjongTileTomlDto(
  * @property queryRejectionReplyIntervalMilliseconds 同一玩家收到歷史查詢拒絕回覆之間的最短間隔毫秒數。
  * @property maxMatches 最多保留的已完成牌局數量，零表示不限制數量。
  * @property retentionDays 已完成牌局的保留天數，零表示不限制天數。
- * @property maxDiskMiB 歷史資料磁碟空間上限，必須為正值。
+ * @property sqlite 牌譜存在 SQLite 資料庫時才有意義的設定。
  */
 @Serializable
 private data class HistoryTomlDto(
@@ -262,7 +280,7 @@ private data class HistoryTomlDto(
         MinecraftHistoryConfig.DEFAULT_QUERY_REJECTION_REPLY_INTERVAL.inWholeMilliseconds,
     @SerialName("max-matches") val maxMatches: Int = MinecraftHistoryConfig.DEFAULT_MAX_MATCHES,
     @SerialName("retention-days") val retentionDays: Int = MinecraftHistoryConfig.DEFAULT_RETENTION.inWholeDays.toInt(),
-    @SerialName("max-disk-mib") val maxDiskMiB: Long = MinecraftHistoryConfig.DEFAULT_MAX_DISK_MIB,
+    val sqlite: SqliteHistoryTomlDto = SqliteHistoryTomlDto(),
 ) {
     /**
      * 驗證 TOML 欄位並建立歷史資料設定。
@@ -282,7 +300,7 @@ private data class HistoryTomlDto(
             queryRejectionReplyInterval = queryRejectionReplyIntervalMilliseconds.milliseconds,
             maxMatches = maxMatches,
             retention = retentionDays.days,
-            maxDiskMiB = maxDiskMiB,
+            sqlite = MinecraftSqliteHistoryConfig(maxDiskMiB = sqlite.maxDiskMiB),
         )
     } catch (exception: IllegalArgumentException) {
         throw InvalidMinecraftServerConfigException(exception.message ?: "Invalid history configuration", exception)
@@ -307,10 +325,20 @@ private data class HistoryTomlDto(
             queryRejectionReplyIntervalMilliseconds = config.queryRejectionReplyInterval.inWholeMilliseconds,
             maxMatches = config.maxMatches,
             retentionDays = config.retention.inWholeDays.toInt(),
-            maxDiskMiB = config.maxDiskMiB,
+            sqlite = SqliteHistoryTomlDto(maxDiskMiB = config.sqlite.maxDiskMiB),
         )
     }
 }
+
+/**
+ * `[history.sqlite]` 表格：牌譜存在 SQLite 資料庫時才有意義的設定。
+ *
+ * @property maxDiskMiB 資料庫主檔及附屬檔的磁碟空間上限，必須為正值。
+ */
+@Serializable
+private data class SqliteHistoryTomlDto(
+    @SerialName("max-disk-mib") val maxDiskMiB: Long = MinecraftSqliteHistoryConfig.DEFAULT_MAX_DISK_MIB,
+)
 
 /**
  * 將 config 字串驗證並映射到 enum。

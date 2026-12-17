@@ -8,14 +8,14 @@ factories an extension registers, and the registrars it registers them through.
 ## Responsibilities
 
 - Define the extension points for custom actions and commands, rule decisions, post-action and post-reaction
-  outcomes, win settlement details and round continuation, in `flow.server.api.extension`.
-- Define the matching registrars in `flow.server.api.registration`.
+  outcomes, win settlement details and round continuation, in `flow.server.api.extension.v0`.
+- Define the matching registrars in `flow.server.api.registration.v0`.
 
 ## Boundaries
 
 The module holds contracts only. The use cases, coordinators, repositories and registries that call these
 extension points live in [mahjong-flow-server](../server/README.md), which extensions cannot see through
-[mahjong-extension-api](../../mahjong-extension-api/README.md). Its packages are protected public API; see
+[mahjong-extension-api](../../mahjong-extension/api/README.md). Its packages are protected public API; see
 [Public API Compatibility](../../docs/contributing/extensions-and-registries.md#public-api-compatibility).
 
 ## Dependencies

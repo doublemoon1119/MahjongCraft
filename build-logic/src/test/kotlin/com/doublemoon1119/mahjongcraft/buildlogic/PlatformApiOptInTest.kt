@@ -5,7 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** [platformApiOptInAllowed] 的同意範圍與 [isRuleTestFixturesDirectory] 的判斷測試。 */
+/** [platformApiOptInAllowed] 的同意範圍與 [isTestFixturesDirectory] 的判斷測試。 */
 class PlatformApiOptInTest {
     /** MahjongCraft 自己的模組，正式與測試編譯都同意。 */
     @Test
@@ -31,15 +31,18 @@ class PlatformApiOptInTest {
         assertFalse(platformApiOptInAllowed(extensionSide = true, compilation = "compileTestSupportKotlinJvm"))
     }
 
-    /** 規則資料夾下一層的 `testing` 與 `mahjong-rules/testing` 是規則的測試輔助模組。 */
+    /** 模組群組下一層與規則資料夾下一層的 `testing` 是測試輔助模組；更深的或其他名稱的不是。 */
     @Test
-    fun `rule test fixtures directory is the testing folder directly under a rule`() {
+    fun `test fixtures directory is a testing folder under a module group or a rule`() {
         val root = Path.of("repo")
-        assertTrue(isRuleTestFixturesDirectory(root, root.resolve("mahjong-rules/riichi/testing")))
-        assertTrue(isRuleTestFixturesDirectory(root, root.resolve("mahjong-rules/testing")))
-        assertFalse(isRuleTestFixturesDirectory(root, root.resolve("mahjong-rules")))
-        assertFalse(isRuleTestFixturesDirectory(root, root.resolve("mahjong-rules/riichi/rule")))
-        assertFalse(isRuleTestFixturesDirectory(root, root.resolve("mahjong-rules/riichi/platform/minecraft/testing")))
-        assertFalse(isRuleTestFixturesDirectory(root, root.resolve("testing/mahjong-logic")))
+        assertTrue(isTestFixturesDirectory(root, root.resolve("mahjong-rules/riichi/testing")))
+        assertTrue(isTestFixturesDirectory(root, root.resolve("mahjong-rules/testing")))
+        assertTrue(isTestFixturesDirectory(root, root.resolve("mahjong-logic/testing")))
+        assertTrue(isTestFixturesDirectory(root, root.resolve("mahjong-flow/testing")))
+        assertFalse(isTestFixturesDirectory(root, root.resolve("testing")))
+        assertFalse(isTestFixturesDirectory(root, root.resolve("mahjong-rules")))
+        assertFalse(isTestFixturesDirectory(root, root.resolve("mahjong-rules/riichi/rule")))
+        assertFalse(isTestFixturesDirectory(root, root.resolve("mahjong-logic/logic")))
+        assertFalse(isTestFixturesDirectory(root, root.resolve("mahjong-rules/riichi/platform/minecraft/testing")))
     }
 }

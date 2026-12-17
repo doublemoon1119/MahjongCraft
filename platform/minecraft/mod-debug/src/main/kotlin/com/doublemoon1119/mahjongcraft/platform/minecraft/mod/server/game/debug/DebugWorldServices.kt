@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.history.DebugHistoryCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.history.HistoryGenerationController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugDealOccupantProbe
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugDecisionTimeoutHold
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugDecisionTimerHold
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugDrawAttempts
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugEntitySpawnFault
@@ -74,6 +75,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPr
  * @property winPresentationProbe 讓自動測試在和牌演出步驟注入失敗並讀取觀察結果。
  * @property drawAttempts 讓自動測試把一次流局演出的觀察與故障綁定到它等待的那一次。
  * @property decisionTimerHold 讓自動測試停住指定場地的決策計時。
+ * @property decisionTimeoutHold 讓自動測試擋住指定場地的逾時認領，計時與提示照常。
  * @property resultMarkers 讓自動測試在一段結果封包都已排出之後收到標記。
  * @property decisionAvailability 讓自動測試在停住決策計時之後校正一次場地的計時。
  * @property tableTickRecorder 讓自動測試讀取伺服器每一刻記下的牌桌演出變化。
@@ -117,6 +119,7 @@ internal class DebugWorldServices(
     val winPresentationProbe: DebugWinPresentationProbe,
     val drawAttempts: DebugDrawAttempts,
     val decisionTimerHold: DebugDecisionTimerHold,
+    val decisionTimeoutHold: DebugDecisionTimeoutHold,
     val resultMarkers: DebugResultMarkers,
     val decisionAvailability: GameDecisionAvailabilityService,
     val tableTickRecorder: DebugTableTickRecorder,

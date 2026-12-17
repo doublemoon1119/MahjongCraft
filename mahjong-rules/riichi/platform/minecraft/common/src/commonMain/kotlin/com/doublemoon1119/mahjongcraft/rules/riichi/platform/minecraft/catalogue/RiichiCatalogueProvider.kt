@@ -1,13 +1,13 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.catalogue
 
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.BuiltInRuleCatalogueCategoryIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogue
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueCategory
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueEntry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueEntryKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueLabel
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.RuleCatalogueProvider
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.BuiltInRuleCatalogueCategoryIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueCategory
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueEntry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueEntryKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueLabel
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueProvider
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiFamilyRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds

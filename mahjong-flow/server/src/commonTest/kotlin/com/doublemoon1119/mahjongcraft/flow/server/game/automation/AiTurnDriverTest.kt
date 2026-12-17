@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.automation
 
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
-import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
-import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionPhase
-import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategy
-import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinition
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.AiDecisionContext
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.AiDecisionPhase
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.MahjongAiStrategy
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.MahjongAiStrategyDefinition
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand

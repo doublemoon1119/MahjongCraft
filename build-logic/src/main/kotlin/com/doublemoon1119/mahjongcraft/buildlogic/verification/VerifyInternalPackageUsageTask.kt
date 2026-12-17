@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.buildlogic.verification
 
-import com.doublemoon1119.mahjongcraft.buildlogic.isRuleTestFixturesModule
+import com.doublemoon1119.mahjongcraft.buildlogic.isTestFixturesModule
 import com.doublemoon1119.mahjongcraft.buildlogic.publicapi.referencedTypes
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
@@ -71,7 +71,7 @@ internal fun isForeignInternalType(type: String, ownPackages: Set<String>): Bool
  * @param mainClasses 正式程式編譯出的 class 目錄。
  */
 internal fun Project.registerInternalPackageUsageCheck(mainClasses: () -> FileCollection) {
-    if (isCoreProject(path) || path.startsWith(":testing:") || isRuleTestFixturesModule()) return
+    if (isCoreProject(path) || isTestFixturesModule()) return
     val verify = tasks.register("verifyInternalPackageUsage", VerifyInternalPackageUsageTask::class.java) {
         group = "verification"
         description = "Verifies that production code does not use another module's internal packages."

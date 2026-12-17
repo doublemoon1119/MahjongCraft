@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.settlement
 
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.RoundOutcomeDisplayNameDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.RoundOutcomeDisplayNameDefinition
 /** [RoundOutcomeDisplayNameRegistry] 的記憶體實作。 */
 class RoundOutcomeDisplayNameRegistryImpl : RoundOutcomeDisplayNameRegistry {
     /** 特殊本局結果 ID 對應的本地化名稱。 */

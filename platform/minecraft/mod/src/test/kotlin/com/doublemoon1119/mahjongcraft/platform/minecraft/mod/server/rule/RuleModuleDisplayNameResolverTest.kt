@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.rule
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.rule.RuleModuleDisplayNameDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.rule.v0.RuleModuleDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistryImpl
 import kotlin.test.Test
 import kotlin.test.assertEquals

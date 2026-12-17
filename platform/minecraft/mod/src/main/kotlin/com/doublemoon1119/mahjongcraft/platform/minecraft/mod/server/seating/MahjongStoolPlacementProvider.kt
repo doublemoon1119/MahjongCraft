@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.seating.SeatPlacementContext
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.seating.SeatPlacementProvider
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.seating.v0.SeatPlacementContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.seating.v0.SeatPlacementProvider
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongStoolBlock
 import net.minecraft.world.item.BlockItem
 import net.minecraft.world.item.ItemStack

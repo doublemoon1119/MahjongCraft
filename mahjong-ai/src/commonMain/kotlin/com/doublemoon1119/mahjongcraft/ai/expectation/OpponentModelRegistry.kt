@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.ai.expectation
 
-import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModel
-import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModelDefinition
-import com.doublemoon1119.mahjongcraft.ai.api.extension.ReadingDepth
-import com.doublemoon1119.mahjongcraft.ai.api.extension.ThreatEstimate
-import com.doublemoon1119.mahjongcraft.ai.api.registration.OpponentModelRegistrar
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.OpponentModel
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.OpponentModelDefinition
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.ReadingDepth
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.ThreatEstimate
+import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.OpponentModelRegistrar
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule

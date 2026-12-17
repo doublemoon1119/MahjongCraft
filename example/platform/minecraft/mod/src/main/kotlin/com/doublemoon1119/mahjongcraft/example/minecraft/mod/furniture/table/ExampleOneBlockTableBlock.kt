@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.table
 
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.ExampleEntityBlock
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.MahjongTableStructureBlock
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.MahjongTables
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.v0.MahjongTableStructureBlock
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.v0.MahjongTables
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.world.InteractionResult

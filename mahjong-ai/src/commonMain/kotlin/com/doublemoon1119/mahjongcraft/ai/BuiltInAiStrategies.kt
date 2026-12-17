@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.ai
 
-import com.doublemoon1119.mahjongcraft.ai.api.expectation.InformationLevel
-import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinition
-import com.doublemoon1119.mahjongcraft.ai.api.registration.MahjongAiStrategyRegistrar
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.v0.InformationLevel
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.MahjongAiStrategyDefinition
+import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.MahjongAiStrategyRegistrar
 import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectedValueAiStrategy
 
 /**

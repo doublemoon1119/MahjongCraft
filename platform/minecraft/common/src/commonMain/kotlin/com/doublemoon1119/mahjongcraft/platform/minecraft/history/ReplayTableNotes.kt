@@ -4,8 +4,8 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayW
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.RoundInfoLine
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLine
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineCodec
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray

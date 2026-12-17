@@ -5,19 +5,24 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModRegistra
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.RegisteredEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.stick.MahjongScoringStickDenomination
 import com.doublemoon1119.mahjongcraft.platform.minecraft.stick.MahjongScoringStickItemData
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MahjongTileItemData
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import net.minecraft.core.Registry
+import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.Registries
+import net.minecraft.nbt.CompoundTag
 import net.minecraft.resources.ResourceKey
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.CreativeModeTab
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
+import net.minecraft.world.item.component.CustomData
 import java.io.File
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -52,6 +57,42 @@ class ItemStackFieldsTest {
             stick.storeScoringStickDenomination(MahjongScoringStickItemData.write(denomination))
             assertEquals(denomination, MahjongScoringStickItemData.read(stick.storedScoringStickDenomination()))
         }
+    }
+
+    /** 從 1.20.5 之前的版本升級、欄位在 `minecraft:custom_data` 的物品：讀取時搬回自己的元件並刪除舊標籤，其他自訂資料保留。 */
+    @Test
+    fun `upgraded items move their old tags into the components`() {
+        val tile = ItemStack(Items.STONE)
+        CustomData.set(DataComponents.CUSTOM_DATA, tile, CompoundTag().apply { putString(MahjongTileItemData.TILE_KEY, "m5") })
+        val stick = ItemStack(Items.STONE)
+        CustomData.set(
+            DataComponents.CUSTOM_DATA,
+            stick,
+            CompoundTag().apply {
+                putString(MahjongScoringStickItemData.DENOMINATION_KEY, "thousand")
+                putInt("other", 1)
+            },
+        )
+
+        assertEquals("m5", tile.storedTileAssetKey())
+        assertFalse(tile.has(DataComponents.CUSTOM_DATA), "The emptied custom data stays on the tile")
+        assertEquals("m5", tile.storedTileAssetKey())
+        assertEquals("thousand", stick.storedScoringStickDenomination())
+        assertEquals(CompoundTag().apply { putInt("other", 1) }, stick.get(DataComponents.CUSTOM_DATA)?.copyTag())
+    }
+
+    /** 自己的元件有值時不讀舊標籤；舊標籤型別不對時當作沒有。 */
+    @Test
+    fun `own components win and malformed old tags are ignored`() {
+        val tile = ItemStack(Items.STONE)
+        tile.storeTileAssetKey("p1")
+        CustomData.set(DataComponents.CUSTOM_DATA, tile, CompoundTag().apply { putString(MahjongTileItemData.TILE_KEY, "m5") })
+        val malformed = ItemStack(Items.STONE)
+        CustomData.set(DataComponents.CUSTOM_DATA, malformed, CompoundTag().apply { putInt(MahjongTileItemData.TILE_KEY, 5) })
+
+        assertEquals("p1", tile.storedTileAssetKey())
+        assertTrue(tile.has(DataComponents.CUSTOM_DATA))
+        assertNull(malformed.storedTileAssetKey())
     }
 
     /** 進度圖示引用的資料元件都是這裡登記的元件，改名時圖示不會悄悄失效。 */

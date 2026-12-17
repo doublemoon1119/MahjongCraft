@@ -1,9 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.environment
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.format.protocol.message.RoomActionDto
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftModMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.breaking.AutotestBlockAcks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
@@ -23,6 +24,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.exe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.DebugClientLevelAccess
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEventRouter
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.core.registries.BuiltInRegistries
@@ -44,6 +50,8 @@ import kotlin.uuid.toKotlinUuid
  * - 開始前中止本機玩家還坐在其中的對局，讓它回到房間：前面的步驟可能留下進行中的對局，玩家同時只能屬於一個場地。
  * - 同一條連線上死亡並重生：伺服器上的玩家物件換了，連線處理器不變。
  * - 重生後送出真的開房封包：伺服器照常處理，房間有這位玩家。
+ * - 放桌與開房期間伺服器設定只開放台麻：右鍵開啟房間畫面時，用戶端收到的開放規則只有台麻；新房間不用原本預設的日麻，改用台麻；
+ *   房主把房間改成日麻被拒絕，房間仍是台麻。之後（包括檢查失敗而提早結束時）還原伺服器設定。
  * - 就緒時破壞有房間的麻將桌：伺服器處理這次要求時的判斷為拒絕，方塊仍在；破壞一般方塊的判斷為允許，方塊移除；在判斷之前就取消的
  *   要求以「沒有判斷」完成。每次破壞都有伺服器處理完的結果與用戶端套用確認兩段有名稱的等待。
  * - 這個步驟沒有驗證的（由共用層以真的玩家表與可控排程的單元測試涵蓋）：
@@ -74,7 +82,9 @@ internal object AutotestConnectionStep : AutotestStep {
         context.check("Respawning replaces the server player object", after != null && after.first !== playerBefore)
         context.check("Respawning keeps the same connection handler", after?.second === connectionBefore)
 
-        val tableId = placeTableAndOpenRoom(context) ?: return
+        val tableId = withOnlyTaiwanOpen(context) {
+            placeTableAndOpenRoom(context)?.takeIf { checkClosedRuleRejected(context, it) }
+        } ?: return
         breakTableAndStone(context, tableId)
     }
 
@@ -101,6 +111,8 @@ internal object AutotestConnectionStep : AutotestStep {
         client.gameMode?.useItemOn(player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(TABLE), Direction.UP, TABLE, false))
         if (!context.check("Right-clicking the table opens the room screen", context.waitUntil { client.screen is RoomScreen })) return null
         val tableId = checkNotNull(client.screen as? RoomScreen).tableId
+        val openRules = GlobalContext.get().get<ClientMahjongStateStore>().selectableRuleModuleIds(tableId)
+        if (!context.check("The table open reply lists only the rules the server opens", openRules == listOf(TaiwanRuleModuleIds.TAIWAN), "$openRules")) return null
         client.setScreen(null)
         if (!context.clearInventory()) return null
         val koin = GlobalContext.get()
@@ -117,7 +129,44 @@ internal object AutotestConnectionStep : AutotestStep {
         MahjongChannels.roomAction.sendToServer(json, RoomActionDto.Create(tableId.toString()))
         val inRoom = context.waitUntil { koin.get<ClientMahjongStateStore>().roomSnapshot(tableId)?.isInRoom == true }
         val detail = context.onServer { server -> "rooms with the player ${roomsWith(server, playerId)}, room at $tableId ${AutotestWorldServices.services(server).authoritativeStore.state.value.rooms[tableId]?.playerIds}" }
-        return tableId.takeIf { context.check("A real room packet after respawning creates a room with the player", inRoom, detail) }
+        if (!context.check("A real room packet after respawning creates a room with the player", inRoom, detail)) return null
+        val rule = context.onServer { server -> AutotestWorldServices.services(server).authoritativeStore.state.value.rooms[tableId]?.gameConfig?.ruleConfig }
+        return tableId.takeIf { context.check("A new room uses the first open rule when the default rule is closed", rule is TaiwanRuleConfig, rule?.let { it::class.simpleName }) }
+    }
+
+    /**
+     * 伺服器設定只開放台麻時執行 [block]，結束後（包括失敗或取消時）還原原本的設定。
+     *
+     * @param context 自動測試的環境。
+     * @param block 只開放台麻時的內容。
+     * @return [block] 的結果。
+     */
+    private suspend fun <T> withOnlyTaiwanOpen(context: AutotestContext, block: suspend () -> T): T {
+        val original = context.onServer { server ->
+            val configState = AutotestWorldServices.services(server).configState
+            configState.current.also { configState.replace(it.copy(selectableRuleModuleIds = listOf(TaiwanRuleModuleIds.TAIWAN))) }
+        }
+        return try {
+            block()
+        } finally {
+            withContext(NonCancellable) { context.onServer { server -> AutotestWorldServices.services(server).configState.replace(original) } }
+        }
+    }
+
+    /**
+     * 房主把房間改成沒開放的日麻，確認伺服器拒絕、房間仍是台麻。
+     *
+     * @param context 自動測試的環境。
+     * @param tableId 房間所在的桌子。
+     * @return 被拒絕時為 true。
+     */
+    private suspend fun checkClosedRuleRejected(context: AutotestContext, tableId: Uuid): Boolean {
+        val playerId = checkNotNull(context.client.player).uuid
+        val riichi = GameConfig(RiichiRuleConfig())
+        val job = context.onServer { server -> AutotestWorldServices.services(server).roomService.updateConfig(checkNotNull(server.playerList.getPlayer(playerId)), riichi) }
+        if (!context.awaitJob("The request to switch to a closed rule finishes", job)) return false
+        val rule = context.onServer { server -> AutotestWorldServices.services(server).authoritativeStore.state.value.rooms[tableId]?.gameConfig?.ruleConfig }
+        return context.check("Switching the room to a closed rule is rejected", rule is TaiwanRuleConfig, rule?.let { it::class.simpleName })
     }
 
     /**

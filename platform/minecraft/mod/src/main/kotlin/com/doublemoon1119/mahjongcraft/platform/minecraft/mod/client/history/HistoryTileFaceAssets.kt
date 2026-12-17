@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
-import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.NetworkDtoConverter
+import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.NetworkDtoConverter
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.toDomain
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView

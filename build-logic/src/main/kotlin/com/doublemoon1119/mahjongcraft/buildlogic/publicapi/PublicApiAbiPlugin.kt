@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.buildlogic.publicapi
 
 import com.doublemoon1119.mahjongcraft.buildlogic.PLATFORM_API_MARKER
-import com.doublemoon1119.mahjongcraft.buildlogic.isRuleTestFixturesModule
+import com.doublemoon1119.mahjongcraft.buildlogic.isTestFixturesModule
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTargetCatalog
 import java.io.File
 import org.gradle.api.Plugin
@@ -95,7 +95,7 @@ private fun Project.extensionSideAllowedPackagePrefixes(): List<String>? {
     val directory = projectDir.toPath()
     if (directory.startsWith(root.resolve(EXAMPLE_DIRECTORY))) return listOf(EXAMPLE_PACKAGE_PREFIX)
     val rulesDirectory = root.resolve(RULES_DIRECTORY)
-    if (!directory.startsWith(rulesDirectory) || directory == rulesDirectory || isRuleTestFixturesModule()) return null
+    if (!directory.startsWith(rulesDirectory) || directory == rulesDirectory || isTestFixturesModule()) return null
     val rule = rulesDirectory.relativize(directory).getName(0).toString()
     return listOf("$RULES_PACKAGE_PREFIX$rule/")
 }

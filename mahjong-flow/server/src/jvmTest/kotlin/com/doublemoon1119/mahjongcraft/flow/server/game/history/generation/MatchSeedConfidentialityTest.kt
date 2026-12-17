@@ -13,7 +13,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordi
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayCodec
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
-import com.doublemoon1119.mahjongcraft.rules.testing.seededRandomMoveHeadlessHistoryRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.seededRandomMoveHeadlessFlowRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import kotlinx.coroutines.test.runTest
 import java.util.Base64
@@ -34,7 +34,7 @@ class MatchSeedConfidentialityTest {
         val forms = seedForms(seed)
         val runtime = HeadlessFlowHistoryRuntime.create(
             scenario = TestHeadlessHistoryScenarios.RIICHI_EAST,
-            registries = seededRandomMoveHeadlessHistoryRegistries(SEED),
+            registries = seededRandomMoveHeadlessFlowRegistries(SEED),
             decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default),
             matchSeed = seed,
         )

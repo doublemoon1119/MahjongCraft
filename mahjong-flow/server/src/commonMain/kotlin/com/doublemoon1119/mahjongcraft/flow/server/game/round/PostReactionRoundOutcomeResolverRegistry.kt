@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.round
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ResolvedRoundOutcome
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.PostReactionRoundOutcomeResolver
-import com.doublemoon1119.mahjongcraft.flow.server.api.registration.PostReactionRoundOutcomeResolverRegistrar
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.PostReactionRoundOutcomeResolver
+import com.doublemoon1119.mahjongcraft.flow.server.api.registration.v0.PostReactionRoundOutcomeResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.registrationKey
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule

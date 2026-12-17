@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.MatchOwnedTableProp
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.v0.MatchOwnedTableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedMatchNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTableNbt

@@ -1,0 +1,21 @@
+public abstract interface class com/doublemoon1119/mahjongcraft/extension/MahjongExtension {
+	public abstract fun getId ()Ljava/lang/String;
+	public fun registerAiStrategies (Lcom/doublemoon1119/mahjongcraft/ai/api/registration/v0/MahjongAiStrategyRegistrar;)V
+	public fun registerComponents (Lcom/doublemoon1119/mahjongcraft/logic/api/registration/v0/ComponentRegistrar;)V
+	public fun registerGameActionAiHandlers (Lcom/doublemoon1119/mahjongcraft/ai/api/registration/v0/ExtensionGameActionAiRegistrar;)V
+	public fun registerGameActionCommandFactories (Lcom/doublemoon1119/mahjongcraft/flow/server/api/registration/v0/ExtensionGameActionCommandFactoryRegistrar;)V
+	public fun registerGameCommandHandlers (Lcom/doublemoon1119/mahjongcraft/flow/server/api/registration/v0/ExtensionGameCommandExecutorRegistrar;)V
+	public fun registerGameEventPublicMarkerResolvers (Lcom/doublemoon1119/mahjongcraft/flow/api/registration/v0/GameEventPublicMarkerResolverRegistrar;)V
+	public abstract fun registerNetworkDtos (Lcom/doublemoon1119/mahjongcraft/format/protocol/api/registration/v0/NetworkDtoRegistrars;)V
+	public fun registerOpponentModels (Lcom/doublemoon1119/mahjongcraft/ai/api/registration/v0/OpponentModelRegistrar;)V
+	public abstract fun registerPersistenceDtos (Lcom/doublemoon1119/mahjongcraft/format/persistence/api/registration/v0/PersistenceRegistrars;)V
+	public fun registerPostActionExhaustiveDrawResolvers (Lcom/doublemoon1119/mahjongcraft/flow/server/api/registration/v0/PostActionExhaustiveDrawResolverRegistrar;)V
+	public fun registerPostReactionRoundOutcomeResolvers (Lcom/doublemoon1119/mahjongcraft/flow/server/api/registration/v0/PostReactionRoundOutcomeResolverRegistrar;)V
+	public fun registerRuleDecisionResolvers (Lcom/doublemoon1119/mahjongcraft/flow/server/api/registration/v0/RuleDecisionResolverRegistrar;)V
+	public abstract fun registerRuleModules (Lcom/doublemoon1119/mahjongcraft/logic/api/registration/v0/MahjongModuleRegistrar;)V
+	public fun registerTileTypes (Lcom/doublemoon1119/mahjongcraft/logic/api/registration/v0/TileTypeRegistrar;)V
+	public fun registerWinCelebrationCueResolvers (Lcom/doublemoon1119/mahjongcraft/flow/api/registration/v0/WinCelebrationCueResolverRegistrar;)V
+	public fun registerWinRoundContinuationResolvers (Lcom/doublemoon1119/mahjongcraft/flow/server/api/registration/v0/WinRoundContinuationResolverRegistrar;)V
+	public fun registerWinSettlementDetailResolvers (Lcom/doublemoon1119/mahjongcraft/flow/server/api/registration/v0/WinSettlementDetailResolverRegistrar;)V
+}
+

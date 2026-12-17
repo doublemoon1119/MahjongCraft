@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.example.minecraft.mod
 
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.table.ExampleHandRevealChipTablePropKind
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.TablePropPreviewRegistrar
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.TablePropPreviewDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.v0.TablePropPreviewRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.v0.TablePropPreviewDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropKindRegistryImpl
 import kotlin.test.Test
 import kotlin.test.assertEquals

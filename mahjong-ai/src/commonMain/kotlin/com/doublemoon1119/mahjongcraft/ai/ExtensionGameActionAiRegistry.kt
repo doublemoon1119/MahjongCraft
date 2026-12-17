@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.ai
 
-import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
-import com.doublemoon1119.mahjongcraft.ai.api.extension.ExtensionCommandCandidate
-import com.doublemoon1119.mahjongcraft.ai.api.extension.ExtensionGameActionAiDefinition
-import com.doublemoon1119.mahjongcraft.ai.api.extension.ExtensionGameActionAiHandler
-import com.doublemoon1119.mahjongcraft.ai.api.registration.ExtensionGameActionAiRegistrar
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.AiDecisionContext
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.ExtensionCommandCandidate
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.ExtensionGameActionAiDefinition
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.ExtensionGameActionAiHandler
+import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.ExtensionGameActionAiRegistrar
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import kotlin.reflect.KClass

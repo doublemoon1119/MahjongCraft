@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.di
 
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.ExtensionGameCommandContext
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.ExtensionGameCommandContext
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.AbortGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.action.GameActionCommandMapper
@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.command.GameDecisionTime
 import com.doublemoon1119.mahjongcraft.flow.server.game.command.GameFlowCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaims
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.AutomaticDecisionEvaluator
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.DecisionTimeoutHold
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.DecisionTimerHold
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.DecisionTimerSampleSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.EndContinuationPresentationWaitUseCase
@@ -88,6 +89,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.WorldScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.AiDecisionTimeoutOverrides
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DecisionTimeoutHolds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DecisionTimerHolds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.report.AiDecisionObservers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
@@ -138,6 +140,7 @@ val worldScopeModule: Module = module {
         scoped<GameDecisionAuthorityResolver> { get<ServerSession>().gameDecisionAuthorityResolver }
         scoped<GameDecisionAvailabilityService> { get<ServerSession>().gameDecisionAvailabilityService }
         scoped<DecisionTimerHolds>() bind DecisionTimerHold::class
+        scoped<DecisionTimeoutHolds>() bind DecisionTimeoutHold::class
         scoped<GameDecisionTimeoutService> { get<ServerSession>().gameDecisionTimeoutService }
         scoped<GameDecisionTimerManager> { get<ServerSession>().gameDecisionTimerManager } bind DecisionTimerSampleSource::class
         scoped<HandSortPreferenceStore> { get<ServerSession>().handSortPreferenceStore }

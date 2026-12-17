@@ -17,7 +17,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             // 公開簽章使用這兩個模組的型別。
-            api(project(":mahjong-logic"))
+            api(project(":mahjong-logic:mahjong-logic"))
             api(project(":mahjong-flow:mahjong-flow-common"))
         }
     }

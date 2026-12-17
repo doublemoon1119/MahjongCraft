@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.room
 
-import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
@@ -9,7 +8,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallLayout
 import com.doublemoon1119.mahjongcraft.logic.table.opening.RoundOpeningContext
 import com.doublemoon1119.mahjongcraft.logic.table.opening.RoundOpeningProcedure
 import com.doublemoon1119.mahjongcraft.logic.table.opening.RoundOpeningStep
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftTestExtensions
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
@@ -148,7 +147,7 @@ class RulePresentationRequirementsTest {
      * @return 內建設定呈現 registry。
      */
     private fun bundledPresentations(): GameConfigPresentationRegistry = GameConfigPresentationRegistryImpl(
-        ruleDecisionResolvers = RuleDecisionResolverRegistry(),
+        ruleDecisionDefaults = RuleDecisionDefaults.NONE,
     ).apply {
         BundledMinecraftTestExtensions.all.forEach { it.registerGameConfigPresentations(this) }
     }
@@ -171,7 +170,7 @@ class RulePresentationRequirementsTest {
      * @return 設定呈現 registry。
      */
     private fun presentations(vararg definitions: GameConfigPresentationDefinition): GameConfigPresentationRegistry = GameConfigPresentationRegistryImpl(
-        ruleDecisionResolvers = RuleDecisionResolverRegistry(),
+        ruleDecisionDefaults = RuleDecisionDefaults.NONE,
     ).apply { definitions.forEach(::register) }
 
     /**

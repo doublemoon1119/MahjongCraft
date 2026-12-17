@@ -61,6 +61,9 @@
   - `targets.toml` declares that version's platform targets. The build reads every such file and fails
     when two files declare the same target ID. A target whose build tools need a JDK other than its
     `java-toolchain` lists it in `additional-java-toolchains`; CI installs only the JDKs a target declares.
+    A target whose worlds must open those of older targets lists them under `upgrade-from`; each pair gets a
+    world upgrade test, and `writeCiTargetMatrix` writes them as a second matrix,
+    `build/ci/upgrade-matrix.json`.
   - `versions.toml`, when present, holds that version's dependencies and runtime requirements as a separate
     catalog. Each platform's build guide names its catalogs.
 - Catalog names use lowercase words joined by `-`, never camelCase, so Gradle accessors stay predictable,

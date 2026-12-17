@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.player
 
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.PublicPlayerIndicatorDisplay
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.PublicPlayerIndicatorDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PublicPlayerIndicatorDisplay
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PublicPlayerIndicatorDisplayDefinition
 /** [PublicPlayerIndicatorDisplayRegistry] 的記憶體實作。 */
 class PublicPlayerIndicatorDisplayRegistryImpl : PublicPlayerIndicatorDisplayRegistry {
     private val displays = mutableMapOf<String, PublicPlayerIndicatorDisplay>()

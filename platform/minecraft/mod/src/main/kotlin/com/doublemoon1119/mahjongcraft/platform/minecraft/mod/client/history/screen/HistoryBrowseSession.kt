@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen
 
+import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.format.protocol.config.GameConfigDto
 import com.doublemoon1119.mahjongcraft.format.protocol.config.toDomain
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkDtoRegistries
@@ -11,7 +12,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundState
 import com.doublemoon1119.mahjongcraft.logic.base.TileOrder
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.MinecraftTileSetAppearanceDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileSetAppearanceDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogueBrowseContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryDiscardMarkerDisplayRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryTileSetAsideDisplayRegistry
@@ -48,8 +49,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.Screen
-import kotlin.time.TimeMark
-import kotlin.time.TimeSource
+import kotlin.time.Duration
 
 /**
  * 同一次歷史瀏覽的畫面導航與工作生命週期。
@@ -79,6 +79,7 @@ import kotlin.time.TimeSource
  * @param initialMatchId 聊天入口指定的對局。null 表示一般列表。
  * @property onClosed 通知開啟控制器解除此 session。
  * @param requestGate 同一 client 連線共用的歷史查詢送出 gate。
+ * @property clock 查詢節流、保存狀態冷卻與畫面提示計時的時鐘。
  */
 internal class HistoryBrowseSession(
     transport: HistoryQueryTransport,
@@ -106,15 +107,16 @@ internal class HistoryBrowseSession(
     initialMatchId: String?,
     private val onClosed: () -> Unit,
     requestGate: ClientHistoryRequestGate,
+    val clock: MonotonicClock,
 ) {
     /** 此瀏覽獨立的主執行緒工作。 */
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
 
     /** 指定結算對局的保存狀態監看器。 */
-    val archiveStatusController = HistoryArchiveStatusController(archiveStatus, scope, requestGate = requestGate)
+    val archiveStatusController = HistoryArchiveStatusController(archiveStatus, scope, requestGate = requestGate, now = clock::now)
 
     /** 列表、摘要、規則設定與單局內容共用的權威查詢結果。 */
-    val controller = HistoryBrowseController(transport = transport, parentScope = scope, json = NetworkJson(networkRegistries), requestGate = requestGate, beforeDetailQuery = {
+    val controller = HistoryBrowseController(transport = transport, parentScope = scope, json = NetworkJson(networkRegistries), requestGate = requestGate, now = clock::now, beforeDetailQuery = {
         archiveMonitoringPaused = true
         archiveStatusController.pause()
     })
@@ -294,7 +296,7 @@ internal class HistoryBrowseSession(
     private var archiveStatusStarted = false
 
     /** 保存完成回覆後的准入冷卻起點，避免自動刷新與狀態查詢相撞。 */
-    private var archiveSavedAt: TimeMark? = null
+    private var archiveSavedAt: Duration? = null
 
     /** 建立首次列表並只查詢一次。 */
     fun open() {
@@ -525,8 +527,8 @@ internal class HistoryBrowseSession(
             archiveStatusController.view.value == HistoryArchiveStatusView.Resolved(HistoryArchiveStatusDto.SAVED) &&
             controller.state.value.list.status != HistoryBrowseStatus.Loading
         ) {
-            val savedAt = archiveSavedAt ?: TimeSource.Monotonic.markNow().also { archiveSavedAt = it }
-            if (savedAt.elapsedNow() >= controller.minimumInterval && controller.refresh()) {
+            val savedAt = archiveSavedAt ?: clock.now().also { archiveSavedAt = it }
+            if (clock.now() - savedAt >= controller.minimumInterval && controller.refresh()) {
                 archiveRefreshMatchId = matchId
             }
         }

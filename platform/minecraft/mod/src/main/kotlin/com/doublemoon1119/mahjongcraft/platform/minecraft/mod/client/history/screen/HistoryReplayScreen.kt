@@ -1,33 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen
 
-import com.doublemoon1119.mahjongcraft.flow.api.extension.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryParticipantSummaryDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayIdentityDto
-import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayTransactionDto
-import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsDto
-import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundPositionDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateDto
-import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.WindDto
-import com.doublemoon1119.mahjongcraft.format.protocol.model.toDomain
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
-import com.doublemoon1119.mahjongcraft.logic.table.TilePose
-import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.GameActionReplayMarker
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
-import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HandReveal
-import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryReplayArrangement
-import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryReplayCharacterAppearance
-import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryReplayHandReveals
-import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryReplayHighlights
-import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryReplayWinEffects
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.GameActionReplayMarker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.history.ReplayTableNotes
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongStoolBlock
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.ClientAiCharacterPreviews
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CardBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownOption
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownOverlay
@@ -36,61 +14,30 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.Mahjong
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.PixelIcon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.ScrollbarLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.measuringTimeNow
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideScene
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneFigure
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRenderGuard
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRenderer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneTileGlow
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseReplayState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryOutcomeCardRows
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryPageFrame
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryPaging
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryTileGroupRenderer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.isDisplayableHistoryFace
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayAnimation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayDrag
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayFigureOpacity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayHandRevealMotion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayPlayerEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayScene
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySceneNotice
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySpeed
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.toHistoryAssetKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.translationKey
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongStoolSeatGeometry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModBlocks
-import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.ArrangedTile
-import com.mojang.authlib.GameProfile
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Tooltip
-import net.minecraft.client.multiplayer.ClientLevel
-import net.minecraft.client.resources.sounds.SimpleSoundInstance
-import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.locale.Language
 import net.minecraft.network.chat.Component
-import net.minecraft.resources.ResourceLocation
-import net.minecraft.world.entity.LivingEntity
 import org.lwjgl.glfw.GLFW
-import java.util.Objects
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.DurationUnit
-import kotlin.uuid.Uuid
-import kotlin.uuid.toJavaUuid
 
 /**
  * 牌譜回放畫面：把一局的每一筆交易依序擺成牌桌場景，可以播放、暫停、逐筆前後移動、拖曳進度條與換局。
@@ -102,9 +49,6 @@ import kotlin.uuid.toJavaUuid
 internal class HistoryReplayScreen(
     private val session: HistoryBrowseSession,
 ) : MahjongScreen(Component.translatable(MinecraftHistoryScreenKeys.REPLAY_TITLE)) {
-    /** 記錄擺不出牌桌的原因。 */
-    private val logger = mahjongCraftLogger(HistoryReplayScreen::class)
-
     /** 版面。 */
     private var layout = HistoryReplayLayout.measure(width = 0, height = 0, labelWidth = 0, speedSelectorWidth = 0)
 
@@ -116,15 +60,6 @@ internal class HistoryReplayScreen(
 
     /** 下拉清單。 */
     private val dropdown = DropdownOverlay()
-
-    /** 視角：觀看的玩家初始座位。自由視角為 null。 */
-    private var viewSeat: Int? = null
-
-    /** 手牌是否面朝上攤開。否則和對局中一樣立著。 */
-    private var handsOpen = false
-
-    /** 自由視角時玩家拖曳轉動的角度。 */
-    private var yawOffset = 0f
 
     /** 進行中的拖曳。沒有拖曳時為 null，版面重建時結束。 */
     private var drag: HistoryReplayDrag? = null
@@ -150,23 +85,17 @@ internal class HistoryReplayScreen(
     /** 控制區目前的不透明度。一般版面固定為 1。 */
     private var controlsAlpha = 1f
 
-    /** 拖曳捲軸時滑塊內的抓取位置。 */
-    private var listGrabOffset = 0.0
-
-    /** 交易列表的捲動位置。 */
-    private var listScroll = 0.0
-
     /** 窄視窗是否叫出交易列表。 */
     private var listOpen = false
 
-    /** 上次建立場景的條件與結果。 */
-    private var sceneCache: Pair<SceneKey, GuideScene?>? = null
-
-    /** 真人玩家的模型，依玩家識別碼保留。換世界時重建。 */
-    private val playerEntities = mutableMapOf<String, LivingEntity>()
-
     /** 依牌譜記下的資料畫出的本局資訊、玩家資訊與桌上物件。 */
     private val tableDisplays = HistoryReplayTableDisplays(session)
+
+    /** 牌桌場景：視角、手牌選擇與牌的動畫。 */
+    private val tableScene = HistoryReplayTableScene(session, tableDisplays, ::actorText)
+
+    /** 交易列表與交易說明。 */
+    private val transactionList = HistoryReplayTransactionList(session, ::actorText)
 
     /** 停在胡牌或流局那一步時疊在場景上的結算卡片。 */
     private val settlementCard by lazy {
@@ -194,24 +123,6 @@ internal class HistoryReplayScreen(
     /** 收起後重新顯示結算卡片的按鈕。 */
     private lateinit var settlementShowButton: RestartableMarqueeButtonWidget
 
-    /** 最近擺好的牌桌，依條件索引。只留動畫前後兩步需要的份量。 */
-    private val arrangements = LinkedHashMap<ArrangementKey, Map<Int, ArrangedTile>?>()
-
-    /** 正在播放的牌動畫。沒有時為 null。 */
-    private var animation: HistoryReplayAnimation? = null
-
-    /** 上一幀顯示的局序號與步數。 */
-    private var shownStep: Pair<Int, Int>? = null
-
-    /** 上一幀顯示的牌面。 */
-    private var shownState: HistoryRoundStateDto? = null
-
-    /** 上一幀的時間，用來推進動畫。 */
-    private var lastFrameAt: Duration? = null
-
-    /** 上次整理的交易列與它所根據的事件頁。 */
-    private var rowsCache: Pair<List<HistoryRoundEventsDto>, List<TransactionRow>>? = null
-
     /** 播放控制按鈕：第一筆、上一筆、播放、下一筆、最後一筆。 */
     private val controlButtons = mutableListOf<RestartableMarqueeButtonWidget>()
 
@@ -226,12 +137,6 @@ internal class HistoryReplayScreen(
 
     /** 開啟可見性子頁的按鈕。 */
     private lateinit var visibilityButton: RestartableMarqueeButtonWidget
-
-    /** 各家人物目前的不透明度，依初始座位。切換顯示方式或轉動鏡頭時往新的值淡入淡出。 */
-    private val figureAlpha = mutableMapOf<Int, Float>()
-
-    /** 上一幀到這一幀經過的時間，供淡入淡出使用。 */
-    private var frameElapsed = Duration.ZERO
 
     /** 窄視窗叫出交易列表的按鈕。 */
     private var listButton: RestartableMarqueeButtonWidget? = null
@@ -370,12 +275,12 @@ internal class HistoryReplayScreen(
         }
         controlsAlpha = controlsAlpha(now, mouseX, mouseY)
         val replay = session.controller.state.value.replay
-        updateAnimation(replay, now)
+        tableScene.advance(replay, now)
         if (!layout.fullscreen) {
             val heading = title.copy().append(TITLE_SEPARATOR).append(Component.translatable(MinecraftHistoryScreenKeys.ROUND_NUMBER, replay?.roundNumber ?: "—"))
             ScreenRendering.title(context, font, heading, width)
         }
-        val rows = replay?.let(::rows).orEmpty()
+        val rows = replay?.let(transactionList::rows).orEmpty()
         val pointerX = dropdown.pointer(mouseX)
         val pointerY = dropdown.pointer(mouseY)
         var tooltip: List<Component>? = null
@@ -384,10 +289,10 @@ internal class HistoryReplayScreen(
         renderSettlement(context, replay, pointerX, pointerY)?.let { tooltip = it }
         layout.controlBar?.let { bar -> context.fill(bar.x, bar.y, bar.right, bar.bottom, faded(CONTROL_BAR_BACKGROUND)) }
         if (layout.sideControlsShown) {
-            renderCaption(context, replay, rows)
+            transactionList.renderCaption(context, font, layout.caption, replay, rows)
             renderSelectorLabels(context)
         }
-        if (layout.listShown(listOpen)) tooltip = renderList(context, replay, rows, pointerX, pointerY)
+        if (layout.listShown(listOpen)) tooltip = transactionList.render(context, font, layout.list, layout.listScrollbarX, replay, rows, pointerX, pointerY)
         if (!layout.fullscreen) renderRoundNumber(context, replay)
         if (controlsShown()) {
             renderSpeedLabel(context)
@@ -446,7 +351,7 @@ internal class HistoryReplayScreen(
             stepCount = stepCount,
             now = measuringTimeNow(),
             nextReady = session.controller.isReplayStepReady(replay.step + 1),
-            marked = markerAt(replay, replay.step) != null,
+            marked = transactionList.markerAt(replay, replay.step) != null,
         ) ?: return
         session.controller.replayTo(next)
     }
@@ -495,24 +400,24 @@ internal class HistoryReplayScreen(
             ),
         )
         val players = replay?.state?.players.orEmpty()
-        if (viewSeat != null && players.isNotEmpty() && players.none { it.initialSeatIndex == viewSeat }) viewSeat = null
+        if (tableScene.viewSeat != null && players.isNotEmpty() && players.none { it.initialSeatIndex == tableScene.viewSeat }) tableScene.viewSeat = null
         visibilityButton.active = players.isNotEmpty()
-        viewButton.message = viewText(replay?.state, viewSeat)
+        viewButton.message = viewText(replay?.state, tableScene.viewSeat)
         viewButton.active = players.isNotEmpty()
         val seats = viewSeats(replay?.state)
         viewButton.tooltip = Tooltip.create(
             ControlTooltip.options(
                 description = Component.translatable(MinecraftHistoryScreenKeys.REPLAY_VIEW),
                 labels = seats.map { viewText(replay?.state, it) },
-                currentIndex = seats.indexOf(viewSeat),
+                currentIndex = seats.indexOf(tableScene.viewSeat),
             ),
         )
-        handButton.message = Component.translatable(HAND_KEYS[if (handsOpen) 1 else 0])
+        handButton.message = Component.translatable(HAND_KEYS[if (tableScene.handsOpen) 1 else 0])
         handButton.tooltip = Tooltip.create(
             ControlTooltip.options(
                 description = Component.translatable(MinecraftHistoryScreenKeys.REPLAY_HAND),
                 labels = HAND_KEYS.map { Component.translatable(it) },
-                currentIndex = if (handsOpen) 1 else 0,
+                currentIndex = if (tableScene.handsOpen) 1 else 0,
             ),
         )
         listButton?.outlined = listOpen
@@ -529,6 +434,15 @@ internal class HistoryReplayScreen(
     }
 
     /**
+     * 滑鼠指著的牌。拖曳場景或清單展開時不算，免得拖曳中的提示跟著游標閃動。
+     *
+     * @return 局內牌索引。沒有時為 null。
+     */
+    private fun hoveredTile(): Int? = renderer.hoveredTileKey.takeIf {
+        drag != HistoryReplayDrag.SCENE && drag != HistoryReplayDrag.PAN && !dropdown.isOpen
+    }
+
+    /**
      * 繪製場景。牌面還沒取得或無法擺牌時改寫說明。
      *
      * @param context 繪製上下文。
@@ -540,12 +454,12 @@ internal class HistoryReplayScreen(
         val bounds = layout.scene
         context.fill(bounds.x, bounds.y, bounds.right, bounds.bottom, SCENE_BACKGROUND)
         val state = replay?.state
-        val scene = state?.let(::scene)
+        val scene = state?.let { tableScene.build(it, hoveredTile()) }
         val notice = when {
             replay == null -> Component.translatable(MinecraftHistoryScreenKeys.LOADING)
             replay.status is HistoryBrowseStatus.Failed -> Component.translatable(replay.status.reason.translationKey)
             state == null -> Component.translatable(MinecraftHistoryScreenKeys.LOADING)
-            scene == null -> sceneNotice(state)
+            scene == null -> tableScene.notice(state)
             else -> null
         }
         if (scene != null) {
@@ -558,7 +472,7 @@ internal class HistoryReplayScreen(
                 height = bounds.height,
                 mouseX = mouseX,
                 mouseY = mouseY,
-                yawOffset = yawOffset,
+                yawOffset = tableScene.yawOffset,
                 zoom = zoom,
                 panX = panX,
                 panY = panY,
@@ -582,222 +496,6 @@ internal class HistoryReplayScreen(
     }
 
     /**
-     * 取得牌面後仍擺不出牌桌時的說明，例如規則還在讀取、這台電腦沒有裝這套規則或這一步擺不出來。
-     *
-     * @param state 目前牌面。
-     * @return 說明文字。
-     */
-    private fun sceneNotice(state: HistoryRoundStateDto): Component {
-        val browse = session.controller.state.value
-        val key = HistoryReplaySceneNotice.key(
-            ruleInstalled = session.ruleInstalled(browse.summary?.detail?.summary?.ruleId),
-            rulesStatus = browse.ruleSettings?.takeIf { it.matchId == state.identity.matchId }?.status,
-            moduleResolved = session.ruleModule(state) != null,
-            hasNotes = tableDisplays.notes(state) != null,
-        )
-        return Component.translatable(key)
-    }
-
-    /**
-     * 依目前牌面、視角與手牌選擇建立場景。牌在動畫中時每一幀依動畫重畫，否則條件相同時沿用上次的結果。
-     *
-     * @param state 目前牌面。
-     * @return 場景。規則設定還沒讀到或牌譜缺少擺牌資料時為 null。
-     */
-    private fun scene(state: HistoryRoundStateDto): GuideScene? {
-        val arranged = arrangement(state) ?: return null
-        val (figures, players) = seatedPlayers(state)
-        val entities = players + tableDisplays.tableProps(state, arranged)
-        animation?.let { running ->
-            val effects = running.winEffects().takeIf { session.replayVisibility.winEffect }.orEmpty()
-            val built = HistoryReplayScene.build(state.players.size, arranged, running.samples(), figures, entities, effects) { index -> assetKey(state, index) }
-            return withGlows(withPanels(withView(built, state), state), state, arranged)
-        }
-        val key = SceneKey(state = state, arranged = arranged, viewSeat = viewSeat, figures = figures, entities = entities)
-        val built = sceneCache?.takeIf { it.first == key }?.second
-            ?: withView(HistoryReplayScene.build(state.players.size, arranged, emptyMap(), figures, entities, emptyList()) { index -> assetKey(state, index) }, state)
-        sceneCache = key to built
-        return withGlows(withPanels(built, state), state, arranged)
-    }
-
-    /**
-     * 讓牌發光，條件與顏色與對局中相同：
-     *
-     * - 最後打出、仍留在牌河的牌：規則開啟這項標示、玩家的顯示設定也開著時，牌落地後持續發光。
-     * - 滑鼠指著的牌與相同的牌：玩家的同種牌提示開著時以呼吸光發亮。看不到牌面的牌不算，拖曳場景時不亮。
-     *
-     * 動畫播放中只有正在移動的牌不參與，其他牌照常發光，播放時不會每一步閃一下。
-     *
-     * @param scene 場景。
-     * @param state 目前牌面。
-     * @param arranged 擺好的牌桌。
-     * @return 套上發光的場景。
-     */
-    private fun withGlows(scene: GuideScene, state: HistoryRoundStateDto, arranged: Map<Int, ArrangedTile>): GuideScene {
-        val module = session.ruleModule(state) ?: return scene
-        val visibility = session.clientConfig.current.presentationVisibility
-        val moving = animation?.movingTiles.orEmpty()
-        val latest = HistoryReplayHighlights.latestDiscard(
-            discardOrder = state.discardOrder,
-            discards = state.players.flatMap { it.discards },
-            roundOver = state.outcome != null,
-        )?.takeIf { it !in moving && visibility.latestDiscardHighlightEnabled && session.tileLayoutProfiles.profileFor(module.id).highlightsLatestDiscard }
-        val target = renderer.hoveredTileKey.takeIf {
-            drag != HistoryReplayDrag.SCENE && drag != HistoryReplayDrag.PAN && !dropdown.isOpen && visibility.matchingTileHighlightEnabled
-        }
-        val interpretation = module.createTileInterpretationPolicy()
-        val visible = arranged.filterValues { it.pose != TilePose.FACE_DOWN }.keys - moving
-        val canonical = { index: Int ->
-            state.tileCatalog.getOrNull(index)?.takeIf { it.isDisplayableHistoryFace() }?.let { interpretation.canonicalize(it.tile.toDomain()) }
-        }
-        val matching = target?.takeIf { it in visible }?.let { HistoryReplayHighlights.matching(it, visible, canonical) }
-        if (latest == null && matching == null) return scene
-        val lit = target?.takeIf { matching != null && canonical(it) != null }
-        return scene.copy(
-            tiles = scene.tiles.map { tile ->
-                val glow = when (tile.key) {
-                    null -> null
-                    lit -> GuideSceneTileGlow.TARGET
-                    in matching.orEmpty() -> GuideSceneTileGlow.MATCHING
-                    latest -> GuideSceneTileGlow.LATEST_DISCARD
-                    else -> null
-                }
-                if (glow == null) tile else tile.copy(glow = glow)
-            },
-        )
-    }
-
-    /**
-     * 加上本局資訊與玩家資訊。選某一家視角時不畫那一家的玩家資訊，免得擋住視線。
-     *
-     * @param scene 場景。
-     * @param state 目前牌面。
-     * @return 加上面板的場景。
-     */
-    private fun withPanels(scene: GuideScene, state: HistoryRoundStateDto): GuideScene {
-        val hiddenSeat = state.players.indexOfFirst { it.initialSeatIndex == viewSeat }.takeIf { it >= 0 }
-        return scene.copy(
-            roundInfo = tableDisplays.roundInfo(state),
-            playerInfo = tableDisplays.playerInfo(state, hiddenSeat) { seat -> actorText(state.identity, seat) },
-        )
-    }
-
-    /**
-     * 坐在桌邊的各家，都坐在自己的凳子上面向桌子。
-     *
-     * - AI 照該場保存的角色外觀畫出。內建機器人用保存的牌面。
-     * - 其他角色用該角色的預覽模型。模型還沒建立、沒有對應的預覽能力或繪製失敗時改畫內建機器人。
-     * - 真人玩家以玩家模型畫出。
-     * - 這一步打出牌的玩家在牌的動畫開頭揮一次手。
-     *
-     * @param state 目前牌面。
-     * @return 內建機器人外觀的角色與以原版繪製器畫出的模型。
-     */
-    private fun seatedPlayers(state: HistoryRoundStateDto): Pair<List<GuideSceneFigure>, List<GuideSceneEntity>> {
-        val world = minecraft?.level ?: return emptyList<GuideSceneFigure>() to emptyList()
-        if (playerEntities.values.any { it.level() !== world }) playerEntities.clear()
-        val seats = MahjongSeatingTableLayout.seatPlacements(
-            layout = MahjongTableSeatLayout.forPlayerCount(state.players.size),
-            controllerX = 0,
-            controllerY = 0,
-            controllerZ = 0,
-            tableFacing = MahjongTableFacing.NORTH,
-        )
-        val feetY = (ModBlocks.woodenMahjongStool as MahjongStoolBlock).design.seatHeight - MahjongStoolSeatGeometry.SEATED_BOTTOM_HEIGHT
-        val summary = session.controller.state.value.summary?.detail?.summary
-        val figures = mutableListOf<GuideSceneFigure>()
-        val entities = mutableListOf<GuideSceneEntity>()
-        state.players.forEachIndexed { index, player ->
-            val seat = seats.getOrNull(index) ?: return@forEachIndexed
-            val swing = animation?.swingProgress(player.initialSeatIndex) ?: 0f
-            val alpha = figureAlpha(player.initialSeatIndex, seat.yaw)
-            val playerId = state.identity.players.firstOrNull { it.initialSeatIndex == player.initialSeatIndex }?.playerId
-            val participant = playerId?.let { id -> summary?.participants?.firstOrNull { it.playerId.equals(id, ignoreCase = true) } }
-            val uuid = playerId?.let { parseCanonicalUuidOrNull(it) }
-            if (participant?.aiStrategyId != null || uuid == null) {
-                val character = uuid?.let { session.participants.character(it, summary?.matchId) }
-                val model = character?.takeIf { HistoryReplayCharacterAppearance.usesPreviewModel(it.definition) }?.let(session.characterPreviews::sceneModel)
-                if (character != null && model != null) {
-                    entities += GuideSceneEntity(
-                        entity = model,
-                        x = seat.x,
-                        y = feetY,
-                        z = seat.z,
-                        yaw = seat.yaw,
-                        seated = true,
-                        guard = CharacterModelGuard(session.characterPreviews, character),
-                        swingProgress = swing,
-                        alpha = alpha,
-                    )
-                } else {
-                    val face = HistoryReplayCharacterAppearance.botFace(character?.definition)
-                    figures += GuideSceneFigure(
-                        faceAssetKey = face,
-                        x = seat.x,
-                        y = feetY,
-                        z = seat.z,
-                        yaw = seat.yaw,
-                        seated = true,
-                        swingProgress = swing,
-                        alpha = alpha,
-                    )
-                }
-            } else {
-                val entity = playerEntities.getOrPut(playerId) { playerEntity(world, uuid) }
-                entities += GuideSceneEntity(
-                    entity = entity,
-                    x = seat.x,
-                    y = feetY,
-                    z = seat.z,
-                    yaw = seat.yaw,
-                    seated = true,
-                    swingProgress = swing,
-                    alpha = alpha,
-                )
-            }
-        }
-        return figures to entities
-    }
-
-    /**
-     * 一家人物這一幀的不透明度：依可見性設定、視角與鏡頭方向得到目標值，再從上一幀的值淡入淡出過去。
-     *
-     * @param initialSeat 初始座位。
-     * @param seatYaw 座位面向桌子的朝向。
-     * @return 0 到 1 之間的不透明度。
-     */
-    private fun figureAlpha(initialSeat: Int, seatYaw: Float): Float {
-        val target = HistoryReplayFigureOpacity.target(
-            visibility = session.replayVisibility.figure(initialSeat),
-            viewed = initialSeat == viewSeat,
-            seatYaw = seatYaw,
-            cameraYaw = cameraYaw(),
-        )
-        val alpha = figureAlpha[initialSeat]?.let { HistoryReplayFigureOpacity.approach(it, target, frameElapsed) } ?: target
-        figureAlpha[initialSeat] = alpha
-        return alpha
-    }
-
-    /**
-     * 場景鏡頭目前的水平角度：選某一家視角時是那一家座位朝向轉半圈，自由視角是預設角度加上拖曳轉動的角度。
-     *
-     * @return 水平角度。
-     */
-    private fun cameraYaw(): Float {
-        val state = session.controller.state.value.replay?.state ?: return HistoryReplayScene.VIEW_YAW + yawOffset
-        val index = state.players.indexOfFirst { it.initialSeatIndex == viewSeat }
-        if (index < 0) return HistoryReplayScene.VIEW_YAW + yawOffset
-        val seats = MahjongSeatingTableLayout.seatPlacements(
-            layout = MahjongTableSeatLayout.forPlayerCount(state.players.size),
-            controllerX = 0,
-            controllerY = 0,
-            controllerZ = 0,
-            tableFacing = MahjongTableFacing.NORTH,
-        )
-        return seats.getOrNull(index)?.yaw?.minus(HALF_TURN) ?: (HistoryReplayScene.VIEW_YAW + yawOffset)
-    }
-
-    /**
      * 目前版面中進度條上代表指定步數的位置，讓自動測試以真實的滑鼠事件操作進度條。
      *
      * @param step 步數。
@@ -811,7 +509,7 @@ internal class HistoryReplayScreen(
     }
 
     /** 自由視角時拖曳轉動的角度，讓自動測試確認場景拖曳的效果。 */
-    val sceneYawOffset: Float get() = yawOffset
+    val sceneYawOffset: Float get() = tableScene.yawOffset
 
     /**
      * 自由視角時可以按住轉動場景的位置，讓自動測試以真實的滑鼠事件轉動場景。
@@ -822,7 +520,7 @@ internal class HistoryReplayScreen(
         val scene = layout.scene
         val x = scene.x + scene.width / 2.0
         val y = scene.y + scene.height / 2.0
-        return (x to y).takeIf { viewSeat == null && isOverScene(x, y) }
+        return (x to y).takeIf { tableScene.viewSeat == null && isOverScene(x, y) }
     }
 
     /** 開啟可見性子頁，帶入目前各家的名稱與視角。 */
@@ -833,279 +531,9 @@ internal class HistoryReplayScreen(
         }
         session.openReplayVisibility(
             replay = this,
-            context = HistoryReplayVisibilityContext(seats = seats, viewedSeat = viewSeat, viewLabel = viewText(state, viewSeat)),
+            context = HistoryReplayVisibilityContext(seats = seats, viewedSeat = tableScene.viewSeat, viewLabel = viewText(state, tableScene.viewSeat)),
         )
     }
-
-    /**
-     * 建立不在世界中的玩家模型，外觀與牌譜頭像相同，並開始載入玩家的皮膚。
-     *
-     * @param world 目前客戶端世界。
-     * @param playerId 玩家識別碼。
-     * @return 玩家模型。
-     */
-    private fun playerEntity(world: ClientLevel, playerId: Uuid): LivingEntity {
-        val profiles = session.playerProfiles
-        profiles.requestResolve(playerId)
-        val profile = profiles.knownProfile(playerId) ?: GameProfile(playerId.toJavaUuid(), UNKNOWN_PROFILE_NAME)
-        return HistoryReplayPlayerEntity(world, playerId, profile, profiles)
-    }
-
-    /**
-     * 局內牌索引對應的牌面素材。
-     *
-     * @param state 目前牌面。
-     * @param index 局內牌索引。
-     * @return 素材。看不到牌面時為 null。
-     */
-    private fun assetKey(state: HistoryRoundStateDto, index: Int): String? = state.tileCatalog.getOrNull(index)?.toHistoryAssetKey(session.tileAssets, session.networkRegistries)
-
-    /**
-     * 擺出整桌的牌：手牌依規則排好，依目前的手牌選擇立著或攤開，攤牌的玩家照對局中倒下或蓋下。最近兩份牌面的結果留著，
-     * 動畫的前後兩步不必重算。
-     *
-     * @param state 牌面。
-     * @return 依局內牌索引的擺放。規則設定還沒讀到或牌譜缺少擺牌資料時為 null。
-     */
-    private fun arrangement(state: HistoryRoundStateDto): Map<Int, ArrangedTile>? {
-        val module = session.ruleModule(state) ?: return null
-        val key = ArrangementKey(state = state, module = module, handsOpen = handsOpen, eventPages = session.controller.state.value.replay?.eventPages)
-        if (key in arrangements) return arrangements[key]
-        val sorted = session.replayState(state)
-        val notes = tableDisplays.notes(state)
-        val handPoses = notes?.let { HistoryReplayHandReveals.handPoses(sorted, reveals(sorted, it)) }.orEmpty()
-        val built = if (notes == null) {
-            null
-        } else {
-            runCatching {
-                HistoryReplayArrangement.arrange(
-                    state = sorted,
-                    notes = notes,
-                    module = module,
-                    tileLayout = session.tileLayoutProfiles.profileFor(module.id),
-                    openHands = handsOpen,
-                    sidewaysMarker = { session.discardMarkers.find(it)?.sideways == true },
-                    handPoses = handPoses,
-                )
-            }.onFailure { logger.warn("Replay table arrangement failed for round {} at {}", state.roundNumber, state.position, it) }.getOrNull()
-        }
-        arrangements[key] = built
-        while (arrangements.size > ARRANGEMENT_CACHE_SIZE) arrangements.remove(arrangements.keys.first())
-        return built
-    }
-
-    /**
-     * 套用視角：選某一家時鏡頭在那個座位後方朝桌子中央看。
-     *
-     * @param scene 場景。
-     * @param state 目前牌面。
-     * @return 套用視角後的場景。
-     */
-    private fun withView(scene: GuideScene, state: HistoryRoundStateDto): GuideScene {
-        val seatIndex = state.players.indexOfFirst { it.initialSeatIndex == viewSeat }
-        if (seatIndex < 0) return scene
-        val seats = MahjongSeatingTableLayout.seatPlacements(
-            layout = MahjongTableSeatLayout.forPlayerCount(state.players.size),
-            controllerX = 0,
-            controllerY = 0,
-            controllerZ = 0,
-            tableFacing = MahjongTableFacing.NORTH,
-        )
-        val seatYaw = seats.getOrNull(seatIndex)?.yaw ?: return scene
-        // 鏡頭在座位後方朝桌子中央看：座位面向桌子的朝向轉半圈，就是讓這個座位落在畫面下方的場景角度。
-        return scene.copy(view = GuideSceneView(yawDegrees = seatYaw - HALF_TURN, pitchDegrees = SEAT_VIEW_PITCH), rotatable = false)
-    }
-
-    /**
-     * 推進牌的動畫：顯示的牌面往後一步時播放這一步的動畫，其他換步直接切換。動畫中播放計時暫停，動畫播完才開始停留。
-     *
-     * @param replay 目前回放。
-     * @param now 目前時間。
-     */
-    private fun updateAnimation(replay: HistoryBrowseReplayState?, now: Duration) {
-        val elapsed = lastFrameAt?.let { now - it } ?: Duration.ZERO
-        lastFrameAt = now
-        frameElapsed = elapsed
-        animation?.let { running ->
-            running.advance(elapsed.toDouble(DurationUnit.SECONDS) * TICKS_PER_SECOND * playback.speed.multiplier).forEach(::playSound)
-            if (running.finished || running.roundNumber != replay?.roundNumber || running.toStep != replay.step) animation = null
-        }
-        val state = replay?.state ?: return
-        val shown = replay.roundNumber to replay.step
-        val previous = shownState
-        if (shown != shownStep) {
-            val forward = shownStep?.first == replay.roundNumber && replay.step == (shownStep?.second ?: 0) + 1
-            animation = previous?.takeIf { forward }?.let { startAnimation(replay.roundNumber, replay.step, it, state) }
-            shownStep = shown
-            shownState = state
-        }
-        if (animation != null) playback.hold(now)
-    }
-
-    /**
-     * 建立往後一步的動畫。
-     *
-     * @param roundNumber 局序號。
-     * @param toStep 動畫結束時的步數。
-     * @param before 這一步開始時的牌面。
-     * @param after 這一步結束時的牌面。
-     * @return 動畫。擺不出牌桌或沒有牌要動時為 null。
-     */
-    private fun startAnimation(roundNumber: Int, toStep: Int, before: HistoryRoundStateDto, after: HistoryRoundStateDto): HistoryReplayAnimation? {
-        val from = arrangement(before) ?: return null
-        val to = arrangement(after) ?: return null
-        return HistoryReplayAnimation(
-            roundNumber = roundNumber,
-            toStep = toStep,
-            before = from,
-            after = to,
-            reveals = newReveals(before, after),
-            winningTiles = if (session.replayVisibility.winEffect) HistoryReplayWinEffects.winningTiles(transactions(after), toStep) else emptyList(),
-        ).takeIf { it.durationTicks > 0 }
-    }
-
-    /**
-     * 每一家手牌在這一步的攤牌方式。
-     *
-     * @param state 依規則排好手牌的牌面。
-     * @param notes 這一步的呈現附註。
-     * @return 依玩家在牌面中的位置。沒有攤牌的玩家不列入。
-     */
-    private fun reveals(state: HistoryRoundStateDto, notes: ReplayTableNotes): Map<Int, HandReveal> {
-        val step = when (val position = state.position) {
-            HistoryRoundPositionDto.Initial -> 0
-            is HistoryRoundPositionDto.AfterTransaction -> position.index + 1
-        }
-        return HistoryReplayHandReveals.reveals(state, notes, HistoryReplayHandReveals.revealedWinners(transactions(state), step))
-    }
-
-    /**
-     * 牌面所屬那一局目前讀到的交易。
-     *
-     * @param state 牌面。
-     * @return 依序的交易。回放已經換到別局時為空。
-     */
-    private fun transactions(state: HistoryRoundStateDto): List<HistoryReplayTransactionDto> = session.controller.state.value.replay
-        ?.takeIf { it.state?.identity == state.identity }
-        ?.eventPages?.flatMap { it.transactions }.orEmpty()
-
-    /**
-     * 往後一步時開始攤牌的手牌。
-     *
-     * @param before 這一步開始時的牌面。
-     * @param after 這一步結束時的牌面。
-     * @return 開始攤牌的手牌。沒有時為空。
-     */
-    private fun newReveals(before: HistoryRoundStateDto, after: HistoryRoundStateDto): List<HistoryReplayHandRevealMotion> {
-        val sortedBefore = session.replayState(before)
-        val sortedAfter = session.replayState(after)
-        val notesBefore = tableDisplays.notes(before) ?: return emptyList()
-        val notesAfter = tableDisplays.notes(after) ?: return emptyList()
-        val previous = reveals(sortedBefore, notesBefore)
-        return reveals(sortedAfter, notesAfter).filter { (index, reveal) -> previous[index] != reveal }.map { (index, reveal) ->
-            val player = sortedAfter.players[index]
-            HistoryReplayHandRevealMotion(tiles = player.handTiles + listOfNotNull(player.lastDrawn), reveal = reveal)
-        }
-    }
-
-    /**
-     * 在客戶端播放動畫的聲音，不屬於任何位置。
-     *
-     * @param sound 聲音步驟。
-     */
-    private fun playSound(sound: AnimationStep.PlaySound) {
-        val event = ResourceLocation.tryParse(sound.soundId)?.let(BuiltInRegistries.SOUND_EVENT::get) ?: return
-        minecraft?.soundManager?.play(SimpleSoundInstance.forUI(event, sound.pitch, sound.volume))
-    }
-
-    /**
-     * 繪製場景下緣的交易說明。
-     *
-     * @param context 繪製上下文。
-     * @param replay 目前回放。
-     * @param rows 整局的交易列。
-     */
-    private fun renderCaption(context: GuiGraphics, replay: HistoryBrowseReplayState?, rows: List<TransactionRow>) {
-        val bounds = layout.caption
-        replay ?: return
-        val row = rows.getOrNull(replay.step - 1)
-        val label = if (replay.step == 0) {
-            Component.translatable(MinecraftHistoryScreenKeys.STATE_INITIAL).withStyle { it.withColor(ACCENT_COLOR) }
-        } else {
-            Component.translatable(MinecraftHistoryScreenKeys.REPLAY_CAPTION, replay.step).withStyle { it.withColor(ACCENT_COLOR) }
-        }
-        val summary = row?.summary
-        val text = if (summary == null) label else label.copy().append("  ").append(summary)
-        val tile = row?.tile
-        val tileSpace = if (tile != null) SMALL_TILE_WIDTH + TILE_GAP else 0
-        val available = (bounds.width - NOTICE_PADDING * 2 - tileSpace).coerceAtLeast(1)
-        val line = font.substrByWidth(text, available)
-        val lineWidth = font.width(line)
-        val left = bounds.x + (bounds.width - lineWidth - tileSpace) / 2
-        context.drawString(font, Language.getInstance().getVisualOrder(line), left, bounds.y + (bounds.height - FormScreenLayout.VISIBLE_TEXT_HEIGHT) / 2, TEXT_COLOR)
-        tile?.let { renderTile(context, it, left + lineWidth + TILE_GAP, bounds.y + (bounds.height - SMALL_TILE_HEIGHT) / 2) }
-    }
-
-    /**
-     * 繪製交易列表。跟隨中時讓目前這筆保持可見。
-     *
-     * @param context 繪製上下文。
-     * @param replay 目前回放。
-     * @param rows 整局的交易列。
-     * @param mouseX 游標水平座標。
-     * @param mouseY 游標垂直座標。
-     * @return 游標指著的交易提示。沒有時為 null。
-     */
-    private fun renderList(context: GuiGraphics, replay: HistoryBrowseReplayState?, rows: List<TransactionRow>, mouseX: Int, mouseY: Int): List<Component>? {
-        val bounds = layout.list
-        replay ?: return null
-        val contentHeight = rows.size * ROW_STEP
-        if (playback.following && replay.step > 0) {
-            val rowTop = (replay.step - 1) * ROW_STEP
-            if (rowTop < listScroll || rowTop + ROW_HEIGHT > listScroll + bounds.height) listScroll = (rowTop - (bounds.height - ROW_HEIGHT) / 2).toDouble()
-        }
-        listScroll = listScroll.coerceIn(0.0, (contentHeight - bounds.height).coerceAtLeast(0).toDouble())
-        var tooltip: List<Component>? = null
-        context.enableScissor(bounds.x, bounds.y, bounds.right, bounds.bottom)
-        rows.forEachIndexed { index, row ->
-            val top = bounds.y + index * ROW_STEP - listScroll.toInt()
-            if (top + ROW_HEIGHT < bounds.y || top > bounds.bottom) return@forEachIndexed
-            val step = index + 1
-            val hovered = mouseX >= bounds.x && mouseX < bounds.right && mouseY >= maxOf(top, bounds.y) && mouseY < minOf(top + ROW_HEIGHT, bounds.bottom)
-            context.fill(bounds.x, top, bounds.right, top + ROW_HEIGHT, if (hovered) CardBackground.NEUTRAL_HOVER_COLOR else CardBackground.NEUTRAL_COLOR)
-            val future = step > replay.step
-            context.drawString(font, font.substrByWidth(row.heading, bounds.width - ROW_PADDING * 2).let(Language.getInstance()::getVisualOrder), bounds.x + ROW_PADDING, top + ROW_PADDING, if (future) FUTURE_HEADING_COLOR else ACCENT_COLOR)
-            val tileSpace = if (row.tile != null) SMALL_TILE_WIDTH + TILE_GAP else 0
-            val summary = row.summary?.let { font.substrByWidth(it, (bounds.width - ROW_PADDING * 2 - tileSpace).coerceAtLeast(1)) }
-            val summaryY = top + ROW_PADDING + LINE_HEIGHT
-            summary?.let { context.drawString(font, Language.getInstance().getVisualOrder(it), bounds.x + ROW_PADDING, summaryY, if (future) FUTURE_TEXT_COLOR else TEXT_COLOR) }
-            row.tile?.let { tile ->
-                val tileX = bounds.x + ROW_PADDING + (summary?.let(font::width) ?: 0) + TILE_GAP
-                renderTile(context, tile, tileX, summaryY - (SMALL_TILE_HEIGHT - FormScreenLayout.VISIBLE_TEXT_HEIGHT) / 2)
-            }
-            row.marker?.let { context.fill(bounds.right - MARKER_STRIP_WIDTH, top, bounds.right, top + ROW_HEIGHT, OPAQUE or markerColor(it)) }
-            if (step == replay.step) context.renderOutline(bounds.x, top, bounds.width, ROW_HEIGHT, CURRENT_OUTLINE)
-            if (hovered) tooltip = listOfNotNull(row.heading, row.summary)
-        }
-        context.disableScissor()
-        VerticalScrollbar.render(context, layout.listScrollbarX, listScrollbar(contentHeight))
-        return tooltip
-    }
-
-    /**
-     * 交易列表捲軸的位置。
-     *
-     * @param contentHeight 全部交易列的高度。
-     * @return 捲軸幾何。
-     */
-    private fun listScrollbar(contentHeight: Int): ScrollbarLayout = ScrollbarLayout(
-        trackTop = layout.list.y,
-        trackBottom = layout.list.bottom,
-        itemCount = contentHeight,
-        visibleItemCount = layout.list.height,
-        scrollIndex = listScroll.toInt(),
-        minimumThumbHeight = VerticalScrollbar.MINIMUM_THUMB_HEIGHT,
-    )
 
     /**
      * 繪製視角與手牌選擇器左側的標籤。
@@ -1141,7 +569,7 @@ internal class HistoryReplayScreen(
      * @param mouseY 游標垂直座標。
      * @return 游標指著進度條時那一步的說明。沒有時為 null。
      */
-    private fun renderProgress(context: GuiGraphics, replay: HistoryBrowseReplayState?, rows: List<TransactionRow>, mouseX: Int, mouseY: Int): List<Component>? {
+    private fun renderProgress(context: GuiGraphics, replay: HistoryBrowseReplayState?, rows: List<HistoryReplayTransactionList.Row>, mouseX: Int, mouseY: Int): List<Component>? {
         val bounds = layout.progress
         val trackTop = bounds.y + (bounds.height - TRACK_HEIGHT) / 2
         context.fill(bounds.x, trackTop, bounds.right, trackTop + TRACK_HEIGHT, faded(TRACK_COLOR))
@@ -1158,7 +586,7 @@ internal class HistoryReplayScreen(
             } else {
                 bounds.y to bounds.bottom
             }
-            context.fill(x - 1, top, x + 1, bottom, faded(markerColor(marker)))
+            context.fill(x - 1, top, x + 1, bottom, faded(HistoryReplayTransactionList.markerColor(marker)))
         }
         context.fill(currentX - KNOB_HALF_WIDTH, bounds.y, currentX + KNOB_HALF_WIDTH, bounds.bottom, faded(KNOB_BORDER))
         context.fill(currentX - KNOB_HALF_WIDTH + 1, bounds.y + 1, currentX + KNOB_HALF_WIDTH - 1, bounds.bottom - 1, faded(KNOB_COLOR))
@@ -1204,54 +632,6 @@ internal class HistoryReplayScreen(
             secondary = Component.translatable(MinecraftHistoryScreenKeys.REPLAY_ROUND_TOTAL, roundNumbers().size),
         )
     }
-
-    /**
-     * 繪製一張小牌。
-     *
-     * @param context 繪製上下文。
-     * @param tile 牌面。
-     * @param x 左界。
-     * @param y 上界。
-     */
-    private fun renderTile(context: GuiGraphics, tile: TileFaceViewDto, x: Int, y: Int) {
-        val asset = tile.toHistoryAssetKey(registry = session.tileAssets, registries = session.networkRegistries)
-        session.tileFaces.renderGui(context, asset, x, y, SMALL_TILE_WIDTH, SMALL_TILE_HEIGHT, appearance = session.tileAppearance())
-    }
-
-    /**
-     * 整理整局的交易列。事件頁沒變時沿用上次的結果。
-     *
-     * @param replay 目前回放。
-     * @return 依交易順序排列的列。
-     */
-    private fun rows(replay: HistoryBrowseReplayState): List<TransactionRow> {
-        rowsCache?.takeIf { it.first == replay.eventPages }?.let { return it.second }
-        val ruleId = session.controller.state.value.summary?.detail?.summary?.ruleId
-        val markers = session.eventPresenter.replayMarkers(ruleId, replay.eventPages.flatMap { it.transactions })
-        val built = replay.eventPages.flatMap { page ->
-            session.eventPresenter.present(page, ruleId).transactions.map { transaction -> page.identity to transaction }
-        }.mapIndexed { index, (identity, transaction) ->
-            val fact = transaction.facts.firstOrNull { it.actorSeat != null } ?: transaction.facts.firstOrNull()
-            val summary = fact?.let { found -> found.actorSeat?.let { actorText(identity, it).copy().append(" ").append(found.text) } ?: found.text }
-            TransactionRow(
-                heading = Component.translatable(MinecraftHistoryScreenKeys.ROUND_TRANSACTION, transaction.index + 1, HistoryScreenText.timeOfDay(transaction.occurredAtEpochMillis)),
-                summary = summary,
-                tile = fact?.let { it.directTiles.firstOrNull() ?: it.revealedTiles.firstOrNull() },
-                marker = markers[index],
-            )
-        }
-        rowsCache = replay.eventPages to built
-        return built
-    }
-
-    /**
-     * 取得某一步那筆交易的標記種類。
-     *
-     * @param replay 目前回放。
-     * @param step 步數。0 是初始牌面，沒有交易。
-     * @return 標記種類。沒有標記或事件還沒讀到時為 null。
-     */
-    private fun markerAt(replay: HistoryBrowseReplayState, step: Int): GameActionReplayMarker? = if (step <= 0) null else rows(replay).getOrNull(step - 1)?.marker
 
     /**
      * 取得玩家名稱或從 1 開始的座位名稱。
@@ -1321,8 +701,8 @@ internal class HistoryReplayScreen(
             key = VIEW_KEY,
             anchor = viewButton,
             options = seats.map { DropdownOption(label = viewText(state, it)) },
-            selectedIndex = seats.indexOf(viewSeat).takeIf { it >= 0 },
-        ) { index -> viewSeat = seats[index] }
+            selectedIndex = seats.indexOf(tableScene.viewSeat).takeIf { it >= 0 },
+        ) { index -> tableScene.viewSeat = seats[index] }
     }
 
     /** 展開或收合手牌清單。 */
@@ -1331,11 +711,8 @@ internal class HistoryReplayScreen(
             key = HAND_KEY,
             anchor = handButton,
             options = HAND_KEYS.map { DropdownOption(label = Component.translatable(it)) },
-            selectedIndex = if (handsOpen) 1 else 0,
-        ) { index ->
-            handsOpen = index == 1
-            animation = null
-        }
+            selectedIndex = if (tableScene.handsOpen) 1 else 0,
+        ) { index -> tableScene.handsOpen = index == 1 }
     }
 
     /** 展開或收合速度清單。 */
@@ -1408,7 +785,7 @@ internal class HistoryReplayScreen(
         val target = rounds.getOrNull(current + direction) ?: return
         if (current < 0 || !session.controller.replayRound(target)) return
         playback.roundChanged()
-        listScroll = 0.0
+        transactionList.resetScroll()
     }
 
     /**
@@ -1457,22 +834,13 @@ internal class HistoryReplayScreen(
             return true
         }
         if (layout.listShown(listOpen)) {
-            val list = layout.list
-            val contentHeight = rows(replay).size * ROW_STEP
-            val bar = listScrollbar(contentHeight)
-            if (bar.maximumScroll > 0 && mouseX >= layout.listScrollbarX - 1 && mouseX < layout.listScrollbarX + VerticalScrollbar.WIDTH + 1 && mouseY >= list.y && mouseY < list.bottom) {
+            if (transactionList.pressScrollbar(layout.list, layout.listScrollbarX, replay, mouseX, mouseY)) {
                 drag = HistoryReplayDrag.LIST_BAR
-                listGrabOffset = bar.grabOffset(mouseY)
-                dragListBar(mouseY, contentHeight)
                 return true
             }
-            if (mouseX >= list.x && mouseX < list.right && mouseY >= list.y && mouseY < list.bottom) {
-                val index = ((mouseY - list.y + listScroll) / ROW_STEP).toInt()
-                if (index in rows(replay).indices) moveTo(index + 1)
-                return true
-            }
+            if (transactionList.clickRow(layout.list, replay, mouseX, mouseY, ::moveTo)) return true
         }
-        if (viewSeat == null && isOverScene(mouseX, mouseY)) {
+        if (tableScene.viewSeat == null && isOverScene(mouseX, mouseY)) {
             drag = HistoryReplayDrag.SCENE
             return true
         }
@@ -1504,7 +872,7 @@ internal class HistoryReplayScreen(
     private fun renderSettlement(context: GuiGraphics, replay: HistoryBrowseReplayState?, mouseX: Int, mouseY: Int): List<Component>? {
         val scene = layout.scene
         val bottom = layout.controlBar?.y ?: scene.bottom
-        val showing = animation == null && settlementCard.available(replay)
+        val showing = !tableScene.animating && settlementCard.available(replay)
         val tooltip = if (showing) settlementCard.render(context, scene, bottom, replay, mouseX, mouseY) else null
         val card = settlementCard.bounds.takeIf { showing }
         settlementHideButton.visible = card != null
@@ -1581,10 +949,10 @@ internal class HistoryReplayScreen(
                 if (step != replay.step) moveTo(step)
             }
             layout.listDragActive(drag == HistoryReplayDrag.LIST_BAR, listOpen) -> replay?.let {
-                dragListBar(mouseY, rows(it).size * ROW_STEP)
+                transactionList.dragScrollbar(layout.list, it, mouseY)
                 playback.scrolled()
             }
-            drag == HistoryReplayDrag.SCENE -> yawOffset += deltaX.toFloat() * DRAG_DEGREES_PER_PIXEL
+            drag == HistoryReplayDrag.SCENE -> tableScene.yawOffset += deltaX.toFloat() * DRAG_DEGREES_PER_PIXEL
             drag == HistoryReplayDrag.PAN -> {
                 panX += deltaX.toFloat()
                 panY += deltaY.toFloat()
@@ -1593,17 +961,6 @@ internal class HistoryReplayScreen(
             else -> return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
         }
         return true
-    }
-
-    /**
-     * 依捲軸拖曳位置更新交易列表的捲動。
-     *
-     * @param mouseY 游標垂直座標。
-     * @param contentHeight 全部交易列的高度。
-     */
-    private fun dragListBar(mouseY: Double, contentHeight: Int) {
-        listScroll = listScrollbar(contentHeight).scrollIndexFor(mouseY, listGrabOffset).toDouble()
-        playback.scrolled()
     }
 
     /**
@@ -1633,8 +990,7 @@ internal class HistoryReplayScreen(
         if (dropdown.mouseScrolled(font, height, amount)) return true
         val list = layout.list
         if (layout.listShown(listOpen) && mouseX >= list.x && mouseX < layout.listScrollbarX + VerticalScrollbar.WIDTH && mouseY >= list.y && mouseY < list.bottom) {
-            listScroll -= amount * ROW_STEP
-            playback.scrolled()
+            transactionList.scrollBy(amount)
             return true
         }
         if (settlementCard.mouseScrolled(mouseX, mouseY, amount)) return true
@@ -1675,87 +1031,6 @@ internal class HistoryReplayScreen(
         return true
     }
 
-    /**
-     * 決定場景內容的條件。相同時沿用上次建立的場景。
-     *
-     * @property state 牌面。
-     * @property arranged 擺好的牌桌。
-     * @property viewSeat 觀看的玩家初始座位。自由視角為 null。
-     * @property figures 內建機器人外觀的角色。
-     * @property entities 以原版繪製器畫出的模型。
-     */
-    private data class SceneKey(
-        val state: HistoryRoundStateDto,
-        val arranged: Map<Int, ArrangedTile>,
-        val viewSeat: Int?,
-        val figures: List<GuideSceneFigure>,
-        val entities: List<GuideSceneEntity>,
-    )
-
-    /**
-     * 隔離角色預覽模型的繪製失敗。失敗後該角色在等待重試期間改畫內建機器人。
-     *
-     * @property previews 角色預覽模型來源。
-     * @property character 模型所屬的外觀。
-     */
-    private data class CharacterModelGuard(
-        private val previews: ClientAiCharacterPreviews,
-        private val character: AiCharacterSnapshot,
-    ) : GuideSceneRenderGuard {
-        override fun run(draw: () -> Unit) {
-            previews.guardSceneModel(character, draw)
-        }
-    }
-
-    /**
-     * 決定牌桌擺法的條件。牌面、規則模組與事件頁以同一個物件比對，不逐項比較內容，每一幀查詢時不必走過整份牌面。
-     *
-     * @property state 牌面。
-     * @property module 規則模組。
-     * @property handsOpen 手牌是否面朝上攤開。
-     * @property eventPages 已讀到的事件頁，決定哪些贏家攤牌。不在回放時為 null。
-     */
-    private class ArrangementKey(
-        val state: HistoryRoundStateDto,
-        val module: MahjongRuleModule<*>,
-        val handsOpen: Boolean,
-        val eventPages: List<HistoryRoundEventsDto>?,
-    ) {
-        /**
-         * 是否為同樣的擺法條件。
-         *
-         * @param other 比較對象。
-         * @return 牌面、規則模組與事件頁都是同一個物件，手牌選擇也相同時為 true。
-         */
-        override fun equals(other: Any?): Boolean = other is ArrangementKey &&
-            other.state === state &&
-            other.module === module &&
-            other.handsOpen == handsOpen &&
-            other.eventPages === eventPages
-
-        /**
-         * 依物件身分計算的雜湊值。
-         *
-         * @return 雜湊值。
-         */
-        override fun hashCode(): Int = Objects.hash(System.identityHashCode(state), System.identityHashCode(module), handsOpen, System.identityHashCode(eventPages))
-    }
-
-    /**
-     * 交易列表的一列。
-     *
-     * @property heading 交易編號與時間。
-     * @property summary 這筆交易做了什麼。沒有內容時為 null。
-     * @property tile 跟在說明後面的牌。沒有時為 null。
-     * @property marker 回放標記種類。不標記時為 null。
-     */
-    private data class TransactionRow(
-        val heading: Component,
-        val summary: Component?,
-        val tile: TileFaceViewDto?,
-        val marker: GameActionReplayMarker?,
-    )
-
     /** 版面尺寸與配色。 */
     private companion object {
         /** 視角清單的識別值。 */
@@ -1782,27 +1057,6 @@ internal class HistoryReplayScreen(
         /** 說明文字的內距。 */
         const val NOTICE_PADDING = 6
 
-        /** 交易列高度。 */
-        const val ROW_HEIGHT = 24
-
-        /** 交易列的間距與高度合計。 */
-        const val ROW_STEP = 26
-
-        /** 交易列的內距。 */
-        const val ROW_PADDING = 3
-
-        /** 交易列右側標記色條的寬度。 */
-        const val MARKER_STRIP_WIDTH = 2
-
-        /** 小牌寬度。 */
-        const val SMALL_TILE_WIDTH = 8
-
-        /** 小牌高度。 */
-        const val SMALL_TILE_HEIGHT = 11
-
-        /** 文字與小牌之間的距離。 */
-        const val TILE_GAP = 3
-
         /** 選擇器標籤與選擇器之間的距離。 */
         const val LABEL_GAP = 4
 
@@ -1826,15 +1080,6 @@ internal class HistoryReplayScreen(
 
         /** 進度條上下可點擊的額外範圍。 */
         const val PROGRESS_HIT_MARGIN = 3
-
-        /** 還不知道玩家名稱時，模型 profile 使用的名稱。名牌不會畫出，只用來建立模型。 */
-        const val UNKNOWN_PROFILE_NAME = "player"
-
-        /** 一秒的遊戲 tick 數，動畫依此換算時間。 */
-        const val TICKS_PER_SECOND = 20.0
-
-        /** 留著的擺好牌桌份數：動畫前後兩步。 */
-        const val ARRANGEMENT_CACHE_SIZE = 2
 
         /** 全螢幕時滑鼠沒動多久後控制區開始淡出。 */
         val CONTROLS_HIDE_DELAY: Duration = 2.seconds
@@ -1869,12 +1114,6 @@ internal class HistoryReplayScreen(
         /** 拖曳一個像素轉動的角度。 */
         const val DRAG_DEGREES_PER_PIXEL = 0.5f
 
-        /** 半圈的角度。 */
-        const val HALF_TURN = 180f
-
-        /** 某一家視角的俯視角度。 */
-        const val SEAT_VIEW_PITCH = 45f
-
         /** 場景底色：立體場景直接疊在背景上時邊界不清楚，加一層底讓場景範圍分明。 */
         const val SCENE_BACKGROUND = 0x40000000
 
@@ -1883,30 +1122,6 @@ internal class HistoryReplayScreen(
 
         /** 次要文字。 */
         const val MUTED_COLOR = 0xBBBBBB
-
-        /** 強調文字。 */
-        const val ACCENT_COLOR = 0x8ED5DF
-
-        /** 還沒播到的交易標題。 */
-        const val FUTURE_HEADING_COLOR = 0x6F8F94
-
-        /** 還沒播到的交易說明。 */
-        const val FUTURE_TEXT_COLOR = 0x9A9A9A
-
-        /** 鳴牌標記：最常出現，用低彩度的青灰色，不搶過宣告與和牌。 */
-        const val MELD_COLOR = 0x7FA39A
-
-        /** 宣告標記。 */
-        const val DECLARATION_COLOR = 0x55AAFF
-
-        /** 和牌標記。 */
-        const val WIN_COLOR = 0xFFD54F
-
-        /** 將 RGB 配色轉為不透明 ARGB 的 alpha 位元。 */
-        const val OPAQUE = 0xFF000000.toInt()
-
-        /** 目前交易的外框。 */
-        const val CURRENT_OUTLINE = 0xFFFFFFFF.toInt()
 
         /** 進度條軌道。 */
         const val TRACK_COLOR = 0xCC505050.toInt()
@@ -1919,17 +1134,5 @@ internal class HistoryReplayScreen(
 
         /** 目前位置標示。 */
         const val KNOB_COLOR = 0xFFFFFFFF.toInt()
-
-        /**
-         * 回放標記的顏色。
-         *
-         * @param marker 標記種類。
-         * @return RGB 顏色。
-         */
-        fun markerColor(marker: GameActionReplayMarker): Int = when (marker) {
-            GameActionReplayMarker.MELD -> MELD_COLOR
-            GameActionReplayMarker.DECLARATION -> DECLARATION_COLOR
-            GameActionReplayMarker.WIN -> WIN_COLOR
-        }
     }
 }

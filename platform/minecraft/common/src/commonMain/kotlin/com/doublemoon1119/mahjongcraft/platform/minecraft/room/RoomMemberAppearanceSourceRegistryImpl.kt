@@ -2,10 +2,10 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.room
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.RoomMemberAppearanceContext
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.RoomMemberAppearanceSource
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.RoomMemberAppearanceSourceDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.RoomMemberAppearanceSourceProvider
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.RoomMemberAppearanceContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.RoomMemberAppearanceSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.RoomMemberAppearanceSourceDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.RoomMemberAppearanceSourceProvider
 import kotlin.coroutines.cancellation.CancellationException
 /**
  * [RoomMemberAppearanceSourceRegistry] 的記憶體實作。

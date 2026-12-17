@@ -32,8 +32,16 @@ internal fun writeTickIntervalExternally(server: MinecraftServer, intervalNanos:
 }
 
 /**
- * 這個版本可以在伺服器主執行緒上造成的刻速干擾。這個版本沒有凍結、單步與 sprint。
+ * 這個版本可以在伺服器主執行緒上造成的刻速干擾：凍結（除錯模組加上的凍結，見 [DebugServerTickRateAccess]）後在同一個工作裡
+ * 解凍。這個版本沒有單步與 sprint。
  *
  * @return 干擾案例。
  */
-internal fun serverTickRateInterferences(): List<TickRateInterferenceCase> = emptyList()
+internal fun serverTickRateInterferences(): List<TickRateInterferenceCase> {
+    val freeze = TickRateInterferenceCase(name = "freeze", reason = "Freeze change", runsSprintTick = false) { server ->
+        val access = server as DebugServerTickRateAccess
+        access.`mahjongcraft$setWorldFrozen`(true)
+        access.`mahjongcraft$setWorldFrozen`(false)
+    }
+    return listOf(freeze)
+}

@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.conversion
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExtensionGameCommand
-import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.NetworkDtoConverter
+import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.NetworkDtoConverter
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.ExtensionGameCommandDto
 
 /**

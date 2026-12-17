@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.hud
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.hud.HudPreviewScenarioDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.HudPreviewScenarioRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.hud.v0.HudPreviewScenarioDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.HudPreviewScenarioRegistrar
 
 /** 擴充登記的 HUD 預覽情境。不含 MahjongCraft 內建的中立情境。 */
 interface HudPreviewScenarioRegistry : HudPreviewScenarioRegistrar {

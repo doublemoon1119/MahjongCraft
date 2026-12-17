@@ -13,7 +13,7 @@ kotlin {
     sourceSets {
         commonMain {
             dependencies {
-                api(project(":mahjong-logic"))
+                api(project(":mahjong-logic:mahjong-logic"))
                 api(project(":mahjong-flow:mahjong-flow-common"))
             }
         }

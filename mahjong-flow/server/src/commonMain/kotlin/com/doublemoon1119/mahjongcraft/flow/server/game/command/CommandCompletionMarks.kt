@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.command
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.isDrawWindowOpenFor
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.isDrawWindowOpenFor
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.PlayerActionContextResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.playerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.CommandCompletionMark

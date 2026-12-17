@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.game
 
-import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.TilePersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.TilePersistenceDto
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 /** 流局公開手牌與等待牌的持久化表示。 */

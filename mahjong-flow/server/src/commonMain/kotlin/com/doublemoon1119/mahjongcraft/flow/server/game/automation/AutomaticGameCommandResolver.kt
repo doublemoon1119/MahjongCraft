@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.automation
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.isDrawWindowOpenFor
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.isDrawWindowOpenFor
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.PlayerActionContext
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.PlayerActionContextResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.PlayerDecisionOptionsResolver

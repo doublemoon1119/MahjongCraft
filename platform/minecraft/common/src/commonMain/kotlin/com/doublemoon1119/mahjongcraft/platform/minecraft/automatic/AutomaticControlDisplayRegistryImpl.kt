@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.automatic
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.AutomaticControlDisplay
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.AutomaticControlDisplayDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.AutomaticControlRuleDisplayDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftResourceIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.v0.AutomaticControlDisplay
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.v0.AutomaticControlDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.v0.AutomaticControlRuleDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftResourceIds
 /** [AutomaticControlDisplayRegistry] 的記憶體實作。 */
 class AutomaticControlDisplayRegistryImpl : AutomaticControlDisplayRegistry {
     /** 依自動操作識別碼索引的顯示資料。 */

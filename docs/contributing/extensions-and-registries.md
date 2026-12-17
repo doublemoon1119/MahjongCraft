@@ -444,13 +444,21 @@ is a promise to extensions. Everything else may change without notice.
   falls back into the reference signatures, which `checkKotlinAbi` reports.
 - Where a type lives depends on what it is:
   - Extension points, such as the definitions, resolvers, handlers and converters an extension
-    registers, live in the module's `api` packages: `api.registration` for registrars, `api.extension`
-    for core extension points, and `api.<area>` in the Minecraft modules, for example `api.tile`. Their
-    original packages also hold internal code, so whole-package protection would promise too much.
+    registers, live in the module's `api` packages: `api.registration.v0` for registrars,
+    `api.extension.v0` for core extension points, and `api.<area>.v0` in the Minecraft modules, for
+    example `api.tile.v0`. Their original packages also hold internal code, so whole-package protection
+    would promise too much.
   - Match data that rules read and produce, such as tiles, hands, tables, rounds and history, stays in
     its own packages, for example `logic.base` and `flow.common.game.model`, and those packages are
     protected as a whole. Public types in them that extensions do not need move to a `platform`
     subpackage when a platform uses them, otherwise to an `internal` one.
+- Each subpackage directly under an `api` package is one subsystem, and its last segment is the
+  subsystem's version, for example `api.tile.v0` or `api.registration.v0`:
+  - Every subsystem starts at `v0`, and nothing sits directly in `api` or in the unversioned subsystem
+    package.
+  - A subsystem's own subpackages sit under the version, for example `api.character.v0.client`.
+  - A breaking redesign of a subsystem adds the next version, such as `v1`, beside the existing one
+    instead of changing it in place, so extensions built against the older version keep working.
 - When adding a public type, decide which kind it is and place it accordingly.
 
 Platform adapters list their protected packages in their own guides. For example, see the
@@ -459,10 +467,10 @@ in its own guide rather than extending this shared policy with platform-specific
 
 ### Registration and internal access
 
-- Extension callbacks receive a `Registrar` in `api.registration`, never the full registry. It provides
+- Extension callbacks receive a `Registrar` in `api.registration.v0`, never the full registry. It provides
   registration methods and read-only state such as `registrationKeys` and `isFrozen`. MahjongCraft
   provides it; extensions do not implement it. Internal registries add lookups and freezing.
-- A module adding a registry also adds its Registrar to `api.registration` and passes that type to the
+- A module adding a registry also adds its Registrar to `api.registration.v0` and passes that type to the
   extension callback.
 - Mappers for nested extensible types receive a read-only converter when MahjongCraft calls them, in
   both directions. Examples are `NetworkDtoConverter` for `DtoDefinition` and `PersistenceConverter`

@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.ai
 
-import com.doublemoon1119.mahjongcraft.ai.api.extension.AiStrategyServices
-import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategy
-import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategyDefinition
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.AiStrategyServices
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.MahjongAiStrategy
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.MahjongAiStrategyDefinition
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 /**
  * [MahjongAiStrategyRegistry] 的預設實作。建構時是空的對照表，不預先塞入任何策略。要新增策略，

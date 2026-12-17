@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryLimits
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.hasPendingReaction
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.hasPendingReaction
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayIdentityDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayTransactionDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsDto

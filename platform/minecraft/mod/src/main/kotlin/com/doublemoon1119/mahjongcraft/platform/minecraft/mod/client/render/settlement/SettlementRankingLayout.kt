@@ -122,6 +122,27 @@ class SettlementRankingLayout private constructor(
         ): Float = maxOf(minWidth, (contentWidths.maxOrNull() ?: 0f) + padding * 2)
 
         /**
+         * 依每位玩家前後分數的文字寬度量測分數欄與增減欄。
+         *
+         * @param scores 每位玩家的前一局分數與目前分數。
+         * @param textWidth 量測文字像素寬度的函式。
+         * @return 分數欄寬與增減欄寬。
+         */
+        fun scoreColumnWidths(scores: List<Pair<Int, Int>>, textWidth: (String) -> Int): Pair<Float, Float> {
+            val scoreWidth = contentColumnWidth(
+                contentWidths = scores.flatMap { it.toList() }.map { textWidth(it.toString()).toFloat() },
+                padding = NUMERIC_COLUMN_PADDING,
+                minWidth = MIN_SCORE_COLUMN_WIDTH,
+            )
+            val deltaWidth = contentColumnWidth(
+                contentWidths = scores.map { (previous, current) -> textWidth(formatDelta(current - previous)).toFloat() },
+                padding = NUMERIC_COLUMN_PADDING,
+                minWidth = MIN_DELTA_COLUMN_WIDTH,
+            )
+            return scoreWidth to deltaWidth
+        }
+
+        /**
          * 分數增減的顯示文字：正數帶 `+`，零顯示 `±0`。
          *
          * @param delta 分數變化量。

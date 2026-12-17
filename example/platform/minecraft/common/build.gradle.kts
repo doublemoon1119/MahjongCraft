@@ -8,21 +8,20 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(project(":example:example-rule"))
-            implementation(project(":mahjong-extension-api"))
+            implementation(project(":mahjong-extension:mahjong-extension-api"))
             implementation(project(":minecraft_common"))
         }
 
         commonTest.dependencies {
+            // 確認範例的呈現不會套用到其他規則的設定。
+            implementation(project(":mahjong-rules:riichi:mahjong-rules-riichi"))
             implementation(kotlin("test"))
+            implementation(project(":mahjong-extension:mahjong-extension-testing"))
+            implementation(libs.kotlinx.coroutines.test)
         }
 
         jvmTest.dependencies {
-            // 測試直接組裝 flow server 的實作；改用公開的擴充測試輔助後移除。
-            implementation(project(":mahjong-flow:mahjong-flow-server"))
-            implementation(project(":testing:testing-mahjong-flow"))
-            implementation(project(":mahjong-rules:mahjong-rules-testing"))
-            implementation(project(":testing:testing-mahjong-logic"))
-            implementation(libs.kotlinx.coroutines.test)
+            implementation(project(":mahjong-logic:mahjong-logic-testing"))
             implementation(libs.kotlinx.serialization.json)
         }
     }

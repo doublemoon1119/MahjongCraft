@@ -297,6 +297,7 @@ class ServerSession(
             offlinePause = offlineMatchPause,
             gameplayAdmission = ports.gameplayAdmission,
             timerHold = ports.decisionTimerHold,
+            timeoutHold = ports.decisionTimeoutHold,
         )
     }
 
@@ -747,6 +748,8 @@ class ServerSession(
         ServerSessionAuthority(
             store = authoritativeStateStore,
             memberships = playerMembershipRepository,
+            games = gameRepository,
+            rooms = roomRepository,
             decisionTimerManager = gameDecisionTimerManager,
             decisionAvailabilityService = gameDecisionAvailabilityService,
             offlineMatchPause = offlineMatchPause,

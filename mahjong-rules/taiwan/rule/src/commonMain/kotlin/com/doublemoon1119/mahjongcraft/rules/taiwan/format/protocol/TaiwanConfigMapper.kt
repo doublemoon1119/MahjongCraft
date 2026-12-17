@@ -1,5 +1,5 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.format.protocol
-import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.NetworkDtoConverter
+import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.NetworkDtoConverter
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanGameLength
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanScoreConfig

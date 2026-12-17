@@ -7,7 +7,6 @@ import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenResult
 import com.doublemoon1119.mahjongcraft.logic.judgment.StandardMeldSearch
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import kotlin.math.max
-import kotlin.math.min
 
 /**
  * 台灣麻將規則的向聽數計算器。
@@ -15,27 +14,6 @@ import kotlin.math.min
  * 負責根據台灣麻將的規則（標準型：5面子 + 1雀頭）分析手牌。
  */
 class TaiwanShantenCalculator : ShantenCalculator {
-
-    // 為了方便計算，將所有牌型映射到 0-33 的索引
-    // 台麻雖然有花牌，但花牌不參與向聽計算（摸到即補），所以這裡只處理數牌和字牌
-    /** 將 34 種計算用牌映射到計數陣列索引。花牌不納入此表。 */
-    private val tileMap: Map<Tile, Int> = buildMap {
-        // 萬子 1-9 (0-8)
-        (1..9).forEach { put(Tile.Numeric(Tile.Suit.Character, it), it - 1) }
-        // 筒子 1-9 (9-17)
-        (1..9).forEach { put(Tile.Numeric(Tile.Suit.Dot, it), it + 8) }
-        // 條子 1-9 (18-26)
-        (1..9).forEach { put(Tile.Numeric(Tile.Suit.Bamboo, it), it + 17) }
-        // 字牌 (27-33)
-        put(Tile.Honor.East, 27)
-        put(Tile.Honor.South, 28)
-        put(Tile.Honor.West, 29)
-        put(Tile.Honor.North, 30)
-        put(Tile.Honor.White, 31)
-        put(Tile.Honor.Green, 32)
-        put(Tile.Honor.Red, 33)
-    }
-
     /**
      * 計算給定手牌在台灣麻將規則下的向聽數。
      *
@@ -51,7 +29,7 @@ class TaiwanShantenCalculator : ShantenCalculator {
                 is Tile.Extension -> if (TaiwanTileTypes.isFlower(tile)) return@forEach else tile
                 else -> tile
             }
-            tileMap[tileKey]?.let { index ->
+            StandardMeldSearch.indexOf(tileKey)?.let { index ->
                 counts[index]++
             }
         }
@@ -60,7 +38,7 @@ class TaiwanShantenCalculator : ShantenCalculator {
         val exposedMeldsCount = hand.exposedMelds.size
 
         // 計算標準型向聽數 (5面子 + 1雀頭)
-        val minShanten = calculateStandardShanten(StandardMeldSearch(targetMelds = 5), counts, exposedMeldsCount)
+        val minShanten = StandardMeldSearch(targetMelds = 5).standardShanten(counts, exposedMeldsCount)
 
         // 檢查是否已胡牌（向聽數 <= 0 且標準型已完成）
         if (minShanten <= 0 && isStandardCompleteHand(counts, exposedMeldsCount)) {
@@ -161,44 +139,10 @@ class TaiwanShantenCalculator : ShantenCalculator {
             tempCounts[i]++
 
             if (isStandardCompleteHand(tempCounts, exposedMeldsCount)) {
-                tileMap.entries.find { it.value == i }?.key?.let { tile ->
-                    winningTiles.add(tile)
-                }
+                winningTiles.add(StandardMeldSearch.tileAt(i))
             }
         }
 
         return winningTiles.distinct()
-    }
-
-    /**
-     * 計算標準型 (5面子 + 1雀頭) 的向聽數。
-     *
-     * 公式：10 - (面子*2) - 搭子 - 雀頭
-     *
-     * @param search 這次計算使用的面子搜尋。
-     * @param counts 立牌的計數陣列。
-     * @param initialMelds 已副露的面子數。
-     * @return 手牌完成台灣麻將標準型所需的向聽數。
-     */
-    private fun calculateStandardShanten(search: StandardMeldSearch, counts: IntArray, initialMelds: Int): Int {
-        var minShanten = 10 // 台灣麻將的初始最大向聽數
-
-        // 情況 A: 有雀頭
-        for (i in counts.indices) {
-            if (counts[i] >= 2) {
-                counts[i] -= 2
-                // 雀頭已定，面子搜尋的結果未扣雀頭，這裡再減去雀頭的 1
-                val shanten = search.meldShanten(counts, initialMelds)
-                minShanten = min(minShanten, shanten - 1)
-                counts[i] += 2
-            }
-        }
-
-        // 情況 B: 無雀頭（或尚未找到雀頭）
-        // 雀頭數為 0，目標是凑齊 5 組面子，最後缺的雀頭視為一個搭子缺口
-        val shantenNoPair = search.meldShanten(counts, initialMelds)
-        minShanten = min(minShanten, shantenNoPair)
-
-        return minShanten
     }
 }

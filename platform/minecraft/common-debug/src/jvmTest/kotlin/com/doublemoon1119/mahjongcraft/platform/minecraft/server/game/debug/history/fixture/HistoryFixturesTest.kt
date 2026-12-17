@@ -12,7 +12,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiExhaustiv
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.action.TaiwanGameAction
 import com.doublemoon1119.mahjongcraft.rules.testing.aiStrategyServices
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.rules.testing.bundledHeadlessHistoryRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledHeadlessFlowRegistries
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -147,7 +147,7 @@ class HistoryFixturesTest {
         val core = bundledCoreExtensionRegistries()
         val runtime = HistoryFixtureRuntime.create(
             fixture = fixture,
-            registries = bundledHeadlessHistoryRegistries(core),
+            registries = bundledHeadlessFlowRegistries(core),
             aiStrategyServices = core.aiStrategyServices(),
             failurePolicy = ExtensionFailurePolicy.Default,
         )

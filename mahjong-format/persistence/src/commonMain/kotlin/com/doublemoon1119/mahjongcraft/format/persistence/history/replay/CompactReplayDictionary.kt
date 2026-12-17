@@ -99,6 +99,17 @@ object CompactReplayDictionary {
      * @return 還原後的原始 JSON 文件。
      */
     fun decode(encoded: JsonObject): JsonElement {
+        val (keys, strings) = readDictionaries(encoded)
+        return expand(encoded.getValue(ReplayFormatKeys.DATA), keys, strings)
+    }
+
+    /**
+     * 讀取封套的欄位字典與字串字典。封套欄位不符或字典有重複項目時立即拒絕。
+     *
+     * @param encoded 包含欄位字典、字串字典與資料樹的封套。
+     * @return 欄位字典與字串字典。
+     */
+    private fun readDictionaries(encoded: JsonObject): Pair<List<String>, List<String>> {
         require(encoded.keys == setOf(ReplayFormatKeys.KEY_DICTIONARY, ReplayFormatKeys.STRING_DICTIONARY, ReplayFormatKeys.DATA)) {
             "Dictionary envelope must contain only k, s, and d"
         }
@@ -106,7 +117,7 @@ object CompactReplayDictionary {
         val strings = readStrings(encoded.getValue(ReplayFormatKeys.STRING_DICTIONARY), "String dictionary")
         require(keys.distinct().size == keys.size) { "Key dictionary contains duplicate entries" }
         require(strings.distinct().size == strings.size) { "String dictionary contains duplicate entries" }
-        return expand(encoded.getValue(ReplayFormatKeys.DATA), keys, strings)
+        return keys to strings
     }
 
     /**
@@ -117,13 +128,7 @@ object CompactReplayDictionary {
      * @return 只包含要求欄位的 JSON object。
      */
     fun decodeFields(encoded: JsonObject, fields: Set<String>): JsonObject {
-        require(encoded.keys == setOf(ReplayFormatKeys.KEY_DICTIONARY, ReplayFormatKeys.STRING_DICTIONARY, ReplayFormatKeys.DATA)) {
-            "Dictionary envelope must contain only k, s, and d"
-        }
-        val keys = readStrings(encoded.getValue(ReplayFormatKeys.KEY_DICTIONARY), "Key dictionary")
-        val strings = readStrings(encoded.getValue(ReplayFormatKeys.STRING_DICTIONARY), "String dictionary")
-        require(keys.distinct().size == keys.size) { "Key dictionary contains duplicate entries" }
-        require(strings.distinct().size == strings.size) { "String dictionary contains duplicate entries" }
+        val (keys, strings) = readDictionaries(encoded)
         val data = encoded.getValue(ReplayFormatKeys.DATA) as? JsonObject ?: error("Dictionary data must be an object")
         val result = linkedMapOf<String, JsonElement>()
         val visitedKeys = mutableSetOf<String>()

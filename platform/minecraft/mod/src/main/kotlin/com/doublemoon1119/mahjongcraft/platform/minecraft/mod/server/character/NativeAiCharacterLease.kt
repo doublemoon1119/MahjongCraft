@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterOwnership
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterLease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMountOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongStoolSeatEntity

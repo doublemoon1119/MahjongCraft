@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableFacing
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableSeatLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropKindDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropPlacement
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTarget
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropKindDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropTarget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropLayoutResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation

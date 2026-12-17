@@ -8,13 +8,17 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.holdLocalTurn
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.retentionPolicy
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlin.uuid.toKotlinUuid
 
 /**
  * 關服收尾逾時之後，在同一個遊戲程序重新進入世界，麻將功能仍可使用。
@@ -42,14 +46,22 @@ internal object AutotestStopTimeoutStep : AutotestStep {
         // 停在本機玩家這一輪直到離開世界，對局不會在離開前自己回房。
         val turn = context.holdLocalTurn() ?: return
         try {
-            holderScope.launch {
+            val holder = holderScope.launch {
                 coordinator.apply(policy) {
                     holding.complete(Unit)
                     release.await()
                     true
                 }
             }
-            if (!context.check("The history retention lock is held", context.waitUntil { holding.isCompleted })) return
+            // 佔鎖的工作沒有佔到就結束（例外或沒有執行內容）時不會再佔到。
+            val held = context.awaitOutcome("the history retention lock") {
+                when {
+                    holding.isCompleted -> AutotestWaitOutcome.Ready(Unit)
+                    holder.isCompleted -> AutotestWaitOutcome.Failed("The lock holder ended without holding the lock")
+                    else -> AutotestWaitOutcome.Pending("Not held yet")
+                }
+            }
+            if (!context.check("The history retention lock is held", held is AutotestWaitResult.Ready, (held as? AutotestWaitResult.Failed)?.reason)) return
             AutotestWorld.saveAndQuit(client)
             if (!context.waitToLeaveWorld("Left the world after the stop cleanup timed out")) return
         } finally {
@@ -63,13 +75,30 @@ internal object AutotestStopTimeoutStep : AutotestStep {
         context.check("The world was opened again with a new world runtime", secondWorld !== firstWorld)
         context.check("Mahjong stays available", secondWorld.services.dataStatus.isMahjongAvailable)
         // 每次輪詢都重新查找；換成另一次開啟的執行環境時不算接上。
-        val historyAttached = context.waitUntil {
+        // 接不上時伺服器回報牌譜資料庫無法讀取，之後不會再接上。
+        val historyAttached = context.awaitOutcome("the history writer of the reopened world") {
             val current = AutotestWorldServices.runtime()
-            current === secondWorld && current.services.historyWriter.currentSessionId != null
+            val problem = current.services.dataStatus.problems.firstOrNull { it.source == MahjongDataSource.HISTORY_DATABASE }
+            when {
+                current !== secondWorld -> AutotestWaitOutcome.Failed("The world runtime changed")
+                current.services.historyWriter.currentSessionId != null -> AutotestWaitOutcome.Ready(Unit)
+                problem != null -> AutotestWaitOutcome.Failed("The history database did not attach: $problem")
+                else -> AutotestWaitOutcome.Pending("Not attached yet")
+            }
         }
-        context.check("The history writer is attached again", historyAttached)
-        val inGame = context.waitUntil { AutotestTable.isSeated(client) }
-        if (!context.check("Still seated at the table in a game", inGame)) return
+        context.check("The history writer is attached again", historyAttached is AutotestWaitResult.Ready, (historyAttached as? AutotestWaitResult.Failed)?.reason)
+        // 伺服器上這張桌子的對局不再有本機玩家時，用戶端不會再顯示入座。
+        val playerId = checkNotNull(client.player).uuid.toKotlinUuid()
+        val inGame = context.awaitOutcome("the client seated at the table again") {
+            val tableId = AutotestTable.tableId
+            val game = tableId?.let { AutotestWorldServices.services().authoritativeStore.state.value.games[it] }
+            when {
+                AutotestTable.isSeated(client) -> AutotestWaitOutcome.Ready(Unit)
+                game == null || game.tableState.players.none { it.id == playerId } -> AutotestWaitOutcome.Failed("The server's game at the table no longer seats the local player: ${game?.matchId}")
+                else -> AutotestWaitOutcome.Pending("Not seated on the client yet")
+            }
+        }
+        if (!context.check("Still seated at the table in a game", inGame is AutotestWaitResult.Ready, (inGame as? AutotestWaitResult.Failed)?.reason)) return
         context.check("The game is ready again", context.ensureGameRunning())
     }
 }

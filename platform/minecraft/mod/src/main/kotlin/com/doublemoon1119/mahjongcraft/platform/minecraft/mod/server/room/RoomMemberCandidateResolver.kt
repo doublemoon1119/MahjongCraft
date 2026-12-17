@@ -1,8 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room
 
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
-import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
-import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
+import com.doublemoon1119.mahjongcraft.flow.server.session.ServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import kotlin.uuid.Uuid
 
@@ -12,15 +11,19 @@ import kotlin.uuid.Uuid
  * AI 玩家的序號依 [Room.playerIds] 的加入
  * 順序重新編號（每次呼叫都重新計算，不做跨呼叫的持久化）。
  *
- * @property membershipRepository 玩家唯一麻將桌歸屬倉庫，用於解析玩家目前所在房間。
- * @property roomRepository 權威房間數據倉庫。
+ * @param authority 這個世界 session 的權威狀態、對局、房間與玩家佔用關係，全部屬於同一個 session。
  * @property serverHolder 用於將真人玩家 Uuid 解析成目前的 Minecraft 使用者名稱。
  */
 class RoomMemberCandidateResolver(
-    private val membershipRepository: PlayerMembershipRepository,
-    private val roomRepository: RoomRepository,
+    authority: ServerSessionAuthority,
     private val serverHolder: ServerHolder,
 ) {
+    /** [authority] 的玩家佔用關係。 */
+    private val membershipRepository = authority.memberships
+
+    /** [authority] 的房間倉庫。 */
+    private val roomRepository = authority.rooms
+
     /**
      * 列出 [playerId] 目前所在房間內，除房主外的所有候選成員。
      *

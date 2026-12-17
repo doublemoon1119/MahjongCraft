@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.history.generation
 
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
-import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
-import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategy
-import com.doublemoon1119.mahjongcraft.ai.api.extension.RuleDecisionAiContext
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.AiDecisionContext
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.MahjongAiStrategy
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.RuleDecisionAiContext
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSnapshot
@@ -38,8 +38,10 @@ import kotlin.uuid.Uuid
  * - 呼叫端在每個量測區間開始前 [reset]，結束後讀取各項累計值。
  * - 同一時間只量測一個區間。同一個區間內的寫入依序發生，策略思考可能在其他執行緒上，但結束後才回到呼叫端。
  * - 只有 [ongoingAiDecision] 可以在區間進行中從其他執行緒讀取。
+ *
+ * @property timeSource 量測耗時與決策開始時間的時間來源。
  */
-class HeadlessStepTimer : HistoryRecordingObserver {
+class HeadlessStepTimer(val timeSource: TimeSource = TimeSource.Monotonic) : HistoryRecordingObserver {
     /** 本區間策略思考的累計耗時。 */
     var aiDecision: Duration = Duration.ZERO
         private set
@@ -89,7 +91,7 @@ class HeadlessStepTimer : HistoryRecordingObserver {
      * @param context 此次決策使用的情境。
      */
     internal fun beginAiDecision(context: AiDecisionContext) {
-        ongoingAiDecision = OngoingAiDecision(context, TimeSource.Monotonic.markNow())
+        ongoingAiDecision = OngoingAiDecision(context, timeSource.markNow())
     }
 
     /**
@@ -145,10 +147,12 @@ class HeadlessStepTimer : HistoryRecordingObserver {
  * 量測每次產生快照耗時的觀看政策。
  *
  * @property delegate 實際產生快照的政策。
+ * @property timeSource 量測耗時的時間來源。
  * @property record 接收每次產生快照的耗時。
  */
 internal class TimedVisibilityPolicy(
     private val delegate: GameVisibilityPolicy,
+    private val timeSource: TimeSource,
     private val record: (Duration) -> Unit,
 ) : GameVisibilityPolicy {
     override fun snapshotFor(game: Game, observerId: Uuid): TableStateSnapshot = measured { delegate.snapshotFor(game, observerId) }
@@ -169,7 +173,7 @@ internal class TimedVisibilityPolicy(
      * @return [block] 的回傳值。
      */
     private inline fun <T> measured(block: () -> T): T {
-        val mark = TimeSource.Monotonic.markNow()
+        val mark = timeSource.markNow()
         return block().also { record(mark.elapsedNow()) }
     }
 }
@@ -199,7 +203,7 @@ private class TimedAiStrategy(
 ) : MahjongAiStrategy {
     override suspend fun decideGameCommand(context: AiDecisionContext): GameCommand {
         timer.beginAiDecision(context)
-        val mark = TimeSource.Monotonic.markNow()
+        val mark = timer.timeSource.markNow()
         try {
             return delegate.decideGameCommand(context)
         } finally {
@@ -210,7 +214,7 @@ private class TimedAiStrategy(
     }
 
     override suspend fun decideRuleDecision(context: RuleDecisionAiContext): RuleDecisionSubmission {
-        val mark = TimeSource.Monotonic.markNow()
+        val mark = timer.timeSource.markNow()
         return delegate.decideRuleDecision(context).also { timer.addAiDecision(mark.elapsedNow()) }
     }
 }

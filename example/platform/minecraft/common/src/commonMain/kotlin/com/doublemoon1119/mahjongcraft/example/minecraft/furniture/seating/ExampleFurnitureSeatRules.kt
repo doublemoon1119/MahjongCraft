@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.example.minecraft.furniture.seating
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatIdentity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.SeatState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatIdentity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatState
 
 /** 範例家具共用的占用、互動與身分判定。 */
 object ExampleFurnitureSeatRules {

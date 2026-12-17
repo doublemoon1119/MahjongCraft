@@ -1,15 +1,15 @@
 package com.doublemoon1119.mahjongcraft.ai.expectation
 
 import com.doublemoon1119.mahjongcraft.ai.RegisteredAiStrategyServices
-import com.doublemoon1119.mahjongcraft.ai.api.expectation.DefenseScope
-import com.doublemoon1119.mahjongcraft.ai.api.expectation.ExpectationParameters
-import com.doublemoon1119.mahjongcraft.ai.api.expectation.FutureRiskTiles
-import com.doublemoon1119.mahjongcraft.ai.api.expectation.InformationLevel
-import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionContext
-import com.doublemoon1119.mahjongcraft.ai.api.extension.AiDecisionPhase
-import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModel
-import com.doublemoon1119.mahjongcraft.ai.api.extension.OpponentModelDefinition
-import com.doublemoon1119.mahjongcraft.ai.api.extension.ReadingDepth
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.v0.DefenseScope
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.v0.ExpectationParameters
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.v0.FutureRiskTiles
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.v0.InformationLevel
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.AiDecisionContext
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.AiDecisionPhase
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.OpponentModel
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.OpponentModelDefinition
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.ReadingDepth
 import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.context
 import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.hand
 import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectationFixtures.m

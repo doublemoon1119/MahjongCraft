@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.AutomaticDecisionEvaluator
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.DecisionTimeoutHold
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.DecisionTimerHold
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionAuthorityResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionTimerManager
@@ -194,6 +195,40 @@ class GameDecisionTimeoutServiceTest {
         assertEquals(false, advances.isAdvancing(game.id))
 
         admission.open()
+        assertEquals(true, service.processExpiredDecisions(game.id))
+        assertEquals(false, service.processExpiredDecisions(game.id), "The decision is claimed once")
+    }
+
+    /** 逾時被擋住時不認領：計時照常到期，對局不進入強制自動操作，也不請求推進；解除之後認領一次。 */
+    @Test
+    fun `a timeout hold keeps the expired decision until released`() = runTest {
+        val repository = FakeGameRepository()
+        val clock = ManualClock()
+        val timers = GameDecisionTimerManager(repository, GameDecisionAuthorityResolver(), PlayerDecisionTimerFactory(clock), clock)
+        val advances = AutomatedAdvanceManager(
+            scope = backgroundScope,
+            dispatcher = StandardTestDispatcher(testScheduler),
+            advanceOnce = { _, _ -> null },
+            failureReporter = { _, error -> throw error },
+        )
+        val game = reactionGame()
+        repository.setGame(game)
+        timers.reconcile(game.id)
+        clock.now = 25_000.milliseconds
+        var held = true
+        val service = GameDecisionTimeoutService(
+            timerManager = timers,
+            advanceManager = advances,
+            busyGate = FakeGamePresentationBusyGate(),
+            gameplayAdmission = GameplayAdmission.ALWAYS,
+            timeoutHold = DecisionTimeoutHold { venueId -> held && venueId == game.id },
+        )
+
+        assertEquals(false, service.processExpiredDecisions(game.id))
+        assertEquals(emptySet(), repository.getGame(game.id)!!.forcedAutoPlayPlayerIds)
+        assertEquals(false, advances.isAdvancing(game.id))
+
+        held = false
         assertEquals(true, service.processExpiredDecisions(game.id))
         assertEquals(false, service.processExpiredDecisions(game.id), "The decision is claimed once")
     }

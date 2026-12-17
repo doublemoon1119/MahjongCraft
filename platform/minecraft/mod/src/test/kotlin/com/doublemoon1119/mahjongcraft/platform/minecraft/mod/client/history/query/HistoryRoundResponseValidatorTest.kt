@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryFactTypeKeys
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.hasPendingReaction
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.hasPendingReaction
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryScopeDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayDiscardDto

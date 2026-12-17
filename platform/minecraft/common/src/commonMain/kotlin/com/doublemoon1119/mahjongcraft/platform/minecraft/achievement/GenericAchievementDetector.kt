@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.achievement
 
-import com.doublemoon1119.mahjongcraft.flow.api.event.CommittedMatchEventBatch
-import com.doublemoon1119.mahjongcraft.flow.api.event.MatchCompletion
-import com.doublemoon1119.mahjongcraft.flow.api.event.MatchEndedEvent
-import com.doublemoon1119.mahjongcraft.flow.api.event.RoundCompletedEvent
-import com.doublemoon1119.mahjongcraft.flow.api.event.RoundCompletionKind
-import com.doublemoon1119.mahjongcraft.flow.api.event.RoundSettledEvent
-import com.doublemoon1119.mahjongcraft.flow.api.event.WinMethod
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.CommittedMatchEventBatch
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.MatchCompletion
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.MatchEndedEvent
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.RoundCompletedEvent
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.RoundCompletionKind
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.RoundSettledEvent
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.WinMethod
 import kotlin.uuid.Uuid
 
 /** 從已提交事件批次判定各規則都適用的成果。不讀取規則專屬資料。 */

@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolution
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionResolution
 
 /**
  * 規則選擇步驟中每一輪公開換牌的牌譜事件，依輪次排列。換牌由規則流程處理，事件不歸屬任何玩家的操作。

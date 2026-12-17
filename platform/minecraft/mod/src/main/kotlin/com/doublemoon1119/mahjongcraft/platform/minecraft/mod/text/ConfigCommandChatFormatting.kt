@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftModMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.DisconnectedPlayerPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftConfigCommandKeys
@@ -42,6 +42,19 @@ fun serverConfigEntries(config: MinecraftServerConfig): List<ConfigPresentationE
  * @return 按設定檔區塊順序排列的分類與欄位。
  */
 fun serverConfigSections(config: MinecraftServerConfig): List<ConfigPresentationSection> = listOf(
+    ConfigPresentationSection(
+        name = Component.translatable(MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_RULES),
+        entries = listOf(
+            element = ConfigPresentationEntry(
+                name = Component.translatable(MinecraftConfigCommandKeys.RULES_SELECTABLE),
+                displayedValue = if (config.selectableRuleModuleIds.isEmpty()) {
+                    Component.translatable(MinecraftConfigCommandKeys.RULES_SELECTABLE_ALL)
+                } else {
+                    Component.literal(config.selectableRuleModuleIds.joinToString(", "))
+                },
+            ),
+        ),
+    ),
     ConfigPresentationSection(
         name = Component.translatable(MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_PLAYER_DISCONNECTION),
         entries = listOf(
@@ -148,8 +161,8 @@ fun serverConfigSections(config: MinecraftServerConfig): List<ConfigPresentation
                 displayedValue = Component.literal(config.history.retention.inWholeDays.toString()),
             ),
             ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.HISTORY_MAX_DISK_MIB),
-                displayedValue = Component.literal(config.history.maxDiskMiB.toString()),
+                name = Component.translatable(MinecraftConfigCommandKeys.HISTORY_SQLITE_MAX_DISK_MIB),
+                displayedValue = Component.literal(config.history.sqlite.maxDiskMiB.toString()),
             ),
         ),
     ),

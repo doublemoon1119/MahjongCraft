@@ -49,19 +49,16 @@ dependencyResolutionManagement {
     }
 }
 
-// 預設始終加載的核心模組
-include(":mahjong-logic")
-include(":mahjong-ai")
-
 // 透過重新命名 Gradle 專案物件（Project Name），解決不同層級下同名模組（如 :common）
 // 導致的 Artifact ID 衝突與循環依賴，同時維持實體目錄結構的整潔。
 
-// testing
-include(":testing")
-include(":testing:mahjong-logic")
-project(":testing:mahjong-logic").name = "testing-mahjong-logic"
-include(":testing:mahjong-flow")
-project(":testing:mahjong-flow").name = "testing-mahjong-flow"
+// 預設始終加載的核心模組
+include(":mahjong-logic")
+include(":mahjong-logic:logic")
+project(":mahjong-logic:logic").name = "mahjong-logic"
+include(":mahjong-logic:testing")
+project(":mahjong-logic:testing").name = "mahjong-logic-testing"
+include(":mahjong-ai")
 
 // application
 include(":mahjong-flow")
@@ -72,13 +69,19 @@ include(":mahjong-format:protocol")
 project(":mahjong-format:protocol").name = "mahjong-format-protocol"
 include(":mahjong-format:persistence")
 project(":mahjong-format:persistence").name = "mahjong-format-persistence"
-include(":mahjong-extension-api")
+include(":mahjong-extension")
+include(":mahjong-extension:api")
+project(":mahjong-extension:api").name = "mahjong-extension-api"
+include(":mahjong-extension:testing")
+project(":mahjong-extension:testing").name = "mahjong-extension-testing"
 include(":mahjong-flow:server-api")
 project(":mahjong-flow:server-api").name = "mahjong-flow-server-api"
 include(":mahjong-flow:server")
 project(":mahjong-flow:server").name = "mahjong-flow-server"
 include(":mahjong-flow:client")
 project(":mahjong-flow:client").name = "mahjong-flow-client"
+include(":mahjong-flow:testing")
+project(":mahjong-flow:testing").name = "mahjong-flow-testing"
 include(":mahjong-storage")
 include(":mahjong-storage:history")
 include(":mahjong-storage:history:sqlite")

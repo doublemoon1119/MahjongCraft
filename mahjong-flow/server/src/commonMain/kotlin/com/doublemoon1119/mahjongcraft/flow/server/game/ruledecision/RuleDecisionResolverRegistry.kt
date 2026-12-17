@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionConfig
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleDecisionResolver
-import com.doublemoon1119.mahjongcraft.flow.server.api.registration.RuleDecisionResolverRegistrar
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionResolver
+import com.doublemoon1119.mahjongcraft.flow.server.api.registration.v0.RuleDecisionResolverRegistrar
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 /** 規則選擇解析器的可凍結註冊表。擴充只透過 [RuleDecisionResolverRegistrar] 登記。 */

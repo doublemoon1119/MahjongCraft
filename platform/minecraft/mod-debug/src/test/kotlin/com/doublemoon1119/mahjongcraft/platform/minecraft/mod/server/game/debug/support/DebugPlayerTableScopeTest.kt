@@ -41,7 +41,6 @@ class DebugPlayerTableScopeTest {
         }
         val playerTableScope = DebugPlayerTableScope(
             authority = testServerSessionAuthority(store, PlayerMembershipRepositoryImpl()),
-            gameRepository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry),
             exclusions = GameEventExclusions(),
             scope = createTestAppCoroutineScope(TestCoroutineDispatchers()),
             dispatchers = TestCoroutineDispatchers(),
@@ -99,7 +98,6 @@ class DebugPlayerTableScopeTest {
         var open = false
         val playerTableScope = DebugPlayerTableScope(
             authority = testServerSessionAuthority(store, PlayerMembershipRepositoryImpl()),
-            gameRepository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry),
             exclusions = GameEventExclusions(),
             scope = createTestAppCoroutineScope(TestCoroutineDispatchers()),
             dispatchers = TestCoroutineDispatchers(),

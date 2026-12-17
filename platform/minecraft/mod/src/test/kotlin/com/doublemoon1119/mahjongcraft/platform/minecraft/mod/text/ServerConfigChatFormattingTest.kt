@@ -25,6 +25,7 @@ class ServerConfigChatFormattingTest {
         val sections = serverConfigSections(MinecraftServerConfig())
         assertEquals(
             expected = listOf(
+                MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_RULES,
                 MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_PLAYER_DISCONNECTION,
                 MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_INACTIVE_PLAYERS,
                 MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_OFFLINE_PLAYERS,
@@ -35,7 +36,7 @@ class ServerConfigChatFormattingTest {
             ),
             actual = sections.map { (it.name.contents as TranslatableContents).key },
         )
-        assertEquals(listOf(2, 1, 1, 1, 2, 1, 11), sections.map { it.entries.size })
+        assertEquals(listOf(1, 2, 1, 1, 1, 2, 1, 11), sections.map { it.entries.size })
         val keys = sections.flatMap { it.entries }.map { (it.name.contents as TranslatableContents).key }
         assertEquals(keys.size, keys.distinct().size)
         assertEquals(1, keys.count { it == MinecraftConfigCommandKeys.HISTORY_QUERY_ENABLED })
@@ -45,12 +46,12 @@ class ServerConfigChatFormattingTest {
         assertEquals(1, keys.count { it == MinecraftConfigCommandKeys.HISTORY_QUERY_REJECTION_REPLY_INTERVAL })
     }
 
-    /** 單則訊息只有一個前綴，七個分類標籤各自擁有獨立懸停內容。 */
+    /** 單則訊息只有一個前綴，八個分類標籤各自擁有獨立懸停內容。 */
     @Test
-    fun `test message contains seven independent section tooltips`() {
+    fun `test message contains eight independent section tooltips`() {
         val message = serverConfigShowMessage("test/server.toml", MinecraftServerConfig())
         val labels = message.siblings.filter { it.style.hoverEvent != null }
-        assertEquals(7, labels.size)
+        assertEquals(8, labels.size)
         val sections = serverConfigSections(MinecraftServerConfig())
         labels.zip(sections).forEach { (label, section) ->
             val hover = assertNotNull(label.style.hoverEvent).getValue(HoverEvent.Action.SHOW_TEXT)
@@ -61,6 +62,17 @@ class ServerConfigChatFormattingTest {
         val header = message.siblings.first().contents as TranslatableContents
         val pathLabel = header.args[1] as Component
         assertEquals("test/server.toml", assertNotNull(pathLabel.style.hoverEvent).getValue(HoverEvent.Action.SHOW_TEXT)?.string)
+    }
+
+    /** 沒設定開放規則時顯示全部規則，有設定時依序列出規則 ID。 */
+    @Test
+    fun `selectable rules show all rules or the listed ids`() {
+        fun displayed(config: MinecraftServerConfig) = serverConfigEntries(config)
+            .single { (it.name.contents as TranslatableContents).key == MinecraftConfigCommandKeys.RULES_SELECTABLE }
+            .displayedValue
+
+        assertEquals(MinecraftConfigCommandKeys.RULES_SELECTABLE_ALL, (displayed(MinecraftServerConfig()).contents as TranslatableContents).key)
+        assertEquals("a:b, c:d", displayed(MinecraftServerConfig(selectableRuleModuleIds = listOf("a:b", "c:d"))).string)
     }
 
     /** 遊戲內查詢直接顯示 AI 玩家政策，不輸出內部 enum 或程式名稱。 */

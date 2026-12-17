@@ -26,7 +26,7 @@ neoForge {
 dependencies {
     implementation(project(":minecraft_v1.21.1_mod"))
     implementation(project(":minecraft_common"))
-    implementation(project(":mahjong-extension-api"))
+    implementation(project(":mahjong-extension:mahjong-extension-api"))
     implementation(project(":example:example-rule"))
     implementation(project(":example-minecraft_common"))
 

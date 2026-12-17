@@ -41,6 +41,8 @@ class MinecraftServerConfigTomlCodecTest {
             query-rejection-reply-interval-ms = 2000
             max-matches = 250
             retention-days = 120
+
+            [history.sqlite]
             max-disk-mib = 512
             """.trimIndent(),
         )
@@ -60,7 +62,7 @@ class MinecraftServerConfigTomlCodecTest {
         assertEquals(2000.milliseconds, config.history.queryRejectionReplyInterval)
         assertEquals(250, config.history.maxMatches)
         assertEquals(120.days, config.history.retention)
-        assertEquals(512, config.history.maxDiskMiB)
+        assertEquals(512, config.history.sqlite.maxDiskMiB)
     }
 
     /** 缺少可選 section 或欄位時應使用程式預設值。 */
@@ -144,8 +146,8 @@ class MinecraftServerConfigTomlCodecTest {
         val invalidValues = listOf(
             "max-matches = -1",
             "retention-days = -1",
-            "max-disk-mib = 0",
-            "max-disk-mib = 9223372036854775807",
+            "[history.sqlite]\nmax-disk-mib = 0",
+            "[history.sqlite]\nmax-disk-mib = 9223372036854775807",
         )
 
         invalidValues.forEach { value ->
@@ -156,6 +158,25 @@ class MinecraftServerConfigTomlCodecTest {
         }
     }
 
+    /** SQLite 才有意義的磁碟上限只放在 `[history.sqlite]`，留在 `[history]` 時視為未知欄位。 */
+    @Test
+    fun `test disk limit belongs to the sqlite history table`() {
+        assertFailsWith<InvalidMinecraftServerConfigException> {
+            codec.decode("[history]\nmax-disk-mib = 512")
+        }
+        assertTrue(codec.encode(MinecraftServerConfig()).contains("[history.sqlite]"))
+    }
+
+    /** `[rules]` 的開放規則清單照設定的順序讀出，沒寫時代表全部開放。 */
+    @Test
+    fun `test selectable rules keep their order`() {
+        val config = codec.decode("[rules]\nselectable = [\"mahjongcraft:taiwan\", \"mahjongcraft:riichi\"]")
+
+        assertEquals(listOf("mahjongcraft:taiwan", "mahjongcraft:riichi"), config.selectableRuleModuleIds)
+        assertEquals(emptyList(), codec.decode("[rules]").selectableRuleModuleIds)
+        assertEquals(config, codec.decode(codec.encode(config)))
+    }
+
     /** 歷史資料設定的時間預設值與位元組換算。 */
     @Test
     fun `test history defaults use expected durations`() {
@@ -164,7 +185,7 @@ class MinecraftServerConfigTomlCodecTest {
         assertEquals(90.days, config.retention)
         assertEquals(250.milliseconds, config.queryMinimumInterval)
         assertEquals(1_000.milliseconds, config.queryRejectionReplyInterval)
-        assertEquals(256L * MinecraftHistoryConfig.BYTES_PER_MIB, config.maxDiskBytes)
+        assertEquals(256L * MinecraftSqliteHistoryConfig.BYTES_PER_MIB, config.sqlite.maxDiskBytes)
     }
 
     /** 零值應代表牌局數量與保留天數不限制。 */
@@ -221,10 +242,10 @@ class MinecraftServerConfigTomlCodecTest {
         val config = MinecraftHistoryConfig(
             maxMatches = Int.MAX_VALUE,
             retention = MinecraftHistoryConfig.MAX_RETENTION,
-            maxDiskMiB = MinecraftHistoryConfig.MAX_MAX_DISK_MIB,
+            sqlite = MinecraftSqliteHistoryConfig(maxDiskMiB = MinecraftSqliteHistoryConfig.MAX_MAX_DISK_MIB),
         )
         assertTrue(config.retention.isFinite(), "Maximum retention must remain finite")
-        assertTrue(config.maxDiskBytes > 0L, "Maximum disk byte count must not overflow")
+        assertTrue(config.sqlite.maxDiskBytes > 0L, "Maximum disk byte count must not overflow")
         assertEquals(config, codec.decode(codec.encode(MinecraftServerConfig(history = config))).history)
     }
 
@@ -242,7 +263,7 @@ class MinecraftServerConfigTomlCodecTest {
         val encoded = codec.encode(expected)
 
         assertEquals(expected, codec.decode(encoded))
-        assertTrue(encoded.startsWith("[player-disconnection]"))
+        assertTrue(encoded.startsWith("[rules]"))
         assertTrue("#" !in encoded)
     }
 
@@ -287,5 +308,11 @@ class MinecraftServerConfigTomlCodecTest {
             codec.decode("[ai-player]\nmissing-policy = \"keep_seat\"")
         }
         assertTrue(failure.message.orEmpty().contains("allowed values"))
+    }
+
+    /** 伺服器設定檔不用日期時間型別，理由見 [tomlDateTimeTypes]。 */
+    @Test
+    fun `server config uses no date time types`() {
+        assertEquals(emptySet(), codec.descriptor.tomlDateTimeTypes())
     }
 }

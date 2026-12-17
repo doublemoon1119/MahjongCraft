@@ -12,17 +12,14 @@ private const val KOVER_PLUGIN_ID: String = "org.jetbrains.kotlinx.kover"
 /** 根專案列出要合併的模組所用的 Kover 設定名稱。 */
 private const val KOVER_CONFIGURATION: String = "kover"
 
-/** 測試輔助模組所在的專案路徑。這些模組提供測試用的替身，不量覆蓋率。 */
-private const val TESTING_PROJECT_PATH: String = ":testing"
-
 /**
  * 在開啟 [COVERAGE_PROPERTY] 時，讓 Kotlin 模組套用 Kover。
  *
  * - Kover 讓模組的每個測試任務都帶著量測 agent，測試因此變慢。沒有開啟時不套用，平常的建置與測試不受影響。
- * - [TESTING_PROJECT_PATH] 底下的測試輔助模組與規則的測試輔助模組不套用。
+ * - 測試輔助模組（[isTestFixturesModule]）提供測試用的替身，不套用。
  */
 internal fun Project.configureCoverage() {
-    if (coverageEnabled() && !isTestingSupportProject() && !isRuleTestFixturesModule()) pluginManager.apply(KOVER_PLUGIN_ID)
+    if (coverageEnabled() && !isTestFixturesModule()) pluginManager.apply(KOVER_PLUGIN_ID)
 }
 
 /**
@@ -58,10 +55,3 @@ internal fun coverageEnabled(property: String?): Boolean = when (property) {
     "true" -> true
     else -> throw GradleException("Invalid -P$COVERAGE_PROPERTY='$property'; expected true or false")
 }
-
-/**
- * 是否為 [TESTING_PROJECT_PATH] 或其底下的測試輔助模組。
- *
- * @return 是測試輔助模組時為 true。
- */
-private fun Project.isTestingSupportProject(): Boolean = path == TESTING_PROJECT_PATH || path.startsWith("$TESTING_PROJECT_PATH:")

@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.reaction
 
-import com.doublemoon1119.mahjongcraft.flow.api.extension.TableStepEvent
-import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResolver
-import com.doublemoon1119.mahjongcraft.flow.api.extension.WinCelebrationCueResolverDefinition
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStepEvent
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.WinCelebrationCueResolver
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.WinCelebrationCueResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError

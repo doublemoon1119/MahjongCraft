@@ -89,6 +89,16 @@ modules. General Gradle configuration, targets, examples and CI are in [Build](b
   target lists in `provided-versions`, such as the Kotlin standard library a Kotlin loader ships, and the SLF4J
   that Minecraft ships. A provided name without known modules fails the build, so a new provided library
   also needs its modules in build-logic.
+- kotlinx-datetime is bundled only because ktoml needs it. ktoml 0.7.1 still refers to the old
+  `kotlinx.datetime.Instant` that kotlinx-datetime 0.7.0 removed, so `libs` uses the compatibility release
+  that keeps it. Fabric Language Kotlin ships kotlinx-datetime 0.8.0 and Fabric loads only the newer copy, so
+  on Fabric the bundled copy is unused and the old type is missing; Kotlin for Forge ships none, so Forge and
+  NeoForge use the bundled copy. Config files read with ktoml therefore must not use date or time types: the
+  config tests check this with `tomlDateTimeTypes`, and the server test writes and reads back the server
+  config on every target. Once ktoml releases a version that includes
+  https://github.com/orchestr7/ktoml/pull/404, which moves to `kotlin.time.Instant` and makes
+  kotlinx-datetime optional, upgrade ktoml and remove the kotlinx-datetime entries from `libs`, the bundled
+  library list and `tomlDateTimeTypes` together.
 - External Kotlin multiplatform libraries use their `jvm-` entries in `libs`, for example `jvm-koin-core`,
   because some packaging cannot identify the JVM variant that a common coordinate redirects to. Other modules
   keep the common coordinates.
@@ -99,6 +109,11 @@ modules. General Gradle configuration, targets, examples and CI are in [Build](b
   `gradle/platform/minecraft/<version>/versions.toml`, named `require-<loader>-<dependency>`. A version used to
   compile the mod is not automatically its minimum supported version. Keep a separate requirement when
   metadata accepts older versions or a version range; do not derive it by trimming the build version.
+- A required language mod that provides libraries at run time, such as Fabric Language Kotlin, has two
+  catalog entries: `-compile`, the oldest supported version, which matches its `require-` entry and the
+  target's `provided-versions`, and `-dev`, the newest version, which development runs and tests load to show
+  that it still works. Loader modules add the first with `modCompileOnly` and the second with
+  `modLocalRuntime`, so neither reaches players or the modules that depend on them.
 - Each version/loader module selects the requirements its metadata needs through
   `MinecraftModPackagingExtension.dependencyRequirements`. Resource processing expands these values and
   tracks them as task inputs. Keep loader-specific keys and compatibility decisions in those modules,
@@ -292,7 +307,8 @@ Each kind of run in detail:
   `prepareAutotestServer` writes `eula=true` to the test's own `run/autotest-server/eula.txt` and prints a
   warning, and every report repeats the reminder. Do not run the server test unless you agree to the
   [Minecraft EULA](https://aka.ms/MinecraftEULA). The normal `run/server` is never touched.
-- The same task deletes the previous test world and writes fixed server settings: a flat world with a fixed
+- The same task deletes the previous test world and MahjongCraft's config folder, so the mod writes a fresh
+  config from its template on every run, and writes fixed server settings: a flat world with a fixed
   seed, offline mode and peaceful creative play. The port is 25599 plus the target's position in the whole
   target catalog sorted by ID, so `minecraft-v1.20.1-fabric` uses 25599 and `minecraft-v1.20.1-forge` 25600.
   Pass `-PmahjongcraftAutotestServerPort=<port>` to start from another port.
@@ -352,6 +368,38 @@ Each kind of run in detail:
     Fabric never fires the stopped event, and Forge and NeoForge never fire the stopping event.
 - The check does not use the server's exit code. Gradle stops a server that is still running after five
   minutes.
+
+### World Upgrade Test
+
+- The world upgrade test opens a world made by an older target on a newer one and checks that MahjongCraft's
+  data survived Minecraft's upgrade; [Persistence](persistence.md#minecraft-version-upgrades) lists the rules
+  it guards. A target lists the targets it upgrades from under `upgrade-from` in its `targets.toml`; today
+  1.20.1 Fabric upgrades to 1.21.1 Fabric, and 1.20.1 Forge to 1.21.1 NeoForge.
+- Each half runs in its own build with one target selected. Neither `autotestServer` nor `autotest` runs it:
+
+  ```shell
+  ./gradlew autotestUpgradeCreate "-PmahjongcraftTarget=minecraft-v1.20.1-fabric"
+  ./gradlew autotestUpgradeCheck "-PmahjongcraftTarget=minecraft-v1.21.1-fabric" "-PmahjongcraftUpgradeSource=minecraft-v1.20.1-fabric"
+  ```
+
+- Both halves use the loader module's own run directory, `run/autotest-upgrade`, prepared like the server
+  test's with a new run identifier. The port is the server test's port plus 200.
+- `autotestUpgradeCreate` starts the older target's server. A bot places a riichi table, opens a room, fills
+  it with AI and starts a match as the dealer, which then waits for the bot's discard. Tiles with faces other
+  than the default and every scoring stick denomination go into a chest and the bot's inventory. The server
+  records the match progress and the items in `autotest-upgrade/report.json` and stops, which saves the world
+  and the bot. When every check passed, the task copies the world and the report to
+  `build/autotest-upgrade/<target>/`.
+- `autotestUpgradeCheck` takes that world from the target named by `-PmahjongcraftUpgradeSource`, which must
+  be listed under the target's `upgrade-from`. It fails when the older target has not created one. The newer
+  target's server reads the match before its first tick, then checks:
+  - The table block keeps its table, and the match is restored with the same room members and progress.
+  - MahjongCraft's data is loaded, whatever name the loader gives the mod's data pack.
+  - Every chest slot and, after the bot joins again, every inventory slot keeps its tile face or stick
+    denomination.
+  - MahjongCraft logged no errors.
+- The task copies the report to `build/autotest-upgrade/<source>-to-<target>/` and fails with each failed
+  check. Gradle stops a server that is still running after 15 minutes.
 
 ### Running Every Target
 
@@ -452,8 +500,16 @@ all platforms (see [Build](build.md#continuous-integration)). On top of them it 
   logs, whether the test passed or not. The build writes that folder last, so when the step timed out or the
   build stopped before the summary, the workflow uploads the reports and logs from each server's own
   `run/autotest-server/` instead, as a separate `server-autotest-raw-<target>` upload.
+- A `Duplicate code` job, beside the per-target jobs, runs `verifyDuplicateCode` once with every Minecraft
+  target and their examples selected, so duplicates across versions and loaders show up. It installs every
+  target's JDKs but compiles nothing, and uploads `build/reports/duplicate-code/` as `duplicate-code-report`
+  whether the check passed or not.
+- A `World upgrade` job runs the [world upgrade test](#world-upgrade-test) for each upgrade the target
+  catalog lists, both halves on the same runner, and uploads `build/autotest-upgrade/` with the servers' logs
+  as `world-upgrade-<source>-to-<target>` whether the test passed or not.
 - **A CI run accepts the Minecraft EULA on the runner**, on behalf of the owner of the repository the
-  workflow runs in, including a fork, because the server test writes `eula=true` into its run directory.
+  workflow runs in, including a fork, because the server and world upgrade tests write `eula=true` into their
+  run directories.
 - `.github/workflows/ci-minecraft-client.yml`, named `CI (Minecraft client)`, runs each target's client test in
   its own job, separate from the verification so a slow or unstable client test does not change its result.
   It runs on every push and pull request and can be started by hand. The runner has no display and no GPU,

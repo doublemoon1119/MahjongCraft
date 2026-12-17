@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.player
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.PlayerPortraitSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PlayerPortraitSource
 
 /**
  * 帶有 provider 身分的解析結果，供平台在資源失敗時去重記錄診斷。

@@ -1,23 +1,22 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.result
 
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverConnection
-import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverRoundDeliveryState
+import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverResultDeliveryState
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestMarker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.RoundResultKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateTicket
 import kotlinx.coroutines.CompletableDeferred
 import net.minecraft.server.MinecraftServer
 import kotlin.uuid.Uuid
 
 /**
- * 自動測試的結果標記服務：等一位玩家的連線送出某一局結算（或不等任何一局）之後，在同一條連線送出 [AutotestMarker]。
+ * 自動測試的結果標記服務：等一位玩家的連線送出某一局結算或某一場的終局（或不等任何結果）之後，在同一條連線送出 [AutotestMarker]。
  *
  * - 請求在每一刻結束時處理，排在正式的結果交付之後，所以讀到的是這一刻已排出的封包。
  * - 每次處理先確認請求的範圍（見 [DebugResultMarkerScope]）與連線都沒變，有變就以例外結束請求，說明哪裡變了。
- * - 有指定的局結算時，交付回報已排出（[ObserverRoundDeliveryState.PASSED]）的同一次處理就送出標記；還沒排出時留到下一刻；
- *   交付不再認得這條連線或這一局時以例外結束。沒有指定時第一次處理就送出。
+ * - 有指定要等的結果時，交付回報已排出（[ObserverResultDeliveryState.PASSED]）的同一次處理就送出標記；還沒排出時留到下一刻；
+ *   交付不再認得這條連線或這筆結果時以例外結束。沒有指定時第一次處理就送出。
  * - 存檔停止時（[stop]）以例外結束所有還沒完成的請求。
  * - 狀態以這個物件同步；[process] 在伺服器執行緒呼叫。
  *
@@ -57,11 +56,11 @@ internal class DebugResultMarkers(
      * @param runId 自動測試執行。
      * @param connection 要送出的連線，請求當下玩家的連線。
      * @param scope 請求的範圍。
-     * @param expected 要等的局結算。為 null 時不等任何一局。
+     * @param expected 要等的結果。為 null 時不等任何結果。
      * @return 請求，完成時帶著送出的標記。
      */
     @Synchronized
-    fun request(runId: String, connection: ObserverConnection, scope: DebugResultMarkerScope, expected: RoundResultKey?): DebugResultMarkerRequest {
+    fun request(runId: String, connection: ObserverConnection, scope: DebugResultMarkerScope, expected: DebugResultMarkerTarget?): DebugResultMarkerRequest {
         val request = DebugResultMarkerRequest(
             marker = AutotestMarker(runId = runId, sequence = nextSequence++),
             connection = connection,
@@ -126,13 +125,13 @@ internal class DebugResultMarkers(
         val expected = request.expected
         if (expected != null) {
             when (val state = environment.deliveryState(request.connection, request.scope.venueId, expected)) {
-                ObserverRoundDeliveryState.PENDING -> {
+                ObserverResultDeliveryState.PENDING -> {
                     val failure = environment.deliveryFailure(request.connection, request.scope.venueId) ?: return false
                     request.result.completeExceptionally(IllegalStateException("The result delivery for $expected keeps failing", failure))
                     return true
                 }
-                ObserverRoundDeliveryState.PASSED -> Unit
-                ObserverRoundDeliveryState.NOT_REGISTERED, ObserverRoundDeliveryState.GONE -> {
+                ObserverResultDeliveryState.PASSED -> Unit
+                ObserverResultDeliveryState.NOT_REGISTERED, ObserverResultDeliveryState.GONE -> {
                     request.result.completeExceptionally(IllegalStateException("The result delivery reports $state for $expected"))
                     return true
                 }
@@ -193,14 +192,14 @@ internal data class DebugResultMarkerScope(
  * @property marker 要送出的標記。
  * @property connection 要送出的連線。
  * @property scope 請求的範圍。
- * @property expected 要等的局結算。
+ * @property expected 要等的結果。
  * @property result 送出時完成；範圍或連線變了、交付不再認得、送出失敗、取消或停服時以例外結束。
  */
 internal class DebugResultMarkerRequest(
     val marker: AutotestMarker,
     val connection: ObserverConnection,
     val scope: DebugResultMarkerScope,
-    val expected: RoundResultKey?,
+    val expected: DebugResultMarkerTarget?,
 ) {
     val result = CompletableDeferred<AutotestMarker>()
 }

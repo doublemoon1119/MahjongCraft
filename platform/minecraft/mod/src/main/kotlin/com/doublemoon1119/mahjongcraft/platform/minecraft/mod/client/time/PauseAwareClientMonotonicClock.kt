@@ -26,6 +26,7 @@ class PauseAwareClientMonotonicClock : MonotonicClock {
      *
      * @param events 登記用戶端事件用的事件來源。
      */
+    @Suppress("DirectSystemTime")
     fun registerEvents(events: ClientEvents) {
         events.onClientTickEnd { client -> onTick(paused = client.isPaused, now = System.nanoTime().nanoseconds) }
     }

@@ -323,14 +323,43 @@ class ObserverResultDelivery(
      * @param loadGeneration 這一筆所屬的載入代數。
      * @param matchId 場次。
      * @param sequence 這一筆在同一場內的揭曉順序。
-     * @return 交付進度。載入代數與目前發布的或交付保存的不同時為 [ObserverRoundDeliveryState.GONE]。
+     * @return 交付進度。載入代數與目前發布的或交付保存的不同時為 [ObserverResultDeliveryState.GONE]。
      */
-    fun roundDeliveryState(connection: ObserverConnection, venueId: Uuid, loadGeneration: Long, matchId: Uuid, sequence: Int): ObserverRoundDeliveryState {
-        val ledger = ledgers.firstOrNull { it.connection === connection } ?: return ObserverRoundDeliveryState.NOT_REGISTERED
-        if (this.loadGeneration != loadGeneration || store.published.value.loadGeneration != loadGeneration) return ObserverRoundDeliveryState.GONE
-        val entry = histories[venueId]?.firstOrNull { it.matchId == matchId }?.rounds?.getOrNull(sequence) ?: return ObserverRoundDeliveryState.GONE
+    fun roundDeliveryState(connection: ObserverConnection, venueId: Uuid, loadGeneration: Long, matchId: Uuid, sequence: Int): ObserverResultDeliveryState {
+        val ledger = ledgers.firstOrNull { it.connection === connection } ?: return ObserverResultDeliveryState.NOT_REGISTERED
+        if (this.loadGeneration != loadGeneration || store.published.value.loadGeneration != loadGeneration) return ObserverResultDeliveryState.GONE
+        val entry = histories[venueId]?.firstOrNull { it.matchId == matchId }?.rounds?.getOrNull(sequence) ?: return ObserverResultDeliveryState.GONE
         val position = ledger.positions[venueId]
-        return if (position != null && position >= entry.key) ObserverRoundDeliveryState.PASSED else ObserverRoundDeliveryState.PENDING
+        return if (position != null && position >= entry.key) ObserverResultDeliveryState.PASSED else ObserverResultDeliveryState.PENDING
+    }
+
+    /**
+     * 一場的終局對 [connection] 的交付進度。只讀取，不同步權威狀態，也不送出。
+     *
+     * - 終局還沒收下時為 [ObserverResultDeliveryState.PENDING]，包括這一場還沒有任何保存的結果、但仍是場地目前一場的時候。
+     * - 這一場已確定沒有終局、位置已越過它時為 [ObserverResultDeliveryState.GONE]。
+     * - 已收下時依位置判斷，與 [roundDeliveryState] 相同：位置已越過終局時為 [ObserverResultDeliveryState.PASSED]，包括這條連線沒有收件資格。
+     *
+     * @param connection 收件連線，以物件身分比較。
+     * @param venueId 場地。
+     * @param loadGeneration 這一場所屬的載入代數。
+     * @param matchId 場次。
+     * @return 交付進度。載入代數與目前發布的或交付保存的不同、或這一場已不保存也不是場地目前一場時為 [ObserverResultDeliveryState.GONE]。
+     */
+    fun matchResultDeliveryState(connection: ObserverConnection, venueId: Uuid, loadGeneration: Long, matchId: Uuid): ObserverResultDeliveryState {
+        val ledger = ledgers.firstOrNull { it.connection === connection } ?: return ObserverResultDeliveryState.NOT_REGISTERED
+        if (this.loadGeneration != loadGeneration || store.published.value.loadGeneration != loadGeneration) return ObserverResultDeliveryState.GONE
+        val match = histories[venueId]?.firstOrNull { it.matchId == matchId } ?: return if (store.published.value.snapshot.games[venueId]?.matchId == matchId) {
+            ObserverResultDeliveryState.PENDING
+        } else {
+            ObserverResultDeliveryState.GONE
+        }
+        val passed = ledger.positions[venueId]?.let { it >= match.finalKey } == true
+        return when {
+            !passed -> ObserverResultDeliveryState.PENDING
+            match.final == null -> ObserverResultDeliveryState.GONE
+            else -> ObserverResultDeliveryState.PASSED
+        }
     }
 
     /**

@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropContent
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropDescriber
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropDescriberDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropLocation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropPlacement
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TableSeatAnchor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropContent
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropDescriber
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropDescriberDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableSeatAnchor
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiTableProps

@@ -2,12 +2,12 @@ package com.doublemoon1119.mahjongcraft.rules.testing
 
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
 import com.doublemoon1119.mahjongcraft.ai.RandomAiStrategy
-import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategy
-import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryRegistries
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.MahjongAiStrategy
+import com.doublemoon1119.mahjongcraft.flow.server.headless.HeadlessFlowRegistries
 import kotlin.random.Random
 
 /**
- * 測試用：與 [bundledHeadlessHistoryRegistries] 相同，但不論要求哪種 AI 策略，一律改用以 [seed] 決定選擇的隨機出牌 AI。
+ * 測試用：與 [bundledHeadlessFlowRegistries] 相同，但不論要求哪種 AI 策略，一律改用以 [seed] 決定選擇的隨機出牌 AI。
  *
  * - 只檢查流程能否走完的測試用它省下 AI 思考時間。
  * - 搭配同一個數字的對局種子時，整場對局每次都相同。
@@ -17,11 +17,11 @@ import kotlin.random.Random
  * @param seed 決定隨機出牌選擇的數字。
  * @return 改用隨機出牌 AI 的 registry。
  */
-fun seededRandomMoveHeadlessHistoryRegistries(seed: Int): HeadlessHistoryRegistries {
+fun seededRandomMoveHeadlessFlowRegistries(seed: Int): HeadlessFlowRegistries {
     val core = bundledCoreExtensionRegistries()
     val strategy = RandomAiStrategy(core.aiStrategyServices(), Random(seed))
     val strategies = object : MahjongAiStrategyRegistry by core.aiStrategyRegistry {
         override fun resolve(key: String?): MahjongAiStrategy = strategy
     }
-    return bundledHeadlessHistoryRegistries(core).copy(aiStrategyRegistry = strategies)
+    return bundledHeadlessFlowRegistries(core).copy(aiStrategyRegistry = strategies)
 }

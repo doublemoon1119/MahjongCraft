@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.achievement
 
-import com.doublemoon1119.mahjongcraft.flow.api.event.CommittedMatchEventBatch
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.GameAchievementResolverRegistrar
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.CommittedMatchEventBatch
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.GameAchievementResolverRegistrar
 import kotlin.uuid.Uuid
 
 /** 供內建與第三方規則登記成果判定的凍結式 registry。擴充只透過 [GameAchievementResolverRegistrar] 登記。 */

@@ -12,6 +12,7 @@ import kotlinx.serialization.Serializable
  * @property tableX 麻將桌 X 座標。
  * @property tableY 麻將桌 Y 座標。
  * @property tableZ 麻將桌 Z 座標。
+ * @property selectableRuleModuleIds 伺服器開放、房間畫面可以選的規則模組 ID，依伺服器設定的順序。
  */
 @Serializable
 data class TableOccupancyPayloadDto(
@@ -20,4 +21,5 @@ data class TableOccupancyPayloadDto(
     val tableX: Int,
     val tableY: Int,
     val tableZ: Int,
+    val selectableRuleModuleIds: List<String>,
 )

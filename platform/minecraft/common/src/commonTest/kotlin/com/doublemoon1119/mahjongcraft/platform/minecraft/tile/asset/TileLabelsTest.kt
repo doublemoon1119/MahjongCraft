@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileLabel
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileLabelColor
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.TileLabelText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileLabel
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileLabelColor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileLabelText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftTestExtensions
 import kotlin.test.Test

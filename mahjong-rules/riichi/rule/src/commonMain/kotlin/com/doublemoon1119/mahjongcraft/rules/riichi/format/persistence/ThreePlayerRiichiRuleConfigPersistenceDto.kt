@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.format.persistence
 
-import com.doublemoon1119.mahjongcraft.format.persistence.api.config.MultiRonPolicyPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0.MultiRonPolicyPersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

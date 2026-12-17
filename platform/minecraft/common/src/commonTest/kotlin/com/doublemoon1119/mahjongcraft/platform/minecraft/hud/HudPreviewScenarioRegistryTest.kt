@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.hud
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.hud.HudPreviewAction
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.hud.HudPreviewScenarioDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.hud.v0.HudPreviewAction
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.hud.v0.HudPreviewScenarioDefinition
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

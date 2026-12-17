@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionAvailabilityService
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.BeginRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.session.ServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
@@ -52,8 +51,7 @@ import kotlin.uuid.Uuid
  * @property minecraftEnvironment 判斷是否允許使用開發情境。
  * @property registry 查詢可載入的情境。
  * @property validator 驗證情境產生的權威狀態。
- * @param authority 這個世界 session 的權威狀態與玩家佔用關係；兩者一定屬於同一個 session。
- * @property gameRepository 原子更新目前對局。
+ * @param authority 這個世界 session 的權威狀態、對局、房間與玩家佔用關係，全部屬於同一個 session。
  * @property busyTracker 查詢牌桌呈現是否仍在執行，壓力重播期間也以它讓牌桌保持忙碌。
  * @property presentationSynchronizer 提交情境的整批桌面呈現。
  * @property decisionAvailabilityService 更新可操作狀態與計時。
@@ -70,7 +68,6 @@ class DebugGameScenarioLoader(
     private val registry: DebugGameScenarioRegistry,
     private val validator: DebugGameScenarioValidator,
     authority: ServerSessionAuthority,
-    private val gameRepository: GameRepository,
     private val busyTracker: TablePresentationBusyTracker,
     private val presentationSynchronizer: DebugGameScenarioPresenter,
     private val decisionAvailabilityService: GameDecisionAvailabilityService,
@@ -82,6 +79,9 @@ class DebugGameScenarioLoader(
     private val clock: MonotonicClock,
     private val presentationPublisher: GamePresentationPublisher,
 ) {
+    /** [authority] 的對局倉庫。 */
+    private val gameRepository = authority.games
+
     /** [authority] 的權威狀態儲存。 */
     private val stateStore = authority.store
 

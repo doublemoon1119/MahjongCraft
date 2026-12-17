@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.event
 
-import com.doublemoon1119.mahjongcraft.flow.api.event.CommittedMatchEventBatch
-import com.doublemoon1119.mahjongcraft.flow.api.event.MatchEvent
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.CommittedMatchEventBatch
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.MatchEvent
 import kotlin.uuid.Uuid
 
 /** 報告事件交付中不應影響對局的診斷狀態。 */

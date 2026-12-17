@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.example.minecraft.mod.table
 
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.ExampleEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.MatchOwnedTableProp
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.v0.MatchOwnedTableProp
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.EntityType

@@ -1,15 +1,15 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history
 
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
-import com.doublemoon1119.mahjongcraft.ai.api.extension.AiStrategyServices
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.AiStrategyServices
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.action.ExtensionGameActionCommandFactoryRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AiDecisionExecutor
 import com.doublemoon1119.mahjongcraft.flow.server.game.command.ExtensionGameCommandExecutorRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessFlowHistoryRuntime
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryMatchRuntime
-import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryRegistries
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryScenario
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessStepTimer
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinSettlementDetailResolverRegistry
@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.round.PostReactionRoundO
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.WinRoundContinuationResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.PostActionExhaustiveDrawResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.headless.HeadlessFlowRegistries
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
@@ -36,6 +37,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.hist
  * @property winRoundContinuationResolvers 胡牌後本局是否繼續。
  * @property winSettlementDetailResolvers 胡牌詳情。
  * @property gameCommands 擴充命令 handler。
+ * @property gameActionCommands 把擴充動作轉成擴充命令的方式。
  * @property ruleDecisionResolvers 規則選擇流程，例如補花。
  * @property failurePolicy 判斷 AI 策略丟出的失敗能否改用固定結果。
  * @property aiStrategyServices 測試牌譜的腳本 AI 把立直等規則擴充動作轉成命令時使用的服務。
@@ -50,6 +52,7 @@ class RegisteredHistoryGenerationRuntimeFactory(
     private val winRoundContinuationResolvers: WinRoundContinuationResolverRegistry,
     private val winSettlementDetailResolvers: WinSettlementDetailResolverRegistry,
     private val gameCommands: ExtensionGameCommandExecutorRegistry,
+    private val gameActionCommands: ExtensionGameActionCommandFactoryRegistry,
     private val ruleDecisionResolvers: RuleDecisionResolverRegistry,
     private val failurePolicy: ExtensionFailurePolicy,
     private val aiStrategyServices: AiStrategyServices,
@@ -110,7 +113,7 @@ class RegisteredHistoryGenerationRuntimeFactory(
      *
      * @return 提供給無世界生成環境的 registry 集合。
      */
-    private fun registries() = HeadlessHistoryRegistries(
+    private fun registries() = HeadlessFlowRegistries(
         moduleRegistry = moduleRegistry,
         componentRegistry = componentRegistry,
         aiStrategyRegistry = aiStrategies,
@@ -120,6 +123,7 @@ class RegisteredHistoryGenerationRuntimeFactory(
         winRoundContinuationResolverRegistry = winRoundContinuationResolvers,
         winSettlementDetailResolverRegistry = winSettlementDetailResolvers,
         gameCommandRegistry = gameCommands,
+        gameActionCommandFactoryRegistry = gameActionCommands,
         ruleDecisionResolverRegistry = ruleDecisionResolvers,
     )
 }

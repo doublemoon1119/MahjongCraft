@@ -5,19 +5,21 @@ import com.doublemoon1119.mahjongcraft.example.minecraft.presentation.ExampleMin
 import com.doublemoon1119.mahjongcraft.example.minecraft.text.ExampleMinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingIds
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRuleConfig
+import com.doublemoon1119.mahjongcraft.extension.testing.v0.ExtensionTestSeat
+import com.doublemoon1119.mahjongcraft.extension.testing.v0.ExtensionTestTable
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionConfig
-import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ai.AiStrategyDisplayNameRegistryImpl
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationValue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PublicPlayerIndicatorDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomConfigSubmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileDisplayNameRegistryImpl
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -28,12 +30,12 @@ import kotlin.time.Duration.Companion.seconds
 class ExampleMinecraftRegistrationTest {
     /** 實際設定 registry 隨換牌開關增減規則選擇時間欄位，並接受範例畫面可提交的完整設定。 */
     @Test
-    fun `room submission accepts pairing fields and optional rule decision`() {
+    fun `room submission accepts pairing fields and optional rule decision`() = runTest {
         val extension = ExampleMinecraftMahjongExtension()
-        val modules = MahjongModuleRegistryImpl().apply(extension::registerRuleModules).apply { freeze() }
-        val resolvers = RuleDecisionResolverRegistry().apply(extension::registerRuleDecisionResolvers).apply { freeze() }
-        val presentations = GameConfigPresentationRegistryImpl(resolvers).apply(extension::registerGameConfigPresentations).apply { freeze() }
         val current = GameConfig(ExamplePairingRuleConfig())
+        val table = ExtensionTestTable.create(extensions = listOf(extension), config = current, seats = listOf(ExtensionTestSeat.Human))
+        val modules = MahjongModuleRegistryImpl().apply(extension::registerRuleModules).apply { freeze() }
+        val presentations = GameConfigPresentationRegistryImpl(table::defaultRuleDecision).apply(extension::registerGameConfigPresentations).apply { freeze() }
         val before = assertNotNull(presentations.find(ExamplePairingIds.RULE_MODULE, current.ruleConfig))
         assertNull(current.flowConfig.ruleDecision)
         val toggle = before.fields.single { it.id == ExampleMinecraftPresentationIds.EXCHANGE_FIELD }

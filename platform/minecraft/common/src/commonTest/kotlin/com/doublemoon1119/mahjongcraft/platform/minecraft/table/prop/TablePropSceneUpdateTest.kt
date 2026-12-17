@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropContent
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.TablePropTarget
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropContent
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropTarget
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

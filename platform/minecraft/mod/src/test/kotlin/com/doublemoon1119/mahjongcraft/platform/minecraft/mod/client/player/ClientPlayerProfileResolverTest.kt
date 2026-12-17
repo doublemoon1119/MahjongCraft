@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.time.PauseAwareClientMonotonicClock
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -10,7 +11,7 @@ class ClientPlayerProfileResolverTest {
     /** 收到授權名稱後可讀取 profile，清除連線後不得保留。 */
     @Test
     fun `server names are cleared between sessions`() {
-        val resolver = ClientPlayerProfileResolver()
+        val resolver = ClientPlayerProfileResolver(PauseAwareClientMonotonicClock())
         val id = Uuid.random()
         resolver.rememberServerName(id, "PlayerOne")
         assertEquals("PlayerOne", resolver.resolvedProfile(id)?.name)
@@ -21,7 +22,7 @@ class ClientPlayerProfileResolverTest {
     /** 無效普通名稱不得覆寫已知身分。 */
     @Test
     fun `invalid names do not replace known names`() {
-        val resolver = ClientPlayerProfileResolver()
+        val resolver = ClientPlayerProfileResolver(PauseAwareClientMonotonicClock())
         val id = Uuid.random()
         resolver.rememberServerName(id, "PlayerOne")
         resolver.rememberServerName(id, " ")
@@ -32,7 +33,7 @@ class ClientPlayerProfileResolverTest {
     /** 名稱快取超過上限時移除最久未使用的項目。 */
     @Test
     fun `profile cache evicts least recently used names`() {
-        val resolver = ClientPlayerProfileResolver()
+        val resolver = ClientPlayerProfileResolver(PauseAwareClientMonotonicClock())
         val ids = List(257) { Uuid.random() }
         ids.take(256).forEach { resolver.rememberServerName(it, "Player") }
         assertEquals("Player", resolver.resolvedProfile(ids.first())?.name)

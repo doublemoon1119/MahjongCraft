@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
 
-import net.minecraft.Util
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.measuringTimeNow
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
@@ -45,8 +45,8 @@ internal abstract class MahjongButton(
     /** 上一幀是否符合顯示提示框的條件。 */
     private var tooltipWanted = false
 
-    /** 最近一次開始符合顯示條件的時間，以毫秒計。 */
-    private var tooltipWantedSinceMillis = 0L
+    /** 最近一次開始符合顯示條件的時間，以 [measuringTimeNow] 計。 */
+    private var tooltipWantedSince = kotlin.time.Duration.ZERO
 
     /**
      * 畫出按鈕。預設畫原版按鈕。
@@ -97,9 +97,9 @@ internal abstract class MahjongButton(
         }
         val keyboardFocused = isFocused && Minecraft.getInstance().lastInputType.isKeyboard
         val wanted = isHovered || keyboardFocused
-        if (wanted && !tooltipWanted) tooltipWantedSinceMillis = Util.getMillis()
+        if (wanted && !tooltipWanted) tooltipWantedSince = measuringTimeNow()
         tooltipWanted = wanted
-        if (!wanted || Util.getMillis() - tooltipWantedSinceMillis <= buttonTooltipDelay.toMillis()) return
+        if (!wanted || (measuringTimeNow() - tooltipWantedSince).inWholeMilliseconds <= buttonTooltipDelay.toMillis()) return
         val screen = Minecraft.getInstance().screen ?: return
         val base = if (!isHovered && keyboardFocused) BelowOrAboveWidgetTooltipPositioner(rectangle) else MenuTooltipPositioner(rectangle)
         screen.setTooltipForNextRenderPass(tooltip, adjustTooltipPositioner(base), isFocused)

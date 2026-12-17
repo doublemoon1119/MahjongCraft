@@ -3,7 +3,7 @@
 ## Purpose
 
 The built-in Taiwanese 16-tile mahjong rule, packaged as an extension that uses only the public
-[extension API](../../../mahjong-extension-api/README.md).
+[extension API](../../../mahjong-extension/api/README.md).
 
 ## Responsibilities
 

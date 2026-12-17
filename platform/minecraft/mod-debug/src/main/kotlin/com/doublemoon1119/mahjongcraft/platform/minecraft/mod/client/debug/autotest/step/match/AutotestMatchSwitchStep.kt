@@ -2,13 +2,14 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableController
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.MahjongTableControllerState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableControllerState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.applyRoomSettings
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.awaitMatchReturn
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.awaitWhileMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.checkHandOrderAtRest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
@@ -17,6 +18,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.holdLocalTurn
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.isGameReady
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.isTableBusy
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.VenueSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongSoundTimelineEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
@@ -118,13 +122,24 @@ internal object AutotestMatchSwitchStep : AutotestStep {
         if (!check("The old match is still at the table", current?.matchId == old.matchId)) return false
         val aborted = AutotestWorldServices.debug().gameAbort.abort(expectedGame = checkNotNull(current), reasonId = ABORT_REASON_ID, diagnostic = "Autotest switches matches")
         if (!check("The old match is aborted", aborted)) return false
-        val room = waitUntil { AutotestWorldServices.services().roomRepository.getRoom(tableId) != null }
-        if (!check("The table returns to its room", room)) return false
+        if (!awaitMatchReturn(tableId, old.matchId)) return false
         waitTicks(SETTLE_TICKS)
         val leftover = onServer { server -> spawnLeftoverPresentation(server, tableId, checkNotNull(oldKey)) }
         if (!check("A leftover presentation of the old match is placed at the table", leftover != null)) return false
-        val leftoverRemoved = waitUntil { onServer { server -> server.overworld().getEntity(checkNotNull(leftover)) == null } }
-        if (!check("A leftover presentation of the old match is removed once the table is a room", leftoverRemoved)) return false
+        // 牌桌是房間時，伺服器下一次整理牌桌就移除舊場的殘留呈現；牌桌不再是那一場回來的房間時不會再移除。
+        val leftoverRemoved = awaitServerOutcome(
+            operation = "the removal of the old match's leftover presentation",
+            sample = { server -> (server.overworld().getEntity(checkNotNull(leftover)) == null) to VenueSnapshot.read(AutotestWorldServices.services(server), tableId) },
+            evaluate = { (removed, venue) ->
+                when {
+                    removed -> AutotestWaitOutcome.Ready(Unit)
+                    venue.game != null || venue.room?.lastMatchId != old.matchId -> AutotestWaitOutcome.Failed("The table is no longer the old match's room: $venue")
+                    else -> AutotestWaitOutcome.Pending("still placed")
+                }
+            },
+        )
+        val removedDetail = (leftoverRemoved as? AutotestWaitResult.Failed)?.reason
+        if (!check("A leftover presentation of the old match is removed once the table is a room", leftoverRemoved is AutotestWaitResult.Ready, removedDetail)) return false
         val settings = AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig
         if (!check("The room has its settings", settings != null)) return false
         rememberSettings(checkNotNull(settings))
@@ -138,8 +153,8 @@ internal object AutotestMatchSwitchStep : AutotestStep {
         if (!checkOpeningWaits(tableId, old.matchId, stretchedUntil, "while the new opening waits")) return false
 
         gate.release(tableId, old.matchId)
-        val oldResumed = waitUntil { gate.held(tableId).none { it.matchId == old.matchId } }
-        if (!check("The old presentation resumes", oldResumed)) return false
+        // 放行在同一次呼叫內移除舊場停下的工作，不需要等。
+        if (!check("The old presentation resumes", gate.held(tableId).none { it.matchId == old.matchId })) return false
         waitTicks(SETTLE_TICKS)
         if (!checkOpeningWaits(tableId, old.matchId, stretchedUntil, "after the old presentation resumes")) return false
 
@@ -191,7 +206,7 @@ internal object AutotestMatchSwitchStep : AutotestStep {
         if (!check("The wall-less match is at the table", current != null)) return
         val aborted = AutotestWorldServices.debug().gameAbort.abort(expectedGame = checkNotNull(current), reasonId = ABORT_REASON_ID, diagnostic = "Autotest restores the settings")
         if (!check("The wall-less match is aborted", aborted)) return
-        if (!check("The table returns to its room again", waitUntil { AutotestWorldServices.services().roomRepository.getRoom(tableId) != null })) return
+        if (!awaitMatchReturn(tableId, current.matchId)) return
         if (!restoreSettings(tableId, original)) return
         val (seat, matchId) = startMatchAtSeatOf(current) ?: return
         if (!awaitWhileMatchAt("A match with the original settings opens and can take the next action", tableId, matchId) { isGameReady() }) return

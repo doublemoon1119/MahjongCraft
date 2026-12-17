@@ -54,7 +54,7 @@ abstract class MinecraftModLibrariesExtension(private val project: Project) {
         val PROJECT_LIBRARIES: List<String> = listOf(
             ":minecraft_api",
             ":minecraft_common",
-            ":mahjong-logic",
+            ":mahjong-logic:mahjong-logic",
             ":mahjong-ai",
             ":mahjong-flow:mahjong-flow-common",
             ":mahjong-flow:mahjong-flow-client",
@@ -62,7 +62,7 @@ abstract class MinecraftModLibrariesExtension(private val project: Project) {
             ":mahjong-flow:mahjong-flow-server-api",
             ":mahjong-format:mahjong-format-protocol",
             ":mahjong-format:mahjong-format-persistence",
-            ":mahjong-extension-api",
+            ":mahjong-extension:mahjong-extension-api",
             ":mahjong-storage:history:mahjong-storage-history-sqlite",
             ":mahjong-rules:riichi:mahjong-rules-riichi",
             ":mahjong-rules:taiwan:mahjong-rules-taiwan",
@@ -78,6 +78,8 @@ abstract class MinecraftModLibrariesExtension(private val project: Project) {
         val EXTERNAL_LIBRARY_ALIASES: List<String> = listOf(
             "jvm-koin-core",
             "jvm-ktoml-core",
+            // ktoml 需要的相容版，Forge 與 NeoForge 使用。
+            // 移除條件：ktoml 發布包含 https://github.com/orchestr7/ktoml/pull/404 的版本後，與 libs 中的項目一起移除。
             "jvm-kotlinx-datetime",
             "exposed-core",
             "exposed-jdbc",

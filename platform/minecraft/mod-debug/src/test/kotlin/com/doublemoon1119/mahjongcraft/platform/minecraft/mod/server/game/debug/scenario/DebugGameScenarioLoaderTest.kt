@@ -1078,14 +1078,13 @@ class DebugGameScenarioLoaderTest {
                     },
                     registry = DebugGameScenarioRegistry(),
                     validator = DebugGameScenarioValidator(scenarioModuleRegistry),
-                    authority = testServerSessionAuthority(store, membership),
-                    gameRepository = observedRepository,
+                    authority = testServerSessionAuthority(store, membership, games = observedRepository),
                     busyTracker = busyTracker,
                     presentationSynchronizer = presenter,
                     decisionAvailabilityService = availability,
                     exclusions = exclusions,
                     moduleRegistry = scenarioModuleRegistry,
-                    gameConfigPresentationRegistry = GameConfigPresentationRegistryImpl(resolverRegistry),
+                    gameConfigPresentationRegistry = GameConfigPresentationRegistryImpl(resolverRegistry::findDefaultConfig),
                     beginRuleDecisionUseCase = BeginRuleDecisionUseCase(
                         gameRepository = gameRepository,
                         moduleRegistry = scenarioModuleRegistry,
@@ -1099,9 +1098,7 @@ class DebugGameScenarioLoaderTest {
                 recovery = DebugScenarioRecovery(
                     loader = loader,
                     registry = DebugGameScenarioRegistry(),
-                    authority = testServerSessionAuthority(store, membership),
-                    gameRepository = gameRepository,
-                    roomRepository = roomRepository,
+                    authority = testServerSessionAuthority(store, membership, games = gameRepository, rooms = roomRepository),
                     exclusions = exclusions,
                     clock = deadlineClock,
                 )

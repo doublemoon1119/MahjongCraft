@@ -487,8 +487,10 @@ already removed entity.
 
 ### Cosmetic feedback
 
-A successful discard can request `AiCharacterActionIds.DISCARD`. Unknown visual action IDs may be
-ignored. These callbacks never submit a game command, change legal actions, or delay match progress.
+`animate` receives an `AiCharacterAction`. Each kind of action is its own class with the fields it
+needs; a successful discard sends `AiCharacterDiscardAction` with the tile's public hand and river
+positions. Adapters check the type to read the fields, and may ignore unknown actions or react to
+their `id` only. Actions carry only public information. These callbacks never submit a game command, change legal actions, or delay match progress.
 `seatAssigned` supplies the current assigned seat and facing, including after a roster change.
 A borrowed adapter decides how to react or return; MahjongCraft does not force a nearby dismounted
 actor back into position. The callback must return promptly, so navigation belongs in the adapter's
@@ -660,9 +662,9 @@ check and maintain public APIs. This section lists the Minecraft contracts; each
 `publicApiAbi.includedNames` and committed `api/` signatures determine its exact protected surface.
 
 - Minecraft common protects every `platform.minecraft.api` package, plus the exact
-  `MinecraftMahjongExtension` entrypoint. Settings an extension registers live in the `api` package for
-  their area, for example tile appearance in `api.tile`, settlement layouts in `api.settlement` and round
-  information in `api.table`.
+  `MinecraftMahjongExtension` entrypoint. Settings an extension registers live in the versioned `api`
+  package for their area, for example tile appearance in `api.tile.v0`, settlement layouts in
+  `api.settlement.v0` and round information in `api.table.v0`.
 - Each Minecraft version's mod module, such as `v1.20.1/mod` and `v1.21.1/mod`, protects every
   `platform.minecraft.mod.api` package, plus the exact `NativeMahjongExtension` and
   `NativeMahjongClientExtension` entrypoints. Loader modules protect nothing of their own.

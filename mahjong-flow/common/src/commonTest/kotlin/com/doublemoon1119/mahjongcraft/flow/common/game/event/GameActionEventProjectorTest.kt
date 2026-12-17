@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.event
 
-import com.doublemoon1119.mahjongcraft.flow.api.event.PerformedAction
-import com.doublemoon1119.mahjongcraft.flow.api.event.PerformedActionKind
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.PerformedAction
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.PerformedActionKind
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryActionResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact

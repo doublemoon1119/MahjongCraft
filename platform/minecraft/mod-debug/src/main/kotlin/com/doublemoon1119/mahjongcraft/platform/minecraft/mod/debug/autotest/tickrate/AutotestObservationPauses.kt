@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tickrate
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.serverFreezeReachesClients
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.serverFrozen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.setServerFrozen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
@@ -12,7 +13,8 @@ import java.util.WeakHashMap
 /**
  * 自動測試的觀察暫停：在要觀察的那一刻停住世界模擬，讓用戶端看到、截圖之後再放行。
  *
- * - 以這個版本的世界凍結停住：世界時間、實體與牌局推進都停，伺服器主執行緒的工作與網路照常。沒有凍結的版本不能暫停。
+ * - 以世界凍結停住（見 [serverFrozen]）：世界時間、實體與牌局推進都停，伺服器主執行緒的工作與網路照常。有原版凍結的版本用原版的，
+ *   沒有的版本用除錯模組加上的凍結並以 [AutotestFreezeNotices] 通知用戶端。
  * - 暫停可以當場開始（[hold]），也可以登記一個條件，在條件成立的那一刻結束時開始（[holdWhen]，例如 [holdAt] 的主世界遊戲時間）：
  *   刻結束時世界已經跑完這一刻，實體在這一刻的變化也已排在凍結通知之前送出。
  * - 自己發出的凍結與解除不讓刻速租約失效（見 [isOwnChange]）；租約期間別人的凍結照樣是干擾。
@@ -114,7 +116,10 @@ object AutotestObservationPauses {
     private fun pause(server: MinecraftServer): ObservationPause = entries.getOrPut(server) {
         ObservationPause(
             frozen = { serverFrozen(server) },
-            setFrozen = { frozen -> check(setServerFrozen(server, frozen)) { "This version cannot freeze the world" } },
+            setFrozen = { frozen ->
+                check(setServerFrozen(server, frozen)) { "This version cannot freeze the world" }
+                if (!serverFreezeReachesClients()) AutotestFreezeNotices.broadcast(server, frozen)
+            },
         )
     }
 }

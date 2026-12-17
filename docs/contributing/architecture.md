@@ -79,7 +79,7 @@ Storage backend layer.
 - **Boundary**: Does not depend on a platform. The platform gives it file locations, settings and other
   platform details.
 
-### `:mahjong-extension-api`
+### `:mahjong-extension:mahjong-extension-api`
 
 Public extension registration layer.
 
@@ -92,6 +92,18 @@ Public extension registration layer.
 - **Boundary**: Registration does not grant direct access to authoritative mutation or platform render
   callbacks. Platform-specific extension surfaces belong to their platform module.
 
+### `:mahjong-extension:mahjong-extension-testing`
+
+Test support for extensions.
+
+- **Purpose**: Lets an extension's tests play its rule through the real server flow with virtual time and
+  fixed seeds, and provides a minimal rule for core flow tests.
+- **Package**: `com.doublemoon1119.mahjongcraft.extension.testing.*`
+- **Dependencies**: Builds on `:mahjong-extension:mahjong-extension-api` and uses
+  `:mahjong-flow:mahjong-flow-server` as an implementation dependency.
+- **Boundary**: Only test source sets may depend on it. Its public API uses only types that the extension
+  API already exposes.
+
 ### `:mahjong-rules`
 
 The rules that ship with MahjongCraft.
@@ -102,23 +114,24 @@ The rules that ship with MahjongCraft.
   `mahjong-rules/riichi/platform/minecraft/common`, plus one module per platform version for resources in
   that version's format.
 - **Package**: `com.doublemoon1119.mahjongcraft.rules.<rule>.*`
-- **Dependencies**: The `rule` module depends only on `:mahjong-extension-api`. A presentation module depends
+- **Dependencies**: The `rule` module depends only on `:mahjong-extension:mahjong-extension-api`. A presentation module depends
   only on its rule and the platform's public API. A built-in rule uses the same public API as a third-party
   extension; platform API and core internals are not available to it.
 - **Boundary**: The `rule` module contains no platform code. Every registration of a rule lives in that
   rule's extension, and its platform presentation is registered by the presentation module's extension under
   the same extension ID.
 
-### `:testing`
+### Test fixture modules
 
-Shared test utility module.
+Test-only modules that share fixtures across modules' tests.
 
 - **Purpose**: Provides cross-module test objects (Fakes, `TestCoroutineDispatchers`).
-- **Structure**: Mirrors the production module hierarchy (e.g., `:testing:mahjong-logic`,
-  `:testing:mahjong-flow`) to maintain a clear one-way dependency chain.
+- **Structure**: Each fixture module is a `testing` folder in the module group it supports, next to the code it
+  builds on: `mahjong-logic/testing`, `mahjong-flow/testing`, `mahjong-extension/testing`,
+  `mahjong-rules/testing` and `mahjong-rules/<rule>/testing`. The build recognises fixture modules by that folder.
 - **Characteristics**:
-  - **Gradle project names**: The source directories `testing/mahjong-logic` and `testing/mahjong-flow` are
-    exposed as `:testing:testing-mahjong-logic` and `:testing:testing-mahjong-flow`.
+  - **Gradle project names**: The folder name is prefixed with its group, for example
+    `:mahjong-logic:mahjong-logic-testing` and `:mahjong-flow:mahjong-flow-testing`.
   - **Dependency rule**: Each test sub-module depends on the production APIs needed to construct its fixtures.
     Production modules may consume these artifacts only from test source sets; production source sets must
     never depend on them.
@@ -176,13 +189,13 @@ All modules must strictly follow the rules below to form a one-way dependency ch
 - **Supporting modules**:
   - `:mahjong-ai` depends on logic and Flow common contracts; Flow server and platform composition may use
     its strategies.
-  - `:mahjong-extension-api` intentionally exposes selected logic, AI, and Flow registration contracts as a
+  - `:mahjong-extension:mahjong-extension-api` intentionally exposes selected logic, AI, and Flow registration contracts as a
     typed public facade.
-  - The `:mahjong-rules` rule modules depend only on `:mahjong-extension-api`, and their presentation
+  - The `:mahjong-rules` rule modules depend only on `:mahjong-extension:mahjong-extension-api`, and their presentation
     modules only on the rule and the platform's public API. Core and platform modules may use them in tests,
     never in production code; only the platform's final assembly lists them.
   - Platform composition lists the built-in rules and registers them ahead of third-party extensions.
-    `:mahjong-extension-api` registers the rule-neutral built-ins, such as the built-in AI strategies,
+    `:mahjong-extension:mahjong-extension-api` registers the rule-neutral built-ins, such as the built-in AI strategies,
     before both.
   - The protocol and persistence format modules depend inward on logic and Flow common, and are used only at
     their explicit serialization boundaries.
@@ -191,10 +204,9 @@ All modules must strictly follow the rules below to form a one-way dependency ch
     rules must not use it; `verifyJsonFormatBoundary` checks their production sources.
   - `:mahjong-storage` modules depend inward on Flow and the persistence format; only platform composition
     chooses and uses them.
-  - `:testing:*` modules are test-only fixture providers and may only appear in test source-set dependencies.
-    The same holds for the rules' test fixture modules (`mahjong-rules/testing`, `mahjong-rules/<rule>/testing`).
+  - Test fixture modules are test-only fixture providers and may only appear in test source-set dependencies.
   - Core modules' production code does not depend on the built-in rules; their tests may run with them. The
-    shared `:testing:*` modules do not depend on the built-in rules at all. `verifyModuleDependencies` checks
+    fixture modules outside `mahjong-rules` do not depend on the built-in rules at all. `verifyModuleDependencies` checks
     these dependency rules on every module's declared Gradle dependencies.
 - **No reverse dependencies**: `:mahjong-logic` must not depend on any outer layer. `:mahjong-flow` must not
   depend on `platform`.

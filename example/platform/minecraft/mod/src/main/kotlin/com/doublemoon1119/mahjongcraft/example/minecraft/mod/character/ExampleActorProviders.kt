@@ -3,10 +3,10 @@ package com.doublemoon1119.mahjongcraft.example.minecraft.mod.character
 import com.doublemoon1119.mahjongcraft.example.ai.ExampleAiStrategyIds
 import com.doublemoon1119.mahjongcraft.example.minecraft.character.ExampleActorAuthorization
 import com.doublemoon1119.mahjongcraft.example.minecraft.character.ExampleCharacters
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.AiCharacterOwnership
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.AiCharacterProvider
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.RoomParticipant
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.RoomParticipantProvider
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterOwnership
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.AiCharacterProvider
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.RoomParticipant
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.RoomParticipantProvider
 import net.minecraft.world.entity.Entity
 import kotlin.uuid.Uuid
 

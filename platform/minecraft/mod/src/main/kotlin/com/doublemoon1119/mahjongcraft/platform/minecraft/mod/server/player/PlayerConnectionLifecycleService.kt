@@ -3,11 +3,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewRequester
-import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.LeaveRoomUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.session.ServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.DisconnectedPlayerPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
@@ -30,9 +28,7 @@ import kotlin.uuid.Uuid
  * @property dispatchers 斷線倒數在 [CoroutineDispatchers.main] 上計時：伺服器的主執行緒派送器以伺服器刻計算延遲，
  *   倒數因此與決策計時一樣隨伺服器刻前進，伺服器刻停止時（例如單人遊戲暫停）倒數也停止。
  * @property configState 提供斷線玩家處理政策的設定狀態。
- * @property membershipRepository 查詢玩家所屬麻將桌。
- * @property roomRepository 讀取等待室狀態。
- * @property gameRepository 讀取進行中的對局狀態。
+ * @param authority 這個世界 session 的權威狀態、對局、房間與玩家佔用關係，全部屬於同一個 session。
  * @property leaveRoom 執行等待室離開操作。
  * @property playerIdentityStore 保存玩家最後已知普通名稱。
  * @property observerViews 快照請求時要求對請求所在的連線重新開始同步。
@@ -43,14 +39,21 @@ class PlayerConnectionLifecycleService(
     private val timeoutScope: SessionBackgroundScope,
     private val dispatchers: CoroutineDispatchers,
     private val configState: MinecraftServerConfigState,
-    private val membershipRepository: PlayerMembershipRepository,
-    private val roomRepository: RoomRepository,
-    private val gameRepository: GameRepository,
+    authority: ServerSessionAuthority,
     private val leaveRoom: LeaveRoomUseCase,
     private val playerIdentityStore: ServerPlayerIdentityStore,
     private val observerViews: ObserverViewRequester,
     private val connections: ObserverConnectionRegistry,
 ) {
+    /** [authority] 的玩家佔用關係。 */
+    private val membershipRepository = authority.memberships
+
+    /** [authority] 的房間倉庫。 */
+    private val roomRepository = authority.rooms
+
+    /** [authority] 的對局倉庫。 */
+    private val gameRepository = authority.games
+
     /** 記錄斷線政策、延遲工作與略過離開的原因。 */
     private val logger = mahjongCraftLogger(PlayerConnectionLifecycleService::class)
 

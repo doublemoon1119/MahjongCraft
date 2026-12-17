@@ -28,11 +28,11 @@ depend on a DI framework; platform composition registers its services.
 
 Tests cover shared models, timers, snapshots, ranking calculations, rule decision
 state, event projection, and win celebration cue resolution. Shared fixtures come from
-[testing-mahjong-flow](../../testing/mahjong-flow/README.md).
+[mahjong-flow-testing](../testing/README.md).
 
 From the repository root, run
 `./gradlew :mahjong-flow:mahjong-flow-common:check "-PmahjongcraftTarget=core"`.
 `check` also checks the signatures of its protected packages, listed in
-[Finding the API](../../mahjong-extension-api/README.md#finding-the-api); platform
+[Finding the API](../../mahjong-extension/api/README.md#finding-the-api); platform
 subscription signatures require the corresponding platform target. See
 [CONTRIBUTING.md](../../CONTRIBUTING.md) for verification policy.

@@ -17,7 +17,7 @@ import net.minecraft.server.level.ServerPlayer
 import kotlin.uuid.Uuid
 
 /**
- * 會開啟桌子畫面的開啟回覆，只帶桌子位置。回覆經視圖同步送出：同一條連線先收到這張桌子的視圖，再收到開啟回覆，
+ * 會開啟桌子畫面的開啟回覆，帶桌子位置與伺服器開放的規則。回覆經視圖同步送出：同一條連線先收到這張桌子的視圖，再收到開啟回覆，
  * 客戶端開啟畫面時因此已有這張桌子的空桌、房間或對局內容。
  *
  * - 點擊桌子：登記互動資格，回覆綁定這次點擊的資格記錄。同一條連線再次點擊同一張桌子時，新回覆取代尚未送出的舊回覆。
@@ -31,6 +31,7 @@ import kotlin.uuid.Uuid
  * @property delivery 桌子來源的有效性。
  * @property serverHolder 目前伺服器。
  * @property json 封包序列化設定。
+ * @property selectableRules 伺服器開放的規則，送出時讀當下的設定。
  */
 class TableOccupancyReplies(
     private val replicator: ObserverViewReplicator,
@@ -39,6 +40,7 @@ class TableOccupancyReplies(
     private val delivery: TableStateDelivery,
     private val serverHolder: ServerHolder,
     private val json: NetworkJson,
+    private val selectableRules: ServerSelectableRules,
 ) {
     /**
      * 玩家點擊桌子後回覆開啟畫面。
@@ -101,7 +103,7 @@ class TableOccupancyReplies(
         /** 樣本中仍是玩家剛離開的同一個房間實例。 */
         private fun isSameDepartedRoom(sample: AuthoritativeStateSnapshot): Boolean = departedRoomInstanceId != null && sample.rooms[ticket.tableId]?.admission?.instanceId == departedRoomInstanceId
 
-        /** 以互動時的桌子位置組出開啟回覆。座標讓客戶端判斷玩家是否還在桌子附近。 */
+        /** 以互動時的桌子位置與目前開放的規則組出開啟回覆。座標讓客戶端判斷玩家是否還在桌子附近。 */
         private fun payload(): TableOccupancyPayloadDto {
             val location = ticket.entry.location
             return TableOccupancyPayloadDto(
@@ -110,6 +112,7 @@ class TableOccupancyReplies(
                 tableX = location.x,
                 tableY = location.y,
                 tableZ = location.z,
+                selectableRuleModuleIds = selectableRules.current().openRuleModuleIds,
             )
         }
     }

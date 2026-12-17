@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.example.ai
 
-import com.doublemoon1119.mahjongcraft.ai.api.expectation.ExpectationParameters
-import com.doublemoon1119.mahjongcraft.ai.api.expectation.FutureRiskTiles
-import com.doublemoon1119.mahjongcraft.ai.api.expectation.InformationLevel
-import com.doublemoon1119.mahjongcraft.ai.api.extension.AiStrategyServices
-import com.doublemoon1119.mahjongcraft.ai.api.extension.MahjongAiStrategy
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.v0.ExpectationParameters
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.v0.FutureRiskTiles
+import com.doublemoon1119.mahjongcraft.ai.api.expectation.v0.InformationLevel
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.AiStrategyServices
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.MahjongAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectedValueAiStrategy
 
 /**

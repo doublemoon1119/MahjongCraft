@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.MahjongRooms
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.MahjongTables
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.MahjongRooms
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.v0.MahjongTables
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.ModBlockRegistration
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.world.MahjongCraftDevelopmentEntrypoint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.ModItemGroups

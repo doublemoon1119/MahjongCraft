@@ -1,0 +1,61 @@
+# Duplicate code that is kept on purpose, checked by verifyDuplicateCode.
+# Each entry is a block of lines: one or more reason lines starting with "# ", then the path patterns,
+# relative to the repository root. "**" matches any number of folders, "*" anything within one folder.
+# A duplicate group is kept when every place of it matches a pattern of the same entry.
+# An entry that no longer matches any duplicate fails the check.
+
+# Forge and NeoForge register events and content through their own loader APIs. Each version follows its
+# own vanilla and loader, so the two loaders' registration code stays separate even where it reads alike.
+platform/minecraft/v*/forge/src/main/kotlin/**/loader/*.kt
+platform/minecraft/v*/neoforge/src/main/kotlin/**/loader/*.kt
+
+# Three-player riichi copies the riichi rule module instead of parameterizing it, so each rule can change
+# without affecting the other.
+mahjong-rules/riichi/rule/src/commonMain/kotlin/**/logic/RiichiRuleModule.kt
+mahjong-rules/riichi/rule/src/commonMain/kotlin/**/logic/threeplayer/ThreePlayerRiichiRuleModule.kt
+
+# The example modules show how an extension does what the built-in code does, so they repeat it on purpose:
+# an example must read on its own, without pointing into MahjongCraft's internals.
+# The block and the block entity block of one Minecraft version, built-in or example, extend different vanilla
+# classes (Block and BaseEntityBlock), so their shared overrides cannot move into one base class.
+example/**
+platform/minecraft/mod/src/main/kotlin/**/block/BlockWaterlogging.kt
+platform/minecraft/mod/src/main/kotlin/**/server/seating/SeatSupportCleanup.kt
+platform/minecraft/v*/mod/src/main/kotlin/**/block/MahjongBlock.kt
+platform/minecraft/v*/mod/src/main/kotlin/**/block/MahjongEntityBlock.kt
+
+# Development tools: debug commands, scenarios, the automated test steps and the debug loader entry points.
+# They are not shipped in the release build, so their duplicates are the lowest priority.
+platform/minecraft/mod-debug/**
+platform/minecraft/v*/*-debug/**
+
+# Each rule's handbook examples define their own tile shorthands, so a rule module does not depend on another
+# rule module.
+mahjong-rules/*/platform/minecraft/common/src/commonMain/kotlin/**/catalogue/*CatalogueExamples.kt
+
+# Achievement IDs and win celebration cue IDs are two separate ID spaces that happen to use the same names
+# for each yakuman. They are listed explicitly so that one can change without moving the other.
+mahjong-rules/riichi/platform/minecraft/common/src/commonMain/kotlin/**/achievement/RiichiAchievementIds.kt
+mahjong-rules/riichi/rule/src/commonMain/kotlin/**/flow/RiichiWinCelebrationCueIds.kt
+
+# The tile wall and player area presenters each implement their own presenter interface and forward the same
+# clearing calls to the shared ManagedTableTiles.
+platform/minecraft/mod/src/main/kotlin/**/server/tile/EntityMahjongPlayerAreaPresenter.kt
+platform/minecraft/mod/src/main/kotlin/**/server/tile/EntityMahjongTileWallPresenter.kt
+
+# Declaring a kan and setting a tile aside write through the repository with the same history callback and
+# own-turn checks; the shared history lives in selfDeclarationHistoryDrafts, and the rule steps in between differ.
+mahjong-flow/server/src/commonMain/kotlin/**/game/declaration/DeclareKanUseCase.kt
+mahjong-flow/server/src/commonMain/kotlin/**/game/declaration/DeclareTileSetAsideUseCase.kt
+
+# The repository's transaction wrapper repeats the parameter list of the transaction body it calls.
+mahjong-flow/server/src/commonMain/kotlin/**/game/repository/GameRepositoryImpl.kt
+
+# Minecraft screens override the same input events and forward them to the shared ScrollState, DropdownOverlay
+# and FormRowScrolling; the overrides themselves must stay in each screen.
+platform/minecraft/mod/src/main/kotlin/**/client/catalogue/RuleCatalogueScreen.kt
+platform/minecraft/mod/src/main/kotlin/**/client/room/RoomScreen.kt
+platform/minecraft/mod/src/main/kotlin/**/client/handbook/HandbookScreen.kt
+platform/minecraft/mod/src/main/kotlin/**/client/room/MultiChoiceScreen.kt
+platform/minecraft/mod/src/main/kotlin/**/client/history/screen/HistoryFilterScreen.kt
+platform/minecraft/mod/src/main/kotlin/**/client/history/screen/HistoryReplayVisibilityScreen.kt

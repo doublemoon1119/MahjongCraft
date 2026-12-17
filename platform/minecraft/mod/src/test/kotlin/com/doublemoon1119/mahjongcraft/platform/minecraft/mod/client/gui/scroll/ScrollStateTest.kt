@@ -87,6 +87,40 @@ class ScrollStateTest {
         assertFalse(state.dragging)
     }
 
+    /** 只有左鍵按在 scrollbar 上才開始拖曳；索引改變時通知呼叫端。 */
+    @Test
+    fun `press starts a drag only for the left button over the scrollbar`() {
+        val state = ScrollState()
+        val layout = ScrollbarLayout(20, 120, 10, 4, 0, 12)
+        var scrolled = 0
+
+        assertFalse(state.handlePress(button = 1, overScrollbar = true, mouseY = 110.0, layout = layout) { scrolled++ })
+        assertFalse(state.handlePress(button = 0, overScrollbar = false, mouseY = 110.0, layout = layout) { scrolled++ })
+        assertFalse(state.dragging)
+        assertTrue(state.handlePress(button = 0, overScrollbar = true, mouseY = 110.0, layout = layout) { scrolled++ })
+        assertTrue(state.dragging)
+        assertEquals(1, scrolled)
+    }
+
+    /** 拖曳只在左鍵拖曳中處理；放開左鍵結束拖曳並回報已處理，其他鍵不影響拖曳。 */
+    @Test
+    fun `drag and release follow the left button`() {
+        val state = ScrollState()
+        val layout = ScrollbarLayout(20, 120, 10, 4, 0, 12)
+        var scrolled = 0
+
+        assertFalse(state.handleDrag(button = 0, mouseY = 110.0, layout = { layout }) { scrolled++ })
+        state.handlePress(button = 0, overScrollbar = true, mouseY = layout.thumbTop.toDouble(), layout = layout) {}
+        assertFalse(state.handleDrag(button = 1, mouseY = 110.0, layout = { layout }) { scrolled++ })
+        assertTrue(state.handleDrag(button = 0, mouseY = 110.0, layout = { layout }) { scrolled++ })
+        assertEquals(1, scrolled)
+        assertFalse(state.handleRelease(button = 1))
+        assertTrue(state.dragging)
+        assertTrue(state.handleRelease(button = 0))
+        assertFalse(state.dragging)
+        assertFalse(state.handleRelease(button = 0))
+    }
+
     /** reset 直接回到頂端，供切換分類等情境使用。 */
     @Test
     fun `reset returns to the top`() {

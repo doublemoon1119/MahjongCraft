@@ -10,7 +10,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.command.AutomatedAdvance
 import com.doublemoon1119.mahjongcraft.flow.server.game.command.GameFlowCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionAvailabilityService
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
+import com.doublemoon1119.mahjongcraft.flow.server.session.ServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.format.protocol.message.DiscardReadinessAnalysisDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.WaitingTileAvailabilityDto
@@ -19,7 +19,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.model.TileDto
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.MinecraftKanActionTokenKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.BuiltInGameActionIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPlayerRelationDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPreviewPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionTimerStatusDto
@@ -76,27 +76,31 @@ import kotlin.uuid.toKotlinUuid
  *   計時器、逾時與強制 fallback 都走正式路徑，因此要求呼叫者已入座。
  * - 這是開發專用的權威狀態注入，只在 development build 註冊。
  *
- * @property gameRepository 讀寫 rule decision 測試情境所需的牌桌狀態。
+ * @param authority 這個世界 session 的權威狀態、對局、房間與玩家佔用關係，全部屬於同一個 session。
  * @property gameFlowCoordinator 送出 rule decision 的正式指令。
  * @property advanceManager 送出後請求推進，讓 AI 與逾時代打接著行動。
  * @property decisionAvailabilityService 重新計算 rule decision 的決策可用性與計時器。
- * @property membershipRepository 供 tab 補全解析呼叫者目前入座的桌子。
  * @property scope 執行 tab 補全所需的非同步查詢。
  * @property playerTableScope 解析呼叫者目前入座的桌子，世界暫停時不改變對局。
  * @property entityLifecycle 排定分析預覽牌的到期清除。
  * @property json 序列化送往 client 的 HUD payload。
  */
 class DebugDecisionCommand(
-    private val gameRepository: GameRepository,
+    authority: ServerSessionAuthority,
     private val gameFlowCoordinator: GameFlowCoordinator,
     private val advanceManager: AutomatedAdvanceManager,
     private val decisionAvailabilityService: GameDecisionAvailabilityService,
-    private val membershipRepository: PlayerMembershipRepository,
     private val scope: AppCoroutineScope,
     private val playerTableScope: DebugPlayerTableScope,
     private val entityLifecycle: DebugPreviewEntityLifecycle,
     private val json: NetworkJson,
 ) {
+    /** [authority] 的對局倉庫。 */
+    private val gameRepository = authority.games
+
+    /** [authority] 的玩家佔用關係。 */
+    private val membershipRepository = authority.memberships
+
     /** 每位測試者最後一次 HUD 預覽的虛擬 game ID，供 clear 精確停止同一份 client state。 */
     private val debugDecisionGameIds = mutableMapOf<UUID, String>()
 

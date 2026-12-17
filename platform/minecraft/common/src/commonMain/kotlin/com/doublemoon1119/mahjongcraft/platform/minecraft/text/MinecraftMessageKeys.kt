@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.text
 
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.BuiltInExhaustiveDrawReasonTranslationKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.BuiltInExhaustiveDrawReasonTranslationKeys
 
 /** Minecraft 玩家可見訊息使用的 translation key 單一來源。 */
 object MinecraftMessageKeys {
@@ -82,6 +82,9 @@ object MinecraftMessageKeys {
 
     /** 房間設定的規則目前無法使用。 */
     const val RULE_UNAVAILABLE = "mahjongcraft.message.rule_unavailable"
+
+    /** 伺服器沒有開放這個規則。 */
+    const val RULE_NOT_OPEN = "mahjongcraft.message.rule_not_open"
 
     /** 送來的房間設定無效，未套用。 */
     const val GAME_CONFIG_INVALID = "mahjongcraft.message.game_config_invalid"
@@ -546,6 +549,7 @@ object MinecraftMessageKeys {
         NOT_ALL_PLAYERS_READY,
         GAME_START_FAILED,
         RULE_UNAVAILABLE,
+        RULE_NOT_OPEN,
         GAME_CONFIG_INVALID,
         AI_STRATEGY_NOT_FOUND,
         TABLE_NOT_REACHABLE,

@@ -4,10 +4,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHisto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownOption
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownOverlay
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormRowScrolling
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.ScrollState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayVisibility
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayVisibilityOption
@@ -75,14 +77,11 @@ internal class HistoryReplayVisibilityScreen(
     /** 選擇器展開的清單。 */
     private val dropdown = DropdownOverlay()
 
-    /** 第一個可見列的索引。 */
-    private var scrollIndex = 0
+    /** 第一個可見列與捲軸拖曳狀態。 */
+    private val scroll = ScrollState()
 
-    /** 是否正在拖曳捲軸。 */
-    private var scrollDragging = false
-
-    /** 拖曳時游標在捲軸滑塊內的抓取偏移。 */
-    private var scrollGrabOffset = 0.0
+    /** 欄位的滾輪、捲軸與下拉清單滑鼠處理。 */
+    private val rowScrolling = FormRowScrolling(scroll = scroll, dropdown = dropdown, layout = { layout }, rowCount = { rows.size }, placeRows = ::placeRows)
 
     /** 恢復預設值按鈕。 */
     private var resetButton: RestartableMarqueeButtonWidget? = null
@@ -94,14 +93,14 @@ internal class HistoryReplayVisibilityScreen(
     override fun init() {
         dropdown.close()
         selectors.clear()
-        scrollDragging = false
+        scroll.endDrag()
         rows.filterNot { it is VisibilityRow.Heading }.forEach { row ->
             lateinit var selector: RestartableMarqueeButtonWidget
             selector = RestartableMarqueeButtonWidget.builder(Component.empty()) { toggle(row, selector) }.build()
             selector.selectorExpanded = { dropdown.isOpenFor(row) }
             selectors[row] = addRenderableWidget(selector)
         }
-        scrollIndex = scrollIndex.coerceIn(0, maximumScroll())
+        scroll.clamp(rowScrolling.maximumScroll())
         val footer = layout.footer(buttonCount = 2)
         resetButton = addRenderableWidget(
             RestartableMarqueeButtonWidget.builder(Component.translatable(MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_RESET)) { visibility.reset() }
@@ -116,15 +115,12 @@ internal class HistoryReplayVisibilityScreen(
         placeRows()
     }
 
-    /** 最多可捲動的列數。 */
-    private fun maximumScroll(): Int = if (layout.visibleFieldCount == 0) 0 else (rows.size - layout.visibleFieldCount).coerceAtLeast(0)
-
     /** 依捲動位置擺放每一列的選擇器，捲出可見範圍的列隱藏。 */
     private fun placeRows() {
         val layout = layout
         rows.forEachIndexed { index, row ->
             val selector = selectors[row] ?: return@forEachIndexed
-            val visibleIndex = index - scrollIndex
+            val visibleIndex = index - scroll.index
             selector.visible = visibleIndex in 0 until layout.visibleFieldCount
             selector.x = layout.controlLeft
             selector.y = layout.fieldControlY(layout.fieldRowTop(visibleIndex.coerceAtLeast(0)))
@@ -265,7 +261,7 @@ internal class HistoryReplayVisibilityScreen(
         context.drawCenteredString(font, viewText, width / 2, layout.headerTop, SUBTITLE_COLOR)
         var truncatedLabel: Component? = null
         rows.forEachIndexed { index, row ->
-            val visibleIndex = index - scrollIndex
+            val visibleIndex = index - scroll.index
             if (visibleIndex !in 0 until layout.visibleFieldCount) return@forEachIndexed
             val rowTop = layout.fieldRowTop(visibleIndex)
             val heading = row is VisibilityRow.Heading
@@ -287,68 +283,22 @@ internal class HistoryReplayVisibilityScreen(
             selector.tooltip = Tooltip.create(tooltip(row))
         }
         resetButton?.active = !visibility.isDefault
-        VerticalScrollbar.render(context, layout.scrollbarLeft, layout.scrollbar(fieldCount = rows.size, scrollIndex = scrollIndex))
+        VerticalScrollbar.render(context, layout.scrollbarLeft, rowScrolling.scrollbar())
         renderWidgets(context, dropdown.pointer(mouseX), dropdown.pointer(mouseY), delta)
         truncatedLabel?.takeUnless { dropdown.isOpen }?.let { context.renderTooltip(font, it, mouseX, mouseY) }
         dropdown.render(context, font, height, mouseX, mouseY)
     }
 
-    /** 清單展開時在清單內捲動，否則逐列捲動。 */
-    override fun mouseWheelScrolled(mouseX: Double, mouseY: Double, amount: Double): Boolean {
-        if (dropdown.mouseScrolled(font, height, amount)) return true
-        val layout = layout
-        if (mouseY >= layout.fieldsTop && mouseY < layout.fieldsBottom && amount != 0.0) {
-            scrollTo(scrollIndex + if (amount < 0) 1 else -1)
-            return true
-        }
-        return super.mouseWheelScrolled(mouseX, mouseY, amount)
-    }
+    /** 清單展開時在清單內捲動，否則逐列捲動欄位。 */
+    override fun mouseWheelScrolled(mouseX: Double, mouseY: Double, amount: Double): Boolean = rowScrolling.mouseScrolled(font, height, mouseY, amount) || super.mouseWheelScrolled(mouseX, mouseY, amount)
 
-    /**
-     * 捲動到指定的第一個可見列。
-     *
-     * @param index 第一個可見列的索引。
-     */
-    private fun scrollTo(index: Int) {
-        val next = index.coerceIn(0, maximumScroll())
-        if (next == scrollIndex) return
-        scrollIndex = next
-        dropdown.close()
-        placeRows()
-    }
-
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        if (dropdown.mouseClicked(font, height, mouseX, mouseY, button)) return true
-        val layout = layout
-        val scrollbar = layout.scrollbar(fieldCount = rows.size, scrollIndex = scrollIndex)
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && scrollbar.maximumScroll > 0 && layout.isOverScrollbar(mouseX, mouseY)) {
-            scrollDragging = true
-            scrollGrabOffset = scrollbar.grabOffset(mouseY)
-            scrollTo(scrollbar.scrollIndexFor(mouseY, scrollGrabOffset))
-            return true
-        }
-        return super.mouseClicked(mouseX, mouseY, button)
-    }
+    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean = rowScrolling.mouseClicked(font, height, mouseX, mouseY, button) || super.mouseClicked(mouseX, mouseY, button)
 
     /** 清單展開時不將拖曳傳遞至背景控制項。拖曳捲軸時逐列捲動。 */
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
-        if (dropdown.isOpen) return true
-        if (scrollDragging && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-            scrollTo(layout.scrollbar(fieldCount = rows.size, scrollIndex = scrollIndex).scrollIndexFor(mouseY, scrollGrabOffset))
-            return true
-        }
-        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
-    }
+    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = rowScrolling.mouseDragged(button, mouseY) || super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
 
     /** 清單展開時不將放開滑鼠事件傳遞至背景控制項。放開左鍵時結束拖曳。 */
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        if (dropdown.isOpen) return true
-        if (scrollDragging && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-            scrollDragging = false
-            return true
-        }
-        return super.mouseReleased(mouseX, mouseY, button)
-    }
+    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean = rowScrolling.mouseReleased(button) || super.mouseReleased(mouseX, mouseY, button)
 
     /** 下拉清單展開時不讓底層元件排入提示框。 */
     override fun setTooltipForNextRenderPass(lines: List<FormattedCharSequence>, positioner: ClientTooltipPositioner, focused: Boolean) {

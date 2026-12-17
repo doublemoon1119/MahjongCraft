@@ -10,7 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.forge.loader.ForgeLoaderPlatform
 import com.doublemoon1119.mahjongcraft.platform.forge.loader.ForgeModRegistrar
 import com.doublemoon1119.mahjongcraft.platform.forge.loader.ForgePacketTransport
 import com.doublemoon1119.mahjongcraft.platform.forge.loader.ForgeServerEvents
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftModMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.environment.MinecraftEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftPresentationRegistries
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap.MahjongCraftBootstrap

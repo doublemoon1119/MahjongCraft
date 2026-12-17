@@ -5,12 +5,12 @@ import com.doublemoon1119.mahjongcraft.format.protocol.config.toDto
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.format.protocol.message.RoomActionDto
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigCategoryDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigEditorSpec
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigFieldDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigLockedField
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.GameConfigPresentationValue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigCategoryDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigEditorSpec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigFieldDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigLockedField
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogueBrowseContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CycleButtonInput
@@ -34,8 +34,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigVariantResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RuleSelectorCandidates
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftControlTooltipKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
@@ -398,12 +400,21 @@ internal class RoomSettingsPage(
         editable: Boolean,
     ) {
         val row = layout.ruleRow ?: return
-        val candidates = configPresentations.ruleModuleIds.mapNotNull(configPresentations::find)
+        val openRuleModuleIds = stateStore.selectableRuleModuleIds(tableId)
+        val candidates = RuleSelectorCandidates.of(
+            known = configPresentations.ruleModuleIds.toList(),
+            open = openRuleModuleIds,
+            current = moduleId,
+        ).mapNotNull(configPresentations::find)
         val ruleOptions = candidates.map { candidate ->
             DropdownOption(
                 label = ruleName(candidate.ruleModuleId),
                 description = Component.translatable(candidate.descriptionTranslationKey),
-                unavailableReason = candidate.unavailableReasonTranslationKey?.takeUnless { candidate.selectable }?.let(Component::translatable),
+                unavailableReason = when {
+                    !candidate.selectable -> candidate.unavailableReasonTranslationKey?.let(Component::translatable)
+                    openRuleModuleIds != null && candidate.ruleModuleId !in openRuleModuleIds -> Component.translatable(MinecraftMessageKeys.RULE_NOT_OPEN)
+                    else -> null
+                },
             )
         }
         val ruleIndex = candidates.indexOfFirst { it.ruleModuleId == moduleId }.takeIf { it >= 0 }

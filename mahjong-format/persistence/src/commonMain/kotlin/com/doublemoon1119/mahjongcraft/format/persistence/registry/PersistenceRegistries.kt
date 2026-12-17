@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.registry
 
-import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.PersistenceConverter
-import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.PersistenceRegistrars
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.PersistenceConverter
+import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0.PersistenceRegistrars
 import com.doublemoon1119.mahjongcraft.format.persistence.component.platform.ComponentPersistenceRegistry
 import com.doublemoon1119.mahjongcraft.format.persistence.component.platform.ComponentViewPersistenceRegistry
 import com.doublemoon1119.mahjongcraft.format.persistence.core.PersistenceDtoRegistry

@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.step
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.AppliedActionScoring
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.rulecall.RuleComponentChecker
 import com.doublemoon1119.mahjongcraft.flow.server.game.rulecall.RuleHookResultValidator
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction

@@ -8,6 +8,15 @@
 # Singleplayer worlds use separate configuration files.
 # Dedicated servers keep this configuration across world changes.
 
+[rules]
+
+# Rule module IDs that players can choose for new rooms and start matches with.
+# An empty list opens every rule. The first listed rule replaces the default rule when the default is not listed.
+# Unknown IDs are logged as warnings and ignored; if none of the listed IDs is known, every rule stays open.
+# Closing a rule does not stop matches already in progress, and saves and replays of it keep working.
+# Example: selectable = ["mahjongcraft:riichi", "mahjongcraft:taiwan"]
+selectable = []
+
 [player-disconnection]
 
 # Controls what happens to a player's seat after disconnecting from a game that has not started.
@@ -124,6 +133,9 @@ max-matches = 100
 # Ended matches expire this many days after their end time in UTC, even when max-matches has not been reached.
 # 0 disables age-based cleanup. Interrupted records use the confirmed interruption time.
 retention-days = 90
+
+# Settings that apply only while history is stored in an SQLite database.
+[history.sqlite]
 
 # Maximum actual disk space for the database and its WAL/SHM files, in MiB (1 MiB = 1,048,576 bytes).
 # Must be positive; 0 is invalid. All configured limits apply independently.

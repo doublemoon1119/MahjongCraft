@@ -6,7 +6,9 @@
   "mixins": [
     "MinecraftServerTickRateMixin",
     "PlayerListAdmissionMixin",
+    "ServerChunkCacheFreezeMixin",
     "ServerGamePacketListenerBreakMixin",
+    "ServerLevelEntityManagerAccessor",
     "ServerPlayerGameModeBreakMixin"
   ],
   "injectors": {

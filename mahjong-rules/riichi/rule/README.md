@@ -3,7 +3,7 @@
 ## Purpose
 
 The built-in four-player and three-player Japanese riichi mahjong rule, packaged as an extension
-that uses only the public [extension API](../../../mahjong-extension-api/README.md).
+that uses only the public [extension API](../../../mahjong-extension/api/README.md).
 
 ## Responsibilities
 

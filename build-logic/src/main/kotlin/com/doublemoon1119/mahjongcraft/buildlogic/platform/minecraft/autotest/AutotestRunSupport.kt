@@ -151,7 +151,7 @@ fun Project.registerAutotestStartupFaultTasks(runTask: String) {
  * @return 連接埠。
  * @throws GradleException `mahjongcraftAutotestServerPort` 不是有效的連接埠、結果超過最大連接埠，或模組不只屬於一個 target 時拋出。
  */
-private fun Project.autotestServerPort(offset: Int): Int {
+internal fun Project.autotestServerPort(offset: Int): Int {
     val basePort = providers.gradleProperty("mahjongcraftAutotestServerPort").orNull?.let { value ->
         value.toIntOrNull()?.takeIf { it in 1..MAX_PORT } ?: throw GradleException("mahjongcraftAutotestServerPort must be a port number: $value")
     } ?: DEFAULT_AUTOTEST_SERVER_PORT
@@ -171,7 +171,7 @@ private fun Project.autotestServerPort(offset: Int): Int {
  * @param taskName 遊戲執行任務名稱。
  * @param startsRun 遊戲是否屬於一輪自動測試、需要這一輪的清單。
  */
-private fun Project.limitAutotestRun(taskName: String, startsRun: Boolean) {
+internal fun Project.limitAutotestRun(taskName: String, startsRun: Boolean) {
     val slots = autotestSlots()
     tasks.named(taskName) {
         usesService(slots)

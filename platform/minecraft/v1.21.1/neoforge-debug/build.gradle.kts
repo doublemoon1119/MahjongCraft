@@ -76,8 +76,8 @@ dependencies {
     testImplementation(kotlin("test"))
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.kotlinx.serialization.json)
-    testImplementation(project(":testing:testing-mahjong-logic"))
-    testImplementation(project(":testing:testing-mahjong-flow"))
+    testImplementation(project(":mahjong-logic:mahjong-logic-testing"))
+    testImplementation(project(":mahjong-flow:mahjong-flow-testing"))
     testImplementation(project(":mahjong-rules:mahjong-rules-testing"))
     testImplementation(project(":mahjong-rules:riichi:mahjong-rules-riichi-testing"))
 }

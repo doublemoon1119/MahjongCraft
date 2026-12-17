@@ -1,5 +1,5 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.format.protocol
-import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.NetworkDtoConverter
+import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.NetworkDtoConverter
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.toDomain
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.toDto
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPaoLiability

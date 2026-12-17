@@ -6,7 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryManage
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetryResult
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStorageSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.cachedSnapshot
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.MinecraftModMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftConfigCommandKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands

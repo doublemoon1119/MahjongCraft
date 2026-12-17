@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.Headl
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryScenario
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessStepTimer
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.OngoingAiDecision
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.time.DebugRealTimeClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.GameAdvanceRotation
@@ -49,7 +50,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import net.minecraft.server.MinecraftServer
 import java.io.IOException
-import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
@@ -160,7 +160,7 @@ class StressTestController(
     private val transitionLock = Any()
 
     /** 本 tick 開始的時刻。 */
-    private var tickStart = TimeSource.Monotonic.markNow()
+    private var tickStart = DebugRealTimeClock.elapsed.markNow()
 
     /** 本 tick 與上一個 tick 開始的時間差。伺服器啟動後的第一個 tick 為 null。 */
     private var tickInterval: Duration? = null
@@ -178,7 +178,7 @@ class StressTestController(
      */
     fun registerTicking(events: ServerEvents) {
         events.onServerTickStart {
-            val now = TimeSource.Monotonic.markNow()
+            val now = DebugRealTimeClock.elapsed.markNow()
             tickInterval = tickStart.elapsedNow().takeIf { started }
             tickStart = now
             started = true
@@ -408,7 +408,7 @@ class StressTestController(
         pace: StressTestPace,
         historyMode: StressHistoryMode,
     ): StressTimeSeriesFile? {
-        val timestamp = LocalDateTime.now().format(TIME_SERIES_TIMESTAMP)
+        val timestamp = DebugRealTimeClock.localNow().format(TIME_SERIES_TIMESTAMP)
         val path = HistoryDatabasePath.resolve(server).resolveSibling("stress-test-$timestamp-${historyMode.commandName}.csv").toAbsolutePath().normalize()
         return try {
             StressTimeSeriesFile.create(path, scenario.identifier, pace, historyMode)
@@ -584,7 +584,7 @@ class StressTestController(
         private val warmupTicks = options.warmupTicks
 
         /** 開始的時刻。 */
-        private val startMark = TimeSource.Monotonic.markNow()
+        private val startMark = DebugRealTimeClock.elapsed.markNow()
 
         /** 時間序列檔名，停止後仍保留在報告中。 */
         private val timeSeriesFileName = timeSeries?.path?.fileName?.toString()
@@ -713,7 +713,7 @@ class StressTestController(
         private var bucket = TimeSeriesBucket()
 
         /** 上一列時間序列寫出的時刻。 */
-        private var lastRowMark = TimeSource.Monotonic.markNow()
+        private var lastRowMark = DebugRealTimeClock.elapsed.markNow()
 
         /** 上一列時間序列寫出時背景工作已處理的事件數。 */
         private var lastRowWritten = 0L
@@ -868,7 +868,7 @@ class StressTestController(
             environment.writerTimer.resetStages()
             writtenBaseline = environment.writerTimer.eventsWritten()
             gcBaseline = GcTotals.read()
-            measureStart = TimeSource.Monotonic.markNow()
+            measureStart = DebugRealTimeClock.elapsed.markNow()
         }
 
         /**
@@ -972,7 +972,7 @@ class StressTestController(
                 gc = gc - lastRowGc,
             )
             bucket = TimeSeriesBucket()
-            lastRowMark = TimeSource.Monotonic.markNow()
+            lastRowMark = DebugRealTimeClock.elapsed.markNow()
             lastRowWritten = written
             lastRowGc = gc
             val file = timeSeries ?: return
