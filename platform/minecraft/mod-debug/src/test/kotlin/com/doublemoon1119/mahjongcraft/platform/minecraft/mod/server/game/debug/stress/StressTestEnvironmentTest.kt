@@ -15,7 +15,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.hist
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressHistoryMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.rules.testing.bundledHeadlessHistoryRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledHeadlessFlowRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
@@ -91,7 +91,7 @@ class StressTestEnvironmentTest {
         try {
             val runtime = HeadlessFlowHistoryRuntime.create(
                 scenario = HeadlessHistoryScenarios.RIICHI_EAST,
-                registries = bundledHeadlessHistoryRegistries(),
+                registries = bundledHeadlessFlowRegistries(),
                 store = environment.store,
                 decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default),
             )
@@ -178,7 +178,7 @@ class StressTestEnvironmentTest {
     @Test
     fun `discarding a running table keeps its pending history`() = runBlocking {
         val store = AuthoritativeStateStore(historyRecordingEnabled = true)
-        val runtime = HeadlessFlowHistoryRuntime.create(HeadlessHistoryScenarios.RIICHI_EAST, bundledHeadlessHistoryRegistries(), store, decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default))
+        val runtime = HeadlessFlowHistoryRuntime.create(HeadlessHistoryScenarios.RIICHI_EAST, bundledHeadlessFlowRegistries(), store, decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default))
         repeat(RUNNING_STEPS) { runtime.step() }
         val matchId = runtime.matchId()
         val pending = store.snapshot().historyRecordingState.pendingEvents.count { it.matchId == matchId }
@@ -195,7 +195,7 @@ class StressTestEnvironmentTest {
     @Test
     fun `discarding several running tables ends every match`() = runBlocking {
         val store = AuthoritativeStateStore(historyRecordingEnabled = true)
-        val runtimes = List(2) { HeadlessFlowHistoryRuntime.create(HeadlessHistoryScenarios.RIICHI_EAST, bundledHeadlessHistoryRegistries(), store, decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default)) }
+        val runtimes = List(2) { HeadlessFlowHistoryRuntime.create(HeadlessHistoryScenarios.RIICHI_EAST, bundledHeadlessFlowRegistries(), store, decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default)) }
         runtimes.forEach { runtime -> repeat(RUNNING_STEPS) { runtime.step() } }
 
         discardStressTables(store, runtimes.map { it.venueId })
@@ -215,7 +215,7 @@ class StressTestEnvironmentTest {
      * @return 已完成的各場推進器，保留其場次與場地識別碼供斷言使用。
      */
     private suspend fun playMatches(environment: StressTestEnvironment, count: Int): List<HeadlessFlowHistoryRuntime> {
-        val registries = bundledHeadlessHistoryRegistries()
+        val registries = bundledHeadlessFlowRegistries()
         val runtimes = List(count) { index ->
             HeadlessFlowHistoryRuntime.create(
                 scenario = HeadlessHistoryScenarios.THREE_PLAYER_RIICHI_EAST,

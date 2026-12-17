@@ -9,6 +9,7 @@
 | Module | Responsibility |
 | --- | --- |
 | [api](api/README.md) | Public registration surface for third-party extensions. |
+| [testing](testing/README.md) | Test table and minimal rule for testing an extension against the real flow. |
 
 ## Dependency direction
 

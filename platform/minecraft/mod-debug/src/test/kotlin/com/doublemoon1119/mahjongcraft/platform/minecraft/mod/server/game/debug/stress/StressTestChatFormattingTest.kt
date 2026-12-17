@@ -15,7 +15,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stre
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressTestMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressTestPace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.TimingSummary
-import com.doublemoon1119.mahjongcraft.rules.testing.bundledHeadlessHistoryRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledHeadlessFlowRegistries
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -65,7 +65,7 @@ class StressTestChatFormattingTest {
         val timer = HeadlessStepTimer()
         val runtime = HeadlessFlowHistoryRuntime.create(
             scenario = HeadlessHistoryScenarios.RIICHI_EAST,
-            registries = bundledHeadlessHistoryRegistries(),
+            registries = bundledHeadlessFlowRegistries(),
             store = AuthoritativeStateStore(historyRecordingEnabled = false),
             stepTimer = timer,
             decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default),

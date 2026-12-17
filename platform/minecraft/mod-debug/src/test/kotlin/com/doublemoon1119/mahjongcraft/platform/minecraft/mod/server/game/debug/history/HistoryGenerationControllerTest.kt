@@ -18,7 +18,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.sto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HistoryGenerationRuntimeFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HistoryGenerationStartResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixtureRuntimeFactory
-import com.doublemoon1119.mahjongcraft.rules.testing.bundledHeadlessHistoryRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledHeadlessFlowRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryOutboxWriter
@@ -96,7 +96,7 @@ class HistoryGenerationControllerTest {
                 creations++
                 HeadlessFlowHistoryRuntime.create(
                     scenario = scenario,
-                    registries = bundledHeadlessHistoryRegistries(),
+                    registries = bundledHeadlessFlowRegistries(),
                     decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default),
                     matchSeed = testMatchSeed(creations),
                 )
@@ -143,7 +143,7 @@ class HistoryGenerationControllerTest {
                 release.await()
                 HeadlessFlowHistoryRuntime.create(
                     scenario = scenario,
-                    registries = bundledHeadlessHistoryRegistries(),
+                    registries = bundledHeadlessFlowRegistries(),
                     decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default),
                     matchSeed = testMatchSeed(creations),
                 )

@@ -23,7 +23,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayP
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.testing.bundledHeadlessHistoryRegistries
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledHeadlessFlowRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
@@ -58,7 +58,7 @@ class HistoryGenerationIntegrationTest {
     private val clock = SteppingClock(FIXTURE_EPOCH_MILLIS)
 
     /** 生成來源使用的擴充型別轉換表。 */
-    private val headlessRegistries = bundledHeadlessHistoryRegistries()
+    private val headlessRegistries = bundledHeadlessFlowRegistries()
 
     /** 測試用 logger。壓力測試只輸出彙總，不逐事件污染測試 log。 */
     private val logger = historyLogger(HistoryGenerationIntegrationTest::class)

@@ -92,6 +92,18 @@ Public extension registration layer.
 - **Boundary**: Registration does not grant direct access to authoritative mutation or platform render
   callbacks. Platform-specific extension surfaces belong to their platform module.
 
+### `:mahjong-extension:mahjong-extension-testing`
+
+Test support for extensions.
+
+- **Purpose**: Lets an extension's tests play its rule through the real server flow with virtual time and
+  fixed seeds, and provides a minimal rule for core flow tests.
+- **Package**: `com.doublemoon1119.mahjongcraft.extension.testing.*`
+- **Dependencies**: Builds on `:mahjong-extension:mahjong-extension-api` and uses
+  `:mahjong-flow:mahjong-flow-server` as an implementation dependency.
+- **Boundary**: Only test source sets may depend on it. Its public API uses only types that the extension
+  API already exposes.
+
 ### `:mahjong-rules`
 
 The rules that ship with MahjongCraft.
@@ -115,8 +127,8 @@ Test-only modules that share fixtures across modules' tests.
 
 - **Purpose**: Provides cross-module test objects (Fakes, `TestCoroutineDispatchers`).
 - **Structure**: Each fixture module is a `testing` folder in the module group it supports, next to the code it
-  builds on: `mahjong-logic/testing`, `mahjong-flow/testing`, `mahjong-rules/testing` and
-  `mahjong-rules/<rule>/testing`. The build recognises fixture modules by that folder.
+  builds on: `mahjong-logic/testing`, `mahjong-flow/testing`, `mahjong-extension/testing`,
+  `mahjong-rules/testing` and `mahjong-rules/<rule>/testing`. The build recognises fixture modules by that folder.
 - **Characteristics**:
   - **Gradle project names**: The folder name is prefixed with its group, for example
     `:mahjong-logic:mahjong-logic-testing` and `:mahjong-flow:mahjong-flow-testing`.

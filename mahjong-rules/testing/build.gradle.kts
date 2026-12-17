@@ -18,6 +18,7 @@ kotlin {
             implementation(project(":mahjong-format:mahjong-format-persistence"))
             implementation(project(":mahjong-ai"))
             implementation(project(":mahjong-flow:mahjong-flow-testing"))
+            implementation(project(":mahjong-extension:mahjong-extension-testing"))
             api(project(":mahjong-extension:mahjong-extension-api"))
             api(project(":mahjong-rules:riichi:mahjong-rules-riichi"))
             api(project(":mahjong-rules:taiwan:mahjong-rules-taiwan"))

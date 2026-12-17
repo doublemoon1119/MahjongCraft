@@ -7,7 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailu
 import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AiDecisionExecutor
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessFlowHistoryRuntime
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryMatchRuntime
-import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryRegistries
+import com.doublemoon1119.mahjongcraft.flow.server.headless.HeadlessFlowRegistries
 
 /**
  * 產生測試牌譜的無頭對局。
@@ -45,7 +45,7 @@ class HistoryFixtureRuntime private constructor(
          */
         suspend fun create(
             fixture: HistoryFixture,
-            registries: HeadlessHistoryRegistries,
+            registries: HeadlessFlowRegistries,
             aiStrategyServices: AiStrategyServices,
             failurePolicy: ExtensionFailurePolicy,
         ): HistoryFixtureRuntime {
