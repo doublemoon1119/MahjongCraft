@@ -12,6 +12,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestClientResultEvent
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestClientResultLog
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestClientRunner.Companion.withStepTickLease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
@@ -38,7 +40,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.presentation.openGateMarked
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.presentation.recordTableContent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.presentation.revealedRounds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.presentation.roundResultLines
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.presentation.spawnedEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.presentation.stopWatchingTableTicks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.presentation.tableRecordingAfterNow
@@ -46,6 +47,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.presentation.watchTableTicks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TablePresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.ResultMatchKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.RoundResultKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugCueResolverFault
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugOverlayKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugOverlaySample
@@ -129,9 +132,14 @@ internal object AutotestWinPresentationStep : AutotestStep {
         watchTableTicks(tableId)
         var cleaned = false
         try {
+            AutotestClientResultLog.startRecording()
             case.run(this, tableId)
         } finally {
-            cleaned = withContext(NonCancellable) { cleanUpCase(tableId, case.name, original) }
+            try {
+                cleaned = withContext(NonCancellable) { cleanUpCase(tableId, case.name, original) }
+            } finally {
+                AutotestClientResultLog.stopRecording()
+            }
         }
         return cleaned
     }
@@ -249,7 +257,9 @@ internal object AutotestWinPresentationStep : AutotestStep {
      * @property wallAtHold 停住時牌山剩下的張數。
      * @property roundAtSubmit 送出自摸之前的局：場次、局序與開局世代。
      * @property roundAtHold 停住時的局：場次、局序與開局世代。
-     * @property revealedAtSubmit 送出自摸之前伺服器收下這一場的局結算次數。
+     * @property revealedAtSubmit 送出自摸之前伺服器收下這一場的局結算次數，也是這次和牌的局結算在這一場的揭曉順序。
+     * @property loadGeneration 送出自摸時權威狀態的載入代數。
+     * @property resultCursor 送出自摸之前客戶端局結算紀錄的位置。
      */
     private class HeldWin(
         val name: String,
@@ -262,7 +272,12 @@ internal object AutotestWinPresentationStep : AutotestStep {
         val roundAtSubmit: Triple<Uuid, Int, Long>,
         val roundAtHold: Triple<Uuid, Int, Long>,
         val revealedAtSubmit: Int,
-    )
+        val loadGeneration: Long,
+        val resultCursor: Int,
+    ) {
+        /** 這次和牌的局結算身分。 */
+        val resultKey: RoundResultKey get() = RoundResultKey(ResultMatchKey(loadGeneration, matchId), revealedAtSubmit)
+    }
 
     /**
      * 演出結算後收集的結果。
@@ -328,6 +343,8 @@ internal object AutotestWinPresentationStep : AutotestStep {
         val submitted = checkNotNull(AutotestWorldServices.services().gameRepository.getGame(tableId))
         val matchId = submitted.matchId
         val revealedAtSubmit = revealedRounds(tableId, matchId)
+        val loadGeneration = AutotestWorldServices.services().authoritativeStore.published.value.loadGeneration
+        val resultCursor = AutotestClientResultLog.cursor()
         if (!check("[$name] Tsumo is accepted", submit(tsumo))) return null
         val held = waitUntil { debug.presentationGate.held(tableId).any { it.operation == WIN_OPERATION } }
         if (!check("[$name] The win presentation waits at the gate", held, debug.presentationGate.held(tableId).toString())) return null
@@ -349,7 +366,40 @@ internal object AutotestWinPresentationStep : AutotestStep {
             roundAtSubmit = submitted.round(),
             roundAtHold = game.round(),
             revealedAtSubmit = revealedAtSubmit,
+            loadGeneration = loadGeneration,
+            resultCursor = resultCursor,
         )
+    }
+
+    /**
+     * 等客戶端在聊天欄顯示這次和牌的局結算：送出自摸之後記下的事件中，有以 [HeldWin.resultKey] 顯示的一則。只認這一局的身分，
+     * 其他局晚到的結算不算數。
+     *
+     * @param held 停住過的和牌。
+     */
+    private suspend fun AutotestContext.checkRoundResultShown(held: HeldWin) {
+        val key = held.resultKey
+        val shown = waitUntil {
+            AutotestClientResultLog.eventsSince(held.resultCursor).any { it is AutotestClientResultEvent.Line && it.key == key }
+        }
+        check("[${held.name}] The client shows this win's round result in chat", shown, "key $key")
+    }
+
+    /**
+     * 這個事件是否屬於這次和牌或之後的局結算：同一場、揭曉順序不早於這次和牌的身分、正文或聊天訊息。沒有配對到身分的正文只要是這張牌桌的就算。
+     *
+     * @receiver 客戶端記下的事件。
+     * @param held 停住過的和牌。
+     * @return 屬於時為 true。
+     */
+    private fun AutotestClientResultEvent.isRoundResultOf(held: HeldWin): Boolean {
+        fun RoundResultKey.ofThisWin() = match.matchId == held.matchId && sequence >= held.revealedAtSubmit
+        return when (this) {
+            is AutotestClientResultEvent.Identity -> key.ofThisWin()
+            is AutotestClientResultEvent.Body -> key?.ofThisWin() ?: (gameId == held.tableId.toString())
+            is AutotestClientResultEvent.Line -> key.ofThisWin()
+            is AutotestClientResultEvent.Marker -> false
+        }
     }
 
     /**
@@ -402,14 +452,13 @@ internal object AutotestWinPresentationStep : AutotestStep {
      * @param tableId 牌桌。
      */
     private suspend fun AutotestContext.checkRoundEnds(tableId: Uuid) {
-        val chatBaseline = roundResultLines()
         val held = holdTsumo("round ends", tableId) ?: return
         val probe = AutotestWorldServices.debug().winPresentationProbe
         check("[round ends] The adjusters are not called before the presentation runs", probe.observations(tableId).adjusterCalls == 0)
         val settled = release(held) ?: return
         val revealed = revealedRounds(tableId, held.matchId)
         check("[round ends] The server accepts the round result", revealed == held.revealedAtSubmit + 1, "before=${held.revealedAtSubmit} after=$revealed")
-        check("[round ends] The client receives the round result", waitUntil { roundResultLines() > chatBaseline })
+        checkRoundResultShown(held)
         check("[round ends] The adjusters are called once", probe.observations(tableId).adjusterCalls == 1)
         check("[round ends] The body ends without failure", settled.settled.failure == null, settled.settled.failure.toString())
         check("[round ends] The settlement panel spawns", settled.entities.panels.isNotEmpty())
@@ -639,7 +688,6 @@ internal object AutotestWinPresentationStep : AutotestStep {
      */
     private suspend fun AutotestContext.checkRoundAdvance(tableId: Uuid, advance: AutotestRoundAdvance) {
         val name = if (advance == AutotestRoundAdvance.ROUND_SERIAL) "round serial advance" else "opening generation advance"
-        val chatBaseline = roundResultLines()
         val held = holdTsumo(name, tableId) ?: return
         val (matchId, roundSerial, openingGeneration) = held.roundAtSubmit
         val expected = heldRoundGame(tableId, matchId, roundSerial, openingGeneration)
@@ -667,7 +715,8 @@ internal object AutotestWinPresentationStep : AutotestStep {
         check("[$name] The server accepts no round result", revealedRounds(tableId, held.matchId) == held.revealedAtSubmit)
         check("[$name] The adjusters are not called", AutotestWorldServices.debug().winPresentationProbe.observations(tableId).adjusterCalls == 0)
         if (!check("[$name] The client reaches the sync boundary", awaitSyncBoundary())) return
-        check("[$name] The client receives no round result", roundResultLines() == chatBaseline, "${roundResultLines() - chatBaseline} new")
+        val received = AutotestClientResultLog.eventsSince(held.resultCursor).filter { it.isRoundResultOf(held) }
+        check("[$name] The client receives no round result for this win", received.isEmpty(), received.toString())
     }
 
     /**
@@ -882,14 +931,13 @@ internal object AutotestWinPresentationStep : AutotestStep {
      */
     private suspend fun AutotestContext.checkCueFault(tableId: Uuid, mode: DebugCueResolverFault.Mode) {
         val name = if (mode == DebugCueResolverFault.Mode.THROW) "cue resolver throws" else "cue list throws"
-        val chatBaseline = roundResultLines()
         val held = holdTsumo(name, tableId, scenarioId = NOTEN_SCENARIO_ID) { DebugCueResolverFault.arm(mode) } ?: return
         val settled = release(held) ?: return
         val failures = DebugCueResolverFault.resolverFailures() to DebugCueResolverFault.listFailures()
         check("[$name] The fault fires once", failures == if (mode == DebugCueResolverFault.Mode.THROW) 1 to 0 else 0 to 1, failures.toString())
         val revealed = revealedRounds(tableId, held.matchId)
         check("[$name] The server accepts the round result", revealed == held.revealedAtSubmit + 1, "before=${held.revealedAtSubmit} after=$revealed")
-        check("[$name] The client receives the round result", waitUntil { roundResultLines() > chatBaseline })
+        checkRoundResultShown(held)
         check("[$name] The ordinary celebration spawns", settled.entities.celebrations.isNotEmpty())
         check("[$name] The settlement panel spawns", settled.entities.panels.isNotEmpty())
     }

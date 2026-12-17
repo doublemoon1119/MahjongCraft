@@ -20,12 +20,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTableTickRecording
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.TablePresentationCleaner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
-import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import net.minecraft.network.chat.Component
-import net.minecraft.network.chat.HoverEvent
-import net.minecraft.network.chat.contents.TranslatableContents
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.sounds.SoundSource
 import net.minecraft.world.entity.Entity
@@ -104,20 +100,6 @@ private object SyncChime {
  * @return 次數。
  */
 private fun syncSoundCount(): Int = AutotestRuntime.peekSounds().count { it.soundId == SYNC_SOUND_ID }
-
-/** 客戶端收到、含有局結算玩家行的訊息則數。一則局結算訊息算一則。 */
-internal fun roundResultLines(): Int = AutotestRuntime.peekChat().count { it.mentionsKey(MinecraftMessageKeys.ROUND_RESULT_PLAYER_LINE) }
-
-/**
- * 這則訊息、後接的部分、翻譯參數或滑鼠移上去時顯示的說明文字中，是否有部分使用 [key] 翻譯。
- *
- * @param key 翻譯鍵。
- * @return 使用時為 true。
- */
-private fun Component.mentionsKey(key: String): Boolean = (contents as? TranslatableContents)?.key == key ||
-    (contents as? TranslatableContents)?.args.orEmpty().any { it is Component && it.mentionsKey(key) } ||
-    style.hoverEvent?.getValue(HoverEvent.Action.SHOW_TEXT)?.mentionsKey(key) == true ||
-    siblings.any { it.mentionsKey(key) }
 
 /**
  * 伺服器收下這一場的局結算次數。
