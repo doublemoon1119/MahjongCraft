@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
+import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
@@ -218,6 +219,28 @@ class ThreePlayerRiichiDebugGameScenariosTest {
 
         assertEquals(3, afterThirdPull.currentPlayer.tileAreas[RiichiPlayerTileAreaIds.NORTH]?.tiles?.size)
         assertTrue(GameAction.Tsumo in afterThirdPull.currentOwnTurnActions())
+    }
+
+    /** 莊家有四本場、白發中東四組明槓與四張已拔出的北，手牌只剩一張立牌與剛摸到的牌。另外兩家也各有四組明槓。 */
+    @Test
+    fun `north second row scenario fills the dealer corner`() {
+        val state = build("mahjongcraft:riichi_three_player/debug/north_second_row")
+        val dealer = state.currentPlayer
+
+        assertEquals(dealer.id, state.dealerPlayerId)
+        assertEquals(4, state.comboCount)
+        assertEquals(
+            expected = listOf(Tile.Honor.White, Tile.Honor.Green, Tile.Honor.Red, Tile.Honor.East).map { it to MeldType.OpenKan },
+            actual = dealer.hand.melds.map { meld -> meld.tiles.first().tile to meld.type },
+        )
+        assertTrue(dealer.hand.melds.all { meld -> meld.tiles.size == 4 && meld.tiles.all { it.tile == meld.tiles.first().tile } })
+        assertEquals(List(4) { Tile.Honor.North }, dealer.tileAreas[RiichiPlayerTileAreaIds.NORTH]?.tiles?.map { it.tile })
+        assertEquals(1, dealer.hand.tiles.size)
+        assertEquals(EIGHT_DOT, dealer.hand.lastDrawn?.tile)
+        (1..2).forEach { offset ->
+            assertEquals(List(4) { MeldType.OpenKan }, state.seat(offset).hand.melds.map { it.type })
+            assertEquals(1, state.seat(offset).hand.tiles.size)
+        }
     }
 
     /** 自動拔北情境改用開發用規則，設定沿用這一桌。之後在同一桌載入其他三人情境時恢復一般三人日麻。 */

@@ -19,9 +19,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftT
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileSetAppearanceDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileStyleAssetDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.cornerWidthsBySeat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongSeatAreaObstacles
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -85,7 +85,7 @@ class SettlementStageInputsTest {
             playerPresentation(seatIndex = 1, waitingTiles = listOf(Tile.Numeric(Tile.Suit.Bamboo, 2))),
         )
 
-        val inputs = exhaustiveDrawSettlementStageInputs(request, stateWith(), emptyMap(), TableTileLayoutProfile.STANDARD, null, emptyMap(), FakeTileAssetRegistry)
+        val inputs = exhaustiveDrawSettlementStageInputs(request, stateWith(), TableTileLayoutProfile.STANDARD, null, emptyMap(), FakeTileAssetRegistry)
 
         assertEquals(
             expected = mapOf(0 to listOf("east", "p9"), 1 to listOf("s2")),
@@ -100,7 +100,7 @@ class SettlementStageInputsTest {
         val state = stateWith(handTiles = listOf(revealed))
         val request = requestOf(playerPresentation(seatIndex = 0, revealedHandTileIds = listOf(revealed.id)))
 
-        val inputs = exhaustiveDrawSettlementStageInputs(request, state, emptyMap(), TableTileLayoutProfile.STANDARD, null, mapOf(revealed.id to TileFaceView(revealed.tile)), FakeTileAssetRegistry)
+        val inputs = exhaustiveDrawSettlementStageInputs(request, state, TableTileLayoutProfile.STANDARD, null, mapOf(revealed.id to TileFaceView(revealed.tile)), FakeTileAssetRegistry)
 
         assertEquals(mapOf(revealed.id to "m5"), inputs.revealedTileAssetsById)
     }
@@ -115,7 +115,6 @@ class SettlementStageInputsTest {
         val inputs = exhaustiveDrawSettlementStageInputs(
             request = request,
             tableState = null,
-            cornerWidthsBySeat = emptyMap(),
             tileLayout = TableTileLayoutProfile.STANDARD,
             wallClearance = null,
             revealedTileFaces = emptyMap(),
@@ -141,7 +140,6 @@ class SettlementStageInputsTest {
         val inputs = exhaustiveDrawSettlementStageInputs(
             request = requestOf(playerPresentation(seatIndex = 0)),
             tableState = state,
-            cornerWidthsBySeat = emptyMap(),
             tileLayout = TableTileLayoutProfile.STANDARD,
             wallClearance = null,
             revealedTileFaces = emptyMap(),
@@ -153,7 +151,7 @@ class SettlementStageInputsTest {
                 expected = MahjongPlayerAreaLayout.handShift(
                     tileLayout = TableTileLayoutProfile.STANDARD,
                     wallClearance = null,
-                    cornerWidth = 0.0,
+                    otherSeatTiles = MahjongSeatAreaObstacles.EMPTY,
                     melds = emptyList(),
                     setAsideTileCount = player.setAsideTiles.size,
                     standingTileCount = player.hand.tiles.size,
@@ -170,7 +168,6 @@ class SettlementStageInputsTest {
         val inputs = exhaustiveDrawSettlementStageInputs(
             request = requestOf(playerPresentation(seatIndex = 0)),
             tableState = stateWith(),
-            cornerWidthsBySeat = emptyMap(),
             tileLayout = TableTileLayoutProfile.STANDARD,
             wallClearance = null,
             revealedTileFaces = emptyMap(),
@@ -180,42 +177,6 @@ class SettlementStageInputsTest {
         assertEquals(setOf(0, 1), inputs.handShiftsBySeat.keys)
         assertTrue(inputs.handShiftsBySeat.values.all { it.isFinite() })
     }
-
-    /** 桌角物件寬度只影響指定的座位。 */
-    @Test
-    fun `applies the corner prop width to the listed seat only`() {
-        val state = stateWith()
-        val without = handShifts(emptyMap())
-        val with = handShifts(mapOf(0 to 2.0))
-        val expected = MahjongPlayerAreaLayout.handShift(
-            tileLayout = TableTileLayoutProfile.STANDARD,
-            wallClearance = null,
-            cornerWidth = 2.0,
-            melds = emptyList(),
-            setAsideTileCount = 0,
-            standingTileCount = state.players[0].hand.tiles.size,
-            playerCount = state.players.size,
-        )
-
-        assertEquals(expected, with.getValue(0), "Expected the listed seat to use its corner prop width.")
-        assertEquals(without.getValue(1), with.getValue(1), "Expected an unlisted seat to keep its hand position.")
-    }
-
-    /**
-     * 取得各座位的手牌平移。
-     *
-     * @param cornerWidthsBySeat 指定座位的物件寬度。
-     * @return 計入指定物件後，各座位的手牌平移。
-     */
-    private fun handShifts(cornerWidthsBySeat: Map<Int, Double>) = exhaustiveDrawSettlementStageInputs(
-        request = requestOf(playerPresentation(seatIndex = 0)),
-        tableState = stateWith(),
-        cornerWidthsBySeat = cornerWidthsBySeat,
-        tileLayout = TableTileLayoutProfile.STANDARD,
-        wallClearance = null,
-        revealedTileFaces = emptyMap(),
-        tileAssetRegistry = FakeTileAssetRegistry,
-    ).handShiftsBySeat
 
     /**
      * 建立測試用的牌張。

@@ -16,6 +16,18 @@ fun TableState.riichiPotPoints(): Int = requireNotNull(components[RiichiTableCom
 }
 
 /**
+ * 從前幾局留下、還沒有人收下的供託支數：場上總供託扣掉這局宣告中的立直棒。
+ *
+ * 桌況沒有供託組件時為 0，例如只帶基本資料的測試桌況。
+ *
+ * @return 延續的供託支數。
+ */
+fun TableState.carriedOverRiichiSticks(): Int {
+    val potSticks = (components[RiichiTableComponents.POT_POINTS] ?: 0) / RIICHI_STICK_POINTS
+    return (potSticks - players.count { it.components[RiichiPlayerComponents.DECLARATION] != null }).coerceAtLeast(0)
+}
+
+/**
  * 取得已由正式建立流程產生的本局牌山進度。
  *
  * @return 本局的補牌與指示牌公開進度。

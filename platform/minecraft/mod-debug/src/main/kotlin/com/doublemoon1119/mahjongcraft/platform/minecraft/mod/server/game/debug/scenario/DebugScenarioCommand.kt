@@ -17,6 +17,7 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.minecraft.commands.CommandSourceStack
@@ -117,6 +118,17 @@ class DebugScenarioCommand(
     private fun stressScenario(context: CommandContext<CommandSourceStack>): Int {
         val presentationCount = IntegerArgumentType.getInteger(context, PRESENTATION_COUNT_ARGUMENT)
         return runScenarioCommand(context) { playerId, scenarioId -> loader.stress(playerId, scenarioId, presentationCount) }
+    }
+
+    /**
+     * 為自動測試替指定玩家載入情境，與玩家自己下載入指令相同，見 [DebugGameScenarioLoader.load]。
+     *
+     * @param player 發起的玩家，坐在要載入的牌桌。
+     * @param scenarioId 情境識別碼。
+     * @return 載入的結果。工作失敗或被取消時以例外完成。
+     */
+    internal fun load(player: ServerPlayer, scenarioId: String): Deferred<DebugGameScenarioLoadResult> = scope.async {
+        loader.load(playerId = player.uuid.toKotlinUuid(), scenarioId = scenarioId)
     }
 
     /**

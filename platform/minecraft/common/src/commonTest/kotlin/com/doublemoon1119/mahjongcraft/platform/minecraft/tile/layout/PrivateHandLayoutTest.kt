@@ -1067,7 +1067,7 @@ class PrivateHandLayoutTest {
             val shift = MahjongPlayerAreaLayout.handShift(
                 tileLayout = TableTileLayoutProfile.STANDARD,
                 wallClearance = null,
-                cornerWidth = 0.0,
+                otherSeatTiles = MahjongSeatAreaObstacles.EMPTY,
                 melds = melds,
                 setAsideTileCount = 0,
                 standingTileCount = standing.size,

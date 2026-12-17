@@ -121,7 +121,7 @@ class TablePropSyncTest {
             location = TablePropLocation.Seat(
                 seatIndex = 2,
                 anchor = TableSeatAnchor.MELD_CORNER,
-                offset = TableSeatOffset(x = -0.1, y = 0.02, z = -0.03),
+                offset = TableSeatOffset(x = -0.1, y = 0.02, z = -0.3),
                 yawOffset = 90f,
             ),
         )

@@ -74,6 +74,8 @@
   "mahjongcraft.riichi.hud.win_availability.tsumo_only": "僅限自摸",
   "mahjongcraft.riichi.hud_preview_scenario.kyuushu_kyuuhai": "九種九牌",
   "mahjongcraft.riichi.hud_preview_scenario.riichi": "立直",
+  "mahjongcraft.riichi.indicator.carried_deposits": "供託 ×%s",
+  "mahjongcraft.riichi.indicator.honba": "本場 ×%s",
   "mahjongcraft.riichi.indicator.riichi": "立直",
   "mahjongcraft.riichi.message.wall_exhausted": "牌山已摸盡",
   "mahjongcraft.riichi.outcome.dealer_top_finish": "莊家以第一名符合終局條件",

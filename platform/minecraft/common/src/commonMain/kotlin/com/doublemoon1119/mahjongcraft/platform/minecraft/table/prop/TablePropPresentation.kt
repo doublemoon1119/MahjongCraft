@@ -24,7 +24,8 @@ import kotlin.uuid.Uuid
  * @property tableFacing 桌子的水平朝向。
  * @property seatLayout 完整玩家席位對應的標準布局。
  * @property placements 規則描述的完整清單。空清單會清除所有規則物件。
- * @property centerTilePlacements 已平放在桌子中央的牌，例如沒有實體牌牆時的寶牌指示牌。中央物件會避開這些牌。
+ * @property tilePlacements 已擺在桌上的牌，包括牌牆、手牌、副露、牌河與桌子中央的牌。座位物件碰到任何一張牌就不擺，
+ * 中央物件避開擺在中央區域的牌。
  */
 data class TablePropPresentation(
     val tableId: Uuid,
@@ -34,13 +35,15 @@ data class TablePropPresentation(
     val tableFacing: MahjongTableFacing,
     val seatLayout: MahjongTableSeatLayout,
     val placements: List<TablePropPlacement>,
-    val centerTilePlacements: List<MahjongTileWallPlacement> = emptyList(),
+    val tilePlacements: List<MahjongTileWallPlacement> = emptyList(),
 ) {
     /**
-     * 驗證座位物件，再按穩定順序將中央物件放到第一個可用位置。
+     * 牌先擺好，再驗證座位物件，最後按穩定順序將中央物件放到第一個可用位置。
      *
-     * 旋轉尺寸使用保守包圍盒。配置順序不受輸入清單順序影響，也不保證能找到最佳裝箱方式。
-     * 工作量超出保護上限時明確失敗，不嘗試無上限搜尋。
+     * - 座位物件碰到牌或超出桌面時不擺，列在結果的 [TablePropLayoutResult.Success.dropped]。
+     * - 座位物件彼此重疊表示規則的描述有誤，整份配置失敗。
+     * - 旋轉尺寸使用保守包圍盒。配置順序不受輸入清單順序影響，也不保證能找到最佳裝箱方式。
+     * - 工作量超出保護上限時明確失敗，不嘗試無上限搜尋。
      *
      * @param definitions 登記時固定的種類定義。
      * @return 完整配置。任一內容、位置或占用無效時為失敗，不回傳部分結果。
@@ -55,7 +58,9 @@ data class TablePropPresentation(
             if (definition.id != placement.kind || !definition.accepts(placement.content)) return TablePropLayoutResult.Invalid(TablePropLayoutFailure.INVALID_PLACEMENT, "Unsupported table prop content: ${placement.id}")
         }
         val placed = mutableListOf<TablePropTarget>()
+        val dropped = mutableListOf<String>()
         val occupied = mutableListOf<TablePropBounds>()
+        val tileBounds = tilePlacements.map(::localTileBounds)
         for (placement in placements.filter { it.location is TablePropLocation.Seat }.sortedBy { it.id }) {
             val location = placement.location as TablePropLocation.Seat
             if (location.seatIndex !in 0 until seatLayout.playerCount ||
@@ -79,11 +84,15 @@ data class TablePropPresentation(
             )
             val target = TablePropTarget(placement.id, ruleModuleId, placement.kind, placement.content, world.x, world.y, world.z, world.yaw)
             val bounds = TablePropBounds.of(toLocal(target), definitions.getValue(placement.kind).dimensions)
+            if (!bounds.isOnTable() || tileBounds.any { it.overlaps(bounds) }) {
+                dropped += placement.id
+                continue
+            }
             if (occupied.any { it.overlaps(bounds) }) return TablePropLayoutResult.Invalid(TablePropLayoutFailure.INVALID_PLACEMENT, "Overlapping seat props: ${placement.id}")
             placed += target
             occupied += bounds
         }
-        centerTilePlacements.mapTo(occupied, ::localTileBounds)
+        tileBounds.filterTo(occupied) { it.reachesCenter() }
         for (
         placement in placements.filter { it.location is TablePropLocation.Center }
             .sortedWith(compareBy<TablePropPlacement> { (it.location as TablePropLocation.Center).order }.thenBy { it.id })
@@ -116,8 +125,14 @@ data class TablePropPresentation(
             occupied += TablePropBounds.of(target, dimensions)
             placed += toWorld(target)
         }
-        return TablePropLayoutResult.Success(placed)
+        return TablePropLayoutResult.Success(placed, dropped)
     }
+
+    /** 水平範圍是否都在桌面內框之內。 */
+    private fun TablePropBounds.isOnTable(): Boolean = minX >= -TABLE_HALF_EXTENT && maxX <= TABLE_HALF_EXTENT && minZ >= -TABLE_HALF_EXTENT && maxZ <= TABLE_HALF_EXTENT
+
+    /** 水平範圍是否伸進中央區域，中央物件只需要避開這些牌。 */
+    private fun TablePropBounds.reachesCenter(): Boolean = minX < CENTER_HALF_EXTENT && maxX > -CENTER_HALF_EXTENT && minZ < CENTER_HALF_EXTENT && maxZ > -CENTER_HALF_EXTENT
 
     /**
      * 產生中央、邊緣及已占用邊界旁的有限候選位置。
@@ -197,6 +212,9 @@ data class TablePropPresentation(
     companion object {
         /** 從四面牌河第一排內緣推導的中央區域半邊長。 */
         const val CENTER_HALF_EXTENT = MahjongTileTableLayout.DISCARD_ROW_BASE_OFFSET - MahjongTileDimensions.TILE_HEIGHT / 2.0
+
+        /** 桌面可用內框的半寬。座位物件超出這個範圍就不擺。 */
+        private const val TABLE_HALF_EXTENT = MahjongTileTableLayout.TABLE_HALF_EXTENT
 
         /** 單次呈現處理的物件數保護上限，不代表可放置容量。 */
         private const val MAX_PLACEMENTS = 256

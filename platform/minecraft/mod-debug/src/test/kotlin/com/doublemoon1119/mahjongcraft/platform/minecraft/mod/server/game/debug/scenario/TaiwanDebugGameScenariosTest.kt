@@ -187,6 +187,26 @@ class TaiwanDebugGameScenariosTest {
         assertTrue(state.players.filterNot { it.id == invokerId }.none { TaiwanShantenCalculator().calculate(it.hand) is ShantenResult.Tenpai })
     }
 
+    /** 最擠的局末情境：呼叫者當莊家、輪到打牌，四家各有五組明槓，八張花都在呼叫者那裡，牌牆摸完只剩保留區。 */
+    @Test
+    fun `crowded late round scenario gives every seat five open kongs`() {
+        val (state, invokerId) = build("mahjongcraft:taiwan/debug/crowded_late_round")
+        val invokerIndex = state.players.indexOfFirst { it.id == invokerId }
+
+        assertEquals(invokerIndex, state.dealerIndex)
+        assertEquals(invokerIndex, state.currentPlayerIndex)
+        assertIs<TurnPhase.AwaitingAction>(state.turnPhase)
+        state.players.forEach { player ->
+            assertEquals(List(5) { MeldType.OpenKan }, player.hand.melds.map { it.type })
+            assertTrue(player.hand.melds.all { meld -> meld.tiles.size == 4 && meld.tiles.map { it.tile }.distinct().size == 1 })
+            assertEquals(1, player.hand.tiles.size)
+        }
+        assertEquals(TaiwanTileTypes.ALL.size, flowerCount(state, invokerIndex))
+        assertTrue(state.tileWall.getAllTiles().isEmpty())
+        assertTrue(assertNotNull(state.physicalWallLayout).placements.isNotEmpty())
+        assertTrue(state.players.all { it.discardPile.entries.isNotEmpty() })
+    }
+
     /** 和牌時翻開暗槓情境：呼叫者當莊家，帶著不公開的暗槓聽南、剛摸到南。對家也有一組不公開的暗槓，其他人沒有聽牌。 */
     @Test
     fun `closed kan win scenario lets the dealer win with a hidden closed kan`() {

@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.history.v0.History
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.history.v0.HistoryTileAreaDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PublicPlayerIndicatorDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PublicPlayerIndicatorDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PublicPlayerIndicatorIcon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.AutomaticControlDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.DecisionStatusDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.ExhaustiveDrawReasonDisplayNameRegistrar
@@ -49,8 +50,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementPresentationFieldProviderDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.GameActionSoundDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.GameActionSoundPresentation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.BuiltInTablePropKinds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLineDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLineDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropContent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.text.v0.BuiltInRuleWordingIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.text.v0.RuleWordingDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileStyleAssetDefinition
@@ -267,7 +270,17 @@ object RiichiMinecraftMahjongExtension : MinecraftMahjongExtension {
     }
 
     override fun registerPublicPlayerIndicatorDisplays(registry: PublicPlayerIndicatorDisplayRegistrar) {
-        registry.register(PublicPlayerIndicatorDisplayDefinition(RiichiPublicIndicatorIds.RIICHI, PublicPlayerIndicatorDisplay(RiichiTranslationKeys.INDICATOR_RIICHI)))
+        // 標記前面畫與桌上那支點棒相同外觀的點棒圖示。
+        val thousandStick = PublicPlayerIndicatorIcon(BuiltInTablePropKinds.SCORING_STICK, TablePropContent.CustomVariant(RiichiTableProps.STICK_POT_VARIANT))
+        val hundredStick = PublicPlayerIndicatorIcon(BuiltInTablePropKinds.SCORING_STICK, TablePropContent.CustomVariant(RiichiTableProps.COMBO_STICK_VARIANT))
+        registry.register(PublicPlayerIndicatorDisplayDefinition(RiichiPublicIndicatorIds.RIICHI, PublicPlayerIndicatorDisplay(RiichiTranslationKeys.INDICATOR_RIICHI, icon = thousandStick)))
+        registry.register(PublicPlayerIndicatorDisplayDefinition(RiichiPublicIndicatorIds.HONBA, PublicPlayerIndicatorDisplay(RiichiTranslationKeys.INDICATOR_HONBA, icon = hundredStick)))
+        registry.register(
+            definition = PublicPlayerIndicatorDisplayDefinition(
+                id = RiichiPublicIndicatorIds.CARRIED_DEPOSITS,
+                display = PublicPlayerIndicatorDisplay(RiichiTranslationKeys.INDICATOR_CARRIED_DEPOSITS, icon = thousandStick),
+            ),
+        )
     }
 
     override fun registerGameConfigPresentations(registry: GameConfigPresentationRegistrar) {
@@ -334,11 +347,26 @@ object RiichiMinecraftMahjongExtension : MinecraftMahjongExtension {
     }
 
     override fun registerTableTileLayoutProfiles(registry: TableTileLayoutProfileRegistrar) {
-        RIICHI_FAMILY_RULE_MODULE_IDS.forEach { ruleModuleId ->
-            registry.register(TableTileLayoutProfileDefinition(ruleModuleId, TableTileLayoutProfile.STANDARD))
-        }
+        registry.register(TableTileLayoutProfileDefinition(RiichiRuleModuleIds.RIICHI, TableTileLayoutProfile.STANDARD))
+        // 三人日麻拔出的北擺在副露後面，一副牌只有四張北。
+        registry.register(
+            definition = TableTileLayoutProfileDefinition(
+                ruleModuleId = RiichiRuleModuleIds.THREE_PLAYER,
+                profile = TableTileLayoutProfile(wallInset = THREE_PLAYER_WALL_INSET),
+                setAsideTileLimit = NORTH_TILE_COUNT,
+            ),
+        )
     }
 }
+
+/** 一副牌的北張數，也就是三人日麻一位玩家最多拔出的北。 */
+private const val NORTH_TILE_COUNT: Int = 4
+
+/**
+ * 三人日麻牌牆往桌心移動的距離（單位：方塊）。副露、北與手牌排成一列放不下時，北改排在副露前面的第二列，
+ * 牌牆要讓出這一列的空間。
+ */
+private const val THREE_PLAYER_WALL_INSET: Double = 0.04
 
 /** 共用日麻呈現登記的規則模組：四人與三人日麻。 */
 private val RIICHI_FAMILY_RULE_MODULE_IDS: List<String> = listOf(RiichiRuleModuleIds.RIICHI, RiichiRuleModuleIds.THREE_PLAYER)

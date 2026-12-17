@@ -81,9 +81,9 @@ class MahjongPlayerAreaLayoutTest {
         assertTrue(layout.standing.filterNot { it.tileId == ids.first() }.all { it.footprint == MahjongTileFootprint.STANDING })
     }
 
-    /** 各種人數、座位、桌子朝向、副露組合、移出張數、桌角寬度與摸牌位下，牌區內的牌與桌角區都不互相重疊。 */
+    /** 各種人數、座位、桌子朝向、副露組合、移出張數與摸牌位下，牌區內的牌都不互相重疊。 */
     @Test
-    fun `player area tiles never overlap each other or the corner props`() {
+    fun `player area tiles never overlap each other`() {
         forEachLayout { input, layout ->
             val footprints = footprints(input, layout)
             footprints.forEachIndexed { index, first ->
@@ -100,7 +100,7 @@ class MahjongPlayerAreaLayoutTest {
         forEachLayout { input, layout ->
             val handRight = MahjongTileTableLayout.handRowEdges(input.standingTileIds.size, hasDrawnTile = true).right - layout.handShift
             val cornerTiles = layout.melds.flatten() + layout.setAside
-            val cornerReach = maxOf(input.cornerWidth, cornerTiles.maxOfOrNull { tile -> requireNotNull(tile.alongOffsetFromCorner) + tile.halfAlong() } ?: 0.0)
+            val cornerReach = cornerTiles.maxOfOrNull { tile -> requireNotNull(tile.alongOffsetFromCorner) + tile.halfAlong() } ?: 0.0
             val gap = MahjongTileTableLayout.MELD_AREA_CORNER_OFFSET - cornerReach - handRight
             if (layout.handShift > 0.0) {
                 assertTrue(
@@ -157,7 +157,7 @@ class MahjongPlayerAreaLayoutTest {
                                         drawnTileId = drawn,
                                         melds = pattern.take(meldCount).map { it.create() },
                                         setAsideTileIds = List(flowerCount) { Uuid.random() },
-                                        cornerWidth = 0.0,
+                                        otherSeatTiles = MahjongSeatAreaObstacles.EMPTY,
                                         tilePoseStates = if (handIsLaidDown) (ids + listOfNotNull(drawn)).map { TilePoseState(it, TilePose.FACE_UP) } else emptyList(),
                                     )
                                     val layout = MahjongPlayerAreaLayout.compute(input)
@@ -202,7 +202,7 @@ class MahjongPlayerAreaLayoutTest {
                 drawnTileId = Uuid.random().takeIf { hasDrawnTile },
                 melds = listOf(pon, chi),
                 setAsideTileIds = List(2) { Uuid.random() },
-                cornerWidth = 0.0,
+                otherSeatTiles = MahjongSeatAreaObstacles.EMPTY,
             )
             val layout = MahjongPlayerAreaLayout.compute(input)
             val rowXs = (layout.melds.flatten() + layout.setAside).map { MahjongTileTableLayout.MELD_AREA_CORNER_OFFSET - requireNotNull(it.alongOffsetFromCorner) }
@@ -244,7 +244,7 @@ class MahjongPlayerAreaLayoutTest {
                         drawnTileId = Uuid.random(),
                         melds = pattern.take(meldCount).map { it.create() },
                         setAsideTileIds = List(flowerCount) { Uuid.random() },
-                        cornerWidth = 0.0,
+                        otherSeatTiles = MahjongSeatAreaObstacles.EMPTY,
                     )
                     val drawn = MahjongPlayerAreaLayout.compute(input)
                     val withoutDrawn = MahjongPlayerAreaLayout.compute(input.copy(drawnTileId = null))
@@ -274,7 +274,7 @@ class MahjongPlayerAreaLayoutTest {
             drawnTileId = null,
             melds = listOf(addedKan),
             setAsideTileIds = emptyList(),
-            cornerWidth = 0.0,
+            otherSeatTiles = MahjongSeatAreaObstacles.EMPTY,
         )
         val meld = MahjongPlayerAreaLayout.compute(input).melds.single().associateBy { it.tileId }
         val claimed = meld.getValue(requireNotNull(addedKan.calledTileId)).placement
@@ -301,7 +301,7 @@ class MahjongPlayerAreaLayoutTest {
             drawnTileId = null,
             melds = listOf(addedKan),
             setAsideTileIds = emptyList(),
-            cornerWidth = 0.0,
+            otherSeatTiles = MahjongSeatAreaObstacles.EMPTY,
         )
         val meld = MahjongPlayerAreaLayout.compute(input).melds.single()
 
@@ -338,7 +338,7 @@ class MahjongPlayerAreaLayoutTest {
             val second = place(side, 1)
             val alongIsX = abs(first.x - second.x) > abs(first.z - second.z)
             (0 until TAIWAN_WALL_STACKS).map { stack ->
-                Footprint.of("wall $side/$stack", place(side, stack), MahjongTileDimensions.TILE_WIDTH / 2.0, MahjongTileDimensions.TILE_HEIGHT / 2.0, alongIsX)
+                Footprint.of("wall $side/$stack", place(side, stack), MahjongTileDimensions.TILE_WIDTH / 2.0, MahjongTileDimensions.TILE_HEIGHT / 2.0, alongIsX, WALL_HEIGHT)
             }
         }
     }
@@ -361,29 +361,27 @@ class MahjongPlayerAreaLayoutTest {
                     MELD_PATTERNS.forEach { pattern ->
                         (0..pattern.size).forEach { meldCount ->
                             (0..MAX_SET_ASIDE_TILES).forEach { setAsideCount ->
-                                CORNER_WIDTHS.forEach { cornerWidth ->
-                                    listOf(false, true).forEach { handIsLaidDown ->
-                                        listOf(false, true).forEach { hasDrawnTile ->
-                                            val ids = List(INITIAL_HAND_SIZE - meldCount * MELD_HAND_TILES) { Uuid.random() }
-                                            val drawn = Uuid.random().takeIf { hasDrawnTile }
-                                            val input = MahjongPlayerAreaLayoutInput(
-                                                controllerX = 0,
-                                                controllerY = 0,
-                                                controllerZ = 0,
-                                                tableFacing = tableFacing,
-                                                seatLayout = seatLayout,
-                                                seatIndex = seatIndex,
-                                                tileLayout = TableTileLayoutProfile.STANDARD,
-                                                wallClearance = null,
-                                                standingTileIds = ids,
-                                                drawnTileId = drawn,
-                                                melds = pattern.take(meldCount).map { it.create() },
-                                                setAsideTileIds = List(setAsideCount) { Uuid.random() },
-                                                cornerWidth = cornerWidth,
-                                                tilePoseStates = if (handIsLaidDown) (ids + listOfNotNull(drawn)).map { TilePoseState(it, TilePose.FACE_UP) } else emptyList(),
-                                            )
-                                            check(input, MahjongPlayerAreaLayout.compute(input))
-                                        }
+                                listOf(false, true).forEach { handIsLaidDown ->
+                                    listOf(false, true).forEach { hasDrawnTile ->
+                                        val ids = List(INITIAL_HAND_SIZE - meldCount * MELD_HAND_TILES) { Uuid.random() }
+                                        val drawn = Uuid.random().takeIf { hasDrawnTile }
+                                        val input = MahjongPlayerAreaLayoutInput(
+                                            controllerX = 0,
+                                            controllerY = 0,
+                                            controllerZ = 0,
+                                            tableFacing = tableFacing,
+                                            seatLayout = seatLayout,
+                                            seatIndex = seatIndex,
+                                            tileLayout = TableTileLayoutProfile.STANDARD,
+                                            wallClearance = null,
+                                            standingTileIds = ids,
+                                            drawnTileId = drawn,
+                                            melds = pattern.take(meldCount).map { it.create() },
+                                            setAsideTileIds = List(setAsideCount) { Uuid.random() },
+                                            otherSeatTiles = MahjongSeatAreaObstacles.EMPTY,
+                                            tilePoseStates = if (handIsLaidDown) (ids + listOfNotNull(drawn)).map { TilePoseState(it, TilePose.FACE_UP) } else emptyList(),
+                                        )
+                                        check(input, MahjongPlayerAreaLayout.compute(input))
                                     }
                                 }
                             }
@@ -408,21 +406,21 @@ class MahjongPlayerAreaLayoutTest {
         drawnTileId = null,
         melds = emptyList(),
         setAsideTileIds = emptyList(),
-        cornerWidth = 0.0,
+        otherSeatTiles = MahjongSeatAreaObstacles.EMPTY,
         tilePoseStates = if (handIsLaidDown) ids.map { TilePoseState(it, TilePose.FACE_UP) } else emptyList(),
     )
 
     /**
-     * 算出牌區每張牌與桌角區在桌面上佔用的範圍。
+     * 算出牌區每張牌在桌面上佔用的範圍。
      *
      * @param input 牌區的輸入。
      * @param layout 牌區的最終位置。
-     * @return 每張牌與桌角區的佔用範圍。
+     * @return 每張牌的佔用範圍。
      */
     private fun footprints(input: MahjongPlayerAreaLayoutInput, layout: MahjongPlayerAreaLayoutResult): List<Footprint> {
         val alongIsX = rowRunsAlongX(input)
         val tiles = layout.standing + layout.melds.flatten() + layout.setAside
-        val tileFootprints = tiles.map { tile -> Footprint.of(tile.tileId.toString(), tile.placement, tile.halfAlong(), tile.halfAcross(), alongIsX) }
+        val tileFootprints = tiles.map { tile -> Footprint.of(tile.tileId.toString(), tile.placement, tile.halfAlong(), tile.halfAcross(), alongIsX, tile.height()) }
         val drawnFootprint = layout.drawnSlot.takeIf { (input.drawnTileId != null) }?.let { slot ->
             Footprint.of(
                 label = "drawn slot",
@@ -430,23 +428,10 @@ class MahjongPlayerAreaLayoutTest {
                 halfAlong = MahjongTileDimensions.TILE_WIDTH / 2.0,
                 halfAcross = if (input.tilePoseStates.any { it.tileId == input.drawnTileId && it.pose == TilePose.FACE_UP }) MahjongTileDimensions.TILE_HEIGHT / 2.0 else MahjongTileDimensions.TILE_DEPTH / 2.0,
                 alongIsX = alongIsX,
+                height = MahjongTileDimensions.TILE_HEIGHT,
             )
         }
-        // 桌角物件佔用從桌角錨點起 cornerWidth 的範圍，橫向與平放的副露同寬。
-        val cornerFootprint = input.cornerWidth.takeIf { it > 0.0 }?.let { width ->
-            val center = MahjongTileTableLayout.meldPlacement(
-                controllerX = input.controllerX,
-                controllerY = input.controllerY,
-                controllerZ = input.controllerZ,
-                tableFacing = input.tableFacing,
-                seatLayout = input.seatLayout,
-                seatIndex = input.seatIndex,
-                alongOffsetFromCorner = width / 2.0,
-                isSidewaysTile = false,
-            )
-            Footprint.of("corner props", center, width / 2.0, MahjongTileDimensions.TILE_HEIGHT / 2.0, alongIsX)
-        }
-        return tileFootprints + listOfNotNull(drawnFootprint, cornerFootprint)
+        return tileFootprints + listOfNotNull(drawnFootprint)
     }
 
     /**
@@ -477,6 +462,12 @@ class MahjongPlayerAreaLayoutTest {
         MahjongTileFootprint.LYING_SIDEWAYS -> MahjongTileDimensions.TILE_HEIGHT / 2.0
     }
 
+    /** @return 這張牌從底部量起的高度。 */
+    private fun MahjongAreaTilePlacement.height(): Double = when (footprint) {
+        MahjongTileFootprint.STANDING -> MahjongTileDimensions.TILE_HEIGHT
+        MahjongTileFootprint.LYING, MahjongTileFootprint.LYING_SIDEWAYS -> MahjongTileDimensions.TILE_DEPTH
+    }
+
     /** @return 這張牌垂直於排列方向的半寬。 */
     private fun MahjongAreaTilePlacement.halfAcross(): Double = when (footprint) {
         MahjongTileFootprint.STANDING -> MahjongTileDimensions.TILE_DEPTH / 2.0
@@ -485,11 +476,13 @@ class MahjongPlayerAreaLayoutTest {
     }
 
     /**
-     * 桌面上的一塊矩形範圍。
+     * 桌面上的一塊立體範圍。
      *
      * @property label 失敗訊息使用的名稱。
      * @property minX 世界 X 最小值。
      * @property maxX 世界 X 最大值。
+     * @property minY 世界 Y 最小值。
+     * @property maxY 世界 Y 最大值。
      * @property minZ 世界 Z 最小值。
      * @property maxZ 世界 Z 最大值。
      */
@@ -497,12 +490,16 @@ class MahjongPlayerAreaLayoutTest {
         val label: String,
         val minX: Double,
         val maxX: Double,
+        val minY: Double,
+        val maxY: Double,
         val minZ: Double,
         val maxZ: Double,
     ) {
-        /** @return 兩塊範圍是否重疊超過容許誤差。只碰到邊不算重疊。 */
+        /** @return 兩塊範圍是否重疊超過容許誤差。只碰到邊不算重疊，疊在上面的牌也不算。 */
         fun overlaps(other: Footprint): Boolean = minX < other.maxX - EPSILON &&
             other.minX < maxX - EPSILON &&
+            minY < other.maxY - EPSILON &&
+            other.minY < maxY - EPSILON &&
             minZ < other.maxZ - EPSILON &&
             other.minZ < maxZ - EPSILON
 
@@ -515,6 +512,7 @@ class MahjongPlayerAreaLayoutTest {
              * @param halfAlong 沿排列方向的半寬。
              * @param halfAcross 垂直於排列方向的半寬。
              * @param alongIsX 排列方向是否為世界 X 軸。
+             * @param height 從底部量起的高度。
              * @return 範圍。
              */
             fun of(
@@ -523,10 +521,11 @@ class MahjongPlayerAreaLayoutTest {
                 halfAlong: Double,
                 halfAcross: Double,
                 alongIsX: Boolean,
+                height: Double,
             ): Footprint {
                 val halfX = if (alongIsX) halfAlong else halfAcross
                 val halfZ = if (alongIsX) halfAcross else halfAlong
-                return Footprint(label, center.x - halfX, center.x + halfX, center.z - halfZ, center.z + halfZ)
+                return Footprint(label, center.x - halfX, center.x + halfX, center.y, center.y + height, center.z - halfZ, center.z + halfZ)
             }
         }
     }
@@ -569,8 +568,8 @@ class MahjongPlayerAreaLayoutTest {
         /** 測試的最多移出張數。 */
         const val MAX_SET_ASIDE_TILES: Int = 4
 
-        /** 測試的桌角寬度：沒有物件、一根點棒、一整排點棒。 */
-        val CORNER_WIDTHS: List<Double> = listOf(0.0, 0.065, 0.26)
+        /** 一墩牌牆兩層平放牌的高度。 */
+        const val WALL_HEIGHT: Double = MahjongTileDimensions.TILE_DEPTH * 2
 
         /** 台麻起始手牌張數。 */
         const val TAIWAN_HAND_SIZE: Int = 16

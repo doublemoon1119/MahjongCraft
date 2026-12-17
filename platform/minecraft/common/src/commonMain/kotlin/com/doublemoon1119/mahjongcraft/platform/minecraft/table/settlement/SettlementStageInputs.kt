@@ -1,19 +1,18 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.table.settlement
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPresentationRequest
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.toPresentation
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.tile.component.resolution.platform.resolveTileAreas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.cornerWidthsBySeat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongMeldTileGroup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTableWallClearance
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.meldTileGroups
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.seatAreaObstacles
 import kotlin.uuid.Uuid
 /**
  * 依 UUID 從所有權威牌區尋找牌面。
@@ -45,7 +44,6 @@ fun tileAssetKeysById(
  *
  * @param request 權威結算請求。
  * @param tableState 目前權威桌況。已不存在時傳 `null`。
- * @param cornerWidthsBySeat 各座位副露角落被規則桌面物件佔用的寬度。沒有列出的座位視為 `0.0`。
  * @param tileLayout 該規則的桌面牌位配置。
  * @param wallClearance 牌牆在這一局剩下時間裡可能佔到的範圍。沒有實體牌牆時為 null。
  * @param revealedTileFaces 公開手牌經公共讀取者裁切的牌面。
@@ -55,7 +53,6 @@ fun tileAssetKeysById(
 fun exhaustiveDrawSettlementStageInputs(
     request: ExhaustiveDrawSettlementPresentationRequest,
     tableState: TableState?,
-    cornerWidthsBySeat: Map<Int, Double>,
     tileLayout: TableTileLayoutProfile,
     wallClearance: MahjongTableWallClearance?,
     revealedTileFaces: Map<Uuid, TileFaceView>,
@@ -65,42 +62,32 @@ fun exhaustiveDrawSettlementStageInputs(
         player.ranking.seatIndex to player.waitingTiles.map { it.toAssetKey(tileAssetRegistry) }
     },
     revealedTileAssetsById = tileAssetKeysById(revealedTileFaces, tileAssetRegistry),
-    handShiftsBySeat = tableState?.handShiftsBySeat(cornerWidthsBySeat, tileLayout, wallClearance).orEmpty(),
+    handShiftsBySeat = tableState?.handShiftsBySeat(tileLayout, wallClearance).orEmpty(),
 )
 
 /**
  * 各座位立牌整排的平移，與桌面擺放使用同一份計算。
  *
- * 角落物件寬度由呼叫端提供。副露依該座位目前的副露內容計算，暗槓是否翻開由規則設定決定。移出手牌的牌接在副露之後。
+ * 副露依該座位目前的副露內容計算，暗槓是否翻開由規則設定決定。移出手牌的牌接在副露之後。
  *
- * @param cornerWidthsBySeat 各座位桌面物件佔用的角落寬度。
  * @param tileLayout 該規則的桌面牌位配置。
  * @param wallClearance 牌牆在這一局剩下時間裡可能佔到的範圍。沒有實體牌牆時為 null。
  * @return 各座位立牌整排往玩家左手邊平移的距離。
  */
 private fun TableState.handShiftsBySeat(
-    cornerWidthsBySeat: Map<Int, Double>,
     tileLayout: TableTileLayoutProfile,
     wallClearance: MahjongTableWallClearance?,
-): Map<Int, Double> = players.mapIndexed { seatIndex, player ->
-    val melds = player.hand.melds.map { meld ->
-        val presentation = meld.toPresentation(config.revealsClosedKanTiles)
-        MahjongMeldTileGroup(
-            type = presentation.type,
-            tileIds = presentation.tileIds,
-            calledTileId = presentation.calledTileId,
-            sourceDirection = presentation.sourceDirection,
-            allTilesFaceDown = presentation.allTilesFaceDown,
-            faceDownTileIds = presentation.faceDownTileIds,
+): Map<Int, Double> {
+    val obstacles = seatAreaObstacles(tileLayout, wallClearance)
+    return players.mapIndexed { seatIndex, player ->
+        seatIndex to MahjongPlayerAreaLayout.handShift(
+            tileLayout = tileLayout,
+            wallClearance = wallClearance?.forSeat(MahjongTableSeatLayout.forPlayerCount(players.size), seatIndex),
+            otherSeatTiles = obstacles[seatIndex],
+            melds = player.meldTileGroups(config.revealsClosedKanTiles),
+            setAsideTileCount = player.setAsideTiles.size,
+            standingTileCount = player.hand.tiles.size,
+            playerCount = players.size,
         )
-    }
-    seatIndex to MahjongPlayerAreaLayout.handShift(
-        tileLayout = tileLayout,
-        wallClearance = wallClearance?.forSeat(MahjongTableSeatLayout.forPlayerCount(players.size), seatIndex),
-        cornerWidth = cornerWidthsBySeat[seatIndex] ?: 0.0,
-        melds = melds,
-        setAsideTileCount = player.setAsideTiles.size,
-        standingTileCount = player.hand.tiles.size,
-        playerCount = players.size,
-    )
-}.toMap()
+    }.toMap()
+}

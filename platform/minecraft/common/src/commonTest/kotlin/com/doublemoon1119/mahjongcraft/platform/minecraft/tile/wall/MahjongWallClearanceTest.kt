@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTil
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftTestExtensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongSeatAreaObstacles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongSeatWallClearance
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.RowSpan
@@ -119,7 +120,7 @@ class MahjongWallClearanceTest {
     private fun handShift(tileLayout: TableTileLayoutProfile, clearance: MahjongSeatWallClearance, setAsideTileCount: Int): Double = MahjongPlayerAreaLayout.handShift(
         tileLayout = tileLayout,
         wallClearance = clearance,
-        cornerWidth = 0.0,
+        otherSeatTiles = MahjongSeatAreaObstacles.EMPTY,
         melds = emptyList(),
         setAsideTileCount = setAsideTileCount,
         standingTileCount = HAND_SIZE,

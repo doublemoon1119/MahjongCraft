@@ -10,8 +10,9 @@ sealed interface TablePropLayoutResult {
      * 配置成功。
      *
      * @property targets 已完成驗證與配置的世界目標。
+     * @property dropped 碰到牌或超出桌面而不擺的座位物件識別碼。
      */
-    data class Success(val targets: List<TablePropTarget>) : TablePropLayoutResult
+    data class Success(val targets: List<TablePropTarget>, val dropped: List<String> = emptyList()) : TablePropLayoutResult
 
     /**
      * 配置失敗，平台不得套用部分結果。

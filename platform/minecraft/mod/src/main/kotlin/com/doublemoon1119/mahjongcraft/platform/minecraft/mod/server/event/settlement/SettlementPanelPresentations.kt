@@ -15,13 +15,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.conte
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ownership.TablePresentationOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.MinecraftPresentationServerThread
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.state.MatchSettlementReplay
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.state.PresentedTables
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.state.TableTileArranger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.action.TileEntityLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.ExhaustiveDrawSettlementPresentationScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.MatchSettlementPresentationScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateDelivery
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.cornerWidthsBySeat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.settlement.exhaustiveDrawSettlementStageInputs
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
@@ -37,8 +35,7 @@ import kotlin.uuid.Uuid
  * @property ownership 呈現工作的場次歸屬與加入呈現佇列的入口。
  * @property activeTablePresentations 各張桌子目前的表演識別碼，加入佇列時擷取，擺出前確認仍有效。
  * @property tableContexts 解析桌子所在的世界與方塊實體。
- * @property arranger 依桌況算出牌的擺放、牌牆讓位範圍與角落寬度。
- * @property presentedTables 各桌最後一次呈現的場次與桌況，角落寬度優先依同一場的呈現計算。
+ * @property arranger 依桌況算出牌的擺放、牌面配置與牌牆讓位範圍。
  * @property visibilityPolicy 以公共讀取者裁切攤牌的牌面。
  * @property tileAssetRegistry 牌面資產與材質註冊表。
  * @property exhaustiveDrawSettlementScheduler 流局結算呈現排程器。
@@ -55,7 +52,6 @@ class SettlementPanelPresentations(
     private val activeTablePresentations: ActiveTablePresentations,
     private val tableContexts: TableContextResolver,
     private val arranger: TableTileArranger,
-    private val presentedTables: PresentedTables,
     private val visibilityPolicy: GameVisibilityPolicy,
     private val tileAssetRegistry: MinecraftTileAssetRegistry,
     private val exhaustiveDrawSettlementScheduler: ExhaustiveDrawSettlementPresentationScheduler,
@@ -126,7 +122,6 @@ class SettlementPanelPresentations(
         val stageInputs = exhaustiveDrawSettlementStageInputs(
             request = request,
             tableState = tableState,
-            cornerWidthsBySeat = arranger.cornerWidthsBySeat(presentedTables.ofMatch(gameId, matchId)?.tableState ?: tableState),
             tileLayout = arranger.tileLayoutFor(tableState),
             wallClearance = arranger.roundWallClearance(tableState),
             revealedTileFaces = visibilityPolicy.publicTileFaces(tableState, request.players.flatMap { it.revealedHandTileIds }),

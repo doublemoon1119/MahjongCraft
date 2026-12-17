@@ -74,6 +74,8 @@
   "mahjongcraft.riichi.hud.win_availability.tsumo_only": "ツモのみ",
   "mahjongcraft.riichi.hud_preview_scenario.kyuushu_kyuuhai": "九種九牌",
   "mahjongcraft.riichi.hud_preview_scenario.riichi": "リーチ",
+  "mahjongcraft.riichi.indicator.carried_deposits": "供託 ×%s",
+  "mahjongcraft.riichi.indicator.honba": "本場 ×%s",
   "mahjongcraft.riichi.indicator.riichi": "立直",
   "mahjongcraft.riichi.message.wall_exhausted": "牌山が尽きました",
   "mahjongcraft.riichi.outcome.dealer_top_finish": "親がトップで終局条件を満たしました",

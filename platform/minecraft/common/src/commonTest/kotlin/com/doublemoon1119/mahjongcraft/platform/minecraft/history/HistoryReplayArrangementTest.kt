@@ -146,7 +146,6 @@ class HistoryReplayArrangementTest {
                 seatLayout = MahjongTableSeatLayout.forPlayerCount(PLAYERS),
                 table = state.toArrangementState().let { if (physicalWall) it else it.copy(wallPlacements = null) },
                 tileLayout = profile,
-                cornerWidthBySeat = emptyMap(),
                 handPoseStates = emptyList(),
                 wallProjection = projection.takeIf { physicalWall },
                 wallClearance = projection.clearance(assertNotNull(module.createPhysicalWallLayoutPolicy()).roundReach(state)).takeIf { physicalWall },

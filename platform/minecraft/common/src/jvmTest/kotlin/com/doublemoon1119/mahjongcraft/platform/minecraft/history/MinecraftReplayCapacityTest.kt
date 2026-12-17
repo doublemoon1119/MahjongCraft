@@ -81,9 +81,7 @@ class MinecraftReplayCapacityTest {
                 actual = notes.playerIndicators,
             )
             assertEquals(tablePropDescribers.find(module.id)?.describe(table) { null }.orEmpty(), notes.tableProps)
-            // 寬度為 0 的座位不寫進牌譜。
-            val saved = notes.copy(cornerWidthBySeat = notes.cornerWidthBySeat.filterValues { it != 0.0 })
-            assertEquals(saved, ReplayTableNotes.decode(notes.encode(networkRegistries)?.toString(), networkRegistries))
+            assertEquals(notes, ReplayTableNotes.decode(notes.encode(networkRegistries)?.toString(), networkRegistries))
         }
     }
 

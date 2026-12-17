@@ -198,8 +198,42 @@ object ThreePlayerRiichiDebugGameScenarios {
             playerCount = THREE_PLAYER_COUNT,
             rule = DebugScenarioRule.AUTO_NORTH,
         ),
+        // 莊家角落最擠的時候：四本場的點棒排滿一整排，呼叫者已明槓白、發、中、東，四張北也都已拔出。一排放不下副露與北，
+        // 北改排到副露前方的第二排，手牌仍留在桌面上。下家與上家也各有四組明槓，下家的手牌因此往莊家的角落靠。
+        // 只用來看擺放：槓與拔北的補牌沒有記在王牌進度上，王牌維持開局的樣子。
+        SeatSetupScenario(
+            id = "mahjongcraft:riichi_three_player/debug/north_second_row",
+            invoker = SeatSpec(
+                standingTiles = listOf(NINE_CHARACTER),
+                openKans = listOf(
+                    ScenarioPon(tile = Tile.Honor.White, from = RelativeDirection.Left),
+                    ScenarioPon(tile = Tile.Honor.Green, from = RelativeDirection.Right),
+                    ScenarioPon(tile = Tile.Honor.Red, from = RelativeDirection.Left),
+                    ScenarioPon(tile = Tile.Honor.East, from = RelativeDirection.Right),
+                ),
+                northTileCount = NORTH_SECOND_ROW_NORTH_COUNT,
+                drawnTile = EIGHT_DOT,
+                discards = listOf(FOUR_DOT),
+            ),
+            downstream = SeatSpec(
+                openKans = listOf(Tile.Honor.South, Tile.Honor.West, ONE_DOT, NINE_DOT).map { ScenarioPon(tile = it, from = RelativeDirection.Left) },
+            ),
+            upstream = SeatSpec(
+                openKans = listOf(ONE_BAMBOO, TWO_BAMBOO, THREE_BAMBOO, NINE_BAMBOO).map { ScenarioPon(tile = it, from = RelativeDirection.Right) },
+            ),
+            liveWallFront = emptyList(),
+            waitingTiles = emptySet(),
+            playerCount = THREE_PLAYER_COUNT,
+            comboCount = NORTH_SECOND_ROW_COMBO_COUNT,
+        ),
     )
 }
+
+/** 北改排第二排的情境已拔出的北。 */
+private const val NORTH_SECOND_ROW_NORTH_COUNT: Int = 4
+
+/** 北改排第二排的情境的本場數，點棒剛好排滿莊家角落的一整排。 */
+private const val NORTH_SECOND_ROW_COMBO_COUNT: Int = 4
 
 /** 一組槓的張數。 */
 private const val KAN_SIZE: Int = 4

@@ -42,7 +42,7 @@ class ReplayTableNotesTest {
     /** 讀寫桌上物件牌面所用的網路資料登記。 */
     private val registries = DefaultNetworkDtoRegistries().also(::registerBundledNetworkDtos)
 
-    /** 附註寫成 JSON 後讀回內容相同。寬度為 0 的座位與沒有標記的座位不寫。 */
+    /** 附註寫成 JSON 後讀回內容相同。沒有標記的座位不寫。 */
     @Test
     fun `notes round trip through saved text`() {
         val notes = ReplayTableNotes(
@@ -51,7 +51,6 @@ class ReplayTableNotesTest {
                 TileWallPlacement(TileWallPosition(1, 4, 1), TileWallPlacementOffset(towardTableCenterTiles = 0.5)),
             ),
             scatterPatternSeed = 42,
-            cornerWidthBySeat = mapOf(0 to 0.0, 2 to 0.375),
             roundInfo = listOf(RoundInfoLine("mahjongcraft:test/title"), RoundInfoLine("mahjongcraft:test/remaining", listOf(RoundInfoArgument.Number(70)))),
             playerIndicators = mapOf(
                 0 to emptyList(),
@@ -80,7 +79,7 @@ class ReplayTableNotesTest {
 
         val decoded = ReplayTableNotes.decode(assertNotNull(notes.encode(registries)).toString(), registries)
 
-        assertEquals(notes.copy(cornerWidthBySeat = mapOf(2 to 0.375), playerIndicators = notes.playerIndicators.filterValues { it.isNotEmpty() }), decoded)
+        assertEquals(notes.copy(playerIndicators = notes.playerIndicators.filterValues { it.isNotEmpty() }), decoded)
     }
 
     /** 沒有內容的附註不寫，讀回沒有附註時得到空附註。 */
@@ -97,7 +96,6 @@ class ReplayTableNotesTest {
             "[]",
             """{"unknown":1}""",
             """{"scatterSeed":"1"}""",
-            """{"cornerWidths":{"-1":0.5}}""",
             """{"wallReach":[-1]}""",
             """{"drawHands":{"0":"yes"}}""",
             """{"indicators":{"0":[["mahjongcraft:test/count","c",-1]]}}""",
@@ -125,7 +123,6 @@ class ReplayTableNotesTest {
         assertEquals(reach, current + standard.extraWallReach)
         assertNull(standard.scatterPatternSeed)
         assertEquals(ScatteredDiscardLayout.roundPatternSeed(state.id, state.roundSerial), scattered.scatterPatternSeed)
-        assertTrue(standard.cornerWidthBySeat.values.all { it == 0.0 })
     }
 
     /**

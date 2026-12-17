@@ -219,10 +219,16 @@ public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecra
 }
 
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/tableprop/v0/TablePropPreviewDefinition {
-	public fun <init> (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/table/v0/TablePropKindDefinition;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/tableprop/v0/client/TablePropPreviewProvider;)V
+	public fun <init> (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/table/v0/TablePropKindDefinition;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/tableprop/v0/client/TablePropIconProvider;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/tableprop/v0/client/TablePropPreviewProvider;)V
+	public synthetic fun <init> (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/table/v0/TablePropKindDefinition;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/tableprop/v0/client/TablePropIconProvider;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/tableprop/v0/client/TablePropPreviewProvider;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getDefinition ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/table/v0/TablePropKindDefinition;
+	public final fun getIconProvider ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/tableprop/v0/client/TablePropIconProvider;
 	public final fun getId ()Ljava/lang/String;
 	public final fun getProvider ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/tableprop/v0/client/TablePropPreviewProvider;
+}
+
+public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/tableprop/v0/client/TablePropIconProvider {
+	public abstract fun icon (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/table/v0/TablePropContent;)Lnet/minecraft/world/item/ItemStack;
 }
 
 public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/tableprop/v0/client/TablePropPreviewProvider {

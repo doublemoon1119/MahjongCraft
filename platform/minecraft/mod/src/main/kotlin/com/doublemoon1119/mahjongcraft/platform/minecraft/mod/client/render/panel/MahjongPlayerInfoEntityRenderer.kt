@@ -15,9 +15,12 @@ import com.mojang.math.Axis
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.entity.EntityRenderer
 import net.minecraft.client.renderer.entity.EntityRendererProvider
+import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.inventory.InventoryMenu
+import net.minecraft.world.item.ItemDisplayContext
+import net.minecraft.world.item.ItemStack
 import kotlin.math.max
 import kotlin.uuid.Uuid
 
@@ -27,6 +30,7 @@ import kotlin.uuid.Uuid
  * @param context Minecraft renderer factory 提供的 client context。
  * @property portraits 繪製各玩家頭像的共用 renderer。
  * @property indicatorTextResolver 將公開指示器轉成文字與顏色。
+ * @property indicatorIconResolver 找出公開指示器前面要畫的物品圖示。
  * @property configStore 提供玩家資訊面板可見性設定。
  * @property displayNames 依已授權描述解析需本地翻譯的角色名稱。
  */
@@ -34,10 +38,14 @@ class MahjongPlayerInfoEntityRenderer(
     context: EntityRendererProvider.Context,
     private val portraits: PlayerPortraitRenderer,
     private val indicatorTextResolver: PublicPlayerIndicatorTextResolver,
+    private val indicatorIconResolver: PublicPlayerIndicatorIconResolver,
     private val configStore: MahjongClientConfigStore,
     private val displayNames: ClientPlayerDisplayNameResolver,
 ) : EntityRenderer<MahjongPlayerInfoEntity>(context) {
     private val textRenderer = context.font
+
+    /** 畫指示器圖示的物品 renderer，與桌上點棒共用同一個物品外觀。 */
+    private val itemRenderer = context.itemRenderer
 
     override fun render(
         entity: MahjongPlayerInfoEntity,
@@ -137,7 +145,7 @@ class MahjongPlayerInfoEntityRenderer(
         consumers: MultiBufferSource,
         names: Map<Uuid, String>,
     ) {
-        val indicators = player.indicators.map(indicatorTextResolver::resolve)
+        val indicators = player.indicators.map { indicator -> IndicatorRow(indicatorTextResolver.resolve(indicator), indicatorIconResolver.resolve(indicator)) }
         val height = PANEL_PADDING * 2 + FIRST_ROW_HEIGHT + SCORE_ROW_HEIGHT + indicators.size * INDICATOR_ROW_HEIGHT
         val left = -width / 2f
         WorldPanelRenderer.drawBackground(left, -height / 2f, left + width, height / 2f, BACKGROUND, 0f, matrices, consumers)
@@ -170,12 +178,44 @@ class MahjongPlayerInfoEntityRenderer(
                 y = scoreY, color = color, z = TEXT_Z, light = light, matrices = matrices, consumers = consumers,
             )
         }
-        indicators.forEachIndexed { index, (text, color) ->
+        indicators.forEachIndexed { index, row ->
+            val (text, color) = row.text
+            val rowY = scoreY + SCORE_ROW_HEIGHT + index * INDICATOR_ROW_HEIGHT
+            val rowLeft = left + (width - row.width()) / 2f
+            row.icon?.let { icon -> renderIcon(icon, rowLeft, rowY, light, matrices, consumers) }
             WorldPanelRenderer.drawText(
-                renderer = textRenderer, text = text, x = left + (width - textRenderer.width(text)) / 2f,
-                y = scoreY + SCORE_ROW_HEIGHT + index * INDICATOR_ROW_HEIGHT, color = color, z = TEXT_Z, light = light, matrices = matrices, consumers = consumers,
+                renderer = textRenderer, text = text, x = rowLeft + row.iconWidth(),
+                y = rowY, color = color, z = TEXT_Z, light = light, matrices = matrices, consumers = consumers,
             )
         }
+    }
+
+    /**
+     * 像物品欄圖示一樣把物品畫在面板上，左上角在 ([x], [y])。
+     *
+     * 面板座標往右、往下為正，朝向觀看者的是負 Z；物品模型往右、往上、朝向觀看者為正，所以繞 X 軸轉半圈對應過去。
+     */
+    private fun renderIcon(icon: ItemStack, x: Float, y: Float, light: Int, matrices: PoseStack, consumers: MultiBufferSource) {
+        matrices.pushPose()
+        // 整個圖示留在面板背景前面，不穿進背景。
+        matrices.translate(x + ICON_SIZE / 2f, y + ICON_SIZE / 2f - ICON_TEXT_BASELINE_OFFSET, TEXT_Z - ICON_SIZE / 2f)
+        matrices.scale(ICON_SIZE, -ICON_SIZE, -ICON_SIZE)
+        itemRenderer.renderStatic(icon, ItemDisplayContext.GUI, light, OverlayTexture.NO_OVERLAY, matrices, consumers, null, 0)
+        matrices.popPose()
+    }
+
+    /**
+     * 一列公開指示器。
+     *
+     * @property text 文字與顏色。
+     * @property icon 文字前面的物品圖示。沒有時為 null。
+     */
+    private inner class IndicatorRow(val text: Pair<Component, Int>, val icon: ItemStack?) {
+        /** 圖示與後面間距佔用的寬度。沒有圖示時為 0。 */
+        fun iconWidth(): Float = if (icon == null) 0f else ICON_SIZE + ICON_GAP
+
+        /** 整列的寬度。 */
+        fun width(): Float = iconWidth() + textRenderer.width(text.first)
     }
 
     /**
@@ -199,7 +239,7 @@ class MahjongPlayerInfoEntityRenderer(
                 if (player.playerId == dealerPlayerId) textRenderer.width(DEALER_MARK) + COLUMN_GAP else 0f
             val score = PANEL_PADDING * 2 + textRenderer.width(player.score.toString())
             val indicator = player.indicators.maxOfOrNull {
-                PANEL_PADDING * 2 + textRenderer.width(indicatorTextResolver.resolve(it).first)
+                PANEL_PADDING * 2 + IndicatorRow(indicatorTextResolver.resolve(it), indicatorIconResolver.resolve(it)).width()
             } ?: 0f
             width = max(width, max(header, max(score, indicator)))
         }
@@ -274,6 +314,11 @@ class MahjongPlayerInfoEntityRenderer(
         const val FIRST_ROW_HEIGHT = 15f
         const val SCORE_ROW_HEIGHT = 12f
         const val INDICATOR_ROW_HEIGHT = 11f
+        const val ICON_SIZE = 9f
+        const val ICON_GAP = 2f
+
+        /** 圖示比文字頂端略高一點，讓圖示中心對齊文字中央。 */
+        const val ICON_TEXT_BASELINE_OFFSET = 0.5f
         const val MIN_PANEL_WIDTH = 104f
         const val MAX_PANEL_WIDTH = 176f
         const val MAX_NAME_CHARACTERS = 16

@@ -46,6 +46,14 @@ object TableTileArrangement {
         } else {
             emptyMap()
         }
+        val obstacles = MahjongTableAreaLayout.obstaclesBySeat(
+            seatLayout = input.seatLayout,
+            tileLayout = input.tileLayout,
+            wallClearance = input.wallClearance,
+            seats = state.players.map { player ->
+                MahjongSeatAreaContent(melds = player.melds, setAsideTileCount = player.setAsideTiles.size, standingTileCount = player.standingTileIds.size)
+            },
+        )
         state.players.forEachIndexed { seatIndex, player ->
             val layout = MahjongPlayerAreaLayout.compute(
                 input = MahjongPlayerAreaLayoutInput(
@@ -61,7 +69,7 @@ object TableTileArrangement {
                     drawnTileId = player.drawnTileId,
                     melds = player.melds,
                     setAsideTileIds = player.setAsideTiles.map { it.tileId },
-                    cornerWidth = input.cornerWidthBySeat[seatIndex] ?: 0.0,
+                    otherSeatTiles = obstacles[seatIndex],
                     tilePoseStates = input.handPoseStates,
                     unsortedTileIds = input.unsortedTileIds,
                     standingOrderPublic = input.standingOrderPublic,

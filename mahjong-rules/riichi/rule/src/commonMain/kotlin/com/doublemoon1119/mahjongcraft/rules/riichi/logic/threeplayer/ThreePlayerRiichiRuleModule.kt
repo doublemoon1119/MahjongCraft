@@ -47,7 +47,6 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.riichiPotPoi
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.riichiTileComponentDescriptions
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiPlayerTileAreaIds
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiPublicIndicatorIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.RiichiShantenCalculator
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.riichiDeclaration
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.layout.RiichiPhysicalWallLayoutPolicy
@@ -55,6 +54,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.opening.RIICHI_WITHOUT
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiIppatsuEndPatch
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiPaoLiabilityPatch
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiPermanentFuritenPatch
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiPublicIndicators
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandValueCalculator
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandValueContextCalculator
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandValueResult
@@ -93,8 +93,8 @@ class ThreePlayerRiichiRuleModule(
     /** 與四人日麻相同的本局自動操作 policy。 */
     override fun createAutomaticControlPolicy(): LegalActionAutomaticControlPolicy = LegalActionAutomaticControlPolicy
 
-    /** 只公開已經能從桌面立直棒觀察到的立直狀態。 */
-    override fun getPublicPlayerIndicators(tableState: TableState, player: MahjongPlayer): List<PublicPlayerIndicator> = if (isPlayerInRiichi(player)) listOf(PublicPlayerIndicator(RiichiPublicIndicatorIds.RIICHI)) else emptyList()
+    /** 只公開桌上看得到點棒的狀態，見 [riichiPublicIndicators]。 */
+    override fun getPublicPlayerIndicators(tableState: TableState, player: MahjongPlayer): List<PublicPlayerIndicator> = riichiPublicIndicators(tableState, player)
 
     /** 與四人日麻相同的手牌整理排序。 */
     override val tileOrder: TileOrder = RiichiTileOrder

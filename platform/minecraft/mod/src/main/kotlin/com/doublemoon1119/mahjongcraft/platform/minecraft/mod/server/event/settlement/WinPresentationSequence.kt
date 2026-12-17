@@ -14,7 +14,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinCel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPresentationProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.ResolvedTableContext
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.state.PresentedTables
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.state.TableTileArranger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.action.TileEntityLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.WinCelebrationEffectScheduler
@@ -23,7 +22,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.showcaseWingCards
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.overlay.PersistentTableOverlayCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.TileAnimationSteps
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.cornerWidthsBySeat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.settlement.findTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.settlement.tileAssetKeysById
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongPlayerAreaPresenter
@@ -35,9 +33,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.HandRevealSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.MahjongWinCelebrationPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.WinCelebrationEffectSteps
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongMeldTileGroup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.meldTileGroups
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.seatAreaObstacles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.toTileGroup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
 import kotlinx.coroutines.CancellationException
@@ -50,8 +49,7 @@ import kotlin.uuid.Uuid
  * 呼叫端負責確認場地仍是這一局、解析桌子，並在加入佇列時擷取表演識別碼；這裡只排定演出與延展時間軸。
  *
  * @property moduleRegistry 解析對局採用的規則模組，取得理牌需要的 `tileOrder`。
- * @property arranger 依桌況算出牌的擺放、牌牆讓位範圍與角落寬度。
- * @property presentedTables 各桌最後一次呈現的場次與桌況，角落寬度優先依同一場的呈現計算。
+ * @property arranger 依桌況算出牌的擺放、牌面配置與牌牆讓位範圍。
  * @property playerAreaPresenter 排定贏家理牌與倒牌。
  * @property effectScheduler 胡牌慶祝演出降臨特效（粒子聚合光柱）的排程器。
  * @property showcaseScheduler 胡牌手牌展示排程器。
@@ -65,7 +63,6 @@ import kotlin.uuid.Uuid
 class WinPresentationSequence(
     private val moduleRegistry: MahjongModuleRegistry,
     private val arranger: TableTileArranger,
-    private val presentedTables: PresentedTables,
     private val playerAreaPresenter: MahjongPlayerAreaPresenter,
     private val effectScheduler: WinCelebrationEffectScheduler,
     private val showcaseScheduler: WinCelebrationShowcaseScheduler,
@@ -167,21 +164,12 @@ class WinPresentationSequence(
             return null
         }
         val module = moduleRegistry.getModule(state.config)
-        val cornerWidthsBySeat = arranger.cornerWidthsBySeat(presentedTables.ofMatch(gameId, matchId)?.tableState ?: state)
+        val obstaclesBySeat = state.seatAreaObstacles(arranger.tileLayoutFor(state), arranger.roundWallClearance(state))
         var handLaydownEndGameTime: Long? = null
         val organizedBySeat = request.winners.associate { requestedWinner ->
             val winner = state.players[requestedWinner.seatIndex]
             val organizedHand = winner.hand.organize(module.tileOrder)
-            val melds = winner.hand.melds.map { it.toPresentation(state.config.revealsClosedKanTiles) }.map { p ->
-                MahjongMeldTileGroup(
-                    type = p.type,
-                    tileIds = p.tileIds,
-                    calledTileId = p.calledTileId,
-                    sourceDirection = p.sourceDirection,
-                    allTilesFaceDown = p.allTilesFaceDown,
-                    faceDownTileIds = p.faceDownTileIds,
-                )
-            }
+            val melds = winner.meldTileGroups(state.config.revealsClosedKanTiles)
             val presentation = MahjongWinCelebrationPresentation(
                 tableId = gameId,
                 matchId = matchId,
@@ -193,7 +181,7 @@ class WinPresentationSequence(
                 handShift = MahjongPlayerAreaLayout.handShift(
                     tileLayout = arranger.tileLayoutFor(state),
                     wallClearance = arranger.roundWallClearance(state)?.forSeat(MahjongTableSeatLayout.forPlayerCount(state.players.size), requestedWinner.seatIndex),
-                    cornerWidth = cornerWidthsBySeat[requestedWinner.seatIndex] ?: 0.0,
+                    otherSeatTiles = obstaclesBySeat[requestedWinner.seatIndex],
                     melds = melds,
                     setAsideTileCount = winner.setAsideTiles.size,
                     standingTileCount = organizedHand.tiles.size - if (request.isTsumo) 1 else 0,

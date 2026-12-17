@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.c
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.v0.AiCharacterPreviewRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.v0.TablePropPreviewRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.v0.TablePropPreviewDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table.MahjongScoringStickStacks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongBotEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongScoringStickEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.TablePropTileEntity
@@ -47,10 +48,11 @@ internal class BuiltInNativeMahjongClientExtension(
 
     override fun registerTablePropPreviews(registry: TablePropPreviewRegistrar) {
         registry.register(
-            definition = TablePropPreviewDefinition(BuiltInTablePropDefinitions.SCORING_STICK) { world, target ->
-                val value = (target.content as? TablePropContent.CustomVariant)?.value
-                val denomination = MahjongScoringStickDenomination.entries.firstOrNull { it.points.toString() == value }
-                denomination?.let { MahjongScoringStickEntity(type = ModEntities.mahjongScoringStick, world = world).apply { this.denomination = it } }
+            definition = TablePropPreviewDefinition(
+                definition = BuiltInTablePropDefinitions.SCORING_STICK,
+                iconProvider = { content -> scoringStickDenomination(content)?.let(MahjongScoringStickStacks::of) },
+            ) { world, target ->
+                scoringStickDenomination(target.content)?.let { MahjongScoringStickEntity(type = ModEntities.mahjongScoringStick, world = world).apply { this.denomination = it } }
             },
         )
         registry.register(
@@ -67,5 +69,14 @@ internal class BuiltInNativeMahjongClientExtension(
                 }
             },
         )
+    }
+
+    /**
+     * @param content 點棒物件的內容。
+     * @return 內容表示的面額。不是已知面額時為 null。
+     */
+    private fun scoringStickDenomination(content: TablePropContent): MahjongScoringStickDenomination? {
+        val value = (content as? TablePropContent.CustomVariant)?.value
+        return MahjongScoringStickDenomination.entries.firstOrNull { it.points.toString() == value }
     }
 }

@@ -18,7 +18,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresentationResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileArrangement
 import kotlinx.coroutines.CancellationException
 import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
@@ -217,9 +216,7 @@ class TablePropRestoration(
                 tableFacing = resolved.facing,
                 seatLayout = MahjongTableSeatLayout.forPlayerCount(state.players.size),
                 placements = arranger.describerFor(state)?.describe(state, arranger.publicTileFaces(state)).orEmpty(),
-                centerTilePlacements = arranger.arrange(resolved.location, resolved.facing, state, emptyList(), arranger.roundWallReach(state)).values
-                    .filter { it.row.group == TableTileArrangement.CENTER_ROW_GROUP }
-                    .map { it.placement },
+                tilePlacements = arranger.arrange(resolved.location, resolved.facing, state, emptyList(), arranger.roundWallReach(state)).values.map { it.placement },
             )
         } catch (failure: Exception) {
             // 描述不出這一場的桌況時，桌上原有的擺法已不能代表它：先移除再回報失敗，不留下過時的物件。

@@ -8,7 +8,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropLayoutResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileArrangement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.ArrangedTile
 import kotlin.uuid.Uuid
 
@@ -46,7 +45,7 @@ object HistoryReplayTableProps {
             tableFacing = MahjongTableFacing.NORTH,
             seatLayout = MahjongTableSeatLayout.forPlayerCount(playerCount),
             placements = known,
-            centerTilePlacements = arranged.values.filter { it.row.group == TableTileArrangement.CENTER_ROW_GROUP }.map { it.placement },
+            tilePlacements = arranged.values.map { it.placement },
         )
         return (presentation.targets(definitions) as? TablePropLayoutResult.Success)?.targets.orEmpty()
     }

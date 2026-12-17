@@ -79,7 +79,6 @@ object HistoryReplayArrangement {
                 seatLayout = MahjongTableSeatLayout.forPlayerCount(playerCount),
                 table = table,
                 tileLayout = tileLayout,
-                cornerWidthBySeat = notes.cornerWidthBySeat,
                 handPoseStates = (
                     if (openHands) {
                         handTiles.associateWith { TilePose.FACE_UP }

@@ -15,7 +15,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableDiscardArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineDisplayRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropDescriberRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.cornerWidthsBySeat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.ScatteredDiscardLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileLayoutProfileRegistry
 import kotlinx.serialization.json.JsonObject
@@ -55,7 +54,6 @@ class ReplayTableNotesRecorder(
         return ReplayTableNotes(
             extraWallReach = reach - current,
             scatterPatternSeed = if (scattered) ScatteredDiscardLayout.roundPatternSeed(state.id, state.roundSerial) else null,
-            cornerWidthBySeat = describer.cornerWidthsBySeat(state),
             roundInfo = roundInfoLines.buildLines(module.id, state),
             playerIndicators = state.players.withIndex().associate { (seat, player) -> seat to module.getPublicPlayerIndicators(state, player) }.filterValues { it.isNotEmpty() },
             tableProps = describer?.describe(state, publicTileFaces(state, module)).orEmpty(),

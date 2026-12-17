@@ -52,7 +52,7 @@ class TableTileArrangementTest {
                 drawnTileId = drawn.id,
                 melds = emptyList(),
                 setAsideTileIds = emptyList(),
-                cornerWidth = 0.0,
+                otherSeatTiles = MahjongSeatAreaObstacles.EMPTY,
             ),
         )
         area.standing.forEach { placed -> assertEquals(placed.placement, arrangement.getValue(placed.tileId).placement) }
@@ -244,7 +244,6 @@ class TableTileArrangementTest {
         seatLayout = MahjongTableSeatLayout.forPlayerCount(state.players.size),
         table = state.toArrangementState(),
         tileLayout = TableTileLayoutProfile.STANDARD,
-        cornerWidthBySeat = emptyMap(),
         handPoseStates = emptyList(),
         wallProjection = null,
         wallClearance = null,

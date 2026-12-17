@@ -50,6 +50,12 @@ object RiichiTranslationKeys {
     /** 玩家已立直的標示。 */
     const val INDICATOR_RIICHI: String = "mahjongcraft.riichi.indicator.riichi"
 
+    /** 莊家本場數的標示，參數為本場數。 */
+    const val INDICATOR_HONBA: String = "mahjongcraft.riichi.indicator.honba"
+
+    /** 莊家角落延續供託支數的標示，參數為支數。 */
+    const val INDICATOR_CARRIED_DEPOSITS: String = "mahjongcraft.riichi.indicator.carried_deposits"
+
     /** 捨牌振聽的狀態名稱。 */
     const val HUD_FURITEN_DISCARD: String = "mahjongcraft.riichi.hud.furiten.discard"
 
@@ -206,6 +212,8 @@ object RiichiTranslationKeys {
         EXHAUSTIVE_DRAW_TENPAI,
         EXHAUSTIVE_DRAW_NOTEN,
         INDICATOR_RIICHI,
+        INDICATOR_HONBA,
+        INDICATOR_CARRIED_DEPOSITS,
         HUD_FURITEN_DISCARD,
         HUD_FURITEN_TEMPORARY,
         HUD_FURITEN_PERMANENT,

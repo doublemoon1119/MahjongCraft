@@ -5,6 +5,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.awaitMatchLeaves
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.awaitWhileMatchAt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.openBotRoom
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.startBotMatch
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongRoundInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestBotPlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestServerTable
@@ -16,7 +18,6 @@ import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
-import org.koin.core.context.GlobalContext
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
@@ -37,7 +38,7 @@ internal object AutotestOfflinePauseStep : AutotestStep {
         if (!context.check("The bot places a table", tableId != null)) return
         val id = checkNotNull(tableId)
         if (!context.check("The table location is registered", context.waitUntil { AutotestWorldServices.services().tableLocationRegistry.get(id) != null })) return
-        if (!openRoom(context, table, bot, id)) return
+        if (!context.openBotRoom(table, bot, id)) return
         val matchId = startMatch(context, table, bot, id) ?: return
 
         val standing = table.standingPosition
@@ -56,33 +57,6 @@ internal object AutotestOfflinePauseStep : AutotestStep {
     }
 
     /**
-     * 機器人開房、改成日麻的預設設定並補滿 AI。
-     *
-     * @param context 步驟環境。
-     * @param table 機器人的牌桌。
-     * @param bot 機器人玩家。
-     * @param tableId 牌桌識別碼。
-     * @return 房間已經坐滿時為 true。
-     */
-    private suspend fun openRoom(context: AutotestContext, table: AutotestServerTable, bot: ServerPlayer, tableId: Uuid): Boolean {
-        val koin = GlobalContext.get()
-        val created = context.onServer { server -> AutotestServerTable.rooms(AutotestWorldServices.services(server)).createFromScreen(tableId, bot) }
-        if (!context.awaitJob("The bot's room request finishes", created)) return false
-        if (!context.check("The bot opens a room", room(tableId) != null)) return false
-        val config = table.gameConfig(koin, checkNotNull(room(tableId)).gameConfig)
-        val configured = context.onServer { server -> AutotestServerTable.rooms(AutotestWorldServices.services(server)).updateConfig(bot, config) }
-        if (!context.awaitJob("The bot's settings request finishes", configured)) return false
-        if (!context.check("The room uses riichi", AutotestServerTable.hasConfig(AutotestWorldServices.services(), tableId, config))) return false
-        for (count in 2..config.ruleConfig.maxPlayers) {
-            val added = context.onServer { server -> AutotestServerTable.rooms(AutotestWorldServices.services(server)).addAi(bot, AutotestServerTable.AI_STRATEGY) }
-            if (!context.awaitJob("The bot's request for AI player ${count - 1} finishes", added)) return false
-            val players = room(tableId)?.playerIds
-            if (!context.check("AI player ${count - 1} joins the room", players?.size == count, "players $players")) return false
-        }
-        return true
-    }
-
-    /**
      * 機器人坐莊開局，等它的決策時間開始倒數。
      *
      * @param context 步驟環境。
@@ -92,22 +66,7 @@ internal object AutotestOfflinePauseStep : AutotestStep {
      * @return 機器人的決策時間開始倒數時為開好的那一場；失敗時為 null，已記錄。
      */
     private suspend fun startMatch(context: AutotestContext, table: AutotestServerTable, bot: ServerPlayer, tableId: Uuid): Uuid? {
-        val runtime = AutotestWorldServices.runtime()
-        val members = checkNotNull(runtime.services.roomRepository.getRoom(tableId)).playerIds
-        val seatOrder = listOf(bot.playerId()) + (members - bot.playerId())
-        val matchId = Uuid.random()
-        val started = context.onServer { server ->
-            // 目前的執行環境與讀取名單時相同，才用這份名單開局。
-            val current = AutotestWorldServices.runtime(server)
-            if (current === runtime) {
-                AutotestServerTable.rooms(current.services).start(player = bot, seatOrder = seatOrder, matchSeed = table.matchSeed(0), matchId = matchId)
-            } else {
-                null
-            }
-        }
-        if (!context.awaitJob("The bot's match start finishes", started)) return null
-        val game = AutotestWorldServices.services().gameRepository.getGame(tableId)
-        if (!context.check("The bot starts a match", game?.matchId == matchId, "match ${game?.matchId}")) return null
+        val matchId = context.startBotMatch(table, bot, tableId) ?: return null
         val counting = context.awaitWhileMatchAt("The bot's decision time is counting down", tableId, matchId) {
             AutotestWorldServices.services().decisionTimerManager.getStatuses(tableId)[bot.playerId()] != null
         }
@@ -138,14 +97,6 @@ internal object AutotestOfflinePauseStep : AutotestStep {
             }
         }
     }
-
-    /**
-     * 目前開啟的存檔中這張牌桌的房間。每次使用時查找。
-     *
-     * @param tableId 牌桌識別碼。
-     * @return 房間。還沒開房時為 null。
-     */
-    private suspend fun room(tableId: Uuid) = AutotestWorldServices.services().roomRepository.getRoom(tableId)
 
     /**
      * 用戶端世界中這張牌桌的局況顯示。

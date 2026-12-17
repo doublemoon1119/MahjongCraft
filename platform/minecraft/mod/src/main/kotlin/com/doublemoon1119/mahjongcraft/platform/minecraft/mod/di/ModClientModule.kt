@@ -51,6 +51,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.Shad
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerProfileResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorIconResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomConfigScreenCommand
@@ -147,6 +148,7 @@ val modClientModule = module {
     single<ClientTablePropPreviews>()
     single<PlayerPortraitRenderer>()
     single<PublicPlayerIndicatorTextResolver>()
+    single { PublicPlayerIndicatorIconResolver(displays = get(), tableProps = get()) }
 
     single<RoomConfigScreenCommand>()
 

@@ -53,6 +53,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.STANDARD_TI
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.winningHandFaceDownIndices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongMeldTileGroup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongSeatAreaContent
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTableAreaLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiRoundOutcomeIds
@@ -469,17 +471,31 @@ class DebugPresentationCommand(
                 .moveTo(tilePlacement.x, tilePlacement.y, tilePlacement.z, tilePlacement.yaw, 0.0f)
         }
         val handShifts = mutableMapOf<Int, Double>()
-        val previewTilesBySeat = List(playerCount) { seat ->
+        val seatContents = List(playerCount) { seat ->
             val handSize = if (seat == DebugVirtualTableLayout.DEBUG_SEAT_INDEX && meldCount > 0) {
                 maxOf(MIN_DEBUG_CONCEALED_HAND_SIZE, DebugPreviewDefaults.RULE_CONFIG.initialHandSize - meldCount * DebugPreviewDefaults.MELD_TILE_COUNT)
             } else {
                 DebugPreviewDefaults.RULE_CONFIG.initialHandSize
             }
+            MahjongSeatAreaContent(
+                melds = if (seat == DebugVirtualTableLayout.DEBUG_SEAT_INDEX) previewMelds else emptyList(),
+                setAsideTileCount = 0,
+                standingTileCount = handSize,
+            )
+        }
+        val obstacles = MahjongTableAreaLayout.obstaclesBySeat(
+            seatLayout = MahjongTableSeatLayout.forPlayerCount(playerCount),
+            tileLayout = layout.tileLayout,
+            wallClearance = null,
+            seats = seatContents,
+        )
+        val previewTilesBySeat = List(playerCount) { seat ->
+            val handSize = seatContents[seat].standingTileCount
             val handShift = MahjongPlayerAreaLayout.handShift(
                 tileLayout = layout.tileLayout,
                 wallClearance = null,
-                cornerWidth = 0.0,
-                melds = if (seat == DebugVirtualTableLayout.DEBUG_SEAT_INDEX) previewMelds else emptyList(),
+                otherSeatTiles = obstacles[seat],
+                melds = seatContents[seat].melds,
                 setAsideTileCount = 0,
                 standingTileCount = handSize,
                 playerCount = playerCount,

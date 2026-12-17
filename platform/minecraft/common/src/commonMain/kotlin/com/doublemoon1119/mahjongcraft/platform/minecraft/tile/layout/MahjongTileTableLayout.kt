@@ -748,21 +748,24 @@ object MahjongTileTableLayout {
     /**
      * 一條沿排列方向的列在局部座標中可用的範圍：不超出桌面內框，也不碰到牌牆。
      *
-     * 只檢查垂直方向與這條列重疊的牌牆牌，並在兩者之間保留 [HAND_CORNER_GAP]。沒有實體牌牆時只受桌面內框限制。
+     * 只檢查垂直方向與這條列重疊的牌牆牌與其他座位的牌，並在兩者之間保留 [HAND_CORNER_GAP]。沒有實體牌牆時只受桌面內框與
+     * 其他座位的牌限制。
      *
      * @param wall 從這個座位看出去，牌牆在這一局剩下時間裡可能佔到的範圍。沒有實體牌牆時為 null。
      * @param nearZ 這條列離桌心較近的邊界（局部 Z）。
      * @param farZ 這條列離桌心較遠的邊界（局部 Z）。
+     * @param others 其他座位的副露與移出的牌。
      * @return 可用範圍，往玩家右手邊為正。
      */
     internal fun rowSpan(
         wall: MahjongSeatWallClearance?,
         nearZ: Double,
         farZ: Double,
+        others: MahjongSeatAreaObstacles = MahjongSeatAreaObstacles.EMPTY,
     ): RowSpan {
         var left = -MELD_AREA_CORNER_OFFSET
         var right = MELD_AREA_CORNER_OFFSET
-        wall?.footprints?.forEach { footprint ->
+        (wall?.footprints.orEmpty() + others.footprints).forEach { footprint ->
             if (footprint.z + footprint.halfZ > nearZ && footprint.z - footprint.halfZ < farZ) {
                 if (footprint.x < 0.0) {
                     left = maxOf(left, footprint.x + footprint.halfX + HAND_CORNER_GAP)
@@ -827,6 +830,21 @@ object MahjongTileTableLayout {
             )
         },
     )
+
+    /**
+     * 把座位局部座標中平放的一張牌，轉成以桌面座標保存的範圍。
+     *
+     * @param x 牌中心的局部 X。
+     * @param z 牌中心的局部 Z。
+     * @param isSideways 是否橫放。
+     * @param side 座位所在的桌邊。
+     * @return 桌面座標的範圍，可再用 [seatWallClearance] 轉到其他座位。
+     */
+    internal fun tableFootprint(x: Double, z: Double, isSideways: Boolean, side: MahjongTableSide): TableWallFootprint {
+        val table = rotateForSide(TileTableVector(x, 0.0, z), side)
+        val yaw = if (isSideways) side.yaw + TableLayoutConstants.SIDEWAYS_YAW_OFFSET else side.yaw
+        return TableWallFootprint(x = table.x, z = table.z, yaw = yaw.mod(FULL_YAW_DEGREES))
+    }
 
     /**
      * 自己這面牌牆靠桌緣那一側的局部 Z。
@@ -896,6 +914,7 @@ object MahjongTileTableLayout {
      * @param seatLayout 本局玩家座位 index 對應的標準桌面布局。
      * @param seatIndex 玩家在固定座位順序中的 index。
      * @param x 牌中心的局部 X，往玩家右手邊為正。
+     * @param y 離桌面的高度，往上疊的牌大於 0。
      * @param z 牌中心的局部 Z，往玩家方向為正。
      * @param isSidewaysTile 是否橫放。
      * @return 世界座標與 yaw。
@@ -908,11 +927,12 @@ object MahjongTileTableLayout {
         seatLayout: MahjongTableSeatLayout,
         seatIndex: Int,
         x: Double,
+        y: Double,
         z: Double,
         isSidewaysTile: Boolean,
     ): MahjongTileWallPlacement {
         val physicalSide = seatLayout.sideOf(seatIndex)
-        val worldOffset = rotateForFacing(rotateForSide(TileTableVector(x = x, y = 0.0, z = z), physicalSide), tableFacing)
+        val worldOffset = rotateForFacing(rotateForSide(TileTableVector(x = x, y = y, z = z), physicalSide), tableFacing)
         val baseYaw = (physicalSide.yaw + yawForFacing(tableFacing)).mod(FULL_YAW_DEGREES)
         return MahjongTileWallPlacement(
             x = controllerX + BLOCK_CENTER + worldOffset.x,
@@ -1229,6 +1249,9 @@ object MahjongTileTableLayout {
     /** 半圈的角度，用來把 yaw 換成弧度。 */
     private const val HALF_TURN_DEGREES: Double = 180.0
 
+    /** 桌面可用內框的半寬：46×46 模型單位換算成 block 後的一半。 */
+    internal const val TABLE_HALF_EXTENT: Double = 46.0 / 16.0 / 2.0
+
     /** [HAND_EDGE_OFFSET] 額外扣除的桌緣留白，遊戲內驗證後調整的觀感參數（初版手牌幾乎貼到桌緣）。 */
     internal const val HAND_EDGE_MARGIN: Double = 0.15
 
@@ -1239,7 +1262,7 @@ object MahjongTileTableLayout {
      * 17 墩時）更靠外，維持在牌牆與桌緣之間。
      */
     internal const val HAND_EDGE_OFFSET: Double =
-        46.0 / 16.0 / 2.0 - MahjongTileDimensions.TILE_DEPTH / 2.0 - HAND_EDGE_MARGIN
+        TABLE_HALF_EXTENT - MahjongTileDimensions.TILE_DEPTH / 2.0 - HAND_EDGE_MARGIN
 
     /** 摸牌位跟立牌列尾端之間的縫隙相對 [MahjongTileDimensions.TILE_WIDTH] 的比例。 */
     internal const val DRAWN_TILE_GAP_RATIO: Double = 0.5

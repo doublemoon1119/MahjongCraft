@@ -8,10 +8,12 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0
  *
  * @property translationKey 公開標記名稱的翻譯鍵。帶數值的公開標記以數值作為翻譯參數，例如「連 %s」。
  * @property colorRgb 顯示公開標記時使用的 RGB 顏色。
+ * @property icon 畫在名稱前面的桌面物件圖示。沒有時只顯示文字。
  */
 data class PublicPlayerIndicatorDisplay(
     val translationKey: String,
     val colorRgb: Int = 0xFFE08A,
+    val icon: PublicPlayerIndicatorIcon? = null,
 ) {
     init {
         require(translationKey.isNotBlank()) { "Public indicator translation key must not be blank" }

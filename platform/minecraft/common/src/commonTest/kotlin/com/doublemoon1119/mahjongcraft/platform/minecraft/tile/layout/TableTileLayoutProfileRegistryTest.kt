@@ -23,6 +23,29 @@ class TableTileLayoutProfileRegistryTest {
         assertEquals(setOf("example:rule"), registry.registrationKeys)
     }
 
+    /** 移出牌上限照登記回傳，未登記的規則為 0，負數在建立登記時就被拒絕。 */
+    @Test
+    fun `set-aside tile limits come from the registration`() {
+        val registry = TableTileLayoutProfileRegistryImpl()
+        registry.register(TableTileLayoutProfileDefinition("example:rule", TableTileLayoutProfile.STANDARD, setAsideTileLimit = 3))
+
+        assertEquals(3, registry.setAsideTileLimitFor("example:rule"))
+        assertEquals(0, registry.setAsideTileLimitFor("example:unknown"))
+        assertFailsWith<IllegalArgumentException> { TableTileLayoutProfileDefinition("example:other", TableTileLayoutProfile.STANDARD, setAsideTileLimit = -1) }
+    }
+
+    /** 內建規則登記的移出牌上限：台麻是八張花牌，三人日麻是四張北，四人日麻不移出牌。 */
+    @Test
+    fun `built in rules declare their set-aside tile limits`() {
+        val registry = TableTileLayoutProfileRegistryImpl()
+        BundledMinecraftTestExtensions.all.forEach { it.registerTableTileLayoutProfiles(registry) }
+
+        assertEquals(
+            expected = mapOf(RiichiRuleModuleIds.RIICHI to 0, RiichiRuleModuleIds.THREE_PLAYER to 4, TaiwanRuleModuleIds.TAIWAN to 8),
+            actual = registry.registrationKeys.associateWith(registry::setAsideTileLimitFor),
+        )
+    }
+
     /** 重複登記、未命名空間的識別碼與凍結後登記都會被拒絕。 */
     @Test
     fun `duplicate, unnamespaced and frozen registrations are rejected`() {

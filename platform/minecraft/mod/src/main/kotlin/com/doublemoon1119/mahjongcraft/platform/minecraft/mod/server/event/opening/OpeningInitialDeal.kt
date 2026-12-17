@@ -26,7 +26,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.deliv
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.overlay.PersistentTableOverlayCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.TileAnimationSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.spawnTableTile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.cornerWidthsBySeat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.settlement.findTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongPlayerAreaPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrder
@@ -34,6 +33,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.Private
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrderSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaPresentationResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongSeatAreaObstacles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileArrangement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.PlannedTileMotion
@@ -241,18 +241,17 @@ class OpeningInitialDeal(
                 seatIndex to player.hand.tiles.map { it.id }
             },
             dealerSeatIndex = tableState.dealerIndex,
-            handShiftBySeatIndex = arranger.describerFor(tableState).cornerWidthsBySeat(tableState).let { cornerWidths ->
-                deal.handTileIdsBySeatIndex.mapValues { (seatIndex, tileIds) ->
-                    MahjongPlayerAreaLayout.handShift(
-                        tileLayout = arranger.tileLayoutFor(tableState),
-                        wallClearance = dealWallClearance?.forSeat(seatLayout, seatIndex),
-                        cornerWidth = cornerWidths[seatIndex] ?: 0.0,
-                        melds = emptyList(),
-                        setAsideTileCount = 0,
-                        standingTileCount = tileIds.size,
-                        playerCount = tableState.players.size,
-                    )
-                }
+            // 配牌時各座位還沒有副露與移出的牌，不需要避開其他座位的牌。
+            handShiftBySeatIndex = deal.handTileIdsBySeatIndex.mapValues { (seatIndex, tileIds) ->
+                MahjongPlayerAreaLayout.handShift(
+                    tileLayout = arranger.tileLayoutFor(tableState),
+                    wallClearance = dealWallClearance?.forSeat(seatLayout, seatIndex),
+                    otherSeatTiles = MahjongSeatAreaObstacles.EMPTY,
+                    melds = emptyList(),
+                    setAsideTileCount = 0,
+                    standingTileCount = tileIds.size,
+                    playerCount = tableState.players.size,
+                )
             },
             tilePoseStates = arranger.tilePoseStates(tableState, moduleRegistry.getModule(tableState.config)),
             dealBatchSizes = deal.dealBatchSizes,

@@ -120,7 +120,6 @@ class ScatteredDiscardLayoutTest {
                     players = listOf(FakeMahjongPlayerFactory.create(Wind.EAST, discardPile = discardPile), FakeMahjongPlayerFactory.create(Wind.SOUTH)),
                 ).toArrangementState(),
                 tileLayout = taiwanTileLayout(),
-                cornerWidthBySeat = emptyMap(),
                 handPoseStates = emptyList(),
                 wallProjection = null,
                 wallClearance = null,

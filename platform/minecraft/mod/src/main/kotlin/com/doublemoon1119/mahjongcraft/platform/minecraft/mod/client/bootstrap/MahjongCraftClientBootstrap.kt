@@ -60,6 +60,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.pane
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.MahjongPlayerInfoEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.MahjongRoundInfoEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorIconResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.WorldPanelDeferral
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement.ExhaustiveDrawSettlementPresentationEntityRenderer
@@ -259,6 +260,7 @@ class MahjongCraftClientBootstrap(
         val matchSettlementTemplates = koin.get<MatchSettlementPresentationTemplateRegistry>()
         val portraitRenderer = koin.get<PlayerPortraitRenderer>()
         val indicatorTextResolver = koin.get<PublicPlayerIndicatorTextResolver>()
+        val indicatorIconResolver = koin.get<PublicPlayerIndicatorIconResolver>()
         val configPresentations = koin.get<GameConfigPresentationRegistry>()
         val configResolver = koin.get<GameConfigPresentationResolver>()
         val ruleNames = koin.get<RuleModuleDisplayNameRegistry>()
@@ -438,7 +440,7 @@ class MahjongCraftClientBootstrap(
             )
         }
         registrar.registerEntityRenderer(ModEntities.mahjongPlayerInfo) { context ->
-            MahjongPlayerInfoEntityRenderer(context, portraitRenderer, indicatorTextResolver, clientConfigStore, playerNames)
+            MahjongPlayerInfoEntityRenderer(context, portraitRenderer, indicatorTextResolver, indicatorIconResolver, clientConfigStore, playerNames)
         }
         registrar.registerEntityRenderer(ModEntities.mahjongLobbyInfo) { context ->
             MahjongLobbyInfoEntityRenderer(context, ruleNames, clientConfigStore)

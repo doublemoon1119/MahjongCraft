@@ -297,7 +297,14 @@ object TaiwanMinecraftMahjongExtension : MinecraftMahjongExtension {
     }
 
     override fun registerTableTileLayoutProfiles(registry: TableTileLayoutProfileRegistrar) {
-        registry.register(TableTileLayoutProfileDefinition(TaiwanRuleModuleIds.TAIWAN, TAIWAN_TABLE_TILE_LAYOUT))
+        // 一位玩家最多補出一副牌的全部花牌。
+        registry.register(
+            definition = TableTileLayoutProfileDefinition(
+                ruleModuleId = TaiwanRuleModuleIds.TAIWAN,
+                profile = TAIWAN_TABLE_TILE_LAYOUT,
+                setAsideTileLimit = TaiwanTileTypes.ALL.size,
+            ),
+        )
     }
 }
 
