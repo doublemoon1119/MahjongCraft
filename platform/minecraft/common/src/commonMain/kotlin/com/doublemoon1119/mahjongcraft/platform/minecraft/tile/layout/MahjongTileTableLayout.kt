@@ -306,6 +306,7 @@ object MahjongTileTableLayout {
      *   短牌牆因此仍避開牌河與桌心的中央區域，標準四面牌牆的直線也在桌角相接；牌縮小時這個邊界一起縮小。
      * - 角落端點往 [TableTileLayoutProfile.wallStagger] 那一端移動半個 [MahjongTileSize.height]，
      *   形成端邊與側邊相接的布局。再加上 [MahjongTileSize.width] 的 [CORNER_GAP_RATIO] 倍，保留角落間距。
+     *   墩數比排到桌角所需的墩數少的一面碰不到桌角，不錯開也不套用 [TableTileLayoutProfile.wallCornerOverhang]，在桌邊左右置中。
      * - [TableTileLayoutProfile.wallInset] 讓整面牌牆再往桌心移動，距離跟著牌縮放。
      * - [TableTileLayoutProfile.wallCornerOverhang] 讓整面牌牆再往同一端移動（距離跟著牌縮放），四面同向移動形成風車形。
      * - [TableTileLayoutProfile.wallYaw] 讓整面牌牆繞自己的中心斜擺，錯開的那一端轉向玩家，見 [wallYawOffset]。
@@ -329,7 +330,8 @@ object MahjongTileTableLayout {
         val size = tileLayout.tileSize
         val stackStep = stackStep(size)
         val halfSpan = wallHalfSpan(spanStacks, tileLayout)
-        val cornerInterlockShift = staggerShift(tileLayout)
+        val reachesCorner = sideStacks >= maxOf(spanStacks, STANDARD_WALL_STACKS_PER_SIDE)
+        val cornerInterlockShift = if (reachesCorner) staggerShift(tileLayout) else 0.0
         // 以牌牆中心為原點，沿牌牆方向的距離；斜擺時整面牌牆繞這個中心轉。
         val fromCenter = ((sideStacks - 1) / 2.0 - stack) * stackStep
         val radians = wallYawOffset(tileLayout) * PI / HALF_TURN_DEGREES

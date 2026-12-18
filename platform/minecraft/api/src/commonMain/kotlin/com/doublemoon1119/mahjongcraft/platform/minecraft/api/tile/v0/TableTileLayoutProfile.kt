@@ -10,7 +10,7 @@ import kotlin.math.roundToLong
  * 桌子的大小所有規則共用。牌可以依 [tileScale] 縮小，其餘欄位調整牌在桌上的位置。
  *
  * @property wallInset 牌牆整體往桌心移動的距離，以標準大小的牌計算，實際距離跟著 [tileScale] 縮放。`0` 為標準位置。
- * @property wallStagger 四面牌牆錯開的方向。
+ * @property wallStagger 四面牌牆錯開的方向。墩數太少、碰不到桌角的一面不錯開，也不套用 [wallCornerOverhang]，在桌邊左右置中。
  * @property wallCornerOverhang 每面牌牆在標準錯開之外，再往 [wallStagger] 那一端移動的距離，以標準大小的牌計算，實際距離跟著
  * [tileScale] 縮放。四面同向移動，轉角處由一面牌牆超出、相鄰牌牆的端點頂在它的側邊，形成風車形。`0` 為標準錯開。
  * @property wallYaw 每面牌牆繞自己的中心斜擺的角度（度）。[wallStagger] 錯開的那一端轉向坐在這一側的玩家，四面同向斜擺時

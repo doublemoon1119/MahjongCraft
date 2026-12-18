@@ -317,7 +317,7 @@ class MahjongTileTableLayoutTest {
         assertEquals(18 / 2.0 * stackStep, eighteen.z - CONTROLLER_CENTER_Z, ABSOLUTE_TOLERANCE)
     }
 
-    /** 各面墩數不同時，每面牌牆依自己的墩數置中，四面離桌心一樣遠。 */
+    /** 各面墩數不同時，每面牌牆依自己的墩數置中，四面離桌心一樣遠；碰不到桌角的短牆不錯開，中點落在桌邊正中。 */
     @Test
     fun `walls with sides of different lengths centre each side`() {
         val sideStacks = TileWallSideStacks(listOf(14, 13, 14, 13))
@@ -346,6 +346,18 @@ class MahjongTileTableLayoutTest {
         // 相鄰兩面差四分之一圈：短的一面置中時，兩面中點的沿牆與離桌心分量互換。
         assertEquals(abs(long.first), abs(short.second), ABSOLUTE_TOLERANCE)
         assertEquals(abs(long.second), abs(short.first), ABSOLUTE_TOLERANCE)
+        assertEquals(0.0, minOf(abs(long.first), abs(long.second)), ABSOLUTE_TOLERANCE)
+        assertEquals(0.0, minOf(abs(short.first), abs(short.second)), ABSOLUTE_TOLERANCE)
+    }
+
+    /** 排到桌角的牌牆照樣往錯開的那一端移動，四面在桌角相接。 */
+    @Test
+    fun `walls that reach the corners keep the corner interlock shift`() {
+        val first = wallPlacement(position = TileWallPosition(side = 0, stack = 0, layer = 0), stacksPerSide = 17)
+        val last = wallPlacement(position = TileWallPosition(side = 0, stack = 16, layer = 0), stacksPerSide = 17)
+        val middle = (first.x + last.x) / 2.0 - CONTROLLER_CENTER_X to (first.z + last.z) / 2.0 - CONTROLLER_CENTER_Z
+
+        assertTrue(minOf(abs(middle.first), abs(middle.second)) > ABSOLUTE_TOLERANCE)
     }
 
     /** 縮小的牌：牌與牌的間距、牌牆層高跟著縮小，手牌離桌緣的留白不變。 */
