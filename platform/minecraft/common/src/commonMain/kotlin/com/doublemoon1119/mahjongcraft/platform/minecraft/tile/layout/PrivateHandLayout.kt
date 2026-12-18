@@ -24,9 +24,9 @@ import kotlin.uuid.Uuid
  * - 原生讀取、渲染與命中由平台接線處理。
  * - 換世界、換桌局或換回合時，呼叫端必須使用 [clear] 清除上一輪暫存。
  *
- * @param tileSize 這一桌規則的牌大小，決定牌距與越過其他牌的高度。
+ * @property tileSize 這一桌規則的牌大小，決定牌距與越過其他牌的高度。
  */
-class PrivateHandLayout(tileSize: MahjongTileSize) {
+class PrivateHandLayout(private val tileSize: MahjongTileSize) {
     /** 與共享牌區相同的固定牌距，不由相鄰實體距離反推。 */
     private val tileStep = tileSize.width + tileSize.padding
 
@@ -68,7 +68,13 @@ class PrivateHandLayout(tileSize: MahjongTileSize) {
     private var lastDrawnId: Uuid? = null
 
     /** 依本人順序換位時會越過其他牌、下次換到新格位時要以弧線越過的牌。 */
-    private val crossingIds = mutableSetOf<Uuid>()
+    private val crossingLayers = mutableMapOf<Uuid, Int>()
+
+    /**
+     * 最近一次換位時有好幾張牌分層越過其他牌：換位的時間與最上層的層數。這時整排依
+     * [MahjongTileMotionTimings.ROW_ARC_STAGGER_TICKS] 說明的順序播放。沒有分層時為 null。
+     */
+    private var layeredCrossing: Pair<Double, Int>? = null
 
     /** 只是重新排序（立牌組成不變）時，下次換到新格位要直接到位的牌。 */
     private val snappingIds = mutableSetOf<Uuid>()
@@ -108,8 +114,9 @@ class PrivateHandLayout(tileSize: MahjongTileSize) {
         val privateIds = (standingIds + listOfNotNull(drawnId)).toSet()
         if (standingOrder != lastStandingOrder) {
             val previousIds = lastStandingOrder.filterNotNull()
-            crossingIds.clear()
-            crossingIds += crossingTiles(previousIds, standingIds, lastDrawnId)
+            crossingLayers.clear()
+            crossingLayers += crossingTiles(previousIds, standingIds, lastDrawnId)
+            layeredCrossing = crossingLayers.values.maxOrNull()?.takeIf { it > 0 }?.let { now to it }
             // 整副重新排序（例如切換自動理牌）不是牌的實際移動，直接到位。
             snappingIds.clear()
             val resorted = previousIds.isNotEmpty() &&
@@ -119,7 +126,8 @@ class PrivateHandLayout(tileSize: MahjongTileSize) {
                 unsortedIds == lastUnsortedIds
             if (resorted) {
                 snappingIds += standingIds
-                crossingIds.clear()
+                crossingLayers.clear()
+                layeredCrossing = null
             }
             lastStandingOrder = standingOrder
         }
@@ -201,14 +209,38 @@ class PrivateHandLayout(tileSize: MahjongTileSize) {
                         entry.snap(target)
                     } else if (!entry.isPrivate || entry.target != target) {
                         // 依本人順序會越過其他牌的牌從上方以弧線越過，其餘一起平移，不會互相穿過。
-                        val crosses = entry.isPrivate && crossingIds.remove(id)
-                        entry.move(
-                            from = current,
-                            to = target,
-                            now = now,
-                            ticks = if (crosses) MahjongTileMotionTimings.ROW_ARC_DURATION_TICKS else REORDER_TICKS,
-                            spec = if (crosses) rowArcSpec else null,
-                        )
+                        val layer = if (entry.isPrivate) crossingLayers.remove(id) else null
+                        val layered = layeredCrossing
+                        when {
+                            layer != null && layered != null -> entry.cross(
+                                from = current,
+                                to = target,
+                                layer = layer,
+                                layered = layered,
+                                height = MahjongTileMotionTimings.rowArcHeight(tileSize, layer),
+                                carrySpec = rowArcSpec.copy(arcHeight = 0.0),
+                            )
+                            layer != null -> entry.move(
+                                from = current,
+                                to = target,
+                                now = now,
+                                ticks = MahjongTileMotionTimings.ROW_ARC_DURATION_TICKS,
+                                spec = rowArcSpec,
+                            )
+                            // 好幾張分層越過時，讓位的牌等它們都升起後才平移，在它們落下前讓出格位。
+                            entry.isPrivate && layered != null && now < layered.first + MahjongTileMotionTimings.rowCrossingLowerStartTick(layered.second) -> {
+                                val (changedAt, topLayer) = layered
+                                val startAt = max(now, changedAt + MahjongTileMotionTimings.rowCrossingCarryStartTick(topLayer))
+                                entry.move(
+                                    from = current,
+                                    to = target,
+                                    now = startAt,
+                                    ticks = ceil(changedAt + MahjongTileMotionTimings.rowCrossingLowerStartTick(topLayer) - startAt).toInt().coerceAtLeast(1),
+                                    spec = null,
+                                )
+                            }
+                            else -> entry.move(from = current, to = target, now = now, ticks = REORDER_TICKS, spec = null)
+                        }
                     }
                     entry.isPrivate = true
                 } else {
@@ -278,7 +310,8 @@ class PrivateHandLayout(tileSize: MahjongTileSize) {
         lastStandingOrder = emptyList()
         lastUnsortedIds = emptyList()
         lastDrawnId = null
-        crossingIds.clear()
+        crossingLayers.clear()
+        layeredCrossing = null
         snappingIds.clear()
         row = null
         rowProvisional = false
@@ -461,22 +494,27 @@ class PrivateHandLayout(tileSize: MahjongTileSize) {
      * 依本人順序換位時會越過其他牌的牌：兩次順序都有的牌中，能維持原本前後順序的最多一組之外的牌，以及從摸牌位插入立牌的牌。
      * 第一次出現在立牌的牌（例如開局發完牌）不算插入。
      *
+     * 每張牌的層數依移動的格數決定，見 [TableStepMotionPlanner.crossingLayers]。摸牌位算在立牌最右邊再過去一格。
+     *
      * @param previous 上一次的本人立牌順序。
      * @param current 這一次的本人立牌順序。
      * @param previousDrawnId 上一次在摸牌位上的牌。沒有時為 null。
-     * @return 會越過其他牌的牌。
+     * @return 會越過其他牌的牌與各自的層數。
      */
-    private fun crossingTiles(previous: List<Uuid>, current: List<Uuid>, previousDrawnId: Uuid?): Set<Uuid> {
+    private fun crossingTiles(previous: List<Uuid>, current: List<Uuid>, previousDrawnId: Uuid?): Map<Uuid, Int> {
         val previousIndex = previous.withIndex().associate { (index, id) -> id to index }
         val currentIndex = current.withIndex().associate { (index, id) -> id to index }
         val stayed = current.filter { it in previousIndex }.sortedBy { previousIndex.getValue(it) }
         val kept = TableStepMotionPlanner.longestIncreasingSubsequence(stayed.map { currentIndex.getValue(it) }).mapTo(mutableSetOf()) { stayed[it] }
         val inserted = setOfNotNull(previousDrawnId?.takeIf { it in currentIndex })
-        return buildSet {
+        val crossing = buildSet {
             addAll(stayed)
             removeAll(kept)
             addAll(inserted)
         }
+        return TableStepMotionPlanner.crossingLayers(
+            distances = crossing.associateWith { id -> abs(currentIndex.getValue(id) - (previousIndex[id] ?: previous.size)).toDouble() },
+        )
     }
 
     /**
@@ -508,21 +546,15 @@ class PrivateHandLayout(tileSize: MahjongTileSize) {
         /** 開始等待離手／缺格資料的時間。 */
         var waitingSince: Double? = null
 
-        /** 本段不可變起點，不能每幀用已衰減位移重建。 */
-        private var start = target
-
-        /** 本段開始時間。 */
-        private var startedAt = Double.NEGATIVE_INFINITY
-
-        /** 本段動畫參數。靜止時為 null。 */
-        private var spec: TileMotionAnimationSpec? = null
+        /** 依序播放的各段過渡，依開始時間排列。靜止時為空。 */
+        private var segments = emptyList<Segment>()
 
         /**
          * 中斷舊過渡並銜接新終點。
          *
          * @param from 中斷當刻的位置與姿態。
          * @param to 新的顯示終點。
-         * @param now 本次過渡開始時間。
+         * @param now 本次過渡開始時間。早於這個時間時牌停在 [from]。
          * @param ticks 過渡時長。
          * @param spec 沿用的路線、弧線高度、傾斜與旋轉曲線。為 null 時沒有弧線，直接平移。
          */
@@ -533,17 +565,55 @@ class PrivateHandLayout(tileSize: MahjongTileSize) {
             ticks: Int,
             spec: TileMotionAnimationSpec?,
         ) {
-            start = from
             target = to
-            startedAt = now
-            this.spec = TileMotionAnimationSpec(
-                durationTicks = ticks,
-                arcHeight = spec?.arcHeight ?: 0.0,
-                startPoseRotationDegrees = from.poseDegrees,
-                endPoseRotationDegrees = to.poseDegrees,
-                easeRotation = spec?.easeRotation ?: false,
-                liftCarryLower = spec?.liftCarryLower ?: false,
-                leanDegrees = spec?.leanDegrees ?: 0.0f,
+            segments = listOf(Segment.of(from, to, now, ticks, spec))
+        }
+
+        /**
+         * 好幾張牌分層越過其他牌時這張牌的過渡，順序見 [MahjongTileMotionTimings.ROW_ARC_STAGGER_TICKS]：依層數原地升起，
+         * 全部升起後橫移到新格位上方，讓位完成後落下。
+         *
+         * @param from 中斷當刻的位置與姿態。
+         * @param to 新的顯示終點。
+         * @param layer 這張牌的層數。
+         * @param layered 換位的時間與最上層的層數。
+         * @param height 這一層的提起高度。
+         * @param carrySpec 橫移時的路線與傾斜。
+         */
+        fun cross(
+            from: TileDisplayTransform,
+            to: TileDisplayTransform,
+            layer: Int,
+            layered: Pair<Double, Int>,
+            height: Double,
+            carrySpec: TileMotionAnimationSpec,
+        ) {
+            val (changedAt, topLayer) = layered
+            val raisedFrom = from.copy(position = from.position.copy(y = from.position.y + height))
+            val raisedTo = to.copy(position = to.position.copy(y = to.position.y + height))
+            target = to
+            segments = listOf(
+                Segment.of(
+                    from = from,
+                    to = raisedFrom,
+                    startedAt = changedAt + MahjongTileMotionTimings.rowCrossingTakeOffTick(layer),
+                    ticks = MahjongTileMotionTimings.ROW_CROSSING_LIFT_TICKS,
+                    spec = null,
+                ),
+                Segment.of(
+                    from = raisedFrom,
+                    to = raisedTo,
+                    startedAt = changedAt + MahjongTileMotionTimings.rowCrossingCarryStartTick(topLayer),
+                    ticks = MahjongTileMotionTimings.ROW_CROSSING_CARRY_TICKS,
+                    spec = carrySpec,
+                ),
+                Segment.of(
+                    from = raisedTo,
+                    to = to,
+                    startedAt = changedAt + MahjongTileMotionTimings.rowCrossingLowerStartTick(topLayer),
+                    ticks = MahjongTileMotionTimings.ROW_CROSSING_LOWER_TICKS,
+                    spec = null,
+                ),
             )
         }
 
@@ -553,9 +623,8 @@ class PrivateHandLayout(tileSize: MahjongTileSize) {
          * @param to 新的顯示終點。
          */
         fun snap(to: TileDisplayTransform) {
-            start = to
             target = to
-            spec = null
+            segments = emptyList()
         }
 
         /**
@@ -565,33 +634,85 @@ class PrivateHandLayout(tileSize: MahjongTileSize) {
          * @return 本人當下看見的位置與姿態。
          */
         fun sample(now: Double): TileDisplayTransform {
-            val activeSpec = spec ?: return target
+            val segment = segments.lastOrNull { now >= it.startedAt } ?: segments.firstOrNull() ?: return target
+            return segment.sample(now)
+        }
+
+        /**
+         * 判斷這張牌是否已到達終點。
+         *
+         * @param now 本幀世界時間。
+         * @return 未在過渡或已播放完成時為 true。
+         */
+        fun finished(now: Double): Boolean = segments.lastOrNull()?.let { now >= it.startedAt + it.spec.durationTicks } ?: true
+    }
+
+    /**
+     * 一段過渡。開始前牌停在 [from]。
+     *
+     * @property from 不可變起點，不能每幀用已衰減位移重建。
+     * @property to 這一段的終點。
+     * @property startedAt 開始時間。
+     * @property spec 動畫參數。
+     */
+    private class Segment(
+        val from: TileDisplayTransform,
+        val to: TileDisplayTransform,
+        val startedAt: Double,
+        val spec: TileMotionAnimationSpec,
+    ) {
+        /**
+         * 以同一套運動曲線產生這一段在 [now] 的位置與姿態。
+         *
+         * @param now 本幀世界時間。
+         * @return 這一刻的位置與姿態。
+         */
+        fun sample(now: Double): TileDisplayTransform {
             val offset = DiceAnimationVector(
-                x = start.position.x - target.position.x,
-                y = start.position.y - target.position.y,
-                z = start.position.z - target.position.z,
+                x = from.position.x - to.position.x,
+                y = from.position.y - to.position.y,
+                z = from.position.z - to.position.z,
             )
-            val yawDifference = ((start.yawDegrees - target.yawDegrees + 540.0f) % 360.0f) - 180.0f
-            val motion = TileMotionAnimation(activeSpec).frame(now - startedAt, offset, yawDifference)
+            val yawDifference = ((from.yawDegrees - to.yawDegrees + 540.0f) % 360.0f) - 180.0f
+            val motion = TileMotionAnimation(spec).frame(now - startedAt, offset, yawDifference)
             return TileDisplayTransform(
                 position = DiceAnimationVector(
-                    x = target.position.x + motion.offset.x,
-                    y = target.position.y + motion.offset.y,
-                    z = target.position.z + motion.offset.z,
+                    x = to.position.x + motion.offset.x,
+                    y = to.position.y + motion.offset.y,
+                    z = to.position.z + motion.offset.z,
                 ),
-                yawDegrees = target.yawDegrees + motion.yawOffsetDegrees,
+                yawDegrees = to.yawDegrees + motion.yawOffsetDegrees,
                 poseDegrees = motion.poseRotationDegrees,
                 lean = motion.lean,
             )
         }
 
-        /**
-         * 判斷這張牌是否已到達本段終點。
-         *
-         * @param now 本幀世界時間。
-         * @return 未在過渡或已播放完成時為 true。
-         */
-        fun finished(now: Double): Boolean = spec?.let { now >= startedAt + it.durationTicks } ?: true
+        companion object {
+            /**
+             * 建立一段過渡，姿態從 [from] 轉到 [to]。
+             *
+             * @param from 起點。
+             * @param to 終點。
+             * @param startedAt 開始時間。
+             * @param ticks 時長。
+             * @param spec 沿用的路線、弧線高度、傾斜與旋轉曲線。為 null 時沒有弧線，直接平移。
+             * @return 這一段過渡。
+             */
+            fun of(from: TileDisplayTransform, to: TileDisplayTransform, startedAt: Double, ticks: Int, spec: TileMotionAnimationSpec?): Segment = Segment(
+                from = from,
+                to = to,
+                startedAt = startedAt,
+                spec = TileMotionAnimationSpec(
+                    durationTicks = ticks,
+                    arcHeight = spec?.arcHeight ?: 0.0,
+                    startPoseRotationDegrees = from.poseDegrees,
+                    endPoseRotationDegrees = to.poseDegrees,
+                    easeRotation = spec?.easeRotation ?: false,
+                    liftCarryLower = spec?.liftCarryLower ?: false,
+                    leanDegrees = spec?.leanDegrees ?: 0.0f,
+                ),
+            )
+        }
     }
 
     /** 私人顯示使用的短過渡時間，不影響權威操作計時。 */

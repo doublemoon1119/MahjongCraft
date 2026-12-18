@@ -101,31 +101,18 @@ object PlannedTileMotionSteps {
                     steps += segment.animationSteps(toPose.rotationDegrees)
                 }
             }
-            TileMotionKind.FLIGHT, TileMotionKind.SLIDE, TileMotionKind.ARC -> {
-                val origin = checkNotNull(from)
-                steps += AnimationStep.Teleport(to.x, to.y, to.z, to.yaw)
-                steps += AnimationStep.Custom(toPose)
-                steps += AnimationStep.PlayMotion(
-                    durationTicks = TableStepMotionPlanner.durationTicks(motion),
-                    arcHeight = when (motion.kind) {
-                        TileMotionKind.FLIGHT -> MahjongTileMotionTimings.DISCARD_ARC_HEIGHT
-                        TileMotionKind.ARC -> MahjongTileMotionTimings.rowArcHeight(size)
-                        else -> 0.0
-                    },
-                    startOffsetX = origin.x - to.x,
-                    startOffsetY = origin.y - to.y,
-                    startOffsetZ = origin.z - to.z,
-                    startPoseRotationDegrees = fromPose.rotationDegrees,
-                    endPoseRotationDegrees = toPose.rotationDegrees,
-                    liftCarryLower = motion.kind == TileMotionKind.ARC,
-                    leanDegrees = if (motion.kind == TileMotionKind.ARC && toPose == TilePose.UPRIGHT) {
-                        MahjongTileMotionTimings.ROW_ARC_LEAN_DEGREES
-                    } else {
-                        0.0f
-                    },
-                    startYawOffsetDegrees = if (motion.kind == TileMotionKind.ARC) yawDelta(origin.yaw, to.yaw) else 0.0f,
-                )
+            TileMotionKind.ARC -> steps += if (motion.rowTopCrossingLayer > 0) {
+                layeredCrossing(motion, startGameTime, size)
+            } else {
+                visibleMove(motion, startGameTime, size, delay = 0)
             }
+            // 同一排有好幾張牌分層越過時，讓位的牌等它們都升起後才平移，在它們落下前讓出格位。
+            TileMotionKind.FLIGHT, TileMotionKind.SLIDE -> steps += visibleMove(
+                motion = motion,
+                startGameTime = startGameTime,
+                size = size,
+                delay = if (motion.rowTopCrossingLayer > 0) MahjongTileMotionTimings.rowCrossingCarryStartTick(motion.rowTopCrossingLayer) else 0,
+            )
             TileMotionKind.TURN -> {
                 steps += AnimationStep.Custom(toPose)
                 steps += AnimationStep.PlayMotion(
@@ -141,6 +128,103 @@ object PlannedTileMotionSteps {
         }
         if (playLandingSound) steps += landingSounds(motion, endGameTime)
         return steps
+    }
+
+    /**
+     * 一段連續可見的移動：拋物線、平移，或只有一張牌越過其他牌時的弧線。
+     *
+     * @param motion 規劃好的動作。
+     * @param startGameTime 動作開始的絕對遊戲 tick。
+     * @param size 桌上的牌大小。
+     * @param delay 晚開始的 tick 數，這段時間牌停在原位。
+     * @return 依序播放的步驟。
+     */
+    private fun visibleMove(motion: PlannedTileMotion, startGameTime: Long, size: MahjongTileSize, delay: Int): List<AnimationStep<TilePose>> {
+        val to = motion.to
+        val toPose = motion.toPose
+        val origin = checkNotNull(motion.from)
+        val fromPose = motion.fromPose ?: toPose
+        val arc = motion.kind == TileMotionKind.ARC
+        return buildList {
+            if (delay > 0) add(AnimationStep.WaitUntil(startGameTime + delay))
+            add(AnimationStep.Teleport(to.x, to.y, to.z, to.yaw))
+            add(AnimationStep.Custom(toPose))
+            add(
+                element = AnimationStep.PlayMotion(
+                    durationTicks = TableStepMotionPlanner.durationTicks(motion) - delay,
+                    arcHeight = when (motion.kind) {
+                        TileMotionKind.FLIGHT -> MahjongTileMotionTimings.DISCARD_ARC_HEIGHT
+                        TileMotionKind.ARC -> MahjongTileMotionTimings.rowArcHeight(size)
+                        else -> 0.0
+                    },
+                    startOffsetX = origin.x - to.x,
+                    startOffsetY = origin.y - to.y,
+                    startOffsetZ = origin.z - to.z,
+                    startPoseRotationDegrees = fromPose.rotationDegrees,
+                    endPoseRotationDegrees = toPose.rotationDegrees,
+                    liftCarryLower = arc,
+                    leanDegrees = if (arc && toPose == TilePose.UPRIGHT) MahjongTileMotionTimings.ROW_ARC_LEAN_DEGREES else 0.0f,
+                    startYawOffsetDegrees = if (arc) yawDelta(origin.yaw, to.yaw) else 0.0f,
+                ),
+            )
+        }
+    }
+
+    /**
+     * 同一排有好幾張牌一起越過其他牌時，其中一張的動作，順序見 [MahjongTileMotionTimings.ROW_ARC_STAGGER_TICKS]：
+     * 依層數起飛、原地升到這一層的高度，等全部升起後橫移到新格位上方，讓位完成後落下。
+     *
+     * @param motion 規劃好的 [TileMotionKind.ARC] 動作。
+     * @param startGameTime 這一排動作開始的絕對遊戲 tick。
+     * @param size 桌上的牌大小。
+     * @return 依序播放的步驟。
+     */
+    private fun layeredCrossing(motion: PlannedTileMotion, startGameTime: Long, size: MahjongTileSize): List<AnimationStep<TilePose>> {
+        val to = motion.to
+        val toPose = motion.toPose
+        val origin = checkNotNull(motion.from)
+        val pose = toPose.rotationDegrees
+        val height = MahjongTileMotionTimings.rowArcHeight(size, motion.crossingLayer)
+        val topLayer = motion.rowTopCrossingLayer
+        return listOf(
+            AnimationStep.WaitUntil(startGameTime + MahjongTileMotionTimings.rowCrossingTakeOffTick(motion.crossingLayer)),
+            AnimationStep.Teleport(origin.x, origin.y + height, origin.z, origin.yaw),
+            AnimationStep.Custom(toPose),
+            AnimationStep.PlayMotion(
+                durationTicks = MahjongTileMotionTimings.ROW_CROSSING_LIFT_TICKS,
+                arcHeight = 0.0,
+                startOffsetX = 0.0,
+                startOffsetY = -height,
+                startOffsetZ = 0.0,
+                startPoseRotationDegrees = pose,
+                endPoseRotationDegrees = pose,
+            ),
+            AnimationStep.WaitUntil(startGameTime + MahjongTileMotionTimings.rowCrossingCarryStartTick(topLayer)),
+            AnimationStep.Teleport(to.x, to.y + height, to.z, to.yaw),
+            AnimationStep.PlayMotion(
+                durationTicks = MahjongTileMotionTimings.ROW_CROSSING_CARRY_TICKS,
+                arcHeight = 0.0,
+                startOffsetX = origin.x - to.x,
+                startOffsetY = origin.y - to.y,
+                startOffsetZ = origin.z - to.z,
+                startPoseRotationDegrees = pose,
+                endPoseRotationDegrees = pose,
+                liftCarryLower = true,
+                leanDegrees = if (toPose == TilePose.UPRIGHT) MahjongTileMotionTimings.ROW_ARC_LEAN_DEGREES else 0.0f,
+                startYawOffsetDegrees = yawDelta(origin.yaw, to.yaw),
+            ),
+            AnimationStep.WaitUntil(startGameTime + MahjongTileMotionTimings.rowCrossingLowerStartTick(topLayer)),
+            AnimationStep.Teleport(to.x, to.y, to.z, to.yaw),
+            AnimationStep.PlayMotion(
+                durationTicks = MahjongTileMotionTimings.ROW_CROSSING_LOWER_TICKS,
+                arcHeight = 0.0,
+                startOffsetX = 0.0,
+                startOffsetY = height,
+                startOffsetZ = 0.0,
+                startPoseRotationDegrees = pose,
+                endPoseRotationDegrees = pose,
+            ),
+        )
     }
 
     /**

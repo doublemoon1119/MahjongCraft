@@ -18,6 +18,10 @@ import kotlin.uuid.Uuid
  * @property fromPose 這一步開始時的姿態。[TileMotionKind.PLACE] 或 [TileMotionKind.DROP] 時為 null。
  * @property toPose 這一步結束時的姿態。
  * @property passingLane [TileMotionKind.PASS] 沿著繞行的走道。其他動作為 null。
+ * @property crossingLayer [TileMotionKind.ARC] 在同一排一起越過其他牌的牌之中的層數，見 [TableStepMotionPlanner.crossingLayers]。
+ *   其他動作為 0。
+ * @property rowTopCrossingLayer 落在同一排的 [TileMotionKind.ARC] 之中最上層的層數。大於 0 時這一排的
+ *   [TileMotionKind.ARC] 與 [TileMotionKind.SLIDE] 依 [MahjongTileMotionTimings.ROW_ARC_STAGGER_TICKS] 說明的順序播放。
  */
 data class PlannedTileMotion(
     val tileId: Uuid,
@@ -29,4 +33,6 @@ data class PlannedTileMotion(
     val fromPose: TilePose?,
     val toPose: TilePose,
     val passingLane: PassingLane? = null,
+    val crossingLayer: Int = 0,
+    val rowTopCrossingLayer: Int = 0,
 )

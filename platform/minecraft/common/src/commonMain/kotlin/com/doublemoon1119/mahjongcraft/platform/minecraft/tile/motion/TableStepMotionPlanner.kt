@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion
 
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.ArrangedTile
+import kotlin.math.hypot
 import kotlin.uuid.Uuid
 
 /**
@@ -12,6 +13,7 @@ import kotlin.uuid.Uuid
  *   （[TileMotionKind.INTO_LANE]、[TileMotionKind.OUT_OF_LANE]）。
  * - 一步的時長依動作決定：交給其他玩家的牌依路線長度，其他動作依種類固定。
  * - 同一排內換位置的牌，能維持原本前後順序的最多一組牌平移，其餘越過其他牌的牌以弧線從上方越過。
+ *   有好幾張一起越過時分層錯開高度與起飛時間，見 [crossingLayers]。
  * - 同一步的動作分成三段依序播放（[TileMotionPhase]）：先離開，再讓位，最後從牌牆摸進來或從走道放回手牌的牌落下。
  * - 同一段內的動作同時開始。
  */
@@ -35,7 +37,7 @@ object TableStepMotionPlanner {
         dropsOnArrival: (Uuid) -> Boolean = { false },
     ): List<PlannedTileMotion> {
         val sliding = previous?.let { slidingTileIds(it, next) }.orEmpty()
-        return next.values.mapNotNull { after ->
+        val motions = next.values.mapNotNull { after ->
             if (after.tileId in excludedTileIds) return@mapNotNull null
             val before = previous?.get(after.tileId)
                 ?: return@mapNotNull PlannedTileMotion(
@@ -61,7 +63,35 @@ object TableStepMotionPlanner {
                 passingLane = if (kind == TileMotionKind.PASS) after.passingLane else null,
             )
         }
+        val layers = motions.filter { it.kind == TileMotionKind.ARC }.groupBy { it.toRow }.values.flatMap { crossing ->
+            crossingLayers(
+                distances = crossing.associate { motion ->
+                    val from = checkNotNull(motion.from)
+                    motion.tileId to hypot(motion.to.x - from.x, motion.to.z - from.z)
+                },
+            ).entries
+        }.associate { it.key to it.value }
+        val topLayers = motions.filter { it.tileId in layers }.groupBy { it.toRow }.mapValues { (_, crossing) -> crossing.maxOf { layers.getValue(it.tileId) } }
+        return motions.map { motion ->
+            val topLayer = topLayers[motion.toRow]?.takeIf { motion.kind == TileMotionKind.ARC || motion.kind == TileMotionKind.SLIDE } ?: 0
+            motion.copy(crossingLayer = layers[motion.tileId] ?: 0, rowTopCrossingLayer = topLayer)
+        }
     }
+
+    /**
+     * 同一排一起越過其他牌的牌各自的層數。移動距離短的在下層，先起飛；距離長的在上層，飛得較高、較晚起飛。
+     * 移動距離相同時依牌的識別碼排序，結果不受輸入順序影響。
+     *
+     * - 第幾層決定提起高度與起飛的時間，見 [MahjongTileMotionTimings.rowArcHeight] 與 [MahjongTileMotionTimings.ROW_ARC_STAGGER_TICKS]。
+     * - 只有一張時在第 0 層，與沒有分層相同。
+     *
+     * @param distances 每張越過其他牌的牌的移動距離。單位只要彼此一致即可，例如格數或方塊距離。
+     * @return 每張牌的層數，從 0 開始。
+     */
+    fun crossingLayers(distances: Map<Uuid, Double>): Map<Uuid, Int> = distances.entries
+        .sortedWith(compareBy<Map.Entry<Uuid, Double>> { it.value }.thenBy { it.key.toString() })
+        .withIndex()
+        .associate { (layer, entry) -> entry.key to layer }
 
     /**
      * 一個動作播完需要的時間。交給其他玩家的牌依路線長度決定，其他動作依種類固定。
@@ -76,8 +106,16 @@ object TableStepMotionPlanner {
             MahjongTileMotionTimings.DRAW_LIFT_DURATION_TICKS + MahjongTileMotionTimings.DRAW_SNAP_GAP_TICKS +
                 MahjongTileMotionTimings.DRAW_DROP_DURATION_TICKS
         TileMotionKind.FLIGHT -> MahjongTileMotionTimings.DISCARD_FLIGHT_DURATION_TICKS
-        TileMotionKind.SLIDE -> TileMotionAnimationSpec.DEFAULT_DURATION_TICKS
-        TileMotionKind.ARC -> MahjongTileMotionTimings.ROW_ARC_DURATION_TICKS
+        TileMotionKind.SLIDE -> if (motion.rowTopCrossingLayer > 0) {
+            MahjongTileMotionTimings.rowCrossingLowerStartTick(motion.rowTopCrossingLayer)
+        } else {
+            TileMotionAnimationSpec.DEFAULT_DURATION_TICKS
+        }
+        TileMotionKind.ARC -> if (motion.rowTopCrossingLayer > 0) {
+            MahjongTileMotionTimings.rowCrossingEndTick(motion.rowTopCrossingLayer)
+        } else {
+            MahjongTileMotionTimings.ROW_ARC_DURATION_TICKS
+        }
         TileMotionKind.TURN -> MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS
         TileMotionKind.PASS -> PassingLanePath.durationTicks(checkNotNull(motion.from), motion.to, checkNotNull(motion.passingLane))
     }

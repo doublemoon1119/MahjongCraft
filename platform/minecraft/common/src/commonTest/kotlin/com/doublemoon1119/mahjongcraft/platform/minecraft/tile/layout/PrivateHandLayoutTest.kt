@@ -233,6 +233,52 @@ class PrivateHandLayoutTest {
         assertTrue(crossing.getValue(thirdId).lean.degrees != 0.0f, "The tile keeps leaning toward its slot.")
     }
 
+    /**
+     * 理牌時好幾張牌一起越過其他牌、彼此還要對調順序：移動格數少的先升起、飛得較低，格數多的晚升起、飛得較高。
+     * 讓位的牌等它們都升起才平移，讓完後它們才落下，彼此不會碰撞。
+     */
+    @Test
+    fun `tiles crossing the hand together fly in layers`() {
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
+        val fourthId = Uuid.parse("00000000-0000-0000-0000-000000000004")
+        val fifthId = Uuid.parse("00000000-0000-0000-0000-000000000005")
+        val inputs = transforms(
+            firstId to transform(0.0),
+            secondId to transform(1.0),
+            thirdId to transform(2.0),
+            fourthId to transform(3.0),
+            fifthId to transform(4.0),
+        )
+        layout.update(
+            time = 0.0,
+            standingOrder = listOf(firstId, secondId, thirdId, fourthId, fifthId),
+            drawnId = null,
+            inputs = inputs,
+            releaseHand = false,
+            unsortedIds = listOf(fourthId, fifthId),
+        )
+        // 第五張移四格到最前面，第四張移一格；兩張彼此對調，其餘三張往右讓位。
+        val sorted = listOf(fifthId, firstId, fourthId, secondId, thirdId)
+        fun at(time: Double) = layout.update(time = 1.0 + time, standingOrder = sorted, drawnId = null, inputs = inputs, releaseHand = false)
+        at(0.0)
+
+        val lowerRising = at(MahjongTileMotionTimings.ROW_ARC_STAGGER_TICKS / 2.0)
+        assertTrue(lowerRising.getValue(fourthId).position.y > 0.0, "The shorter move takes off first.")
+        assertEquals(transform(4.0), lowerRising.getValue(fifthId), "The longer move waits before taking off.")
+        val carryStart = MahjongTileMotionTimings.rowCrossingCarryStartTick(1).toDouble()
+        val beforeCarry = at(carryStart - 0.5)
+        assertEquals(transform(2.0), beforeCarry.getValue(thirdId), "The hand makes room only once the crossing tiles are up.")
+
+        val lowerStart = MahjongTileMotionTimings.rowCrossingLowerStartTick(1).toDouble()
+        val carrying = at((carryStart + lowerStart) / 2.0)
+        assertTrue(carrying.getValue(fifthId).position.y > carrying.getValue(fourthId).position.y, "The longer move flies above the shorter one.")
+        val lowering = at(lowerStart)
+        assertEquals(transform(4.0).position.x, lowering.getValue(thirdId).position.x, 0.000001, "The hand has made room before the tiles come down.")
+
+        val landed = at(MahjongTileMotionTimings.rowCrossingEndTick(1).toDouble())
+        sorted.forEachIndexed { slot, id -> assertEquals(transform(slot.toDouble()), landed.getValue(id)) }
+    }
+
     /** 這一步才從牌牆進來的牌先佔格位、不顯示在手牌。落下時才接管，飛進自己的格位。 */
     @Test
     fun `tile still in the wall reserves its slot until it lands`() {

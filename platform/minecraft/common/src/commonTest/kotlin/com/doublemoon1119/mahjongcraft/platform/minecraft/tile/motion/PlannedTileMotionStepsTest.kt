@@ -87,6 +87,50 @@ class PlannedTileMotionStepsTest {
         }
     }
 
+    /**
+     * 分層越過其他牌的牌依層數起飛、原地升到這一層的高度，全部升起後才橫移，讓位完成後落下，落下的時間與規劃的時長一致。
+     */
+    @Test
+    fun `a layered crossing lifts, waits for the others, carries and lowers`() {
+        val layered = motion(TileMotionKind.ARC, TileRegion.HAND, TileRegion.HAND, TilePose.UPRIGHT, TilePose.UPRIGHT)
+            .copy(crossingLayer = 1, rowTopCrossingLayer = 2)
+
+        val steps = PlannedTileMotionSteps.steps(layered, START, MahjongTileSize.BASE)
+
+        val waits = steps.filterIsInstance<AnimationStep.WaitUntil>().map { it.gameTime }
+        assertEquals(
+            expected = listOf(
+                START,
+                START + MahjongTileMotionTimings.rowCrossingTakeOffTick(1),
+                START + MahjongTileMotionTimings.rowCrossingCarryStartTick(2),
+                START + MahjongTileMotionTimings.rowCrossingLowerStartTick(2),
+            ),
+            actual = waits,
+        )
+        val (lift, carry, lower) = steps.filterIsInstance<AnimationStep.PlayMotion>()
+        val height = MahjongTileMotionTimings.rowArcHeight(MahjongTileSize.BASE, 1)
+        assertEquals(-height, lift.startOffsetY, 0.000001)
+        assertTrue(carry.liftCarryLower)
+        assertEquals(0.0, carry.arcHeight)
+        assertEquals(height, lower.startOffsetY, 0.000001)
+        assertEquals(
+            expected = START + TableStepMotionPlanner.durationTicks(layered),
+            actual = START + MahjongTileMotionTimings.rowCrossingLowerStartTick(2) + lower.durationTicks,
+        )
+    }
+
+    /** 同一排有牌分層越過時，讓位的牌等它們都升起才平移，在它們開始落下時讓完。 */
+    @Test
+    fun `sliding waits until the layered tiles are up`() {
+        val sliding = motion(TileMotionKind.SLIDE, TileRegion.HAND, TileRegion.HAND, TilePose.UPRIGHT, TilePose.UPRIGHT).copy(rowTopCrossingLayer = 2)
+
+        val steps = PlannedTileMotionSteps.steps(sliding, START, MahjongTileSize.BASE)
+
+        val carryStart = MahjongTileMotionTimings.rowCrossingCarryStartTick(2)
+        assertEquals(START + carryStart, steps.filterIsInstance<AnimationStep.WaitUntil>().last().gameTime)
+        assertEquals(MahjongTileMotionTimings.rowCrossingLowerStartTick(2) - carryStart, steps.filterIsInstance<AnimationStep.PlayMotion>().single().durationTicks)
+    }
+
     /** 一步之中先離開、再讓位、最後摸牌落下。一起落到同一排的牌只有一張播放落地聲。 */
     @Test
     fun `a step starts each phase after the previous one and plays one sound per landing row`() {

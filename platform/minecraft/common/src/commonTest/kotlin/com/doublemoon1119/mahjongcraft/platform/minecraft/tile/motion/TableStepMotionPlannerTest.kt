@@ -97,6 +97,54 @@ class TableStepMotionPlannerTest {
         listOf(a, b, c).forEach { assertEquals(TileMotionKind.SLIDE, kinds[it]) }
     }
 
+    /**
+     * 同一排有好幾張牌一起越過其他牌、彼此還要對調順序時分層：移動距離短的在下層，距離長的在上層。
+     * 這一排的弧線與平移都記下最上層，弧線播到全部落下，平移播到開始落下為止。
+     */
+    @Test
+    fun `tiles crossing the row together are layered by distance`() {
+        val (a, b, c, d, e) = List(5) { Uuid.random() }
+        val previous = arrangement(
+            arranged(a, hand, 0, x = 0.0),
+            arranged(b, hand, 1, x = 1.0),
+            arranged(c, hand, 2, x = 2.0),
+            arranged(d, hand, 3, x = 3.0),
+            arranged(e, hand, 4, x = 4.0),
+        )
+        // d 與 e 都移到前面，而且彼此對調：e 移四格、d 移兩格。
+        val next = arrangement(
+            arranged(e, hand, 0, x = 0.0),
+            arranged(a, hand, 1, x = 1.0),
+            arranged(d, hand, 2, x = 2.0),
+            arranged(b, hand, 3, x = 3.0),
+            arranged(c, hand, 4, x = 4.0),
+        )
+
+        val motions = TableStepMotionPlanner.plan(previous, next).associateBy { it.tileId }
+
+        assertEquals(TileMotionKind.ARC, motions.getValue(d).kind)
+        assertEquals(TileMotionKind.ARC, motions.getValue(e).kind)
+        assertEquals(0, motions.getValue(d).crossingLayer)
+        assertEquals(1, motions.getValue(e).crossingLayer)
+        assertEquals(0, motions.getValue(a).crossingLayer)
+        listOf(a, b, c, d, e).forEach { assertEquals(1, motions.getValue(it).rowTopCrossingLayer) }
+        assertEquals(MahjongTileMotionTimings.rowCrossingEndTick(1), TableStepMotionPlanner.durationTicks(motions.getValue(e)))
+        assertEquals(MahjongTileMotionTimings.rowCrossingEndTick(1), TableStepMotionPlanner.durationTicks(motions.getValue(d)))
+        assertEquals(MahjongTileMotionTimings.rowCrossingLowerStartTick(1), TableStepMotionPlanner.durationTicks(motions.getValue(a)))
+    }
+
+    /** 層數依移動距離排列，距離相同時依識別碼排列，與輸入順序無關。 */
+    @Test
+    fun `crossing layers do not depend on input order`() {
+        val first = Uuid.parse("00000000-0000-0000-0000-000000000001")
+        val second = Uuid.parse("00000000-0000-0000-0000-000000000002")
+        val far = Uuid.parse("00000000-0000-0000-0000-000000000003")
+
+        val layers = TableStepMotionPlanner.crossingLayers(linkedMapOf(far to 5.0, second to 2.0, first to 2.0))
+
+        assertEquals(mapOf(first to 0, second to 1, far to 2), layers)
+    }
+
     /** 位置沒變只改姿態時翻面。位置與姿態都沒變時沒有動作。 */
     @Test
     fun `pose changes turn in place and unchanged tiles are skipped`() {

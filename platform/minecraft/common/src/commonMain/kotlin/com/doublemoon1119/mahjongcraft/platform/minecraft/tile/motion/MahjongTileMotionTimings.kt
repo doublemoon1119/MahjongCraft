@@ -176,6 +176,66 @@ object MahjongTileMotionTimings {
     /** 同一排內越過其他牌的時長：提起、沿上緣滑行、落下插入。 */
     const val ROW_ARC_DURATION_TICKS: Int = 12
 
+    /**
+     * 同一排有多張牌一起越過其他牌時，每高一層晚起飛的時間，見 [TableStepMotionPlanner.crossingLayers]。
+     *
+     * 這時整排依序播放，彼此不會碰撞：
+     * 1. 越過其他牌的牌從下層開始依序原地升起，在空中等候。
+     * 2. 全部升起後一起橫移到新格位上方，讓位的牌同時平移。
+     * 3. 橫移與讓位都完成後一起落下。
+     */
+    const val ROW_ARC_STAGGER_TICKS: Int = 3
+
+    /** 同一排有多張牌一起越過其他牌時，每張牌原地升起的時長。 */
+    const val ROW_CROSSING_LIFT_TICKS: Int = 3
+
+    /** 同一排有多張牌一起越過其他牌時，橫移與讓位的時長。 */
+    const val ROW_CROSSING_CARRY_TICKS: Int = 8
+
+    /** 同一排有多張牌一起越過其他牌時，最後一起落下的時長。 */
+    const val ROW_CROSSING_LOWER_TICKS: Int = 3
+
+    /**
+     * 同一排第 [layer] 層越過其他牌時的提起高度：每高一層多一個牌高，從下一層的牌上方越過。
+     *
+     * @param size 桌上的牌大小。
+     * @param layer 層數，從 0 開始。
+     * @return 提起高度。
+     */
+    fun rowArcHeight(size: MahjongTileSize, layer: Int): Double = rowArcHeight(size) + layer * size.height
+
+    /**
+     * 第 [layer] 層的牌相對這一排動作開始時起飛的時間。
+     *
+     * @param layer 層數，從 0 開始。
+     * @return 起飛的 tick。
+     */
+    fun rowCrossingTakeOffTick(layer: Int): Int = layer * ROW_ARC_STAGGER_TICKS
+
+    /**
+     * 最上層是 [topLayer] 時，全部升起、開始橫移與讓位的時間，相對這一排動作開始。
+     *
+     * @param topLayer 這一排最上層的層數，大於 0。
+     * @return 開始橫移的 tick。
+     */
+    fun rowCrossingCarryStartTick(topLayer: Int): Int = rowCrossingTakeOffTick(topLayer) + ROW_CROSSING_LIFT_TICKS
+
+    /**
+     * 最上層是 [topLayer] 時，橫移與讓位完成、開始落下的時間，相對這一排動作開始。
+     *
+     * @param topLayer 這一排最上層的層數，大於 0。
+     * @return 開始落下的 tick。
+     */
+    fun rowCrossingLowerStartTick(topLayer: Int): Int = rowCrossingCarryStartTick(topLayer) + ROW_CROSSING_CARRY_TICKS
+
+    /**
+     * 最上層是 [topLayer] 時，越過其他牌的牌全部落下的時間，相對這一排動作開始。
+     *
+     * @param topLayer 這一排最上層的層數，大於 0。
+     * @return 落下完成的 tick。
+     */
+    fun rowCrossingEndTick(topLayer: Int): Int = rowCrossingLowerStartTick(topLayer) + ROW_CROSSING_LOWER_TICKS
+
     /** 交給其他玩家的牌從走道升起或落下的時長。 */
     const val PASS_LIFT_DURATION_TICKS: Int = 4
 
