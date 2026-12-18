@@ -26,6 +26,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.deliv
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.overlay.PersistentTableOverlayCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.TileAnimationSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.spawnTableTile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.WorldTickWaiter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.settlement.findTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongPlayerAreaPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrder
@@ -68,6 +69,7 @@ import kotlin.uuid.Uuid
  * @property tableStateDelivery 在呈現排定時捕捉桌子來源，手牌排列以這個來源寫入。
  * @property timedWork 擲骰結束時更新局況。
  * @property roundAndPlayerInfo 交付局況與玩家資訊。
+ * @property worldTickWaiter 等待發牌可以擺放的世界 tick。
  */
 class OpeningInitialDeal(
     private val serverHolder: ServerHolder,
@@ -87,6 +89,7 @@ class OpeningInitialDeal(
     private val tableStateDelivery: TableStateDelivery,
     private val timedWork: TimedPresentationWork,
     private val roundAndPlayerInfo: RoundAndPlayerInfoPresentation,
+    private val worldTickWaiter: WorldTickWaiter,
 ) {
     /** 略過與呈現失敗的診斷記錄。 */
     private val logger = mahjongCraftLogger(OpeningInitialDeal::class)
@@ -168,7 +171,9 @@ class OpeningInitialDeal(
      *   - 錨點：牌牆開始、清牆完成或失敗的時間；失敗沒有時間時取現在。
      *   - 落地時長只在實體牌牆時計入。
      *   - 擲骰時長在沒有擲骰、沒有擲骰項目、擲骰此刻已失敗或牌牆失敗時為 0，其他計入完整時長；之後擲骰才失敗時不改變時間軸。
-     * - 等 holds 與牌牆結果之後的寫入在一個效果區段內，條件是仍是這個開局。
+     * - 等 holds 與牌牆結果之後，再等到 [OpeningPresentationTicks.earliestDealTick] 才擺放。發牌動畫的開始時間以錨點計算，
+     *   不受晚擺放影響；沒有實體牌牆又沒有擲骰時，發牌動畫跟著晚一個 tick 開始。
+     * - 擺放的寫入在一個效果區段內，條件是仍是這個開局。
      *
      * @param context 項目的佇列環境。
      * @param control 開局控制。
@@ -184,6 +189,9 @@ class OpeningInitialDeal(
         awaitHolds()
         val wall = control.wall.await()
         val server = context.world.server
+        OpeningPresentationTicks.earliestDealTick(wall)?.let { tick ->
+            tableContexts.resolve(server, control.venueId, "publishInitialDeal")?.let { resolved -> worldTickWaiter.await(resolved.world, tick) }
+        }
         lifecycle.ownedEffect(context, control) { presentDeal(server, control, deal, wall) }
     }
 

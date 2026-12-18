@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.state.PresentationBatch
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.state.TablePropRestoreDebts
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.state.TableTileArranger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.WorldTickWaiter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPresentation
@@ -39,6 +40,7 @@ import kotlin.uuid.Uuid
  * @property tablePropPresenter 規則桌面物件的桌中央預約。
  * @property restoreDebts 桌中央預約移除物件後欠重擺的桌子。
  * @property arranger 依桌況算出牌牆的桌邊對應與牌的尺寸。
+ * @property worldTickWaiter 等待牌牆可以擺放的世界 tick。
  */
 class OpeningWallPresentation(
     private val serverHolder: ServerHolder,
@@ -50,6 +52,7 @@ class OpeningWallPresentation(
     private val tablePropPresenter: TablePropPresenter,
     private val restoreDebts: TablePropRestoreDebts,
     private val arranger: TableTileArranger,
+    private val worldTickWaiter: WorldTickWaiter,
 ) {
     /** 略過與呈現失敗的診斷記錄。 */
     private val logger = mahjongCraftLogger(OpeningWallPresentation::class)
@@ -98,8 +101,10 @@ class OpeningWallPresentation(
                 revealedTileIds = revealedTileIds,
             )
         }
+        // 各維度共用同一個遊戲時間，所以送出時讀主世界即可。
+        val publishedTick = serverHolder.current()?.overworld()?.gameTime
         when {
-            isNewOpening -> publishOpeningWall(gameId, matchId, openingGeneration, roundSerial, content)
+            isNewOpening -> publishOpeningWall(gameId, matchId, openingGeneration, roundSerial, content, publishedTick)
             content == null -> ownership.launch(
                 venueId = gameId,
                 matchId = matchId,
@@ -143,8 +148,16 @@ class OpeningWallPresentation(
      * @param openingGeneration 開局世代。
      * @param roundSerial 開局的局。
      * @param content 實體牌牆的內容。沒有實體牌牆時為 null。
+     * @param publishedTick 送出開局時的世界 tick。伺服器沒有執行時為 null，不等待。
      */
-    private fun publishOpeningWall(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, content: WallContent?) {
+    private fun publishOpeningWall(
+        gameId: Uuid,
+        matchId: Uuid,
+        openingGeneration: Long,
+        roundSerial: Int,
+        content: WallContent?,
+        publishedTick: Long?,
+    ) {
         val reservation = AtomicReference<RetirementObligation?>()
         var admitted: OpeningControl? = null
         val accepted = ownership.submitOpening(gameId, matchId, "publishWallStructure", blocksTable = true) {
@@ -155,7 +168,7 @@ class OpeningWallPresentation(
             }
             admitted = control
             OpeningAdmission(
-                body = { context, awaitHolds -> runOpeningWall(context, control, content, reservation, awaitHolds) },
+                body = { context, awaitHolds -> runOpeningWall(context, control, content, reservation, publishedTick, awaitHolds) },
                 settlement = listOf(
                     PresentationSettlementAction("fail the wall outcome", worldAffine = false) {
                         control.wall.complete(WallOutcome.Failed(time = null))
@@ -193,11 +206,13 @@ class OpeningWallPresentation(
 
     /**
      * 開局牌牆項目的本體。等座位之前與 holds 之後各一個效果區段，條件是仍是這個開局；兩次等待之間只讀確認。
+     * holds 之後再等到 [OpeningPresentationTicks.earliestWallTick] 才擺放牌牆。
      *
      * @param context 項目的佇列環境。
      * @param control 開局控制。
      * @param content 實體牌牆的內容。沒有實體牌牆時為 null。
      * @param reservation 牌牆持有、尚未交給擲骰的桌中央預約。
+     * @param publishedTick 送出開局時的世界 tick。為 null 時不等待。
      * @param awaitHolds 等待 holds。
      */
     private suspend fun runOpeningWall(
@@ -205,6 +220,7 @@ class OpeningWallPresentation(
         control: OpeningControl,
         content: WallContent?,
         reservation: AtomicReference<RetirementObligation?>,
+        publishedTick: Long?,
         awaitHolds: suspend () -> Unit,
     ) {
         val server = context.world.server
@@ -225,6 +241,11 @@ class OpeningWallPresentation(
         control.seat.await()
         if (lifecycle.ownedOpening(control) == null) return
         awaitHolds()
+        publishedTick?.let { tick ->
+            tableContexts.resolve(server, control.venueId, "publishWallStructure")?.let { resolved ->
+                worldTickWaiter.await(resolved.world, OpeningPresentationTicks.earliestWallTick(tick))
+            }
+        }
         lifecycle.ownedEffect(context, control) { game -> presentOpeningWall(server, control, game, content, reservation) }
     }
 
