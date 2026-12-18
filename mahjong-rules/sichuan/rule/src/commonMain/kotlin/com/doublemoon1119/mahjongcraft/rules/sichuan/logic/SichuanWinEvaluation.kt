@@ -4,7 +4,9 @@ import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanOpeningDiscards
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanVariant
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.scoring.SichuanFanType
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.scoring.SichuanHandValueCalculator
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.scoring.SichuanHandValueContextCalculator
@@ -15,9 +17,9 @@ import kotlin.uuid.Uuid
 /**
  * 從權威桌況判斷和牌情境並計番，供合法動作、放過和牌與正式結算共用同一套判斷。
  *
- * @param config 規則設定。
+ * @property config 規則設定。
  */
-internal class SichuanWinEvaluation(config: SichuanRuleConfig) {
+internal class SichuanWinEvaluation(private val config: SichuanRuleConfig) {
     private val contextCalculator = SichuanHandValueContextCalculator()
     private val handValueCalculator = SichuanHandValueCalculator(config)
 
@@ -55,7 +57,7 @@ internal class SichuanWinEvaluation(config: SichuanRuleConfig) {
      * - 槓上開花：自摸，而且自己最近的動作是槓後補摸。
      * - 槓上炮：和別人的牌，而且打出者最近的動作是槓、補摸、打牌。
      * - 海底：牌牆已經摸完。
-     * - 天胡：莊家還沒打過牌就自摸。地胡：閒家還沒打過牌、全桌沒有人碰槓就自摸。
+     * - 天胡：莊家還沒打過牌就自摸。地胡：閒家還沒打過牌、全桌沒有人碰槓就自摸。打三張玩法開局打出的三張不算。
      *
      * @param tableState 和牌前的權威桌況。
      * @param player 和牌的玩家。
@@ -78,7 +80,8 @@ internal class SichuanWinEvaluation(config: SichuanRuleConfig) {
             discarderActions.lastOrNull() is GameAction.Discard &&
             discarderActions.dropLast(1).lastOrNull() == GameAction.Draw &&
             discarderActions.dropLast(2).lastOrNull() is GameAction.Kan
-        val isOpening = isTsumo && player.discardPile.entries.isEmpty() && tableState.players.all { it.hand.melds.isEmpty() }
+        val openingDiscards = if (config.variant == SichuanVariant.DISCARD_THREE) SichuanOpeningDiscards.COUNT else 0
+        val isOpening = isTsumo && player.discardPile.entries.size == openingDiscards && tableState.players.all { it.hand.melds.isEmpty() }
         val openingWin = when {
             !isOpening -> null
             player.id == tableState.dealerPlayerId -> SichuanFanType.HEAVENLY_WIN
