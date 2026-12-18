@@ -62,6 +62,14 @@ class DecisionTextResolver(
         ?.let(Component::translatable)
 
     /**
+     * 規則選擇步驟的名稱，說明玩家正在做什麼選擇，例如「選三張同花色的牌交給下家」。
+     *
+     * @param stepId 規則選擇步驟 ID。
+     * @return 本地化名稱。規則沒有登記時為 null。
+     */
+    fun ruleDecisionStepName(stepId: String): Component? = ruleDecisionDisplayNames.find(stepId)?.let(Component::translatable)
+
+    /**
      * 取得操作卡中央的簡短說明。
      *
      * @param ruleModuleId 決策所屬規則。null 時使用中立用語。

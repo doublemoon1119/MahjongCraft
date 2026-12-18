@@ -65,7 +65,7 @@ class CompactDecisionHudTest {
     /** 只有規則選擇的 prompt 仍算需要玩家選擇。 */
     @Test
     fun `treats a rule decision only prompt as interactive`() {
-        val prompt = PlayerDecisionPromptDto(matchId = null, decisionKey = DECISION_KEY, ruleDecision = RuleDecisionPromptDto.Confirmation, ruleModuleId = null, actions = emptyList(), triggerTileAssetKey = null, triggerPlayerId = null, triggerPlayerName = null, triggerPlayerRelation = null, triggerActionId = null, discardAnalyses = emptyList())
+        val prompt = PlayerDecisionPromptDto(matchId = null, decisionKey = DECISION_KEY, ruleDecision = RuleDecisionPromptDto.Confirmation("mahjongcraft:test_step"), ruleModuleId = null, actions = emptyList(), triggerTileAssetKey = null, triggerPlayerId = null, triggerPlayerName = null, triggerPlayerRelation = null, triggerActionId = null, discardAnalyses = emptyList())
 
         assertTrue(prompt.isInteractive)
     }

@@ -56,7 +56,10 @@ internal fun decisionPanelContent(
 )
 
 /**
- * 依觸發玩家與動作建立本地化提示。沒有來源玩家的摸牌使用自摸牌句型。
+ * 依觸發玩家與動作建立本地化提示。
+ *
+ * - 規則選擇步驟有登記名稱時，顯示步驟名稱。
+ * - 沒有來源玩家的摸牌使用自摸牌句型。
  *
  * @param prompt 目前權威決策提示。
  * @param texts 動作文字解析器。
@@ -68,6 +71,7 @@ private fun decisionTriggerText(
     texts: DecisionTextResolver,
     resolvePlayerName: (String) -> String,
 ): Component? {
+    prompt.ruleDecision?.let { texts.ruleDecisionStepName(it.stepId) }?.let { return it }
     val playerId = prompt.triggerPlayerId
         ?: return if (prompt.triggerTileAssetKey != null) Component.translatable(MinecraftHudKeys.TRIGGER_SELF_DRAW) else null
     val playerName = prompt.triggerPlayerName ?: resolvePlayerName(playerId)

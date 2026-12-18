@@ -80,17 +80,18 @@ class PlayerDecisionPromptFactory(
         val reactedTile = state.reactedTile()
         val extensionTileIds = actions.flatMap { (it.action as? GameAction.Extension)?.value?.involvedTileIds.orEmpty() }
         val faces = visibilityPolicy.tileFacesFor(game, playerId, player.hand.standingTiles.map { it.id } + listOfNotNull(reactedTile?.id) + extensionTileIds)
-        val ruleDecisionInput = game.pendingRuleDecision
-            ?.takeIf { playerId !in it.completedPlayerIds }
-            ?.inputSpecsByPlayerId
-            ?.get(playerId)
+        val pendingRuleDecision = game.pendingRuleDecision?.takeIf { playerId !in it.completedPlayerIds }
+        val ruleDecisionInput = pendingRuleDecision?.inputSpecsByPlayerId?.get(playerId)
         val previewFaces = (ruleDecisionInput as? RuleDecisionInputSpec.SingleChoice)
             ?.let { choice -> visibilityPolicy.tileFacesFor(game, playerId, choice.previewTileIdsByOptionId.values.flatten()) }
             .orEmpty()
-        val ruleDecision = ruleDecisionInput?.toPrompt(
-            handTileAssetKey = { tileId -> faces[tileId]?.takeIf { player.hand.tiles.any { it.id == tileId } }?.toAssetKey(tileAssetRegistry) },
-            visibleTileAssetKey = { tileId -> previewFaces[tileId]?.toAssetKey(tileAssetRegistry) },
-        )
+        val ruleDecision = pendingRuleDecision?.let { pending ->
+            ruleDecisionInput?.toPrompt(
+                stepId = pending.stepId,
+                handTileAssetKey = { tileId -> faces[tileId]?.takeIf { player.hand.tiles.any { it.id == tileId } }?.toAssetKey(tileAssetRegistry) },
+                visibleTileAssetKey = { tileId -> previewFaces[tileId]?.toAssetKey(tileAssetRegistry) },
+            )
+        }
         val analyses = if (phase == PlayerDecisionPhase.OWN_TURN) {
             resolvedCandidates.discardAnalyses.map(analysisDtoMapper::toDto)
         } else {
@@ -266,16 +267,19 @@ private fun GameAction.decisionIdentity(): String = when (this) {
 /**
  * 將受控 rule decision input 轉成不暴露其他玩家提交的私人 prompt。
  *
+ * @param stepId 規則選擇步驟 ID。
  * @param handTileAssetKey 以牌張識別碼取得自己手牌可顯示素材 key 的函式，用於選牌。
  * @param visibleTileAssetKey 以牌張識別碼取得接收玩家看得到的素材 key 的函式，用於選項展示的牌。
  * @return 對應的私人規則選擇 prompt。
  */
 internal fun RuleDecisionInputSpec.toPrompt(
+    stepId: String,
     handTileAssetKey: (Uuid) -> String?,
     visibleTileAssetKey: (Uuid) -> String?,
 ): RuleDecisionPromptDto = when (this) {
-    RuleDecisionInputSpec.Confirmation -> RuleDecisionPromptDto.Confirmation
+    RuleDecisionInputSpec.Confirmation -> RuleDecisionPromptDto.Confirmation(stepId)
     is RuleDecisionInputSpec.SingleChoice -> RuleDecisionPromptDto.SingleChoice(
+        stepId = stepId,
         optionIds = optionIds,
         previewTileAssetKeysByOptionId = previewTileIdsByOptionId.mapValues { (_, tileIds) -> tileIds.mapNotNull(visibleTileAssetKey) },
         passOptionId = passOptionId,
@@ -283,6 +287,7 @@ internal fun RuleDecisionInputSpec.toPrompt(
     is RuleDecisionInputSpec.TileSelection -> {
         val sortedTileIds = eligibleTileIds.sortedBy(Uuid::toString)
         RuleDecisionPromptDto.TileSelection(
+            stepId = stepId,
             eligibleTileIds = sortedTileIds.map(Uuid::toString),
             eligibleTileAssetKeys = sortedTileIds.mapNotNull(handTileAssetKey),
             minCount = minCount,

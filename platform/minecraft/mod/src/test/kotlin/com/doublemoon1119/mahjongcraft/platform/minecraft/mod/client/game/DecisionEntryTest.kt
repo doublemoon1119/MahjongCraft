@@ -149,7 +149,7 @@ class DecisionEntryTest {
     /** 只需確認的規則選擇展開成一張確認卡。 */
     @Test
     fun `builds one card for a rule decision confirmation`() {
-        val entries = decisionEntriesFrom(texts, ruleDecisionPrompt(RuleDecisionPromptDto.Confirmation))
+        val entries = decisionEntriesFrom(texts, ruleDecisionPrompt(RuleDecisionPromptDto.Confirmation(STEP_ID)))
 
         assertEquals(DecisionEntryIntent.ConfirmRuleDecision, entries.single().intent)
         assertEquals("mahjongcraft.hud.action.confirm", translationKeyOf(entries.single()))
@@ -162,6 +162,7 @@ class DecisionEntryTest {
             texts = texts,
             prompt = ruleDecisionPrompt(
                 ruleDecision = RuleDecisionPromptDto.SingleChoice(
+                    stepId = STEP_ID,
                     optionIds = listOf("mahjongcraft:accept", "mahjongcraft:other", "mahjongcraft:decline"),
                     previewTileAssetKeysByOptionId = mapOf("mahjongcraft:accept" to listOf("asset-a", "asset-b")),
                     passOptionId = "mahjongcraft:decline",
@@ -183,6 +184,7 @@ class DecisionEntryTest {
             texts = texts,
             prompt = ruleDecisionPrompt(
                 ruleDecision = RuleDecisionPromptDto.TileSelection(
+                    stepId = STEP_ID,
                     eligibleTileIds = listOf("tile-a", "tile-b"),
                     eligibleTileAssetKeys = listOf("asset-a", "asset-b"),
                     minCount = 1,
@@ -196,10 +198,19 @@ class DecisionEntryTest {
         assertEquals(listOf("asset-a", "asset-b"), entry.previewTileAssetKeys)
     }
 
+    /** 規則為選擇步驟登記名稱時，面板以這個名稱說明這一步；沒有登記時不顯示。 */
+    @Test
+    fun `a registered rule decision step has a name`() {
+        val named = testDecisionTextResolver(ruleDecisionOptions = mapOf(STEP_ID to "mahjongcraft.test.step"))
+
+        assertEquals("mahjongcraft.test.step", (named.ruleDecisionStepName(STEP_ID)?.contents as? TranslatableContents)?.key)
+        assertNull(texts.ruleDecisionStepName(STEP_ID))
+    }
+
     /** 動作卡排在規則選擇卡之前。 */
     @Test
     fun `puts the action cards before the rule decision card`() {
-        val prompt = promptOf("mahjongcraft:ron").copy(ruleDecision = RuleDecisionPromptDto.Confirmation)
+        val prompt = promptOf("mahjongcraft:ron").copy(ruleDecision = RuleDecisionPromptDto.Confirmation(STEP_ID))
 
         val entries = decisionEntriesFrom(texts, prompt)
 
@@ -276,5 +287,8 @@ class DecisionEntryTest {
     private companion object {
         /** 測試用決策鍵。 */
         const val DECISION_KEY = "decision-1"
+
+        /** 測試用規則選擇步驟 ID。 */
+        const val STEP_ID = "mahjongcraft:test_step"
     }
 }

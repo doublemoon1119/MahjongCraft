@@ -41,7 +41,7 @@ class PlayerDecisionPromptFactoryTest {
         )
 
         val prompt = assertIs<RuleDecisionPromptDto.SingleChoice>(
-            value = choice.toPrompt(handTileAssetKey = { null }, visibleTileAssetKey = { tileId -> "asset".takeIf { tileId == shown } }),
+            value = choice.toPrompt(stepId = "mahjongcraft:test_step", handTileAssetKey = { null }, visibleTileAssetKey = { tileId -> "asset".takeIf { tileId == shown } }),
         )
 
         assertEquals(mapOf("mahjongcraft:accept" to listOf("asset")), prompt.previewTileAssetKeysByOptionId)

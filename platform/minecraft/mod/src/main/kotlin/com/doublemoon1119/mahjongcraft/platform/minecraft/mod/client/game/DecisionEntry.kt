@@ -82,7 +82,7 @@ internal fun decisionEntriesFrom(texts: DecisionTextResolver, prompt: PlayerDeci
             )
         }
     when (val ruleDecision = prompt.ruleDecision) {
-        RuleDecisionPromptDto.Confirmation -> add(
+        is RuleDecisionPromptDto.Confirmation -> add(
             element = DecisionEntry(
                 label = Component.translatable(MinecraftHudKeys.ACTION_CONFIRM),
                 previewTileAssetKeys = emptyList(),

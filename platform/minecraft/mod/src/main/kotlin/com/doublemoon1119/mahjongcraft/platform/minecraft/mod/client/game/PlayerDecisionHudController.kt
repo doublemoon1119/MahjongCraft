@@ -247,13 +247,13 @@ class PlayerDecisionHudController(
     fun currentTileSelectionConfirmable(): Boolean? = currentTileSelectionProgress()?.let { it.selectedCount in it.validRange }
 
     /**
-     * 取得目前動作選牌的說明。
+     * 取得目前選牌的說明：動作選牌時是動作說明，規則選擇選牌時是步驟名稱。
      *
      * @param prompt 用於尋找目前選牌動作的決策提示。
-     * @return 動作說明。沒有對應動作或說明時為 null。
+     * @return 說明。沒有對應動作或說明時為 null。
      */
     private fun activeActionDescription(prompt: PlayerDecisionPromptDto): Component? {
-        val token = tileSelection.activeActionToken ?: return null
+        val token = tileSelection.activeActionToken ?: return prompt.ruleDecision?.let { decisionTexts.ruleDecisionStepName(it.stepId) }
         val action = prompt.actions.firstOrNull { it.token == token } ?: return null
         return decisionTexts.actionDescription(prompt.ruleModuleId, action.actionId)
     }

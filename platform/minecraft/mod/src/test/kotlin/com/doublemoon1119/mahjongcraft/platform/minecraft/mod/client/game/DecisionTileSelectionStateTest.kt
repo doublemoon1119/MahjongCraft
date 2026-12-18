@@ -334,6 +334,7 @@ class DecisionTileSelectionStateTest {
         matchId = null,
         decisionKey = DECISION_KEY,
         ruleDecision = RuleDecisionPromptDto.TileSelection(
+            stepId = "mahjongcraft:test_step",
             eligibleTileIds = listOf(TILE_A, TILE_B, TILE_C),
             minCount = minCount,
             maxCount = maxCount,
