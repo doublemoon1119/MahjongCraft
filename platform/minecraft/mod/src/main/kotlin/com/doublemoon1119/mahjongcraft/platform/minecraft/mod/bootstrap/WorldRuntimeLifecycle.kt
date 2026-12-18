@@ -309,6 +309,7 @@ class WorldRuntimeLifecycle(
             services.aiCharacters.startSession(server)
             services.participantPresence.startSession(server)
             services.seatedParticipants.startSession(server)
+            services.warmUp.start(scope = services.backgroundScope, configs = services.selectableRules::openRuleDefaultConfigs)
         }
     }
 

@@ -22,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinSettleme
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.WinRoundContinuationResolution
 import com.doublemoon1119.mahjongcraft.flow.server.game.start.ReturnToRoomHold
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.GameplayAdmission
+import com.doublemoon1119.mahjongcraft.flow.server.headless.HeadlessFlowRegistries
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetentionCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverDecisionPromptProjector
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverResultDeliveryListener
@@ -232,6 +233,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.Server
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.TickMonotonicClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.WorldSimulationTicks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.WorldTickWaiter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.warmup.ServerWarmUp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.OpenWorlds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldOpenCheck
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldReplyGate
@@ -306,6 +308,11 @@ val modServerModule = module {
     single<SeatProviderRegistryImpl>()
     single<MahjongStoolSeatProvider>() bind SeatProvider::class
     single<TablePropKindRegistryImpl>() bind TablePropKindRegistry::class
+    single<HeadlessFlowRegistries>()
+    // 每次遊戲執行只熱身一次，所以放在根層；預先載入從每次開啟存檔的伺服器服務出發。
+    single<ServerWarmUp> {
+        ServerWarmUp.create(registries = get(), failurePolicy = get(), loaderPlatform = get(), roots = listOf(WorldEntryServices::class.java))
+    }
     // 根層的胡牌結算細節 registry 在擴充失敗時回報；只寫記錄，不保存存檔資料。
     single<LoggingWinSettlementDetailFailureReporter>() bind WinSettlementDetailFailureReporter::class
 
