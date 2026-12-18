@@ -41,11 +41,50 @@ class PlayerDecisionPromptFactoryTest {
         )
 
         val prompt = assertIs<RuleDecisionPromptDto.SingleChoice>(
-            value = choice.toPrompt(stepId = "mahjongcraft:test_step", handTileAssetKey = { null }, visibleTileAssetKey = { tileId -> "asset".takeIf { tileId == shown } }),
+            value = choice.toPrompt(
+                stepId = "mahjongcraft:test_step",
+                handTileAssetKey = { null },
+                visibleTileAssetKey = { tileId -> "asset".takeIf { tileId == shown } },
+                tileDisplayOrder = compareBy(Uuid::toString),
+            ),
         )
 
         assertEquals(mapOf("mahjongcraft:accept" to listOf("asset")), prompt.previewTileAssetKeysByOptionId)
         assertEquals("mahjongcraft:decline", prompt.passOptionId)
+    }
+
+    /** 選牌與選項展示的牌依給定的順序排列，例如規則的理牌順序，牌張與素材的順序一致。 */
+    @Test
+    fun `rule decision tiles follow the given display order`() {
+        val (first, second, third) = List(3) { Uuid.random() }
+        val displayOrder = compareBy { tileId: Uuid -> listOf(first, second, third).indexOf(tileId) }
+        val assets = mapOf(first to "first", second to "second", third to "third")
+        val selection = RuleDecisionInputSpec.TileSelection(eligibleTileIds = linkedSetOf(third, first, second), minCount = 1, maxCount = 1)
+        val choice = RuleDecisionInputSpec.SingleChoice(
+            optionIds = listOf("mahjongcraft:option"),
+            previewTileIdsByOptionId = mapOf("mahjongcraft:option" to listOf(second, third, first)),
+        )
+
+        val selectionPrompt = assertIs<RuleDecisionPromptDto.TileSelection>(
+            value = selection.toPrompt(
+                stepId = "mahjongcraft:test_step",
+                handTileAssetKey = assets::get,
+                visibleTileAssetKey = { null },
+                tileDisplayOrder = displayOrder,
+            ),
+        )
+        val choicePrompt = assertIs<RuleDecisionPromptDto.SingleChoice>(
+            value = choice.toPrompt(
+                stepId = "mahjongcraft:test_step",
+                handTileAssetKey = { null },
+                visibleTileAssetKey = assets::get,
+                tileDisplayOrder = displayOrder,
+            ),
+        )
+
+        assertEquals(listOf(first, second, third).map(Uuid::toString), selectionPrompt.eligibleTileIds)
+        assertEquals(listOf("first", "second", "third"), selectionPrompt.eligibleTileAssetKeys)
+        assertEquals(mapOf("mahjongcraft:option" to listOf("first", "second", "third")), choicePrompt.previewTileAssetKeysByOptionId)
     }
 
     /** 同一張摸牌但合法動作集合改變時，必須產生新的決策識別碼。 */

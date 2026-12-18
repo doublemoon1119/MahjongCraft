@@ -86,10 +86,12 @@ class PlayerDecisionPromptFactory(
             ?.let { choice -> visibilityPolicy.tileFacesFor(game, playerId, choice.previewTileIdsByOptionId.values.flatten()) }
             .orEmpty()
         val ruleDecision = pendingRuleDecision?.let { pending ->
+            val knownFaces = faces + previewFaces
             ruleDecisionInput?.toPrompt(
                 stepId = pending.stepId,
                 handTileAssetKey = { tileId -> faces[tileId]?.takeIf { player.hand.tiles.any { it.id == tileId } }?.toAssetKey(tileAssetRegistry) },
                 visibleTileAssetKey = { tileId -> previewFaces[tileId]?.toAssetKey(tileAssetRegistry) },
+                tileDisplayOrder = compareBy(nullsLast(tileOrder)) { tileId: Uuid -> knownFaces[tileId]?.tile }.thenBy(Uuid::toString),
             )
         }
         val analyses = if (phase == PlayerDecisionPhase.OWN_TURN) {
@@ -270,22 +272,24 @@ private fun GameAction.decisionIdentity(): String = when (this) {
  * @param stepId 規則選擇步驟 ID。
  * @param handTileAssetKey 以牌張識別碼取得自己手牌可顯示素材 key 的函式，用於選牌。
  * @param visibleTileAssetKey 以牌張識別碼取得接收玩家看得到的素材 key 的函式，用於選項展示的牌。
+ * @param tileDisplayOrder 選牌與選項展示的牌的排列順序，例如依規則的理牌順序。
  * @return 對應的私人規則選擇 prompt。
  */
 internal fun RuleDecisionInputSpec.toPrompt(
     stepId: String,
     handTileAssetKey: (Uuid) -> String?,
     visibleTileAssetKey: (Uuid) -> String?,
+    tileDisplayOrder: Comparator<Uuid>,
 ): RuleDecisionPromptDto = when (this) {
     RuleDecisionInputSpec.Confirmation -> RuleDecisionPromptDto.Confirmation(stepId)
     is RuleDecisionInputSpec.SingleChoice -> RuleDecisionPromptDto.SingleChoice(
         stepId = stepId,
         optionIds = optionIds,
-        previewTileAssetKeysByOptionId = previewTileIdsByOptionId.mapValues { (_, tileIds) -> tileIds.mapNotNull(visibleTileAssetKey) },
+        previewTileAssetKeysByOptionId = previewTileIdsByOptionId.mapValues { (_, tileIds) -> tileIds.sortedWith(tileDisplayOrder).mapNotNull(visibleTileAssetKey) },
         passOptionId = passOptionId,
     )
     is RuleDecisionInputSpec.TileSelection -> {
-        val sortedTileIds = eligibleTileIds.sortedBy(Uuid::toString)
+        val sortedTileIds = eligibleTileIds.sortedWith(tileDisplayOrder)
         RuleDecisionPromptDto.TileSelection(
             stepId = stepId,
             eligibleTileIds = sortedTileIds.map(Uuid::toString),
