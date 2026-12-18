@@ -662,22 +662,6 @@ private fun TableState.withFaces(assignments: List<Pair<Uuid, Tile>>): TableStat
     )
 }
 
-/**
- * 換成 [tableState]，保留其餘對局資料。
- *
- * @param tableState 情境的桌況。
- * @return 新的遊戲。
- */
-private fun Game.withTableState(tableState: TableState): Game = Game(
-    tableState = tableState,
-    flowConfig = flowConfig,
-    matchId = matchId,
-    aiPlayerStrategyKeys = aiPlayerStrategyKeys,
-    hostId = hostId,
-    roomPlayerIds = roomPlayerIds,
-    roomAdmission = roomAdmission,
-)
-
 /** 包牌情境呼叫者的十六張牌：前六張是發、中兩組碰，其餘為立牌，碰白並打出北後聽一、四萬。 */
 private val PAO_INVOKER_HAND: List<Tile> = buildList {
     addAll(List(PON_SIZE) { Tile.Honor.Green })
