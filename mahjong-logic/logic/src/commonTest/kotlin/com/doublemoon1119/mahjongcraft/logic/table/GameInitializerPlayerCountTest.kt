@@ -219,9 +219,8 @@ class GameInitializerPlayerCountTest {
         ): TileWallLayoutResult = WallRingLayoutSupport.resolve(
             shuffledTiles = shuffledTiles,
             opening = opening,
-            stacksPerSide = stacksPerSide,
+            sideStackCounts = sideStackCounts(),
             reservedWallStacks = 0,
-            sideCount = sideCount,
         )
     }
 

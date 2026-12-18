@@ -33,7 +33,7 @@ class RiichiWallLayout(private val config: RiichiRuleConfig) : TileWallLayout {
     override fun resolve(shuffledTiles: List<IdentifiedTile>, opening: WallOpening): TileWallLayoutResult = WallRingLayoutSupport.resolve(
         shuffledTiles = shuffledTiles,
         opening = opening,
-        stacksPerSide = STACKS_PER_SIDE,
+        sideStackCounts = sideStackCounts(),
         reservedWallStacks = config.reservedTileCount / 2,
     )
 
