@@ -27,6 +27,7 @@ fun SichuanKanPayments.toPersistenceDto(): SichuanKanPaymentsPersistenceDto = Si
     payments = payments.map { payment ->
         SichuanKanPaymentPersistenceDto(
             receiverId = payment.receiverId.toString(),
+            kanTileId = payment.kanTileId.toString(),
             paymentsByPlayerId = payment.paymentsByPlayerId.mapKeys { it.key.toString() },
         )
     },
@@ -37,6 +38,7 @@ fun SichuanKanPaymentsPersistenceDto.toDomain(): SichuanKanPayments = SichuanKan
     payments = payments.map { payment ->
         SichuanKanPayment(
             receiverId = parseCanonicalUuid(payment.receiverId),
+            kanTileId = parseCanonicalUuid(payment.kanTileId),
             paymentsByPlayerId = payment.paymentsByPlayerId.mapKeys { parseCanonicalUuid(it.key) },
         )
     },

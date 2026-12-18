@@ -35,7 +35,7 @@ internal class SichuanKanScoringPolicy(private val config: SichuanScoreConfig) :
             GameAction.KanType.OPEN_KAN -> context.sourcePlayerId?.let { mapOf(it to OPEN_KAN_UNITS * config.baseScore) }.orEmpty()
         }
         if (payments.isEmpty()) return null
-        val payment = SichuanKanPayment(receiverId = context.actorPlayerId, paymentsByPlayerId = payments)
+        val payment = SichuanKanPayment(receiverId = context.actorPlayerId, kanTileId = kan.tileId, paymentsByPlayerId = payments)
         val recorded = before.components[SichuanTableComponents.KAN_PAYMENTS] ?: SichuanKanPayments(emptyList())
         return ActionScoring(
             scoreDeltas = payments.mapValues { -it.value } + (context.actorPlayerId to payment.total),

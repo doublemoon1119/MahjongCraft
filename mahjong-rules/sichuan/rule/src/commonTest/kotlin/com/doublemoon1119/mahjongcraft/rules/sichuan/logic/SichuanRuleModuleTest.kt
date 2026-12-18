@@ -75,11 +75,12 @@ class SichuanRuleModuleTest {
         val state = table(player(Wind.SOUTH))
         val actor = state.players[1].id
 
-        val scoring = module.createActionScoringPolicy().resolve(scoringContext(state, GameAction.Kan(GameAction.KanType.CLOSED_KAN, tile(Tile.Suit.Dot, 1).id, emptyList()), sourcePlayerId = null))!!
+        val kanTile = tile(Tile.Suit.Dot, 1)
+        val scoring = module.createActionScoringPolicy().resolve(scoringContext(state, GameAction.Kan(GameAction.KanType.CLOSED_KAN, kanTile.id, emptyList()), sourcePlayerId = null))!!
 
         assertEquals(state.players.associate { it.id to if (it.id == actor) 6 else -2 }, scoring.scoreDeltas)
         val recorded = scoring.tableComponents.applyTo(state.components, BuiltInComponentOwners.TABLE)[SichuanTableComponents.KAN_PAYMENTS]
-        assertEquals(SichuanKanPayments(listOf(SichuanKanPayment(actor, state.players.filter { it.id != actor }.associate { it.id to 2 }))), recorded)
+        assertEquals(SichuanKanPayments(listOf(SichuanKanPayment(actor, kanTile.id, state.players.filter { it.id != actor }.associate { it.id to 2 }))), recorded)
     }
 
     /** 明槓由打出那張牌的玩家付 2 份底分。 */

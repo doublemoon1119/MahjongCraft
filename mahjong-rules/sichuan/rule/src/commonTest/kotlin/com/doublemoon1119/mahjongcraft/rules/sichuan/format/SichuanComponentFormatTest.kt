@@ -30,8 +30,8 @@ class SichuanComponentFormatTest {
         val receiver = Uuid.random()
         val payments = SichuanKanPayments(
             payments = listOf(
-                SichuanKanPayment(receiver, mapOf(Uuid.random() to 2, Uuid.random() to 2)),
-                SichuanKanPayment(Uuid.random(), mapOf(receiver to 2)),
+                SichuanKanPayment(receiver, Uuid.random(), mapOf(Uuid.random() to 2, Uuid.random() to 2)),
+                SichuanKanPayment(Uuid.random(), Uuid.random(), mapOf(receiver to 2)),
             ),
         )
 

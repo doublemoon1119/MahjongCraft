@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.PointPotCollection
 import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
 import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicatorValue
+import com.doublemoon1119.mahjongcraft.logic.module.WinExtraPaymentContext
 import com.doublemoon1119.mahjongcraft.logic.module.WinResolutionResult
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.MatchProgressionPolicy
@@ -28,7 +29,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanTableComponents
-import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPublicIndicatorIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.judgment.SichuanShantenCalculator
@@ -206,15 +206,20 @@ class SichuanRuleModule(
     /** 四川麻將沒有供託。 */
     override fun collectStickPot(tableState: TableState): PointPotCollection? = null
 
-    /** 牌牆摸完時流局。牌牆尚未摸完時為 null。 */
+    /** 牌牆摸完時流局，查花豬、查大叫並退槓錢。牌牆尚未摸完時為 null。 */
     override fun declareExhaustiveDraw(tableState: TableState): ExhaustiveDrawSettlementResult? {
         if (tableState.tileWall.remainingCount > 0) return null
-        return ExhaustiveDrawSettlementResult(
-            reason = SichuanExhaustiveDrawReason.Normal,
-            tenpaiPlayerIds = emptySet(),
-            stickPotCollectorPlayerIds = emptySet(),
-            scoreDeltas = tableState.players.associate { it.id to 0 },
-        )
+        return SichuanExhaustiveDrawSettlement(config).settle(tableState)
+    }
+
+    /**
+     * 開啟呼叫轉移時，點炮者槓後補摸打出的牌被人和下，就把這次槓收到的槓錢交給從點炮者下家起算的第一位和牌者。
+     */
+    override fun resolveWinExtraPayments(context: WinExtraPaymentContext): Map<Uuid, Int> {
+        val discarderId = context.discarderId
+        if (!config.kanTransfer || discarderId == null) return emptyMap()
+        val payment = SichuanKanTransfer.transferredPayment(context.tableState, discarderId) ?: return emptyMap()
+        return mapOf(discarderId to -payment.total, context.winnerIds.first() to payment.total)
     }
 
     /** 一炮多響時每位和牌者都和牌，不會因此流局。 */
