@@ -344,7 +344,8 @@ class PrivateHandLayout(tileSize: MahjongTileSize) {
                 if (drawn.poseDegrees == 0.0f && gap <= tileStep + GEOMETRY_EPSILON) return
             }
         }
-        row = candidate
+        // 只差封包座標量化誤差的牌排沿用原本的座標，否則每張牌的格位都會微幅改變，正在越過其他牌的弧線會被當成新的移動重新開始。
+        if (row?.matches(candidate) != true) row = candidate
         rowProvisional = extent == null && candidates.size < publicOrder.size
         previousTargets = publicOrder.mapNotNull { id -> inputs[id]?.target?.let { id to it } }.toMap()
     }

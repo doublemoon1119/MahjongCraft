@@ -206,6 +206,33 @@ class PrivateHandLayoutTest {
         assertTrue(inserting.getValue(drawnId).lean.degrees != 0.0f, "The drawn tile leans toward its slot.")
     }
 
+    /**
+     * 理過接在右邊的牌時，共享位置只差封包座標的量化誤差：牌排沿用原本的座標，越過其他牌的牌繼續以弧線移動，不會變成直接平移。
+     */
+    @Test
+    fun `quantized shared positions do not restart a tile crossing the hand`() {
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
+        val inputs = transforms(firstId to transform(0.0), secondId to transform(1.0), thirdId to transform(2.0))
+        layout.update(
+            time = 0.0,
+            standingOrder = listOf(firstId, secondId, thirdId),
+            drawnId = null,
+            inputs = inputs,
+            releaseHand = false,
+            unsortedIds = listOf(thirdId),
+        )
+        val sorted = listOf(thirdId, firstId, secondId)
+        layout.update(time = 1.0, standingOrder = sorted, drawnId = null, inputs = inputs, releaseHand = false)
+        fun quantized(slot: Double) = transform(slot).let { it.copy(position = it.position.copy(x = it.position.x + 0.00003)) }
+        val jittered = transforms(thirdId to quantized(0.0), firstId to quantized(1.0), secondId to quantized(2.0))
+
+        layout.update(time = 1.5, standingOrder = sorted, drawnId = null, inputs = jittered, releaseHand = false)
+        val crossing = layout.update(time = 4.0, standingOrder = sorted, drawnId = null, inputs = jittered, releaseHand = false)
+
+        assertTrue(crossing.getValue(thirdId).position.y > 0.0, "The tile keeps crossing over the hand.")
+        assertTrue(crossing.getValue(thirdId).lean.degrees != 0.0f, "The tile keeps leaning toward its slot.")
+    }
+
     /** 這一步才從牌牆進來的牌先佔格位、不顯示在手牌。落下時才接管，飛進自己的格位。 */
     @Test
     fun `tile still in the wall reserves its slot until it lands`() {
