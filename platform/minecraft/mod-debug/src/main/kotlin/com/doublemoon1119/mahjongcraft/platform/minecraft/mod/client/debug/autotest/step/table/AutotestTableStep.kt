@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.Minecr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigEditorSpec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.SCREEN_SETTLE_TICKS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.pressButton
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.pressButtonShowing
@@ -21,18 +22,27 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomSc
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTableOccupancyKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.character.DebugSeatedParticipantAdapter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import net.minecraft.client.gui.components.AbstractButton
+import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.world.InteractionHand
+import net.minecraft.world.entity.decoration.ArmorStand
+import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.Vec3
 import org.koin.core.context.GlobalContext
 import org.lwjgl.glfw.GLFW
 import kotlin.math.abs
+import kotlin.math.floor
+import kotlin.uuid.Uuid
 
 /**
  * 像玩家一樣開一場牌局。
@@ -83,6 +93,7 @@ internal object AutotestTableStep : AutotestStep {
         val venueId = tableId.toString()
         MahjongChannels.roomAction.sendToServer(json, RoomActionDto.Create(venueId))
         if (!context.check("Created a room", context.waitUntil { states.roomSnapshot(tableId)?.isInRoom == true })) return
+        if (!context.tourExcludedParticipants(tableId)) return
         for (index in 1..AI_COUNT) {
             MahjongChannels.roomAction.sendToServer(json, RoomActionDto.AddAi(venueId))
             val added = context.waitUntil { states.roomSnapshot(tableId)?.playerIds?.size == index + 1 }
@@ -99,6 +110,64 @@ internal object AutotestTableStep : AutotestStep {
         if (!context.check("The deal finishes", context.ensureGameRunning())) return
         context.tableScreenshots("dealt")
         context.handScreenshot("dealt-hand")
+    }
+
+    /**
+     * 查看已排除玩家清單，在房間只有房主時進行。
+     *
+     * - 測試世界只有房主一位真人，踢出 AI 不會記進排除清單，所以在第二個座位放一張凳子，用 debug 指令讓一座盔甲座
+     *   以入座參與者的身分坐上去加入房間，再以房主身分踢出它，它就和真人一樣記進排除清單。
+     * - 從房間畫面按清單按鈕打開清單截圖，再關回房間畫面。
+     * - 結束時（包括失敗）移除盔甲座與凳子，並以房主身分解除整份排除清單，之後的步驟看到的房間只有房主，與開始時相同。
+     *
+     * @param tableId 牌桌。
+     * @return 清單正常開啟與關閉，而且房間回到只有房主、沒有排除記錄時為 true。
+     */
+    private suspend fun AutotestContext.tourExcludedParticipants(tableId: Uuid): Boolean {
+        val koin = GlobalContext.get()
+        val json = koin.get<NetworkJson>()
+        val states = koin.get<ClientMahjongStateStore>()
+        val venueId = tableId.toString()
+        var stool: BlockPos? = null
+        try {
+            stool = onServer { server ->
+                val seat = AutotestWorldServices.services(server).seatingSessionFactory.prepareTable(tableId)?.requests?.getOrNull(PARTICIPANT_SEAT)?.seat
+                seat?.let { BlockPos(floor(it.x).toInt(), floor(it.y).toInt(), floor(it.z).toInt()) }
+                    ?.also { position -> server.overworld().setBlockAndUpdate(position, BuiltInRegistries.BLOCK.get(resourceId(MinecraftModMetadata.MOD_ID, STOOL_BLOCK)).defaultBlockState()) }
+            }
+            if (!check("A stool is placed at the participant's seat", stool != null)) return false
+            val feedback = runCommand("mahjongcraft debug seated_participant")
+            val answered = waitUntil { feedback.answered }
+            if (!check("A seated participant is created", answered && feedback.succeeded, feedback.failures.joinToString())) return false
+            if (!check("The seated participant joins the room", waitUntil { states.roomSnapshot(tableId)?.playerIds?.size == 2 })) return false
+            val room = checkNotNull(states.roomSnapshot(tableId))
+            val participant = room.playerIds.first { it != room.hostId }
+            MahjongChannels.roomAction.sendToServer(json, RoomActionDto.Kick(venueId, participant.toString()))
+            val excluded = waitUntil { states.roomSnapshot(tableId)?.excludedPlayerIds?.contains(participant) == true }
+            if (!check("The kicked participant is excluded", excluded)) return false
+            val pressed = waitUntil { pressButton(MinecraftRoomScreenKeys.EXCLUDED_PARTICIPANTS) || pressButton(MinecraftRoomScreenKeys.EXCLUDED_COUNT) }
+            if (!check("The excluded players button is pressed", pressed)) return false
+            if (!check("The excluded players list opens", waitForScreen("RoomExcludedParticipantsScreen"))) return false
+            waitTicks(SCREEN_SETTLE_TICKS)
+            screenshot("room-excluded")
+            checkNotNull(client.screen).onClose()
+            if (!check("The excluded players list returns to the room screen", waitUntil { client.screen is RoomScreen })) return false
+        } finally {
+            withContext(NonCancellable) {
+                onServer { server ->
+                    server.overworld().allEntities
+                        .filter { it is ArmorStand && DebugSeatedParticipantAdapter.TAG in it.tags }
+                        .forEach { it.discard() }
+                    stool?.let { position -> server.overworld().setBlockAndUpdate(position, Blocks.AIR.defaultBlockState()) }
+                }
+                MahjongChannels.roomAction.sendToServer(json, RoomActionDto.AllowAllParticipants(venueId))
+            }
+        }
+        val restored = waitUntil {
+            val room = states.roomSnapshot(tableId)
+            room?.playerIds?.size == 1 && room.excludedPlayerIds.isEmpty()
+        }
+        return check("The room is back to the host alone with no exclusions", restored)
     }
 
     /**
@@ -201,6 +270,12 @@ internal object AutotestTableStep : AutotestStep {
 
     /** 加入的 AI 數量。 */
     private const val AI_COUNT = 3
+
+    /** 已排除玩家清單截圖時，入座參與者坐的座位。 */
+    private const val PARTICIPANT_SEAT = 1
+
+    /** 入座參與者坐的凳子。 */
+    private const val STOOL_BLOCK = "wooden_mahjong_stool"
 
     /** 放下的麻將桌物品。 */
     private const val TABLE_ITEM = "${MinecraftModMetadata.MOD_ID}:wooden_mahjong_table"

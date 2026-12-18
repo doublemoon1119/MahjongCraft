@@ -22,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.tableScreenshots
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitForAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitUntilTableIdle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.winSettlementScreenshots
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionHudController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
@@ -88,7 +89,7 @@ internal object AutotestScenesStep : AutotestStep {
 
         val tsumo = context.waitForAction(BuiltInGameActionIds.TSUMO)
         if (!context.check("Tsumo is offered on the ippatsu draw", tsumo != null, context.offeredActions()) || tsumo == null) return
-        // 結算面板有期限，在伺服器確認它顯示的那一刻觀察並截圖。
+        // 結算面板有期限，在伺服器確認它顯示的那一刻停住，再推進到各階段完整顯示時截圖。
         context.observeWhen(
             subject = "the win settlement",
             condition = { server -> server.overworld().allEntities.any { it is WinSettlementPresentationEntity && it.displayConfirmed } },
@@ -100,7 +101,9 @@ internal object AutotestScenesStep : AutotestStep {
             },
             observe = {
                 val settled = context.client.level?.entitiesForRendering()?.any(::isWinSettlement) == true
-                context.check("The win settlement appears", settled).also { if (it) context.tableScreenshots("ippatsu-tsumo-settlement") }
+                val tableId = AutotestTable.tableId
+                context.check("The win settlement appears", settled && tableId != null) &&
+                    context.winSettlementScreenshots("ippatsu-tsumo-settlement", checkNotNull(tableId))
             },
         )
     }

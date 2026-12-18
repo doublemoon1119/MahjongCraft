@@ -23,9 +23,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.markerReceipt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.releaseWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestMatchStarts
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.RequestedStart
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.drawSettlementScreenshots
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.submit
@@ -792,13 +794,27 @@ internal object AutotestDrawPresentationStep : AutotestStep {
      *
      * @param held 停住的流局。
      * @param runsBody 演出本體是否確認過局並執行。為 true 時要求本體結束時的忙碌標記紀錄，為 false 時要求沒有。
+     * @param observeStage 放開閘門之後、等結果之前觀察流局舞台，例如在觀察暫停中截圖；失敗時回傳 false，失敗已記錄。
+     *   結束時一律放行世界。null 時不觀察。
      * @return 結算結果。失敗時為 null，已記錄。
      */
-    private suspend fun AutotestContext.release(held: HeldDraw, runsBody: Boolean = true): SettledDraw? {
+    private suspend fun AutotestContext.release(
+        held: HeldDraw,
+        runsBody: Boolean = true,
+        observeStage: (suspend () -> Boolean)? = null,
+    ): SettledDraw? {
         val debug = AutotestWorldServices.debug()
         val server = checkNotNull(client.singleplayerServer) { "No integrated server" }
         val opened = openGateMarked(held.tableId)
         if (!check("[${held.name}] The server marks the release", opened != null) || opened == null) return null
+        if (observeStage != null) {
+            val observed = try {
+                observeStage()
+            } finally {
+                withContext(NonCancellable) { releaseWorld() }
+            }
+            if (!observed) return null
+        }
         val finished = awaitServer(
             name = held.name,
             checkName = "The draw presentation finishes",
@@ -964,7 +980,7 @@ internal object AutotestDrawPresentationStep : AutotestStep {
     private suspend fun AutotestContext.checkDrawShown(tableId: Uuid, owned: CaseResources) {
         val name = "draw shown"
         val held = holdDraw(name, tableId, owned) ?: return
-        val settled = release(held) ?: return
+        val settled = release(held, observeStage = { drawSettlementScreenshots("draw-settlement", tableId) }) ?: return
         val ran = settled.outcome as? ExhaustiveDrawOutcome.Ran
         if (!check("[$name] The presentation runs", ran != null, settled.outcome.toString()) || ran == null) return
         check("[$name] The request is prepared once", settled.observation.preparations == 1)
