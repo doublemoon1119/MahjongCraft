@@ -5,8 +5,11 @@
   "client": [
     "CapeLayerMixin",
     "GameRendererMixin",
+    "EntityPreviewPoseMixin",
     "EntityRenderDispatcherMixin",
+    "LivingEntityPreviewPoseMixin",
     "LivingEntityRendererMixin",
+    "LocalPlayerPreviewPoseMixin",
     "PlayerModelAccessor"
   ],
   "injectors": {

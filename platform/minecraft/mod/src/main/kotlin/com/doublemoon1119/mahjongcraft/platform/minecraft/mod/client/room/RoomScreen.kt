@@ -126,6 +126,9 @@ class RoomScreen(
     /** 兩個頁面共用的選擇器展開清單。 */
     private val dropdown = DropdownOverlay()
 
+    /** 是否有選擇器正展開清單。 */
+    val isDropdownOpen: Boolean get() = dropdown.isOpen
+
     /** 規則與流程設定頁。 */
     private val settingsPage = RoomSettingsPage(
         host = SettingsPageHost(),
@@ -455,7 +458,8 @@ class RoomScreen(
         val pointerY = dropdown.pointer(mouseY)
         val labelTooltip = when (page) {
             Page.ROOM -> {
-                renderRoom(context, pointerX, pointerY)
+                // 人物看向游標只是裝飾，清單展開時仍跟著真正的游標，不改看畫面外。
+                renderRoom(context, mouseX, mouseY)
                 null
             }
             Page.SETTINGS -> settingsPage.renderContent(context, pointerX, pointerY)
@@ -630,8 +634,8 @@ class RoomScreen(
      * 依牌桌狀態繪製空桌說明、等待成員或對局成員。
      *
      * @param context 畫面繪製情境。
-     * @param mouseX 游標水平座標。
-     * @param mouseY 游標垂直座標。
+     * @param mouseX 游標水平座標，只用於人物看向游標。
+     * @param mouseY 游標垂直座標，只用於人物看向游標。
      */
     private fun renderRoom(context: GuiGraphics, mouseX: Int, mouseY: Int) {
         val table = stateStore.tableOccupancy(tableId) ?: return

@@ -2,9 +2,11 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.format.protocol.message.RoomActionDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.ai.AiStrategyDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigEditorSpec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestCursor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.SCREEN_SETTLE_TICKS
@@ -49,6 +51,7 @@ import kotlin.uuid.Uuid
  *
  * - 放下麻將桌後不等待就右鍵，確認剛放下的桌子也能打開房間畫面。
  * - 再右鍵打開房間畫面，經網路送出建立房間、加入三個 AI 與開始的操作。開局後入座玩家的房間畫面自動關閉，再等發牌演出結束。
+ * - 開局前讓本人坐上凳子，看房間卡片上的人物仍以站姿畫出、只有頭跟著游標上下看，展開下拉選單時也跟著游標。
  * - 開局後的牌桌由之後的步驟沿用。
  * - 本機玩家不開自動操作，牌局停在等玩家操作，讓之後的步驟在同一局中進行。
  */
@@ -100,6 +103,7 @@ internal object AutotestTableStep : AutotestStep {
             if (!context.check("Added AI player $index", added)) return
         }
         context.screenshot("room-full", expectedScreen = roomScreen)
+        if (!context.tourSeatedFigures(tableId, roomScreen)) return
         if (!context.tourRoomSettings()) return
 
         if (!context.check("The room screen is still open before starting", (client.screen as? RoomScreen)?.tableId == tableId)) return
@@ -168,6 +172,59 @@ internal object AutotestTableStep : AutotestStep {
             room?.playerIds?.size == 1 && room.excludedPlayerIds.isEmpty()
         }
         return check("The room is back to the host alone with no exclusions", restored)
+    }
+
+    /**
+     * 本人坐在凳子上時查看房間卡片上的人物。
+     *
+     * - 在本人的座位放一張凳子讓本人坐上去，確認本人在世界中是坐著的。
+     * - 游標分別放在畫面上方與下方截圖：人物應以站姿畫出、腳底在基線上，只有頭抬起或低下。
+     * - 展開 AI 的策略選單後把游標放在畫面右下截圖：人物應看向游標，不是看向畫面左上角。
+     * - 結束時（包括失敗）收起選單、放開游標、讓本人起身並移除凳子。
+     *
+     * @param tableId 牌桌。
+     * @param roomScreen 開著的房間畫面。
+     * @return 每一步都成立，而且本人回到沒有坐著的狀態時為 true。
+     */
+    private suspend fun AutotestContext.tourSeatedFigures(tableId: Uuid, roomScreen: RoomScreen): Boolean {
+        val player = checkNotNull(client.player)
+        var stool: BlockPos? = null
+        try {
+            stool = onServer { server ->
+                val services = AutotestWorldServices.services(server)
+                val seat = services.seatingSessionFactory.prepareTable(tableId)?.requests?.getOrNull(HOST_SEAT)?.seat ?: return@onServer null
+                val position = BlockPos(floor(seat.x).toInt(), floor(seat.y).toInt(), floor(seat.z).toInt())
+                val level = server.overworld()
+                level.setBlockAndUpdate(position, BuiltInRegistries.BLOCK.get(resourceId(MinecraftModMetadata.MOD_ID, STOOL_BLOCK)).defaultBlockState())
+                val serverPlayer = checkNotNull(server.playerList.getPlayer(player.uuid))
+                position.takeIf { services.stoolSeatService.sit(level, it, serverPlayer) }
+            }
+            if (!check("The local player sits on a stool at the host's seat", stool != null)) return false
+            if (!check("The client sees the local player seated", waitUntil { player.isPassenger })) return false
+            if (!check("The room screen stays open while seated", client.screen === roomScreen)) return false
+            AutotestCursor.placeAt(client, guiX = roomScreen.width / 2, guiY = CURSOR_MARGIN)
+            screenshot("room-seated-look-up", expectedScreen = roomScreen)
+            AutotestCursor.placeAt(client, guiX = roomScreen.width / 2, guiY = roomScreen.height - CURSOR_MARGIN)
+            screenshot("room-seated-look-down", expectedScreen = roomScreen)
+            val room = GlobalContext.get().get<ClientMahjongStateStore>().roomSnapshot(tableId)
+            val strategyName = room?.aiPlayerIds?.firstOrNull()?.let(room.aiPlayerStrategyKeys::get)?.let(GlobalContext.get().get<AiStrategyDisplayNameRegistry>()::find)
+            if (!check("The first AI has a strategy with a display name", strategyName != null) || strategyName == null) return false
+            if (!check("The AI strategy selector is pressed", pressButton(strategyName))) return false
+            if (!check("The AI strategy list opens", roomScreen.isDropdownOpen)) return false
+            AutotestCursor.placeAt(client, guiX = roomScreen.width - CURSOR_MARGIN, guiY = roomScreen.height - CURSOR_MARGIN)
+            screenshot("room-dropdown-look", expectedScreen = roomScreen)
+            pressButton(strategyName)
+            return check("The AI strategy list closes", !roomScreen.isDropdownOpen)
+        } finally {
+            AutotestCursor.release()
+            withContext(NonCancellable) {
+                onServer { server ->
+                    server.playerList.getPlayer(player.uuid)?.stopRiding()
+                    stool?.let { position -> server.overworld().setBlockAndUpdate(position, Blocks.AIR.defaultBlockState()) }
+                }
+                check("The local player stands up after the seated figures", waitUntil { !player.isPassenger })
+            }
+        }
     }
 
     /**
@@ -270,6 +327,12 @@ internal object AutotestTableStep : AutotestStep {
 
     /** 加入的 AI 數量。 */
     private const val AI_COUNT = 3
+
+    /** 本人坐下查看房間卡片人物時坐的座位。 */
+    private const val HOST_SEAT = 0
+
+    /** 指定游標位置時與畫面邊緣的距離。 */
+    private const val CURSOR_MARGIN = 8
 
     /** 已排除玩家清單截圖時，入座參與者坐的座位。 */
     private const val PARTICIPANT_SEAT = 1

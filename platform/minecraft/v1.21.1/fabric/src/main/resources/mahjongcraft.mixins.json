@@ -6,8 +6,11 @@
     "CapeLayerMixin",
     "GuiMixin",
     "GameRendererMixin",
+    "EntityPreviewPoseMixin",
     "EntityRenderDispatcherMixin",
+    "LivingEntityPreviewPoseMixin",
     "LivingEntityRendererMixin",
+    "LocalPlayerPreviewPoseMixin",
     "PlayerModelAccessor"
   ],
   "injectors": {
