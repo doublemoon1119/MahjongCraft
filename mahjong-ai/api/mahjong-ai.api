@@ -138,6 +138,7 @@ public final class com/doublemoon1119/mahjongcraft/ai/api/extension/v0/AiDecisio
 public abstract interface class com/doublemoon1119/mahjongcraft/ai/api/extension/v0/AiStrategyServices {
 	public abstract fun extensionCommandCandidates (Lcom/doublemoon1119/mahjongcraft/logic/base/ExtensionGameAction;Lcom/doublemoon1119/mahjongcraft/ai/api/extension/v0/AiDecisionContext;)Ljava/util/List;
 	public abstract fun opponentModel (Lcom/doublemoon1119/mahjongcraft/logic/module/MahjongRuleModule;Lcom/doublemoon1119/mahjongcraft/ai/api/extension/v0/ReadingDepth;)Lcom/doublemoon1119/mahjongcraft/ai/api/extension/v0/OpponentModel;
+	public abstract fun ruleDecision (Lcom/doublemoon1119/mahjongcraft/ai/api/extension/v0/RuleDecisionAiContext;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionSubmission;
 	public abstract fun ruleModule (Lcom/doublemoon1119/mahjongcraft/logic/table/TableStateSnapshot;)Lcom/doublemoon1119/mahjongcraft/logic/module/MahjongRuleModule;
 }
 
@@ -249,6 +250,23 @@ public final class com/doublemoon1119/mahjongcraft/ai/api/extension/v0/RuleDecis
 	public static final fun defaultSubmission (Lcom/doublemoon1119/mahjongcraft/ai/api/extension/v0/RuleDecisionAiContext;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionSubmission;
 }
 
+public final class com/doublemoon1119/mahjongcraft/ai/api/extension/v0/RuleDecisionAiDefinition {
+	public fun <init> (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/ai/api/extension/v0/RuleDecisionAiHandler;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lcom/doublemoon1119/mahjongcraft/ai/api/extension/v0/RuleDecisionAiHandler;
+	public final fun copy (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/ai/api/extension/v0/RuleDecisionAiHandler;)Lcom/doublemoon1119/mahjongcraft/ai/api/extension/v0/RuleDecisionAiDefinition;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/ai/api/extension/v0/RuleDecisionAiDefinition;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/ai/api/extension/v0/RuleDecisionAiHandler;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/ai/api/extension/v0/RuleDecisionAiDefinition;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHandler ()Lcom/doublemoon1119/mahjongcraft/ai/api/extension/v0/RuleDecisionAiHandler;
+	public final fun getRuleModuleId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/doublemoon1119/mahjongcraft/ai/api/extension/v0/RuleDecisionAiHandler {
+	public abstract fun decide (Lcom/doublemoon1119/mahjongcraft/ai/api/extension/v0/RuleDecisionAiContext;Lcom/doublemoon1119/mahjongcraft/logic/module/MahjongRuleModule;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionSubmission;
+}
+
 public final class com/doublemoon1119/mahjongcraft/ai/api/extension/v0/ThreatEstimate {
 	public fun <init> (DI)V
 	public final fun component1 ()D
@@ -276,10 +294,16 @@ public abstract interface class com/doublemoon1119/mahjongcraft/ai/api/registrat
 	public abstract fun register (Lcom/doublemoon1119/mahjongcraft/ai/api/extension/v0/OpponentModelDefinition;)V
 }
 
+public abstract interface class com/doublemoon1119/mahjongcraft/ai/api/registration/v0/RuleDecisionAiRegistrar {
+	public abstract fun getRegistrationKeys ()Ljava/util/Set;
+	public abstract fun register (Lcom/doublemoon1119/mahjongcraft/ai/api/extension/v0/RuleDecisionAiDefinition;)V
+}
+
 public final class com/doublemoon1119/mahjongcraft/ai/expectation/ExpectedValueAiStrategy : com/doublemoon1119/mahjongcraft/ai/api/extension/v0/MahjongAiStrategy {
 	public fun <init> (Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/v0/InformationLevel;Lcom/doublemoon1119/mahjongcraft/ai/api/extension/v0/AiStrategyServices;Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/v0/ExpectationParameters;)V
 	public synthetic fun <init> (Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/v0/InformationLevel;Lcom/doublemoon1119/mahjongcraft/ai/api/extension/v0/AiStrategyServices;Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/v0/ExpectationParameters;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun decideGameCommand (Lcom/doublemoon1119/mahjongcraft/ai/api/extension/v0/AiDecisionContext;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun decideRuleDecision (Lcom/doublemoon1119/mahjongcraft/ai/api/extension/v0/RuleDecisionAiContext;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getLevel ()Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/v0/InformationLevel;
 	public final fun getParameters ()Lcom/doublemoon1119/mahjongcraft/ai/api/expectation/v0/ExpectationParameters;
 }

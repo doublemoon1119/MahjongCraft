@@ -29,6 +29,9 @@ internal object CoreExtensionRegistrationCategoryIds {
     /** 對手模型分類。 */
     const val OPPONENT_MODEL: String = "mahjongcraft:opponent_model"
 
+    /** AI 規則選擇分類。 */
+    const val RULE_DECISION_AI: String = "mahjongcraft:rule_decision_ai"
+
     /** 動作命令 factory 分類。 */
     const val GAME_ACTION_COMMAND_FACTORY: String = "mahjongcraft:game_action_command_factory"
 

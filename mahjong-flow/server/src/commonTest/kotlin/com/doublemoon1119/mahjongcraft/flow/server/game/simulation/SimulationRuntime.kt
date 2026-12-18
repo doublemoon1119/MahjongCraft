@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.simulation
 import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
 import com.doublemoon1119.mahjongcraft.ai.RegisteredAiStrategyServices
+import com.doublemoon1119.mahjongcraft.ai.RuleDecisionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
@@ -120,13 +121,18 @@ internal class SimulationRuntime(
     }
 
     /** 登記日麻對手模型的 registry。 */
-    val opponentModelRegistry = OpponentModelRegistry().apply { RiichiMahjongExtension.registerOpponentModels(this) }
+    val opponentModelRegistry = OpponentModelRegistry().apply {
+        RiichiMahjongExtension.registerOpponentModels(this)
+        TaiwanMahjongExtension.registerOpponentModels(this)
+        SichuanMahjongExtension.registerOpponentModels(this)
+    }
 
     /** 使用上面登記表的 AI 策略執行期服務。 */
     val aiStrategyServices = RegisteredAiStrategyServices(
         moduleRegistry = moduleRegistry,
         extensionActionRegistry = extensionActionRegistry,
         opponentModelRegistry = opponentModelRegistry,
+        ruleDecisionAiRegistry = RuleDecisionAiRegistry().apply { SichuanMahjongExtension.registerRuleDecisionAiHandlers(this) },
     )
 
     /** 由呼叫端登記策略的 AI 策略 registry。 */

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.ai.api.extension.v0
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
@@ -10,8 +11,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
  *
  * - 建立策略時由 [MahjongAiStrategyDefinition.factory] 收到，策略可以保留它供之後每次決策使用。
  * - 所有方法都可能被不同對局同時呼叫，實作可跨執行緒使用。
- * - 服務轉交給規則登記的模組工廠、轉換方式與對手模型工廠，它們同樣會被同時呼叫，見 [MahjongModuleDefinition]、
- *   [ExtensionGameActionAiHandler] 與 [OpponentModelDefinition]。
+ * - 服務轉交給規則登記的模組工廠、轉換方式、對手模型工廠與規則選擇方式，它們同樣會被同時呼叫，見 [MahjongModuleDefinition]、
+ *   [ExtensionGameActionAiHandler]、[OpponentModelDefinition] 與 [RuleDecisionAiHandler]。
  */
 interface AiStrategyServices {
     /**
@@ -42,4 +43,13 @@ interface AiStrategyServices {
      * @return 對手模型。規則沒有登記時使用不依賴特定規則的模型。
      */
     fun opponentModel(module: MahjongRuleModule<*>, depth: ReadingDepth): OpponentModel
+
+    /**
+     * 以規則登記的選擇方式決定規則選擇步驟的提交，例如四川麻將要換出的三張。
+     *
+     * @param context 本次選擇步驟的可見資訊與可提交選項。
+     * @return 規則登記的選擇方式的提交。規則沒有登記，或選擇方式不處理這個步驟時，為預設提交（[RuleDecisionAiContext.defaultSubmission]）。
+     * @throws IllegalStateException [context] 的對局設定對應的規則沒有登記時拋出，和 [ruleModule] 相同。
+     */
+    fun ruleDecision(context: RuleDecisionAiContext): RuleDecisionSubmission
 }

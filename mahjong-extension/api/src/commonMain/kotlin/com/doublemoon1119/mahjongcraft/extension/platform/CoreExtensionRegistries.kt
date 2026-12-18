@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.extension.platform
 
 import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
+import com.doublemoon1119.mahjongcraft.ai.RuleDecisionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
 import com.doublemoon1119.mahjongcraft.extension.CoreExtensionRegistrationCategoryIds
 import com.doublemoon1119.mahjongcraft.extension.ExtensionRegistrationSnapshot
@@ -37,6 +38,7 @@ import com.doublemoon1119.mahjongcraft.logic.registry.platform.TileTypeRegistry
  * @property gameActionAiRegistry 擴充動作 AI handler registry。
  * @property aiStrategyRegistry AI 策略 registry。
  * @property opponentModelRegistry AI 對手模型 registry。
+ * @property ruleDecisionAiRegistry AI 規則選擇 registry。
  * @property gameActionCommandFactoryRegistry 擴充動作命令 factory registry。
  * @property gameCommandRegistry 擴充遊戲命令 executor registry。
  * @property postReactionRoundOutcomeResolverRegistry 反應階段結束後的局結果 resolver registry。
@@ -61,6 +63,7 @@ class CoreExtensionRegistries(
     val gameActionAiRegistry: ExtensionGameActionAiRegistry,
     val aiStrategyRegistry: MahjongAiStrategyRegistry,
     val opponentModelRegistry: OpponentModelRegistry,
+    val ruleDecisionAiRegistry: RuleDecisionAiRegistry,
     val gameActionCommandFactoryRegistry: ExtensionGameActionCommandFactoryRegistry,
     val gameCommandRegistry: ExtensionGameCommandExecutorRegistry,
     // 對局流程判定
@@ -98,6 +101,7 @@ class CoreExtensionRegistries(
             snapshotCategory(CoreExtensionRegistrationCategoryIds.GAME_ACTION_AI, "Game Action AI", gameActionAiRegistry.registrationKeys),
             snapshotCategory(CoreExtensionRegistrationCategoryIds.AI_STRATEGY, "AI Strategy", aiStrategyRegistry.getAllStrategyKeys()),
             snapshotCategory(CoreExtensionRegistrationCategoryIds.OPPONENT_MODEL, "Opponent Model", opponentModelRegistry.registrationKeys),
+            snapshotCategory(CoreExtensionRegistrationCategoryIds.RULE_DECISION_AI, "Rule Decision AI", ruleDecisionAiRegistry.registrationKeys),
             snapshotCategory(
                 id = CoreExtensionRegistrationCategoryIds.GAME_ACTION_COMMAND_FACTORY,
                 displayName = "Game Action Command Factory",
@@ -157,6 +161,7 @@ class CoreExtensionRegistries(
         gameActionAiRegistry.freeze()
         aiStrategyRegistry.freeze()
         opponentModelRegistry.freeze()
+        ruleDecisionAiRegistry.freeze()
         gameActionCommandFactoryRegistry.freeze()
         gameCommandRegistry.freeze()
         postReactionRoundOutcomeResolverRegistry.freeze()

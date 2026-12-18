@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
 import com.doublemoon1119.mahjongcraft.ai.RandomAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.RegisteredAiStrategyServices
+import com.doublemoon1119.mahjongcraft.ai.RuleDecisionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.AiDecisionContext
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.MahjongAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.MahjongAiStrategyDefinition
@@ -424,6 +425,7 @@ class GameFlowCoordinatorTest {
             moduleRegistry = moduleRegistry,
             extensionActionRegistry = ExtensionGameActionAiRegistry(moduleRegistry),
             opponentModelRegistry = OpponentModelRegistry().apply { RiichiMahjongExtension.registerOpponentModels(this) },
+            ruleDecisionAiRegistry = RuleDecisionAiRegistry(),
         )
         val aiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = RandomAiStrategy.KEY, services = aiStrategyServices).apply {
             registerBuiltInAiStrategies(this)

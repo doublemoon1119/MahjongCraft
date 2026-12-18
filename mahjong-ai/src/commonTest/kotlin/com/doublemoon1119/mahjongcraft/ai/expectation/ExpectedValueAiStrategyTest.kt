@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.ai.expectation
 
 import com.doublemoon1119.mahjongcraft.ai.RegisteredAiStrategyServices
+import com.doublemoon1119.mahjongcraft.ai.RuleDecisionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.api.expectation.v0.DefenseScope
 import com.doublemoon1119.mahjongcraft.ai.api.expectation.v0.ExpectationParameters
 import com.doublemoon1119.mahjongcraft.ai.api.expectation.v0.FutureRiskTiles
@@ -98,6 +99,7 @@ class ExpectedValueAiStrategyTest {
                     moduleRegistry = ExpectationFixtures.moduleRegistry,
                     extensionActionRegistry = ExpectationFixtures.extensionRegistry,
                     opponentModelRegistry = registry,
+                    ruleDecisionAiRegistry = RuleDecisionAiRegistry(),
                 ),
             ).decideGameCommand(context(table, self))
         }
@@ -936,6 +938,7 @@ class ExpectedValueAiStrategyTest {
             moduleRegistry = ExpectationFixtures.moduleRegistry,
             extensionActionRegistry = ExpectationFixtures.extensionRegistry,
             opponentModelRegistry = OpponentModelRegistry().apply { register(OpponentModelDefinition(ExpectationFixtures.module.id, model)) },
+            ruleDecisionAiRegistry = RuleDecisionAiRegistry(),
         ),
     )
 

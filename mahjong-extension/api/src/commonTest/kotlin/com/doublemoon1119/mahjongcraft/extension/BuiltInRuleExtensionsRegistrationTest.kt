@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
 import com.doublemoon1119.mahjongcraft.ai.RandomAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.RegisteredAiStrategyServices
+import com.doublemoon1119.mahjongcraft.ai.RuleDecisionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
 import com.doublemoon1119.mahjongcraft.extension.platform.CoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
@@ -146,6 +147,7 @@ class BuiltInRuleExtensionsRegistrationTest {
         val componentRegistry = ComponentRegistryImpl()
         val gameActionAiRegistry = ExtensionGameActionAiRegistry(moduleRegistry)
         val opponentModelRegistry = OpponentModelRegistry()
+        val ruleDecisionAiRegistry = RuleDecisionAiRegistry()
         return CoreExtensionRegistries(
             moduleRegistry = moduleRegistry,
             tileTypeRegistry = TileTypeRegistryImpl(),
@@ -160,9 +162,11 @@ class BuiltInRuleExtensionsRegistrationTest {
                     moduleRegistry = moduleRegistry,
                     extensionActionRegistry = gameActionAiRegistry,
                     opponentModelRegistry = opponentModelRegistry,
+                    ruleDecisionAiRegistry = ruleDecisionAiRegistry,
                 ),
             ),
             opponentModelRegistry = opponentModelRegistry,
+            ruleDecisionAiRegistry = ruleDecisionAiRegistry,
             gameActionCommandFactoryRegistry = ExtensionGameActionCommandFactoryRegistry(),
             gameCommandRegistry = ExtensionGameCommandExecutorRegistry(),
             postReactionRoundOutcomeResolverRegistry = PostReactionRoundOutcomeResolverRegistry(),

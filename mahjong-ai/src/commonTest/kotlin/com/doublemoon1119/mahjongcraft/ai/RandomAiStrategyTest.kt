@@ -336,5 +336,6 @@ class RandomAiStrategyTest {
         moduleRegistry = MahjongModuleRegistryImpl(),
         extensionActionRegistry = registry,
         opponentModelRegistry = OpponentModelRegistry(),
+        ruleDecisionAiRegistry = RuleDecisionAiRegistry(),
     )
 }

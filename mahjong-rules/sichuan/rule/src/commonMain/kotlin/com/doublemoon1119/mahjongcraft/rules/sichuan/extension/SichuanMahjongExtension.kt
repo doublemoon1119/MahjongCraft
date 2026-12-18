@@ -1,7 +1,9 @@
 package com.doublemoon1119.mahjongcraft.rules.sichuan.extension
 
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.OpponentModelDefinition
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.RuleDecisionAiDefinition
 import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.OpponentModelRegistrar
+import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.RuleDecisionAiRegistrar
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.WinSettlementDetailResolverDefinition
@@ -19,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.MahjongModuleRe
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.rules.sichuan.ai.SichuanOpponentModel
+import com.doublemoon1119.mahjongcraft.rules.sichuan.ai.SichuanRuleDecisionAi
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanWinContinuationResolver
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanWinSettlementDetailResolver
@@ -59,7 +62,7 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanScoreCo
  * 四川麻將在平台無關層的所有登記都寫在這裡，透過與第三方相同的 [MahjongExtension] 回呼登記，包含：
  *
  * - 規則模組與規則資料。
- * - AI 的對手模型。
+ * - AI 的對手模型，以及換三張與定缺的選擇。
  * - 規則設定、牌河、規則資料、公開的定缺與流局原因的網路及存檔格式。
  */
 object SichuanMahjongExtension : MahjongExtension {
@@ -91,6 +94,10 @@ object SichuanMahjongExtension : MahjongExtension {
                 SichuanOpponentModel(scoreConfig = (module.config as SichuanRuleConfig).scoreConfig, readingDepth = depth)
             },
         )
+    }
+
+    override fun registerRuleDecisionAiHandlers(registry: RuleDecisionAiRegistrar) {
+        registry.register(RuleDecisionAiDefinition(SichuanRuleModuleIds.SICHUAN, SichuanRuleDecisionAi))
     }
 
     override fun registerNetworkDtos(registries: NetworkDtoRegistrars) {
