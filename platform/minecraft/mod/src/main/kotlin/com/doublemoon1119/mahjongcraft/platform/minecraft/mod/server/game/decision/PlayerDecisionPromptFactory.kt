@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputS
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.PlayerActionContextResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.playerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
+import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -77,7 +78,8 @@ class PlayerDecisionPromptFactory(
         val resolvedCandidates = candidateResolver.resolveActionCandidates(game, playerId) ?: return null
         val actions = resolvedCandidates.actions
         val reactedTile = state.reactedTile()
-        val faces = visibilityPolicy.tileFacesFor(game, playerId, player.hand.standingTiles.map { it.id } + listOfNotNull(reactedTile?.id))
+        val extensionTileIds = actions.flatMap { (it.action as? GameAction.Extension)?.value?.involvedTileIds.orEmpty() }
+        val faces = visibilityPolicy.tileFacesFor(game, playerId, player.hand.standingTiles.map { it.id } + listOfNotNull(reactedTile?.id) + extensionTileIds)
         val ruleDecisionInput = game.pendingRuleDecision
             ?.takeIf { playerId !in it.completedPlayerIds }
             ?.inputSpecsByPlayerId
@@ -254,7 +256,7 @@ private fun GameAction.decisionIdentity(): String = when (this) {
     GameAction.Tsumo -> "tsumo"
     GameAction.Pass -> "pass"
     is GameAction.ExhaustiveDraw -> "exhaustive_draw:${reason.id}"
-    is GameAction.Extension -> "extension:${value.id}"
+    is GameAction.Extension -> "extension:${value.id}:${value.involvedTileIds.joinToString(",")}"
     GameAction.GameStarted -> "game_started"
     GameAction.RoundStarted -> "round_started"
     GameAction.MatchEnded -> "match_ended"
@@ -292,14 +294,15 @@ internal fun RuleDecisionInputSpec.toPrompt(
 /**
  * 建立動作完成後的牌組預覽。
  *
- * - 每張牌都依動作帶的牌 ID 從 [faces] 查出。來源是自己的手牌（含剛摸到的牌），以及正在反應的牌（他家的捨牌，或等待搶和的宣告牌）。
- *   牌面已依接收玩家的讀取權裁切。
- * - 移出手牌的動作顯示規則回報要移出的 [setAsideTileId]，規則沒有回報時不顯示牌。不依觸發這次決策的牌去推測。
+ * - 每張牌都依動作帶的牌 ID 從 [faces] 查出。來源是自己的手牌（含剛摸到的牌）、正在反應的牌（他家的捨牌，或等待搶和的宣告牌），
+ *   以及規則擴充動作用到的牌。牌面已依接收玩家的讀取權裁切，看不到牌面的牌不顯示。
+ * - 規則擴充動作顯示它用到的牌 [ExtensionGameAction.involvedTileIds]，可以包含不在自己手上的牌，例如別家副露裡的牌。
+ *   沒有用到特定的牌時，移出手牌的動作顯示規則回報要移出的 [setAsideTileId]，規則沒有回報時不顯示牌。不依觸發這次決策的牌去推測。
  * - 卡片預覽一律直立顯示，不套用鳴牌後的桌面朝向，玩家才能一眼看懂。
  * - 只有吃標出 [ActionTilePreview.claimedTileIndex]，因為三張牌數值不同，標出來才有意義。碰與槓的牌都一樣，不標記。
  *
  * @param hand 玩家目前的手牌。
- * @param faces 自己的手牌與正在回應的牌經讀取權裁切後的牌面。
+ * @param faces 自己的手牌、正在回應的牌與規則擴充動作用到的牌經讀取權裁切後的牌面。
  * @param tileOrder 該規則的牌序。
  * @param setAsideTileId 規則指定要移出手牌的牌張。無指定時為 null。
  * @return 動作完成後的牌面預覽及必要時標示的鳴取牌索引。
@@ -322,7 +325,7 @@ internal fun GameAction.previewTiles(
         is GameAction.Ron -> ActionTilePreview(listOfNotNull(tile(tileId)))
         GameAction.Tsumo -> ActionTilePreview(listOfNotNull(hand.lastDrawn?.let { tile(it.id) }))
         is GameAction.ExhaustiveDraw -> ActionTilePreview(reason.previewTiles(hand).map(::TileFaceView))
-        is GameAction.Extension -> ActionTilePreview(listOfNotNull(setAsideTileId?.let(::tile)))
+        is GameAction.Extension -> ActionTilePreview(value.involvedTileIds.ifEmpty { listOfNotNull(setAsideTileId) }.mapNotNull(::tile))
         else -> ActionTilePreview(emptyList())
     }
 }

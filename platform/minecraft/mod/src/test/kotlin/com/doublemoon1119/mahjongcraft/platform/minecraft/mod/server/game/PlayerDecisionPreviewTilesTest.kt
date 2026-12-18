@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game
 
+import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -34,6 +35,28 @@ class PlayerDecisionPreviewTilesTest {
         val preview = RIICHI_PULL_NORTH_GAME_ACTION.preview(Hand(tiles = listOf(north), lastDrawn = drawnFive))
 
         assertEquals(emptyList(), preview.tiles.map { it.tile })
+    }
+
+    /** 規則擴充動作依順序顯示它用到的牌，可以包含不在自己手上的牌，例如別家副露裡的牌；這時不改顯示移出的牌。 */
+    @Test
+    fun `extension action previews the tiles it involves`() {
+        val meldTile = tile(Tile.Honor.Green)
+        val action = GameAction.Extension(InvolvingAction(listOf(meldTile.id, north.id)))
+
+        val preview = action.preview(Hand(tiles = listOf(north), lastDrawn = drawnFive), setAsideTile = north, visible = listOf(meldTile))
+
+        assertEquals(listOf<Tile>(Tile.Honor.Green, Tile.Honor.North), preview.tiles.map { it.tile })
+    }
+
+    /** 規則擴充動作用到看不到牌面的牌時，那張牌不顯示。 */
+    @Test
+    fun `extension action skips involved tiles the viewer cannot see`() {
+        val hidden = tile(Tile.Honor.Green)
+        val action = GameAction.Extension(InvolvingAction(listOf(hidden.id, north.id)))
+
+        val preview = action.preview(Hand(tiles = listOf(north)))
+
+        assertEquals(listOf<Tile>(Tile.Honor.North), preview.tiles.map { it.tile })
     }
 
     /** 暗槓的四張都在手上時，卡片顯示這四張，不混入不屬於這組槓的剛摸到的牌。 */
@@ -122,15 +145,17 @@ class PlayerDecisionPreviewTilesTest {
      * @param hand 玩家手牌。
      * @param reactedTile 正在回應的牌。
      * @param setAsideTile 規則指定移出的牌。
+     * @param visible 其他看得到牌面的牌，例如別家副露裡的牌。
      * @return 動作預覽。
      */
     private fun GameAction.preview(
         hand: Hand,
         reactedTile: IdentifiedTile? = null,
         setAsideTile: IdentifiedTile? = null,
+        visible: List<IdentifiedTile> = emptyList(),
     ): ActionTilePreview = previewTiles(
         hand = hand,
-        faces = (hand.standingTiles + listOfNotNull(reactedTile)).associate { tile ->
+        faces = (hand.standingTiles + listOfNotNull(reactedTile) + visible).associate { tile ->
             tile.id to TileFaceView(tile.tile, appearanceId = tile.components[BuiltInTileComponents.APPEARANCE])
         },
         tileOrder = RiichiTileOrder,
@@ -138,6 +163,15 @@ class PlayerDecisionPreviewTilesTest {
     )
 
     private fun tile(tile: Tile): IdentifiedTile = IdentifiedTile(Uuid.random(), tile)
+
+    /**
+     * 用到特定幾張牌的規則擴充動作。
+     *
+     * @property involvedTileIds 動作用到的牌。
+     */
+    private data class InvolvingAction(override val involvedTileIds: List<Uuid>) : ExtensionGameAction {
+        override val id: String = "mahjongcraft:test_involving"
+    }
 
     private companion object {
         val ONE_DOT: Tile = Tile.Numeric(Tile.Suit.Dot, 1)

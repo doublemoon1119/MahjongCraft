@@ -61,6 +61,15 @@ class PlayerDecisionPromptFactoryTest {
         )
     }
 
+    /** 同一種規則擴充動作換成用到別的牌時（例如可以換的牌變了），必須產生新的決策識別碼。 */
+    @Test
+    fun `an extension action involving other tiles produces a new key`() {
+        val before = listOf(candidate(GameAction.Extension(InvolvingAction(listOf(Uuid.random()))))).decisionIdentity()
+        val after = listOf(candidate(GameAction.Extension(InvolvingAction(listOf(Uuid.random()))))).decisionIdentity()
+
+        assertNotEquals(before, after)
+    }
+
     /** 候選順序改變但候選內容相同時，識別片段維持不變。 */
     @Test
     fun `equivalent candidates have the same identity regardless of order`() {
@@ -132,5 +141,14 @@ class PlayerDecisionPromptFactoryTest {
     /** 不改變摸牌的測試擴充動作。 */
     private data object TestExtensionAction : ExtensionGameAction {
         override val id: String = "mahjongcraft:test_declaration"
+    }
+
+    /**
+     * 用到特定幾張牌的規則擴充動作。
+     *
+     * @property involvedTileIds 動作用到的牌。
+     */
+    private data class InvolvingAction(override val involvedTileIds: List<Uuid>) : ExtensionGameAction {
+        override val id: String = "mahjongcraft:test_involving"
     }
 }
