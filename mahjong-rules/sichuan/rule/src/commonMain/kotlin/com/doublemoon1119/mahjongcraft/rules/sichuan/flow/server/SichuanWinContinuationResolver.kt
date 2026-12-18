@@ -35,10 +35,11 @@ object SichuanWinContinuationResolver : WinRoundContinuationResolver {
         val remaining = state.activePlayers.filterNot { it.id in newlyFinished }
         if (remaining.size <= 1) return WinRoundDirective.EndRound
         val lastWinner = context.ronDiscarderId?.let { state.playersInTurnOrderFrom(it, context.winnerPlayerIds).last() } ?: context.winnerPlayerIds.single()
-        val continued = state.copy(finishedPlayerIds = state.finishedPlayerIds + newlyFinished)
+        // 自摸的和牌者仍是目前玩家，不能先把他標成離開再找下一位，所以直接在剩下的玩家中依座位順序找。
+        val nextPlayerId = state.playersInTurnOrderFrom(lastWinner, remaining.mapTo(mutableSetOf()) { it.id }).first { it != lastWinner }
         return WinRoundDirective.ContinueRound(
             newlyFinishedPlayerIds = newlyFinished,
-            nextPlayerId = continued.nextActivePlayerAfter(lastWinner).id,
+            nextPlayerId = nextPlayerId,
             settlementDetail = ContinuingWinSettlementDetail.WINNER_DETAILS,
         )
     }

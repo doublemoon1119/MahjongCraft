@@ -44,6 +44,17 @@ class SichuanAfterWinTest {
         assertEquals(WinRoundDirective.ContinueRound(setOf(winner), state.players[2].id, ContinuingWinSettlementDetail.WINNER_DETAILS), directive)
     }
 
+    /** 血戰到底自摸：自摸的和牌者是目前玩家，離開後由他的下一位繼續。 */
+    @Test
+    fun `blood battle self draw by the current player continues after them`() {
+        val state = table().copy(currentPlayerIndex = 2)
+        val winner = state.players[2].id
+
+        val directive = resolve(SichuanAfterWin.BLOOD_BATTLE, state, winners = setOf(winner), discarderId = null)
+
+        assertEquals(WinRoundDirective.ContinueRound(setOf(winner), state.players[3].id, ContinuingWinSettlementDetail.WINNER_DETAILS), directive)
+    }
+
     /** 血戰到底只剩一人時本局結束。 */
     @Test
     fun `blood battle ends when one player is left`() {
