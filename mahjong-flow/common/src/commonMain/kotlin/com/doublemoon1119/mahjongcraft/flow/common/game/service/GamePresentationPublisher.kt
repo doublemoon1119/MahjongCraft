@@ -184,6 +184,25 @@ interface GamePresentationPublisher {
     fun publishTableSteps(gameId: Uuid, matchId: Uuid, openingGeneration: Long, steps: List<TableStep>)
 
     /**
+     * 同 [publishTableSteps]，但這批步驟不擋遊戲流程：
+     *
+     * - 不等其他同類的呈現，立即開始，與它們同時播放。
+     * - 播放期間玩家照常操作，決策計時照常進行，自動推進與 AI 也照常行動。
+     * - 之後排定的一般呈現等這批步驟播完才開始。
+     *
+     * 只適合不改變輪到誰、也不需要玩家等它播完的變化，例如規則選擇中玩家一選好就把選出的牌放到面前。預設與
+     * [publishTableSteps] 相同。
+     *
+     * @param gameId 對局識別碼。
+     * @param matchId 這次呈現所屬的場次。
+     * @param openingGeneration 這次呈現所屬的開局世代，取自產生這次呈現的那次提交。
+     * @param steps 依發生順序排列的步驟。
+     */
+    fun publishConcurrentTableSteps(gameId: Uuid, matchId: Uuid, openingGeneration: Long, steps: List<TableStep>) {
+        publishTableSteps(gameId, matchId, openingGeneration, steps)
+    }
+
+    /**
      * 通知平台本局開局（或換局）的初次發牌。
      *
      * - 一次帶齊所有座位的最終手牌，讓各座位同一批的發牌可以同時進行。

@@ -226,6 +226,17 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
         tableStepBatches.getOrPut(gameId, ::mutableListOf).add(steps.toList())
     }
 
+    /** 依對局 Uuid 紀錄以不擋遊戲流程方式收到的步驟批次，同時也記在 [tableStepBatches]。 */
+    private val concurrentTableStepBatches = mutableMapOf<Uuid, MutableList<List<TableStep>>>()
+
+    override fun publishConcurrentTableSteps(gameId: Uuid, matchId: Uuid, openingGeneration: Long, steps: List<TableStep>) {
+        publishTableSteps(gameId, matchId, openingGeneration, steps)
+        concurrentTableStepBatches.getOrPut(gameId, ::mutableListOf).add(steps.toList())
+    }
+
+    /** 讀取以不擋遊戲流程方式收到的步驟批次，依收到順序排列。 */
+    fun getPublishedConcurrentTableStepBatches(gameId: Uuid): List<List<TableStep>> = concurrentTableStepBatches[gameId].orEmpty().toList()
+
     /** 依對局 Uuid 紀錄最後一次終局結算呈現。 */
     private val matchSettlements = mutableMapOf<Uuid, MatchSettlementPresentationRequest>()
 

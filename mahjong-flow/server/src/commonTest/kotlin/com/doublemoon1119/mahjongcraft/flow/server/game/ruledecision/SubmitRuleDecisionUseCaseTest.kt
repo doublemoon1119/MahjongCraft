@@ -154,7 +154,7 @@ class SubmitRuleDecisionUseCaseTest {
         assertEquals(mapOf(playerId to RuleDecisionSubmission.Confirmed), after.pendingRuleDecision?.submissionsByPlayerId)
     }
 
-    /** 規則讓提交提前生效時，每位玩家送出就寫入並呈現自己的部分，收齊後從已生效的桌況接續處理。 */
+    /** 規則讓提交提前生效時，每位玩家送出就寫入並呈現自己的部分，這段呈現不擋遊戲流程；收齊後從已生效的桌況接續處理。 */
     @Test
     fun `a submission that takes effect early changes the table before the window completes`() = runTest {
         val repository = FakeGameRepository()
@@ -195,6 +195,7 @@ class SubmitRuleDecisionUseCaseTest {
         assertEquals(listOf(SCORE_CHANGE, 0), scores(early.tableState), "Only the submitting player's part takes effect.")
         assertEquals(table.comboCount, early.tableState.comboCount)
         assertEquals(listOf(listOf(TableStep(early.tableState, emptyList()))), presentationPublisher.getPublishedTableStepBatches(table.id))
+        assertEquals(presentationPublisher.getPublishedTableStepBatches(table.id), presentationPublisher.getPublishedConcurrentTableStepBatches(table.id), "The early effect does not hold up the game.")
 
         assertIs<Outcome.Success<Unit>>(useCase(table.id, otherId, repository.openWindowId(table.id), RuleDecisionSubmission.Confirmed))
 
@@ -204,6 +205,7 @@ class SubmitRuleDecisionUseCaseTest {
         val last = presentationPublisher.getPublishedTableStepBatches(table.id).last()
         assertEquals(listOf(listOf(SCORE_CHANGE, SCORE_CHANGE), listOf(SCORE_CHANGE, SCORE_CHANGE)), last.map { scores(it.tableState) })
         assertEquals(listOf(table.comboCount, table.comboCount + 1), last.map { it.tableState.comboCount })
+        assertEquals(1, presentationPublisher.getPublishedConcurrentTableStepBatches(table.id).size, "The completing submission plays in order with the rest of the game.")
     }
 
     /** 以權威狀態走正式提交：未收齊時對局版本不變，最後一人提交、規則改變桌況後版本前進。 */

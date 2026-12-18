@@ -265,8 +265,8 @@ class MahjongTileEntity(
     /**
      * 只在 server 端建立可持久化的「動畫不阻塞全桌」lease。重複呼叫只允許延長。
      *
-     * 呼叫端負責涵蓋整段中途胡牌演出（含收尾的蓋牌動畫），見
-     * `ServerThreadGamePresentationPublisher.publishWinPresentation`。
+     * 呼叫端負責涵蓋整段不擋遊戲流程的動畫，例如中途胡牌演出（含收尾的蓋牌動畫）或同時播放的步驟，見
+     * `ServerThreadGamePresentationPublisher`。
      *
      * @param endGameTime 不阻塞整桌忙碌判定的 lease 到期時間。
      */

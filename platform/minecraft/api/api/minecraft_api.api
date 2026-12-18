@@ -2413,6 +2413,7 @@ public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecra
 
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/table/v0/MahjongTableControllerState {
 	public fun <init> (Lkotlin/jvm/functions/Function0;)V
+	public final fun getConcurrentPresentationUntilGameTime ()J
 	public final fun getContinuingWinPresentationBusyUntilGameTime ()J
 	public final fun getPresentationBusyUntilGameTime ()J
 	public final fun getPresentedMatchId ()Lkotlin/uuid/Uuid;

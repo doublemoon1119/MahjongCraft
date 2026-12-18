@@ -109,7 +109,7 @@ internal object AutotestSichuanOpeningStep : AutotestStep {
     }
 
     /**
-     * 電腦玩家選好換牌就把三張放到自己面前的走道上，不等本人選完。
+     * 電腦玩家選好換牌就把三張放到自己面前的走道上，不等本人選完。放牌的動畫不讓整桌忙碌，本人的選擇提示一直留著。
      *
      * @param tableId 牌桌。
      * @param playerId 還沒選的本人。
@@ -124,6 +124,10 @@ internal object AutotestSichuanOpeningStep : AutotestStep {
         }
         val decision = game?.pendingRuleDecision?.takeIf { it.stepId == SichuanRuleDecisionResolver.EXCHANGE_STEP }
         if (!check("The other players submit the exchange while the local player is still choosing", othersSubmitted && decision != null)) return
+        val busy = onServer { server -> AutotestWorldServices.services(server).presentationBusyTracker.isBusy(tableId) }
+        check("Laying the exchange tiles down does not hold up the table", !busy)
+        val prompt = currentPrompt?.ruleDecision as? RuleDecisionPromptDto.TileSelection
+        check("The local exchange prompt stays open while the others lay their tiles down", prompt?.stepId == SichuanRuleDecisionResolver.EXCHANGE_STEP, currentPrompt.toString())
         val players = checkNotNull(game).tableState.players
         check(
             name = "Each player who submitted the exchange already has the three tiles in the lane",

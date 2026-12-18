@@ -395,6 +395,27 @@ class ServerThreadGamePresentationPublisher(
      * - 等待之後整批步驟在一個效果區段內呈現。
      */
     override fun publishTableSteps(gameId: Uuid, matchId: Uuid, openingGeneration: Long, steps: List<TableStep>) {
+        publishSteps(gameId, matchId, openingGeneration, steps, concurrent = false)
+    }
+
+    override fun publishConcurrentTableSteps(gameId: Uuid, matchId: Uuid, openingGeneration: Long, steps: List<TableStep>) {
+        publishSteps(gameId, matchId, openingGeneration, steps, concurrent = true)
+    }
+
+    /**
+     * 排定一批步驟。
+     *
+     * - 一般步驟讓整桌忙碌到播完，從目前所有呈現（包括同時播放的步驟）結束之後開始。
+     * - 同時播放的步驟不讓整桌忙碌：從一般呈現結束之後立即開始，不等其他同時播放的步驟；動到的牌播放期間不算忙碌。
+     *   之後的一般步驟等它播完。
+     *
+     * @param gameId 對局識別碼。
+     * @param matchId 這次呈現所屬的場次。
+     * @param openingGeneration 這次呈現所屬的開局世代。
+     * @param steps 依發生順序排列的步驟。
+     * @param concurrent 是否為不擋遊戲流程、同時播放的步驟。
+     */
+    private fun publishSteps(gameId: Uuid, matchId: Uuid, openingGeneration: Long, steps: List<TableStep>, concurrent: Boolean) {
         if (steps.isEmpty()) return
         if (serverHolder.current() == null) {
             logger.debug("Skipped a table presentation for game {} because the server is not running (step: publishTableSteps)", gameId)
@@ -407,7 +428,7 @@ class ServerThreadGamePresentationPublisher(
             matchId = matchId,
             openingGeneration = openingGeneration,
             operation = "publishTableSteps",
-            blocksTable = true,
+            blocksTable = !concurrent,
             onStart = { dealBarrier = openingControls.dealBarrier(gameId, matchId, openingGeneration, steps.first().tableState.roundSerial) },
             capture = { activeTablePresentations.admit(gameId, matchId) },
         ) { work, presentationKey ->
@@ -415,13 +436,17 @@ class ServerThreadGamePresentationPublisher(
             val server = work.world.server
             work.effect {
                 val resolved = tableContexts.resolve(server, gameId, "publishTableSteps") ?: return@effect
+                val tableState = resolved.tableState
                 var cursor = maxOf(
                     a = resolved.world.gameTime,
-                    b = resolved.tableState.presentationBusyUntilGameTime,
-                    c = resolved.tableState.continuingWinPresentationBusyUntilGameTime,
+                    b = tableState.presentationBusyUntilGameTime,
+                    c = tableState.continuingWinPresentationBusyUntilGameTime,
                 )
-                steps.forEach { step -> cursor = presentStep(server, gameId, matchId, openingGeneration, handOrderSource, resolved, step, cursor, presentationKey) }
-                resolved.tableState.extendPresentationUntil(cursor)
+                if (!concurrent) cursor = maxOf(cursor, tableState.concurrentPresentationUntilGameTime)
+                steps.forEach { step ->
+                    cursor = presentStep(server, gameId, matchId, openingGeneration, handOrderSource, resolved, step, cursor, presentationKey, concurrent)
+                }
+                if (concurrent) tableState.extendConcurrentPresentationUntil(cursor) else tableState.extendPresentationUntil(cursor)
             }
         }
     }
@@ -441,6 +466,7 @@ class ServerThreadGamePresentationPublisher(
      * @param step 要呈現的步驟。
      * @param startGameTime 這一步開始的遊戲時間。
      * @param presentationKey 加入佇列時擷取的表演識別碼，動作音效以它生成。加入時場地已不是這一場時為 null。
+     * @param concurrent 是否為不擋遊戲流程的步驟。是的話動到的牌播放期間不讓整桌忙碌。
      * @return 這一步結束的遊戲時間。略過時為 [startGameTime]。
      */
     private fun presentStep(
@@ -453,6 +479,7 @@ class ServerThreadGamePresentationPublisher(
         step: TableStep,
         startGameTime: Long,
         presentationKey: Uuid?,
+        concurrent: Boolean,
     ): Long {
         val state = step.tableState
         if (!ownership.hosts(gameId, matchId, openingGeneration)) {
@@ -480,11 +507,14 @@ class ServerThreadGamePresentationPublisher(
         val tileLayout = arranger.tileLayoutFor(state)
         val tileScale = tileLayout.tileScale
         val tileSteps = PlannedTileMotionSteps.forStep(motions, startGameTime, tileLayout.tileSize)
+        val motionsEndGameTime = startGameTime + TableStepMotionPlanner.stepDurationTicks(motions)
         motions.forEach { motion ->
             val tile = resolved.findTile(motion.tileId, matchId) ?: (
                 if (motion.kind == TileMotionKind.DROP) spawnTableTile(spawnGateway, resolved.world, gameId, matchId, motion.tileId, motion.to, tileScale) else null
                 ) ?: return@forEach
             tile.assignToTable(gameId, matchId, motion.tileId, tileScale)
+            // 先排除再排動畫，整桌不會有一瞬間因這張牌而忙碌。
+            if (concurrent) tile.exemptFromTableBusyUntil(motionsEndGameTime)
             TileAnimationSteps.schedule(tile, tileSteps.getValue(motion.tileId))
         }
         if (handOrderSource != null) {
@@ -502,7 +532,7 @@ class ServerThreadGamePresentationPublisher(
                 },
             )
         }
-        var endGameTime = startGameTime + TableStepMotionPlanner.stepDurationTicks(motions)
+        var endGameTime = motionsEndGameTime
         // 牌牆依規則重排與摸牌同一段開始，例如補牌後把牌補回王牌區。
         val arrivalStart = startGameTime + phaseStarts.getValue(TileMotionPhase.ARRIVE)
         rearrangements.forEach { event ->

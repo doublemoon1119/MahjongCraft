@@ -13,6 +13,8 @@ import kotlin.uuid.Uuid
  * @property previous 規則選擇結果套用前的桌況。
  * @property current 此次交易提交的最終桌況。
  * @property steps 此次交易中依序經過的中間步驟，不含 [current]。
+ * @property concurrent 是否不擋遊戲流程、與其他同類呈現同時播放，見 [GamePresentationPublisher.publishConcurrentTableSteps]。
+ *   例如還沒收齊的選擇中，一位玩家的提交提前生效。
  */
 internal data class RuleDecisionPresentationUpdate(
     val matchId: Uuid,
@@ -20,6 +22,7 @@ internal data class RuleDecisionPresentationUpdate(
     val previous: TableState,
     val current: TableState,
     val steps: List<TableStep> = emptyList(),
+    val concurrent: Boolean = false,
 ) {
     /**
      * 依序呈現中間步驟，最後呈現 [current]（最後一步已是 [current] 時不重複）。桌況沒有改變時不呈現。
@@ -29,6 +32,10 @@ internal data class RuleDecisionPresentationUpdate(
     fun publish(publisher: GamePresentationPublisher) {
         if (previous == current && steps.isEmpty()) return
         val final = if (steps.lastOrNull()?.tableState == current) emptyList() else listOf(TableStep(current, emptyList()))
-        publisher.publishTableSteps(current.id, matchId, openingGeneration, steps + final)
+        if (concurrent) {
+            publisher.publishConcurrentTableSteps(current.id, matchId, openingGeneration, steps + final)
+        } else {
+            publisher.publishTableSteps(current.id, matchId, openingGeneration, steps + final)
+        }
     }
 }
