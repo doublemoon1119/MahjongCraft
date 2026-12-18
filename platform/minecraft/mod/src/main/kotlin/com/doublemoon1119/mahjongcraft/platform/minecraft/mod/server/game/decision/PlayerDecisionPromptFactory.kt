@@ -160,6 +160,11 @@ class PlayerDecisionPromptFactory(
             triggerActionId = trigger?.actionId,
             ruleDecision = ruleDecision,
             discardAnalyses = analyses,
+            undiscardableTileIds = if (phase == PlayerDecisionPhase.OWN_TURN && pendingRuleDecision == null) {
+                undiscardableTileIds(player.hand.standingTiles.map { it.id }, resolvedCandidates.discardableTileIds)
+            } else {
+                emptyList()
+            },
         )
         return ResolvedDecisionPrompt(prompt = prompt, decision = identity, actions = actions)
     }
@@ -177,6 +182,15 @@ internal data class ResolvedDecisionPrompt(
     val decision: PlayerDecisionIdentity,
     val actions: List<GameActionCandidate>,
 )
+
+/**
+ * 依規則限制找出這一手不能打出的手牌。
+ *
+ * @param standingTileIds 玩家目前的立牌，包含剛摸到的牌。
+ * @param discardableTileIds 規則允許打出的牌。沒有限制時為 null。
+ * @return 不能打出的手牌 ID，依立牌順序排列。沒有限制時為空。
+ */
+internal fun undiscardableTileIds(standingTileIds: List<Uuid>, discardableTileIds: Set<Uuid>?): List<String> = if (discardableTileIds == null) emptyList() else standingTileIds.filterNot { it in discardableTileIds }.map(Uuid::toString)
 
 /**
  * 組合不依同步時間變化的決策識別碼。決策（場次、局序、開局世代、種類與回應機會或自己回合的修訂）不同時一定不同。

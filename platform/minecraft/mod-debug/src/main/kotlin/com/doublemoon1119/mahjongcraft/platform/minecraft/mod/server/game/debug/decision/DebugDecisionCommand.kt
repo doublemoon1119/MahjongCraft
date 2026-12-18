@@ -415,6 +415,7 @@ class DebugDecisionCommand(
             triggerActionId = if (phase == PlayerDecisionPhaseDto.DISCARD_REACTION) "mahjongcraft:discard" else null,
             ruleDecision = ruleDecision(),
             discardAnalyses = analysisTileId?.let { listOf(analysis(it)) }.orEmpty(),
+            undiscardableTileIds = emptyList(),
         )
 
         /**

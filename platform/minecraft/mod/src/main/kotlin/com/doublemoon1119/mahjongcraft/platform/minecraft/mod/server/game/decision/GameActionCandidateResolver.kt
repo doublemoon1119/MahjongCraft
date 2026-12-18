@@ -163,7 +163,7 @@ class GameActionCandidateResolver(
                 discardAnalyses = option.discardAnalyses,
             )
         }
-        return ResolvedGameActionCandidates(ruleModuleId, candidates, discardAnalyses)
+        return ResolvedGameActionCandidates(ruleModuleId, candidates, discardAnalyses, discardableTileIds)
     }
 
     /**

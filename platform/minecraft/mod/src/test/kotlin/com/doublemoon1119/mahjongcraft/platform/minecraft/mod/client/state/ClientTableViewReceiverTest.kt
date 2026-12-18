@@ -366,6 +366,7 @@ class ClientTableViewReceiverTest {
         triggerActionId = null,
         ruleDecision = null,
         discardAnalyses = emptyList(),
+        undiscardableTileIds = emptyList(),
     )
 
     /** 本人自動操作的快照。 */

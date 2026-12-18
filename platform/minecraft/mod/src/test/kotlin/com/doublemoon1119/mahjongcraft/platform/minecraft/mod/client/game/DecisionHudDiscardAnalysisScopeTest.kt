@@ -44,6 +44,7 @@ class DecisionHudDiscardAnalysisScopeTest {
             triggerPlayerRelation = null,
             triggerActionId = null,
             ruleDecision = null,
+            undiscardableTileIds = emptyList(),
         )
 
         assertEquals(listOf(riichi), prompt.discardAnalysesForAction("riichi"))
@@ -80,6 +81,7 @@ class DecisionHudDiscardAnalysisScopeTest {
             triggerPlayerRelation = null,
             triggerActionId = null,
             ruleDecision = null,
+            undiscardableTileIds = emptyList(),
         )
 
         assertEquals(listOf(ordinary), prompt.discardAnalysesForAction("action"))
@@ -103,6 +105,7 @@ class DecisionHudDiscardAnalysisScopeTest {
             triggerPlayerRelation = null,
             triggerActionId = null,
             ruleDecision = null,
+            undiscardableTileIds = emptyList(),
         )
 
         val selected = assertIs<HandAnalysisSelection.AfterDiscard>(

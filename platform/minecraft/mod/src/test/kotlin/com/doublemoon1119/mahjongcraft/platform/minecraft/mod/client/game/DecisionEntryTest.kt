@@ -74,6 +74,7 @@ class DecisionEntryTest {
             triggerActionId = null,
             ruleDecision = null,
             discardAnalyses = emptyList(),
+            undiscardableTileIds = emptyList(),
         )
 
         val intent = assertIs<DecisionEntryIntent.BeginActionTileSelection>(decisionEntriesFrom(texts, prompt).single().intent)
@@ -98,6 +99,7 @@ class DecisionEntryTest {
             triggerActionId = null,
             ruleDecision = null,
             discardAnalyses = emptyList(),
+            undiscardableTileIds = emptyList(),
         )
 
         val (chi, riichi) = decisionEntriesFrom(texts, prompt)
@@ -130,6 +132,7 @@ class DecisionEntryTest {
             triggerActionId = null,
             ruleDecision = null,
             discardAnalyses = emptyList(),
+            undiscardableTileIds = emptyList(),
         )
 
         val entry = decisionEntriesFrom(texts, prompt).single()
@@ -249,7 +252,7 @@ class DecisionEntryTest {
     /** 沒有動作也沒有規則選擇時沒有任何卡片。 */
     @Test
     fun `builds no card for an empty prompt`() {
-        assertEquals(emptyList(), decisionEntriesFrom(texts, PlayerDecisionPromptDto(matchId = null, decisionKey = DECISION_KEY, ruleModuleId = null, actions = emptyList(), triggerTileAssetKey = null, triggerPlayerId = null, triggerPlayerName = null, triggerPlayerRelation = null, triggerActionId = null, ruleDecision = null, discardAnalyses = emptyList())))
+        assertEquals(emptyList(), decisionEntriesFrom(texts, PlayerDecisionPromptDto(matchId = null, decisionKey = DECISION_KEY, ruleModuleId = null, actions = emptyList(), triggerTileAssetKey = null, triggerPlayerId = null, triggerPlayerName = null, triggerPlayerRelation = null, triggerActionId = null, ruleDecision = null, discardAnalyses = emptyList(), undiscardableTileIds = emptyList())))
     }
 
     /** 未知的動作 ID 排在內建動作之後並維持原始相對順序。 */
@@ -289,6 +292,7 @@ class DecisionEntryTest {
         triggerActionId = null,
         ruleDecision = null,
         discardAnalyses = emptyList(),
+        undiscardableTileIds = emptyList(),
     )
 
     /**
@@ -309,6 +313,7 @@ class DecisionEntryTest {
         triggerPlayerRelation = null,
         triggerActionId = null,
         discardAnalyses = emptyList(),
+        undiscardableTileIds = emptyList(),
     )
 
     /** 測試共用識別值。 */

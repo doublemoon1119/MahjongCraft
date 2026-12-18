@@ -30,6 +30,15 @@ class PlayerDecisionPromptFactoryTest {
         ownTurnRevision = 7L,
     )
 
+    /** 規則限制可打出的牌時，其餘立牌依原順序列為不能打出，沒有限制時不列任何牌。 */
+    @Test
+    fun `lists the standing tiles the rule does not let the player discard`() {
+        val tiles = List(4) { Uuid.random() }
+
+        assertEquals(listOf(tiles[0], tiles[2]).map(Uuid::toString), undiscardableTileIds(tiles, setOf(tiles[1], tiles[3])))
+        assertEquals(emptyList(), undiscardableTileIds(tiles, discardableTileIds = null))
+    }
+
     /** 選項展示的牌依接收玩家看得到的牌面顯示，不限於自己的手牌。看不到的牌不顯示。 */
     @Test
     fun `choice previews show the tiles the player can see`() {

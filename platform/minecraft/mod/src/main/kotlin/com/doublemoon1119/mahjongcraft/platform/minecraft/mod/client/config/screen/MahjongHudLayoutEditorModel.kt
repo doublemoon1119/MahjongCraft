@@ -207,6 +207,7 @@ internal fun previewPrompt(
     triggerActionId = if (fromLeftPlayer) BuiltInGameActionIds.DISCARD else null,
     ruleDecision = null,
     discardAnalyses = emptyList(),
+    undiscardableTileIds = emptyList(),
 )
 
 /**

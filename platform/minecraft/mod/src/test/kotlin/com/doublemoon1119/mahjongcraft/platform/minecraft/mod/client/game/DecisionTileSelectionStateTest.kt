@@ -374,6 +374,7 @@ class DecisionTileSelectionStateTest {
         triggerPlayerRelation = null,
         triggerActionId = null,
         discardAnalyses = emptyList(),
+        undiscardableTileIds = emptyList(),
     )
 
     /**
@@ -409,6 +410,7 @@ class DecisionTileSelectionStateTest {
         triggerActionId = null,
         ruleDecision = null,
         discardAnalyses = emptyList(),
+        undiscardableTileIds = emptyList(),
     )
 
     /** 測試使用的識別值。 */

@@ -624,13 +624,16 @@ class MahjongTileEntityRenderer(
     }
 
     /**
-     * 選牌期間（例如立直宣告後選擇捨牌，或開局選三張同花色的牌），目前不能點選的管理中手牌降低光照。
+     * 降低管理中牌的光照：
+     * - 選牌期間（例如立直宣告後選擇捨牌，或開局選三張同花色的牌），目前不能點選的牌。
+     * - 沒有選牌時，自己回合依規則不能打出的手牌，例如定缺後還有缺門牌時的其他牌。
      *
-     * @return 此管理中牌是否不在目前可點選的集合中。
+     * @return 此管理中牌是否要調暗。
      */
     private fun MahjongTileEntity.isDimmedByTileSelection(): Boolean {
         if (!managedByGame) return false
-        val selectable = decisionPromptStore.selectableTileIds ?: return false
-        return decisionPromptStore.promptTileId(this) !in selectable
+        val tileId = decisionPromptStore.promptTileId(this)
+        val selectable = decisionPromptStore.selectableTileIds ?: return tileId != null && tileId in decisionPromptStore.undiscardableTileIds
+        return tileId !in selectable
     }
 }

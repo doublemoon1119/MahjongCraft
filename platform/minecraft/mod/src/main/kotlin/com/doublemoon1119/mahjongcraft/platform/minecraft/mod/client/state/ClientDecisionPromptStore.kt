@@ -27,11 +27,16 @@ class ClientDecisionPromptStore {
     var selectableTileIds: Set<String>? = null
         private set
 
+    /** 目前 prompt 依規則不能打出的手牌，供實體牌 renderer 調暗。沒有限制時為空。 */
+    var undiscardableTileIds: Set<String> = emptySet()
+        private set
+
     /** 套用指定遊戲的 prompt。null 表示該決策只有精簡倒數。 */
     fun apply(gameId: Uuid, prompt: PlayerDecisionPromptDto?) {
         if (this.prompt?.decisionKey != prompt?.decisionKey) endTileSelection()
         this.gameId = gameId
         this.prompt = prompt
+        undiscardableTileIds = prompt?.undiscardableTileIds?.toSet().orEmpty()
         updateSequence += 1L
     }
 
@@ -71,6 +76,7 @@ class ClientDecisionPromptStore {
     fun clear() {
         gameId = null
         prompt = null
+        undiscardableTileIds = emptySet()
         endTileSelection()
     }
 }
