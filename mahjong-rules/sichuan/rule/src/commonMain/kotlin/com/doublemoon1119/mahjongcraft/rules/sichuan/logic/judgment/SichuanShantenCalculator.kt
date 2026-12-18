@@ -10,12 +10,16 @@ import kotlin.math.min
 /**
  * 四川麻將的向聽數計算器，只看牌形，不看缺門。
  *
- * - 標準型：四組面子加一對將。
+ * - 標準型：[targetMelds] 組面子（含副露）加一對將。
  * - 七對：沒有副露時，七組對子；四張相同的牌算兩對。
  *
  * @property sevenPairs 是否承認七對。
+ * @property targetMelds 和牌所需的面子數，例如一般為 4，打三張後為 3。
  */
-class SichuanShantenCalculator(private val sevenPairs: Boolean) : ShantenCalculator {
+class SichuanShantenCalculator(
+    private val sevenPairs: Boolean,
+    private val targetMelds: Int = STANDARD_TARGET_MELDS,
+) : ShantenCalculator {
     override fun calculate(hand: Hand): ShantenResult {
         val counts = countsOf(hand)
         val exposedMelds = hand.exposedMelds.size
@@ -40,7 +44,7 @@ class SichuanShantenCalculator(private val sevenPairs: Boolean) : ShantenCalcula
      * @return 向聽數。和牌時為 -1。
      */
     private fun shanten(counts: IntArray, exposedMelds: Int): Int {
-        val standard = StandardMeldSearch(targetMelds = TARGET_MELDS).standardShanten(counts, exposedMelds)
+        val standard = StandardMeldSearch(targetMelds = targetMelds).standardShanten(counts, exposedMelds)
         if (!sevenPairs || exposedMelds > 0) return standard
         return min(standard, sevenPairsShanten(counts))
     }
@@ -68,8 +72,8 @@ class SichuanShantenCalculator(private val sevenPairs: Boolean) : ShantenCalcula
     }
 
     private companion object {
-        /** 和牌所需的面子數。 */
-        const val TARGET_MELDS = 4
+        /** 一般和牌所需的面子數。 */
+        const val STANDARD_TARGET_MELDS = 4
 
         /** 七對的對子數。 */
         const val PAIRS_FOR_SEVEN_PAIRS = 7
