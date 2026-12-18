@@ -633,6 +633,7 @@ class ServerThreadGamePresentationPublisher(
                     seatIndex = seatIndex,
                     holderId = playerId,
                     decisionKey = decisionKey,
+                    decision = decision,
                 ),
             )
         }

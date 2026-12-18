@@ -45,6 +45,23 @@ class RuleDecisionTest {
         assertEquals(RuleDecisionSubmission.Tiles(expected), spec.defaultSubmission())
     }
 
+    /** 有組別限制時只接受同組的牌，預設提交也從同一組裡選。 */
+    @Test
+    fun `grouped tile selection keeps to one group`() {
+        val ids = listOf("a", "b", "c", "d").map { last -> Uuid.parse("00000000-0000-0000-0000-00000000000$last") }
+        val spec = RuleDecisionInputSpec.TileSelection(
+            eligibleTileIds = ids.toSet(),
+            minCount = 2,
+            maxCount = 2,
+            groupByTileId = mapOf(ids[0] to "m", ids[1] to "p", ids[2] to "p", ids[3] to "m"),
+        )
+
+        assertFalse(spec.accepts(RuleDecisionSubmission.Tiles(setOf(ids[0], ids[1]))))
+        assertTrue(spec.accepts(RuleDecisionSubmission.Tiles(setOf(ids[0], ids[3]))))
+        assertEquals(RuleDecisionSubmission.Tiles(setOf(ids[0], ids[3])), spec.defaultSubmission())
+        assertTrue(spec.accepts(spec.defaultSubmission()))
+    }
+
     /** 核心結構驗證拒絕未知選項、錯誤數量與非本人合法牌。 */
     @Test
     fun `controlled specs reject malformed submissions`() {

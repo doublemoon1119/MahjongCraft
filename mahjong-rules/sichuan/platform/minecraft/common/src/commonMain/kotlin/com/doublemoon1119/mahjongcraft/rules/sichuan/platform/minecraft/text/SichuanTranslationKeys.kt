@@ -14,7 +14,7 @@ object SichuanTranslationKeys {
     /** 開局換三張的步驟名稱。 */
     const val DECISION_EXCHANGE_THREE: String = "mahjongcraft.sichuan.decision.exchange_three"
 
-    /** 開局打三張的步驟名稱。 */
+    /** 開局棄三張的步驟名稱。 */
     const val DECISION_DISCARD_THREE: String = "mahjongcraft.sichuan.decision.discard_three"
 
     /** 開局定缺的步驟名稱。 */

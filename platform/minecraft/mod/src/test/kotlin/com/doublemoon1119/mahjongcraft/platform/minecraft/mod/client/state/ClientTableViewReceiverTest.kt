@@ -122,7 +122,7 @@ class ClientTableViewReceiverTest {
         fill(TABLE_A)
         decisionPrompts.apply(TABLE_A, selectionPrompt())
         decisionPrompts.beginTileSelection(DECISION_KEY, ACTION_TOKEN)
-        assertEquals(listOf(SELECTABLE_TILE), decisionPrompts.activeTileSelectionEligibleTileIds())
+        decisionPrompts.publishSelectableTileIds(setOf(SELECTABLE_TILE))
 
         receiver.receive(removed(TABLE_A))
 
@@ -130,7 +130,7 @@ class ClientTableViewReceiverTest {
         assertNull(decisionTimers.state)
         assertNull(decisionPrompts.gameId)
         assertNull(decisionPrompts.prompt)
-        assertEquals(emptyList(), decisionPrompts.activeTileSelectionEligibleTileIds())
+        assertNull(decisionPrompts.selectableTileIds)
     }
 
     /** 移除不比對同步輪次：第一次同步輪次之前與新輪次剛開始之後都有效，舊輪次的一般視圖仍被丟棄。 */

@@ -17,10 +17,16 @@ object GameConfigVariantResolver {
     /**
      * 列出規則可選的玩法。
      *
+     * - 規則登記了識別欄位全部取預設值的玩法時，它就是標準玩法，排在最前面，不另外產生。
+     * - 沒有登記時，自動產生名為「標準」的玩法（見 [standard]）。
+     *
      * @param definition 規則的設定呈現定義。
      * @return 標準玩法在前、其後依登記順序排列的玩法。
      */
-    fun options(definition: GameConfigPresentationDefinition): List<GameConfigVariantDefinition> = listOf(standard(definition)) + definition.variants
+    fun options(definition: GameConfigPresentationDefinition): List<GameConfigVariantDefinition> {
+        val registered = registeredStandard(definition) ?: return listOf(standard(definition)) + definition.variants
+        return listOf(registered) + (definition.variants - registered)
+    }
 
     /**
      * 取得規則的識別欄位。這些欄位不顯示在設定頁。
@@ -106,10 +112,11 @@ object GameConfigVariantResolver {
     }
 
     /**
-     * 確認規則的每個玩法都能彼此區分，也都與標準玩法不同。
+     * 確認規則的每個玩法都能彼此區分，也都與標準玩法不同；規則登記的標準玩法鎖定的欄位都是規則預設值，讓預設設定
+     * 對得上它。
      *
      * @param definition 規則的設定呈現定義。
-     * @throws IllegalArgumentException 兩個玩法為識別欄位指定了完全相同的值時拋出。
+     * @throws IllegalArgumentException 兩個玩法為識別欄位指定了完全相同的值，或登記的標準玩法把欄位鎖在預設值以外時拋出。
      */
     fun requireDistinctVariants(definition: GameConfigPresentationDefinition) {
         val seen = mutableMapOf<Map<String, GameConfigPresentationValue>, String>()
@@ -117,6 +124,13 @@ object GameConfigVariantResolver {
             val previous = seen.put(variant.identifyingValues, variant.id)
             require(previous == null) {
                 "Config variants $previous and ${variant.id} of ${definition.ruleModuleId} set the same identifying values"
+            }
+        }
+        registeredStandard(definition)?.let { standard ->
+            val defaults = GameConfig(ruleConfig = definition.defaultRuleConfig())
+            val fieldsById = definition.fields.associateBy { it.id }
+            require(standard.lockedFields.all { (fieldId, locked) -> fieldsById[fieldId]?.read(defaults) == locked.value }) {
+                "Standard config variant ${standard.id} of ${definition.ruleModuleId} locks a field away from its default"
             }
         }
     }
@@ -135,19 +149,38 @@ object GameConfigVariantResolver {
     }
 
     /**
+     * 找出規則登記的、識別欄位全部取規則預設值的玩法。
+     *
+     * @param definition 規則的設定呈現定義。
+     * @return 登記的標準玩法。沒有登記時為 null。
+     */
+    private fun registeredStandard(definition: GameConfigPresentationDefinition): GameConfigVariantDefinition? {
+        val defaults = defaultIdentifyingValues(definition)
+        return definition.variants.firstOrNull { it.identifyingValues == defaults }
+    }
+
+    /**
+     * 規則預設值的識別欄位值。
+     *
+     * @param definition 規則的設定呈現定義。
+     * @return 識別欄位的 ID 與預設值。
+     */
+    private fun defaultIdentifyingValues(definition: GameConfigPresentationDefinition): Map<String, GameConfigPresentationValue> {
+        val fieldIds = identifyingFieldIds(definition)
+        val defaults = GameConfig(ruleConfig = definition.defaultRuleConfig())
+        return definition.fields.filter { it.id in fieldIds }.associate { it.id to it.read(defaults) }
+    }
+
+    /**
      * 建立規則自動提供的標準玩法：識別欄位全部取規則預設值，沒有鎖定欄位。
      *
      * @param definition 規則的設定呈現定義。
      * @return 標準玩法。規則沒有登記任何玩法時不指定任何欄位。
      */
-    private fun standard(definition: GameConfigPresentationDefinition): GameConfigVariantDefinition {
-        val fieldIds = identifyingFieldIds(definition)
-        val defaults = GameConfig(ruleConfig = definition.defaultRuleConfig())
-        return GameConfigVariantDefinition(
-            id = GameConfigVariantDefinition.STANDARD_ID,
-            nameTranslationKey = MinecraftRoomScreenKeys.VARIANT_STANDARD,
-            descriptionTranslationKey = MinecraftRoomScreenKeys.VARIANT_STANDARD_DESCRIPTION,
-            identifyingValues = definition.fields.filter { it.id in fieldIds }.associate { it.id to it.read(defaults) },
-        )
-    }
+    private fun standard(definition: GameConfigPresentationDefinition): GameConfigVariantDefinition = GameConfigVariantDefinition(
+        id = GameConfigVariantDefinition.STANDARD_ID,
+        nameTranslationKey = MinecraftRoomScreenKeys.VARIANT_STANDARD,
+        descriptionTranslationKey = MinecraftRoomScreenKeys.VARIANT_STANDARD_DESCRIPTION,
+        identifyingValues = defaultIdentifyingValues(definition),
+    )
 }

@@ -8,6 +8,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.ActionTimeControl
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AiDecisionOutcome
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.PlayerActionContextResolver
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.playerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInMatchEndReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
@@ -1204,8 +1206,13 @@ internal class AutotestServerRunner(private val koin: Koin) {
      */
     private suspend fun AutotestServerContext.checkGameOwnedCleanup(server: MinecraftServer) {
         val table = role(scenario.roles.ownership)
-        val matchId = world().authoritativeStore.state.value.games[checkNotNull(table.tableId)]?.matchId
+        val game = world().authoritativeStore.state.value.games[checkNotNull(table.tableId)]
+        val matchId = game?.matchId
         if (!check("${table.botName} has a running match", matchId != null)) return
+        val botId = AutotestBotPlayer.playerIdOf(table.botName)
+        // 確認面板屬於機器人正在做的決策；機器人坐莊，牌局停在等它決定。
+        val decision = checkNotNull(game).playerDecisionIdentity(botId, PlayerActionContextResolver())
+        if (!check("${table.botName} has a decision to own the confirm panel", decision != null)) return
         checkOwnership(server, table, matchId = matchId) { tableId, ownerMatchId ->
             val level = server.overworld()
             listOf(
@@ -1217,8 +1224,9 @@ internal class AutotestServerRunner(private val koin: Koin) {
                     assignToHolder(
                         tableId = tableId,
                         matchId = ownerMatchId,
-                        playerId = AutotestBotPlayer.playerIdOf(table.botName),
+                        playerId = botId,
                         decisionKey = "autotest:ownership",
+                        decision = checkNotNull(decision).copy(matchId = ownerMatchId),
                         segmentIndex = 0,
                         isPrimary = true,
                     )

@@ -20,6 +20,7 @@ fun RuleDecisionInputSpec.toDto(): RuleDecisionInputSpecDto = when (this) {
         eligibleTileIds = eligibleTileIds.mapTo(mutableSetOf(), Uuid::toString),
         minCount = minCount,
         maxCount = maxCount,
+        groupByTileId = groupByTileId.mapKeys { (tileId, _) -> tileId.toString() },
     )
 }
 
@@ -39,6 +40,7 @@ fun RuleDecisionInputSpecDto.toDomain(): RuleDecisionInputSpec = when (this) {
         eligibleTileIds = eligibleTileIds.mapTo(mutableSetOf(), ::parseCanonicalUuid),
         minCount = minCount,
         maxCount = maxCount,
+        groupByTileId = groupByTileId.mapKeys { (tileId, _) -> parseCanonicalUuid(tileId) },
     )
 }
 

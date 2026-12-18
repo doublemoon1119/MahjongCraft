@@ -3,30 +3,44 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAdmitted
+import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
+import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionPromptDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.currentMatchTiles
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.currentPrompt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.handScreenshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.tableScreenshots
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitUntilTableIdle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionHudController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientDecisionPromptStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileSelectionConfirmEntity
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.SichuanRuleModule
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleModuleIds
 import kotlinx.coroutines.withContext
+import net.minecraft.world.InteractionResult
+import org.koin.core.context.GlobalContext
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
 /**
- * 載入四川麻將的開局，本人當莊家，依序完成換三張與定缺，截圖看選擇時的牌桌與手牌，以及定缺後的牌桌。
+ * 載入四川麻將的開局，本人當莊家，依序完成換三張與定缺，截圖看選擇時的牌桌與手牌，以及定缺後的牌桌；再載入一次，讓換三張逾時。
  *
  * - 需要前面步驟開好的牌局。場景把牌桌換成四川麻將，之後回到房間也沿用，所以排在其他使用這張牌桌的規則步驟之後。
- * - 本人送出的選擇與電腦玩家逾時時的預設選擇相同；其他座位由電腦玩家自己選。
+ * - 換三張以玩家的方式操作：開始選牌、右鍵手牌、右鍵確認面板。選了一張萬子之後別的花色不能再選，選滿三張同花色後送出。
+ * - 第二次載入時開始選牌但不送出，等換三張逾時：伺服器代為選擇之後，確認面板移除，換牌照常完成。
+ * - 定缺送出與電腦玩家逾時時的預設選擇相同；其他座位由電腦玩家自己選。
  */
 internal object AutotestSichuanOpeningStep : AutotestStep {
     override val id: String = "sichuan-opening"
@@ -46,23 +60,181 @@ internal object AutotestSichuanOpeningStep : AutotestStep {
         context.check("The local player is the dealer", exchange.game.tableState.dealerPlayerId == playerId)
         context.tableScreenshots("sichuan-exchange")
         context.handScreenshot("sichuan-exchange-hand")
-        val given = context.submitDefault(tableId, playerId, exchange) as? RuleDecisionSubmission.Tiles ?: return
+        val given = context.clickExchange(tableId, playerId, exchange) ?: return
 
         val voidSuit = context.awaitStep(tableId, playerId, SichuanRuleDecisionResolver.VOID_SUIT_STEP) ?: return
         val handAfter = voidSuit.game.localHandIds(playerId)
         context.check(
             name = "The three given tiles left the local hand and three received tiles replaced them",
-            passed = given.tileIds.none { it in handAfter } && handAfter.size == handBefore.size,
-            detail = "given ${given.tileIds}, before $handBefore, after $handAfter",
+            passed = given.none { it in handAfter } && handAfter.size == handBefore.size,
+            detail = "given $given, before $handBefore, after $handAfter",
         )
         context.tableScreenshots("sichuan-void-suit")
-        if (context.submitDefault(tableId, playerId, voidSuit) == null) return
-
-        val finished = context.waitUntil { AutotestWorldServices.services().gameRepository.getGame(tableId)?.pendingRuleDecision == null }
-        if (!context.check("The opening decisions finish after the void suit choice", finished)) return
-        if (!context.check("The table is idle after the opening decisions", context.waitUntilTableIdle())) return
+        if (!context.finishOpening(tableId, playerId, voidSuit)) return
         context.tableScreenshots("sichuan-void-suit-chosen")
+
+        if (!context.loadOpening()) return
+        context.letExchangeTimeOut(tableId, playerId)
     }
+
+    /**
+     * 載入四川麻將開局場景。
+     *
+     * @return 載入成功時為 true。
+     */
+    private suspend fun AutotestContext.loadOpening(): Boolean {
+        val feedback = runCommand("mahjongcraft debug scenario load $SCENARIO_ID")
+        // 指令只排程載入，結果之後才以回饋送回。
+        val answered = waitUntil { feedback.answered }
+        val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result" }
+        return check("The Sichuan opening scenario loads again", answered && feedback.succeeded, detail)
+    }
+
+    /**
+     * 送出與逾時預設相同的定缺，等局首選擇結束、牌桌靜止。
+     *
+     * @param tableId 牌桌。
+     * @param playerId 本人。
+     * @param voidSuit 等待中的定缺。
+     * @return 局首選擇結束而且牌桌靜止時為 true。
+     */
+    private suspend fun AutotestContext.finishOpening(tableId: Uuid, playerId: Uuid, voidSuit: OpenStep): Boolean {
+        if (submitDefault(tableId, playerId, voidSuit) == null) return false
+        val finished = waitUntil { AutotestWorldServices.services().gameRepository.getGame(tableId)?.pendingRuleDecision == null }
+        if (!check("The opening decisions finish after the void suit choice", finished)) return false
+        return check("The table is idle after the opening decisions", waitUntilTableIdle())
+    }
+
+    /**
+     * 以玩家的方式換三張：開始選牌，右鍵一張牌之後別的花色不能再選，再右鍵同花色的兩張牌與確認面板。
+     *
+     * - 操作期間擋住逾時，選擇一定由本人送出。
+     * - 另一個花色的牌也右鍵一次，最後送出的三張仍然同花色，伺服器才會接受。
+     *
+     * @param tableId 牌桌。
+     * @param playerId 本人。
+     * @param open 等待中的換三張。
+     * @return 送出的三張牌。失敗時已記為檢查並回傳 null。
+     */
+    private suspend fun AutotestContext.clickExchange(tableId: Uuid, playerId: Uuid, open: OpenStep): Set<Uuid>? {
+        val hold = AutotestWorldServices.debug().decisionTimeoutHold.open(tableId)
+        decisionTimeoutHolds += hold
+        try {
+            val prompt = beginExchangeSelection(tableId, playerId) ?: return null
+            val standing = open.game.tableState.players.first { it.id == playerId }.hand.standingTiles
+            val bySuit = standing.groupBy(::suitOf)
+            val suit = bySuit.entries.firstOrNull { it.value.size >= SELECTION_COUNT }?.key
+            val otherSuit = standing.firstOrNull { suitOf(it) != suit }
+            if (!check("The local hand has three tiles of one suit and a tile of another", suit != null && otherSuit != null) || suit == null || otherSuit == null) return null
+            val chosen = bySuit.getValue(suit).take(SELECTION_COUNT).map(IdentifiedTile::id)
+
+            if (!clickTile(tableId, chosen.first())) return null
+            val sameSuit = bySuit.getValue(suit).mapTo(mutableSetOf()) { it.id.toString() }
+            val narrowed = waitUntil { GlobalContext.get().get<ClientDecisionPromptStore>().selectableTileIds == sameSuit }
+            if (!check("After one tile only tiles of its suit stay selectable", narrowed, "selectable ${GlobalContext.get().get<ClientDecisionPromptStore>().selectableTileIds}")) return null
+            if (!clickTile(tableId, otherSuit.id)) return null
+            chosen.drop(1).forEach { if (!clickTile(tableId, it)) return null }
+            val controller = GlobalContext.get().get<PlayerDecisionHudController>()
+            if (!check("Three tiles of one suit can be confirmed", controller.currentTileSelectionConfirmable() == true)) return null
+
+            val panel = confirmPanels(playerId, prompt.decisionKey).firstOrNull { it.isPrimary }
+            if (!check("The confirm panel is on the client", panel != null) || panel == null) return null
+            GlobalContext.get().get<PlayerDecisionHudController>().useEntity(panel)
+            val submitted = waitUntil {
+                AutotestWorldServices.services().gameRepository.getGame(tableId)?.pendingRuleDecision
+                    ?.let { it.id != open.decision.id || playerId in it.submissionsByPlayerId } != false
+            }
+            if (!check("Confirming submits the exchange", submitted)) return null
+            val cleared = waitUntil { confirmPanels(playerId, prompt.decisionKey).isEmpty() }
+            check("The confirm panel goes away after the exchange is submitted", cleared)
+            return chosen.toSet()
+        } finally {
+            hold.close()
+            decisionTimeoutHolds -= hold
+        }
+    }
+
+    /**
+     * 開始換三張的選牌，但不送出，等逾時由伺服器代為選擇：確認面板移除，換牌照常完成，接著完成定缺。
+     *
+     * @param tableId 牌桌。
+     * @param playerId 本人。
+     */
+    private suspend fun AutotestContext.letExchangeTimeOut(tableId: Uuid, playerId: Uuid) {
+        val exchange = awaitStep(tableId, playerId, SichuanRuleDecisionResolver.EXCHANGE_STEP) ?: return
+        val prompt = beginExchangeSelection(tableId, playerId) ?: return
+        val timedOut = waitUntil {
+            AutotestWorldServices.services().gameRepository.getGame(tableId)?.pendingRuleDecision
+                ?.let { it.id != exchange.decision.id || playerId in it.submissionsByPlayerId } != false
+        }
+        if (!check("The exchange times out and the server chooses for the local player", timedOut)) return
+        val cleared = waitUntil { confirmPanels(playerId, prompt.decisionKey).isEmpty() }
+        check("The confirm panel goes away after the exchange times out", cleared)
+        val voidSuit = awaitStep(tableId, playerId, SichuanRuleDecisionResolver.VOID_SUIT_STEP) ?: return
+        val handAfter = voidSuit.game.localHandIds(playerId)
+        check(
+            name = "The timed out exchange still swaps three tiles",
+            passed = handAfter.size == exchange.game.localHandIds(playerId).size && handAfter != exchange.game.localHandIds(playerId),
+            detail = "before ${exchange.game.localHandIds(playerId)}, after $handAfter",
+        )
+        finishOpening(tableId, playerId, voidSuit)
+    }
+
+    /**
+     * 等本機收到與伺服器相同的換三張提示，再以玩家點下選牌的方式開始選牌，等確認面板出現。
+     *
+     * @param tableId 牌桌。
+     * @param playerId 本人。
+     * @return 開始選牌時的提示。失敗時已記為檢查並回傳 null。
+     */
+    private suspend fun AutotestContext.beginExchangeSelection(tableId: Uuid, playerId: Uuid): PlayerDecisionPromptDto? {
+        val services = AutotestWorldServices.services()
+        val received = waitUntil {
+            val key = currentPrompt?.takeIf { (it.ruleDecision as? RuleDecisionPromptDto.TileSelection)?.stepId == SichuanRuleDecisionResolver.EXCHANGE_STEP }?.decisionKey
+            val serverKey = services.gameRepository.getGame(tableId)?.let { services.decisionPromptFactory.create(it, playerId, PlayerDecisionPhase.RULE_DECISION)?.decisionKey }
+            key != null && key == serverKey
+        }
+        val prompt = currentPrompt
+        if (!check("The client holds the server's exchange prompt", received && prompt != null) || prompt == null) return null
+        val grouped = (prompt.ruleDecision as? RuleDecisionPromptDto.TileSelection)?.groupByTileId?.isNotEmpty() == true
+        if (!check("The exchange prompt groups the tiles by suit", grouped)) return null
+        GlobalContext.get().get<PlayerDecisionHudController>().beginRuleDecisionTileSelection(prompt)
+        val shown = waitUntil { confirmPanels(playerId, prompt.decisionKey).isNotEmpty() }
+        return prompt.takeIf { check("The confirm panel appears when the exchange selection begins", shown) }
+    }
+
+    /**
+     * 以玩家右鍵的方式點一張手牌：交給載入器的右鍵事件所呼叫的同一個處理。以準星選到手牌的部分由手牌排列的步驟檢查。
+     *
+     * @param tableId 牌桌。
+     * @param tileId 牌。
+     * @return 牌在用戶端而且右鍵被處理時為 true。
+     */
+    private fun AutotestContext.clickTile(tableId: Uuid, tileId: Uuid): Boolean {
+        val tile = currentMatchTiles(client, tableId)[tileId]
+        if (!check("Tile $tileId is on the client", tile != null) || tile == null) return false
+        val result = GlobalContext.get().get<PlayerDecisionHudController>().useEntity(tile)
+        return check("Right-clicking tile $tileId is handled on the client", result != InteractionResult.PASS, result.toString())
+    }
+
+    /**
+     * 用戶端看得到的、屬於本人這個決策的確認面板。
+     *
+     * @param playerId 本人。
+     * @param decisionKey 決策鍵。
+     * @return 面板的各個片段。
+     */
+    private fun AutotestContext.confirmPanels(playerId: Uuid, decisionKey: String): List<MahjongTileSelectionConfirmEntity> = client.level?.entitiesForRendering()?.filterIsInstance<MahjongTileSelectionConfirmEntity>()
+        ?.filter { it.holderId == playerId && it.decisionKey == decisionKey }
+        .orEmpty()
+
+    /**
+     * 牌的花色。
+     *
+     * @param tile 數牌。
+     * @return 花色。
+     */
+    private fun suitOf(tile: IdentifiedTile): Tile.Suit = (tile.tile as Tile.Numeric).suit
 
     /**
      * 選擇中的對局與這一步的選擇。
@@ -137,4 +309,7 @@ internal object AutotestSichuanOpeningStep : AutotestStep {
 
     /** 四川麻將開局場景。 */
     private const val SCENARIO_ID = "mahjongcraft:sichuan/debug/opening"
+
+    /** 換三張選的張數。 */
+    private const val SELECTION_COUNT = 3
 }

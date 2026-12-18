@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
@@ -29,7 +30,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
-/** 四川麻將開局的換三張、打三張與定缺。 */
+/** 四川麻將開局的換三張、棄三張與定缺。 */
 class SichuanRuleDecisionResolverTest {
     private val resolver = SichuanRuleDecisionResolver
 
@@ -60,6 +61,19 @@ class SichuanRuleDecisionResolverTest {
         assertFalse(resolver.accepts(state, decision, player.id, RuleDecisionSubmission.Tiles(dots.take(2).toSet()), module))
     }
 
+    /** 換三張與棄三張都以花色分組，讓玩家一次只能選同一花色的牌。 */
+    @Test
+    fun `tile choices are grouped by suit in both variants`() {
+        val state = table()
+        listOf(SichuanRuleConfig(), SichuanRuleConfig(variant = SichuanVariant.DISCARD_THREE)).forEach { config ->
+            val step = checkNotNull(begin(config, state))
+            val player = state.players[0]
+            val spec = step.inputSpecsByPlayerId.getValue(player.id) as RuleDecisionInputSpec.TileSelection
+
+            assertEquals(player.hand.standingTiles.associate { it.id to suit(it).name }, spec.groupByTileId, step.stepId)
+        }
+    }
+
     /** 換給下家時，每位玩家拿到上家選出的三張，接著定缺。 */
     @Test
     fun `exchange to the next player then choose void suits`() {
@@ -88,7 +102,7 @@ class SichuanRuleDecisionResolverTest {
         assertTrue(resolution.tableState.players[2].hand.standingTiles.map { it.id }.containsAll(selected.getValue(state.players[0].id)))
     }
 
-    /** 打三張把選出的牌依座位順序打進牌河，手上剩 10 張，不補牌。 */
+    /** 棄三張把選出的牌依座位順序打進牌河，手上剩 10 張，不補牌。 */
     @Test
     fun `discard three moves the tiles into the discard piles`() {
         val config = SichuanRuleConfig(variant = SichuanVariant.DISCARD_THREE)

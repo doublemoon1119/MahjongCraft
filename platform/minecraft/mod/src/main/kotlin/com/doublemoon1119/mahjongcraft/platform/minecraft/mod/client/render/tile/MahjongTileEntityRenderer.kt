@@ -61,7 +61,7 @@ import kotlin.uuid.toJavaUuid
  * @property tileFaceRenderer 疊加牌面角落標籤的共用 renderer。
  * @property tileAppearanceResolver 依桌子目前公開規則解析牌組外觀。
  * @property moduleRegistry 依對局規則判斷加值牌的 registry。
- * @property decisionPromptStore 提供目前選牌合法候選牌集合，以決定手牌是否降低亮度。
+ * @property decisionPromptStore 提供目前選牌還能點選的牌，以決定手牌是否降低亮度。
  * @property configStore 提供牌面提示等用戶端顯示設定。
  * @property handTileLayoutController 提供本人牌張本幀的絕對位置與姿態。
  * @property renderProbes 開發工具觀察牌張繪製方式的探針，見 [HandTileRenderProbe]。
@@ -624,13 +624,13 @@ class MahjongTileEntityRenderer(
     }
 
     /**
-     * 動作選牌期間（例如立直宣告後選擇捨牌），合法候選牌以外的管理中手牌降低光照。
+     * 選牌期間（例如立直宣告後選擇捨牌，或開局選三張同花色的牌），目前不能點選的管理中手牌降低光照。
      *
-     * @return 此管理中牌是否不在目前合法候選集合中。
+     * @return 此管理中牌是否不在目前可點選的集合中。
      */
     private fun MahjongTileEntity.isDimmedByTileSelection(): Boolean {
         if (!managedByGame) return false
-        val legalTileIds = decisionPromptStore.activeTileSelectionEligibleTileIds()
-        return legalTileIds.isNotEmpty() && decisionPromptStore.promptTileId(this) !in legalTileIds
+        val selectable = decisionPromptStore.selectableTileIds ?: return false
+        return decisionPromptStore.promptTileId(this) !in selectable
     }
 }

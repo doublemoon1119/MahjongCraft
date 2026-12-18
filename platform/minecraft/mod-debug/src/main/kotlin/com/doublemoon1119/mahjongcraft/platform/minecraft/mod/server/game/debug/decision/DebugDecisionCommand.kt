@@ -519,6 +519,7 @@ class DebugDecisionCommand(
                 ),
                 minCount = 3,
                 maxCount = 3,
+                groupByTileId = emptyMap(),
             )
             else -> null
         }

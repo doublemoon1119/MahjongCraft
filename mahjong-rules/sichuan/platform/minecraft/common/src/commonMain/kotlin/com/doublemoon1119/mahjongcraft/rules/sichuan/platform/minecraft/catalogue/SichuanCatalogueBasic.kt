@@ -61,7 +61,7 @@ internal enum class SichuanCatalogueBasic(
         settingNameKeys = emptyList(),
     ),
 
-    /** 換三張與打三張。 */
+    /** 換三張與棄三張。 */
     Exchange(
         slug = "exchange",
         nameKey = "mahjongcraft.sichuan.rule_catalogue.basics.exchange",

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.table
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
@@ -20,6 +21,7 @@ import kotlin.uuid.Uuid
  * `MahjongTileSelectionConfirmEntity` KDoc 的取捨說明。
  * @property decisionKey 面板所屬決策的提示決策鍵。面板記下它：同一決策重複的開始不重裝，結束只清這個決策的面板，客戶端也只讓
  * 它確認同一個決策的選擇。
+ * @property decision 面板所屬的決策。這位玩家目前的決策不再是它時（例如逾時代為選擇、強制自動操作或這局結束），面板自行移除。
  */
 data class MahjongTileSelectionConfirmPresentation(
     val tableId: Uuid,
@@ -31,4 +33,5 @@ data class MahjongTileSelectionConfirmPresentation(
     val seatIndex: Int,
     val holderId: Uuid,
     val decisionKey: String,
+    val decision: PlayerDecisionIdentity,
 )

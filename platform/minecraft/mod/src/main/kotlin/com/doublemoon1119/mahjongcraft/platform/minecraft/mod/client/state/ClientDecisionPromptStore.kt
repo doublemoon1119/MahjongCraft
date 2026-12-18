@@ -20,8 +20,12 @@ class ClientDecisionPromptStore {
     /** 已由玩家明確點擊某個帶有選牌需求的動作、正等待點擊實體牌的 decision key。 */
     private var tileSelectionDecisionKey: String? = null
 
-    /** [tileSelectionDecisionKey] 對應的動作 token，供實體牌 renderer 查詢合法候選牌。 */
+    /** [tileSelectionDecisionKey] 對應的動作 token。 */
     private var tileSelectionActionToken: String? = null
+
+    /** 進行中的選牌目前還能點選的牌，供實體牌 renderer 把其他手牌調暗。沒有進行中的選牌時為 null。 */
+    var selectableTileIds: Set<String>? = null
+        private set
 
     /** 套用指定遊戲的 prompt。null 表示該決策只有精簡倒數。 */
     fun apply(gameId: Uuid, prompt: PlayerDecisionPromptDto?) {
@@ -43,15 +47,19 @@ class ClientDecisionPromptStore {
     fun endTileSelection() {
         tileSelectionDecisionKey = null
         tileSelectionActionToken = null
+        selectableTileIds = null
     }
 
     /** 目前是否正在為某個動作選取實體牌。 */
     fun isTileSelectionActive(): Boolean = prompt?.decisionKey == tileSelectionDecisionKey
 
-    /** 目前選牌動作的合法候選牌 ID。未進入選牌模式或找不到對應動作時回傳空清單。 */
-    fun activeTileSelectionEligibleTileIds(): List<String> {
-        val token = tileSelectionActionToken.takeIf { isTileSelectionActive() } ?: return emptyList()
-        return prompt?.actions?.firstOrNull { it.token == token }?.tileSelection?.eligibleTileIds.orEmpty()
+    /**
+     * 發布進行中的選牌目前還能點選的牌。
+     *
+     * @param tileIds 可點選的牌張 ID。沒有進行中的選牌時為 null。
+     */
+    fun publishSelectableTileIds(tileIds: Set<String>?) {
+        selectableTileIds = tileIds
     }
 
     /** 只清除指定遊戲，避免較舊停止封包清掉另一場狀態。 */

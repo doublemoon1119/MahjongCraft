@@ -219,6 +219,8 @@ class PlayerFeedbackPublisher(
             }
             MinecraftPlayerFeedback.UnsupportedGameAction ->
                 player.displayClientMessage(Component.translatable(MinecraftMessageKeys.UNSUPPORTED_GAME_ACTION), true)
+            MinecraftPlayerFeedback.InvalidRuleDecisionSubmission ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.INVALID_RULE_DECISION_SUBMISSION), true)
             MinecraftPlayerFeedback.TableAnimationBusy ->
                 player.displayClientMessage(Component.translatable(MinecraftMessageKeys.TABLE_ANIMATION_BUSY), true)
             MinecraftPlayerFeedback.WorldPaused ->

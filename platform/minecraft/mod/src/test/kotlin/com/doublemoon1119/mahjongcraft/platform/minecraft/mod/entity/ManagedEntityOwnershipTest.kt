@@ -1,7 +1,15 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.PlayerActionContextResolver
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.playerDecisionIdentity
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.uuid.Uuid
 
 /** [ManagedEntityOwnership] 判斷擁有者是否仍是場地目前擁有者的測試。 */
@@ -36,6 +44,30 @@ class ManagedEntityOwnershipTest {
 
         assertEquals(ManagedOwnership.GONE, ManagedEntityOwnership.ofMatch(null, game.matchId, snapshot))
         assertEquals(ManagedOwnership.GONE, ManagedEntityOwnership.ofMatch(game.id, null, snapshot))
+    }
+
+    /** 屬於玩家某個決策的 entity 只在那位玩家目前的決策仍是它時保留，例如玩家的選擇已送出（包含逾時代為選擇）之後就移除。 */
+    @Test
+    fun `test entity of a player decision follows the decision`() {
+        val base = ManagedOwnershipFixtures.game()
+        val playerId = base.tableState.players.first().id
+        val step = RuleDecisionStep(
+            stepId = "mahjongcraft:test_step",
+            stepIndex = 0,
+            inputSpecsByPlayerId = mapOf(playerId to RuleDecisionInputSpec.Confirmation),
+        )
+        val window = PendingRuleDecision(id = Uuid.random(), timing = RuleDecisionTiming.entries.first(), step = step)
+        val game = base.copy(pendingRuleDecision = window)
+        val decision = assertNotNull(game.playerDecisionIdentity(playerId, PlayerActionContextResolver()))
+        val snapshot = ManagedOwnershipFixtures.snapshot(game)
+
+        assertEquals(ManagedOwnership.CURRENT, ManagedEntityOwnership.ofPlayerDecision(game.id, game.matchId, playerId, decision, snapshot))
+        val submitted = window.copy(submissionsByPlayerId = mapOf(playerId to RuleDecisionSubmission.Confirmed))
+        val advanced = ManagedOwnershipFixtures.snapshot(game.copy(pendingRuleDecision = submitted))
+        assertEquals(ManagedOwnership.GONE, ManagedEntityOwnership.ofPlayerDecision(game.id, game.matchId, playerId, decision, advanced))
+        assertEquals(ManagedOwnership.GONE, ManagedEntityOwnership.ofPlayerDecision(game.id, Uuid.random(), playerId, decision, snapshot))
+        assertEquals(ManagedOwnership.GONE, ManagedEntityOwnership.ofPlayerDecision(game.id, game.matchId, playerId, decision = null, snapshot = snapshot))
+        assertEquals(ManagedOwnership.UNKNOWN, ManagedEntityOwnership.ofPlayerDecision(game.id, game.matchId, playerId, decision, snapshot = null))
     }
 
     /** 權威資料無法讀取時無法判斷，保留。 */

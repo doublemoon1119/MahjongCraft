@@ -70,6 +70,8 @@
   "mahjongcraft.sichuan.room.config.self_draw_bonus.description": "What a self-drawn win adds",
   "mahjongcraft.sichuan.room.config.seven_pairs": "Seven Pairs",
   "mahjongcraft.sichuan.room.config.seven_pairs.description": "Allow winning with seven pairs",
+  "mahjongcraft.sichuan.room.config.three_tile_exchange_variant": "Exchange Three",
+  "mahjongcraft.sichuan.room.config.three_tile_exchange_variant.description": "At the start of a round everyone picks three tiles of one suit and passes them to another player, chosen by the exchange direction.",
   "mahjongcraft.sichuan.room.config.variant": "Variant",
   "mahjongcraft.sichuan.room.config.variant.description": "How tiles are exchanged at the start of a round",
   "mahjongcraft.sichuan.room.config.variant.discard_three": "Discard three",

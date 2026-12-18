@@ -296,6 +296,7 @@ internal fun RuleDecisionInputSpec.toPrompt(
             eligibleTileAssetKeys = sortedTileIds.mapNotNull(handTileAssetKey),
             minCount = minCount,
             maxCount = maxCount,
+            groupByTileId = groupByTileId.mapKeys { (tileId, _) -> tileId.toString() },
         )
     }
 }

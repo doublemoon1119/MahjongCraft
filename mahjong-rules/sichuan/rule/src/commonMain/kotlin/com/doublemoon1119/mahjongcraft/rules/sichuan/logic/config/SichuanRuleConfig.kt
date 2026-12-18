@@ -53,13 +53,13 @@ data class SichuanRuleConfig(
     override val maxPlayers: Int = 4
     override val revealsClosedKanTiles: Boolean = false
 
-    /** 這個設定下是否承認七對。打三張後手上只剩 10 張，做不成七對。 */
+    /** 這個設定下是否承認七對。棄三張後手上只剩 10 張，做不成七對。 */
     val sevenPairsAllowed: Boolean get() = sevenPairs && variant != SichuanVariant.DISCARD_THREE
 
-    /** 這個設定下是否要定缺。打三張一定要定缺。 */
+    /** 這個設定下是否要定缺。棄三張一定要定缺。 */
     val voidSuitRequired: Boolean get() = voidSuit || variant == SichuanVariant.DISCARD_THREE
 
-    /** 和牌所需的面子數：一般為 4 組，打三張後為 3 組。 */
+    /** 和牌所需的面子數：一般為 4 組，棄三張後為 3 組。 */
     val targetMelds: Int get() = if (variant == SichuanVariant.DISCARD_THREE) DISCARD_THREE_TARGET_MELDS else STANDARD_TARGET_MELDS
 
     init {
@@ -70,7 +70,7 @@ data class SichuanRuleConfig(
         /** 一般和牌所需的面子數。 */
         const val STANDARD_TARGET_MELDS = 4
 
-        /** 打三張後和牌所需的面子數。 */
+        /** 棄三張後和牌所需的面子數。 */
         const val DISCARD_THREE_TARGET_MELDS = 3
     }
 }

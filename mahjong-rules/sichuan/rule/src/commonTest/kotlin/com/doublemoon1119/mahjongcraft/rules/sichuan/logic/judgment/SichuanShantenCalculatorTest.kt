@@ -69,7 +69,7 @@ class SichuanShantenCalculatorTest {
         assertIs<ShantenResult.NotTenpai>(withSevenPairs.calculate(hand))
     }
 
-    /** 打三張後手上 10 張，三組面子加一對將就是和牌。 */
+    /** 棄三張後手上 10 張，三組面子加一對將就是和牌。 */
     @Test
     fun `three sets and a pair complete a hand after discarding three`() {
         val calculator = SichuanShantenCalculator(sevenPairs = false, targetMelds = 3)

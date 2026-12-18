@@ -75,6 +75,7 @@ private fun RuleDecisionInputSpec.toPersistenceDto(): RuleDecisionInputSpecPersi
         eligibleTileIds = eligibleTileIds.mapTo(mutableSetOf(), Uuid::toString),
         minCount = minCount,
         maxCount = maxCount,
+        groupByTileId = groupByTileId.mapKeys { (tileId, _) -> tileId.toString() },
     )
 }
 
@@ -90,6 +91,7 @@ private fun RuleDecisionInputSpecPersistenceDto.toDomain(): RuleDecisionInputSpe
         eligibleTileIds = eligibleTileIds.mapTo(mutableSetOf(), ::parseCanonicalUuid),
         minCount = minCount,
         maxCount = maxCount,
+        groupByTileId = groupByTileId.mapKeys { (tileId, _) -> parseCanonicalUuid(tileId) },
     )
 }
 

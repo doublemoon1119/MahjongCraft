@@ -38,6 +38,9 @@ object MinecraftHudKeys {
     /** 選牌數量已足夠的提示。 */
     const val TILE_SELECTION_READY: String = "mahjongcraft.hud.tile_selection_ready"
 
+    /** 選牌限定同一花色時的說明。參數是選牌所屬步驟的名稱。 */
+    const val TILE_SELECTION_SAME_SUIT: String = "mahjongcraft.hud.tile_selection_same_suit"
+
     /** 確認操作卡短名稱。 */
     const val ACTION_CONFIRM: String = "mahjongcraft.hud.action.confirm"
 

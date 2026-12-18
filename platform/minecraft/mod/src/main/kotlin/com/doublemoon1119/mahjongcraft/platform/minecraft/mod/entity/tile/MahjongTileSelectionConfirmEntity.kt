@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuidOrNull
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.AnimatedMahjongEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
@@ -104,12 +105,26 @@ class MahjongTileSelectionConfirmEntity(
      */
     var isActive: Boolean = true
 
+    /** 面板所屬的決策。只在伺服器端記下，不同步也不寫進存檔，理由同 [managedMatchId]。 */
+    private var decision: PlayerDecisionIdentity? = null
+
     init {
         setNoGravity(true)
     }
 
-    /** 以所屬場次判斷擁有者，見 [ManagedEntityOwnership]。選牌結束時由明確的清除呼叫移除。 */
-    override fun managedOwnership(level: ServerLevel): ManagedOwnership = ManagedEntityOwnership.ofMatch(level, managedTableId, managedMatchId)
+    /**
+     * 以所屬場次與決策判斷擁有者，見 [ManagedEntityOwnership.ofPlayerDecision]。
+     *
+     * - 自己送出的選擇被採用時，由明確的清除呼叫立即移除。
+     * - 逾時代為選擇、強制自動操作、這局結束等讓持有玩家目前的決策不再是 [decision] 的情況，由這裡在下一個 tick 移除。
+     */
+    override fun managedOwnership(level: ServerLevel): ManagedOwnership = ManagedEntityOwnership.ofPlayerDecision(
+        level = level,
+        tableId = managedTableId,
+        matchId = managedMatchId,
+        playerId = holderId,
+        decision = decision,
+    )
 
     /** 純互動用途，不提供物理阻擋、不參與推擠。 */
     override fun canBeCollidedWith(): Boolean = false
@@ -127,15 +142,25 @@ class MahjongTileSelectionConfirmEntity(
      * @param matchId 所屬場次 UUID。
      * @param playerId 可互動確認面板的玩家 UUID。
      * @param decisionKey 面板所屬決策的提示決策鍵。
+     * @param decision 面板所屬的決策。
      * @param segmentIndex 此面板片段在排列中的索引。
      * @param isPrimary 是否為負責繪製面板的主要片段。
      */
-    fun assignToHolder(tableId: Uuid, matchId: Uuid, playerId: Uuid, decisionKey: String, segmentIndex: Int, isPrimary: Boolean) {
+    fun assignToHolder(
+        tableId: Uuid,
+        matchId: Uuid,
+        playerId: Uuid,
+        decisionKey: String,
+        decision: PlayerDecisionIdentity,
+        segmentIndex: Int,
+        isPrimary: Boolean,
+    ) {
         check(!level().isClientSide) { "Confirm panel holder must be assigned by the server" }
         managedTableId = tableId
         managedMatchId = matchId
         holderId = playerId
         this.decisionKey = decisionKey
+        this.decision = decision
         this.segmentIndex = segmentIndex
         this.isPrimary = isPrimary
     }

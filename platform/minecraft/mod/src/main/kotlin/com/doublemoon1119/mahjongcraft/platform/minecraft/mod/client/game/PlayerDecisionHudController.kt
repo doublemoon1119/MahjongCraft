@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisio
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionKindDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSubmissionResultDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionPromptDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlStatusHudRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MahjongHudPreviewScreen
@@ -37,6 +38,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
 import net.minecraft.world.InteractionResult
+import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.EntityHitResult
 import net.minecraft.world.phys.HitResult
 import kotlin.uuid.Uuid
@@ -105,29 +107,35 @@ class PlayerDecisionHudController(
         ManagedTileClientClicks.handler = ::sendManagedTileClick
         events.onClientTickEnd(::tick)
         events.onHudRenderBeforeChat(::renderBeforeChat)
-        events.onClientUseEntity { _, _, _, entity ->
-            if (entity is MahjongTileEntity && entity.managedByGame) {
-                if (stateStore.snapshotTileId(entity) == null) {
-                    // 不屬於所在桌子目前這一場的牌交給伺服器判斷，不開啟或操作這一場的決策。
-                    InteractionResult.PASS
-                } else if (submissionTracker.isPending()) {
-                    InteractionResult.SUCCESS
-                } else if (toggleTile(entity)) {
-                    InteractionResult.SUCCESS
-                } else if (canUsePhysicalTileDirectly()) {
-                    InteractionResult.PASS
-                } else if (promptStore.prompt?.isInteractive == true) {
-                    reopen()
-                    InteractionResult.SUCCESS
-                } else {
-                    InteractionResult.PASS
-                }
-            } else if (entity is MahjongTileSelectionConfirmEntity) {
-                if (confirmTileSelection(entity)) InteractionResult.SUCCESS else InteractionResult.PASS
-            } else {
-                InteractionResult.PASS
-            }
+        events.onClientUseEntity { _, _, _, entity -> useEntity(entity) }
+    }
+
+    /**
+     * 本機玩家右鍵一個實體：手牌切換選取、打牌或重新開啟操作介面，確認面板送出已選的牌。
+     *
+     * @param entity 被右鍵的實體。
+     * @return 已處理時不是 [InteractionResult.PASS]；不是這裡處理的實體，或要交給伺服器判斷時為 pass。
+     */
+    fun useEntity(entity: Entity): InteractionResult = if (entity is MahjongTileEntity && entity.managedByGame) {
+        if (stateStore.snapshotTileId(entity) == null) {
+            // 不屬於所在桌子目前這一場的牌交給伺服器判斷，不開啟或操作這一場的決策。
+            InteractionResult.PASS
+        } else if (submissionTracker.isPending()) {
+            InteractionResult.SUCCESS
+        } else if (toggleTile(entity)) {
+            InteractionResult.SUCCESS
+        } else if (canUsePhysicalTileDirectly()) {
+            InteractionResult.PASS
+        } else if (promptStore.prompt?.isInteractive == true) {
+            reopen()
+            InteractionResult.SUCCESS
+        } else {
+            InteractionResult.PASS
         }
+    } else if (entity is MahjongTileSelectionConfirmEntity) {
+        if (confirmTileSelection(entity)) InteractionResult.SUCCESS else InteractionResult.PASS
+    } else {
+        InteractionResult.PASS
     }
 
     /** 右鍵任意自己的實體手牌時重新開啟仍有效的操作介面。 */
@@ -247,15 +255,27 @@ class PlayerDecisionHudController(
     fun currentTileSelectionConfirmable(): Boolean? = currentTileSelectionProgress()?.let { it.selectedCount in it.validRange }
 
     /**
-     * 取得目前選牌的說明：動作選牌時是動作說明，規則選擇選牌時是步驟名稱。
+     * 取得目前選牌的說明：動作選牌時是動作說明，規則選擇選牌時是步驟名稱；規則選擇限定同一組的牌時加上同一花色的提示。
      *
      * @param prompt 用於尋找目前選牌動作的決策提示。
      * @return 說明。沒有對應動作或說明時為 null。
      */
     private fun activeActionDescription(prompt: PlayerDecisionPromptDto): Component? {
-        val token = tileSelection.activeActionToken ?: return prompt.ruleDecision?.let { decisionTexts.ruleDecisionStepName(it.stepId) }
+        val token = tileSelection.activeActionToken ?: return ruleDecisionDescription(prompt.ruleDecision)
         val action = prompt.actions.firstOrNull { it.token == token } ?: return null
         return decisionTexts.actionDescription(prompt.ruleModuleId, action.actionId)
+    }
+
+    /**
+     * 規則選擇選牌的說明。
+     *
+     * @param decision 規則選擇的提示。
+     * @return 步驟名稱，限定同一組的牌時加上同一花色的提示。沒有步驟名稱時為 null。
+     */
+    private fun ruleDecisionDescription(decision: RuleDecisionPromptDto?): Component? {
+        val stepName = decision?.let { decisionTexts.ruleDecisionStepName(it.stepId) } ?: return null
+        val grouped = (decision as? RuleDecisionPromptDto.TileSelection)?.groupByTileId?.isNotEmpty() == true
+        return if (grouped) Component.translatable(MinecraftHudKeys.TILE_SELECTION_SAME_SUIT, stepName) else stepName
     }
 
     /** 目前進行中選牌情境的進度。沒有進行中的選牌時回傳 `null`。 */
@@ -461,11 +481,12 @@ class PlayerDecisionHudController(
     }
 
     /**
-     * 每個客戶端 tick 重新核對世界中的麻將牌實體：選取集合內套用描邊，其餘清除選取描邊。
+     * 每個客戶端 tick 重新核對世界中的麻將牌實體：選取集合內套用描邊，其餘清除選取描邊；並發布目前還能點選的牌，讓其他手牌調暗。
      *
      * @param client 提供目前世界與牌實體的客戶端。
      */
     private fun syncSelectionHighlights(client: Minecraft) {
+        promptStore.publishSelectableTileIds(tileSelection.selectableTileIds(promptStore.prompt, promptStore.isTileSelectionActive()))
         val selectedIds = tileSelection.highlightedTileIds()
         val tiles = client.level?.entitiesForRendering()?.filterIsInstance<MahjongTileEntity>().orEmpty()
         tiles.forEach { tile ->

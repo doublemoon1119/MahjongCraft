@@ -13,7 +13,9 @@ import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
  *
  * 選擇玩法時只改這兩種欄位，其他設定維持原值。
  *
- * 每個規則另有一個自動提供的「標準」玩法，不需要登記。它的識別欄位全部取規則預設值，沒有鎖定欄位。
+ * 識別欄位全部取規則預設值的玩法是標準玩法，排在最前面：
+ * - 規則可以自己登記它，給它專屬的名稱與說明，例如四川麻將的換三張。它鎖定的欄位必須是規則預設值。
+ * - 沒有登記時自動提供一個名為「標準」、沒有鎖定欄位的玩法。
  *
  * @property id 玩法的 Namespaced ID。[STANDARD_ID] 保留給自動提供的標準玩法。
  * @property nameTranslationKey 玩法名稱翻譯鍵。

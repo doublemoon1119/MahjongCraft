@@ -44,6 +44,7 @@ sealed interface RuleDecisionPromptDto {
      * @property eligibleTileAssetKeys 與 [eligibleTileIds] 相同順序、只公開給本人的牌面資產。
      * @property minCount 最少選牌數量。
      * @property maxCount 最多選牌數量。
+     * @property groupByTileId 每張可選牌所屬的組別，例如花色。空的時候沒有組別限制；不是空的時候一次選取的牌必須全部同組。
      */
     @Serializable
     data class TileSelection(
@@ -52,5 +53,6 @@ sealed interface RuleDecisionPromptDto {
         val eligibleTileAssetKeys: List<String>,
         val minCount: Int,
         val maxCount: Int,
+        val groupByTileId: Map<String, String>,
     ) : RuleDecisionPromptDto
 }

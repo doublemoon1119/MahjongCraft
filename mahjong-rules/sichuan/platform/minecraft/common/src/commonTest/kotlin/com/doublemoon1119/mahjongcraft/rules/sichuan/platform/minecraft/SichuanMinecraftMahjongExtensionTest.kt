@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileFaceRa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.standardAssetKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PublicPlayerIndicatorDisplayRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigVariantResolver
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.SichuanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPublicIndicatorIds
@@ -26,7 +27,7 @@ import kotlin.test.assertTrue
 
 /** 驗證四川麻將在 Minecraft 登記的開局選擇名稱、結算番種文字與設定畫面的玩法。 */
 class SichuanMinecraftMahjongExtensionTest {
-    /** 換三張、打三張、定缺三個步驟與三種定缺花色都有名稱。 */
+    /** 換三張、棄三張、定缺三個步驟與三種定缺花色都有名稱。 */
     @Test
     fun `every opening step and void suit option has a name`() {
         val registry = RuleDecisionDisplayNameRegistryImpl().apply { SichuanMinecraftMahjongExtension.registerRuleDecisionDisplayNames(this) }
@@ -86,7 +87,7 @@ class SichuanMinecraftMahjongExtensionTest {
         SichuanWinSettlementIds.ALL_FAN_IDS.forEach { id -> assertTrue(SichuanFanTranslationKeys.keyForEntry(id) != null, "Missing fan name: $id") }
     }
 
-    /** 選擇打三張的玩法時，鎖定的值寫回設定後不承認七對、一定要定缺。 */
+    /** 選擇棄三張的玩法時，鎖定的值寫回設定後不承認七對、一定要定缺。 */
     @Test
     fun `the discard three variant locks seven pairs off and the void suit on`() {
         val presentation = sichuanGameConfigPresentation()
@@ -100,6 +101,19 @@ class SichuanMinecraftMahjongExtensionTest {
         assertEquals(expected = SichuanVariant.DISCARD_THREE, actual = rule.variant)
         assertEquals(expected = false, actual = rule.sevenPairs)
         assertEquals(expected = true, actual = rule.voidSuit)
+    }
+
+    /** 玩法依序是換三張、棄三張、不換牌；預設設定是換三張，不顯示成通用的「標準」。 */
+    @Test
+    fun `the exchange three variant is the standard variant`() {
+        val presentation = sichuanGameConfigPresentation()
+
+        assertEquals(
+            expected = listOf(SichuanGameConfigIds.THREE_TILE_EXCHANGE_VARIANT, SichuanGameConfigIds.DISCARD_THREE_VARIANT, SichuanGameConfigIds.NO_EXCHANGE_VARIANT),
+            actual = GameConfigVariantResolver.options(presentation).map { it.id },
+        )
+        assertEquals(SichuanGameConfigIds.THREE_TILE_EXCHANGE_VARIANT, GameConfigVariantResolver.current(presentation, GameConfig(SichuanRuleConfig())).id)
+        GameConfigVariantResolver.requireDistinctVariants(presentation)
     }
 
     private fun GameConfigPresentationDefinition.field(id: String) = fields.single { it.id == id }

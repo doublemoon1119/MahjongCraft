@@ -25,7 +25,7 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.text.Sic
 /**
  * 四川麻將設定畫面的 schema。共用流程欄位由 registry 登記時附加。
  *
- * 標準玩法是換三張；另有打三張與不換牌兩種玩法。打三張固定不承認七對、必須定缺；不換牌的玩法沒有換牌方向。
+ * 標準玩法是換三張，以規則登記的玩法顯示；另有棄三張與不換牌兩種玩法。棄三張固定不承認七對、必須定缺；不換牌的玩法沒有換牌方向。
  */
 internal fun sichuanGameConfigPresentation(): GameConfigPresentationDefinition = GameConfigPresentationDefinition(
     ruleModuleId = SichuanRuleModuleIds.SICHUAN,
@@ -34,6 +34,12 @@ internal fun sichuanGameConfigPresentation(): GameConfigPresentationDefinition =
     defaultRuleConfig = ::SichuanRuleConfig,
     categories = categories(),
     variants = listOf(
+        GameConfigVariantDefinition(
+            id = SichuanGameConfigIds.THREE_TILE_EXCHANGE_VARIANT,
+            nameTranslationKey = SichuanGameConfigTranslationKeys.THREE_TILE_EXCHANGE_VARIANT,
+            descriptionTranslationKey = SichuanGameConfigTranslationKeys.THREE_TILE_EXCHANGE_VARIANT_DESCRIPTION,
+            identifyingValues = mapOf(SichuanGameConfigIds.VARIANT to GameConfigPresentationValue.ChoiceValue(SichuanGameConfigIds.VARIANT_THREE_TILE_EXCHANGE)),
+        ),
         GameConfigVariantDefinition(
             id = SichuanGameConfigIds.DISCARD_THREE_VARIANT,
             nameTranslationKey = SichuanGameConfigTranslationKeys.DISCARD_THREE_VARIANT,
@@ -218,14 +224,14 @@ internal fun sichuanGameConfigPresentation(): GameConfigPresentationDefinition =
     ),
 )
 
-/** 打三張與不換牌的玩法沒有換牌，方向固定為依骰子決定。 */
+/** 棄三張與不換牌的玩法沒有換牌，方向固定為依骰子決定。 */
 private val NO_EXCHANGE_DIRECTION = GameConfigLockedField(
     value = GameConfigPresentationValue.ChoiceValue(SichuanGameConfigIds.EXCHANGE_DIRECTION_RANDOM),
     reasonTranslationKey = SichuanGameConfigTranslationKeys.LOCKED_NO_EXCHANGE,
 )
 
 /**
- * 打三張玩法固定的欄位值。
+ * 棄三張玩法固定的欄位值。
  *
  * @param value 固定的值。
  * @return 鎖定欄位。

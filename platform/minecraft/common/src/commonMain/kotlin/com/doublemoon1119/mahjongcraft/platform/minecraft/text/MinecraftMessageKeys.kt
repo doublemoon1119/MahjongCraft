@@ -319,6 +319,9 @@ object MinecraftMessageKeys {
     /** 目前規則不支援這個動作。 */
     const val UNSUPPORTED_GAME_ACTION = "mahjongcraft.message.unsupported_game_action"
 
+    /** 送出的規則選擇不符合規則，例如選了不同花色的牌。 */
+    const val INVALID_RULE_DECISION_SUBMISSION = "mahjongcraft.message.invalid_rule_decision_submission"
+
     /** 桌面正在播放呈現動畫（例如擲骰），暫時無法送出操作。 */
     const val TABLE_ANIMATION_BUSY = "mahjongcraft.message.table_animation_busy"
 
@@ -625,6 +628,7 @@ object MinecraftMessageKeys {
         ILLEGAL_GAME_ACTION,
         WALL_EXHAUSTED,
         UNSUPPORTED_GAME_ACTION,
+        INVALID_RULE_DECISION_SUBMISSION,
         TABLE_ANIMATION_BUSY,
         WORLD_PAUSED,
         TABLE_CHANGED,

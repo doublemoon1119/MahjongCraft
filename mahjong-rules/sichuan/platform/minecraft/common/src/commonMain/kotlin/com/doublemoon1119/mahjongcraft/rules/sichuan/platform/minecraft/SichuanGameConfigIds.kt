@@ -8,13 +8,16 @@ object SichuanGameConfigIds {
     /** 換三張玩法的欄位值。 */
     const val VARIANT_THREE_TILE_EXCHANGE: String = "mahjongcraft:sichuan/config/variant/three_tile_exchange"
 
-    /** 打三張玩法的欄位值。 */
+    /** 棄三張玩法的欄位值。 */
     const val VARIANT_DISCARD_THREE: String = "mahjongcraft:sichuan/config/variant/discard_three"
 
     /** 不換牌玩法的欄位值。 */
     const val VARIANT_NO_EXCHANGE: String = "mahjongcraft:sichuan/config/variant/no_exchange"
 
-    /** 打三張玩法。 */
+    /** 換三張玩法，也是標準玩法。 */
+    const val THREE_TILE_EXCHANGE_VARIANT: String = "mahjongcraft:sichuan/config/three_tile_exchange_variant"
+
+    /** 棄三張玩法。 */
     const val DISCARD_THREE_VARIANT: String = "mahjongcraft:sichuan/config/discard_three_variant"
 
     /** 不換牌玩法。 */

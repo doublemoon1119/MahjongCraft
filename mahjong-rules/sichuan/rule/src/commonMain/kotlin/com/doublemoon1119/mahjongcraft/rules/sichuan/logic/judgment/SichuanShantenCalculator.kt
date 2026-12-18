@@ -14,7 +14,7 @@ import kotlin.math.min
  * - 七對：沒有副露時，七組對子；四張相同的牌算兩對。
  *
  * @property sevenPairs 是否承認七對。
- * @property targetMelds 和牌所需的面子數，例如一般為 4，打三張後為 3。
+ * @property targetMelds 和牌所需的面子數，例如一般為 4，棄三張後為 3。
  */
 class SichuanShantenCalculator(
     private val sevenPairs: Boolean,

@@ -32,10 +32,10 @@ import kotlin.uuid.Uuid
  * 發牌後、第一次摸牌前，依玩法依序進行：
  *
  * - 換三張：每位玩家選三張同花色的牌，全部選完後一起交給規則決定方向的玩家。
- * - 打三張：每位玩家選三張同花色的牌直接打進牌河，不補牌。
+ * - 棄三張：每位玩家選三張同花色的牌直接打進牌河，不補牌。
  * - 定缺：每位玩家選一門花色，這門花色的牌要先打掉，打完前不能和牌。
  *
- * 逾時與電腦玩家的預設選擇：換三張與打三張選張數最少、但至少三張的花色；定缺選張數最少的花色。
+ * 逾時與電腦玩家的預設選擇：換三張與棄三張選張數最少、但至少三張的花色；定缺選張數最少的花色。
  *
  * 和牌後本局繼續時，不需要玩家選擇，自動完成：
  *
@@ -48,7 +48,7 @@ object SichuanRuleDecisionResolver : RuleDecisionResolver {
     /** 換三張的選擇步驟。 */
     val EXCHANGE_STEP: String = MahjongCraftMetadata.id("sichuan/exchange_three")
 
-    /** 打三張的選擇步驟。 */
+    /** 棄三張的選擇步驟。 */
     val DISCARD_THREE_STEP: String = MahjongCraftMetadata.id("sichuan/discard_three")
 
     /** 定缺的選擇步驟。 */
@@ -174,6 +174,7 @@ object SichuanRuleDecisionResolver : RuleDecisionResolver {
                 eligibleTileIds = standing.mapTo(linkedSetOf()) { it.id },
                 minCount = SichuanOpeningDiscards.COUNT,
                 maxCount = SichuanOpeningDiscards.COUNT,
+                groupByTileId = standing.associate { it.id to suitOf(it).name },
             )
         }
         return RuleDecisionInputSpec.SingleChoice(optionIds = Tile.Suit.entries.map(SichuanPublicIndicatorIds::voidSuitOption))

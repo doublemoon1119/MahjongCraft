@@ -6,7 +6,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** 驗證四川麻將規則設定的預設值與打三張鎖住的欄位。 */
+/** 驗證四川麻將規則設定的預設值與棄三張鎖住的欄位。 */
 class SichuanRuleConfigTest {
     /** 預設為換三張、血戰到底、定缺、承認七對，四人各 13 張，沒有保留區。 */
     @Test
@@ -26,7 +26,7 @@ class SichuanRuleConfigTest {
         assertEquals(SichuanSelfDrawBonus.ADD_BASE, config.scoreConfig.selfDrawBonus)
     }
 
-    /** 打三張後手上只剩 10 張：要三組面子、不能做七對、一定要定缺，不看另外兩個設定。 */
+    /** 棄三張後手上只剩 10 張：要三組面子、不能做七對、一定要定缺，不看另外兩個設定。 */
     @Test
     fun `discarding three needs three sets and locks seven pairs and the void suit`() {
         val config = SichuanRuleConfig(variant = SichuanVariant.DISCARD_THREE, voidSuit = false, sevenPairs = true)

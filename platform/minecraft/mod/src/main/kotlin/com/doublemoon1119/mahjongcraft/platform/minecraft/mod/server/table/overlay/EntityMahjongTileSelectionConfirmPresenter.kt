@@ -72,6 +72,7 @@ class EntityMahjongTileSelectionConfirmPresenter(
                     matchId = presentation.matchId,
                     playerId = presentation.holderId,
                     decisionKey = presentation.decisionKey,
+                    decision = presentation.decision,
                     segmentIndex = segmentIndex,
                     isPrimary = segmentIndex == primarySegmentIndex,
                 )

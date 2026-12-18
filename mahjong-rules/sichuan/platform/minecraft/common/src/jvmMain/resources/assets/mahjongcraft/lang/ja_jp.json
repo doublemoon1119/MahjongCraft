@@ -70,6 +70,8 @@
   "mahjongcraft.sichuan.room.config.self_draw_bonus.description": "自摸のときに上乗せする方法",
   "mahjongcraft.sichuan.room.config.seven_pairs": "七対子",
   "mahjongcraft.sichuan.room.config.seven_pairs.description": "七つの対子での和了を認める",
+  "mahjongcraft.sichuan.room.config.three_tile_exchange_variant": "三枚交換",
+  "mahjongcraft.sichuan.room.config.three_tile_exchange_variant.description": "局の始めに同じ色の牌を三枚選んで他家に渡します\n渡す相手は交換方向の設定で決まります",
   "mahjongcraft.sichuan.room.config.variant": "遊び方",
   "mahjongcraft.sichuan.room.config.variant.description": "局の始めに牌を交換する方法",
   "mahjongcraft.sichuan.room.config.variant.discard_three": "三枚捨て",

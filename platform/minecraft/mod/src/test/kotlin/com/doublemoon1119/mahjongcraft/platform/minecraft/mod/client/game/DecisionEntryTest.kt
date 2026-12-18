@@ -216,6 +216,7 @@ class DecisionEntryTest {
                     eligibleTileAssetKeys = listOf("asset-a", "asset-b"),
                     minCount = 1,
                     maxCount = 2,
+                    groupByTileId = emptyMap(),
                 ),
             ),
         )
