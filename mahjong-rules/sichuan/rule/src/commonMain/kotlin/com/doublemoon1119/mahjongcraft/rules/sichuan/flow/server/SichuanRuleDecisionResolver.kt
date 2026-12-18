@@ -220,9 +220,10 @@ object SichuanRuleDecisionResolver : RuleDecisionResolver {
     /**
      * 換牌途中依序呈現的桌況，最後呈現換牌後的桌況：
      *
-     * 1. 每位玩家把選出的三張背面朝上放到自己面前。
+     * 1. 每位玩家把選出的三張背面朝上放到自己面前，依它們在手牌中的順序排列。
      * 2. 這些牌移到收牌玩家面前。
-     * 3. 收牌玩家把這些牌收進手牌，接在立牌最右邊。各家接著整理手牌。
+     * 3. 收牌玩家把這些牌依原本的順序收進手牌，接在立牌最右邊，還沒理牌。
+     * 4. 各家整理手牌。
      *
      * @param tableState 選擇前的桌況。
      * @param exchanged 換牌後、還沒整理手牌的桌況。
@@ -246,6 +247,7 @@ object SichuanRuleDecisionResolver : RuleDecisionResolver {
         return listOf(
             TableStep(staged { index -> players[index] }, emptyList()),
             TableStep(staged { index -> players[sourceIndex(index, offset, players.size)] }, emptyList()),
+            TableStep(exchanged, emptyList()),
             TableStep(exchanged, listOf(TableStepEvent.HandsSorted(players.mapTo(mutableSetOf()) { it.id }))),
         )
     }

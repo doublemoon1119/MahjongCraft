@@ -99,7 +99,7 @@ class SichuanRuleDecisionResolverTest {
 
         val resolution = resolver.resolve(state, decision(state, config, selected.mapValues { RuleDecisionSubmission.Tiles(it.value) }), module(config))
 
-        val (laid, passed, received) = resolution.steps
+        val (laid, passed, received, sorted) = resolution.steps
         state.players.forEachIndexed { index, player ->
             val laidPlayer = laid.tableState.players[index]
             assertEquals(selected.getValue(player.id).toList(), exchangeArea(laidPlayer))
@@ -111,10 +111,12 @@ class SichuanRuleDecisionResolverTest {
             assertEquals(selected.getValue(giver.id).toList(), receivedPlayer.hand.standingTiles.takeLast(3).map { it.id })
             assertTrue(receivedPlayer.tileAreas.allTiles.isEmpty())
         }
-        assertEquals(3, resolution.steps.size)
+        assertEquals(4, resolution.steps.size)
         assertEquals(emptyList(), laid.events)
         assertEquals(emptyList(), passed.events)
-        assertEquals(listOf(TableStepEvent.HandsSorted(state.players.mapTo(mutableSetOf()) { it.id })), received.events)
+        assertEquals(emptyList(), received.events, "The received tiles wait at the right end before anyone sorts.")
+        assertEquals(received.tableState, sorted.tableState)
+        assertEquals(listOf(TableStepEvent.HandsSorted(state.players.mapTo(mutableSetOf()) { it.id })), sorted.events)
         assertTrue(resolution.tableState.players.all { it.tileAreas.allTiles.isEmpty() })
     }
 

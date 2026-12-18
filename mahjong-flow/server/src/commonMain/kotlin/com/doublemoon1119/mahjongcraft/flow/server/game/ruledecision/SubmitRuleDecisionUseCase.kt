@@ -141,7 +141,7 @@ class SubmitRuleDecisionUseCase(
                         openingGeneration = updated.openingGeneration,
                         previous = game.tableState,
                         current = updated.tableState,
-                        steps = completedResolution?.steps.orEmpty(),
+                        steps = completedResolution?.let { RuleDecisionWindows.presentedSteps(it, module, handSortPreferenceStore::isEnabled) }.orEmpty(),
                     )
                 } else {
                     null

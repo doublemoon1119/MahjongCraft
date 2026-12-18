@@ -110,6 +110,33 @@ class TableTileArrangementTest {
         assertEquals(TilePose.FACE_UP, other.pose)
     }
 
+    /** 從自己走道收回的牌還沒理過，依走道順序接在立牌最右邊；收回時左右順序不變，路線不交叉。 */
+    @Test
+    fun `tiles taken back from the lane wait at the right end in lane order`() {
+        val passing = List(3) { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Bamboo, it + 1)) }
+        val standing = List(10) { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, it % 9 + 1)) }
+        val others = listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(it) }
+        val empty = FakeMahjongPlayerFactory.create(Wind.EAST, hand = Hand(tiles = standing))
+        val holding = empty.copy(tileAreas = empty.tileAreas.withArea(PASSING_AREA, passing))
+        val before = FakeTableStateFactory.create(players = listOf(holding) + others)
+        // 立牌中的順序與走道相反，收回後仍依走道順序排列。
+        val after = before.copy(players = before.players.map { if (it.id != holding.id) it else empty.copy(hand = Hand(tiles = standing + passing.reversed())) })
+        val previous = TableTileArrangement.arrange(input(before).copy(passingAreaIds = setOf(PASSING_AREA)))
+
+        val unsorted = UnsortedHandTiles.after(previous, after, sortedPlayerIds = emptySet())
+        val arranged = TableTileArrangement.arrange(input(after).copy(passingAreaIds = setOf(PASSING_AREA), unsortedTileIds = unsorted))
+
+        assertEquals(passing.map { it.id }, unsorted)
+        val handOrder = arranged.values.filter { it.row.region == TileRegion.HAND }.sortedBy { it.orderInRow }.map { it.tileId }
+        assertEquals(passing.map { it.id }, handOrder.takeLast(3))
+        val lane = passing.map { previous.getValue(it.id).placement }
+        val (alongX, alongZ) = lane.last().x - lane.first().x to lane.last().z - lane.first().z
+        fun along(tileId: Uuid) = arranged.getValue(tileId).placement.let { it.x * alongX + it.z * alongZ }
+        assertEquals(passing.map { it.id }, passing.map { it.id }.sortedBy(::along), "The tiles keep their left-to-right lane order in the hand.")
+        val laneIds = passing.map { it.id }.toSet()
+        assertTrue(TableStepMotionPlanner.plan(previous, arranged).filter { it.tileId in laneIds }.all { it.kind == TileMotionKind.OUT_OF_LANE })
+    }
+
     /** 立牌的姿態來自規則提供的逐張姿態，沒有提供時直立。 */
     @Test
     fun `hand poses follow the supplied pose states`() {

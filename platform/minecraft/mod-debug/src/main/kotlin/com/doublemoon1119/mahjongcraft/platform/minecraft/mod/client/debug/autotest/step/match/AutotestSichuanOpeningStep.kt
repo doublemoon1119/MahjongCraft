@@ -82,10 +82,12 @@ internal object AutotestSichuanOpeningStep : AutotestStep {
         context.check("The local player is the dealer", exchange.game.tableState.dealerPlayerId == playerId)
         context.tableScreenshots("sichuan-exchange")
         context.handScreenshot("sichuan-exchange-hand")
+        val logStart = context.handOrderLogEnd(tableId, playerId)
         val given = context.clickExchange(tableId, playerId, exchange) ?: return
 
         val voidSuit = context.awaitStep(tableId, playerId, SichuanRuleDecisionResolver.VOID_SUIT_STEP) ?: return
         val handAfter = voidSuit.game.localHandIds(playerId)
+        context.checkReceivedTilesLandRightThenSort(tableId, playerId, logStart, received = handAfter - (handBefore - given))
         context.check(
             name = "The three given tiles left the local hand and three received tiles replaced them",
             passed = given.none { it in handAfter } && handAfter.size == handBefore.size,
@@ -102,6 +104,47 @@ internal object AutotestSichuanOpeningStep : AutotestStep {
 
         if (!context.loadOpening()) return
         context.letExchangeTimeOut(tableId, playerId)
+    }
+
+    /**
+     * 取得伺服器這張桌子的手牌排列紀錄與本人下一個項目的序號。
+     *
+     * @param tableId 牌桌。
+     * @param playerId 本人。
+     * @return 紀錄與序號。沒有紀錄時為 null。
+     */
+    private suspend fun AutotestContext.handOrderLogEnd(tableId: Uuid, playerId: Uuid): Pair<Uuid, Long>? = onServer { server ->
+        AutotestWorldServices.debug(server).handOrderLogs[tableId]?.let { it.logId to it.endSequence(playerId) }
+    }
+
+    /**
+     * 換牌時本人的手牌排列：收到的牌先以還沒理過的牌接在立牌最右邊，之後的項目才把它們理進手牌。
+     *
+     * @param tableId 牌桌。
+     * @param playerId 本人。
+     * @param start 送出換牌前的紀錄與序號。
+     * @param received 收到的牌。
+     */
+    private suspend fun AutotestContext.checkReceivedTilesLandRightThenSort(tableId: Uuid, playerId: Uuid, start: Pair<Uuid, Long>?, received: Set<Uuid>) {
+        if (!check("The hand order log exists before the exchange", start != null) || start == null) return
+        if (!check("The table is idle after the exchange animation", waitUntilTableIdle())) return
+        val entries = onServer { server ->
+            val log = AutotestWorldServices.debug(server).handOrderLogs[tableId]?.takeIf { it.logId == start.first }
+            log?.let { (start.second until it.endSequence(playerId)).mapNotNull { sequence -> it.entry(playerId, sequence) } }.orEmpty()
+        }
+        val landed = entries.indexOfFirst { entry ->
+            val standing = entry.order.standing
+            standing.none { it == null } && standing.takeLast(received.size).toSet() == received && entry.order.unsortedIds.toSet() == received
+        }
+        val sortedLater = landed >= 0 &&
+            entries.drop(landed + 1).any { entry ->
+                entry.effectiveAt > entries[landed].effectiveAt && entry.order.standing.takeLast(received.size).toSet() != received
+            }
+        check(
+            name = "The received tiles land at the right end of the hand before they are sorted in",
+            passed = landed >= 0 && sortedLater,
+            detail = "received $received, entries ${entries.joinToString { "${it.effectiveAt}: ${it.order}" }}",
+        )
     }
 
     /**

@@ -69,7 +69,7 @@ class AdvanceAutomaticRuleDecisionUseCase(
                     if (currentRuleDecision.participantPlayerIds.isNotEmpty()) return@repeat
                     val resolution = resolver.resolve(updated.tableState, currentRuleDecision, module)
                     updated = RuleDecisionWindows.advance(updated, currentRuleDecision, resolution, module, resolverRegistry, handSortPreferenceStore::isEnabled)
-                    presentationSteps += resolution.steps + TableStep(updated.tableState, emptyList())
+                    presentationSteps += RuleDecisionWindows.presentedSteps(resolution, module, handSortPreferenceStore::isEnabled) + TableStep(updated.tableState, emptyList())
                     add(
                         element = HistoryEventDraft(
                             actorPlayerId = null,
