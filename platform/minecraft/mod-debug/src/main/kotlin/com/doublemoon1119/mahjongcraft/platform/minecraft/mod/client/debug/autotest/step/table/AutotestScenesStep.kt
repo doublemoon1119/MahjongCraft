@@ -11,12 +11,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.SCREEN_SETTLE_TICKS
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.observeWhen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.waitForScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.currentMatchTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.currentPrompt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.observeAfterActionVoice
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.offeredActions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.submit
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.tableScreenshots
@@ -89,21 +89,19 @@ internal object AutotestScenesStep : AutotestStep {
 
         val tsumo = context.waitForAction(BuiltInGameActionIds.TSUMO)
         if (!context.check("Tsumo is offered on the ippatsu draw", tsumo != null, context.offeredActions()) || tsumo == null) return
-        // 結算面板有期限，在伺服器確認它顯示的那一刻停住，再推進到各階段完整顯示時截圖。
-        context.observeWhen(
+        // 結算面板有期限，在伺服器確認它顯示、而且自摸語音已播完的那一刻停住，再推進到各階段完整顯示時截圖。
+        val tableId = AutotestTable.tableId
+        if (!context.check("The table is known before the tsumo", tableId != null) || tableId == null) return
+        val tsumoSounds = AutotestRuntime.peekSounds().size
+        context.observeAfterActionVoice(
+            tableId = tableId,
             subject = "the win settlement",
             condition = { server -> server.overworld().allEntities.any { it is WinSettlementPresentationEntity && it.displayConfirmed } },
-            trigger = {
-                val tsumoSounds = AutotestRuntime.peekSounds().size
-                val accepted = context.check("Tsumo is accepted", context.submit(tsumo))
-                if (accepted) context.check("The tsumo call is voiced", context.waitForSound(RiichiGameActionVoiceSoundIds.TSUMO, after = tsumoSounds))
-                accepted
-            },
+            trigger = { context.check("Tsumo is accepted", context.submit(tsumo)) },
             observe = {
+                context.check("The tsumo call is voiced", heardSince(RiichiGameActionVoiceSoundIds.TSUMO, after = tsumoSounds))
                 val settled = context.client.level?.entitiesForRendering()?.any(::isWinSettlement) == true
-                val tableId = AutotestTable.tableId
-                context.check("The win settlement appears", settled && tableId != null) &&
-                    context.winSettlementScreenshots("ippatsu-tsumo-settlement", checkNotNull(tableId))
+                context.check("The win settlement appears", settled) && context.winSettlementScreenshots("ippatsu-tsumo-settlement", tableId)
             },
         )
     }
@@ -213,9 +211,16 @@ internal object AutotestScenesStep : AutotestStep {
      * @param after 送出動作之前已記下的聲音筆數。
      * @return 等到時為 true。
      */
-    private suspend fun AutotestContext.waitForSound(soundId: String, after: Int): Boolean = waitUntil {
-        AutotestRuntime.peekSounds().drop(after).any { it.soundId == soundId }
-    }
+    private suspend fun AutotestContext.waitForSound(soundId: String, after: Int): Boolean = waitUntil { heardSince(soundId, after) }
+
+    /**
+     * 指定的聲音在送出動作之後是否已被要求播放，不等待；計算方式同 [waitForSound]。
+     *
+     * @param soundId 聲音識別碼。
+     * @param after 送出動作之前已記下的聲音筆數。
+     * @return 已記下時為 true。
+     */
+    private fun heardSince(soundId: String, after: Int): Boolean = AutotestRuntime.peekSounds().drop(after).any { it.soundId == soundId }
 
     /**
      * 實體是否是和牌結算的演出。

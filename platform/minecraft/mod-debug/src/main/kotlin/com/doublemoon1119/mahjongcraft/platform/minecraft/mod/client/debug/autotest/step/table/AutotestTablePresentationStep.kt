@@ -10,7 +10,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.WorldPace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.advanceHeldWorldTo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.entitySectionManager
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.observeWhen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.waitUntil
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.whileWorldHeld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
@@ -19,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.awaitWhileMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.observeAfterActionVoice
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.offeredActions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.startAutomaticOneHandMatch
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.submit
@@ -381,16 +381,16 @@ internal object AutotestTablePresentationStep : AutotestStep {
 
         val tsumo = waitForAction(BuiltInGameActionIds.TSUMO)
         if (!check("Tsumo is offered on the ippatsu draw", tsumo != null, offeredActions()) || tsumo == null) return
-        // 結算面板有期限，在伺服器確認它顯示的那一刻觀察。
-        val observed = observeWhen(
+        // 結算面板有期限，在伺服器確認它顯示、而且自摸語音已播完的那一刻觀察。
+        val observed = observeAfterActionVoice(
+            tableId = tableId,
             subject = "the win settlement",
             condition = { server -> winSettlements(server, tableId).any { it.displayConfirmed } },
-            trigger = {
-                val accepted = check("Tsumo is accepted", submit(tsumo))
-                if (accepted) awaitWhileMatchAt("The tsumo call is voiced", tableId, matchId) { soundsSince(baseline).any { it == RiichiGameActionVoiceSoundIds.TSUMO } }
-                accepted
+            trigger = { check("Tsumo is accepted", submit(tsumo)) },
+            observe = {
+                check("The tsumo call is voiced", soundsSince(baseline).any { it == RiichiGameActionVoiceSoundIds.TSUMO }, "${soundsSince(baseline)}") &&
+                    check("The win settlement is confirmed and shown", clientWinSettlements(tableId).any { it.displayConfirmed })
             },
-            observe = { check("The win settlement is confirmed and shown", clientWinSettlements(tableId).any { it.displayConfirmed }) },
         )
         if (!observed) return
 
