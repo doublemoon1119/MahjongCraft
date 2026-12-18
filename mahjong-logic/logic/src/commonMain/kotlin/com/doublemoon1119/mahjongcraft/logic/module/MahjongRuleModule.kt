@@ -523,6 +523,19 @@ interface MahjongRuleModule<T : MahjongRuleConfig> {
     ): Map<Uuid, Int> = emptyMap()
 
     /**
+     * 和牌時依這次全部和牌者一起決定的額外收付，例如四川麻將的呼叫轉移：點炮者剛收的槓錢轉給和牌者。
+     *
+     * - 一炮多響時只呼叫一次，[WinExtraPaymentContext] 帶齊全部和牌者與各自的手牌結算。
+     * - 只讀且無副作用。相同的情境必須得到相同結果。
+     * - 回傳各玩家的分數變化，只含有變化的玩家，總和必須為 0。違反時以規則錯誤中止。
+     * - 預設沒有額外收付。
+     *
+     * @param context 這次和牌的全部和牌者與結算。
+     * @return 各玩家的分數變化。
+     */
+    fun resolveWinExtraPayments(context: WinExtraPaymentContext): Map<Uuid, Int> = emptyMap()
+
+    /**
      * 計算一次一般流局（牌山摸盡）的點數結算。
      *
      * - 實際如何結算由各規則的覆寫決定，例如日麻的聽牌／不聽罰符拆分。這裡不預設任何公式。

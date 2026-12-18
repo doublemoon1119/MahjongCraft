@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.SettlementExtrasAllocation
 import com.doublemoon1119.mahjongcraft.logic.module.SettlementExtrasContext
 import com.doublemoon1119.mahjongcraft.logic.module.SettlementExtrasOccasion
+import com.doublemoon1119.mahjongcraft.logic.module.WinExtraPaymentContext
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiTableComponents
@@ -17,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFact
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.uuid.Uuid
 
 /** 驗證供託與連莊點數依規則的分配結算，以及不合法分配會中止。 */
 class SettlementExtrasResolverTest {
@@ -90,6 +92,24 @@ class SettlementExtrasResolverTest {
         assertEquals(0, result.components[RiichiTableComponents.POT_POINTS])
     }
 
+    /** 規則依全部和牌者決定的額外收付併入分數變化；總和不為 0 時以規則錯誤中止。 */
+    @Test
+    fun `win extra payments join the score changes`() {
+        val potToNearest = SettlementExtrasAllocation(mapOf(winnerIds[0] to 2000), emptySet())
+        val module = Allocating(
+            extraPayments = { context ->
+                assertEquals(winnerIds, context.winnerIds)
+                mapOf(discarderId to -4, winnerIds[1] to 4)
+            },
+            allocate = { potToNearest },
+        )
+
+        assertEquals(mapOf(winnerIds[0] to 2000, winnerIds[1] to 4, discarderId to -4), resolve(module).scoreDeltas)
+        assertFailsWith<RuleContractViolationException> {
+            resolve(Allocating(extraPayments = { mapOf(winnerIds[1] to 4) }, allocate = { potToNearest }))
+        }
+    }
+
     /**
      * 以兩位贏家為候選者計算分配。
      *
@@ -111,11 +131,15 @@ class SettlementExtrasResolverTest {
     /**
      * 只覆寫分配方式、其餘委派給日麻的測試規則。
      *
+     * @property extraPayments 測試指定的和牌額外收付。
      * @property allocate 測試指定的分配。
      */
     private class Allocating(
+        private val extraPayments: (WinExtraPaymentContext) -> Map<Uuid, Int> = { emptyMap() },
         private val allocate: (SettlementExtrasContext) -> SettlementExtrasAllocation,
     ) : MahjongRuleModule<RiichiRuleConfig> by RiichiRuleModule("test:riichi", RiichiRuleConfig()) {
         override fun allocateSettlementExtras(context: SettlementExtrasContext): SettlementExtrasAllocation = allocate(context)
+
+        override fun resolveWinExtraPayments(context: WinExtraPaymentContext): Map<Uuid, Int> = extraPayments(context)
     }
 }

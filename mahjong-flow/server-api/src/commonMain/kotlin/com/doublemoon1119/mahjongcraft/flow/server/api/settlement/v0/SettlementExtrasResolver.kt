@@ -7,13 +7,15 @@ import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.SettlementExtrasContext
 import com.doublemoon1119.mahjongcraft.logic.module.SettlementExtrasOccasion
+import com.doublemoon1119.mahjongcraft.logic.module.WinExtraPaymentContext
 import com.doublemoon1119.mahjongcraft.logic.module.WinResolutionResult
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid
 
 /**
- * 收下場上供託，並依規則的 [MahjongRuleModule.allocateSettlementExtras] 決定供託與連莊點數的歸屬。
+ * 收下場上供託，並依規則的 [MahjongRuleModule.allocateSettlementExtras] 決定供託與連莊點數的歸屬。和牌時另外加上規則依全部
+ * 和牌者決定的額外收付，見 [MahjongRuleModule.resolveWinExtraPayments]。
  *
  * 只計算分數變化與收下供託後的對局組件，不寫入桌況。呼叫端把結果和手牌結算合併後一次寫入。規則的分配不合法時丟出
  * [RuleContractViolationException]，由既有的中止收尾結束對局。
@@ -87,6 +89,19 @@ object SettlementExtrasResolver {
                 deltas[recipientId] = (deltas[recipientId] ?: 0L) + amount
                 deltas[payerId] = (deltas[payerId] ?: 0L) - amount
             }
+        }
+        if (occasion == SettlementExtrasOccasion.WIN) {
+            val extra = module.resolveWinExtraPayments(
+                context = WinExtraPaymentContext(
+                    tableState = state,
+                    winnerIds = candidatePlayerIds,
+                    discarderId = discarderId,
+                    resolutions = resolutions,
+                ),
+            )
+            requireContract(extra.keys.all { it in tablePlayerIds }) { "Win extra payments went to a player not at the table" }
+            requireContract(extra.values.sumOf { it.toLong() } == 0L) { "Win extra payments must sum to zero" }
+            extra.forEach { (playerId, delta) -> deltas[playerId] = (deltas[playerId] ?: 0L) + delta }
         }
         requireContract(deltas.values.all { it >= Int.MIN_VALUE && it <= Int.MAX_VALUE }) { "Settlement extras overflow a score" }
 
