@@ -178,6 +178,34 @@ class PrivateHandLayoutTest {
         assertEquals(held.getValue(firstId), inserting.getValue(firstId))
     }
 
+    /**
+     * 共享位置比本人排列先到：摸到的牌在共享擺放中已經換到立牌裡的格位，本人排列仍把它當成摸牌。它留在摸牌位，
+     * 等本人排列換過來後一樣以弧線插入，不會先直接滑到格位。
+     */
+    @Test
+    fun `drawn tile still arcs in when the shared positions arrive before the private order`() {
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
+        val drawnId = Uuid.parse("00000000-0000-0000-0000-000000000004")
+        val before = transforms(firstId to transform(-1.0), secondId to transform(0.0), thirdId to transform(1.0), drawnId to transform(2.5))
+        val held = layout.update(time = 0.0, standingOrder = listOf(firstId, secondId, thirdId), drawnId = drawnId, inputs = before, releaseHand = false)
+        val discarded = input(transform(8.0).copy(poseDegrees = 90.0f), flight(startedAt = 1L))
+        val departing = transforms(firstId to transform(-1.0), thirdId to transform(1.0), drawnId to transform(2.5)) + (secondId to discarded)
+        layout.update(time = 1.0, standingOrder = listOf(firstId, null, thirdId), drawnId = drawnId, inputs = departing, releaseHand = false)
+        val madeRoom = transforms(firstId to transform(-1.0), thirdId to transform(1.0), drawnId to transform(0.0)) + (secondId to discarded)
+
+        val early = layout.update(time = 4.0, standingOrder = listOf(firstId, null, thirdId), drawnId = drawnId, inputs = madeRoom, releaseHand = false)
+        val stillEarly = layout.update(time = 4.5, standingOrder = listOf(firstId, null, thirdId), drawnId = drawnId, inputs = madeRoom, releaseHand = false)
+
+        assertEquals(held.getValue(drawnId), early.getValue(drawnId), "The drawn tile waits in the drawn slot.")
+        assertEquals(held.getValue(drawnId), stillEarly.getValue(drawnId), "The drawn tile waits in the drawn slot.")
+        val order = listOf(firstId, drawnId, thirdId)
+        layout.update(time = 5.0, standingOrder = order, drawnId = null, inputs = madeRoom, releaseHand = false)
+        val inserting = layout.update(time = 8.0, standingOrder = order, drawnId = null, inputs = madeRoom, releaseHand = false)
+
+        assertTrue(inserting.getValue(drawnId).position.y > 0.0, "The drawn tile is carried over the hand.")
+        assertTrue(inserting.getValue(drawnId).lean.degrees != 0.0f, "The drawn tile leans toward its slot.")
+    }
+
     /** 這一步才從牌牆進來的牌先佔格位、不顯示在手牌。落下時才接管，飛進自己的格位。 */
     @Test
     fun `tile still in the wall reserves its slot until it lands`() {
@@ -866,7 +894,7 @@ class PrivateHandLayoutTest {
         assertEquals(transform(0.5).position.x, settled.getValue(secondId).position.x, 0.000001)
     }
 
-    /** 摸牌先收到合併位置、快照稍後才到時，牌排中心仍維持原位。 */
+    /** 摸牌先收到合併位置、本人排列稍後才到時，牌排中心仍維持原位，摸到的牌留在摸牌位，之後以弧線插入。 */
     @Test
     fun `native merge arriving before snapshot does not move the row center`() {
         val layout = PrivateHandLayout(MahjongTileSize.BASE)
@@ -893,6 +921,7 @@ class PrivateHandLayoutTest {
             releaseHand = false,
         )
         assertEquals(transform(0.0).position.x, waiting.getValue(firstId).position.x, 0.000001)
+        assertEquals(transform(1.5).position.x, waiting.getValue(secondId).position.x, 0.000001)
         layout.update(
             time = 11.0,
             standingOrder = listOf(firstId, secondId),
@@ -901,7 +930,7 @@ class PrivateHandLayoutTest {
             releaseHand = false,
         )
         val finished = layout.update(
-            time = 16.0,
+            time = 11.0 + MahjongTileMotionTimings.ROW_ARC_DURATION_TICKS,
             standingOrder = listOf(firstId, secondId),
             drawnId = null,
             inputs = aligned,

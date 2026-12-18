@@ -136,7 +136,15 @@ class PrivateHandLayout(tileSize: MahjongTileSize) {
                 // 仍在牌牆或發牌尚未翻起的牌不能提前搬進手牌；空格與缺資料的牌仍保留完整格位索引。
                 if (id != null && inputs[id]?.target?.poseDegrees == 0.0f) row?.placement(slot, standingOrder.size)?.let { put(id, it) }
             }
-            drawnId?.let { id -> inputs[id]?.target?.takeIf { it.poseDegrees == 0.0f }?.let { put(id, it) } }
+            drawnId?.let { id ->
+                inputs[id]?.target?.takeIf { it.poseDegrees == 0.0f }?.let { shared ->
+                    // 共享位置可能比本人排列先把摸到的牌併進立牌。這時牌留在摸牌位，等本人排列換過來再以弧線插入，
+                    // 不先直接滑到格位。
+                    val held = this@PrivateHandLayout.entries[id]?.takeIf { it.isPrivate }?.target
+                    val mergedEarly = row?.let { it.gapAfterEnd(shared, standingOrder.size) <= tileStep + GEOMETRY_EPSILON && it.isOnRow(shared) } == true
+                    put(id, if (held != null && mergedEarly) held else shared)
+                }
+            }
         }
         val frame = mutableMapOf<Uuid, TileDisplayTransform>()
         (entries.keys + privateIds).toList().forEach { id ->
@@ -330,9 +338,7 @@ class PrivateHandLayout(tileSize: MahjongTileSize) {
             if (candidates.size + notStanding != publicOrder.size || !(moved || replaced || joined || confirmed)) return
             if (drawnId != null) {
                 val drawn = inputs[drawnId]?.target ?: return
-                val edge = candidate.placement(publicOrder.lastIndex, publicOrder.size)
-                val angle = candidate.yaw * PI / 180.0
-                val gap = (drawn.position.x - edge.position.x) * cos(angle) + (drawn.position.z - edge.position.z) * sin(angle)
+                val gap = candidate.gapAfterEnd(drawn, publicOrder.size)
                 // 原生位置先合併摸牌時，本人排列仍稱它是摸牌；此時不能用舊張數推算中心。還沒立起的摸牌（仍在牌牆上或正要飛來）
                 // 不可能已經併入立牌，不擋牌排更新，否則手牌要等它落地才讓位。
                 if (drawn.poseDegrees == 0.0f && gap <= tileStep + GEOMETRY_EPSILON) return
@@ -409,6 +415,33 @@ class PrivateHandLayout(tileSize: MahjongTileSize) {
                 yawDegrees = yaw,
                 poseDegrees = 0.0f,
             )
+        }
+
+        /**
+         * [target] 沿牌排方向超出最後一格的距離。
+         *
+         * @param target 要比較的位置。
+         * @param size 完整立牌張數。
+         * @return 超出最後一格的距離。在最後一格之內時為零或負數。
+         */
+        fun gapAfterEnd(target: TileDisplayTransform, size: Int): Double {
+            val edge = placement(size - 1, size)
+            val angle = yaw * PI / 180.0
+            return (target.position.x - edge.position.x) * cos(angle) + (target.position.z - edge.position.z) * sin(angle)
+        }
+
+        /**
+         * [target] 是否落在這一排的直線上：同一高度、同一朝向，與牌排方向垂直的距離只差封包座標的量化誤差。
+         *
+         * @param target 要比較的位置。
+         * @return 落在這一排的直線上時為 true。
+         */
+        fun isOnRow(target: TileDisplayTransform): Boolean {
+            val angle = yaw * PI / 180.0
+            val across = -(target.position.x - center.x) * sin(angle) + (target.position.z - center.z) * cos(angle)
+            return abs(across) < GEOMETRY_EPSILON &&
+                abs(target.position.y - center.y) < GEOMETRY_EPSILON &&
+                abs(((target.yawDegrees - yaw + 540.0f) % 360.0f) - 180.0f) < GEOMETRY_EPSILON
         }
 
         /**
