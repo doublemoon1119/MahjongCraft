@@ -383,6 +383,7 @@ internal class HistoryReplayTableScene(
                     notes = notes,
                     module = module,
                     tileLayout = session.tileLayoutProfiles.profileFor(module.id),
+                    passingAreaIds = session.tileLayoutProfiles.passingAreaIdsFor(module.id),
                     openHands = handsOpen,
                     sidewaysMarker = { session.discardMarkers.find(it)?.sideways == true },
                     handPoses = handPoses,
