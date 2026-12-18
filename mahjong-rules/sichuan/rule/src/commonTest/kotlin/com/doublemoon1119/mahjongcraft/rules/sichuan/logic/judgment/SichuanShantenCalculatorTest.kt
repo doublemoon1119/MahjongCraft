@@ -69,15 +69,6 @@ class SichuanShantenCalculatorTest {
         assertIs<ShantenResult.NotTenpai>(withSevenPairs.calculate(hand))
     }
 
-    /** 棄三張後手上 10 張，三組面子加一對將就是和牌。 */
-    @Test
-    fun `three sets and a pair complete a hand after discarding three`() {
-        val calculator = SichuanShantenCalculator(sevenPairs = false, targetMelds = 3)
-
-        assertEquals(ShantenResult.Complete, calculator.calculate(hand("123m 456m 789m 55p")))
-        assertEquals(ShantenResult.Tenpai(listOf(Tile.Numeric(Tile.Suit.Dot, 5))), calculator.calculate(hand("123m 456m 789m 5p")))
-    }
-
     /**
      * 依簡寫建立手牌，例如 `123m 55p`：數字後接 m（萬）、p（筒）或 s（條）。
      *

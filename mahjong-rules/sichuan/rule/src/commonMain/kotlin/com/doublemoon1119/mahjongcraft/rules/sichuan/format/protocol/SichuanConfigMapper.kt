@@ -12,7 +12,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.conversion.toDto as toRul
  * @return 轉換後的資料。
  */
 fun SichuanRuleConfig.toSichuanDto(): SichuanRuleConfigDto = SichuanRuleConfigDto(
-    variant = variant.toDto(),
+    exchangeThree = exchangeThree,
     afterWin = afterWin.toDto(),
     voidSuit = voidSuit,
     sevenPairs = sevenPairs,
@@ -35,7 +35,7 @@ fun SichuanRuleConfig.toSichuanDto(): SichuanRuleConfigDto = SichuanRuleConfigDt
  * @return 轉換後的資料。
  */
 fun SichuanRuleConfigDto.toDomain(): SichuanRuleConfig = SichuanRuleConfig(
-    variant = variant.toDomain(),
+    exchangeThree = exchangeThree,
     afterWin = afterWin.toDomain(),
     voidSuit = voidSuit,
     sevenPairs = sevenPairs,

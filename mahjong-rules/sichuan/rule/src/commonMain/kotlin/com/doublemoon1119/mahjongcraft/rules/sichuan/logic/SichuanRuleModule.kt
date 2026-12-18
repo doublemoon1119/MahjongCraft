@@ -115,11 +115,8 @@ class SichuanRuleModule(
     /** 建立四川麻將的牌河。 */
     override fun createDiscardPile(): SichuanDiscardPile = SichuanDiscardPile()
 
-    /** 建立依設定判斷七對與張數的向聽數計算器。 */
-    override fun createShantenCalculator(): SichuanShantenCalculator = SichuanShantenCalculator(
-        sevenPairs = config.sevenPairsAllowed,
-        targetMelds = config.targetMelds,
-    )
+    /** 建立依設定判斷七對的向聽數計算器。 */
+    override fun createShantenCalculator(): SichuanShantenCalculator = SichuanShantenCalculator(sevenPairs = config.sevenPairs)
 
     /** 建立四川麻將的合法動作判定器。 */
     override fun createLegalActionValidator(): SichuanLegalActionValidator = SichuanLegalActionValidator(config)

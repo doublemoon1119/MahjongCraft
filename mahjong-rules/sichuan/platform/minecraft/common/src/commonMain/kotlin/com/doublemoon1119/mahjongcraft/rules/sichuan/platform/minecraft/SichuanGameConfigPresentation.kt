@@ -8,10 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.BuiltInGam
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.BuiltInGameConfigFields.choiceField
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.BuiltInGameConfigFields.intField
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.BuiltInGameConfigOption
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigLockedField
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationValue
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigVariantDefinition
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanAfterWin
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanExchangeDirection
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanGameLength
@@ -19,13 +16,12 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleCon
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanScoreConfig
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanSelfDrawBonus
-import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanVariant
 import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.text.SichuanGameConfigTranslationKeys
 
 /**
  * 四川麻將設定畫面的 schema。共用流程欄位由 registry 登記時附加。
  *
- * 標準玩法是換三張，以規則登記的玩法顯示；另有棄三張與不換三張兩種玩法。棄三張固定不承認七對、必須定缺；不換三張的玩法沒有換牌方向。
+ * 沒有開啟換三張時，換牌方向停用並寫出原因。
  */
 internal fun sichuanGameConfigPresentation(): GameConfigPresentationDefinition = GameConfigPresentationDefinition(
     ruleModuleId = SichuanRuleModuleIds.SICHUAN,
@@ -33,46 +29,7 @@ internal fun sichuanGameConfigPresentation(): GameConfigPresentationDefinition =
     selectable = true,
     defaultRuleConfig = ::SichuanRuleConfig,
     categories = categories(),
-    variants = listOf(
-        GameConfigVariantDefinition(
-            id = SichuanGameConfigIds.THREE_TILE_EXCHANGE_VARIANT,
-            nameTranslationKey = SichuanGameConfigTranslationKeys.THREE_TILE_EXCHANGE_VARIANT,
-            descriptionTranslationKey = SichuanGameConfigTranslationKeys.THREE_TILE_EXCHANGE_VARIANT_DESCRIPTION,
-            identifyingValues = mapOf(SichuanGameConfigIds.VARIANT to GameConfigPresentationValue.ChoiceValue(SichuanGameConfigIds.VARIANT_THREE_TILE_EXCHANGE)),
-        ),
-        GameConfigVariantDefinition(
-            id = SichuanGameConfigIds.DISCARD_THREE_VARIANT,
-            nameTranslationKey = SichuanGameConfigTranslationKeys.DISCARD_THREE_VARIANT,
-            descriptionTranslationKey = SichuanGameConfigTranslationKeys.DISCARD_THREE_VARIANT_DESCRIPTION,
-            identifyingValues = mapOf(SichuanGameConfigIds.VARIANT to GameConfigPresentationValue.ChoiceValue(SichuanGameConfigIds.VARIANT_DISCARD_THREE)),
-            lockedFields = mapOf(
-                SichuanGameConfigIds.SEVEN_PAIRS to lockedByDiscardThree(GameConfigPresentationValue.BooleanValue(false)),
-                SichuanGameConfigIds.VOID_SUIT to lockedByDiscardThree(GameConfigPresentationValue.BooleanValue(true)),
-                SichuanGameConfigIds.EXCHANGE_DIRECTION to NO_EXCHANGE_DIRECTION,
-            ),
-        ),
-        GameConfigVariantDefinition(
-            id = SichuanGameConfigIds.NO_EXCHANGE_VARIANT,
-            nameTranslationKey = SichuanGameConfigTranslationKeys.NO_EXCHANGE_VARIANT,
-            descriptionTranslationKey = SichuanGameConfigTranslationKeys.NO_EXCHANGE_VARIANT_DESCRIPTION,
-            identifyingValues = mapOf(SichuanGameConfigIds.VARIANT to GameConfigPresentationValue.ChoiceValue(SichuanGameConfigIds.VARIANT_NO_EXCHANGE)),
-            lockedFields = mapOf(SichuanGameConfigIds.EXCHANGE_DIRECTION to NO_EXCHANGE_DIRECTION),
-        ),
-    ),
     fields = listOf(
-        choiceField(
-            id = SichuanGameConfigIds.VARIANT,
-            category = RULE,
-            nameKey = SichuanGameConfigTranslationKeys.VARIANT,
-            descriptionKey = SichuanGameConfigTranslationKeys.VARIANT_DESCRIPTION,
-            options = listOf(
-                BuiltInGameConfigOption(SichuanGameConfigIds.VARIANT_THREE_TILE_EXCHANGE, SichuanGameConfigTranslationKeys.OPTION_THREE_TILE_EXCHANGE, SichuanVariant.THREE_TILE_EXCHANGE),
-                BuiltInGameConfigOption(SichuanGameConfigIds.VARIANT_DISCARD_THREE, SichuanGameConfigTranslationKeys.OPTION_DISCARD_THREE, SichuanVariant.DISCARD_THREE),
-                BuiltInGameConfigOption(SichuanGameConfigIds.VARIANT_NO_EXCHANGE, SichuanGameConfigTranslationKeys.OPTION_NO_EXCHANGE, SichuanVariant.NO_EXCHANGE),
-            ),
-            read = { it.sichuan.variant },
-            update = { config, variant -> config.withSichuan { copy(variant = variant) } },
-        ),
         choiceField(
             id = SichuanGameConfigIds.GAME_LENGTH,
             category = RULE,
@@ -100,6 +57,14 @@ internal fun sichuanGameConfigPresentation(): GameConfigPresentationDefinition =
             read = { it.sichuan.afterWin },
             update = { config, afterWin -> config.withSichuan { copy(afterWin = afterWin) } },
         ),
+        boolField(
+            id = SichuanGameConfigIds.EXCHANGE_THREE,
+            category = RULE,
+            nameKey = SichuanGameConfigTranslationKeys.EXCHANGE_THREE,
+            descriptionKey = SichuanGameConfigTranslationKeys.EXCHANGE_THREE_DESCRIPTION,
+            read = { it.sichuan.exchangeThree },
+            update = { config, enabled -> config.withSichuan { copy(exchangeThree = enabled) } },
+        ),
         choiceField(
             id = SichuanGameConfigIds.EXCHANGE_DIRECTION,
             category = RULE,
@@ -113,6 +78,9 @@ internal fun sichuanGameConfigPresentation(): GameConfigPresentationDefinition =
             ),
             read = { it.sichuan.exchangeDirection },
             update = { config, direction -> config.withSichuan { copy(exchangeDirection = direction) } },
+        ).copy(
+            isEnabled = { it.sichuan.exchangeThree },
+            disabledReasonTranslationKey = SichuanGameConfigTranslationKeys.EXCHANGE_DIRECTION_DISABLED,
         ),
         boolField(
             id = SichuanGameConfigIds.VOID_SUIT,
@@ -222,23 +190,6 @@ internal fun sichuanGameConfigPresentation(): GameConfigPresentationDefinition =
             update = { config, number -> config.withSichuanScore { copy(initialScore = number) } },
         ),
     ),
-)
-
-/** 棄三張與不換三張的玩法沒有換牌，方向固定為依骰子決定。 */
-private val NO_EXCHANGE_DIRECTION = GameConfigLockedField(
-    value = GameConfigPresentationValue.ChoiceValue(SichuanGameConfigIds.EXCHANGE_DIRECTION_RANDOM),
-    reasonTranslationKey = SichuanGameConfigTranslationKeys.LOCKED_NO_EXCHANGE,
-)
-
-/**
- * 棄三張玩法固定的欄位值。
- *
- * @param value 固定的值。
- * @return 鎖定欄位。
- */
-private fun lockedByDiscardThree(value: GameConfigPresentationValue): GameConfigLockedField = GameConfigLockedField(
-    value = value,
-    reasonTranslationKey = SichuanGameConfigTranslationKeys.LOCKED_BY_DISCARD_THREE,
 )
 
 /** 目前的四川麻將規則設定。 */

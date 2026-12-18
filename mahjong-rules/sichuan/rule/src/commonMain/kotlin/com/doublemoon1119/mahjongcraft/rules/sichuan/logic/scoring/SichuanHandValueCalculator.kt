@@ -56,7 +56,7 @@ class SichuanHandValueCalculator(private val config: SichuanRuleConfig) : HandVa
             handTiles = standing,
             winningTile = context.winningTile,
             exposedMeldCount = context.hand.melds.size,
-            targetMelds = config.targetMelds,
+            targetMelds = STANDARD_TARGET_MELDS,
         )
         val singleWait = decompositions.isNotEmpty() && decompositions.all { it.winningGroupIndex == null }
         decompositions.forEach { candidates += Pattern(standardPattern(context, it), singleWait) }
@@ -71,7 +71,7 @@ class SichuanHandValueCalculator(private val config: SichuanRuleConfig) : HandVa
      * @return 七對或清七對。
      */
     private fun sevenPairsPattern(context: SichuanHandValueContext, standing: List<Tile>): Pattern? {
-        if (!config.sevenPairsAllowed || context.hand.melds.isNotEmpty()) return null
+        if (!config.sevenPairs || context.hand.melds.isNotEmpty()) return null
         val tiles = standing + context.winningTile
         if (tiles.size != SEVEN_PAIRS_TILES || tiles.groupingBy { it }.eachCount().values.any { it % 2 != 0 }) return null
         val type = if (isSingleSuit(tiles)) SichuanFanType.FULL_FLUSH_SEVEN_PAIRS else SichuanFanType.SEVEN_PAIRS
@@ -142,6 +142,9 @@ class SichuanHandValueCalculator(private val config: SichuanRuleConfig) : HandVa
     private data class Pattern(val type: SichuanFanType, val singleWait: Boolean)
 
     private companion object {
+        /** 和牌所需的面子數。 */
+        const val STANDARD_TARGET_MELDS = 4
+
         /** 七對的張數。 */
         const val SEVEN_PAIRS_TILES = 14
 

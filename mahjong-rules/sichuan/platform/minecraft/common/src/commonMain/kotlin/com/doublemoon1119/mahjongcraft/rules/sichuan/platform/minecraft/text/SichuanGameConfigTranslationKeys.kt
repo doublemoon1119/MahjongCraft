@@ -5,24 +5,6 @@ object SichuanGameConfigTranslationKeys {
     /** 設定畫面的規則說明。 */
     const val DESCRIPTION: String = "mahjongcraft.sichuan.room.config.description"
 
-    /** 換三張玩法的名稱。 */
-    const val THREE_TILE_EXCHANGE_VARIANT: String = "mahjongcraft.sichuan.room.config.three_tile_exchange_variant"
-
-    /** 換三張玩法的說明。 */
-    const val THREE_TILE_EXCHANGE_VARIANT_DESCRIPTION: String = "mahjongcraft.sichuan.room.config.three_tile_exchange_variant.description"
-
-    /** 棄三張玩法的名稱。 */
-    const val DISCARD_THREE_VARIANT: String = "mahjongcraft.sichuan.room.config.discard_three_variant"
-
-    /** 棄三張玩法的說明。 */
-    const val DISCARD_THREE_VARIANT_DESCRIPTION: String = "mahjongcraft.sichuan.room.config.discard_three_variant.description"
-
-    /** 不換三張玩法的名稱。 */
-    const val NO_EXCHANGE_VARIANT: String = "mahjongcraft.sichuan.room.config.no_exchange_variant"
-
-    /** 不換三張玩法的說明。 */
-    const val NO_EXCHANGE_VARIANT_DESCRIPTION: String = "mahjongcraft.sichuan.room.config.no_exchange_variant.description"
-
     /** 局數的名稱。 */
     const val GAME_LENGTH: String = "mahjongcraft.sichuan.room.config.game_length"
 
@@ -34,6 +16,15 @@ object SichuanGameConfigTranslationKeys {
 
     /** 和牌後玩法的說明。 */
     const val AFTER_WIN_DESCRIPTION: String = "mahjongcraft.sichuan.room.config.after_win.description"
+
+    /** 換三張的名稱。 */
+    const val EXCHANGE_THREE: String = "mahjongcraft.sichuan.room.config.exchange_three"
+
+    /** 換三張的說明。 */
+    const val EXCHANGE_THREE_DESCRIPTION: String = "mahjongcraft.sichuan.room.config.exchange_three.description"
+
+    /** 沒有開啟換三張時，換牌方向停用的原因。 */
+    const val EXCHANGE_DIRECTION_DISABLED: String = "mahjongcraft.sichuan.room.config.exchange_direction.disabled"
 
     /** 換牌方向的名稱。 */
     const val EXCHANGE_DIRECTION: String = "mahjongcraft.sichuan.room.config.exchange_direction"
@@ -151,25 +142,4 @@ object SichuanGameConfigTranslationKeys {
 
     /** 自摸加番選項。 */
     const val OPTION_ADD_FAN: String = "mahjongcraft.sichuan.room.config.self_draw_bonus.add_fan"
-
-    /** 換三張玩法值。 */
-    const val OPTION_THREE_TILE_EXCHANGE: String = "mahjongcraft.sichuan.room.config.variant.three_tile_exchange"
-
-    /** 棄三張玩法值。 */
-    const val OPTION_DISCARD_THREE: String = "mahjongcraft.sichuan.room.config.variant.discard_three"
-
-    /** 不換三張玩法值。 */
-    const val OPTION_NO_EXCHANGE: String = "mahjongcraft.sichuan.room.config.variant.no_exchange"
-
-    /** 玩法欄位名稱。 */
-    const val VARIANT: String = "mahjongcraft.sichuan.room.config.variant"
-
-    /** 玩法欄位說明。 */
-    const val VARIANT_DESCRIPTION: String = "mahjongcraft.sichuan.room.config.variant.description"
-
-    /** 棄三張玩法固定此欄位的原因。 */
-    const val LOCKED_BY_DISCARD_THREE: String = "mahjongcraft.sichuan.room.config.locked.discard_three"
-
-    /** 不換三張時固定換牌方向的原因。 */
-    const val LOCKED_NO_EXCHANGE: String = "mahjongcraft.sichuan.room.config.locked.no_exchange"
 }

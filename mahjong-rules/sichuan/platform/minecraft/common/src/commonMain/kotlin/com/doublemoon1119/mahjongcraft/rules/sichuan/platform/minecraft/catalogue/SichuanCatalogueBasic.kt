@@ -4,7 +4,6 @@ import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.BuiltInRuleCatalogueCategoryIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueEntry
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanVariant
 import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.text.SichuanGameConfigTranslationKeys
 
 /**
@@ -33,8 +32,8 @@ internal fun sichuanCatalogueBasicsEntries(config: SichuanRuleConfig): List<Rule
  * @return 不適用的原因翻譯鍵。適用時為 null。
  */
 private fun SichuanCatalogueBasic.unavailableReason(config: SichuanRuleConfig): String? = when (this) {
-    SichuanCatalogueBasic.Exchange -> SichuanCatalogueKeys.NO_EXCHANGE_UNAVAILABLE.takeIf { config.variant == SichuanVariant.NO_EXCHANGE }
-    SichuanCatalogueBasic.VoidSuit -> SichuanCatalogueKeys.VOID_SUIT_UNAVAILABLE.takeIf { !config.voidSuitRequired }
+    SichuanCatalogueBasic.Exchange -> SichuanCatalogueKeys.NO_EXCHANGE_UNAVAILABLE.takeIf { !config.exchangeThree }
+    SichuanCatalogueBasic.VoidSuit -> SichuanCatalogueKeys.VOID_SUIT_UNAVAILABLE.takeIf { !config.voidSuit }
     SichuanCatalogueBasic.PassedWin -> SichuanCatalogueKeys.PASSED_WIN_UNAVAILABLE.takeIf { !config.passedWinRestriction }
     else -> null
 }
@@ -61,12 +60,12 @@ internal enum class SichuanCatalogueBasic(
         settingNameKeys = emptyList(),
     ),
 
-    /** 換三張與棄三張。 */
+    /** 換三張。 */
     Exchange(
         slug = "exchange",
         nameKey = "mahjongcraft.sichuan.rule_catalogue.basics.exchange",
         descriptionKey = "mahjongcraft.sichuan.rule_catalogue.basics.exchange.description",
-        settingNameKeys = listOf(SichuanGameConfigTranslationKeys.VARIANT, SichuanGameConfigTranslationKeys.EXCHANGE_DIRECTION),
+        settingNameKeys = listOf(SichuanGameConfigTranslationKeys.EXCHANGE_THREE, SichuanGameConfigTranslationKeys.EXCHANGE_DIRECTION),
     ),
 
     /** 定缺。 */

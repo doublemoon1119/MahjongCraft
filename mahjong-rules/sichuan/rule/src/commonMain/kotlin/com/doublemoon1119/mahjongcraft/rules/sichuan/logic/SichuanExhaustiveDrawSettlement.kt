@@ -34,7 +34,7 @@ internal class SichuanExhaustiveDrawSettlement(private val config: SichuanRuleCo
      */
     fun settle(tableState: TableState): ExhaustiveDrawSettlementResult {
         val active = tableState.activePlayers
-        val flowerPigIds = if (config.voidSuitRequired && config.flowerPigCheck) active.filter(::isFlowerPig).map { it.id }.toSet() else emptySet()
+        val flowerPigIds = if (config.voidSuit && config.flowerPigCheck) active.filter(::isFlowerPig).map { it.id }.toSet() else emptySet()
         val waitsByPlayerId = active.filter { it.id !in flowerPigIds }.associate { it.id to validator.waits(it.hand) }.filterValues { it.isNotEmpty() }
         val bestFanByPlayerId = waitsByPlayerId.mapValues { (playerId, waits) ->
             val player = active.first { it.id == playerId }

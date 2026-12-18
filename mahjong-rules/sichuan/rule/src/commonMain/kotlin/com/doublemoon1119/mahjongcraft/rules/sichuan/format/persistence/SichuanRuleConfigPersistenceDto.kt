@@ -8,7 +8,7 @@ import kotlinx.serialization.Serializable
 /**
  * [SichuanRuleConfig] 的 persistence DTO。
  *
- * @property variant 開局時的玩法。
+ * @property exchangeThree 是否換三張。
  * @property afterWin 有人和牌之後這一局怎麼繼續。
  * @property voidSuit 是否要定缺。
  * @property sevenPairs 是否承認七對。
@@ -30,7 +30,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 @SerialName("sichuan_rule_config")
 data class SichuanRuleConfigPersistenceDto(
-    val variant: SichuanVariantPersistenceDto,
+    val exchangeThree: Boolean,
     val afterWin: SichuanAfterWinPersistenceDto,
     val voidSuit: Boolean,
     val sevenPairs: Boolean,

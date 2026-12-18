@@ -899,7 +899,8 @@ internal class RoomSettingsPage(
     private fun fieldTooltip(field: GameConfigFieldDefinition, config: GameConfig, editable: Boolean, locked: GameConfigLockedField?): Component {
         val description = Component.translatable(field.descriptionTranslationKey)
         val lockReason = locked?.let { Component.translatable(it.reasonTranslationKey) }
-        val dependencyNotice = Component.translatable(MinecraftRoomScreenKeys.DISABLED_BY_DEPENDENCY).takeUnless { field.isEnabled(config) }
+        val dependencyNotice = Component.translatable(field.disabledReasonTranslationKey ?: MinecraftRoomScreenKeys.DISABLED_BY_DEPENDENCY)
+            .takeUnless { field.isEnabled(config) }
         val notice = lockReason ?: dependencyNotice
         return when (val editor = field.editor) {
             GameConfigEditorSpec.BooleanToggle -> {

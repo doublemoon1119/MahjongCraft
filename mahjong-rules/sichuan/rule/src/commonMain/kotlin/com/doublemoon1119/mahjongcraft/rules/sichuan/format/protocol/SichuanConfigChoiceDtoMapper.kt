@@ -3,21 +3,6 @@ package com.doublemoon1119.mahjongcraft.rules.sichuan.format.protocol
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanAfterWin
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanExchangeDirection
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanSelfDrawBonus
-import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanVariant
-
-/** 轉為網路 DTO。 */
-internal fun SichuanVariant.toDto(): SichuanVariantDto = when (this) {
-    SichuanVariant.THREE_TILE_EXCHANGE -> SichuanVariantDto.THREE_TILE_EXCHANGE
-    SichuanVariant.DISCARD_THREE -> SichuanVariantDto.DISCARD_THREE
-    SichuanVariant.NO_EXCHANGE -> SichuanVariantDto.NO_EXCHANGE
-}
-
-/** 還原為規則設定值。 */
-internal fun SichuanVariantDto.toDomain(): SichuanVariant = when (this) {
-    SichuanVariantDto.THREE_TILE_EXCHANGE -> SichuanVariant.THREE_TILE_EXCHANGE
-    SichuanVariantDto.DISCARD_THREE -> SichuanVariant.DISCARD_THREE
-    SichuanVariantDto.NO_EXCHANGE -> SichuanVariant.NO_EXCHANGE
-}
 
 /** 轉為網路 DTO。 */
 internal fun SichuanAfterWin.toDto(): SichuanAfterWinDto = when (this) {

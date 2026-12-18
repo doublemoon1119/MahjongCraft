@@ -1038,22 +1038,24 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/room/v
 }
 
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/room/v0/GameConfigFieldDefinition {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/room/v0/GameConfigEditorSpec;ZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/room/v0/GameConfigEditorSpec;ZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/room/v0/GameConfigEditorSpec;ZLkotlin/jvm/functions/Function1;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/room/v0/GameConfigEditorSpec;ZLkotlin/jvm/functions/Function1;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Lkotlin/jvm/functions/Function2;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/String;
 	public final fun component5 ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/room/v0/GameConfigEditorSpec;
 	public final fun component6 ()Z
 	public final fun component7 ()Lkotlin/jvm/functions/Function1;
-	public final fun component8 ()Lkotlin/jvm/functions/Function1;
-	public final fun component9 ()Lkotlin/jvm/functions/Function2;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/room/v0/GameConfigEditorSpec;ZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/room/v0/GameConfigFieldDefinition;
-	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/room/v0/GameConfigFieldDefinition;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/room/v0/GameConfigEditorSpec;ZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/room/v0/GameConfigFieldDefinition;
+	public final fun component8 ()Ljava/lang/String;
+	public final fun component9 ()Lkotlin/jvm/functions/Function1;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/room/v0/GameConfigEditorSpec;ZLkotlin/jvm/functions/Function1;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/room/v0/GameConfigFieldDefinition;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/room/v0/GameConfigFieldDefinition;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/room/v0/GameConfigEditorSpec;ZLkotlin/jvm/functions/Function1;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/room/v0/GameConfigFieldDefinition;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCategoryId ()Ljava/lang/String;
 	public final fun getDescriptionTranslationKey ()Ljava/lang/String;
+	public final fun getDisabledReasonTranslationKey ()Ljava/lang/String;
 	public final fun getEditor ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/room/v0/GameConfigEditorSpec;
 	public final fun getId ()Ljava/lang/String;
 	public final fun getNameTranslationKey ()Ljava/lang/String;

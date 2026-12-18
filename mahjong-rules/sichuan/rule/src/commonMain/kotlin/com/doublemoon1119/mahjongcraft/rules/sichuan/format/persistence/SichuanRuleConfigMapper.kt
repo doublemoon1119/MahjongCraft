@@ -12,7 +12,7 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanScoreCo
  * @return 轉換後的結果。
  */
 fun SichuanRuleConfig.toPersistenceDto(): SichuanRuleConfigPersistenceDto = SichuanRuleConfigPersistenceDto(
-    variant = variant.toPersistenceDto(),
+    exchangeThree = exchangeThree,
     afterWin = afterWin.toPersistenceDto(),
     voidSuit = voidSuit,
     sevenPairs = sevenPairs,
@@ -38,7 +38,7 @@ fun SichuanRuleConfig.toPersistenceDto(): SichuanRuleConfigPersistenceDto = Sich
  * @return 轉換後的結果。
  */
 fun SichuanRuleConfigPersistenceDto.toDomain(): SichuanRuleConfig = SichuanRuleConfig(
-    variant = variant.toDomain(),
+    exchangeThree = exchangeThree,
     afterWin = afterWin.toDomain(),
     voidSuit = voidSuit,
     sevenPairs = sevenPairs,

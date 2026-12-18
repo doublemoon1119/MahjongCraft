@@ -13,6 +13,8 @@ import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
  * @property editor 欄位使用的編輯器。
  * @property isEditable 欄位是否可編輯。
  * @property isEnabled 依目前草稿決定欄位是否可操作。
+ * @property disabledReasonTranslationKey [isEnabled] 為 false 時提示框寫出的原因，例如「沒有開啟換三張」。為 null 時寫出通用的
+ *   「受其他設定停用」。
  * @property read 從設定讀取欄位值。
  * @property update 以欄位值更新設定。可編輯欄位必須提供。
  */
@@ -24,6 +26,7 @@ data class GameConfigFieldDefinition(
     val editor: GameConfigEditorSpec,
     val isEditable: Boolean,
     val isEnabled: (GameConfig) -> Boolean = { true },
+    val disabledReasonTranslationKey: String? = null,
     val read: (GameConfig) -> GameConfigPresentationValue,
     val update: ((GameConfig, GameConfigPresentationValue) -> GameConfig)? = null,
 ) {
@@ -33,5 +36,6 @@ data class GameConfigFieldDefinition(
         require(nameTranslationKey.isNotBlank()) { "Config field name translation key must not be blank" }
         require(descriptionTranslationKey.isNotBlank()) { "Config field description translation key must not be blank" }
         require(!isEditable || update != null) { "Editable config field must provide an updater: $id" }
+        require(disabledReasonTranslationKey?.isNotBlank() != false) { "Config field disabled reason translation key must not be blank: $id" }
     }
 }

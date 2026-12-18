@@ -1,27 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft
 
-/** 四川麻將房間設定欄位、選項與玩法的完整 ID。選項放在所屬欄位的路徑底下。 */
+/** 四川麻將房間設定欄位與選項的完整 ID。選項放在所屬欄位的路徑底下。 */
 object SichuanGameConfigIds {
-    /** 玩法欄位，只透過選擇玩法改變。 */
-    const val VARIANT: String = "mahjongcraft:sichuan/config/variant"
-
-    /** 換三張玩法的欄位值。 */
-    const val VARIANT_THREE_TILE_EXCHANGE: String = "mahjongcraft:sichuan/config/variant/three_tile_exchange"
-
-    /** 棄三張玩法的欄位值。 */
-    const val VARIANT_DISCARD_THREE: String = "mahjongcraft:sichuan/config/variant/discard_three"
-
-    /** 不換三張玩法的欄位值。 */
-    const val VARIANT_NO_EXCHANGE: String = "mahjongcraft:sichuan/config/variant/no_exchange"
-
-    /** 換三張玩法，也是標準玩法。 */
-    const val THREE_TILE_EXCHANGE_VARIANT: String = "mahjongcraft:sichuan/config/three_tile_exchange_variant"
-
-    /** 棄三張玩法。 */
-    const val DISCARD_THREE_VARIANT: String = "mahjongcraft:sichuan/config/discard_three_variant"
-
-    /** 不換三張玩法。 */
-    const val NO_EXCHANGE_VARIANT: String = "mahjongcraft:sichuan/config/no_exchange_variant"
 
     /** 局數欄位。 */
     const val GAME_LENGTH: String = "mahjongcraft:sichuan/config/game_length"
@@ -49,6 +29,9 @@ object SichuanGameConfigIds {
 
     /** 一人和牌即結束選項。 */
     const val AFTER_WIN_ROUND_ENDS: String = "mahjongcraft:sichuan/config/after_win/round_ends"
+
+    /** 換三張欄位。 */
+    const val EXCHANGE_THREE: String = "mahjongcraft:sichuan/config/exchange_three"
 
     /** 換牌方向欄位。 */
     const val EXCHANGE_DIRECTION: String = "mahjongcraft:sichuan/config/exchange_direction"

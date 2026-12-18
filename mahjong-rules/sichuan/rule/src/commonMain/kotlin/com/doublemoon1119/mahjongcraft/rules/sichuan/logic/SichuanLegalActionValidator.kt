@@ -28,7 +28,7 @@ import kotlin.uuid.Uuid
  * @param config 規則設定。
  */
 class SichuanLegalActionValidator(config: SichuanRuleConfig) : LegalActionValidator {
-    private val shantenCalculator = SichuanShantenCalculator(sevenPairs = config.sevenPairsAllowed, targetMelds = config.targetMelds)
+    private val shantenCalculator = SichuanShantenCalculator(sevenPairs = config.sevenPairs)
     private val winEvaluation = SichuanWinEvaluation(config)
 
     override fun getLegalActions(context: LegalActionContext): List<GameAction> {

@@ -26,7 +26,7 @@ internal object SichuanCatalogueKeys {
     /** 直接以封頂計的標籤。 */
     const val FAN_VALUE_CAP: String = "mahjongcraft.sichuan.rule_catalogue.fan_value.cap"
 
-    /** 這桌不換三張。 */
+    /** 這桌沒有開啟換三張。 */
     const val NO_EXCHANGE_UNAVAILABLE: String = "mahjongcraft.sichuan.rule_catalogue.unavailable.no_exchange"
 
     /** 這桌不定缺。 */

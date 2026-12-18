@@ -16,7 +16,6 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlaye
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanAfterWin
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanGameLength
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanVariant
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanGameLength
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import kotlinx.coroutines.test.runTest
@@ -108,8 +107,7 @@ class MatchSimulationSmokeTest {
         val configs = listOf(
             SichuanRuleConfig(gameLength = SichuanGameLength(totalRounds = SICHUAN_ROUNDS)),
             SichuanRuleConfig(gameLength = SichuanGameLength(totalRounds = SICHUAN_ROUNDS), afterWin = SichuanAfterWin.BLOOD_FLOW),
-            SichuanRuleConfig(gameLength = SichuanGameLength(totalRounds = SICHUAN_ROUNDS), variant = SichuanVariant.DISCARD_THREE),
-            SichuanRuleConfig(gameLength = SichuanGameLength(totalRounds = SICHUAN_ROUNDS), variant = SichuanVariant.NO_EXCHANGE, afterWin = SichuanAfterWin.ROUND_ENDS),
+            SichuanRuleConfig(gameLength = SichuanGameLength(totalRounds = SICHUAN_ROUNDS), exchangeThree = false, afterWin = SichuanAfterWin.ROUND_ENDS),
         )
 
         configs.forEachIndexed { index, config ->

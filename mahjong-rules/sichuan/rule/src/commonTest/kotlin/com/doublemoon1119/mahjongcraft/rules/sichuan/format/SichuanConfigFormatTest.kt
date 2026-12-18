@@ -14,7 +14,6 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanGameLen
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanScoreConfig
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanSelfDrawBonus
-import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanVariant
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,7 +22,7 @@ import kotlin.test.assertEquals
 class SichuanConfigFormatTest {
     /** 每個欄位都改成非預設值，避免漏傳的欄位剛好等於預設值。 */
     private val config = SichuanRuleConfig(
-        variant = SichuanVariant.DISCARD_THREE,
+        exchangeThree = false,
         afterWin = SichuanAfterWin.BLOOD_FLOW,
         voidSuit = false,
         sevenPairs = false,
@@ -59,8 +58,7 @@ class SichuanConfigFormatTest {
     /** 每個選項的每個值都能在兩種格式間來回。 */
     @Test
     fun `every choice survives both formats`() {
-        val configs = SichuanVariant.entries.map { SichuanRuleConfig(variant = it) } +
-            SichuanAfterWin.entries.map { SichuanRuleConfig(afterWin = it) } +
+        val configs = SichuanAfterWin.entries.map { SichuanRuleConfig(afterWin = it) } +
             SichuanExchangeDirection.entries.map { SichuanRuleConfig(exchangeDirection = it) } +
             SichuanSelfDrawBonus.entries.map { SichuanRuleConfig(scoreConfig = SichuanScoreConfig(selfDrawBonus = it)) }
 

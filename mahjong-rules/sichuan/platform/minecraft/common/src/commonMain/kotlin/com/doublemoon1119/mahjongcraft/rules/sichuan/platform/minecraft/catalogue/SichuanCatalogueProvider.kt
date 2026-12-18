@@ -66,7 +66,7 @@ private fun SichuanFanType.fanLabel(): String = when {
 
 /** 番種依設定不會成立時的原因。 */
 private fun SichuanFanType.unavailableReason(config: SichuanRuleConfig): String? = when (this) {
-    SichuanFanType.SEVEN_PAIRS, SichuanFanType.FULL_FLUSH_SEVEN_PAIRS -> SichuanCatalogueKeys.SEVEN_PAIRS_UNAVAILABLE.takeIf { !config.sevenPairsAllowed }
+    SichuanFanType.SEVEN_PAIRS, SichuanFanType.FULL_FLUSH_SEVEN_PAIRS -> SichuanCatalogueKeys.SEVEN_PAIRS_UNAVAILABLE.takeIf { !config.sevenPairs }
     SichuanFanType.HEAVENLY_WIN, SichuanFanType.EARTHLY_WIN -> SichuanCatalogueKeys.HEAVENLY_AND_EARTHLY_UNAVAILABLE.takeIf { !config.heavenlyAndEarthlyWins }
     SichuanFanType.SELF_DRAW -> SichuanCatalogueKeys.SELF_DRAW_FAN_UNAVAILABLE.takeIf { config.scoreConfig.selfDrawBonus != SichuanSelfDrawBonus.ADD_FAN }
     else -> null

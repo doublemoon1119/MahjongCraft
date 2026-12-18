@@ -23,7 +23,6 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPlayerT
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPublicIndicatorIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleModuleIds
-import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanVariant
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -38,16 +37,15 @@ import kotlin.uuid.Uuid
 class SichuanRuleDecisionResolverTest {
     private val resolver = SichuanRuleDecisionResolver
 
-    /** 每種玩法從各自的第一個步驟開始。不換三張也不定缺時沒有選擇。 */
+    /** 開啟換三張時從換三張開始，沒有開啟時從定缺開始；兩者都沒有開啟時沒有選擇。 */
     @Test
-    fun `each variant starts with its own step`() {
+    fun `the first step follows the exchange and void suit settings`() {
         val state = table()
 
         assertEquals(SichuanRuleDecisionResolver.EXCHANGE_STEP, begin(SichuanRuleConfig(), state)?.stepId)
-        assertEquals(SichuanRuleDecisionResolver.DISCARD_THREE_STEP, begin(SichuanRuleConfig(variant = SichuanVariant.DISCARD_THREE), state)?.stepId)
-        assertEquals(SichuanRuleDecisionResolver.VOID_SUIT_STEP, begin(SichuanRuleConfig(variant = SichuanVariant.NO_EXCHANGE), state)?.stepId)
-        assertNull(begin(SichuanRuleConfig(variant = SichuanVariant.NO_EXCHANGE, voidSuit = false), state))
-        assertNull(resolver.ruleDecisionConfig(SichuanRuleConfig(variant = SichuanVariant.NO_EXCHANGE, voidSuit = false)))
+        assertEquals(SichuanRuleDecisionResolver.VOID_SUIT_STEP, begin(SichuanRuleConfig(exchangeThree = false), state)?.stepId)
+        assertNull(begin(SichuanRuleConfig(exchangeThree = false, voidSuit = false), state))
+        assertNull(resolver.ruleDecisionConfig(SichuanRuleConfig(exchangeThree = false, voidSuit = false)))
     }
 
     /** 只接受三張同花色的牌。 */
@@ -65,17 +63,15 @@ class SichuanRuleDecisionResolverTest {
         assertFalse(resolver.accepts(state, decision, player.id, RuleDecisionSubmission.Tiles(dots.take(2).toSet()), module))
     }
 
-    /** 換三張與棄三張都以花色分組，讓玩家一次只能選同一花色的牌。 */
+    /** 換三張以花色分組，讓玩家一次只能選同一花色的牌。 */
     @Test
-    fun `tile choices are grouped by suit in both variants`() {
+    fun `exchange tile choices are grouped by suit`() {
         val state = table()
-        listOf(SichuanRuleConfig(), SichuanRuleConfig(variant = SichuanVariant.DISCARD_THREE)).forEach { config ->
-            val step = checkNotNull(begin(config, state))
-            val player = state.players[0]
-            val spec = step.inputSpecsByPlayerId.getValue(player.id) as RuleDecisionInputSpec.TileSelection
+        val step = checkNotNull(begin(SichuanRuleConfig(), state))
+        val player = state.players[0]
+        val spec = step.inputSpecsByPlayerId.getValue(player.id) as RuleDecisionInputSpec.TileSelection
 
-            assertEquals(player.hand.standingTiles.associate { it.id to suit(it).name }, spec.groupByTileId, step.stepId)
-        }
+        assertEquals(player.hand.standingTiles.associate { it.id to suit(it).name }, spec.groupByTileId)
     }
 
     /** 換給下家時，每位玩家拿到上家選出的三張，接著定缺。 */
@@ -158,28 +154,10 @@ class SichuanRuleDecisionResolverTest {
         assertTrue(resolution.tableState.players[2].hand.standingTiles.map { it.id }.containsAll(selected.getValue(state.players[0].id)))
     }
 
-    /** 棄三張把選出的牌依座位順序打進牌河，手上剩 10 張，不補牌。 */
-    @Test
-    fun `discard three moves the tiles into the discard piles`() {
-        val config = SichuanRuleConfig(variant = SichuanVariant.DISCARD_THREE)
-        val state = table()
-        val selected = state.players.associate { player -> player.id to bambooOf(state, player.id) }
-        val pending = decision(state, config, selected.mapValues { RuleDecisionSubmission.Tiles(it.value) }, SichuanRuleDecisionResolver.DISCARD_THREE_STEP)
-
-        val after = resolver.resolve(state, pending, module(config)).tableState
-
-        after.players.forEach { player ->
-            assertEquals(10, player.hand.standingTiles.size)
-            assertEquals(selected.getValue(player.id), player.discardPile.entries.map { it.tile.id }.toSet())
-        }
-        assertEquals(state.players.flatMap { selected.getValue(it.id) }, after.discardOrder)
-        assertEquals(state.tileWall, after.tileWall)
-    }
-
     /** 定缺後記下每位玩家的花色，選擇結束。 */
     @Test
     fun `void suit choices are recorded`() {
-        val config = SichuanRuleConfig(variant = SichuanVariant.NO_EXCHANGE)
+        val config = SichuanRuleConfig(exchangeThree = false)
         val state = table()
         val choices = state.players.associate { it.id to RuleDecisionSubmission.Choice(SichuanPublicIndicatorIds.voidSuitOption(Tile.Suit.Dot)) }
 
@@ -230,12 +208,7 @@ class SichuanRuleDecisionResolverTest {
         submissions: Map<Uuid, RuleDecisionSubmission>,
         stepId: String = SichuanRuleDecisionResolver.EXCHANGE_STEP,
     ): PendingRuleDecision {
-        val first = requireNotNull(begin(SichuanRuleConfig(variant = SichuanVariant.NO_EXCHANGE), state))
-        val step = if (stepId == SichuanRuleDecisionResolver.VOID_SUIT_STEP) {
-            first
-        } else {
-            requireNotNull(begin(config.copy(variant = if (stepId == SichuanRuleDecisionResolver.EXCHANGE_STEP) SichuanVariant.THREE_TILE_EXCHANGE else SichuanVariant.DISCARD_THREE), state))
-        }
+        val step = requireNotNull(begin(config.copy(exchangeThree = stepId == SichuanRuleDecisionResolver.EXCHANGE_STEP, voidSuit = true), state))
         return PendingRuleDecision(id = Uuid.random(), timing = RuleDecisionTiming.ROUND_START, step = step, submissionsByPlayerId = submissions)
     }
 

@@ -19,12 +19,11 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanExchangeDirection
-import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanOpeningDiscards
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanExchangeTiles
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPublicIndicatorIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleModuleIds
-import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanVariant
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
@@ -32,13 +31,12 @@ import kotlin.uuid.Uuid
 /**
  * 四川麻將的規則選擇。
  *
- * 發牌後、第一次摸牌前，依玩法依序進行：
+ * 發牌後、第一次摸牌前，依設定依序進行：
  *
  * - 換三張：每位玩家選三張同花色的牌，全部選完後一起交給規則決定方向的玩家。
- * - 棄三張：每位玩家選三張同花色的牌直接打進牌河，不補牌。
  * - 定缺：每位玩家選一門花色，這門花色的牌要先打掉，打完前不能和牌。
  *
- * 逾時與電腦玩家的預設選擇：換三張與棄三張選張數最少、但至少三張的花色；定缺選張數最少的花色。
+ * 逾時與電腦玩家的預設選擇：換三張選張數最少、但至少三張的花色；定缺選張數最少的花色。
  *
  * 和牌後本局繼續時，不需要玩家選擇，自動完成：
  *
@@ -50,9 +48,6 @@ object SichuanRuleDecisionResolver : RuleDecisionResolver {
 
     /** 換三張的選擇步驟。 */
     val EXCHANGE_STEP: String = MahjongCraftMetadata.id("sichuan/exchange_three")
-
-    /** 棄三張的選擇步驟。 */
-    val DISCARD_THREE_STEP: String = MahjongCraftMetadata.id("sichuan/discard_three")
 
     /** 定缺的選擇步驟。 */
     val VOID_SUIT_STEP: String = MahjongCraftMetadata.id("sichuan/void_suit")
@@ -84,11 +79,11 @@ object SichuanRuleDecisionResolver : RuleDecisionResolver {
         submission: RuleDecisionSubmission,
         ruleModule: MahjongRuleModule<*>,
     ): Boolean = when (decision.stepId) {
-        EXCHANGE_STEP, DISCARD_THREE_STEP -> {
+        EXCHANGE_STEP -> {
             val selected = (submission as? RuleDecisionSubmission.Tiles)?.tileIds
             val standing = tableState.players.first { it.id == playerId }.hand.standingTiles
             selected != null &&
-                selected.size == SichuanOpeningDiscards.COUNT &&
+                selected.size == SichuanExchangeTiles.COUNT &&
                 standing.filter { it.id in selected }.mapTo(mutableSetOf()) { suitOf(it) }.size == 1
         }
         VOID_SUIT_STEP -> (submission as? RuleDecisionSubmission.Choice)?.let { SichuanPublicIndicatorIds.suitOf(it.optionId) } != null
@@ -109,8 +104,8 @@ object SichuanRuleDecisionResolver : RuleDecisionResolver {
                 RuleDecisionSubmission.Choice(SichuanPublicIndicatorIds.voidSuitOption(suit))
             }
             else -> {
-                val suit = Tile.Suit.entries.filter { (bySuit[it]?.size ?: 0) >= SichuanOpeningDiscards.COUNT }.minBy { bySuit.getValue(it).size }
-                RuleDecisionSubmission.Tiles(bySuit.getValue(suit).take(SichuanOpeningDiscards.COUNT).mapTo(linkedSetOf()) { it.id })
+                val suit = Tile.Suit.entries.filter { (bySuit[it]?.size ?: 0) >= SichuanExchangeTiles.COUNT }.minBy { bySuit.getValue(it).size }
+                RuleDecisionSubmission.Tiles(bySuit.getValue(suit).take(SichuanExchangeTiles.COUNT).mapTo(linkedSetOf()) { it.id })
             }
         }
     }
@@ -126,11 +121,10 @@ object SichuanRuleDecisionResolver : RuleDecisionResolver {
         val offset = exchangeOffset(config.exchangeDirection, tableState)
         val resolved = when (decision.stepId) {
             EXCHANGE_STEP -> exchange(tableState, decision, offset)
-            DISCARD_THREE_STEP -> discardThree(tableState, decision)
             VOID_SUIT_STEP -> chooseVoidSuits(tableState, decision)
             else -> error("Unknown Sichuan opening step: ${decision.stepId}")
         }
-        val nextStepId = VOID_SUIT_STEP.takeIf { decision.stepId != VOID_SUIT_STEP && config.voidSuitRequired }
+        val nextStepId = VOID_SUIT_STEP.takeIf { decision.stepId != VOID_SUIT_STEP && config.voidSuit }
         return RuleDecisionResolution(
             tableState = resolved,
             nextStep = nextStepId?.let { step(it, decision.stepIndex + 1, resolved) },
@@ -139,15 +133,14 @@ object SichuanRuleDecisionResolver : RuleDecisionResolver {
     }
 
     /**
-     * 依玩法決定第一個選擇步驟。
+     * 依設定決定第一個選擇步驟。
      *
      * @param config 規則設定。
      * @return 第一個步驟。沒有任何選擇時為 null。
      */
     private fun firstStepId(config: SichuanRuleConfig): String? = when {
-        config.variant == SichuanVariant.THREE_TILE_EXCHANGE -> EXCHANGE_STEP
-        config.variant == SichuanVariant.DISCARD_THREE -> DISCARD_THREE_STEP
-        config.voidSuitRequired -> VOID_SUIT_STEP
+        config.exchangeThree -> EXCHANGE_STEP
+        config.voidSuit -> VOID_SUIT_STEP
         else -> null
     }
 
@@ -177,8 +170,8 @@ object SichuanRuleDecisionResolver : RuleDecisionResolver {
         if (stepId != VOID_SUIT_STEP) {
             return RuleDecisionInputSpec.TileSelection(
                 eligibleTileIds = standing.mapTo(linkedSetOf()) { it.id },
-                minCount = SichuanOpeningDiscards.COUNT,
-                maxCount = SichuanOpeningDiscards.COUNT,
+                minCount = SichuanExchangeTiles.COUNT,
+                maxCount = SichuanExchangeTiles.COUNT,
                 groupByTileId = standing.associate { it.id to suitOf(it).name },
             )
         }
@@ -268,27 +261,6 @@ object SichuanRuleDecisionResolver : RuleDecisionResolver {
     private fun sourceIndex(index: Int, offset: Int, playerCount: Int): Int = (index - offset + playerCount * offset) % playerCount
 
     /**
-     * 每位玩家把選出的三張依座位順序打進牌河，不補牌。
-     *
-     * @param tableState 選擇前的桌況。
-     * @param decision 收齊的選擇。
-     * @return 打牌後的桌況。
-     */
-    private fun discardThree(tableState: TableState, decision: PendingRuleDecision): TableState {
-        val selectedByPlayer = selectedTiles(tableState, decision)
-        val players = tableState.players.map { player ->
-            val selected = selectedByPlayer.getValue(player.id)
-            val ids = selected.mapTo(mutableSetOf()) { it.id }
-            player.copy(
-                hand = player.hand.copy(tiles = player.hand.standingTiles.filterNot { it.id in ids }, lastDrawn = null),
-                discardPile = selected.fold(player.discardPile) { pile, tile -> pile.discardTile(tile) },
-            )
-        }
-        val order = tableState.players.flatMap { player -> selectedByPlayer.getValue(player.id).map { it.id } }
-        return tableState.copy(players = players, discardOrder = tableState.discardOrder + order)
-    }
-
-    /**
      * 記下每位玩家定缺的花色。
      *
      * @param tableState 選擇前的桌況。
@@ -313,7 +285,7 @@ object SichuanRuleDecisionResolver : RuleDecisionResolver {
     private fun selectedTiles(tableState: TableState, decision: PendingRuleDecision): Map<Uuid, List<IdentifiedTile>> = tableState.players.associate { player ->
         val ids = (decision.submissionsByPlayerId.getValue(player.id) as RuleDecisionSubmission.Tiles).tileIds
         val selected = player.hand.standingTiles.filter { it.id in ids }
-        require(selected.size == SichuanOpeningDiscards.COUNT) { "Sichuan opening selection must name ${SichuanOpeningDiscards.COUNT} standing tiles" }
+        require(selected.size == SichuanExchangeTiles.COUNT) { "Sichuan opening selection must name ${SichuanExchangeTiles.COUNT} standing tiles" }
         player.id to selected
     }
 

@@ -9,7 +9,7 @@ import kotlinx.serialization.Serializable
 /**
  * [SichuanRuleConfig] 的網路 DTO。起始手牌張數、保留區張數、玩家人數與暗槓揭示是規則固定值，不傳送。
  *
- * @property variant 開局時的玩法。
+ * @property exchangeThree 是否換三張。
  * @property afterWin 有人和牌之後這一局怎麼繼續。
  * @property voidSuit 是否要定缺。
  * @property sevenPairs 是否承認七對。
@@ -28,7 +28,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 @SerialName("mahjongcraft:sichuan/rule_config")
 data class SichuanRuleConfigDto(
-    val variant: SichuanVariantDto,
+    val exchangeThree: Boolean,
     val afterWin: SichuanAfterWinDto,
     val voidSuit: Boolean,
     val sevenPairs: Boolean,

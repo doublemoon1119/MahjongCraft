@@ -3,21 +3,6 @@ package com.doublemoon1119.mahjongcraft.rules.sichuan.format.persistence
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanAfterWin
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanExchangeDirection
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanSelfDrawBonus
-import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanVariant
-
-/** 轉為persistence DTO。 */
-internal fun SichuanVariant.toPersistenceDto(): SichuanVariantPersistenceDto = when (this) {
-    SichuanVariant.THREE_TILE_EXCHANGE -> SichuanVariantPersistenceDto.THREE_TILE_EXCHANGE
-    SichuanVariant.DISCARD_THREE -> SichuanVariantPersistenceDto.DISCARD_THREE
-    SichuanVariant.NO_EXCHANGE -> SichuanVariantPersistenceDto.NO_EXCHANGE
-}
-
-/** 還原為規則設定值。 */
-internal fun SichuanVariantPersistenceDto.toDomain(): SichuanVariant = when (this) {
-    SichuanVariantPersistenceDto.THREE_TILE_EXCHANGE -> SichuanVariant.THREE_TILE_EXCHANGE
-    SichuanVariantPersistenceDto.DISCARD_THREE -> SichuanVariant.DISCARD_THREE
-    SichuanVariantPersistenceDto.NO_EXCHANGE -> SichuanVariant.NO_EXCHANGE
-}
 
 /** 轉為persistence DTO。 */
 internal fun SichuanAfterWin.toPersistenceDto(): SichuanAfterWinPersistenceDto = when (this) {

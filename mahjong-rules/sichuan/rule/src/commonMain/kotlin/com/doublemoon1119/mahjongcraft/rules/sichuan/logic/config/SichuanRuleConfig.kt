@@ -8,10 +8,7 @@ import com.doublemoon1119.mahjongcraft.logic.config.validate
 /**
  * 四川麻將的規則設定。
  *
- * [variant] 為 [SichuanVariant.DISCARD_THREE] 時手上只剩 10 張，[sevenPairs] 與 [voidSuit] 不看設定值，
- * 改用 [sevenPairsAllowed] 與 [voidSuitRequired] 的結果。
- *
- * @property variant 開局時的玩法。
+ * @property exchangeThree 是否換三張：發完牌後每人拿出三張同花色的牌，交給 [exchangeDirection] 決定的玩家。
  * @property afterWin 有人和牌之後這一局怎麼繼續。
  * @property voidSuit 是否要定缺：開局選一門花色，手上有那一門的牌時要先打掉，也不能和牌。
  * @property sevenPairs 是否承認七對。
@@ -28,7 +25,7 @@ import com.doublemoon1119.mahjongcraft.logic.config.validate
  * @property multiRonPolicy 一炮多響時的處理方式，預設同一張牌的和牌者都成立。
  */
 data class SichuanRuleConfig(
-    val variant: SichuanVariant = SichuanVariant.THREE_TILE_EXCHANGE,
+    val exchangeThree: Boolean = true,
     val afterWin: SichuanAfterWin = SichuanAfterWin.BLOOD_BATTLE,
     val voidSuit: Boolean = true,
     val sevenPairs: Boolean = true,
@@ -53,24 +50,7 @@ data class SichuanRuleConfig(
     override val maxPlayers: Int = 4
     override val revealsClosedKanTiles: Boolean = false
 
-    /** 這個設定下是否承認七對。棄三張後手上只剩 10 張，做不成七對。 */
-    val sevenPairsAllowed: Boolean get() = sevenPairs && variant != SichuanVariant.DISCARD_THREE
-
-    /** 這個設定下是否要定缺。棄三張一定要定缺。 */
-    val voidSuitRequired: Boolean get() = voidSuit || variant == SichuanVariant.DISCARD_THREE
-
-    /** 和牌所需的面子數：一般為 4 組，棄三張後為 3 組。 */
-    val targetMelds: Int get() = if (variant == SichuanVariant.DISCARD_THREE) DISCARD_THREE_TARGET_MELDS else STANDARD_TARGET_MELDS
-
     init {
         validate()
-    }
-
-    private companion object {
-        /** 一般和牌所需的面子數。 */
-        const val STANDARD_TARGET_MELDS = 4
-
-        /** 棄三張後和牌所需的面子數。 */
-        const val DISCARD_THREE_TARGET_MELDS = 3
     }
 }
