@@ -13,7 +13,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.Clie
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerProfileResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorIconResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.ClientTableSpaceObstructionStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.time.PauseAwareClientMonotonicClock
@@ -58,6 +60,8 @@ import kotlin.uuid.toKotlinUuid
  * @property aiStrategyNames AI 策略顯示名稱登錄表。
  * @property appearanceSources 成員外觀來源登錄表。
  * @property indicatorTextResolver 規則公開指標的文字解析器。
+ * @property indicatorIconResolver 規則公開指標的圖示與牌面範圍解析器。
+ * @property tileFaces 畫公開指標牌面範圍的牌面繪製器。
  * @property json 編碼設定更新使用的 JSON 格式。
  * @property networkRegistries 設定與網路 DTO 轉換所需的登錄表。
  * @property profileResolver 玩家名稱與外觀資料解析器。
@@ -78,6 +82,8 @@ class RoomConfigScreenCommand(
     private val aiStrategyNames: AiStrategyDisplayNameRegistry,
     private val appearanceSources: RoomMemberAppearanceSourceRegistry,
     private val indicatorTextResolver: PublicPlayerIndicatorTextResolver,
+    private val indicatorIconResolver: PublicPlayerIndicatorIconResolver,
+    private val tileFaces: MahjongTileFaceRenderer,
     private val json: NetworkJson,
     private val networkRegistries: NetworkDtoRegistries,
     private val profileResolver: ClientPlayerProfileResolver,
@@ -139,6 +145,8 @@ class RoomConfigScreenCommand(
                 aiStrategyNames = aiStrategyNames,
                 appearanceSources = appearanceSources,
                 indicatorTextResolver = indicatorTextResolver,
+                indicatorIconResolver = indicatorIconResolver,
+                tileFaces = tileFaces,
                 json = json,
                 networkRegistries = networkRegistries,
                 profileResolver = profileResolver,

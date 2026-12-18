@@ -33,7 +33,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.Clie
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.playerInfoDisplayName
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.OfflinePlayerPreviewEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorIconResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.TileFaceRangeSeparator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTableOccupancyKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.ClientTableSpaceObstructionStore
@@ -82,6 +85,8 @@ import kotlin.uuid.toKotlinUuid
  * @property aiStrategyNames AI 策略名稱登錄表。
  * @param appearanceSources 成員外觀來源登錄表。
  * @param indicatorTextResolver 規則公開指標的文字解析器。
+ * @param indicatorIconResolver 規則公開指標的圖示與牌面範圍解析器。
+ * @property tileFaces 畫公開指標牌面範圍的牌面繪製器。
  * @property json 傳送房間操作使用的 JSON 格式。
  * @param networkRegistries 設定與網路 DTO 的轉換登錄表，交給設定面板使用。
  * @property profileResolver 玩家名稱與外觀資料解析器。
@@ -104,6 +109,8 @@ class RoomScreen(
     private val aiStrategyNames: AiStrategyDisplayNameRegistry,
     appearanceSources: RoomMemberAppearanceSourceRegistry,
     indicatorTextResolver: PublicPlayerIndicatorTextResolver,
+    indicatorIconResolver: PublicPlayerIndicatorIconResolver,
+    private val tileFaces: MahjongTileFaceRenderer,
     private val json: NetworkJson,
     networkRegistries: NetworkDtoRegistries,
     private val profileResolver: ClientPlayerProfileResolver,
@@ -175,8 +182,8 @@ class RoomScreen(
     /** 決定各成員的模型或頭像呈現方式。 */
     private val appearanceResolver = RoomMemberAppearanceResolver(appearanceSources, portraitRenderer::hasCharacterPreview)
 
-    /** 組成成員自風、分數與公開指標文字。 */
-    private val memberPresentation = RoomMemberPresentation(indicatorTextResolver)
+    /** 組成成員自風、分數與公開指標。 */
+    private val memberPresentation = RoomMemberPresentation(indicatorTextResolver, indicatorIconResolver)
 
     /** 判斷這個畫面是否正在顯示指定桌子，供桌子移除通知關閉過期畫面。 */
     internal fun isForTable(tableId: Uuid): Boolean = this.tableId == tableId
@@ -703,17 +710,47 @@ class RoomScreen(
             val scrollable = grid.maximumInfoScroll(rows.size) > 0
             val textWidth = grid.cardWidth - 12 - if (scrollable) INFO_SCROLLBAR_RESERVED_WIDTH * 2 else 0
             rows.drop(scroll.index).take(grid.visibleInfoRows).forEachIndexed { infoRowIndex, row ->
-                context.drawCenteredString(
-                    font,
-                    fitClientText(font, row.first, textWidth),
-                    x + grid.cardWidth / 2,
-                    infoTop + infoRowIndex * RoomMemberGridLayout.INFO_ROW_HEIGHT,
-                    row.second,
-                )
+                renderInfoRow(context, row, x + grid.cardWidth / 2, infoTop + infoRowIndex * RoomMemberGridLayout.INFO_ROW_HEIGHT, textWidth)
             }
             if (scrollable) VerticalScrollbar.render(context, grid.infoScrollbarLeft(index), grid.infoScrollbar(index, rows.size, scroll.index))
         }
         renderMemberGridScrollbar(context, grid)
+    }
+
+    /**
+     * 置中畫一列資訊：圖示、文字、牌面範圍，與玩家資訊面板的同一列相同。文字放不下時只縮短文字。
+     *
+     * @param context GUI 繪製上下文。
+     * @param row 這一列的內容。
+     * @param centerX 這一列的水平中心。
+     * @param top 這一列的上緣，也是文字的上緣。
+     * @param maxWidth 整列可用的寬度。
+     */
+    private fun renderInfoRow(context: GuiGraphics, row: RoomMemberInfoRow, centerX: Int, top: Int, maxWidth: Int) {
+        val iconWidth = if (row.icon == null) 0 else INFO_ICON_SIZE + INFO_ICON_GAP
+        val rangeWidth = if (row.tileRange == null) 0 else INFO_ICON_GAP * 3 + INFO_RANGE_TILE_WIDTH * 2 + TileFaceRangeSeparator.WIDTH
+        val text = fitClientText(font, row.text, (maxWidth - iconWidth - rangeWidth).coerceAtLeast(0))
+        var left = centerX - (iconWidth + font.width(text) + rangeWidth) / 2
+        val centerY = top + font.lineHeight / 2
+        row.icon?.let { icon ->
+            context.pose().pushPose()
+            context.pose().translate(left.toFloat(), (centerY - INFO_ICON_SIZE / 2).toFloat(), 0f)
+            context.pose().scale(INFO_ICON_SIZE / ITEM_ICON_SIZE, INFO_ICON_SIZE / ITEM_ICON_SIZE, 1f)
+            context.renderItem(icon, 0, 0)
+            context.pose().popPose()
+            left += iconWidth
+        }
+        context.drawString(font, text, left, top, row.color)
+        left += font.width(text)
+        row.tileRange?.let { range ->
+            val tileTop = centerY - INFO_RANGE_TILE_HEIGHT / 2
+            left += INFO_ICON_GAP
+            tileFaces.renderGui(context, range.firstAssetKey, left, tileTop, INFO_RANGE_TILE_WIDTH, INFO_RANGE_TILE_HEIGHT)
+            left += INFO_RANGE_TILE_WIDTH + INFO_ICON_GAP
+            TileFaceRangeSeparator.renderGui(context, left, tileTop, TileFaceRangeSeparator.WIDTH, INFO_RANGE_TILE_HEIGHT, 1)
+            left += TileFaceRangeSeparator.WIDTH + INFO_ICON_GAP
+            tileFaces.renderGui(context, range.lastAssetKey, left, tileTop, INFO_RANGE_TILE_WIDTH, INFO_RANGE_TILE_HEIGHT)
+        }
     }
 
     /** 依權威自風排成東、南、西、北的進行中對局玩家。 */
@@ -1122,6 +1159,21 @@ class RoomScreen(
 
         /** 卡片資訊可捲動時，文字左右各讓出的寬度，避免碰到卡片內的捲軸。 */
         const val INFO_SCROLLBAR_RESERVED_WIDTH = 6
+
+        /** 資訊列圖示的邊長，與玩家資訊面板相同。 */
+        const val INFO_ICON_SIZE = 9
+
+        /** 資訊列圖示、文字與牌面之間的間距。 */
+        const val INFO_ICON_GAP = 2
+
+        /** 資訊列牌面範圍的牌高，等於一列的高度。 */
+        const val INFO_RANGE_TILE_HEIGHT = RoomMemberGridLayout.INFO_ROW_HEIGHT
+
+        /** 資訊列牌面範圍的牌寬，維持牌面 3:4 的比例。 */
+        const val INFO_RANGE_TILE_WIDTH = INFO_RANGE_TILE_HEIGHT * 3 / 4
+
+        /** 原版物品圖示的邊長。 */
+        const val ITEM_ICON_SIZE = 16f
 
         /** 底部按鈕列上方狀態文字的顏色。 */
         const val STATUS_COLOR = 0xAAAAAA

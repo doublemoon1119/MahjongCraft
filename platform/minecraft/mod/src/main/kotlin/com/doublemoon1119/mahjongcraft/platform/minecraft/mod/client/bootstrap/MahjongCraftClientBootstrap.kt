@@ -340,6 +340,8 @@ class MahjongCraftClientBootstrap(
                         aiStrategyNames = aiStrategyNames,
                         appearanceSources = appearanceSources,
                         indicatorTextResolver = indicatorTextResolver,
+                        indicatorIconResolver = indicatorIconResolver,
+                        tileFaces = tileFaceRenderer,
                         json = json,
                         networkRegistries = networkRegistries,
                         profileResolver = profileResolver,
