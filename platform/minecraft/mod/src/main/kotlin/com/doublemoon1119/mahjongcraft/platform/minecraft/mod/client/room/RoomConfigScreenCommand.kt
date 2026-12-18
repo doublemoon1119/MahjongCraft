@@ -23,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomMemberAppearanceSourceRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableLayoutFitChecker
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.builder.LiteralArgumentBuilder.literal
 import net.minecraft.client.Minecraft
@@ -64,6 +65,7 @@ import kotlin.uuid.toKotlinUuid
  * @property clock 共用的客戶端回覆等待時鐘。
  * @property ruleCatalogue 從房間設定開啟規則一覽的控制器。
  * @property tableSpaceObstructions 等待開局桌子被擋住的擺牌格。
+ * @property tableLayoutFit 依房間選項排出的牌桌放不放得下所有的牌。
  */
 class RoomConfigScreenCommand(
     private val stateStore: ClientMahjongStateStore,
@@ -83,6 +85,7 @@ class RoomConfigScreenCommand(
     private val clock: PauseAwareClientMonotonicClock,
     private val ruleCatalogue: RuleCatalogueScreenController,
     private val tableSpaceObstructions: ClientTableSpaceObstructionStore,
+    private val tableLayoutFit: TableLayoutFitChecker,
 ) : ClientCommand {
     /** 已收到開啟指令，等待下一次客戶端週期處理。 */
     private var pendingOpen = false
@@ -141,6 +144,7 @@ class RoomConfigScreenCommand(
                 profileResolver = profileResolver,
                 ruleCatalogue = ruleCatalogue,
                 tableSpaceObstructions = tableSpaceObstructions,
+                tableLayoutFit = tableLayoutFit,
                 openSettings = true,
             ),
         )

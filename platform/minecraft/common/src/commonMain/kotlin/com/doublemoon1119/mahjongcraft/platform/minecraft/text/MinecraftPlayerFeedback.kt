@@ -139,6 +139,9 @@ sealed interface MinecraftPlayerFeedback {
         val distantPlayerIds: List<Uuid>,
     ) : MinecraftPlayerFeedback
 
+    /** 依房間選項排出的牌桌放不下所有的牌，例如牌牆超出桌面，無法開始對局。 */
+    data object StartBlockedByTableLayout : MinecraftPlayerFeedback
+
     /** 桌面上方第一層有方塊擋住牌、牌牆或骰子，無法開始對局。 */
     data object StartBlockedByTableSpace : MinecraftPlayerFeedback
 

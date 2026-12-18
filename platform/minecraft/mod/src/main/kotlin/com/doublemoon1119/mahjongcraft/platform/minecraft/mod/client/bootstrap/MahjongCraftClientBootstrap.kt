@@ -345,6 +345,7 @@ class MahjongCraftClientBootstrap(
                         profileResolver = profileResolver,
                         ruleCatalogue = ruleCatalogueController,
                         tableSpaceObstructions = tableSpaceObstructions,
+                        tableLayoutFit = koin.get(),
                     ),
                 )
             }

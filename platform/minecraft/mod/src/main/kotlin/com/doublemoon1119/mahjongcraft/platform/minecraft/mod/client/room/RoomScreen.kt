@@ -46,6 +46,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScre
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomMemberAppearanceSourceRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoEntry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableLayoutFitChecker
 import com.mojang.authlib.GameProfile
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
@@ -88,6 +89,7 @@ import kotlin.uuid.toKotlinUuid
  * @property clock 共用的客戶端回覆等待時鐘。
  * @property ruleCatalogue 開啟規則一覽的控制器。
  * @property tableSpaceObstructions 等待開局桌子被擋住的擺牌格。
+ * @property tableLayoutFit 依房間選項排出的牌桌放不放得下所有的牌，放不下時開始按鈕不能按。
  * @param openSettings 是否直接進入設定頁。
  */
 class RoomScreen(
@@ -109,6 +111,7 @@ class RoomScreen(
     private val clock: MonotonicClock,
     private val ruleCatalogue: RuleCatalogueScreenController,
     private val tableSpaceObstructions: ClientTableSpaceObstructionStore,
+    private val tableLayoutFit: TableLayoutFitChecker,
     openSettings: Boolean = false,
 ) : MahjongScreen(Component.translatable(MinecraftRoomScreenKeys.TITLE)) {
     /** 外觀解析與呈現降級的診斷記錄。 */
@@ -276,11 +279,16 @@ class RoomScreen(
                 } else if (room.isHost) {
                     button(MinecraftRoomScreenKeys.ADD_AI, RoomActionDto.AddAi(table.tableId.toString()), room.playerIds.size < room.gameConfig.ruleConfig.maxPlayers)
                     val spaceObstructed = tableSpaceObstructions.isObstructed(tableId)
+                    val layoutBlocked = tableLayoutFit.problem(room.gameConfig.ruleConfig, room.playerIds.size) != null
                     button(
                         key = MinecraftRoomScreenKeys.START,
                         action = RoomActionDto.Start(table.tableId.toString()),
-                        active = room.canStart && !spaceObstructed,
-                        tooltipKey = MinecraftRoomScreenKeys.START_BLOCKED_TABLE_SPACE.takeIf { spaceObstructed },
+                        active = room.canStart && !spaceObstructed && !layoutBlocked,
+                        tooltipKey = when {
+                            layoutBlocked -> MinecraftRoomScreenKeys.START_BLOCKED_TABLE_LAYOUT
+                            spaceObstructed -> MinecraftRoomScreenKeys.START_BLOCKED_TABLE_SPACE
+                            else -> null
+                        },
                     )
                     button(MinecraftRoomScreenKeys.DISBAND, RoomActionDto.Disband(table.tableId.toString()))
                 } else {

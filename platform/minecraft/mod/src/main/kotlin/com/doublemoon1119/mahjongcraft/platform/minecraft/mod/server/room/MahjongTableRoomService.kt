@@ -39,6 +39,7 @@ import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterParticipantCapture
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.LocatedMahjongTable
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.SeatedParticipantService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
@@ -51,6 +52,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RulePresentationR
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableLayoutFitChecker
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -102,6 +104,7 @@ import kotlin.uuid.toKotlinUuid
  * @property actionContextResolver 判斷對局目前是否正在等某位玩家做決定。
  * @property occupancyReplies 會開啟桌子畫面的占用回覆。
  * @property gameplayAdmission 是否准許遊戲推進。不准許時（例如世界暫停）拒絕開局，提示稍後再試。
+ * @property tableLayoutFit 依房間選項排出的牌桌放不放得下所有的牌。放不下時拒絕開局。
  */
 class MahjongTableRoomService internal constructor(
     private val scope: AppCoroutineScope,
@@ -135,7 +138,11 @@ class MahjongTableRoomService internal constructor(
     private val actionContextResolver: PlayerActionContextResolver,
     private val occupancyReplies: TableOccupancyReplies,
     private val gameplayAdmission: GameplayAdmission,
+    private val tableLayoutFit: TableLayoutFitChecker,
 ) {
+    /** 開局前檢查的診斷記錄。 */
+    private val logger = mahjongCraftLogger(MahjongTableRoomService::class)
+
     /** [authority] 的房間倉庫。 */
     private val roomRepository = authority.rooms
 
@@ -558,6 +565,12 @@ class MahjongTableRoomService internal constructor(
             }
             if (withContext(dispatchers.main) { isTableSpaceObstructed(tableId) }) {
                 feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.StartBlockedByTableSpace)
+                return null
+            }
+            val layoutProblem = tableLayoutFit.problem(room.gameConfig.ruleConfig, room.playerIds.size)
+            if (layoutProblem != null) {
+                logger.warn("Table {} cannot start: the room options lay out a table that does not fit: {}", tableId, layoutProblem)
+                feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.StartBlockedByTableLayout)
                 return null
             }
         }

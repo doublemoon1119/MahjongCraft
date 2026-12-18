@@ -101,6 +101,9 @@ object MinecraftMessageKeys {
     /** 部分成員距離桌子太遠導致無法開始對局，帶一個成員名單參數（一個 `%s`，已用語系慣例的分隔符號串接）。 */
     const val START_BLOCKED_DISTANT_PLAYERS = "mahjongcraft.message.start_blocked_distant_players"
 
+    /** 依房間選項排出的牌桌放不下所有的牌，無法開始對局。 */
+    const val START_BLOCKED_TABLE_LAYOUT = "mahjongcraft.message.start_blocked_table_layout"
+
     /** 桌面上方有方塊擋住擺牌，無法開始對局。 */
     const val START_BLOCKED_TABLE_SPACE = "mahjongcraft.message.start_blocked_table_space"
 
@@ -555,6 +558,7 @@ object MinecraftMessageKeys {
         TABLE_NOT_REACHABLE,
         START_BLOCKED_OFFLINE_PLAYERS,
         START_BLOCKED_DISTANT_PLAYERS,
+        START_BLOCKED_TABLE_LAYOUT,
         START_BLOCKED_TABLE_SPACE,
         AI_ADDED,
         ADD_AI_FAILED,
