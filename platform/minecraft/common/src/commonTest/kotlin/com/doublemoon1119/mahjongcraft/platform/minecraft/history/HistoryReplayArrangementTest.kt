@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.Compact
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayRoundReader
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadResult
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.DefaultNetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.toDto
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistryImpl
@@ -32,6 +33,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileA
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileArrangementInput
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileLayoutProfileRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.toArrangementState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.ArrangedTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
@@ -134,7 +136,42 @@ class HistoryReplayArrangementTest {
             val handTiles = dto.players.flatMap { it.handTiles + listOfNotNull(it.lastDrawn) }.toSet()
             assertTrue(handTiles.isNotEmpty() && handTiles.all { opened.getValue(it).pose == TilePose.FACE_UP })
             assertEquals(replayed.filterKeys { it !in handTiles }, opened.filterKeys { it !in handTiles })
+            if (passing && position != HistoryRoundPosition.Initial) assertTakenInTilesWaitForSorting(dto, notes, module, profile, passingAreaIds, replayed)
         }
+    }
+
+    /**
+     * 走道上的牌收回立牌後與對局中一樣算還沒理過；整理手牌的那一段才排進去。
+     *
+     * @param passing 牌放在走道上的桌況。
+     * @param notes 擺放附註。
+     * @param module 規則模組。
+     * @param profile 桌面牌位配置。
+     * @param passingAreaIds 正要交給其他玩家的牌所在的牌區。
+     * @param previous 牌放在走道上時的擺放。
+     */
+    private fun assertTakenInTilesWaitForSorting(
+        passing: HistoryRoundStateDto,
+        notes: ReplayTableNotes,
+        module: RiichiRuleModule,
+        profile: TableTileLayoutProfile,
+        passingAreaIds: Set<String>,
+        previous: Map<Int, ArrangedTile>,
+    ) {
+        val owner = passing.players.first { player -> player.tileAreas.isNotEmpty() }
+        val lane = owner.tileAreas.flatMap { it.tiles }
+        val takenIn = passing.copy(
+            players = passing.players.map { player ->
+                if (player != owner) player else player.copy(handTiles = lane + player.handTiles, tileAreas = emptyList())
+            },
+        )
+
+        val unsorted = HistoryReplayArrangement.unsortedAfter(previous, takenIn, notes, sortedSeats = emptySet())
+        val arranged = HistoryReplayArrangement.arrange(takenIn, notes, module, profile, passingAreaIds = passingAreaIds, sidewaysMarker = { false }, unsortedTiles = unsorted)
+
+        assertEquals(lane.toSet(), unsorted.toSet())
+        assertTrue(lane.all { arranged.getValue(it).unsorted })
+        assertEquals(emptyList(), HistoryReplayArrangement.unsortedAfter(previous, takenIn, notes, sortedSeats = setOf(owner.initialSeatIndex)))
     }
 
     /**

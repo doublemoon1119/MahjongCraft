@@ -26,12 +26,14 @@ import kotlin.uuid.Uuid
  * - 桌況附註中的散放牌河位置表種子：由每次建立牌桌時隨機產生的牌桌識別碼算出，只影響牌河擺放，從每份桌況去掉；
  *   附註因此變空時，與沒有附註一樣記為 null。
  *
+ * 交易中依序呈現的中間段落原樣保留，段落中的牌索引與呈現代碼由同一份牌譜決定，同樣的牌局得到相同內容。
+ *
  * 牌種索引換成實際牌種，字典順序不同但內容相同的牌譜整理後相同。物件欄位依名稱排序後不排版序列化。
  * 讀取牌譜時檢查資源上限；內容邊序列化邊寫出並計算雜湊，不同時持有整場的每份桌況，寫出的字元數超過上限時立刻停止。
  */
 internal object AutotestReplayNormalizer {
     /** 整理規則的版本。規則改變時加一，舊版本的指紋不再拿來比較。 */
-    const val VERSION: Int = 1
+    const val VERSION: Int = 2
 
     /** 桌況中的呈現附註欄位。 */
     private const val PRESENTATION_NOTES = "presentationNotes"
@@ -144,6 +146,8 @@ internal object AutotestReplayNormalizer {
         sink.canonical(JsonArray(transaction.actorSeats.map { seat -> seat?.let(::JsonPrimitive) ?: JsonNull }))
         sink.append(",\"facts\":")
         sink.canonical(JsonArray(transaction.facts))
+        sink.append(",\"frames\":")
+        sink.canonical(JsonArray(transaction.frames))
         sink.append(",\"newTiles\":")
         sink.canonical(JsonArray(transaction.newTileTypes.map(types::get)))
         sink.append(",\"opening\":${transaction.isRoundOpening},\"projection\":")

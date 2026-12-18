@@ -121,6 +121,21 @@ class SubmitRuleDecisionUseCase(
             val winSettlement = completedResolution?.win?.let { win ->
                 winPresentationStager.settlement(submittedGame.tableState, updated.tableState, module, game.aiPlayerIds, win)
             }
+            val presentationUpdate = if (submitted.isComplete || applied != null) {
+                RuleDecisionPresentationUpdate(
+                    matchId = game.matchId,
+                    openingGeneration = updated.openingGeneration,
+                    previous = game.tableState,
+                    current = updated.tableState,
+                    // 提前生效的部分先播，之後才是收齊後的步驟。
+                    steps = listOfNotNull(applied?.let { TableStep(it, emptyList()) }) +
+                        completedResolution?.let { RuleDecisionWindows.presentedSteps(it, module, handSortPreferenceStore::isEnabled) }.orEmpty(),
+                    // 還沒收齊時只有這位玩家的部分提前生效，不讓其他玩家等它播完。
+                    concurrent = !submitted.isComplete,
+                )
+            } else {
+                null
+            }
             updated to RuleDecisionSubmissionUpdate(
                 outcome = Outcome.Success(Unit),
                 historyDrafts = listOf(
@@ -136,23 +151,10 @@ class SubmitRuleDecisionUseCase(
                         ),
                     ),
                 ) + completedResolution?.replacementHistoryDrafts(ruleDecision.timing).orEmpty() + listOfNotNull(
-                    element = completedResolution?.win?.let { win -> winPresentationStager.historyDraft(win, checkNotNull(winSettlement)) },
+                    completedResolution?.win?.let { win -> winPresentationStager.historyDraft(win, checkNotNull(winSettlement)) },
+                    presentationUpdate?.historyDraft(),
                 ),
-                presentationUpdate = if (submitted.isComplete || applied != null) {
-                    RuleDecisionPresentationUpdate(
-                        matchId = game.matchId,
-                        openingGeneration = updated.openingGeneration,
-                        previous = game.tableState,
-                        current = updated.tableState,
-                        // 提前生效的部分先播，之後才是收齊後的步驟。
-                        steps = listOfNotNull(applied?.let { TableStep(it, emptyList()) }) +
-                            completedResolution?.let { RuleDecisionWindows.presentedSteps(it, module, handSortPreferenceStore::isEnabled) }.orEmpty(),
-                        // 還沒收齊時只有這位玩家的部分提前生效，不讓其他玩家等它播完。
-                        concurrent = !submitted.isComplete,
-                    )
-                } else {
-                    null
-                },
+                presentationUpdate = presentationUpdate,
                 win = completedResolution?.win,
                 winSettlement = winSettlement,
             )

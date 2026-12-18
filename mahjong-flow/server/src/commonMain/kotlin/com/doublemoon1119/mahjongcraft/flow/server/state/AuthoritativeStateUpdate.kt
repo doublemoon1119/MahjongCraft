@@ -20,7 +20,7 @@ import kotlin.uuid.Uuid
  *   須快、不可掛起，不得重入權威狀態，也不應丟出例外。丟出時交易已經提交，依提交後通知的規則處理，見 [AuthoritativeStateStore.update]。
  * @property afterReleased [state] 實際取代目前狀態時，在交易鎖內以實際採用的狀態呼叫，取得交易鎖釋放後同步執行的動作；
  *   回傳 null 時不做事。狀態沒有改變時不呼叫。取得時須快、不可掛起、不得重入權威狀態；動作在鎖釋放後執行，不受呼叫端取消
- *   影響，可以讀取權威狀態。兩者丟出時都依提交後通知的規則處理。
+ *   影響，可以讀取權威狀態；各交易的動作依提交順序執行。兩者丟出時都依提交後通知的規則處理。
  * @property afterUnchanged [state] 沒有取代目前狀態時，在交易鎖內以目前的狀態呼叫，取得交易鎖釋放後同步執行的動作；
  *   規則同 [afterReleased]。交易丟出例外時不呼叫。
  * @property exhaustedWallVenueIds 這筆交易只記錄牌山已摸完的場地，回執標為 [VenueWriteKind.EXHAUSTED_WALL]。

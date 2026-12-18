@@ -63,12 +63,16 @@ internal fun boundedHistoryRoundEvents(
 /**
  * 傳送從第一個位置起放得進預算的連續桌況。每份桌況都完整傳送，不截斷持牌或牌牆，放不下的後續位置整份省略。
  *
+ * 帶中間段落的桌況放不下時：
+ * - 它是第一份：拿掉段落再放，回放改為直接切換到交易後的桌況；
+ * - 它不是第一份：在它之前停下，下一頁從它開始，仍有機會帶著段落傳送。
+ *
  * @param request 原查詢上下文。
  * @param states 已授權、依位置先後排列的完整狀態。
  * @param json 線路編碼設定。
  * @param registries 牌面特徵的網路轉換。
  * @param maximumBytes 回覆 UTF-8 位元組上限。
- * @return 放得下的連續狀態。第一份就放不下時為超限錯誤。
+ * @return 放得下的連續狀態。第一份拿掉段落後仍放不下時為超限錯誤。
  */
 internal fun boundedHistoryRoundStates(
     request: HistoryRoundStateRequestDto,
@@ -77,18 +81,23 @@ internal fun boundedHistoryRoundStates(
     registries: NetworkDtoRegistries,
     maximumBytes: Int = HistoryQueryLimits.RESPONSE_BYTES,
 ): HistoryRoundStateResponseDto {
-    val encoded = states.map { it.toDto(registries) }
     val empty = HistoryRoundStateResponseDto(request.requestId, request.matchId, request.roundNumber, request.position, states = emptyList(), errorCode = null)
     // 回覆中的桌況逐份接在陣列裡、以逗號分隔，所以每份桌況只量一次，不必重複編碼整個回覆。
     var size = encodedHistoryResponseUtf8Size(json, HistoryRoundStateResponseDto.serializer(), empty)
-    var count = 0
-    for (state in encoded) {
-        val added = encodedHistoryResponseUtf8Size(json, HistoryRoundStateDto.serializer(), state) + if (count > 0) ARRAY_SEPARATOR_BYTES else 0
+    val accepted = mutableListOf<HistoryRoundStateDto>()
+    for (state in states) {
+        val separator = if (accepted.isEmpty()) 0 else ARRAY_SEPARATOR_BYTES
+        var encoded = state.toDto(registries)
+        var added = encodedHistoryResponseUtf8Size(json, HistoryRoundStateDto.serializer(), encoded) + separator
+        if (size + added > maximumBytes && accepted.isEmpty() && encoded.stepFrames.isNotEmpty()) {
+            encoded = encoded.copy(stepFrames = emptyList())
+            added = encodedHistoryResponseUtf8Size(json, HistoryRoundStateDto.serializer(), encoded)
+        }
         if (size + added > maximumBytes) break
         size += added
-        count++
+        accepted += encoded
     }
-    if (count > 0) return empty.copy(states = encoded.take(count))
+    if (accepted.isNotEmpty()) return empty.copy(states = accepted)
     return HistoryRoundStateResponseDto(request.requestId, request.matchId, request.roundNumber, request.position, errorCode = HistoryQueryErrorCodeDto.CONTENT_TOO_LARGE, states = emptyList())
 }
 

@@ -31,6 +31,7 @@ import kotlinx.serialization.Serializable
  * @property discardOrder 全桌依打出先後排列的捨牌索引，包含已被鳴走的牌。
  * @property tilePoses 依牌索引保存的共同姿態。沒有列出的牌維持所在區域的預設姿態。
  * @property presentationNotes 保存時由外層附上的呈現附註原文（JSON 物件）。沒有附註時為 null。
+ * @property stepFrames 這個交易後位置那筆交易中依序呈現的中間段落。沒有要求、沒有段落或回覆放不下時為空清單。
  */
 @Serializable
 @SerialName("history_round_state")
@@ -55,4 +56,5 @@ data class HistoryRoundStateDto(
     val discardOrder: List<Int>,
     val tilePoses: Map<Int, TilePoseDto>,
     val presentationNotes: String?,
+    val stepFrames: List<HistoryReplayStepFrameDto> = emptyList(),
 )

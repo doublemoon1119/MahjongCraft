@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TilePoseState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.UnsortedHandTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongMeldTileGroup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileWallProjectionContext
@@ -38,6 +39,8 @@ object HistoryReplayArrangement {
      * @param passingAreaIds 規則正在交給其他玩家的牌所在的玩家牌區，與對局中相同，這些牌背面朝上放在持有人面前的走道。
      * @param openHands 是否把每一家的手牌面朝上攤開，與結算攤牌用同一套擺法。否則照保存的姿態。
      * @param handPoses 取代上述姿態的手牌姿態，依局內牌索引，例如胡牌倒牌與流局蓋牌。也可以讓朝下的副露牌朝上，例如和牌時翻開的暗槓。
+     * @param unsortedTiles 直接補進立牌、還沒理過的牌，依局內牌索引與補進的順序，例如 [unsortedAfter] 的結果。
+     *   與對局中相同，這些牌接在立牌最右邊。
      * @param sidewaysMarker 牌河標記是否代表橫放。
      * @return 依局內牌索引排列的擺放。沒有桌面位置的牌（例如沒有實體牌牆時的牌牆牌）不列入。
      */
@@ -49,6 +52,7 @@ object HistoryReplayArrangement {
         passingAreaIds: Set<String>,
         openHands: Boolean = false,
         handPoses: Map<Int, TilePose> = emptyMap(),
+        unsortedTiles: List<Int> = emptyList(),
         sidewaysMarker: (String) -> Boolean,
     ): Map<Int, ArrangedTile> {
         val playerCount = state.players.size
@@ -95,9 +99,28 @@ object HistoryReplayArrangement {
                 // 牌譜回放看得到每一家的牌面，立著的手牌也照桌況中的順序排。
                 standingOrderPublic = true,
                 passingAreaIds = passingAreaIds,
+                unsortedTileIds = unsortedTiles.map(::tileId),
             ),
         )
         return arranged.entries.associate { (id, tile) -> tileIndex(id) to tile }
+    }
+
+    /**
+     * 算出一段之後還沒理過的牌，規則與對局中相同（[UnsortedHandTiles]），例如換牌收到、還沒理牌的牌。
+     *
+     * @param previous 前一段的擺放，依局內牌索引。
+     * @param state 這一段的桌況。
+     * @param notes 這一段的擺放附註。
+     * @param sortedSeats 這一段整理手牌的玩家初始座位。
+     * @return 還沒理過的牌的局內牌索引，每位玩家依補進的順序排列。
+     */
+    fun unsortedAfter(previous: Map<Int, ArrangedTile>, state: HistoryRoundStateDto, notes: ReplayTableNotes, sortedSeats: Set<Int>): List<Int> {
+        val dealerIndex = state.players.indexOfFirst { it.initialSeatIndex == state.dealerSeat }
+        return UnsortedHandTiles.after(
+            previous = previous.values.associateBy { it.tileId },
+            state = arrangementState(state, dealerIndex, notes, sidewaysMarker = { false }, faceUpMeldTiles = emptySet()),
+            sortedPlayerIds = sortedSeats.mapTo(mutableSetOf(), ::playerId),
+        ).map(::tileIndex)
     }
 
     /**

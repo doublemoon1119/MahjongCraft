@@ -71,6 +71,15 @@ internal object ReplayFormatKeys {
     /** 交易後的桌況差異。 */
     const val PATCH = "p"
 
+    /** 交易中依序呈現的中間段落。每段以 [PATCH]、[FRAME_PRESENTATIONS]、[FRAME_SORTED_SEATS] 描述。 */
+    const val STEP_FRAMES = "f"
+
+    /** 中間段落相對前一段呈現有變化的牌，鍵為局內牌索引，值為牌張呈現字典代碼。 */
+    const val FRAME_PRESENTATIONS = "v"
+
+    /** 中間段落整理手牌的玩家初始座位。 */
+    const val FRAME_SORTED_SEATS = "o"
+
     /** 局開始時的桌況投影。 */
     const val INITIAL = "initial"
 
@@ -136,6 +145,12 @@ internal object ReplayPatchKeys {
 internal object ReplaySourceKeys {
     /** 牌張呈現變化事實中依牌索引排列的呈現結果。 */
     const val PRESENTATIONS = "presentations"
+
+    /** 分段呈現事實的段落清單。 */
+    const val FRAMES = "frames"
+
+    /** 分段呈現段落中整理手牌的玩家。 */
+    const val SORTED_PLAYER_IDS = "sortedPlayerIds"
 
     /** 牌張呈現的外觀樣式。 */
     const val APPEARANCE_ID = "appearanceId"

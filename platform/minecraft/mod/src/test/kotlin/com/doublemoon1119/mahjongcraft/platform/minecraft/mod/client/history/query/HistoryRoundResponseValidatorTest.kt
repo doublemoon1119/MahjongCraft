@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryStepFrame
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryFactTypeKeys
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.hasPendingReaction
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto
@@ -10,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayIden
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayMeldDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayPlayerIdentityDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayPlayerStateDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayStepFrameDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayTileAreaDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayTransactionDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayWinningHandDto
@@ -473,6 +475,39 @@ class HistoryRoundResponseValidatorTest {
         assertEquals(3, accepted.value.size)
         assertEquals(HistoryRoundValidationError.POSITION_MISMATCH, assertIs<HistoryRoundValidationResult.Invalid>(gap).reason)
         assertEquals(HistoryRoundValidationError.CONTENT_MISMATCH, assertIs<HistoryRoundValidationResult.Invalid>(extra).reason)
+    }
+
+    /** 中間段落只在要求時、交易後的位置出現，每一段的座位與牌索引都要合法。 */
+    @Test
+    fun `step frames need a request and valid content`() {
+        fun request(includeStepFrames: Boolean) = HistoryRoundStateRequestDto(
+            requestId = "request",
+            matchId = TEST_MATCH_ID,
+            scope = HistoryQueryScopeDto.OWN,
+            roundNumber = 1,
+            position = HistoryRoundPositionDto.AfterTransaction(0),
+            count = 1,
+            includeStepFrames = includeStepFrames,
+        )
+        val base = state().copy(position = HistoryRoundPositionDto.AfterTransaction(0))
+        val frame = HistoryReplayStepFrameDto(base.players, base.wallTiles, base.reservedTiles, 0, null, emptyList(), emptyMap(), null, sortedSeats = setOf(0))
+        fun validate(state: HistoryRoundStateDto, includeStepFrames: Boolean = true) = HistoryRoundResponseValidator.validateStates(
+            request = request(includeStepFrames),
+            response = HistoryRoundStateResponseDto("request", TEST_MATCH_ID, 1, HistoryRoundPositionDto.AfterTransaction(0), states = listOf(state), errorCode = null),
+        )
+
+        assertIs<HistoryRoundValidationResult.Success<*>>(validate(base.copy(stepFrames = listOf(frame))))
+        assertIs<HistoryRoundValidationResult.Invalid>(validate(base.copy(stepFrames = listOf(frame)), includeStepFrames = false))
+        val badTile = assertIs<HistoryRoundValidationResult.Invalid>(validate(base.copy(stepFrames = listOf(frame.copy(wallTiles = listOf(5))))))
+        val badSeat = assertIs<HistoryRoundValidationResult.Invalid>(validate(base.copy(stepFrames = listOf(frame.copy(sortedSeats = setOf(3))))))
+        val badFace = assertIs<HistoryRoundValidationResult.Invalid>(
+            value = validate(base.copy(stepFrames = listOf(frame.copy(tileFaces = mapOf(base.tileCatalog.size to base.tileCatalog.first()))))),
+        )
+        assertEquals(HistoryRoundValidationError.TILE_INDEX_INVALID, badTile.reason)
+        assertEquals(HistoryRoundValidationError.SEAT_INDEX_INVALID, badSeat.reason)
+        assertEquals(HistoryRoundValidationError.TILE_INDEX_INVALID, badFace.reason)
+        assertIs<HistoryRoundValidationResult.Success<*>>(validate(base.copy(stepFrames = listOf(frame.copy(tileFaces = mapOf(0 to base.tileCatalog.first()))))))
+        assertIs<HistoryRoundValidationResult.Invalid>(validate(base.copy(stepFrames = List(HistoryStepFrame.MAX_PER_TRANSACTION + 1) { frame })))
     }
 
     /** 玩家移出牌區的牌索引超出目錄時拒絕。 */

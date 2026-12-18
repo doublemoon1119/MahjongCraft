@@ -211,6 +211,10 @@ internal object AutotestReplayStep : AutotestStep {
             if (!check("The replay accepts a move to step $step", automation().automationReplayTo(step), describe())) return false
             val shown = measured(REPLAY_STEP) { awaitReplay { it.replayStep == step && it.replayStepReady } }
             if (!checkReplay("The replay shows ${target.name} at step $step", shown)) return false
+            if (target.framed) {
+                val frames = automation().automationSnapshot()?.replayStepFrames ?: 0
+                if (!check("The replay keeps the presented steps of ${target.name}", frames >= 2, "frames=$frames")) return false
+            }
             shot("$name-${target.name.replace(' ', '-')}")
         }
         val visibility = automation().automationOpenReplayVisibility()
@@ -452,9 +456,10 @@ internal object AutotestReplayStep : AutotestStep {
      * 回放中要看的一個步驟。
      *
      * @property name 截圖與檢查使用的名稱。
+     * @property framed 這一步的交易在對局中是否分成幾段呈現，回放要帶著這些段落依序播放，例如槓後補牌。
      * @property matches 找出這一步的條件。
      */
-    private class ReplayTarget(val name: String, val matches: (HistoryReplayFactDto) -> Boolean)
+    private class ReplayTarget(val name: String, val framed: Boolean = false, val matches: (HistoryReplayFactDto) -> Boolean)
 
     /** 碰、立直與一發自摸那一局要看的步驟。 */
     private val PON_RIICHI_TARGETS = listOf(
@@ -493,9 +498,10 @@ internal object AutotestReplayStep : AutotestStep {
      *
      * @param name 截圖與檢查使用的名稱。
      * @param actionType 動作種類。
+     * @param framed 這一步的交易在對局中是否分成幾段呈現。
      * @return 要看的步驟。
      */
-    private fun action(name: String, actionType: String) = ReplayTarget(name) { it is HistoryReplayFactDto.KnownAction && it.actionType == actionType }
+    private fun action(name: String, actionType: String, framed: Boolean = false) = ReplayTarget(name, framed) { it is HistoryReplayFactDto.KnownAction && it.actionType == actionType }
 
     /** 開局補花的事件種類。 */
     private const val FLOWER_REPLACEMENT = "tile_replacement_round_resolved"
@@ -510,11 +516,11 @@ internal object AutotestReplayStep : AutotestStep {
                 name = "calls-kans",
                 round = 1,
                 targets = listOf(
-                    action("closed kan", "kan"),
+                    action("closed kan", "kan", framed = true),
                     action("pon", "pon"),
                     action("chi", "chi"),
-                    action("added kan", "kan"),
-                    action("open kan", "kan"),
+                    action("added kan", "kan", framed = true),
+                    action("open kan", "kan", framed = true),
                     TSUMO,
                     SETTLEMENT,
                 ),

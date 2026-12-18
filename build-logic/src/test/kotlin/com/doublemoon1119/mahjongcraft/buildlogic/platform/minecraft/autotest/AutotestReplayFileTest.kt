@@ -72,13 +72,14 @@ class AutotestReplayFileTest {
         assertRejected("invalid JSON value bogus", read(VALID.replace("\"base\":\"PT5S\"", "\"base\":bogus")))
         assertRejected("actors is not an array", read(VALID.replace("\"actors\":[0]", "\"actors\":null")))
         assertRejected("facts is not an array", read(VALID.replace("\"facts\":[{\"kind\":\"draw\"}]", "\"facts\":null")))
+        assertRejected("frames is not an array", read(VALID.replace("\"frames\":[]", "\"frames\":null")))
         assertRejected("actors for", read(VALID.replace("\"actors\":[0]", "\"actors\":[0,1]")))
         assertRejected("opening should be", read(VALID.replace("\"opening\":true", "\"opening\":false")))
         assertRejected("opening should be", read(VALID.replace("\"opening\":false,\"projection\":{\"step\":1}", "\"opening\":true,\"projection\":{\"step\":1}")))
         assertRejected("players", read(VALID, seats = SEATS + 1))
         assertRejected("rule type", read(VALID, rule = "mahjongcraft:taiwan"))
         assertRejected("The replay has no rounds", read(VALID.replace(Regex("\"rounds\":\\[.*]}],\"rule\""), "\"rounds\":[],\"rule\"")))
-        assertRejected("Unsupported normalization", read(VALID.replace("\"normalization\":1", "\"normalization\":2")))
+        assertRejected("Unsupported normalization", read(VALID.replace("\"normalization\":2", "\"normalization\":3")))
         assertRejected("number is not a 32-bit integer", read(VALID.replace("\"number\":1", "\"number\":\"1\"")))
         assertRejected("number is not a 32-bit integer", read(VALID.replace("\"number\":1", "\"number\":4294967296")))
     }
@@ -151,7 +152,7 @@ class AutotestReplayFileTest {
             "rounds: A has 2 rounds, B has 1; the first 1 are the same and A has extra rounds from index 1; their round numbers are 2",
             AutotestReplayFile.firstDifference(twoRounds, a),
         )
-        val shorter = VALID.replace(Regex(",\\{\"actors\":\\[[0-9]+],\"facts\":\\[\\{\"kind\":\"draw\"}],\"newTiles\":\\[],\"opening\":false,\"projection\":\\{\"step\":19}}"), "")
+        val shorter = VALID.replace(Regex(",\\{\"actors\":\\[[0-9]+],\"facts\":\\[\\{\"kind\":\"draw\"}],\"frames\":\\[],\"newTiles\":\\[],\"opening\":false,\"projection\":\\{\"step\":19}}"), "")
         assertEquals(
             "rounds[0].transactions (round number 1): A has 20 transactions, B has 19; the first 19 are the same and A has extra transactions from index 19",
             AutotestReplayFile.firstDifference(a, parse(shorter)),

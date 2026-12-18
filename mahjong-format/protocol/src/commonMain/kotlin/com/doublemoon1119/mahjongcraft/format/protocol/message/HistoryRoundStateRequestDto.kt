@@ -12,6 +12,7 @@ import kotlinx.serialization.Serializable
  * @property roundNumber 局序號。
  * @property position 第一個局內位置。開局或指定交易後。
  * @property count 最多幾個連續位置。
+ * @property includeStepFrames 是否一併取得每個交易後位置那筆交易的中間段落，供回放依序播放。
  */
 @Serializable
 @SerialName("history_round_state_request")
@@ -22,4 +23,5 @@ data class HistoryRoundStateRequestDto(
     val roundNumber: Int,
     val position: HistoryRoundPositionDto,
     val count: Int,
+    val includeStepFrames: Boolean = false,
 )

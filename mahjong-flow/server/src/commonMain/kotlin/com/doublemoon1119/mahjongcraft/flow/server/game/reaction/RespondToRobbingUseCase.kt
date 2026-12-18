@@ -27,6 +27,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.step.SelfDeclarationAppl
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.WallRevealDecisionApplier
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.publishAdoptedSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.recordAbortiveDraw
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.recordingPresentedSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.tableSteps
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
@@ -99,45 +100,42 @@ class RespondToRobbingUseCase(
     ): Outcome<Unit, GameError> {
         // AI 名單整場對局不變，先取出供結算呈現使用。
         val aiPlayerIds = gameRepository.getGame(gameId)?.aiPlayerIds.orEmpty()
+        val presented: (RobbingResult) -> List<TableStep> = ::presentationSteps
         val (outcome, credential) = gameRepository.updateTableStateWithBasis(
             gameId = gameId,
-            history = { before, after, result ->
-                if (result is Outcome.Success && before != null && after != null) {
-                    listOf(
-                        element = acceptedActionHistoryDraft(
-                            actorPlayerId = playerId,
-                            action = action,
-                            before = before,
-                            after = after,
-                            affectedTileIds = action.affectedTileIds(),
-                        ),
-                    ) + if (result.value.windowResolved) {
-                        val resolution = result.value
-                        val resolvedActor = resolution.declarerId ?: resolution.ronWinnerIds.singleOrNull()
-                        buildList {
-                            add(
-                                element = HistoryEventDraft(
+            history = recordingPresentedSteps(presented) { before, after, value ->
+                listOf(
+                    element = acceptedActionHistoryDraft(
+                        actorPlayerId = playerId,
+                        action = action,
+                        before = before,
+                        after = after,
+                        affectedTileIds = action.affectedTileIds(),
+                    ),
+                ) + if (value.windowResolved) {
+                    val resolution = value
+                    val resolvedActor = resolution.declarerId ?: resolution.ronWinnerIds.singleOrNull()
+                    buildList {
+                        add(
+                            element = HistoryEventDraft(
+                                actorPlayerId = resolvedActor,
+                                fact = HistoryFact.ReactionResolved(
+                                    resolvedAction = if (resolution.declarerId != null) {
+                                        before.pendingRobbingReaction?.declaredAction
+                                    } else {
+                                        resolution.ronWinningTileId?.let(GameAction::Ron)
+                                    },
                                     actorPlayerId = resolvedActor,
-                                    fact = HistoryFact.ReactionResolved(
-                                        resolvedAction = if (resolution.declarerId != null) {
-                                            before.pendingRobbingReaction?.declaredAction
-                                        } else {
-                                            resolution.ronWinningTileId?.let(GameAction::Ron)
-                                        },
-                                        actorPlayerId = resolvedActor,
-                                    ),
                                 ),
-                            )
-                            addAll(resolution.resolutionHistoryDrafts(resolution.declarerId, before, after))
-                        }
-                    } else {
-                        emptyList()
+                            ),
+                        )
+                        addAll(resolution.resolutionHistoryDrafts(resolution.declarerId, before, after))
                     }
                 } else {
                     emptyList()
                 }
             },
-            afterReleased = presentationPublisher.publishAdoptedSteps(gameId, ::presentationSteps),
+            afterReleased = presentationPublisher.publishAdoptedSteps(gameId, presented),
         ) { state, basis ->
             val pending = state?.pendingRobbingReaction
             when {

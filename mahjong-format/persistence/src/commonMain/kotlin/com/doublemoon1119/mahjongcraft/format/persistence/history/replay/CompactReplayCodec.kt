@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.format.persistence.history.replay
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryStepFrame
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryFactTypeKeys
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryOutboxEvent
@@ -168,6 +169,8 @@ object CompactReplayCodec {
      * @param mapper 將權威事件轉為持久化 DTO 的映射器。
      * @param registries 將桌況與牌種轉為持久化資料所需的註冊表。
      * @param presentationNotes 為每份桌況附上呈現附註的外層來源。
+     * @param includeStepFrames 是否保存交易中依序呈現的中間段落（[HistoryFact.TableStepsPresented]）。中間段落可以捨棄：
+     *   文件超過讀取上限時，呼叫端可以不保存它們重新編碼。
      * @return 不包含逐張牌 UUID 的精簡 Replay 文件。
      */
     fun encodeCompact(
@@ -175,6 +178,7 @@ object CompactReplayCodec {
         mapper: HistoryRecordingPersistenceMapper,
         registries: PersistenceRegistries,
         presentationNotes: ReplayPresentationNotes,
+        includeStepFrames: Boolean = true,
     ): JsonObject {
         require(events.isNotEmpty()) { "Replay requires at least one history event" }
         validateDomainEvents(events)
@@ -203,6 +207,8 @@ object CompactReplayCodec {
             previousTime = time
             var openedRound = false
             var tableChanged = false
+            val transactionBefore = current
+            var stepFrames: Pair<HistoryFact.TableStepsPresented, JsonObject>? = null
             val facts = mutableListOf<Pair<JsonObject, String?>>()
             for ((event, encoded) in txEvents.zip(txJson)) {
                 when (val fact = event.fact) {
@@ -251,6 +257,10 @@ object CompactReplayCodec {
                         }
                         tableChanged = true
                     }
+                    is HistoryFact.TableStepsPresented -> {
+                        check(stepFrames == null) { "A transaction must contain at most one step presentation" }
+                        stepFrames = fact to (encoded[ReplaySourceKeys.FACT]?.jsonObject ?: error("Replay step presentation must be an object"))
+                    }
                     is HistoryFact.ActionAccepted -> {
                         val actionFact = encoded[ReplaySourceKeys.FACT]?.jsonObject ?: error("Replay action fact must be an object")
                         val result = actionFact[ReplaySourceKeys.RESULT] as? JsonObject ?: error("Replay action result must be an object")
@@ -266,10 +276,35 @@ object CompactReplayCodec {
             }
             val index = checkNotNull(roundIndex) { "Replay event precedes a round opening" }
             val state = checkNotNull(current) { "Replay transaction has no table state" }
-            val declarations = declareNewTiles(state, index, typeDictionary)
+            // 繞一圈回到原桌況的交易沒有結果補丁，中間段落照樣保存。
+            val presentedSteps = stepFrames?.takeIf { includeStepFrames && !openedRound }
+            val frameStates = presentedSteps?.let { (fact, _) ->
+                var frameState = checkNotNull(transactionBefore) { "Replay step presentation precedes a round opening" }
+                fact.frames.map { frame ->
+                    frameState = when (val result = frame.result) {
+                        is HistoryTableResult.Change -> result.change.applyTo(frameState)
+                        is HistoryTableResult.Checkpoint -> result.tableState
+                    }
+                    frameState
+                }
+            }
+            // 只在中間段落出現的牌也要在交易開頭宣告。
+            val declarations = frameStates.orEmpty().flatMap { declareNewTiles(it, index, typeDictionary) } + declareNewTiles(state, index, typeDictionary)
             if (declarations.isNotEmpty()) parts[ReplayFormatKeys.NEW_TILES] = JsonArray(declarations.map(::JsonPrimitive))
             if (facts.isNotEmpty()) putFacts(parts, facts, index, factTypes, actionTypes, presentationTypes)
             val round = rounds.last()
+            if (presentedSteps != null && frameStates != null) {
+                val frameJson = presentedSteps.second[ReplaySourceKeys.FRAMES] as? JsonArray ?: error("Replay step frames must be an array")
+                var previous = round.replayed
+                parts[ReplayFormatKeys.STEP_FRAMES] = JsonArray(
+                    content = frameStates.zip(frameJson) { frameState, encodedFrame ->
+                        val projected = project(frameState, index, registries, presentationNotes)
+                        val patch = JsonDelta.diff(previous, projected)?.let { FlatPatchCodec.encode(it, patchPaths) }
+                        previous = patch?.let { FlatPatchCodec.apply(previous, it, patchPaths.keys.toList()) } ?: previous
+                        stepFrame(encodedFrame.jsonObject, patch, index, presentationTypes)
+                    },
+                )
+            }
             if (tableChanged) {
                 val after = project(state, index, registries, presentationNotes)
                 val before = if (openedRound) round.initial else round.replayed
@@ -387,7 +422,7 @@ object CompactReplayCodec {
             visitor.round(number, openingTileTypes, initial)
             transactions.forEach { transactionElement ->
                 val transaction = transactionElement as? JsonObject ?: error("Replay transaction must be an object")
-                require(transaction.keys.all { it in setOf(ReplayFormatKeys.TIME_DELTA, ReplayFormatKeys.ROUND_OPENING, ReplayFormatKeys.NEW_TILES, ReplayFormatKeys.FACTS, ReplayFormatKeys.ACTORS, ReplayFormatKeys.PATCH) }) { "Replay transaction contains unexpected fields" }
+                require(transaction.keys.all { it in TRANSACTION_KEYS }) { "Replay transaction contains unexpected fields" }
                 val newTileTypes = when (val declared = transaction[ReplayFormatKeys.NEW_TILES]) {
                     null -> emptyList()
                     is JsonArray -> {
@@ -419,6 +454,9 @@ object CompactReplayCodec {
                     }
                     else -> error("Replay actors must be an array or integer")
                 }
+                val frames = transaction[ReplayFormatKeys.STEP_FRAMES]?.let { encodedFrames ->
+                    decodeStepFrames(encodedFrames, projection, roundTiles, players.size, presentationTypes.size, paths, budget)
+                }.orEmpty()
                 val patch = transaction[ReplayFormatKeys.PATCH]
                 if (patch != null && patch !is JsonNull) {
                     val operations = patch as? JsonArray ?: error("Replay patch must be an array")
@@ -430,8 +468,58 @@ object CompactReplayCodec {
                     is JsonPrimitive -> flag.takeUnless { it.isString }?.booleanOrNull ?: error("Replay round opening flag must be a boolean")
                     else -> error("Replay round opening flag must be a boolean")
                 }
-                visitor.transaction(DecodedReplayTransaction(projection, facts, actorSeats, newTileTypes, opening))
+                visitor.transaction(DecodedReplayTransaction(projection, facts, actorSeats, newTileTypes, opening, frames))
             }
+        }
+    }
+
+    /**
+     * 驗證並還原一筆交易的中間段落。
+     *
+     * @param value 段落清單。
+     * @param before 交易前的投影，第一段的差異以它為基準。
+     * @param tileCount 這筆交易宣告後本局的牌數。
+     * @param seatCount 玩家數。
+     * @param presentationTypeCount 牌張呈現字典的項目數。
+     * @param paths 差異路徑字典。
+     * @param budget 有界讀取的工作預算。沒有時不限制。
+     * @return 依序每一段的投影。
+     */
+    internal fun decodeStepFrames(
+        value: JsonElement,
+        before: JsonElement,
+        tileCount: Int,
+        seatCount: Int,
+        presentationTypeCount: Int,
+        paths: List<List<JsonElement>>,
+        budget: ReplayReadBudget?,
+    ): List<JsonElement> {
+        val frames = value as? JsonArray ?: error("Replay step frames must be an array")
+        require(frames.size in 1..HistoryStepFrame.MAX_PER_TRANSACTION) { "Replay step frame count is out of range" }
+        var projection = before
+        return frames.map { element ->
+            val frame = element as? JsonObject ?: error("Replay step frame must be an object")
+            require(frame.keys.all { it in STEP_FRAME_KEYS }) { "Replay step frame contains unexpected fields" }
+            val patch = frame[ReplayFormatKeys.PATCH] ?: error("Replay step frame lacks its patch")
+            if (patch !is JsonNull) {
+                val operations = patch as? JsonArray ?: error("Replay step frame patch must be an array")
+                projection = if (budget == null) FlatPatchCodec.apply(projection, operations, paths) else FlatPatchCodec.applyBounded(projection, operations, paths, budget)
+            }
+            frame[ReplayFormatKeys.FRAME_PRESENTATIONS]?.let { presentations ->
+                (presentations as? JsonObject ?: error("Replay step frame presentations must be an object")).forEach { (tile, code) ->
+                    require(tile.toIntOrNull() in 0 until tileCount) { "Replay step frame presentation refers to an undeclared tile" }
+                    require((code as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull in 0 until presentationTypeCount) {
+                        "Replay step frame presentation code is out of range"
+                    }
+                }
+            }
+            frame[ReplayFormatKeys.FRAME_SORTED_SEATS]?.let { seats ->
+                (seats as? JsonArray ?: error("Replay step frame sorted seats must be an array")).forEach { seat ->
+                    require((seat as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull in 0 until seatCount) { "Replay step frame seat is out of range" }
+                }
+            }
+            budget?.transactionRebuilt()
+            projection
         }
     }
 
@@ -522,7 +610,13 @@ object CompactReplayCodec {
         val completionIndex = events.indexOfFirst { it.fact is HistoryFact.MatchCompleted }
         val completion = events[completionIndex]
         var tailIndex = completionIndex + 1
-        // 權威交易在語意事實之後附加牌張呈現與唯一桌況結果；終局收取供託的分數變更也屬於同一交易。
+        // 權威交易在語意事實之後附加分段呈現、牌張呈現與唯一桌況結果；終局收取供託的分數變更也屬於同一交易。
+        if (events.getOrNull(tailIndex)?.fact is HistoryFact.TableStepsPresented) {
+            require(events[tailIndex].transactionFirstSequence == completion.transactionFirstSequence) {
+                "Replay step presentation after match completion must belong to the completion transaction"
+            }
+            tailIndex++
+        }
         if (events.getOrNull(tailIndex)?.fact is HistoryFact.TilePresentationChanged) {
             require(events[tailIndex].transactionFirstSequence == completion.transactionFirstSequence) {
                 "Replay tile presentation after match completion must belong to the completion transaction"
@@ -708,6 +802,31 @@ object CompactReplayCodec {
         if (actors.any { it != JsonNull }) {
             parts[ReplayFormatKeys.ACTORS] = if (actors.distinct().size == 1) actors.first() else JsonArray(actors)
         }
+    }
+
+    /**
+     * 編碼一個中間段落。
+     *
+     * @param frame 段落的持久化 JSON，牌與玩家以 UUID 參照。
+     * @param patch 相對前一段的投影差異。沒有變化時為 null。
+     * @param index 本局牌與玩家的索引。
+     * @param presentationTypes 牌張呈現字典。
+     * @return 以局內索引與字典代碼表示的段落。
+     */
+    private fun stepFrame(frame: JsonObject, patch: JsonElement?, index: RoundIndex, presentationTypes: MutableMap<JsonElement, Int>): JsonObject {
+        val presentations = translate(frame[ReplaySourceKeys.PRESENTATIONS] ?: JsonObject(emptyMap()), index) as? JsonObject
+            ?: error("Replay step frame presentations must be an object")
+        val sorted = translate(frame[ReplaySourceKeys.SORTED_PLAYER_IDS] ?: JsonArray(emptyList()), index) as? JsonArray
+            ?: error("Replay step frame sorted players must be an array")
+        return JsonObject(
+            content = buildMap {
+                put(ReplayFormatKeys.PATCH, patch ?: JsonNull)
+                if (presentations.isNotEmpty()) {
+                    put(ReplayFormatKeys.FRAME_PRESENTATIONS, JsonObject(presentations.mapValues { (_, value) -> JsonPrimitive(presentationTypes.getOrPut(value) { presentationTypes.size }) }))
+                }
+                if (sorted.isNotEmpty()) put(ReplayFormatKeys.FRAME_SORTED_SEATS, sorted)
+            },
+        )
     }
 
     /**
@@ -965,6 +1084,20 @@ object CompactReplayCodec {
 
     /** 完整牌張保存格式的欄位集合。不把其他帶 id 的物件誤當牌張。 */
     private val PHYSICAL_TILE_KEYS = setOf(ReplaySourceKeys.ID, ReplaySourceKeys.TILE, ReplaySourceKeys.COMPONENTS)
+
+    /** 唯一可接受的交易欄位。 */
+    internal val TRANSACTION_KEYS = setOf(
+        ReplayFormatKeys.TIME_DELTA,
+        ReplayFormatKeys.ROUND_OPENING,
+        ReplayFormatKeys.NEW_TILES,
+        ReplayFormatKeys.FACTS,
+        ReplayFormatKeys.ACTORS,
+        ReplayFormatKeys.PATCH,
+        ReplayFormatKeys.STEP_FRAMES,
+    )
+
+    /** 中間段落唯一可接受的欄位。 */
+    private val STEP_FRAME_KEYS = setOf(ReplayFormatKeys.PATCH, ReplayFormatKeys.FRAME_PRESENTATIONS, ReplayFormatKeys.FRAME_SORTED_SEATS)
 
     /** 常用 UUID 文字格式。 */
     private val UUID_PATTERN = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")

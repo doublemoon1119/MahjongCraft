@@ -2,7 +2,6 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.declaration
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStep
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStepEvent
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.AppliedActionScoring
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
@@ -17,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.updateTableSt
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.DrawFollowUpApplier
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.TileSetAsideResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.publishAdoptedSteps
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.recordingPresentedSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.tableSteps
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -63,17 +63,13 @@ class DeclareTileSetAsideUseCase(
         playerId: Uuid,
         action: GameAction.Extension,
     ): Outcome<Unit, GameError> {
+        val presented: (SetAsideResult) -> List<TableStep> = { value -> value.steps }
         val (outcome) = gameRepository.updateTableStateWithBasis(
             gameId = gameId,
-            history = { before, after, result ->
-                if (result is Outcome.Success && before != null && after != null) {
-                    val value = result.value
-                    selfDeclarationHistoryDrafts(playerId, acceptedActionHistoryDraft(playerId, action, before, after, listOf(value.setAsideTile.id)), before, after, value)
-                } else {
-                    emptyList<HistoryEventDraft>()
-                }
+            history = recordingPresentedSteps(presented) { before, after, value ->
+                selfDeclarationHistoryDrafts(playerId, acceptedActionHistoryDraft(playerId, action, before, after, listOf(value.setAsideTile.id)), before, after, value)
             },
-            afterReleased = presentationPublisher.publishAdoptedSteps(gameId) { value -> value.steps },
+            afterReleased = presentationPublisher.publishAdoptedSteps(gameId, presented),
         ) { state, basis ->
             when {
                 state == null -> state to Outcome.Error(GameError.GameNotFound(gameId))

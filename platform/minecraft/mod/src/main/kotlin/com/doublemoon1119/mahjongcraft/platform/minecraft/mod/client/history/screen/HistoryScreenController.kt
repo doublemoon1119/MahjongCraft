@@ -237,6 +237,7 @@ class HistoryScreenController internal constructor(
             replayStep = replay?.step,
             replayStepReady = replay?.state != null && replay.status == HistoryBrowseStatus.Ready,
             replayTransactions = if (replay?.eventsStatus == HistoryBrowseStatus.Ready) replay.eventPages.flatMap { it.transactions } else null,
+            replayStepFrames = replay?.state?.stepFrames?.size,
         )
     }
 

@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.format.persistence.history
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryActionResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryStepFrame
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinDetails
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinningHand
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryOutboxEvent
@@ -291,6 +292,17 @@ class HistoryRecordingPersistenceMapper(
                 tileId.toString() to presentation.toPersistenceDto(registries.componentViews)
             },
         )
+        is HistoryFact.TableStepsPresented -> HistoryFactPersistenceDto.TableStepsPresented(
+            frames = fact.frames.map { frame ->
+                HistoryStepFramePersistenceDto(
+                    result = HistoryTableChangeMapper(registries).encode(frame.result),
+                    presentations = frame.presentations.entries.sortedBy { it.key.toString() }.associate { (tileId, presentation) ->
+                        tileId.toString() to presentation.toPersistenceDto(registries.componentViews)
+                    },
+                    sortedPlayerIds = frame.sortedPlayerIds.map(Uuid::toString).sorted(),
+                )
+            },
+        )
     }
 
     /**
@@ -371,6 +383,17 @@ class HistoryRecordingPersistenceMapper(
         )
         is HistoryFactPersistenceDto.TilePresentationChanged -> HistoryFact.TilePresentationChanged(
             presentations = dto.presentations.entries.associate { (tileId, presentation) -> parseCanonicalUuid(tileId) to presentation.toDomain(registries.componentViews) },
+        )
+        is HistoryFactPersistenceDto.TableStepsPresented -> HistoryFact.TableStepsPresented(
+            frames = dto.frames.map { frame ->
+                HistoryStepFrame(
+                    result = HistoryTableChangeMapper(registries).decode(frame.result),
+                    presentations = frame.presentations.entries.associate { (tileId, presentation) ->
+                        parseCanonicalUuid(tileId) to presentation.toDomain(registries.componentViews)
+                    },
+                    sortedPlayerIds = frame.sortedPlayerIds.mapTo(mutableSetOf(), ::parseCanonicalUuid),
+                )
+            },
         )
     }
 

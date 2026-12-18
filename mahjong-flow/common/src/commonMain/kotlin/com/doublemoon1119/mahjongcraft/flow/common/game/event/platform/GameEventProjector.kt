@@ -168,6 +168,7 @@ class GameEventProjector(
                 is HistoryFact.WinContinuationResolved,
                 is HistoryFact.TableChanged,
                 is HistoryFact.TilePresentationChanged,
+                is HistoryFact.TableStepsPresented,
                 HistoryFact.ReturnedToRoom,
                 -> Unit
             }

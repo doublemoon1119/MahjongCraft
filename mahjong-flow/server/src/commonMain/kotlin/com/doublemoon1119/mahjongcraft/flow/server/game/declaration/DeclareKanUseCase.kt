@@ -2,7 +2,6 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.declaration
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStep
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStepEvent
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.AppliedActionScoring
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
@@ -19,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.step.DrawFollowUpApplier
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.RobbingEligibility
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.SelfDeclarationApplier
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.publishAdoptedSteps
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.recordingPresentedSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.tableSteps
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -87,18 +87,14 @@ class DeclareKanUseCase(
         tileId: Uuid,
     ): Outcome<Unit, GameError> {
         // 1. 以原子方式讀取桌況、驗證業務規則並寫回
+        val presented: (KanResult) -> List<TableStep> = { value -> value.steps }
         val (outcome) = gameRepository.updateTableStateWithBasis(
             gameId = gameId,
-            history = { before, after, result ->
-                if (result is Outcome.Success && before != null && after != null) {
-                    val value = result.value
-                    val kan = value.kanAction
-                    selfDeclarationHistoryDrafts(playerId, acceptedActionHistoryDraft(playerId, kan, before, after, kan.withTiles + kan.tileId), before, after, value)
-                } else {
-                    emptyList<HistoryEventDraft>()
-                }
+            history = recordingPresentedSteps(presented) { before, after, value ->
+                val kan = value.kanAction
+                selfDeclarationHistoryDrafts(playerId, acceptedActionHistoryDraft(playerId, kan, before, after, kan.withTiles + kan.tileId), before, after, value)
             },
-            afterReleased = presentationPublisher.publishAdoptedSteps(gameId) { value -> value.steps },
+            afterReleased = presentationPublisher.publishAdoptedSteps(gameId, presented),
         ) { state, basis ->
             when {
                 state == null -> state to Outcome.Error(GameError.GameNotFound(gameId))

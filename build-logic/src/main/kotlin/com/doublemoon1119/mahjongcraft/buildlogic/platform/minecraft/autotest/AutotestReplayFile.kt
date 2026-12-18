@@ -32,7 +32,7 @@ import java.security.MessageDigest
  */
 internal object AutotestReplayFile {
     /** 支援的整理格式版本。 */
-    const val NORMALIZATION: Long = 1L
+    const val NORMALIZATION: Long = 2L
 
     /** 寫出端允許的字元數（UTF-16 字元）上限。 */
     const val MAX_CHARS: Long = 32L * 1024 * 1024
@@ -80,7 +80,7 @@ internal object AutotestReplayFile {
     private val ROUND_KEYS = setOf("initial", "number", "tiles", "transactions")
 
     /** 交易的欄位。 */
-    private val TRANSACTION_KEYS = setOf("actors", "facts", "newTiles", "opening", "projection")
+    private val TRANSACTION_KEYS = setOf("actors", "facts", "frames", "newTiles", "opening", "projection")
 
     /**
      * 讀取的上限。
@@ -362,6 +362,8 @@ internal object AutotestReplayFile {
         val facts = transaction["facts"] as? JsonArray ?: throw IllegalArgumentException("$path.facts is not an array")
         require(facts.all { it is JsonObject }) { "$path.facts has a value that is not an object" }
         require(actors.size == facts.size) { "$path has ${actors.size} actors for ${facts.size} facts" }
+        val frames = transaction["frames"] as? JsonArray ?: throw IllegalArgumentException("$path.frames is not an array")
+        require(frames.all { it is JsonObject }) { "$path.frames has a value that is not an object" }
         require(transaction["newTiles"] is JsonArray) { "$path.newTiles is not an array" }
         require((transaction["opening"] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull == opening) { "$path.opening should be $opening" }
         require(transaction["projection"] is JsonObject) { "$path.projection is not an object" }

@@ -2,6 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder
 
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableArrangementState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.toArrangementState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.ArrangedTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileRowKey
 import kotlin.uuid.Uuid
@@ -34,17 +36,27 @@ object UnsortedHandTiles {
      * @param sortedPlayerIds 這一步整理手牌的玩家。
      * @return 還沒理過的牌，每位玩家依補進的順序排列。
      */
-    fun after(previous: Map<Uuid, ArrangedTile>?, state: TableState, sortedPlayerIds: Set<Uuid>): List<Uuid> {
+    fun after(previous: Map<Uuid, ArrangedTile>?, state: TableState, sortedPlayerIds: Set<Uuid>): List<Uuid> = after(previous, state.toArrangementState(), sortedPlayerIds)
+
+    /**
+     * 算出這一步之後還沒理過的牌，桌況以擺牌用的形式提供，例如牌譜回放的桌況。
+     *
+     * @param previous 這一步開始時的擺放。呈現端還沒有任何擺放時為 null，所有牌都視為已理好。
+     * @param state 這一步之後的擺牌用桌況。
+     * @param sortedPlayerIds 這一步整理手牌的玩家。
+     * @return 還沒理過的牌，每位玩家依補進的順序排列。
+     */
+    fun after(previous: Map<Uuid, ArrangedTile>?, state: TableArrangementState, sortedPlayerIds: Set<Uuid>): List<Uuid> {
         if (previous == null) return emptyList()
         val discardedOrMelded = state.players.flatMapTo(mutableSetOf()) { player ->
-            player.discardPile.entries.map { it.tile.id } + player.hand.melds.flatMap { meld -> meld.tiles.map { it.id } }
+            player.discards.map { it.tileId } + player.melds.flatMap { it.tileIds }
         }
         return state.players.flatMap { player ->
             val acted = previous.values.any { before ->
                 before.row.ownerId == player.id && before.row.region in setOf(TileRegion.HAND, TileRegion.DRAWN) && before.tileId in discardedOrMelded
             }
             if (player.id in sortedPlayerIds || acted) return@flatMap emptyList()
-            val standingIds = player.hand.tiles.map { it.id }
+            val standingIds = player.standingTileIds
             val kept = previous.values
                 .filter { it.unsorted && it.row.ownerId == player.id && it.tileId in standingIds }
                 .sortedBy { it.orderInRow }

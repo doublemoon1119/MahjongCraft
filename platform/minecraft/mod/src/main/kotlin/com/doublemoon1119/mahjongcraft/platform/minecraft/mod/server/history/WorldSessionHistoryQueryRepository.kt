@@ -69,7 +69,7 @@ internal class WorldSessionHistoryQueryRepository(
      * @param request 已驗證狀態要求。
      * @return 依位置先後排列的完整歷史狀態或安全錯誤。
      */
-    override suspend fun roundStates(access: HistoryQueryAccess, request: HistoryRoundStateRequest): HistoryQueryResult<List<HistoryRoundState>> = writer.queryRoundStates(access, request.matchId, request.scope, request.roundNumber, request.position, request.count, sessionId)
+    override suspend fun roundStates(access: HistoryQueryAccess, request: HistoryRoundStateRequest): HistoryQueryResult<List<HistoryRoundState>> = writer.queryRoundStates(access, request.matchId, request.scope, request.roundNumber, request.position, request.count, sessionId, request.includeStepFrames)
         .mapQueryResult { it }.flattenRoundResult()
 
     /**

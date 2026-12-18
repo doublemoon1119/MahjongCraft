@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRo
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundOutcome
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundPosition
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundState
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundStepFrame
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundTileCatalog
 import com.doublemoon1119.mahjongcraft.format.persistence.component.platform.ComponentViewPersistenceRegistry
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
@@ -23,6 +24,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlin.uuid.Uuid
 
@@ -82,7 +84,7 @@ class CompactReplayRoundReader(
      * @return 歷史專用桌況，不建立可操作的權威遊戲狀態。
      */
     suspend fun readState(document: JsonObject, expectedMatchId: Uuid, roundNumber: Int, position: HistoryRoundPosition): ReplayReadResult<HistoryRoundState> = read { budget ->
-        collectStates(document, expectedMatchId, roundNumber, position, 1, budget).single()
+        collectStates(document, expectedMatchId, roundNumber, position, 1, includeStepFrames = false, budget = budget).single()
     }
 
     /**
@@ -93,6 +95,7 @@ class CompactReplayRoundReader(
      * @param roundNumber 保存的局序號。
      * @param start 第一個位置：初始位置或指定交易之後。
      * @param count 最多幾個位置。本局交易不足時只回傳到最後一筆交易之後。
+     * @param includeStepFrames 是否一併重建每個交易後位置那筆交易的中間段落，見 [HistoryRoundState.stepFrames]。
      * @return 依位置先後排列的歷史專用桌況，至少一個。
      */
     suspend fun readStates(
@@ -101,7 +104,95 @@ class CompactReplayRoundReader(
         roundNumber: Int,
         start: HistoryRoundPosition,
         count: Int,
-    ): ReplayReadResult<List<HistoryRoundState>> = read { budget -> collectStates(document, expectedMatchId, roundNumber, start, count, budget) }
+        includeStepFrames: Boolean = false,
+    ): ReplayReadResult<List<HistoryRoundState>> = read { budget -> collectStates(document, expectedMatchId, roundNumber, start, count, includeStepFrames, budget) }
+
+    /**
+     * 重建一筆交易中依序呈現的中間段落。
+     *
+     * - 每一段的牌目錄是這筆交易宣告完新牌之後的目錄，只在中間段落出現的牌也能解析。
+     * - 結算結果沿用交易前的結果。
+     * - 與交易本身的重建共用同一份工作預算。
+     *
+     * @param document 已解析的 Replay 文件。
+     * @param expectedMatchId 欲讀取的對局識別碼。
+     * @param roundNumber 保存的局序號。
+     * @param transactionIndex 交易索引。
+     * @return 依序的段落。這筆交易沒有保存中間段落時為空清單。
+     */
+    suspend fun readFrames(
+        document: JsonObject,
+        expectedMatchId: Uuid,
+        roundNumber: Int,
+        transactionIndex: Int,
+    ): ReplayReadResult<List<HistoryRoundStepFrame>> = read { budget ->
+        val source = CompactReplayReadDocument.open(document, expectedMatchId, budget)
+        val round = selectRound(source, roundNumber)
+        if (transactionIndex !in round.transactions.indices) missing()
+        val cursor = cursor(source, round, budget)
+        for (index in 0 until transactionIndex) {
+            yield()
+            val (_, facts) = advanceWithFacts(source, round, cursor, index, budget)
+            facts.mapNotNull { fact ->
+                when (fact) {
+                    is HistoryReplayFact.Completion -> fact.outcome.takeUnless {
+                        fact.typeKey == HistoryFactTypeKeys.MATCH_COMPLETED || fact.typeKey == HistoryFactTypeKeys.MATCH_ABORTED
+                    }
+                    is HistoryReplayFact.RuleEffect -> fact.outcome
+                    else -> null
+                }
+            }.lastOrNull()?.let { cursor.outcome = it }
+        }
+        stepFrames(source, round, cursor, transactionIndex, budget)
+    }
+
+    /**
+     * 重建一筆交易的中間段落，不改變 [before]。
+     *
+     * @param source 文件檢視。
+     * @param round 目標局。
+     * @param before 走到這筆交易之前的游標。
+     * @param transactionIndex 交易索引。
+     * @param budget 工作預算。
+     * @return 依序的段落。這筆交易沒有保存中間段落時為空清單。
+     */
+    private suspend fun stepFrames(
+        source: CompactReplayReadDocument,
+        round: EncodedReplayRound,
+        before: Cursor,
+        transactionIndex: Int,
+        budget: ReplayReadBudget,
+    ): List<HistoryRoundStepFrame> {
+        val transaction = source.dictionary.fields(round.transactions[transactionIndex])
+        val encodedFrames = transaction[ReplayFormatKeys.STEP_FRAMES]?.let(source.dictionary::expand) ?: return emptyList()
+        val tiles = before.tiles.toMutableList()
+        transaction[ReplayFormatKeys.NEW_TILES]?.let(source.dictionary::expand)?.let { appendTiles(it, source, tiles, budget) }
+        budget.charge(before.presentations.size.toLong())
+        val cursor = before.copy(tiles = tiles, presentations = before.presentations.toMutableMap())
+        val projections = CompactReplayCodec.decodeStepFrames(
+            value = encodedFrames,
+            before = cursor.projection,
+            tileCount = cursor.tiles.size,
+            seatCount = source.identity.players.size,
+            presentationTypeCount = source.presentationTypes.size,
+            paths = source.paths,
+            budget = budget,
+        )
+        val position = HistoryRoundPosition.AfterTransaction(transactionIndex)
+        return (encodedFrames as JsonArray).zip(projections).map { (encoded, projection) ->
+            yield()
+            val frame = encoded as JsonObject
+            (frame[ReplayFormatKeys.FRAME_PRESENTATIONS] as? JsonObject)?.forEach { (tile, code) ->
+                val typeCode = (code as JsonPrimitive).intOrNull ?: error("Replay step frame presentation code must be an integer")
+                cursor.presentations[tile.toInt()] = cursor.decodedPresentationTypes.getOrPut(typeCode) {
+                    HistoryReplayProjectionMapper.tilePresentation(source.presentationTypes[typeCode], budget, componentViews)
+                }
+            }
+            cursor.projection = projection
+            val seats = (frame[ReplayFormatKeys.FRAME_SORTED_SEATS] as? JsonArray).orEmpty().mapTo(mutableSetOf()) { CompactReplayReadDocument.integer(it) }
+            HistoryRoundStepFrame(snapshot(cursor, source, round.number, position, budget), seats)
+        }
+    }
 
     /**
      * 從本局開頭逐筆套用交易，收集指定範圍內每個位置的桌況。
@@ -111,6 +202,7 @@ class CompactReplayRoundReader(
      * @param roundNumber 保存的局序號。
      * @param start 第一個位置。
      * @param count 最多幾個位置，至少一個。
+     * @param includeStepFrames 是否一併重建中間段落。
      * @param budget 本次讀取的工作預算。
      * @return 依位置先後排列的桌況。
      */
@@ -120,6 +212,7 @@ class CompactReplayRoundReader(
         roundNumber: Int,
         start: HistoryRoundPosition,
         count: Int,
+        includeStepFrames: Boolean,
         budget: ReplayReadBudget,
     ): List<HistoryRoundState> {
         require(count >= 1) { "Replay state count must be positive" }
@@ -135,6 +228,7 @@ class CompactReplayRoundReader(
         if (first < 0) states += snapshot(cursor, source, round.number, HistoryRoundPosition.Initial, budget)
         for (index in 0..last) {
             yield()
+            val frames = if (includeStepFrames && index >= first) stepFrames(source, round, cursor, index, budget) else emptyList()
             val (_, facts) = advanceWithFacts(source, round, cursor, index, budget)
             facts.mapNotNull { fact ->
                 when (fact) {
@@ -145,7 +239,7 @@ class CompactReplayRoundReader(
                     else -> null
                 }
             }.lastOrNull()?.let { cursor.outcome = it }
-            if (index >= first) states += snapshot(cursor, source, round.number, HistoryRoundPosition.AfterTransaction(index), budget)
+            if (index >= first) states += snapshot(cursor, source, round.number, HistoryRoundPosition.AfterTransaction(index), budget).copy(stepFrames = frames)
         }
         return states
     }
@@ -423,7 +517,7 @@ class CompactReplayRoundReader(
      */
     private fun advance(source: CompactReplayReadDocument, round: EncodedReplayRound, cursor: Cursor, index: Int, budget: ReplayReadBudget): Transaction {
         val transaction = source.dictionary.fields(round.transactions[index])
-        require(transaction.keys.all { it in TRANSACTION_KEYS }) { "Replay transaction contains unexpected fields" }
+        require(transaction.keys.all { it in CompactReplayCodec.TRANSACTION_KEYS }) { "Replay transaction contains unexpected fields" }
         fun expanded(key: String): JsonElement? = transaction[key]?.let(source.dictionary::expand)
         cursor.time = addTime(cursor.time, expanded(ReplayFormatKeys.TIME_DELTA))
         expanded(ReplayFormatKeys.NEW_TILES)?.let { appendTiles(it, source, cursor.tiles, budget) }
@@ -550,10 +644,4 @@ class CompactReplayRoundReader(
         val actors: List<Int?>,
         val opening: Boolean,
     )
-
-    /** 共用交易欄位契約。 */
-    private companion object {
-        /** 唯一可接受的交易欄位。 */
-        val TRANSACTION_KEYS = setOf(ReplayFormatKeys.TIME_DELTA, ReplayFormatKeys.ROUND_OPENING, ReplayFormatKeys.NEW_TILES, ReplayFormatKeys.FACTS, ReplayFormatKeys.ACTORS, ReplayFormatKeys.PATCH)
-    }
 }

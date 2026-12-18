@@ -216,6 +216,19 @@ sealed interface HistoryFact {
         val presentations: Map<Uuid, HistoryTilePresentation>,
     ) : HistoryFact
 
+    /**
+     * 同一權威交易中，呈現端依序經過的桌面，例如換牌時先放進走道、交給其他玩家、再收進手牌。
+     *
+     * - 只在交易分成兩段以上呈現，或最後一段與交易後桌況不同時記錄。
+     * - 交易後的桌況照舊由 [TableChanged] 保存，跳步、搜尋與分數不依賴這筆事實。
+     * - 開局交易不記錄。
+     *
+     * @property frames 依呈現順序排列的段落。
+     */
+    data class TableStepsPresented(
+        val frames: List<HistoryStepFrame>,
+    ) : HistoryFact
+
     /** 已結束的 Game 被移出權威狀態並返回 Room。 */
     data object ReturnedToRoom : HistoryFact
 }

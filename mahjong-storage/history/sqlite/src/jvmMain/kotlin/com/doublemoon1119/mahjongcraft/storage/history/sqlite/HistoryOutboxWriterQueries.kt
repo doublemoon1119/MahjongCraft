@@ -185,6 +185,7 @@ suspend fun HistoryOutboxWriter.queryRoundEvents(
  * @param position 第一個位置：初始桌況或指定交易後。
  * @param count 最多幾個連續位置。
  * @param sessionId 收到要求時的世界 session。
+ * @param includeStepFrames 是否一併重建每個交易後位置那筆交易的中間段落。
  * @return 依位置先後排列的完整狀態或安全錯誤。
  */
 suspend fun HistoryOutboxWriter.queryRoundStates(
@@ -195,11 +196,12 @@ suspend fun HistoryOutboxWriter.queryRoundStates(
     position: HistoryRoundPosition,
     count: Int,
     sessionId: Uuid?,
+    includeStepFrames: Boolean = false,
 ): HistoryManagementResult<HistoryQueryResult<List<HistoryRoundState>>> = manage(sessionId) { activeDatabase, _ ->
     readAuthorizedHistoryRound(
         database = activeDatabase, access = access, policy = historyQueryPolicy(), matchId = matchId, scope = queryScope, excluded = excludedHistoryMatches(),
         parse = { parseBoundedReplayJson(it) },
-        read = { CompactReplayRoundReader(replayRegistries.componentViews).readStates(it, matchId, roundNumber, position, count) },
+        read = { CompactReplayRoundReader(replayRegistries.componentViews).readStates(it, matchId, roundNumber, position, count, includeStepFrames) },
         identity = { it.first().identity },
     )
 }

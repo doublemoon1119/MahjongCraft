@@ -29,7 +29,7 @@ import kotlin.uuid.Uuid
  * @property roundNumber 局序號。
  * @property toStep 動畫結束時的步數。
  * @property before 這一步開始時的擺放，依局內牌索引。
- * @param after 這一步結束時的擺放，依局內牌索引。
+ * @property after 這一步結束時的擺放，依局內牌索引。
  * @param reveals 這一步開始攤牌的手牌。
  * @param tileSize 這一局規則的桌上牌大小，決定抬起與越過其他牌的高度。
  * @property winningTiles 這一步要放胡牌特效的和牌張，依局內牌索引。沒有時為空。
@@ -37,8 +37,8 @@ import kotlin.uuid.Uuid
 internal class HistoryReplayAnimation(
     val roundNumber: Int,
     val toStep: Int,
-    private val before: Map<Int, ArrangedTile>,
-    after: Map<Int, ArrangedTile>,
+    val before: Map<Int, ArrangedTile>,
+    val after: Map<Int, ArrangedTile>,
     reveals: List<HistoryReplayHandRevealMotion> = emptyList(),
     tileSize: MahjongTileSize,
     private val winningTiles: List<Int> = emptyList(),

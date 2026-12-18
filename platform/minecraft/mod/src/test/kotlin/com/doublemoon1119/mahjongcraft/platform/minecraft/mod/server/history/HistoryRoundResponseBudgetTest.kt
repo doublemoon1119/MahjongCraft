@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRe
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundEvents
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundPosition
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundState
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundStepFrame
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundTileCatalog
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.hasPendingReaction
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.DefaultNetworkDtoRegistries
@@ -135,5 +136,39 @@ class HistoryRoundResponseBudgetTest {
         assertEquals(2, exact.states.size)
         assertEquals(twoSize, encodedHistoryResponseUtf8Size(bundledNetworkJson(), HistoryRoundStateResponseDto.serializer(), exact))
         assertEquals(1, short.states.size)
+    }
+
+    /** 第一份桌況帶著中間段落放不下時拿掉段落再放；後面的桌況放不下時留到下一頁，不拿掉段落。 */
+    @Test
+    fun `step frames are dropped only from a leading state that does not fit`() {
+        val identity = HistoryReplayIdentity(Uuid.random(), Uuid.random(), emptyList())
+        val plain = (0 until 2).map { index ->
+            HistoryRoundState(
+                identity = identity, roundNumber = 1, position = HistoryRoundPosition.AfterTransaction(index), tileCatalog = HistoryRoundTileCatalog((listOf(Tile.Honor.East)).map(::TileFaceView)),
+                players = emptyList(), wallTiles = emptyList(), reservedTiles = emptyList(), currentPlayerSeat = 0, dealerSeat = 0, prevalentWind = Wind.EAST, roundPosition = MatchRoundPosition.initial(),
+                comboCount = 0, finishedPlayerSeats = emptySet(), hasPendingReaction = false, hasPendingRobbingReaction = false, outcome = null,
+                wallPlacements = null, discardOrder = emptyList(), tilePoses = emptyMap(), presentationNotes = null,
+            )
+        }
+        val framed = plain.map { state -> state.copy(stepFrames = List(4) { HistoryRoundStepFrame(state, emptySet()) }) }
+        val request = HistoryRoundStateRequestDto(
+            requestId = "state",
+            matchId = identity.matchId.toString(),
+            scope = HistoryQueryScopeDto.OWN,
+            roundNumber = 1,
+            position = HistoryRoundPositionDto.AfterTransaction(0),
+            count = 2,
+            includeStepFrames = true,
+        )
+        val bare = boundedHistoryRoundStates(request.copy(count = 1), plain.take(1), bundledNetworkJson(), DefaultNetworkDtoRegistries())
+        val bareSize = encodedHistoryResponseUtf8Size(bundledNetworkJson(), HistoryRoundStateResponseDto.serializer(), bare)
+        val first = boundedHistoryRoundStates(request.copy(count = 1), framed.take(1), bundledNetworkJson(), DefaultNetworkDtoRegistries())
+        val firstSize = encodedHistoryResponseUtf8Size(bundledNetworkJson(), HistoryRoundStateResponseDto.serializer(), first)
+
+        val leading = boundedHistoryRoundStates(request, framed, bundledNetworkJson(), DefaultNetworkDtoRegistries(), bareSize)
+        val following = boundedHistoryRoundStates(request, framed, bundledNetworkJson(), DefaultNetworkDtoRegistries(), firstSize + 1)
+
+        assertEquals(listOf(0), leading.states.map { it.stepFrames.size })
+        assertEquals(listOf(4), following.states.map { it.stepFrames.size })
     }
 }

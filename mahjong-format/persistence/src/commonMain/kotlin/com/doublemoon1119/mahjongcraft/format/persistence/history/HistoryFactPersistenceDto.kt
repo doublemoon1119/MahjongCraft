@@ -276,6 +276,17 @@ sealed interface HistoryFactPersistenceDto {
         val presentations: Map<String, HistoryTilePresentationPersistenceDto>,
     ) : HistoryFactPersistenceDto
 
+    /**
+     * 同一交易中依序呈現的桌面。
+     *
+     * @property frames 依呈現順序排列的段落。
+     */
+    @Serializable
+    @SerialName(HistoryFactTypeKeys.TABLE_STEPS_PRESENTED)
+    data class TableStepsPresented(
+        val frames: List<HistoryStepFramePersistenceDto>,
+    ) : HistoryFactPersistenceDto
+
     /** 對局移除並返回房間。 */
     @Serializable
     @SerialName(HistoryFactTypeKeys.RETURNED_TO_ROOM)

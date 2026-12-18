@@ -93,15 +93,16 @@ class AdvanceAutomaticRuleDecisionUseCase(
                 error("Rule decision did not converge after $MAX_AUTOMATIC_RULE_DECISION_STEPS automatic steps")
             }
             check(wins.size <= 1) { "Automatic rule decision produced more than one win" }
+            val presentationUpdate = RuleDecisionPresentationUpdate(
+                matchId = currentGame.matchId,
+                openingGeneration = updated.openingGeneration,
+                previous = currentGame.tableState,
+                current = updated.tableState,
+                steps = presentationSteps,
+            )
             updated to AutomaticRuleDecisionUpdate(
-                historyDrafts = drafts,
-                presentationUpdate = RuleDecisionPresentationUpdate(
-                    matchId = currentGame.matchId,
-                    openingGeneration = updated.openingGeneration,
-                    previous = currentGame.tableState,
-                    current = updated.tableState,
-                    steps = presentationSteps,
-                ),
+                historyDrafts = drafts + listOfNotNull(presentationUpdate.historyDraft()),
+                presentationUpdate = presentationUpdate,
                 win = wins.singleOrNull(),
             )
         }
