@@ -13,6 +13,11 @@ import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawContext
 import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawDecision
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.logic.table.TilePose
+import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponents
+import com.doublemoon1119.mahjongcraft.logic.tile.component.TileAreaEntry
+import com.doublemoon1119.mahjongcraft.logic.tile.component.TileFaceAccess
+import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.SichuanTestTables.characters
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.SichuanTestTables.player
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.SichuanTestTables.table
@@ -21,6 +26,7 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanKanP
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanKanPayments
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanTableComponents
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPublicIndicatorIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleModuleIds
@@ -149,6 +155,23 @@ class SichuanRuleModuleTest {
             actual = module.getPublicPlayerIndicators(table(subject), subject),
         )
         assertEquals(Tile.Suit.Dot, SichuanPublicIndicatorIds.suitOf(SichuanPublicIndicatorIds.voidSuitOption(Tile.Suit.Dot)))
+    }
+
+    /** 換三張途中的牌背面朝上、誰都讀不到牌面；已和的牌仍正面朝上公開。 */
+    @Test
+    fun `exchanged tiles stay face down and private`() {
+        val subject = player(Wind.SOUTH)
+        val state = table(subject)
+        val exchanging = module.tileRegionComponents(
+            tableState = state,
+            area = TileAreaEntry(tile(Tile.Suit.Dot, 1), TileRegion.SET_ASIDE, subject.id, SichuanPlayerTileAreaIds.EXCHANGE),
+        )
+        val won = module.tileRegionComponents(state, TileAreaEntry(tile(Tile.Suit.Dot, 2), TileRegion.SET_ASIDE, subject.id, SichuanPlayerTileAreaIds.WON_TILES))
+
+        assertEquals(TilePose.FACE_DOWN, exchanging[BuiltInTileComponents.POSE])
+        assertEquals(TileFaceAccess.None, exchanging[BuiltInTileComponents.FACE_ACCESS])
+        assertEquals(TilePose.FACE_UP, won[BuiltInTileComponents.POSE])
+        assertEquals(TileFaceAccess.Public, won[BuiltInTileComponents.FACE_ACCESS])
     }
 
     /** 自摸由其他仍在牌局中的玩家各付底分乘 2 的番數次方，再加 1 份底分。 */

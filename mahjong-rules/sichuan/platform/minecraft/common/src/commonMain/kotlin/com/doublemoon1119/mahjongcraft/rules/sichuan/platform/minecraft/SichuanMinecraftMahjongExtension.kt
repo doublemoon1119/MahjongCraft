@@ -132,6 +132,7 @@ object SichuanMinecraftMahjongExtension : MinecraftMahjongExtension {
                 ruleModuleId = SichuanRuleModuleIds.SICHUAN,
                 profile = SICHUAN_TABLE_TILE_LAYOUT,
                 setAsideTileLimit = WON_TILE_LIMIT,
+                passingAreaIds = setOf(SichuanPlayerTileAreaIds.EXCHANGE),
             ),
         )
     }

@@ -175,6 +175,12 @@ object MahjongTileMotionTimings {
     /** 同一排內越過其他牌的時長：提起、沿上緣滑行、落下插入。 */
     const val ROW_ARC_DURATION_TICKS: Int = 12
 
+    /** 牌從一位玩家的走道移到另一位玩家走道的時長。繞過桌角與越過桌子中央都用這個時長，路線約為桌子寬度。 */
+    const val PASS_DURATION_TICKS: Int = 20
+
+    /** 牌交給對家時從桌子中央上方越過的拋物線頂點高度，高過牌牆與桌子中央的物件。以標準大小的牌計算。 */
+    const val PASS_OVER_TABLE_HEIGHT: Double = 0.4
+
     /**
      * 胡牌展示中，手牌瞬間整理到位後、開始倒牌流程前的短暫等待。
      */

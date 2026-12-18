@@ -21,6 +21,14 @@ interface TableTileLayoutProfileRegistry : TableTileLayoutProfileRegistrar {
      */
     fun setAsideTileLimitFor(ruleModuleId: String): Int
 
+    /**
+     * 取得指定規則正在交給其他玩家的牌所在的玩家牌區，見 [TableTileLayoutProfileDefinition.passingAreaIds]。
+     *
+     * @param ruleModuleId 規則模組識別碼。
+     * @return 已登記的牌區識別碼。未登記時為空集合。
+     */
+    fun passingAreaIdsFor(ruleModuleId: String): Set<String>
+
     /** 凍結 registry，禁止後續登記。 */
     fun freeze()
 }

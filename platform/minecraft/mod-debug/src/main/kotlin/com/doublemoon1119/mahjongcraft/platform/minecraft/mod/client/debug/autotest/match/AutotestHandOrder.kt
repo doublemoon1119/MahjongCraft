@@ -2,6 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handorder.ClientAutoSortHandPreferenceService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handorder.ClientAutoSortHandPreferenceUpdateResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.SeatedHandFrame
@@ -234,3 +236,16 @@ internal fun AutotestContext.worldTime(): Long = client.level?.gameTime ?: Long.
 
 /** 比對牌位時允許的誤差（格）。 */
 private const val POSITION_TOLERANCE = 1.0e-3
+
+/**
+ * 以設定畫面相同的方式改變自動理牌設定，並送給伺服器。
+ *
+ * @param preferences 本機的自動理牌設定。
+ * @param enabled 要改成的設定。
+ * @return 設定已是這個值或已送出時為 true。失敗時已記錄。
+ */
+internal fun AutotestContext.setAutoSort(preferences: ClientAutoSortHandPreferenceService, enabled: Boolean): Boolean {
+    val result = preferences.set(enabled)
+    val sent = result is ClientAutoSortHandPreferenceUpdateResult.Unchanged || result is ClientAutoSortHandPreferenceUpdateResult.Updated
+    return check("Auto sort is set to $enabled", sent && preferences.current() == enabled, result.toString())
+}

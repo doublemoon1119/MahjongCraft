@@ -350,6 +350,10 @@ class MahjongTileEntity(
     val animationLeanDegrees: Float
         get() = entityData[ANIMATION_LEAN]
 
+    /** 動畫是否以固定速度前進，見 [AnimationStep.PlayMotion.constantSpeed]。 */
+    val animationConstantSpeed: Boolean
+        get() = entityData[ANIMATION_CONSTANT_SPEED]
+
     init {
         setNoGravity(true)
     }
@@ -363,6 +367,7 @@ class MahjongTileEntity(
         entityData.set(ANIMATION_START_YAW_OFFSET, step.startYawOffsetDegrees)
         entityData.set(ANIMATION_LIFT_CARRY_LOWER, step.liftCarryLower)
         entityData.set(ANIMATION_LEAN, step.leanDegrees)
+        entityData.set(ANIMATION_CONSTANT_SPEED, step.constantSpeed)
         animating = true
     }
 
@@ -538,6 +543,7 @@ class MahjongTileEntity(
         data.define(ANIMATION_START_YAW_OFFSET, 0.0f)
         data.define(ANIMATION_LIFT_CARRY_LOWER, false)
         data.define(ANIMATION_LEAN, 0.0f)
+        data.define(ANIMATION_CONSTANT_SPEED, false)
         data.define(ACTION_POPUP_KIND, TileActionPopupKind.NONE.name)
         data.define(ACTION_POPUP_START_GAME_TIME, 0L)
         data.define(ACTION_POPUP_END_GAME_TIME, 0L)
@@ -690,6 +696,10 @@ class MahjongTileEntity(
         /** 同步動畫途中往前進方向傾斜的角度。 */
         private val ANIMATION_LEAN: EntityDataAccessor<Float> =
             SynchedEntityData.defineId(MahjongTileEntity::class.java, EntityDataSerializers.FLOAT)
+
+        /** 同步動畫是否以固定速度前進。 */
+        private val ANIMATION_CONSTANT_SPEED: EntityDataAccessor<Boolean> =
+            SynchedEntityData.defineId(MahjongTileEntity::class.java, EntityDataSerializers.BOOLEAN)
     }
 }
 

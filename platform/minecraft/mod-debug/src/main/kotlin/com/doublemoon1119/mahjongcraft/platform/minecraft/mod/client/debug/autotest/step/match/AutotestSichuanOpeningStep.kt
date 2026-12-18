@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecisio
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
+import com.doublemoon1119.mahjongcraft.flow.server.game.command.GameCommandResult
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAdmitted
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
@@ -15,19 +16,23 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.checkHandOrderAtRest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.currentMatchTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.currentPrompt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.handScreenshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.setAutoSort
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.tableScreenshots
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitUntilTableIdle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionHudController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handorder.ClientAutoSortHandPreferenceService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientDecisionPromptStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileSelectionConfirmEntity
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.SichuanRuleModule
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleModuleIds
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import net.minecraft.world.InteractionResult
 import org.koin.core.context.GlobalContext
@@ -41,12 +46,29 @@ import kotlin.uuid.toKotlinUuid
  * - 換三張以玩家的方式操作：開始選牌、右鍵手牌、右鍵確認面板。選了一張萬子之後別的花色不能再選，選滿三張同花色後送出。
  * - 第二次載入時開始選牌但不送出，等換三張逾時：伺服器代為選擇之後，確認面板移除，換牌照常完成。
  * - 定缺送出與電腦玩家逾時時的預設選擇相同；其他座位由電腦玩家自己選。
+ * - 換三張時開啟自動理牌：換完牌之後手牌已經理好，收到的牌不留在最右邊等下次理牌。
  */
 internal object AutotestSichuanOpeningStep : AutotestStep {
     override val id: String = "sichuan-opening"
 
     override suspend fun run(context: AutotestContext) {
         if (!context.check("A game is ready before the Sichuan opening scenario", context.ensureGameRunning())) return
+        val preferences = GlobalContext.get().get<ClientAutoSortHandPreferenceService>()
+        val originalAutoSort = preferences.current()
+        try {
+            if (!context.setAutoSort(preferences, enabled = true)) return
+            playOpenings(context)
+        } finally {
+            withContext(NonCancellable) { context.setAutoSort(preferences, enabled = originalAutoSort) }
+        }
+    }
+
+    /**
+     * 以玩家的方式完成一次換三張與定缺，再載入一次讓換三張逾時。
+     *
+     * @param context 測試情境。
+     */
+    private suspend fun playOpenings(context: AutotestContext) {
         val tableId = checkNotNull(AutotestTable.tableId)
         val feedback = context.runCommand("mahjongcraft debug scenario load $SCENARIO_ID")
         // 指令只排程載入，結果之後才以回饋送回。
@@ -69,7 +91,12 @@ internal object AutotestSichuanOpeningStep : AutotestStep {
             passed = given.none { it in handAfter } && handAfter.size == handBefore.size,
             detail = "given $given, before $handBefore, after $handAfter",
         )
+        val sorted = context.checkHandOrderAtRest(label = "after the exchange", requireTimeline = false) { frame ->
+            frame.player.hand.standingTiles.mapTo(mutableSetOf()) { it.id } == handAfter
+        }
+        context.check("The received tiles are sorted into the hand right after the exchange", sorted?.sample?.order?.unsortedIds?.isEmpty() == true, sorted?.sample?.order.toString())
         context.tableScreenshots("sichuan-void-suit")
+        context.handScreenshot("sichuan-void-suit-hand")
         if (!context.finishOpening(tableId, playerId, voidSuit)) return
         context.tableScreenshots("sichuan-void-suit-chosen")
 
@@ -91,7 +118,7 @@ internal object AutotestSichuanOpeningStep : AutotestStep {
     }
 
     /**
-     * 送出與逾時預設相同的定缺，等局首選擇結束、牌桌靜止。
+     * 等換牌的動畫播完，送出與逾時預設相同的定缺，等局首選擇結束、牌桌靜止。動畫播放中伺服器不接受操作。
      *
      * @param tableId 牌桌。
      * @param playerId 本人。
@@ -99,6 +126,7 @@ internal object AutotestSichuanOpeningStep : AutotestStep {
      * @return 局首選擇結束而且牌桌靜止時為 true。
      */
     private suspend fun AutotestContext.finishOpening(tableId: Uuid, playerId: Uuid, voidSuit: OpenStep): Boolean {
+        if (!check("The table is idle after the exchange", waitUntilTableIdle())) return false
         if (submitDefault(tableId, playerId, voidSuit) == null) return false
         val finished = waitUntil { AutotestWorldServices.services().gameRepository.getGame(tableId)?.pendingRuleDecision == null }
         if (!check("The opening decisions finish after the void suit choice", finished)) return false
@@ -279,8 +307,8 @@ internal object AutotestSichuanOpeningStep : AutotestStep {
         val config = open.game.tableState.config as SichuanRuleConfig
         val module = SichuanRuleModule(SichuanRuleModuleIds.SICHUAN, config)
         val submission = SichuanRuleDecisionResolver.fallbackSubmission(open.game.tableState, open.decision, playerId, module)
-        val accepted = dispatch(tableId, playerId, GameCommand.SubmitRuleDecision(open.decision.id, submission))
-        return submission.takeIf { check("The local ${open.decision.stepId} choice is accepted", accepted, submission.toString()) }
+        val result = dispatch(tableId, playerId, GameCommand.SubmitRuleDecision(open.decision.id, submission))
+        return submission.takeIf { check("The local ${open.decision.stepId} choice is accepted", result.accepted, "$submission: $result") }
     }
 
     /**
@@ -297,13 +325,13 @@ internal object AutotestSichuanOpeningStep : AutotestStep {
      * @param tableId 牌桌。
      * @param playerId 本機玩家。
      * @param command 命令。
-     * @return 伺服器接受時為 true。
+     * @return 伺服器的結果。
      */
-    private suspend fun dispatch(tableId: Uuid, playerId: Uuid, command: GameCommand): Boolean {
+    private suspend fun dispatch(tableId: Uuid, playerId: Uuid, command: GameCommand): GameCommandResult {
         val services = AutotestWorldServices.services()
         val debug = AutotestWorldServices.debug()
         return debug.gameplayAdmission.runAdmitted {
-            withContext(services.dispatchers.main) { debug.gameFlowCoordinator.dispatch(tableId, playerId, command).accepted }
+            withContext(services.dispatchers.main) { debug.gameFlowCoordinator.dispatch(tableId, playerId, command) }
         }
     }
 

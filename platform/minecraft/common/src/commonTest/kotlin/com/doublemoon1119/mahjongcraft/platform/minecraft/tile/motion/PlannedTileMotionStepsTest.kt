@@ -99,6 +99,40 @@ class PlannedTileMotionStepsTest {
         assertEquals(1, melds.count { meld -> steps.getValue(meld.tileId).any { it is AnimationStep.PlaySound } })
     }
 
+    /** 交給相鄰玩家：以固定速度沿自己的走道滑到桌角，再轉向沿對方的走道滑到定位，兩段時長依距離分配。 */
+    @Test
+    fun `passing to a neighbour turns at the corner of the two lanes`() {
+        val from = MahjongTileWallPlacement(0.2, 1.0, LANE, 90.0f)
+        val to = MahjongTileWallPlacement(LANE, 1.0, -0.3, 0.0f)
+
+        val steps = PlannedTileMotionSteps.steps(passMotion(from, to), START, MahjongTileSize.BASE)
+
+        val corner = steps.filterIsInstance<AnimationStep.Teleport>().first()
+        assertEquals(LANE to LANE, corner.x to corner.z)
+        val (toCorner, alongLane) = steps.filterIsInstance<AnimationStep.PlayMotion>()
+        assertEquals(MahjongTileMotionTimings.PASS_DURATION_TICKS, toCorner.durationTicks + alongLane.durationTicks)
+        assertTrue(toCorner.durationTicks < alongLane.durationTicks, "The tile is closer to the corner than to its place in the other lane.")
+        assertTrue(toCorner.constantSpeed && alongLane.constantSpeed)
+        assertEquals(0.2 - LANE, toCorner.startOffsetX, TOLERANCE)
+        assertEquals(LANE + 0.3, alongLane.startOffsetZ, TOLERANCE)
+        assertEquals(90.0f, alongLane.startYawOffsetDegrees)
+        assertTrue(steps.none { it is AnimationStep.PlaySound })
+    }
+
+    /** 交給對家：兩條走道平行，從桌子中央上方以拋物線越過。 */
+    @Test
+    fun `passing across the table arcs over the centre`() {
+        val from = MahjongTileWallPlacement(0.2, 1.0, LANE, 90.0f)
+        val to = MahjongTileWallPlacement(-0.2, 1.0, -LANE, 270.0f)
+
+        val motion = PlannedTileMotionSteps.steps(passMotion(from, to), START, MahjongTileSize.BASE).filterIsInstance<AnimationStep.PlayMotion>().single()
+
+        assertEquals(MahjongTileMotionTimings.PASS_DURATION_TICKS, motion.durationTicks)
+        assertEquals(MahjongTileMotionTimings.PASS_OVER_TABLE_HEIGHT, motion.arcHeight, TOLERANCE)
+        assertEquals(2 * LANE, motion.startOffsetZ, TOLERANCE)
+        assertEquals(null, PlannedTileMotionSteps.laneCorner(from, to))
+    }
+
     /** 縮小的牌：摸牌抬起、越過其他牌與翻牌抬起的高度都依牌的高度等比縮小，捨牌拋物線不變。 */
     @Test
     fun `lift heights follow the tile size`() {
@@ -135,10 +169,34 @@ class PlannedTileMotionStepsTest {
         toPose = toPose,
     )
 
+    /**
+     * 建立交給其他玩家的動作。
+     *
+     * @param from 起點走道上的位置。
+     * @param to 終點走道上的位置。
+     * @return 動作。
+     */
+    private fun passMotion(from: MahjongTileWallPlacement, to: MahjongTileWallPlacement): PlannedTileMotion = PlannedTileMotion(
+        tileId = Uuid.random(),
+        kind = TileMotionKind.PASS,
+        fromRow = TileRowKey(TileRegion.SET_ASIDE, OWNER, PASSING_AREA),
+        toRow = TileRowKey(TileRegion.SET_ASIDE, Uuid.random(), PASSING_AREA),
+        from = from,
+        to = to,
+        fromPose = TilePose.FACE_DOWN,
+        toPose = TilePose.FACE_DOWN,
+    )
+
     /** 測試共用的位置與時間。 */
     private companion object {
         /** 動作開始的遊戲 tick。 */
         const val START = 100L
+
+        /** 走道離桌心的距離。 */
+        const val LANE = 1.1
+
+        /** 正要交給其他玩家的牌區。 */
+        const val PASSING_AREA = "test:passing"
 
         /** 牌原本的位置。 */
         val FROM = MahjongTileWallPlacement(1.0, 1.1, 2.0, 90.0f)

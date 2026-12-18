@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server
 
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
@@ -11,11 +12,14 @@ import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.OpeningDiceRoll
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
+import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.SichuanRuleModule
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanExchangeDirection
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPublicIndicatorIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleModuleIds
@@ -88,6 +92,53 @@ class SichuanRuleDecisionResolverTest {
         assertTrue(receiver.hand.standingTiles.none { it.id in selected.getValue(receiver.id) })
         assertEquals(13, receiver.hand.standingTiles.size)
         assertEquals(SichuanRuleDecisionResolver.VOID_SUIT_STEP, resolution.nextStep?.stepId)
+    }
+
+    /** 換牌途中先把牌放到自己面前，再移到收牌玩家面前並一起理牌；換牌後面前不留牌。 */
+    @Test
+    fun `exchange lays the tiles down before passing them to the receiver`() {
+        val config = SichuanRuleConfig(exchangeDirection = SichuanExchangeDirection.NEXT_PLAYER)
+        val state = table()
+        val selected = state.players.associate { player -> player.id to bambooOf(state, player.id) }
+
+        val resolution = resolver.resolve(state, decision(state, config, selected.mapValues { RuleDecisionSubmission.Tiles(it.value) }), module(config))
+
+        val (laid, passed) = resolution.steps
+        state.players.forEachIndexed { index, player ->
+            val laidPlayer = laid.tableState.players[index]
+            assertEquals(selected.getValue(player.id).toList(), exchangeArea(laidPlayer))
+            assertEquals(10, laidPlayer.hand.standingTiles.size)
+            assertTrue(laidPlayer.hand.standingTiles.none { it.id in selected.getValue(player.id) })
+            val giver = state.players[(index + state.players.size - 1) % state.players.size]
+            assertEquals(selected.getValue(giver.id).toList(), exchangeArea(passed.tableState.players[index]))
+        }
+        assertEquals(emptyList(), laid.events)
+        assertEquals(listOf(TableStepEvent.HandsSorted(state.players.mapTo(mutableSetOf()) { it.id })), passed.events)
+        assertTrue(resolution.tableState.players.all { it.tileAreas.allTiles.isEmpty() })
+    }
+
+    /** 莊家還留著摸到的牌時，換牌把它併入立牌，不會同時留在摸牌位。 */
+    @Test
+    fun `exchange merges the dealer's drawn tile into the standing tiles`() {
+        val config = SichuanRuleConfig(exchangeDirection = SichuanExchangeDirection.NEXT_PLAYER)
+        val drawn = tile(Tile.Suit.Character, 7)
+        val state = table().let { table ->
+            val dealer = table.players[0]
+            table.copy(
+                players = listOf(dealer.copy(hand = dealer.hand.copy(lastDrawn = drawn))) + table.players.drop(1),
+                currentPlayerIndex = 0,
+                turnPhase = TurnPhase.AwaitingAction,
+            )
+        }
+        val selected = state.players.associate { player -> player.id to bambooOf(state, player.id) }
+
+        val resolution = resolver.resolve(state, decision(state, config, selected.mapValues { RuleDecisionSubmission.Tiles(it.value) }), module(config))
+
+        val dealerAfter = resolution.tableState.players[0]
+        assertNull(dealerAfter.hand.lastDrawn)
+        assertEquals(14, dealerAfter.hand.standingTiles.size)
+        assertEquals(1, dealerAfter.hand.standingTiles.count { it.id == drawn.id })
+        resolution.steps.forEach { step -> assertNull(step.tableState.players[0].hand.lastDrawn) }
     }
 
     /** 隨機方向依開局骰子點數除以 3 的餘數：點數 7 換給對家。 */
@@ -185,6 +236,9 @@ class SichuanRuleDecisionResolverTest {
 
     /** 以指定設定開始開局選擇。 */
     private fun begin(config: SichuanRuleConfig, state: TableState): RuleDecisionStep? = resolver.begin(RuleDecisionTiming.ROUND_START, state, module(config))
+
+    /** 取得玩家面前換三張途中的牌。 */
+    private fun exchangeArea(player: MahjongPlayer): List<Uuid> = player.tileAreas[SichuanPlayerTileAreaIds.EXCHANGE]?.tiles.orEmpty().map { it.id }
 
     /** 建立規則模組。 */
     private fun module(config: SichuanRuleConfig): SichuanRuleModule = SichuanRuleModule(SichuanRuleModuleIds.SICHUAN, config)

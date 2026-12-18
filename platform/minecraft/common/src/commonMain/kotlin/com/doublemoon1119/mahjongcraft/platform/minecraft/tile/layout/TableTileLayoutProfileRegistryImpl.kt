@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileL
  * - 副露放在牌牆與手牌之間，標準 17 墩的牌牆卻沒有往桌心移動夠多。
  * - 斜擺的標準 17 墩牌牆超出桌面。
  * - 牌河排成整齊的列，牌牆內縮或斜擺得太多，牌河往桌心收到相鄰兩家碰在一起。
+ * - 有正要交給其他玩家的牌區，牌牆中段卻碰到手牌前方的走道。
  *
  * 墩數更多的牌牆要等擺牌時才知道墩數，留在建立牌牆投影時檢查，見 [MahjongTileTableLayout.requireWallFits]。
  */
@@ -29,12 +30,18 @@ class TableTileLayoutProfileRegistryImpl : TableTileLayoutProfileRegistry {
         check(!isFrozen) { "Table tile layout profile registry is frozen" }
         NamespacedId.requireValid(ruleModuleId) { "Rule module ID must be namespaced: $ruleModuleId" }
         requireFits(ruleModuleId, definition.profile)
+        if (definition.passingAreaIds.isNotEmpty()) {
+            val shortfall = MahjongTileTableLayout.passingLaneWallShortfall(definition.profile)
+            require(shortfall <= 0.0) { "Table tile layout profile of $ruleModuleId leaves the wall in the passing lane: $shortfall" }
+        }
         require(definitions.putIfAbsent(ruleModuleId, definition) == null) { "Duplicate table tile layout profile: $ruleModuleId" }
     }
 
     override fun profileFor(ruleModuleId: String): TableTileLayoutProfile = definitions[ruleModuleId]?.profile ?: TableTileLayoutProfile.STANDARD
 
     override fun setAsideTileLimitFor(ruleModuleId: String): Int = definitions[ruleModuleId]?.setAsideTileLimit ?: 0
+
+    override fun passingAreaIdsFor(ruleModuleId: String): Set<String> = definitions[ruleModuleId]?.passingAreaIds.orEmpty()
 
     /**
      * 拒絕只看配置就知道放不下的組合。

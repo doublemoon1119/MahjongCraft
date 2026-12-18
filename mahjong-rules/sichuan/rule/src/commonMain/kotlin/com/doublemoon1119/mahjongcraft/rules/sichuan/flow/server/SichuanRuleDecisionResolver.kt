@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server
 
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStep
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
@@ -18,6 +20,7 @@ import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanExchangeDirection
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanOpeningDiscards
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPublicIndicatorIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleModuleIds
@@ -120,8 +123,9 @@ object SichuanRuleDecisionResolver : RuleDecisionResolver {
         val config = ruleModule.config as SichuanRuleConfig
         require(decision.isComplete) { "Sichuan opening decisions require every player to submit" }
         if (decision.stepId == AFTER_WIN_STEP) return RuleDecisionResolution(tableState = SichuanAfterWinTableUpdate.apply(tableState), nextStep = null)
+        val offset = exchangeOffset(config.exchangeDirection, tableState)
         val resolved = when (decision.stepId) {
-            EXCHANGE_STEP -> exchange(tableState, decision, exchangeOffset(config.exchangeDirection, tableState))
+            EXCHANGE_STEP -> exchange(tableState, decision, offset)
             DISCARD_THREE_STEP -> discardThree(tableState, decision)
             VOID_SUIT_STEP -> chooseVoidSuits(tableState, decision)
             else -> error("Unknown Sichuan opening step: ${decision.stepId}")
@@ -130,6 +134,7 @@ object SichuanRuleDecisionResolver : RuleDecisionResolver {
         return RuleDecisionResolution(
             tableState = resolved,
             nextStep = nextStepId?.let { step(it, decision.stepIndex + 1, resolved) },
+            steps = if (decision.stepId == EXCHANGE_STEP) exchangeSteps(tableState, decision, offset) else emptyList(),
         )
     }
 
@@ -207,12 +212,60 @@ object SichuanRuleDecisionResolver : RuleDecisionResolver {
         val selectedByPlayer = selectedTiles(tableState, decision)
         return tableState.copy(
             players = players.mapIndexed { index, player ->
-                val source = players[(index - offset + players.size * offset) % players.size]
+                val source = players[sourceIndex(index, offset, players.size)]
                 val outgoing = selectedByPlayer.getValue(player.id).mapTo(mutableSetOf()) { it.id }
-                player.copy(hand = player.hand.copy(tiles = player.hand.standingTiles.filterNot { it.id in outgoing } + selectedByPlayer.getValue(source.id)))
+                player.copy(
+                    hand = player.hand.copy(
+                        tiles = player.hand.standingTiles.filterNot { it.id in outgoing } + selectedByPlayer.getValue(source.id),
+                        lastDrawn = null,
+                    ),
+                )
             },
         )
     }
+
+    /**
+     * 換牌途中依序呈現的桌況，最後呈現換牌後的桌況：
+     *
+     * 1. 每位玩家把選出的三張背面朝上放到自己面前。
+     * 2. 這些牌移到收牌玩家面前。各家一起整理手牌，收到的牌進手牌時直接理好。
+     *
+     * @param tableState 選擇前的桌況。
+     * @param decision 收齊的選擇。
+     * @param offset 往後數的位數。
+     * @return 途中的桌況。
+     */
+    private fun exchangeSteps(tableState: TableState, decision: PendingRuleDecision, offset: Int): List<TableStep> {
+        val players = tableState.players
+        val selectedByPlayer = selectedTiles(tableState, decision)
+
+        fun staged(holderOf: (Int) -> MahjongPlayer): TableState = tableState.copy(
+            players = players.mapIndexed { index, player ->
+                val outgoing = selectedByPlayer.getValue(player.id).mapTo(mutableSetOf()) { it.id }
+                player.copy(
+                    hand = player.hand.copy(tiles = player.hand.standingTiles.filterNot { it.id in outgoing }, lastDrawn = null),
+                    tileAreas = player.tileAreas.withArea(SichuanPlayerTileAreaIds.EXCHANGE, selectedByPlayer.getValue(holderOf(index).id)),
+                )
+            },
+        )
+        return listOf(
+            TableStep(staged { index -> players[index] }, emptyList()),
+            TableStep(
+                tableState = staged { index -> players[sourceIndex(index, offset, players.size)] },
+                events = listOf(TableStepEvent.HandsSorted(players.mapTo(mutableSetOf()) { it.id })),
+            ),
+        )
+    }
+
+    /**
+     * 把牌交給這個座位的玩家：往前數 [offset] 位。
+     *
+     * @param index 收牌玩家的座位。
+     * @param offset 換牌往後數的位數。
+     * @param playerCount 玩家人數。
+     * @return 交牌玩家的座位。
+     */
+    private fun sourceIndex(index: Int, offset: Int, playerCount: Int): Int = (index - offset + playerCount * offset) % playerCount
 
     /**
      * 每位玩家把選出的三張依座位順序打進牌河，不補牌。
@@ -227,7 +280,7 @@ object SichuanRuleDecisionResolver : RuleDecisionResolver {
             val selected = selectedByPlayer.getValue(player.id)
             val ids = selected.mapTo(mutableSetOf()) { it.id }
             player.copy(
-                hand = player.hand.copy(tiles = player.hand.standingTiles.filterNot { it.id in ids }),
+                hand = player.hand.copy(tiles = player.hand.standingTiles.filterNot { it.id in ids }, lastDrawn = null),
                 discardPile = selected.fold(player.discardPile) { pile, tile -> pile.discardTile(tile) },
             )
         }

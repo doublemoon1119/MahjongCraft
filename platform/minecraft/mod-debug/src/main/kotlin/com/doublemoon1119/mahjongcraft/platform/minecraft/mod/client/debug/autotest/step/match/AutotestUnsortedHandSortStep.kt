@@ -17,10 +17,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.currentMatchTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.setAutoSort
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.tableScreenshots
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitUntilTableIdle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handorder.ClientAutoSortHandPreferenceService
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handorder.ClientAutoSortHandPreferenceUpdateResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.ObservedHandOrder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileDisplayTransform
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower.TaiwanFlowerRuleDecisionIds
@@ -191,19 +191,6 @@ internal object AutotestUnsortedHandSortStep : AutotestStep {
     private fun rowOrder(targets: Map<Uuid, TileDisplayTransform>): List<Uuid> {
         val angle = (targets.values.firstOrNull()?.yawDegrees ?: 0.0f) * PI / HALF_TURN_DEGREES
         return targets.entries.sortedBy { (_, target) -> target.position.x * cos(angle) + target.position.z * sin(angle) }.map { it.key }
-    }
-
-    /**
-     * 以設定畫面相同的方式改變自動理牌設定，並送給伺服器。
-     *
-     * @param preferences 本機的自動理牌設定。
-     * @param enabled 要改成的設定。
-     * @return 設定已是這個值或已送出時為 true。失敗時已記錄。
-     */
-    private fun AutotestContext.setAutoSort(preferences: ClientAutoSortHandPreferenceService, enabled: Boolean): Boolean {
-        val result = preferences.set(enabled)
-        val sent = result is ClientAutoSortHandPreferenceUpdateResult.Unchanged || result is ClientAutoSortHandPreferenceUpdateResult.Updated
-        return check("Auto sort is set to $enabled", sent && preferences.current() == enabled, result.toString())
     }
 
     /**

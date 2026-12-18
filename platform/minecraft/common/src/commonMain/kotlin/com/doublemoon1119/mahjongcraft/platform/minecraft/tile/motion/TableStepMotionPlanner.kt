@@ -8,6 +8,7 @@ import kotlin.uuid.Uuid
  * 比較前後兩份整桌擺放，決定每張牌在這一步怎麼移動，以及這一步要多久。
  *
  * - 區域改變的牌依來源與目的區域選擇動作。
+ * - 牌在不同玩家手牌前方的走道之間移動時交給對方（[TileMotionKind.PASS]）；在自己的手牌與走道之間移動時以弧線提起放下。
  * - 同一排內換位置的牌，能維持原本前後順序的最多一組牌平移，其餘越過其他牌的牌以弧線從上方越過。
  * - 同一步的動作分成三段依序播放（[TileMotionPhase]）：先離開，再讓位，最後從牌牆摸進來的牌落下。
  * - 同一段內的動作同時開始。
@@ -66,6 +67,7 @@ object TableStepMotionPlanner {
         TileMotionKind.SLIDE -> TileMotionAnimationSpec.DEFAULT_DURATION_TICKS
         TileMotionKind.ARC -> MahjongTileMotionTimings.ROW_ARC_DURATION_TICKS
         TileMotionKind.TURN -> MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS
+        TileMotionKind.PASS -> MahjongTileMotionTimings.PASS_DURATION_TICKS
     }
 
     /**
@@ -75,7 +77,7 @@ object TableStepMotionPlanner {
      * @return 播放的段落。
      */
     fun phaseOf(kind: TileMotionKind): TileMotionPhase = when (kind) {
-        TileMotionKind.PLACE, TileMotionKind.FLIGHT -> TileMotionPhase.DEPART
+        TileMotionKind.PLACE, TileMotionKind.FLIGHT, TileMotionKind.PASS -> TileMotionPhase.DEPART
         TileMotionKind.SLIDE, TileMotionKind.ARC, TileMotionKind.TURN -> TileMotionPhase.MAKE_ROOM
         TileMotionKind.DRAW, TileMotionKind.DROP -> TileMotionPhase.ARRIVE
     }
@@ -118,6 +120,8 @@ object TableStepMotionPlanner {
             from == to -> if (from.region in WALL_REGIONS || slides) TileMotionKind.SLIDE else TileMotionKind.ARC
             from.region in WALL_REGIONS && to.region in WALL_REGIONS -> TileMotionKind.SLIDE
             from.region in WALL_REGIONS -> TileMotionKind.DRAW
+            before.inPassingLane && after.inPassingLane && from.ownerId != to.ownerId -> TileMotionKind.PASS
+            (before.inPassingLane || after.inPassingLane) && from.ownerId == to.ownerId -> TileMotionKind.ARC
             from.ownerId == to.ownerId && setOf(from.region, to.region) == setOf(TileRegion.HAND, TileRegion.DRAWN) -> TileMotionKind.ARC
             else -> TileMotionKind.FLIGHT
         }

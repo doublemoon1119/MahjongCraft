@@ -1122,6 +1122,69 @@ object MahjongTileTableLayout {
     }
 
     /**
+     * 正要交給其他玩家的牌在持有人走道上的世界座標：背面朝上橫放在手牌前方、手牌與牌牆之間，整排以座位中央置中，
+     * 牌的長邊順著走道。
+     *
+     * @param controllerX 麻將桌 controller 的世界 X 座標。
+     * @param controllerY 麻將桌 controller 的世界 Y 座標。
+     * @param controllerZ 麻將桌 controller 的世界 Z 座標。
+     * @param tableFacing 麻將桌的世界朝向。
+     * @param seatLayout 本局玩家座位 index 對應的標準桌面布局。
+     * @param tileLayout 該規則的桌面牌位配置，決定牌的大小。
+     * @param seatIndex 持有人的座位 index。
+     * @param tileCount 走道上的牌數。
+     * @param tileIndex 牌在走道上的零基底順序，從持有人左手邊數起。
+     * @return 世界座標與 yaw。
+     */
+    internal fun passingLanePlacement(
+        controllerX: Int,
+        controllerY: Int,
+        controllerZ: Int,
+        tableFacing: MahjongTableFacing,
+        seatLayout: MahjongTableSeatLayout,
+        tileLayout: TableTileLayoutProfile,
+        seatIndex: Int,
+        tileCount: Int,
+        tileIndex: Int,
+    ): MahjongTileWallPlacement {
+        require(tileIndex in 0 until tileCount) { "Passing lane index $tileIndex out of range for $tileCount tiles" }
+        val size = tileLayout.tileSize
+        return areaTilePlacement(
+            controllerX = controllerX,
+            controllerY = controllerY,
+            controllerZ = controllerZ,
+            tableFacing = tableFacing,
+            seatLayout = seatLayout,
+            seatIndex = seatIndex,
+            x = (tileIndex - (tileCount - 1) / 2.0) * (size.height + size.padding),
+            y = 0.0,
+            z = passingLaneZ(size),
+            isSidewaysTile = true,
+        )
+    }
+
+    /**
+     * 走道上橫放的牌中心的局部 Z：緊貼手牌列靠桌心的那一側，手牌推倒時也不會碰到。
+     *
+     * @param size 牌的尺寸。
+     * @return 局部 Z。
+     */
+    internal fun passingLaneZ(size: MahjongTileSize): Double = handRowBand(size).left - size.width / 2.0 - size.padding
+
+    /**
+     * 標準 17 墩牌牆中段的外緣還要再往桌心移動多少才不碰到走道上的牌，以標準大小的牌計算，與
+     * [TableTileLayoutProfile.wallInset] 同一個單位。
+     *
+     * @param tileLayout 該規則的桌面牌位配置。
+     * @return 還不夠的距離。不大於 `0` 時走道上的牌不碰到牌牆。
+     */
+    internal fun passingLaneWallShortfall(tileLayout: TableTileLayoutProfile): Double {
+        val size = tileLayout.tileSize
+        val laneInnerEdge = passingLaneZ(size) - size.width / 2.0
+        return (wallOuterFace(STANDARD_WALL_STACKS_PER_SIDE, tileLayout) - laneInnerEdge) / tileLayout.tileScale
+    }
+
+    /**
      * 依鳴取來源方位，換算鳴取牌在副露組內的格位。`0` 為組內最左，靠近副露區桌角錨點。
      *
      * - 上家（[RelativeDirection.Left]，吃唯一合法來源）固定最左。

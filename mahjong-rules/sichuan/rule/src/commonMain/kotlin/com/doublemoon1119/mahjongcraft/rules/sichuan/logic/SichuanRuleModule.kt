@@ -26,9 +26,14 @@ import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawDecision
 import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.logic.table.TilePose
+import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponents
+import com.doublemoon1119.mahjongcraft.logic.tile.component.TileAreaEntry
+import com.doublemoon1119.mahjongcraft.logic.tile.component.TileFaceAccess
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanTableComponents
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPublicIndicatorIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.judgment.SichuanShantenCalculator
@@ -121,6 +126,15 @@ class SichuanRuleModule(
 
     /** 手上還有定缺花色的牌時只能先打這些牌。 */
     override fun discardableTileIds(tableState: TableState, player: MahjongPlayer): Set<Uuid>? = SichuanDiscardRestriction.discardableTileIds(player)
+
+    /** 換三張途中的牌背面朝上，誰都讀不到牌面；其他牌區沿用標準姿態與讀取權。 */
+    override fun tileRegionComponents(tableState: TableState, area: TileAreaEntry): ComponentSet = if (area.playerAreaId == SichuanPlayerTileAreaIds.EXCHANGE) {
+        ComponentSet.EMPTY
+            .with(BuiltInTileComponents.POSE, TilePose.FACE_DOWN)
+            .with(BuiltInTileComponents.FACE_ACCESS, TileFaceAccess.None)
+    } else {
+        super.tileRegionComponents(tableState, area)
+    }
 
     /** 摸牌後解除放過和牌的限制。 */
     override fun onPlayerDrew(player: MahjongPlayer): ComponentPatch {

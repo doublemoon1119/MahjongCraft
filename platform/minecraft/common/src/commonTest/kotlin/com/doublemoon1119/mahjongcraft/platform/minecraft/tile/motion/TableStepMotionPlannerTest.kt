@@ -42,6 +42,33 @@ class TableStepMotionPlannerTest {
         assertEquals(TileMotionKind.ARC, kinds[drawn])
     }
 
+    /** 牌在自己的手牌與走道之間提起放下，在兩位玩家的走道之間交給對方。 */
+    @Test
+    fun `passing lanes choose arcs for the holder and passes between players`() {
+        val other = Uuid.random()
+        val laid = Uuid.random()
+        val passed = Uuid.random()
+        val returned = Uuid.random()
+        val lane = TileRowKey(TileRegion.SET_ASIDE, player, AREA)
+        val otherLane = TileRowKey(TileRegion.SET_ASIDE, other, AREA)
+        val previous = arrangement(
+            arranged(laid, hand, 0, x = 0.0),
+            arranged(passed, lane, 0, x = 1.0, inPassingLane = true),
+            arranged(returned, lane, 1, x = 2.0, inPassingLane = true),
+        )
+        val next = arrangement(
+            arranged(laid, lane, 0, x = 3.0, inPassingLane = true),
+            arranged(passed, otherLane, 0, x = 4.0, inPassingLane = true),
+            arranged(returned, hand, 0, x = 0.0),
+        )
+
+        val kinds = TableStepMotionPlanner.plan(previous, next).associate { it.tileId to it.kind }
+
+        assertEquals(TileMotionKind.ARC, kinds[laid])
+        assertEquals(TileMotionKind.PASS, kinds[passed])
+        assertEquals(TileMotionKind.ARC, kinds[returned])
+    }
+
     /** 同一排補位時維持前後順序的牌平移。越過其他牌的那一張走弧線，沒有移動的牌不規劃動作。 */
     @Test
     fun `row reordering slides the order-preserving tiles and arcs the rest`() {
@@ -157,8 +184,13 @@ class TableStepMotionPlannerTest {
     private fun arrangement(vararg tiles: ArrangedTile): Map<Uuid, ArrangedTile> = tiles.associateBy { it.tileId }
 
     /** 建立一張擺放在 [x] 的牌。 */
-    private fun arranged(tileId: Uuid, row: TileRowKey, order: Int, x: Double, pose: TilePose = TilePose.UPRIGHT) = ArrangedTile(tileId, row, order, placement(x), pose)
+    private fun arranged(tileId: Uuid, row: TileRowKey, order: Int, x: Double, pose: TilePose = TilePose.UPRIGHT, inPassingLane: Boolean = false) = ArrangedTile(tileId, row, order, placement(x), pose, inPassingLane = inPassingLane)
 
     /** 只有 X 座標不同的位置。 */
     private fun placement(x: Double) = MahjongTileWallPlacement(x, 0.0, 0.0, 0f)
+
+    private companion object {
+        /** 正要交給其他玩家的牌區。 */
+        const val AREA = "test:passing"
+    }
 }

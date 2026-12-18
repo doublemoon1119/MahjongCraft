@@ -22,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFact
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlin.math.hypot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -63,6 +64,49 @@ class TableTileArrangementTest {
         assertEquals(TileRowKey(TileRegion.DISCARD, player.id, null), arrangement.getValue(discarded.id).row)
         assertEquals(TilePose.FACE_UP, arrangement.getValue(discarded.id).pose)
         standing.forEach { tile -> assertEquals(TileRowKey(TileRegion.HAND, player.id, null), arrangement.getValue(tile.id).row) }
+    }
+
+    /** 正要交給其他玩家的牌背面朝上、在手牌前方的走道置中排成一列，其他移出的牌照舊正面朝上擺在桌角。 */
+    @Test
+    fun `passing area tiles lie face down in the lane in front of the hand`() {
+        val passing = List(3) { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Bamboo, it + 1)) }
+        val setAside = FakeIdentifiedTileFactory.create(Tile.Honor.North)
+        val standing = List(10) { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, it % 9 + 1)) }
+        val player = FakeMahjongPlayerFactory.create(Wind.EAST, hand = Hand(tiles = standing)).let { player ->
+            player.copy(tileAreas = player.tileAreas.withArea(PASSING_AREA, passing).withArea(OTHER_AREA, listOf(setAside)))
+        }
+        val state = FakeTableStateFactory.create(players = listOf(player) + listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(it) })
+        val input = input(state).copy(passingAreaIds = setOf(PASSING_AREA))
+
+        val arrangement = TableTileArrangement.arrange(input)
+
+        passing.forEachIndexed { index, tile ->
+            val arranged = arrangement.getValue(tile.id)
+            assertTrue(arranged.inPassingLane)
+            assertEquals(TilePose.FACE_DOWN, arranged.pose)
+            assertEquals(TileRowKey(TileRegion.SET_ASIDE, player.id, PASSING_AREA), arranged.row)
+            val expected = MahjongTileTableLayout.passingLanePlacement(
+                controllerX = input.controllerX,
+                controllerY = input.controllerY,
+                controllerZ = input.controllerZ,
+                tableFacing = input.tableFacing,
+                seatLayout = input.seatLayout,
+                tileLayout = input.tileLayout,
+                seatIndex = 0,
+                tileCount = passing.size,
+                tileIndex = index,
+            )
+            assertEquals(expected, arranged.placement)
+        }
+        val lane = arrangement.getValue(passing[1].id).placement
+        val hand = arrangement.getValue(standing.first().id).placement
+        assertTrue(
+            actual = hypot(lane.x - CENTER_X, lane.z - CENTER_Z) < hypot(hand.x - CENTER_X, hand.z - CENTER_Z),
+            message = "The lane lies between the hand and the table centre.",
+        )
+        val other = arrangement.getValue(setAside.id)
+        assertEquals(false, other.inPassingLane)
+        assertEquals(TilePose.FACE_UP, other.pose)
     }
 
     /** 立牌的姿態來自規則提供的逐張姿態，沒有提供時直立。 */
@@ -266,6 +310,18 @@ class TableTileArrangementTest {
     private companion object {
         /** 中央位置比較使用的誤差容許值。 */
         const val CENTER_EPSILON = 1.0e-9
+
+        /** 桌子中心的世界 X。 */
+        const val CENTER_X = 0.5
+
+        /** 桌子中心的世界 Z。 */
+        const val CENTER_Z = 0.5
+
+        /** 正要交給其他玩家的牌區。 */
+        const val PASSING_AREA = "test:passing"
+
+        /** 擺在副露後面的移出牌區。 */
+        const val OTHER_AREA = "test:set_aside"
 
         /** 互相可以區分的字牌，用來建立保留區的牌。 */
         val HONORS: List<Tile> = listOf(Tile.Honor.East, Tile.Honor.South, Tile.Honor.West, Tile.Honor.North, Tile.Honor.Red, Tile.Honor.Green)

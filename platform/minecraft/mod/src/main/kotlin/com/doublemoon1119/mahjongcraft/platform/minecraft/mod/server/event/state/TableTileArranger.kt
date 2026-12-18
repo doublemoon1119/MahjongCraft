@@ -87,6 +87,7 @@ class TableTileArranger(
                 faceUpWallTileIds = module.publicFaceUpWallTileIds(state, componentRegistry),
                 faceUpWallTileLimit = module.maxFaceUpWallTileCount(),
                 unsortedTileIds = unsortedTileIds,
+                passingAreaIds = tableTileLayoutProfileRegistry.passingAreaIdsFor(module.id),
             ),
         )
     }

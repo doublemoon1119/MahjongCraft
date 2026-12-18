@@ -357,6 +357,7 @@ abstract class AnimatedMahjongEntity<C>(
                 stepNbt.putFloat(NBT_KEY_START_YAW_OFFSET, step.startYawOffsetDegrees)
                 stepNbt.putBoolean(NBT_KEY_LIFT_CARRY_LOWER, step.liftCarryLower)
                 stepNbt.putFloat(NBT_KEY_LEAN, step.leanDegrees)
+                stepNbt.putBoolean(NBT_KEY_CONSTANT_SPEED, step.constantSpeed)
             }
 
             is AnimationStep.Custom -> {
@@ -404,6 +405,7 @@ abstract class AnimatedMahjongEntity<C>(
             startYawOffsetDegrees = stepNbt.getFloat(NBT_KEY_START_YAW_OFFSET),
             liftCarryLower = stepNbt.getBoolean(NBT_KEY_LIFT_CARRY_LOWER),
             leanDegrees = stepNbt.getFloat(NBT_KEY_LEAN),
+            constantSpeed = stepNbt.getBoolean(NBT_KEY_CONSTANT_SPEED),
         )
 
         TYPE_CUSTOM -> AnimationStep.Custom(deserializeCustomStep(stepNbt))
@@ -448,6 +450,7 @@ abstract class AnimatedMahjongEntity<C>(
         const val NBT_KEY_EASE_ROTATION = "EaseRotation"
         const val NBT_KEY_LIFT_CARRY_LOWER = "LiftCarryLower"
         const val NBT_KEY_LEAN = "Lean"
+        const val NBT_KEY_CONSTANT_SPEED = "ConstantSpeed"
 
         /** 無效聲音 ID 的去重警告集合。 */
         private val unknownSoundIds = mutableSetOf<String>()
