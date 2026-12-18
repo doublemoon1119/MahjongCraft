@@ -134,7 +134,8 @@
   "mahjongcraft.sichuan.rule_name": "Sichuan Mahjong",
   "mahjongcraft.sichuan.settlement.fan_cap": "Cap",
   "mahjongcraft.sichuan.settlement.fan_count": "%s fan",
-  "mahjongcraft.sichuan.void_suit.bamboo": "Void: Bamboo",
-  "mahjongcraft.sichuan.void_suit.character": "Void: Characters",
-  "mahjongcraft.sichuan.void_suit.dot": "Void: Dots"
+  "mahjongcraft.sichuan.void_suit.bamboo": "Bamboo",
+  "mahjongcraft.sichuan.void_suit.character": "Characters",
+  "mahjongcraft.sichuan.void_suit.dot": "Dots",
+  "mahjongcraft.sichuan.void_suit.indicator": "Void"
 }

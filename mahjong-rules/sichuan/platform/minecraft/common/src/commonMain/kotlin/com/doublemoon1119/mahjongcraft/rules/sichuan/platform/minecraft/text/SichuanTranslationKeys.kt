@@ -20,14 +20,17 @@ object SichuanTranslationKeys {
     /** 開局定缺的步驟名稱。 */
     const val DECISION_VOID_SUIT: String = "mahjongcraft.sichuan.decision.void_suit"
 
-    /** 缺萬子，同時用於定缺的選項與座位上的公開標記。 */
+    /** 定缺選項：缺萬子。 */
     const val VOID_SUIT_CHARACTER: String = "mahjongcraft.sichuan.void_suit.character"
 
-    /** 缺筒子，同時用於定缺的選項與座位上的公開標記。 */
+    /** 定缺選項：缺筒子。 */
     const val VOID_SUIT_DOT: String = "mahjongcraft.sichuan.void_suit.dot"
 
-    /** 缺條子，同時用於定缺的選項與座位上的公開標記。 */
+    /** 定缺選項：缺條子。 */
     const val VOID_SUIT_BAMBOO: String = "mahjongcraft.sichuan.void_suit.bamboo"
+
+    /** 座位上的定缺標記，後面畫出那一門的牌面。 */
+    const val VOID_SUIT_INDICATOR: String = "mahjongcraft.sichuan.void_suit.indicator"
 
     /** 局況資訊的局數行，帶從 1 起算的局數。 */
     const val ROUND_INFO_TITLE: String = "mahjongcraft.sichuan.round_info.title"
@@ -52,6 +55,7 @@ object SichuanTranslationKeys {
         VOID_SUIT_CHARACTER,
         VOID_SUIT_DOT,
         VOID_SUIT_BAMBOO,
+        VOID_SUIT_INDICATOR,
         ROUND_INFO_TITLE,
         HISTORY_TILE_AREA_WON_TILES,
         SETTLEMENT_FAN_COUNT,

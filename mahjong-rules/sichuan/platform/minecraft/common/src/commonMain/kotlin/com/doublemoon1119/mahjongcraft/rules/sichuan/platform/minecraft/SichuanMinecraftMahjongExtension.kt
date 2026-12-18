@@ -41,6 +41,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftR
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableAddedKanPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfileDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileFaceRange
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.standardAssetKey
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.SichuanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanExhaustiveDrawReason
@@ -78,13 +80,18 @@ object SichuanMinecraftMahjongExtension : MinecraftMahjongExtension {
         registry.register(RuleDecisionDisplayNameDefinition(SichuanRuleDecisionResolver.DISCARD_THREE_STEP, SichuanTranslationKeys.DECISION_DISCARD_THREE))
         registry.register(RuleDecisionDisplayNameDefinition(SichuanRuleDecisionResolver.VOID_SUIT_STEP, SichuanTranslationKeys.DECISION_VOID_SUIT))
         VOID_SUIT_KEYS.forEach { (suit, translationKey) ->
-            registry.register(RuleDecisionDisplayNameDefinition(SichuanPublicIndicatorIds.voidSuitOption(suit), translationKey))
+            registry.register(RuleDecisionDisplayNameDefinition(SichuanPublicIndicatorIds.voidSuitOption(suit), translationKey, previewTileRange = suitTileRange(suit)))
         }
     }
 
     override fun registerPublicPlayerIndicatorDisplays(registry: PublicPlayerIndicatorDisplayRegistrar) {
-        VOID_SUIT_KEYS.forEach { (suit, translationKey) ->
-            registry.register(PublicPlayerIndicatorDisplayDefinition(SichuanPublicIndicatorIds.voidSuitOption(suit), PublicPlayerIndicatorDisplay(translationKey)))
+        Tile.Suit.entries.forEach { suit ->
+            registry.register(
+                definition = PublicPlayerIndicatorDisplayDefinition(
+                    id = SichuanPublicIndicatorIds.voidSuitOption(suit),
+                    display = PublicPlayerIndicatorDisplay(SichuanTranslationKeys.VOID_SUIT_INDICATOR, tileRange = suitTileRange(suit)),
+                ),
+            )
         }
     }
 
@@ -144,12 +151,26 @@ internal fun sichuanRoundInfoLines(tableState: TableState): List<RoundInfoLine> 
 /** 局數行。 */
 internal const val SICHUAN_ROUND_TITLE_LINE: String = "mahjongcraft:sichuan/round_title"
 
-/** 每種花色的定缺文字，同時用於定缺選項與座位上的公開標記。 */
+/** 每種花色的定缺選項文字。 */
 private val VOID_SUIT_KEYS: Map<Tile.Suit, String> = mapOf(
     Tile.Suit.Character to SichuanTranslationKeys.VOID_SUIT_CHARACTER,
     Tile.Suit.Dot to SichuanTranslationKeys.VOID_SUIT_DOT,
     Tile.Suit.Bamboo to SichuanTranslationKeys.VOID_SUIT_BAMBOO,
 )
+
+/**
+ * 一門花色從一到九的牌面，代表定缺的那一門。
+ *
+ * @param suit 花色。
+ * @return 一到九的牌面範圍。
+ */
+private fun suitTileRange(suit: Tile.Suit): TileFaceRange = TileFaceRange(Tile.Numeric(suit, MIN_NUMBER).standardAssetKey(), Tile.Numeric(suit, MAX_NUMBER).standardAssetKey())
+
+/** 數牌最小的點數。 */
+private const val MIN_NUMBER: Int = 1
+
+/** 數牌最大的點數。 */
+private const val MAX_NUMBER: Int = 9
 
 /**
  * 四川麻將的桌面牌位：副露全部直立、加槓四張一列，其他沿用標準擺法。

@@ -5,9 +5,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.Matc
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.WorldPanelDeferral
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.WorldPanelRenderType
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.WorldPanelRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelDeferral
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderType
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.cameraFacingRotation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex

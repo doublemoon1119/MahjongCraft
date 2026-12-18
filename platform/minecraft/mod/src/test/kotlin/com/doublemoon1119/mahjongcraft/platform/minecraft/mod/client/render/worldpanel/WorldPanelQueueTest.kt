@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

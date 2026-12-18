@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileFaceRange
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionActionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionActionTileSelectionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
@@ -175,6 +176,32 @@ class DecisionEntryTest {
             actual = entries.map { assertIs<DecisionEntryIntent.ChooseRuleDecisionOption>(it.intent).optionId },
         )
         assertEquals(listOf(listOf("asset-a", "asset-b"), emptyList()), entries.map { it.previewTileAssetKeys })
+    }
+
+    /** 選項登記了牌面範圍時，卡片改畫牌面範圍、佔三格，不畫規則展示的牌。 */
+    @Test
+    fun `a registered option tile range replaces the rule previews`() {
+        val range = TileFaceRange(firstAssetKey = "m1", lastAssetKey = "m9")
+        val ranged = testDecisionTextResolver(
+            ruleDecisionOptions = mapOf("mahjongcraft:accept" to "mahjongcraft.test.accept"),
+            optionTileRanges = mapOf("mahjongcraft:accept" to range),
+        )
+
+        val entries = decisionEntriesFrom(
+            texts = ranged,
+            prompt = ruleDecisionPrompt(
+                ruleDecision = RuleDecisionPromptDto.SingleChoice(
+                    stepId = STEP_ID,
+                    optionIds = listOf("mahjongcraft:accept", "mahjongcraft:other"),
+                    previewTileAssetKeysByOptionId = mapOf("mahjongcraft:accept" to listOf("asset-a"), "mahjongcraft:other" to listOf("asset-b")),
+                    passOptionId = null,
+                ),
+            ),
+        )
+
+        assertEquals(expected = listOf(range, null), actual = entries.map { it.previewTileRange })
+        assertEquals(expected = listOf(emptyList(), listOf("asset-b")), actual = entries.map { it.previewTileAssetKeys })
+        assertEquals(expected = listOf(3, 1), actual = entries.map { it.layoutCard().previewTileCount })
     }
 
     /** 選牌的規則選擇展開成一張帶候選牌預覽的卡。 */

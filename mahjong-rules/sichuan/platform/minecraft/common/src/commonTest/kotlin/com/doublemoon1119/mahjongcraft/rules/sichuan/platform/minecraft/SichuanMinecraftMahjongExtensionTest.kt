@@ -7,7 +7,10 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.EntryEmphasis
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationValue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileFaceRange
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.standardAssetKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionDisplayNameRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PublicPlayerIndicatorDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.SichuanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPublicIndicatorIds
@@ -18,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.text.Sic
 import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.text.SichuanTranslationKeys
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /** 驗證四川麻將在 Minecraft 登記的開局選擇名稱、結算番種文字與設定畫面的玩法。 */
@@ -31,6 +35,22 @@ class SichuanMinecraftMahjongExtensionTest {
         assertEquals(expected = SichuanTranslationKeys.DECISION_DISCARD_THREE, actual = registry.find(SichuanRuleDecisionResolver.DISCARD_THREE_STEP))
         assertEquals(expected = SichuanTranslationKeys.DECISION_VOID_SUIT, actual = registry.find(SichuanRuleDecisionResolver.VOID_SUIT_STEP))
         Tile.Suit.entries.forEach { suit -> assertTrue(registry.find(SichuanPublicIndicatorIds.voidSuitOption(suit)) != null, "Missing void suit name: $suit") }
+    }
+
+    /** 定缺選項卡片與座位上的定缺標記都畫出那一門的一到九。 */
+    @Test
+    fun `void suit options and indicators show the suit from one to nine`() {
+        val names = RuleDecisionDisplayNameRegistryImpl().apply { SichuanMinecraftMahjongExtension.registerRuleDecisionDisplayNames(this) }
+        val indicators = PublicPlayerIndicatorDisplayRegistryImpl().apply { SichuanMinecraftMahjongExtension.registerPublicPlayerIndicatorDisplays(this) }
+
+        Tile.Suit.entries.forEach { suit ->
+            val optionId = SichuanPublicIndicatorIds.voidSuitOption(suit)
+            val expected = TileFaceRange(Tile.Numeric(suit, 1).standardAssetKey(), Tile.Numeric(suit, 9).standardAssetKey())
+            assertEquals(expected = expected, actual = names.findPreviewTileRange(optionId))
+            val display = assertNotNull(indicators.find(optionId))
+            assertEquals(expected = SichuanTranslationKeys.VOID_SUIT_INDICATOR, actual = display.translationKey)
+            assertEquals(expected = expected, actual = display.tileRange)
+        }
     }
 
     /** 番種條目寫出番種名稱與番數；天胡沒有番數，改寫封頂並強調。 */

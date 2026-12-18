@@ -161,7 +161,7 @@ object SichuanRuleDecisionResolver : RuleDecisionResolver {
     )
 
     /**
-     * 建立一位玩家的輸入方式：選三張牌，或選一門花色並預覽手上這門花色的牌。
+     * 建立一位玩家的輸入方式：選三張牌，或選一門花色。
      *
      * @param stepId 步驟。
      * @param player 玩家。
@@ -176,13 +176,7 @@ object SichuanRuleDecisionResolver : RuleDecisionResolver {
                 maxCount = SichuanOpeningDiscards.COUNT,
             )
         }
-        val options = Tile.Suit.entries.map(SichuanPublicIndicatorIds::voidSuitOption)
-        return RuleDecisionInputSpec.SingleChoice(
-            optionIds = options,
-            previewTileIdsByOptionId = Tile.Suit.entries.associate { suit ->
-                SichuanPublicIndicatorIds.voidSuitOption(suit) to standing.filter { suitOf(it) == suit }.map { it.id }
-            },
-        )
+        return RuleDecisionInputSpec.SingleChoice(optionIds = Tile.Suit.entries.map(SichuanPublicIndicatorIds::voidSuitOption))
     }
 
     /**

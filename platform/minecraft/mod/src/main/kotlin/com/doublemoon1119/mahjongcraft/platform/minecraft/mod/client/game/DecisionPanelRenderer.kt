@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CardBac
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ClaimedTileMarker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.HorizontalScrollbar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.wrapLinesBalanced
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.TileFaceRangeSeparator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftHudKeys
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
@@ -260,6 +261,12 @@ private fun GuiGraphics.drawDecisionCard(
         placement.y + placement.height,
         if (hovered) CardBackground.HOVER_COLOR else CardBackground.COLOR,
     )
+    entry.previewTileRange?.let { range ->
+        val (first, separator, last) = layout.previewTilePlacements(placement, card.previewTileCount, card)
+        drawTile(range.firstAssetKey, first.x, first.y)
+        TileFaceRangeSeparator.renderGui(this, separator.x, separator.y, separator.width, separator.height, TILE_RANGE_SEPARATOR_SCALE)
+        drawTile(range.lastAssetKey, last.x, last.y)
+    }
     val tiles = entry.previewTileAssetKeys
     layout.previewTilePlacements(placement, tiles.size, card).forEachIndexed { index, tile ->
         drawTile(tiles[index], tile.x, tile.y)
@@ -318,3 +325,6 @@ private const val CARD_BODY_COLOR = 0xDDDDDD
 
 /** 按鈕旁補充提示的淡色文字。 */
 private const val CARD_HINT_COLOR = 0x999999
+
+/** 卡片內牌面範圍的波浪圖放大倍數，與預覽牌面的大小相稱。 */
+private const val TILE_RANGE_SEPARATOR_SCALE = 2

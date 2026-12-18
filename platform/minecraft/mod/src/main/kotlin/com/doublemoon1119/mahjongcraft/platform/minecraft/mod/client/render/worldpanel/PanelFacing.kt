@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel
 
 import org.joml.Matrix4f
 import org.joml.Vector3f

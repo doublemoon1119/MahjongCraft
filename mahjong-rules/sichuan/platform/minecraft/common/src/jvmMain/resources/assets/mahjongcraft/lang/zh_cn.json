@@ -136,5 +136,6 @@
   "mahjongcraft.sichuan.settlement.fan_count": "%s 番",
   "mahjongcraft.sichuan.void_suit.bamboo": "缺条",
   "mahjongcraft.sichuan.void_suit.character": "缺万",
-  "mahjongcraft.sichuan.void_suit.dot": "缺筒"
+  "mahjongcraft.sichuan.void_suit.dot": "缺筒",
+  "mahjongcraft.sichuan.void_suit.indicator": "缺"
 }

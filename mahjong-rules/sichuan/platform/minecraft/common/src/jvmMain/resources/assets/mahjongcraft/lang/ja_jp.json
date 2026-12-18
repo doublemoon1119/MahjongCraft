@@ -134,7 +134,8 @@
   "mahjongcraft.sichuan.rule_name": "四川麻雀",
   "mahjongcraft.sichuan.settlement.fan_cap": "上限",
   "mahjongcraft.sichuan.settlement.fan_count": "%s 番",
-  "mahjongcraft.sichuan.void_suit.bamboo": "索子抜き",
-  "mahjongcraft.sichuan.void_suit.character": "萬子抜き",
-  "mahjongcraft.sichuan.void_suit.dot": "筒子抜き"
+  "mahjongcraft.sichuan.void_suit.bamboo": "索子",
+  "mahjongcraft.sichuan.void_suit.character": "萬子",
+  "mahjongcraft.sichuan.void_suit.dot": "筒子",
+  "mahjongcraft.sichuan.void_suit.indicator": "欠け"
 }

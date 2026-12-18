@@ -1,11 +1,17 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel
 
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
+import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSide
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileFaceRange
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.playerInfoDisplayName
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.TileFaceRangeSeparator
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelDeferral
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongPlayerInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.shownDeltaFor
@@ -29,14 +35,16 @@ import kotlin.uuid.Uuid
  *
  * @param context Minecraft renderer factory 提供的 client context。
  * @property portraits 繪製各玩家頭像的共用 renderer。
+ * @property tileFaces 繪製公開指示器牌面範圍的共用牌面 renderer。
  * @property indicatorTextResolver 將公開指示器轉成文字與顏色。
- * @property indicatorIconResolver 找出公開指示器前面要畫的物品圖示。
+ * @property indicatorIconResolver 找出公開指示器旁邊要畫的物品圖示與牌面範圍。
  * @property configStore 提供玩家資訊面板可見性設定。
  * @property displayNames 依已授權描述解析需本地翻譯的角色名稱。
  */
 class MahjongPlayerInfoEntityRenderer(
     context: EntityRendererProvider.Context,
     private val portraits: PlayerPortraitRenderer,
+    private val tileFaces: MahjongTileFaceRenderer,
     private val indicatorTextResolver: PublicPlayerIndicatorTextResolver,
     private val indicatorIconResolver: PublicPlayerIndicatorIconResolver,
     private val configStore: MahjongClientConfigStore,
@@ -145,8 +153,8 @@ class MahjongPlayerInfoEntityRenderer(
         consumers: MultiBufferSource,
         names: Map<Uuid, String>,
     ) {
-        val indicators = player.indicators.map { indicator -> IndicatorRow(indicatorTextResolver.resolve(indicator), indicatorIconResolver.resolve(indicator)) }
-        val height = PANEL_PADDING * 2 + FIRST_ROW_HEIGHT + SCORE_ROW_HEIGHT + indicators.size * INDICATOR_ROW_HEIGHT
+        val indicators = player.indicators.map(::indicatorRow)
+        val height = PANEL_PADDING * 2 + FIRST_ROW_HEIGHT + SCORE_ROW_HEIGHT + indicators.sumOf { it.height().toDouble() }.toFloat()
         val left = -width / 2f
         WorldPanelRenderer.drawBackground(left, -height / 2f, left + width, height / 2f, BACKGROUND, 0f, matrices, consumers)
         val top = -height / 2f + PANEL_PADDING
@@ -178,17 +186,58 @@ class MahjongPlayerInfoEntityRenderer(
                 y = scoreY, color = color, z = TEXT_Z, light = light, matrices = matrices, consumers = consumers,
             )
         }
-        indicators.forEachIndexed { index, row ->
+        var rowY = scoreY + SCORE_ROW_HEIGHT
+        indicators.forEach { row ->
             val (text, color) = row.text
-            val rowY = scoreY + SCORE_ROW_HEIGHT + index * INDICATOR_ROW_HEIGHT
             val rowLeft = left + (width - row.width()) / 2f
-            row.icon?.let { icon -> renderIcon(icon, rowLeft, rowY, light, matrices, consumers) }
+            val centerY = rowY + row.height() / 2f
+            // 有牌面範圍時，文字以字形看得見的部分對齊牌面中線。
+            val textY = if (row.tileRange == null) rowY else centerY - TEXT_GLYPH_HEIGHT / 2f
+            row.icon?.let { icon -> renderIcon(icon, rowLeft, textY, light, matrices, consumers) }
             WorldPanelRenderer.drawText(
                 renderer = textRenderer, text = text, x = rowLeft + row.iconWidth(),
-                y = rowY, color = color, z = TEXT_Z, light = light, matrices = matrices, consumers = consumers,
+                y = textY, color = color, z = TEXT_Z, light = light, matrices = matrices, consumers = consumers,
             )
+            row.tileRange?.let { range ->
+                renderTileRange(range, rowLeft + row.iconWidth() + textRenderer.width(text) + ICON_GAP, centerY, color, matrices, consumers)
+            }
+            rowY += row.height()
         }
     }
+
+    /**
+     * 畫「第一張牌面 ~ 最後一張牌面」，牌面與玩家頭像同高。
+     *
+     * @param range 牌面範圍。
+     * @param left 左緣。
+     * @param centerY 牌面與波浪圖的垂直中心。
+     * @param color 波浪圖的 ARGB 顏色，與同列文字相同。
+     * @param matrices 目前的模型矩陣。
+     * @param consumers 頂點緩衝。
+     */
+    private fun renderTileRange(range: TileFaceRange, left: Float, centerY: Float, color: Int, matrices: PoseStack, consumers: MultiBufferSource) {
+        tileFaces.renderWorldPanel(
+            assetKey = range.firstAssetKey, centerX = left + RANGE_TILE_WIDTH / 2f, centerY = centerY, width = RANGE_TILE_WIDTH, height = PORTRAIT_SIZE,
+            alpha = 1f, z = TEXT_Z, matrices = matrices, consumers = consumers,
+        )
+        val separatorLeft = left + RANGE_TILE_WIDTH + ICON_GAP
+        TileFaceRangeSeparator.renderWorldPanel(separatorLeft, centerY, color, 1f, TEXT_Z, matrices, consumers)
+        val lastLeft = separatorLeft + TileFaceRangeSeparator.WIDTH + ICON_GAP
+        tileFaces.renderWorldPanel(
+            assetKey = range.lastAssetKey, centerX = lastLeft + RANGE_TILE_WIDTH / 2f, centerY = centerY, width = RANGE_TILE_WIDTH, height = PORTRAIT_SIZE,
+            alpha = 1f, z = TEXT_Z, matrices = matrices, consumers = consumers,
+        )
+    }
+
+    /**
+     * @param indicator 公開指示器。
+     * @return 這個指示器的一列。
+     */
+    private fun indicatorRow(indicator: PublicPlayerIndicator): IndicatorRow = IndicatorRow(
+        text = indicatorTextResolver.resolve(indicator),
+        icon = indicatorIconResolver.resolve(indicator),
+        tileRange = indicatorIconResolver.resolveTileRange(indicator),
+    )
 
     /**
      * 像物品欄圖示一樣把物品畫在面板上，左上角在 ([x], [y])。
@@ -209,13 +258,20 @@ class MahjongPlayerInfoEntityRenderer(
      *
      * @property text 文字與顏色。
      * @property icon 文字前面的物品圖示。沒有時為 null。
+     * @property tileRange 文字後面的牌面範圍。沒有時為 null。
      */
-    private inner class IndicatorRow(val text: Pair<Component, Int>, val icon: ItemStack?) {
+    private inner class IndicatorRow(val text: Pair<Component, Int>, val icon: ItemStack?, val tileRange: TileFaceRange?) {
         /** 圖示與後面間距佔用的寬度。沒有圖示時為 0。 */
         fun iconWidth(): Float = if (icon == null) 0f else ICON_SIZE + ICON_GAP
 
+        /** 牌面範圍與前面間距佔用的寬度。沒有牌面範圍時為 0。 */
+        fun tileRangeWidth(): Float = if (tileRange == null) 0f else ICON_GAP * 3 + RANGE_TILE_WIDTH * 2 + TileFaceRangeSeparator.WIDTH
+
         /** 整列的寬度。 */
-        fun width(): Float = iconWidth() + textRenderer.width(text.first)
+        fun width(): Float = iconWidth() + textRenderer.width(text.first) + tileRangeWidth()
+
+        /** 整列的高度。有牌面範圍時容納與頭像同高的牌面。 */
+        fun height(): Float = if (tileRange == null) INDICATOR_ROW_HEIGHT else PORTRAIT_SIZE + RANGE_ROW_PADDING
     }
 
     /**
@@ -239,7 +295,7 @@ class MahjongPlayerInfoEntityRenderer(
                 if (player.playerId == dealerPlayerId) textRenderer.width(DEALER_MARK) + COLUMN_GAP else 0f
             val score = PANEL_PADDING * 2 + textRenderer.width(player.score.toString())
             val indicator = player.indicators.maxOfOrNull {
-                PANEL_PADDING * 2 + IndicatorRow(indicatorTextResolver.resolve(it), indicatorIconResolver.resolve(it)).width()
+                PANEL_PADDING * 2 + indicatorRow(it).width()
             } ?: 0f
             width = max(width, max(header, max(score, indicator)))
         }
@@ -316,6 +372,15 @@ class MahjongPlayerInfoEntityRenderer(
         const val INDICATOR_ROW_HEIGHT = 11f
         const val ICON_SIZE = 9f
         const val ICON_GAP = 2f
+
+        /** 牌面範圍中每張牌的寬度，與牌面頭像相同的 3:4 比例。 */
+        const val RANGE_TILE_WIDTH = PORTRAIT_SIZE * 3f / 4f
+
+        /** 字形看得見的高度：英數字從頂端到基線，不含下伸部分與陰影。 */
+        const val TEXT_GLYPH_HEIGHT = 7f
+
+        /** 牌面範圍列在牌面上下多留的空間。 */
+        const val RANGE_ROW_PADDING = 2f
 
         /** 圖示比文字頂端略高一點，讓圖示中心對齊文字中央。 */
         const val ICON_TEXT_BASELINE_OFFSET = 0.5f

@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel
 
 /**
  * 一幀世界繪製期間暫存的面板，等整個世界畫完再依距離由遠到近畫出。
