@@ -949,6 +949,7 @@
   "mahjongcraft.room.screen.start": "Start",
   "mahjongcraft.room.screen.start.blocked_table_layout": "The table can't fit all the tiles; try different room options",
   "mahjongcraft.room.screen.start.blocked_table_space": "Blocks above the table are in the way of the tiles",
+  "mahjongcraft.room.screen.start.blocked_unapplied_settings": "The Settings tab has changes that aren't applied yet; apply or undo them first",
   "mahjongcraft.room.screen.title": "Mahjong Game",
   "mahjongcraft.room.screen.tooltip.changes": "Pending changes:",
   "mahjongcraft.room.screen.tooltip.disabled_by_dependency": "Disabled by another setting",

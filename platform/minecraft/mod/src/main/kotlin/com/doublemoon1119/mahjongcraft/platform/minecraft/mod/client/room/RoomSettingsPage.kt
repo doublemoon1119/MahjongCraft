@@ -378,6 +378,13 @@ internal class RoomSettingsPage(
         }
     }
 
+    /**
+     * 是否有尚未套用的變更，與復原按鈕能不能按一致：草稿與房間設定不同、有不合法的欄位，或草稿已經過期。
+     *
+     * @return 有尚未套用的變更時為 true。
+     */
+    fun hasPendingChanges(): Boolean = draft.canUndo(host.currentConfig())
+
     /** 目前是否有尚未套用、且可以直接套用的草稿。草稿過期或驗證失敗時視為沒有。 */
     private fun hasUnsavedDraft(): Boolean = draft.canDone(roomPlayerCount()) && draft.hasUnsavedChanges(host.currentConfig())
 

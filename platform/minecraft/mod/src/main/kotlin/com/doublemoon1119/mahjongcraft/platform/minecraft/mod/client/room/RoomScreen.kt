@@ -290,15 +290,16 @@ class RoomScreen(
                     button(MinecraftRoomScreenKeys.ADD_AI, RoomActionDto.AddAi(table.tableId.toString()), room.playerIds.size < room.gameConfig.ruleConfig.maxPlayers)
                     val spaceObstructed = tableSpaceObstructions.isObstructed(tableId)
                     val layoutBlocked = tableLayoutFit.problem(room.gameConfig.ruleConfig, room.playerIds.size) != null
+                    val blockedTooltipKey = RoomStartBlock.tooltipKey(
+                        pendingSettings = settingsPage.hasPendingChanges(),
+                        layoutBlocked = layoutBlocked,
+                        spaceObstructed = spaceObstructed,
+                    )
                     button(
                         key = MinecraftRoomScreenKeys.START,
                         action = RoomActionDto.Start(table.tableId.toString()),
-                        active = room.canStart && !spaceObstructed && !layoutBlocked,
-                        tooltipKey = when {
-                            layoutBlocked -> MinecraftRoomScreenKeys.START_BLOCKED_TABLE_LAYOUT
-                            spaceObstructed -> MinecraftRoomScreenKeys.START_BLOCKED_TABLE_SPACE
-                            else -> null
-                        },
+                        active = room.canStart && blockedTooltipKey == null,
+                        tooltipKey = blockedTooltipKey,
                     )
                     button(MinecraftRoomScreenKeys.DISBAND, RoomActionDto.Disband(table.tableId.toString()))
                 } else {

@@ -949,6 +949,7 @@
   "mahjongcraft.room.screen.start": "開始",
   "mahjongcraft.room.screen.start.blocked_table_layout": "桌子放不下所有的牌，請換個房間選項",
   "mahjongcraft.room.screen.start.blocked_table_space": "桌面上方有方塊擋住麻將牌",
+  "mahjongcraft.room.screen.start.blocked_unapplied_settings": "設定頁有尚未套用的變更，請先套用或復原",
   "mahjongcraft.room.screen.title": "麻將遊戲",
   "mahjongcraft.room.screen.tooltip.changes": "尚未套用的變更：",
   "mahjongcraft.room.screen.tooltip.disabled_by_dependency": "目前受其他設定停用",

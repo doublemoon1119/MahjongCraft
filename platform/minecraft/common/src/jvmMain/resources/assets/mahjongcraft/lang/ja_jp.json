@@ -949,6 +949,7 @@
   "mahjongcraft.room.screen.start": "開始",
   "mahjongcraft.room.screen.start.blocked_table_layout": "卓にすべての牌が収まりません\nルームの設定を変えてください",
   "mahjongcraft.room.screen.start.blocked_table_space": "卓の上にブロックがあり牌を置けません",
+  "mahjongcraft.room.screen.start.blocked_unapplied_settings": "設定タブに未適用の変更があります\n先に適用するか元に戻してください",
   "mahjongcraft.room.screen.title": "麻雀ゲーム",
   "mahjongcraft.room.screen.tooltip.changes": "未適用の変更：",
   "mahjongcraft.room.screen.tooltip.disabled_by_dependency": "別の設定により無効です",
