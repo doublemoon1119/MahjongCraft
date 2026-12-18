@@ -66,7 +66,7 @@ class TableTileArrangementTest {
         standing.forEach { tile -> assertEquals(TileRowKey(TileRegion.HAND, player.id, null), arrangement.getValue(tile.id).row) }
     }
 
-    /** 正要交給其他玩家的牌背面朝上、在手牌前方的走道置中排成一列，其他移出的牌照舊正面朝上擺在桌角。 */
+    /** 正要交給其他玩家的牌背面朝上、與牌牆同樣擺法，在手牌前方的走道置中排成一列，其他移出的牌照舊正面朝上擺在桌角。 */
     @Test
     fun `passing area tiles lie face down in the lane in front of the hand`() {
         val passing = List(3) { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Bamboo, it + 1)) }
@@ -82,7 +82,7 @@ class TableTileArrangementTest {
 
         passing.forEachIndexed { index, tile ->
             val arranged = arrangement.getValue(tile.id)
-            assertTrue(arranged.inPassingLane)
+            assertEquals(MahjongTileTableLayout.passingLane(input.controllerX, input.controllerZ), arranged.passingLane)
             assertEquals(TilePose.FACE_DOWN, arranged.pose)
             assertEquals(TileRowKey(TileRegion.SET_ASIDE, player.id, PASSING_AREA), arranged.row)
             val expected = MahjongTileTableLayout.passingLanePlacement(
@@ -97,6 +97,7 @@ class TableTileArrangementTest {
                 tileIndex = index,
             )
             assertEquals(expected, arranged.placement)
+            assertEquals(arrangement.getValue(standing.first().id).placement.yaw, arranged.placement.yaw, "Lane tiles run their short edge along the lane like the wall.")
         }
         val lane = arrangement.getValue(passing[1].id).placement
         val hand = arrangement.getValue(standing.first().id).placement
@@ -105,7 +106,7 @@ class TableTileArrangementTest {
             message = "The lane lies between the hand and the table centre.",
         )
         val other = arrangement.getValue(setAside.id)
-        assertEquals(false, other.inPassingLane)
+        assertEquals(null, other.passingLane)
         assertEquals(TilePose.FACE_UP, other.pose)
     }
 

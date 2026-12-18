@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.path.TileWallMotionSegment
+
 /** 牌牆路徑規劃的強型別結果。 */
 sealed interface TileWallMotionPathDecision {
     /**

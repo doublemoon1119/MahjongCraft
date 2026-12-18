@@ -41,13 +41,11 @@ class TileMotionAnimation(
             )
         }
 
-        // 對稱拋物線的位移使用 ease-out，固定速度時線性前進；「提起、橫移、放下」的橫移在中段以先慢後快再慢的曲線完成，高度在前後兩段
+        // 對稱拋物線的位移使用 ease-out；「提起、橫移、放下」的橫移在中段以先慢後快再慢的曲線完成，高度在前後兩段
         // 提起與放下。姿態旋轉預設線性內插，只有 [TileMotionAnimationSpec.easeRotation] 為 true 時才使用相同的進度。
         val remaining = 1.0 - progress
         val easedProgress = if (spec.liftCarryLower) {
             smoothStep((progress - CARRY_START) / (CARRY_END - CARRY_START))
-        } else if (spec.constantSpeed) {
-            progress
         } else {
             1.0 - remaining * remaining
         }

@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationSte
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.TileWallMotionPathPlanner
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -175,11 +176,20 @@ object MahjongTileMotionTimings {
     /** 同一排內越過其他牌的時長：提起、沿上緣滑行、落下插入。 */
     const val ROW_ARC_DURATION_TICKS: Int = 12
 
-    /** 牌從一位玩家的走道移到另一位玩家走道的時長。繞過桌角與越過桌子中央都用這個時長，路線約為桌子寬度。 */
-    const val PASS_DURATION_TICKS: Int = 20
+    /** 牌在手牌與走道之間移動時，原地蓋下或翻開的時長。 */
+    const val LANE_TURN_DURATION_TICKS: Int = 5
 
-    /** 牌交給對家時從桌子中央上方越過的拋物線頂點高度，高過牌牆與桌子中央的物件。以標準大小的牌計算。 */
-    const val PASS_OVER_TABLE_HEIGHT: Double = 0.4
+    /** 牌在手牌與走道之間以弧線移動的時長。 */
+    const val LANE_ARC_DURATION_TICKS: Int = 10
+
+    /** 交給其他玩家的牌從走道升起或落下的時長。 */
+    const val PASS_LIFT_DURATION_TICKS: Int = 4
+
+    /** 交給其他玩家的牌升起的高度，高過牌牆。以標準大小的牌計算。 */
+    const val PASS_LIFT_HEIGHT: Double = 0.2
+
+    /** 交給其他玩家的牌在空中滑行時，每移動一個世界方塊所需的 tick 數：牌牆滑行的兩倍快。 */
+    const val PASS_TICKS_PER_BLOCK: Double = TileWallMotionPathPlanner.TICKS_PER_BLOCK / 2.0
 
     /**
      * 胡牌展示中，手牌瞬間整理到位後、開始倒牌流程前的短暫等待。

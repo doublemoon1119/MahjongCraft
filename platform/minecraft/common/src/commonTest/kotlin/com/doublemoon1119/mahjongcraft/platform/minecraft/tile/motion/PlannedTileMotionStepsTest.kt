@@ -6,7 +6,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationSte
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.MahjongAnimationSounds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.PassingLane
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileRowKey
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -19,7 +21,7 @@ class PlannedTileMotionStepsTest {
     fun `draw lifts hides moves and drops with the draw sound`() {
         val motion = motion(TileMotionKind.DRAW, TileRegion.WALL, TileRegion.DRAWN, TilePose.FACE_DOWN, TilePose.UPRIGHT)
         val peakY = FROM.y + MahjongTileMotionTimings.DRAW_LIFT_HEIGHT
-        val end = START + TableStepMotionPlanner.durationTicks(TileMotionKind.DRAW)
+        val end = START + TableStepMotionPlanner.durationTicks(motion)
 
         assertEquals(
             expected = listOf(
@@ -99,38 +101,85 @@ class PlannedTileMotionStepsTest {
         assertEquals(1, melds.count { meld -> steps.getValue(meld.tileId).any { it is AnimationStep.PlaySound } })
     }
 
-    /** 交給相鄰玩家：以固定速度沿自己的走道滑到桌角，再轉向沿對方的走道滑到定位，兩段時長依距離分配。 */
+    /** 放到走道上：原地蓋下，再以拋物線移到走道上，沒有落地聲。 */
     @Test
-    fun `passing to a neighbour turns at the corner of the two lanes`() {
-        val from = MahjongTileWallPlacement(0.2, 1.0, LANE, 90.0f)
-        val to = MahjongTileWallPlacement(LANE, 1.0, -0.3, 0.0f)
+    fun `moving into the lane turns face down before arcing`() {
+        val motion = motion(TileMotionKind.INTO_LANE, TileRegion.HAND, TileRegion.SET_ASIDE, TilePose.UPRIGHT, TilePose.FACE_DOWN)
 
-        val steps = PlannedTileMotionSteps.steps(passMotion(from, to), START, MahjongTileSize.BASE)
+        val steps = PlannedTileMotionSteps.steps(motion, START, MahjongTileSize.BASE)
 
-        val corner = steps.filterIsInstance<AnimationStep.Teleport>().first()
-        assertEquals(LANE to LANE, corner.x to corner.z)
-        val (toCorner, alongLane) = steps.filterIsInstance<AnimationStep.PlayMotion>()
-        assertEquals(MahjongTileMotionTimings.PASS_DURATION_TICKS, toCorner.durationTicks + alongLane.durationTicks)
-        assertTrue(toCorner.durationTicks < alongLane.durationTicks, "The tile is closer to the corner than to its place in the other lane.")
-        assertTrue(toCorner.constantSpeed && alongLane.constantSpeed)
-        assertEquals(0.2 - LANE, toCorner.startOffsetX, TOLERANCE)
-        assertEquals(LANE + 0.3, alongLane.startOffsetZ, TOLERANCE)
-        assertEquals(90.0f, alongLane.startYawOffsetDegrees)
+        val (turn, arc) = steps.filterIsInstance<AnimationStep.PlayMotion>()
+        assertEquals(FROM.x, steps.filterIsInstance<AnimationStep.Teleport>().first().x)
+        assertEquals(TilePose.UPRIGHT.rotationDegrees to TilePose.FACE_DOWN.rotationDegrees, turn.startPoseRotationDegrees to turn.endPoseRotationDegrees)
+        assertEquals(0.0, turn.startOffsetX)
+        assertEquals(TilePose.FACE_DOWN.rotationDegrees, arc.startPoseRotationDegrees)
+        assertEquals(MahjongTileMotionTimings.rowArcHeight(MahjongTileSize.BASE), arc.arcHeight, TOLERANCE)
+        assertEquals(FROM.x - TO.x, arc.startOffsetX, TOLERANCE)
+        assertEquals(TableStepMotionPlanner.durationTicks(motion), turn.durationTicks + arc.durationTicks)
         assertTrue(steps.none { it is AnimationStep.PlaySound })
     }
 
-    /** 交給對家：兩條走道平行，從桌子中央上方以拋物線越過。 */
+    /** 放回手牌：背面朝上以拋物線移到手牌的位置，再原地翻開。 */
     @Test
-    fun `passing across the table arcs over the centre`() {
-        val from = MahjongTileWallPlacement(0.2, 1.0, LANE, 90.0f)
-        val to = MahjongTileWallPlacement(-0.2, 1.0, -LANE, 270.0f)
+    fun `moving out of the lane arcs before turning upright`() {
+        val motion = motion(TileMotionKind.OUT_OF_LANE, TileRegion.SET_ASIDE, TileRegion.HAND, TilePose.FACE_DOWN, TilePose.UPRIGHT)
 
-        val motion = PlannedTileMotionSteps.steps(passMotion(from, to), START, MahjongTileSize.BASE).filterIsInstance<AnimationStep.PlayMotion>().single()
+        val (arc, turn) = PlannedTileMotionSteps.steps(motion, START, MahjongTileSize.BASE).filterIsInstance<AnimationStep.PlayMotion>()
 
-        assertEquals(MahjongTileMotionTimings.PASS_DURATION_TICKS, motion.durationTicks)
-        assertEquals(MahjongTileMotionTimings.PASS_OVER_TABLE_HEIGHT, motion.arcHeight, TOLERANCE)
-        assertEquals(2 * LANE, motion.startOffsetZ, TOLERANCE)
-        assertEquals(null, PlannedTileMotionSteps.laneCorner(from, to))
+        assertEquals(TilePose.FACE_DOWN.rotationDegrees to TilePose.FACE_DOWN.rotationDegrees, arc.startPoseRotationDegrees to arc.endPoseRotationDegrees)
+        assertEquals(FROM.z - TO.z, arc.startOffsetZ, TOLERANCE)
+        assertEquals(TilePose.FACE_DOWN.rotationDegrees to TilePose.UPRIGHT.rotationDegrees, turn.startPoseRotationDegrees to turn.endPoseRotationDegrees)
+        assertEquals(0.0, turn.startOffsetZ)
+    }
+
+    /** 交給相鄰玩家：原地升起，在空中沿走道繞過兩條走道相交的桌角，到對方的走道上落下；朝向只在桌角轉動。 */
+    @Test
+    fun `passing to a neighbour lifts, rounds the shared corner and drops`() {
+        val from = MahjongTileWallPlacement(0.2, 1.0, LANE, 0.0f)
+        val to = MahjongTileWallPlacement(-LANE, 1.0, 0.2, 90.0f)
+        val motion = passMotion(from, to)
+
+        val steps = PlannedTileMotionSteps.steps(motion, START, MahjongTileSize.BASE)
+
+        val motions = steps.filterIsInstance<AnimationStep.PlayMotion>()
+        val liftHeight = MahjongTileMotionTimings.PASS_LIFT_HEIGHT
+        assertEquals(-liftHeight, motions.first().startOffsetY, TOLERANCE)
+        assertEquals(liftHeight, motions.last().startOffsetY, TOLERANCE)
+        assertEquals(TableStepMotionPlanner.durationTicks(motion), motions.sumOf { it.durationTicks })
+        val airborne = steps.filterIsInstance<AnimationStep.Teleport>().drop(1).dropLast(1)
+        assertTrue(airborne.all { abs(it.y - (1.0 + liftHeight)) < TOLERANCE }, "The tile slides at one height in the air.")
+        assertTrue(airborne.all { it.x <= 0.2 + TOLERANCE && it.z >= 0.2 - TOLERANCE }, "The tile rounds the corner between the two lanes.")
+        assertTrue(airborne.filter { it.z == LANE }.all { it.yaw == 0.0f }, "The tile keeps its yaw along its own lane.")
+        assertEquals(to, steps.filterIsInstance<AnimationStep.Teleport>().last().let { MahjongTileWallPlacement(it.x, it.y, it.z, it.yaw) })
+        assertTrue(steps.none { it is AnimationStep.PlaySound })
+    }
+
+    /** 交給對家：與交給相鄰玩家同一個方向繞過兩個桌角，中間沿第三家的走道前進。 */
+    @Test
+    fun `passing across the table rounds two corners in one direction`() {
+        val from = MahjongTileWallPlacement(0.2, 1.0, LANE, 0.0f)
+        val to = MahjongTileWallPlacement(-0.2, 1.0, -LANE, 180.0f)
+        val neighbour = passMotion(from, MahjongTileWallPlacement(-LANE, 1.0, 0.2, 90.0f))
+        val across = passMotion(from, to)
+
+        val airborne = PlannedTileMotionSteps.steps(across, START, MahjongTileSize.BASE).filterIsInstance<AnimationStep.Teleport>()
+
+        val alongThirdLane = airborne.filter { abs(it.x + LANE) < TOLERANCE }
+        assertTrue(alongThirdLane.isNotEmpty(), "The tile travels along the lane between the two players.")
+        assertTrue(alongThirdLane.all { abs(it.yaw - 90.0f) < YAW_TOLERANCE })
+        assertTrue(airborne.none { it.x > 0.2 + TOLERANCE }, "Both groups circulate in the same direction.")
+        assertTrue(TableStepMotionPlanner.durationTicks(across) > TableStepMotionPlanner.durationTicks(neighbour))
+    }
+
+    /** 交給另一側的相鄰玩家時從另一側的桌角繞過。 */
+    @Test
+    fun `passing to the other neighbour rounds the other corner`() {
+        val from = MahjongTileWallPlacement(0.2, 1.0, LANE, 0.0f)
+        val to = MahjongTileWallPlacement(LANE, 1.0, -0.2, 270.0f)
+
+        val airborne = PlannedTileMotionSteps.steps(passMotion(from, to), START, MahjongTileSize.BASE).filterIsInstance<AnimationStep.Teleport>()
+
+        assertTrue(airborne.all { it.x >= 0.2 - TOLERANCE && it.z >= -0.2 - TOLERANCE })
     }
 
     /** 縮小的牌：摸牌抬起、越過其他牌與翻牌抬起的高度都依牌的高度等比縮小，捨牌拋物線不變。 */
@@ -185,6 +234,7 @@ class PlannedTileMotionStepsTest {
         to = to,
         fromPose = TilePose.FACE_DOWN,
         toPose = TilePose.FACE_DOWN,
+        passingLane = PassingLane(0.0, 0.0),
     )
 
     /** 測試共用的位置與時間。 */
@@ -212,5 +262,8 @@ class PlannedTileMotionStepsTest {
 
         /** 浮點數比較的容許誤差。 */
         const val TOLERANCE: Double = 1e-9
+
+        /** 朝向比較的容許誤差。 */
+        const val YAW_TOLERANCE: Float = 1e-3f
     }
 }

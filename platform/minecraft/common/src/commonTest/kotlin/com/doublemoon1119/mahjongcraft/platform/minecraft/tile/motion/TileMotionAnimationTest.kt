@@ -32,19 +32,6 @@ class TileMotionAnimationTest {
         assertFalse(frame.completed)
     }
 
-    /** 固定速度時位移與朝向隨進度線性前進，沒有 ease-out。 */
-    @Test
-    fun `constant speed moves linearly`() {
-        val linear = TileMotionAnimation(
-            spec = TileMotionAnimationSpec(durationTicks = 20, startPoseRotationDegrees = 0.0f, endPoseRotationDegrees = 0.0f, constantSpeed = true),
-        )
-
-        val frame = linear.frame(elapsedTicks = 5.0, startOffset = DiceAnimationVector(2.0, 0.0, -4.0), startYawOffsetDegrees = 40.0f)
-
-        assertVectorEquals(DiceAnimationVector(1.5, 0.0, -3.0), frame.offset)
-        assertEquals(30.0f, frame.yawOffsetDegrees)
-    }
-
     /** 動畫播完（或超過總長度）應收斂為零位移、終點姿態旋轉角，並標記為已完成。 */
     @Test
     fun `animation completes at zero offset and end pose`() {

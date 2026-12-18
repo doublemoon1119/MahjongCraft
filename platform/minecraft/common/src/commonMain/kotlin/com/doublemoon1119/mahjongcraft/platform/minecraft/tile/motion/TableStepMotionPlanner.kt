@@ -8,9 +8,11 @@ import kotlin.uuid.Uuid
  * 比較前後兩份整桌擺放，決定每張牌在這一步怎麼移動，以及這一步要多久。
  *
  * - 區域改變的牌依來源與目的區域選擇動作。
- * - 牌在不同玩家手牌前方的走道之間移動時交給對方（[TileMotionKind.PASS]）；在自己的手牌與走道之間移動時以弧線提起放下。
+ * - 牌在不同玩家面前的走道之間移動時交給對方（[TileMotionKind.PASS]）；從自己的手牌放到走道上、或從走道放回手牌時，
+ *   以 [TileMotionKind.INTO_LANE] 與 [TileMotionKind.OUT_OF_LANE] 蓋下或翻開並以弧線移動。
+ * - 一步的時長依動作決定：交給其他玩家的牌依路線長度，其他動作依種類固定。
  * - 同一排內換位置的牌，能維持原本前後順序的最多一組牌平移，其餘越過其他牌的牌以弧線從上方越過。
- * - 同一步的動作分成三段依序播放（[TileMotionPhase]）：先離開，再讓位，最後從牌牆摸進來的牌落下。
+ * - 同一步的動作分成三段依序播放（[TileMotionPhase]）：先離開，再讓位，最後從牌牆摸進來或從走道放回手牌的牌落下。
  * - 同一段內的動作同時開始。
  */
 object TableStepMotionPlanner {
@@ -47,17 +49,27 @@ object TableStepMotionPlanner {
                     toPose = after.pose,
                 )
             val kind = kindOf(before, after, after.tileId in sliding) ?: return@mapNotNull null
-            PlannedTileMotion(after.tileId, kind, before.row, after.row, before.placement, after.placement, before.pose, after.pose)
+            PlannedTileMotion(
+                tileId = after.tileId,
+                kind = kind,
+                fromRow = before.row,
+                toRow = after.row,
+                from = before.placement,
+                to = after.placement,
+                fromPose = before.pose,
+                toPose = after.pose,
+                passingLane = if (kind == TileMotionKind.PASS) after.passingLane else null,
+            )
         }
     }
 
     /**
-     * 一個動作播完需要的時間。
+     * 一個動作播完需要的時間。交給其他玩家的牌依路線長度決定，其他動作依種類固定。
      *
-     * @param kind 動作種類。
+     * @param motion 規劃好的動作。
      * @return 動作時長（tick）。
      */
-    fun durationTicks(kind: TileMotionKind): Int = when (kind) {
+    fun durationTicks(motion: PlannedTileMotion): Int = when (motion.kind) {
         TileMotionKind.PLACE -> 0
         TileMotionKind.DROP -> MahjongTileMotionTimings.DRAW_DROP_DURATION_TICKS
         TileMotionKind.DRAW ->
@@ -67,7 +79,9 @@ object TableStepMotionPlanner {
         TileMotionKind.SLIDE -> TileMotionAnimationSpec.DEFAULT_DURATION_TICKS
         TileMotionKind.ARC -> MahjongTileMotionTimings.ROW_ARC_DURATION_TICKS
         TileMotionKind.TURN -> MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS
-        TileMotionKind.PASS -> MahjongTileMotionTimings.PASS_DURATION_TICKS
+        TileMotionKind.INTO_LANE, TileMotionKind.OUT_OF_LANE ->
+            MahjongTileMotionTimings.LANE_TURN_DURATION_TICKS + MahjongTileMotionTimings.LANE_ARC_DURATION_TICKS
+        TileMotionKind.PASS -> PassingLanePath.durationTicks(checkNotNull(motion.from), motion.to, checkNotNull(motion.passingLane))
     }
 
     /**
@@ -77,9 +91,9 @@ object TableStepMotionPlanner {
      * @return 播放的段落。
      */
     fun phaseOf(kind: TileMotionKind): TileMotionPhase = when (kind) {
-        TileMotionKind.PLACE, TileMotionKind.FLIGHT, TileMotionKind.PASS -> TileMotionPhase.DEPART
+        TileMotionKind.PLACE, TileMotionKind.FLIGHT, TileMotionKind.INTO_LANE, TileMotionKind.PASS -> TileMotionPhase.DEPART
         TileMotionKind.SLIDE, TileMotionKind.ARC, TileMotionKind.TURN -> TileMotionPhase.MAKE_ROOM
-        TileMotionKind.DRAW, TileMotionKind.DROP -> TileMotionPhase.ARRIVE
+        TileMotionKind.DRAW, TileMotionKind.DROP, TileMotionKind.OUT_OF_LANE -> TileMotionPhase.ARRIVE
     }
 
     /**
@@ -89,7 +103,7 @@ object TableStepMotionPlanner {
      * @return 各段的開始時間（tick）。
      */
     fun phaseStartTicks(motions: List<PlannedTileMotion>): Map<TileMotionPhase, Int> {
-        val longestByPhase = motions.groupBy { phaseOf(it.kind) }.mapValues { (_, inPhase) -> inPhase.maxOf { durationTicks(it.kind) } }
+        val longestByPhase = motions.groupBy { phaseOf(it.kind) }.mapValues { (_, inPhase) -> inPhase.maxOf { durationTicks(it) } }
         var start = 0
         return TileMotionPhase.entries.associateWith { phase ->
             start.also { start += longestByPhase[phase] ?: 0 }
@@ -102,7 +116,7 @@ object TableStepMotionPlanner {
      * @param motions 同一步的動作。
      * @return 這一步的時長（tick）。沒有動作時為 0。
      */
-    fun stepDurationTicks(motions: List<PlannedTileMotion>): Int = motions.groupBy { phaseOf(it.kind) }.values.sumOf { inPhase -> inPhase.maxOf { durationTicks(it.kind) } }
+    fun stepDurationTicks(motions: List<PlannedTileMotion>): Int = motions.groupBy { phaseOf(it.kind) }.values.sumOf { inPhase -> inPhase.maxOf { durationTicks(it) } }
 
     /**
      * 決定一張已在桌上的牌的動作。
@@ -120,8 +134,9 @@ object TableStepMotionPlanner {
             from == to -> if (from.region in WALL_REGIONS || slides) TileMotionKind.SLIDE else TileMotionKind.ARC
             from.region in WALL_REGIONS && to.region in WALL_REGIONS -> TileMotionKind.SLIDE
             from.region in WALL_REGIONS -> TileMotionKind.DRAW
-            before.inPassingLane && after.inPassingLane && from.ownerId != to.ownerId -> TileMotionKind.PASS
-            (before.inPassingLane || after.inPassingLane) && from.ownerId == to.ownerId -> TileMotionKind.ARC
+            before.passingLane != null && after.passingLane != null && from.ownerId != to.ownerId -> TileMotionKind.PASS
+            before.passingLane == null && after.passingLane != null && from.ownerId == to.ownerId -> TileMotionKind.INTO_LANE
+            before.passingLane != null && after.passingLane == null && from.ownerId == to.ownerId -> TileMotionKind.OUT_OF_LANE
             from.ownerId == to.ownerId && setOf(from.region, to.region) == setOf(TileRegion.HAND, TileRegion.DRAWN) -> TileMotionKind.ARC
             else -> TileMotionKind.FLIGHT
         }

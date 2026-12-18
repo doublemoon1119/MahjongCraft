@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion
 
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.PassingLane
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileRowKey
 import kotlin.uuid.Uuid
 
@@ -16,6 +17,7 @@ import kotlin.uuid.Uuid
  * @property to 這一步結束時的位置。
  * @property fromPose 這一步開始時的姿態。[TileMotionKind.PLACE] 或 [TileMotionKind.DROP] 時為 null。
  * @property toPose 這一步結束時的姿態。
+ * @property passingLane [TileMotionKind.PASS] 沿著繞行的走道。其他動作為 null。
  */
 data class PlannedTileMotion(
     val tileId: Uuid,
@@ -26,4 +28,5 @@ data class PlannedTileMotion(
     val to: MahjongTileWallPlacement,
     val fromPose: TilePose?,
     val toPose: TilePose,
+    val passingLane: PassingLane? = null,
 )

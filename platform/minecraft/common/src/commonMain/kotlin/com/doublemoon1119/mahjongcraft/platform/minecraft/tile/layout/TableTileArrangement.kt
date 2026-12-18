@@ -124,7 +124,7 @@ object TableTileArrangement {
                         tileIndex = laneIndex,
                     ),
                     pose = TilePose.FACE_DOWN,
-                    inPassingLane = true,
+                    passingLane = MahjongTileTableLayout.passingLane(input.controllerX, input.controllerZ),
                 )
             }
             if (input.tileLayout.discardArea == TableDiscardArea.SCATTERED) {

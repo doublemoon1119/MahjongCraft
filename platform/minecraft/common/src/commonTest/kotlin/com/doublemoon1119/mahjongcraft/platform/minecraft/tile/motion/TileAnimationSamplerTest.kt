@@ -43,9 +43,10 @@ class TileAnimationSamplerTest {
     /** 摸牌抬起後隱形，等一下才在目的地出現並落下。聲音只在落地那一刻。 */
     @Test
     fun `draw hides between lifting and dropping`() {
-        val steps = PlannedTileMotionSteps.steps(motion(TileMotionKind.DRAW, TileRegion.WALL, TileRegion.DRAWN), START, MahjongTileSize.BASE)
+        val draw = motion(TileMotionKind.DRAW, TileRegion.WALL, TileRegion.DRAWN)
+        val steps = PlannedTileMotionSteps.steps(draw, START, MahjongTileSize.BASE)
         val hiddenAt = START + MahjongTileMotionTimings.DRAW_LIFT_DURATION_TICKS + MahjongTileMotionTimings.DRAW_SNAP_GAP_TICKS / 2.0
-        val end = START + TableStepMotionPlanner.durationTicks(TileMotionKind.DRAW).toDouble()
+        val end = START + TableStepMotionPlanner.durationTicks(draw).toDouble()
 
         assertTrue(TileAnimationSampler.sample(steps, FROM, TilePose.FACE_DOWN, hiddenAt).invisible)
         assertFalse(TileAnimationSampler.sample(steps, FROM, TilePose.FACE_DOWN, end).invisible)

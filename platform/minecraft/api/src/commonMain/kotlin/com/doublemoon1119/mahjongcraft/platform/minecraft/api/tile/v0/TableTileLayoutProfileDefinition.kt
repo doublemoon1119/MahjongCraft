@@ -10,8 +10,8 @@ import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
  * @property setAsideTileLimit 一位玩家在一局中最多移出手牌、擺在副露後面的牌數，例如台灣麻將的八張花牌。
  * 檢查桌面擺放時用它算出最擠的情況。規則不移出牌時為 `0`。
  * @property passingAreaIds 正在交給其他玩家的牌所在的玩家牌區，例如四川麻將換三張時換出去的牌。
- * - 這些牌區的牌背面朝上橫放在持有人手牌前方、手牌與牌牆之間的走道，不擺在副露後面，也不計入 [setAsideTileLimit]。
- * - 牌從一位玩家的走道移到相鄰玩家的走道時沿桌邊繞過桌角，移到對家時從桌子中央上方越過。
+ * - 這些牌區的牌背面朝上、與牌牆同樣擺法，放在持有人手牌前方、手牌與牌牆之間的走道，不擺在副露後面，也不計入 [setAsideTileLimit]。
+ * - 牌從一位玩家的走道交給其他玩家時升到空中，沿各家走道圍成的一圈繞過桌角，到對方的走道上落下。交給對家時繞過兩個桌角。
  * - 規則應讓這些牌區的牌面不公開。
  */
 data class TableTileLayoutProfileDefinition(

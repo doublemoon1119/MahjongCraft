@@ -469,7 +469,7 @@ class PrivateHandLayout(tileSize: MahjongTileSize) {
          * @param to 新的顯示終點。
          * @param now 本次過渡開始時間。
          * @param ticks 過渡時長。
-         * @param spec 沿用的路線、弧線高度、傾斜、速度與旋轉曲線。為 null 時沒有弧線，直接平移。
+         * @param spec 沿用的路線、弧線高度、傾斜與旋轉曲線。為 null 時沒有弧線，直接平移。
          */
         fun move(
             from: TileDisplayTransform,
@@ -489,7 +489,6 @@ class PrivateHandLayout(tileSize: MahjongTileSize) {
                 easeRotation = spec?.easeRotation ?: false,
                 liftCarryLower = spec?.liftCarryLower ?: false,
                 leanDegrees = spec?.leanDegrees ?: 0.0f,
-                constantSpeed = spec?.constantSpeed ?: false,
             )
         }
 

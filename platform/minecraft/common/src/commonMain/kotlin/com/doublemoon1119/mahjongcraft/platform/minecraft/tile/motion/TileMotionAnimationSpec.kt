@@ -12,7 +12,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion
  * @property easeRotation 姿態旋轉角是否也套用跟位移相同的 ease-out 曲線。
  * @property liftCarryLower 是否走「提起、橫移、放下」的路線，而不是對稱拋物線。
  * @property leanDegrees 「提起、橫移、放下」途中往前進方向傾斜的角度。
- * @property constantSpeed 對稱拋物線的位移與朝向是否以固定速度前進，不套用 ease-out。
  */
 data class TileMotionAnimationSpec(
     val durationTicks: Int = DEFAULT_DURATION_TICKS,
@@ -22,7 +21,6 @@ data class TileMotionAnimationSpec(
     val easeRotation: Boolean = false,
     val liftCarryLower: Boolean = false,
     val leanDegrees: Float = 0.0f,
-    val constantSpeed: Boolean = false,
 ) {
     init {
         require(durationTicks > 0) { "durationTicks must be positive" }

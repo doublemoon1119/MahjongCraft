@@ -94,16 +94,16 @@ class SichuanRuleDecisionResolverTest {
         assertEquals(SichuanRuleDecisionResolver.VOID_SUIT_STEP, resolution.nextStep?.stepId)
     }
 
-    /** 換牌途中先把牌放到自己面前，再移到收牌玩家面前並一起理牌；換牌後面前不留牌。 */
+    /** 換牌途中先把牌放到自己面前，再移到收牌玩家面前，最後收進手牌最右邊，之後才一起理牌；換牌後面前不留牌。 */
     @Test
-    fun `exchange lays the tiles down before passing them to the receiver`() {
+    fun `exchange lays the tiles down, passes them and takes them into the hand before sorting`() {
         val config = SichuanRuleConfig(exchangeDirection = SichuanExchangeDirection.NEXT_PLAYER)
         val state = table()
         val selected = state.players.associate { player -> player.id to bambooOf(state, player.id) }
 
         val resolution = resolver.resolve(state, decision(state, config, selected.mapValues { RuleDecisionSubmission.Tiles(it.value) }), module(config))
 
-        val (laid, passed) = resolution.steps
+        val (laid, passed, received) = resolution.steps
         state.players.forEachIndexed { index, player ->
             val laidPlayer = laid.tableState.players[index]
             assertEquals(selected.getValue(player.id).toList(), exchangeArea(laidPlayer))
@@ -111,9 +111,14 @@ class SichuanRuleDecisionResolverTest {
             assertTrue(laidPlayer.hand.standingTiles.none { it.id in selected.getValue(player.id) })
             val giver = state.players[(index + state.players.size - 1) % state.players.size]
             assertEquals(selected.getValue(giver.id).toList(), exchangeArea(passed.tableState.players[index]))
+            val receivedPlayer = received.tableState.players[index]
+            assertEquals(selected.getValue(giver.id).toList(), receivedPlayer.hand.standingTiles.takeLast(3).map { it.id })
+            assertTrue(receivedPlayer.tileAreas.allTiles.isEmpty())
         }
+        assertEquals(3, resolution.steps.size)
         assertEquals(emptyList(), laid.events)
-        assertEquals(listOf(TableStepEvent.HandsSorted(state.players.mapTo(mutableSetOf()) { it.id })), passed.events)
+        assertEquals(emptyList(), passed.events)
+        assertEquals(listOf(TableStepEvent.HandsSorted(state.players.mapTo(mutableSetOf()) { it.id })), received.events)
         assertTrue(resolution.tableState.players.all { it.tileAreas.allTiles.isEmpty() })
     }
 

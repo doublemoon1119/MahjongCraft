@@ -134,7 +134,7 @@ object SichuanRuleDecisionResolver : RuleDecisionResolver {
         return RuleDecisionResolution(
             tableState = resolved,
             nextStep = nextStepId?.let { step(it, decision.stepIndex + 1, resolved) },
-            steps = if (decision.stepId == EXCHANGE_STEP) exchangeSteps(tableState, decision, offset) else emptyList(),
+            steps = if (decision.stepId == EXCHANGE_STEP) exchangeSteps(tableState, resolved, decision, offset) else emptyList(),
         )
     }
 
@@ -228,14 +228,16 @@ object SichuanRuleDecisionResolver : RuleDecisionResolver {
      * 換牌途中依序呈現的桌況，最後呈現換牌後的桌況：
      *
      * 1. 每位玩家把選出的三張背面朝上放到自己面前。
-     * 2. 這些牌移到收牌玩家面前。各家一起整理手牌，收到的牌進手牌時直接理好。
+     * 2. 這些牌移到收牌玩家面前。
+     * 3. 收牌玩家把這些牌收進手牌，接在立牌最右邊。各家接著整理手牌。
      *
      * @param tableState 選擇前的桌況。
+     * @param exchanged 換牌後、還沒整理手牌的桌況。
      * @param decision 收齊的選擇。
      * @param offset 往後數的位數。
      * @return 途中的桌況。
      */
-    private fun exchangeSteps(tableState: TableState, decision: PendingRuleDecision, offset: Int): List<TableStep> {
+    private fun exchangeSteps(tableState: TableState, exchanged: TableState, decision: PendingRuleDecision, offset: Int): List<TableStep> {
         val players = tableState.players
         val selectedByPlayer = selectedTiles(tableState, decision)
 
@@ -250,10 +252,8 @@ object SichuanRuleDecisionResolver : RuleDecisionResolver {
         )
         return listOf(
             TableStep(staged { index -> players[index] }, emptyList()),
-            TableStep(
-                tableState = staged { index -> players[sourceIndex(index, offset, players.size)] },
-                events = listOf(TableStepEvent.HandsSorted(players.mapTo(mutableSetOf()) { it.id })),
-            ),
+            TableStep(staged { index -> players[sourceIndex(index, offset, players.size)] }, emptyList()),
+            TableStep(exchanged, listOf(TableStepEvent.HandsSorted(players.mapTo(mutableSetOf()) { it.id }))),
         )
     }
 

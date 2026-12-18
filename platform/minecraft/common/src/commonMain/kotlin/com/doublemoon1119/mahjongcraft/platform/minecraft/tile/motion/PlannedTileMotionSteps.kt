@@ -5,13 +5,8 @@ import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.MahjongAnimationSounds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.path.animationSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.hypot
-import kotlin.math.roundToInt
-import kotlin.math.sin
 import kotlin.uuid.Uuid
 
 /**
@@ -19,7 +14,8 @@ import kotlin.uuid.Uuid
  *
  * - 摸牌：抬起後隱形移到新位置再落下。
  * - 拋物線與弧線：一段連續可見的飛行。
- * - 交給其他玩家：相鄰兩家沿走道以固定速度滑到桌角，轉向後沿對方的走道滑到定位；對家從桌子中央上方以拋物線越過。
+ * - 放到走道上：原地蓋下，再以拋物線移到走道上。放回手牌：以拋物線移到手牌的位置，再原地翻開。
+ * - 交給其他玩家：從走道上升起，在空中以牌牆的滑行方式沿走道繞過桌角，到對方的走道上落下，見 [PassingLanePath]。
  * - 平移：沒有弧線。
  * - 翻面：只轉姿態。
  * - 落地聲依目的區域：牌河為捨牌聲，副露與移出區為副露聲，從牌牆摸到立牌或摸牌位為摸牌聲。
@@ -64,7 +60,7 @@ object PlannedTileMotionSteps {
         val fromPose = motion.fromPose ?: toPose
         val liftHeight = MahjongTileMotionTimings.scaledHeight(MahjongTileMotionTimings.DRAW_LIFT_HEIGHT, size)
         val steps = mutableListOf<AnimationStep<TilePose>>(AnimationStep.WaitUntil(startGameTime))
-        val endGameTime = startGameTime + TableStepMotionPlanner.durationTicks(motion.kind)
+        val endGameTime = startGameTime + TableStepMotionPlanner.durationTicks(motion)
         when (motion.kind) {
             TileMotionKind.PLACE, TileMotionKind.DROP -> {
                 steps += AnimationStep.Teleport(to.x, to.y, to.z, to.yaw)
@@ -97,16 +93,29 @@ object PlannedTileMotionSteps {
                 steps += AnimationStep.SetInvisible(false)
                 steps += dropMotion(peakY - to.y, toPose)
             }
+            TileMotionKind.INTO_LANE -> {
+                val origin = checkNotNull(from)
+                steps += turnInPlace(origin, fromPose, toPose)
+                steps += laneArc(origin, to, toPose, size)
+            }
+            TileMotionKind.OUT_OF_LANE -> {
+                val origin = checkNotNull(from)
+                steps += laneArc(origin, to, fromPose, size)
+                steps += turnInPlace(to, fromPose, toPose)
+            }
             TileMotionKind.PASS -> {
+                val liftHeight = MahjongTileMotionTimings.scaledHeight(MahjongTileMotionTimings.PASS_LIFT_HEIGHT, size)
                 steps += AnimationStep.Custom(toPose)
-                steps += passSteps(checkNotNull(from), to, fromPose, toPose, size)
+                PassingLanePath.segments(checkNotNull(from), to, checkNotNull(motion.passingLane), liftHeight).forEach { segment ->
+                    steps += segment.animationSteps(toPose.rotationDegrees)
+                }
             }
             TileMotionKind.FLIGHT, TileMotionKind.SLIDE, TileMotionKind.ARC -> {
                 val origin = checkNotNull(from)
                 steps += AnimationStep.Teleport(to.x, to.y, to.z, to.yaw)
                 steps += AnimationStep.Custom(toPose)
                 steps += AnimationStep.PlayMotion(
-                    durationTicks = TableStepMotionPlanner.durationTicks(motion.kind),
+                    durationTicks = TableStepMotionPlanner.durationTicks(motion),
                     arcHeight = when (motion.kind) {
                         TileMotionKind.FLIGHT -> MahjongTileMotionTimings.DISCARD_ARC_HEIGHT
                         TileMotionKind.ARC -> MahjongTileMotionTimings.rowArcHeight(size)
@@ -129,7 +138,7 @@ object PlannedTileMotionSteps {
             TileMotionKind.TURN -> {
                 steps += AnimationStep.Custom(toPose)
                 steps += AnimationStep.PlayMotion(
-                    durationTicks = TableStepMotionPlanner.durationTicks(motion.kind),
+                    durationTicks = TableStepMotionPlanner.durationTicks(motion),
                     arcHeight = 0.0,
                     startOffsetX = 0.0,
                     startOffsetY = 0.0,
@@ -144,92 +153,55 @@ object PlannedTileMotionSteps {
     }
 
     /**
-     * 交給其他玩家的路線。相鄰兩家的走道相交在桌角：先沿自己的走道滑到桌角，再轉向沿對方的走道滑到定位，兩段以同一個速度前進，
-     * 同一組牌排成一列依序轉過桌角。兩條走道平行（對家）時從桌子中央上方以拋物線越過，橫放的牌轉半圈外觀相同，不另外轉向。
+     * 在 [placement] 原地從 [fromPose] 轉成 [toPose]。
+     *
+     * @param placement 原地的位置。
+     * @param fromPose 開始的姿態。
+     * @param toPose 結束的姿態。
+     * @return 依序播放的步驟。
+     */
+    private fun turnInPlace(placement: MahjongTileWallPlacement, fromPose: TilePose, toPose: TilePose): List<AnimationStep<TilePose>> = listOf(
+        AnimationStep.Teleport(placement.x, placement.y, placement.z, placement.yaw),
+        AnimationStep.Custom(toPose),
+        AnimationStep.PlayMotion(
+            durationTicks = MahjongTileMotionTimings.LANE_TURN_DURATION_TICKS,
+            arcHeight = 0.0,
+            startOffsetX = 0.0,
+            startOffsetY = 0.0,
+            startOffsetZ = 0.0,
+            startPoseRotationDegrees = fromPose.rotationDegrees,
+            endPoseRotationDegrees = toPose.rotationDegrees,
+        ),
+    )
+
+    /**
+     * 在手牌與走道之間以拋物線移動，姿態不變。
      *
      * @param origin 起點。
      * @param to 終點。
-     * @param fromPose 起點姿態。
-     * @param toPose 終點姿態。
-     * @param size 桌上的牌大小，決定越過桌子中央的高度。
+     * @param pose 移動時的姿態。
+     * @param size 桌上的牌大小，決定拋物線的高度。
      * @return 依序播放的步驟。
      */
-    private fun passSteps(
+    private fun laneArc(
         origin: MahjongTileWallPlacement,
         to: MahjongTileWallPlacement,
-        fromPose: TilePose,
-        toPose: TilePose,
+        pose: TilePose,
         size: MahjongTileSize,
-    ): List<AnimationStep<TilePose>> {
-        val duration = MahjongTileMotionTimings.PASS_DURATION_TICKS
-        val corner = laneCorner(origin, to) ?: return listOf(
-            AnimationStep.Teleport(to.x, to.y, to.z, to.yaw),
-            AnimationStep.PlayMotion(
-                durationTicks = duration,
-                arcHeight = MahjongTileMotionTimings.scaledHeight(MahjongTileMotionTimings.PASS_OVER_TABLE_HEIGHT, size),
-                startOffsetX = origin.x - to.x,
-                startOffsetY = origin.y - to.y,
-                startOffsetZ = origin.z - to.z,
-                startPoseRotationDegrees = fromPose.rotationDegrees,
-                endPoseRotationDegrees = toPose.rotationDegrees,
-            ),
-        )
-        val toCorner = hypot(corner.first - origin.x, corner.second - origin.z)
-        val fromCorner = hypot(to.x - corner.first, to.z - corner.second)
-        val firstTicks = (duration * toCorner / (toCorner + fromCorner)).roundToInt().coerceIn(1, duration - 1)
-        return listOf(
-            AnimationStep.Teleport(corner.first, origin.y, corner.second, origin.yaw),
-            AnimationStep.PlayMotion(
-                durationTicks = firstTicks,
-                arcHeight = 0.0,
-                startOffsetX = origin.x - corner.first,
-                startOffsetY = 0.0,
-                startOffsetZ = origin.z - corner.second,
-                startPoseRotationDegrees = fromPose.rotationDegrees,
-                endPoseRotationDegrees = toPose.rotationDegrees,
-                constantSpeed = true,
-            ),
-            AnimationStep.Teleport(to.x, to.y, to.z, to.yaw),
-            AnimationStep.PlayMotion(
-                durationTicks = duration - firstTicks,
-                arcHeight = 0.0,
-                startOffsetX = corner.first - to.x,
-                startOffsetY = origin.y - to.y,
-                startOffsetZ = corner.second - to.z,
-                startPoseRotationDegrees = toPose.rotationDegrees,
-                endPoseRotationDegrees = toPose.rotationDegrees,
-                startYawOffsetDegrees = yawDelta(origin.yaw, to.yaw),
-                constantSpeed = true,
-            ),
-        )
-    }
-
-    /**
-     * 兩條走道在桌角的交點。走道上的牌橫放，長邊順著走道。
-     *
-     * @param origin 起點走道上的牌。
-     * @param to 終點走道上的牌。
-     * @return 交點的世界 X 與 Z。兩條走道平行時為 null。
-     */
-    internal fun laneCorner(origin: MahjongTileWallPlacement, to: MahjongTileWallPlacement): Pair<Double, Double>? {
-        val (originX, originZ) = laneDirection(origin.yaw)
-        val (toX, toZ) = laneDirection(to.yaw)
-        val cross = originX * toZ - originZ * toX
-        if (abs(cross) < PARALLEL_EPSILON) return null
-        val t = ((to.x - origin.x) * toZ - (to.z - origin.z) * toX) / cross
-        return (origin.x + t * originX) to (origin.z + t * originZ)
-    }
-
-    /**
-     * 走道的方向。牌的寬度方向是 (cos yaw, sin yaw)，走道順著與它垂直的長邊。
-     *
-     * @param yaw 走道上的牌的朝向。
-     * @return 水平方向向量的 X 與 Z。
-     */
-    private fun laneDirection(yaw: Float): Pair<Double, Double> {
-        val radians = yaw * PI / HALF_TURN_DEGREES
-        return -sin(radians) to cos(radians)
-    }
+    ): List<AnimationStep<TilePose>> = listOf(
+        AnimationStep.Teleport(to.x, to.y, to.z, to.yaw),
+        AnimationStep.Custom(pose),
+        AnimationStep.PlayMotion(
+            durationTicks = MahjongTileMotionTimings.LANE_ARC_DURATION_TICKS,
+            arcHeight = MahjongTileMotionTimings.rowArcHeight(size),
+            startOffsetX = origin.x - to.x,
+            startOffsetY = origin.y - to.y,
+            startOffsetZ = origin.z - to.z,
+            startPoseRotationDegrees = pose.rotationDegrees,
+            endPoseRotationDegrees = pose.rotationDegrees,
+            startYawOffsetDegrees = yawDelta(origin.yaw, to.yaw),
+        ),
+    )
 
     /**
      * 起點朝向相對終點朝向的最短角差，供動畫從起點朝向轉到終點朝向。
@@ -255,7 +227,9 @@ object PlannedTileMotionSteps {
         } else {
             sound(MahjongAnimationSounds.TILE_MELD_LAND, MELD_LAND_VOLUME, 1.0f, gameTime)
         }
-        TileMotionKind.PLACE, TileMotionKind.SLIDE, TileMotionKind.ARC, TileMotionKind.TURN, TileMotionKind.PASS -> null
+        TileMotionKind.PLACE, TileMotionKind.SLIDE, TileMotionKind.ARC, TileMotionKind.TURN, TileMotionKind.INTO_LANE, TileMotionKind.PASS,
+        TileMotionKind.OUT_OF_LANE,
+        -> null
     }
 
     /**
@@ -303,9 +277,6 @@ object PlannedTileMotionSteps {
 
     /** 牌落到副露區或移出區的音量。 */
     private const val MELD_LAND_VOLUME = 1.1f
-
-    /** 判斷兩條走道平行的誤差。 */
-    private const val PARALLEL_EPSILON = 1e-6
 
     /** 半圈的角度。 */
     private const val HALF_TURN_DEGREES = 180.0

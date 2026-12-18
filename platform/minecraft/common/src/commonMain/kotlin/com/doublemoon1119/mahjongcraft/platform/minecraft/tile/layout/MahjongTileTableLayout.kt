@@ -24,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTil
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout.rotateForFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout.rotateForSide
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.PassingLane
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.shortestYawDeltaDegrees
 import kotlin.math.PI
 import kotlin.math.abs
@@ -1122,8 +1123,8 @@ object MahjongTileTableLayout {
     }
 
     /**
-     * 正要交給其他玩家的牌在持有人走道上的世界座標：背面朝上橫放在手牌前方、手牌與牌牆之間，整排以座位中央置中，
-     * 牌的長邊順著走道。
+     * 正要交給其他玩家的牌在持有人走道上的世界座標：背面朝上放在手牌前方、手牌與牌牆之間，整排以座位中央置中，
+     * 牌的擺法與牌牆相同，短邊順著走道。
      *
      * @param controllerX 麻將桌 controller 的世界 X 座標。
      * @param controllerY 麻將桌 controller 的世界 Y 座標。
@@ -1156,20 +1157,29 @@ object MahjongTileTableLayout {
             tableFacing = tableFacing,
             seatLayout = seatLayout,
             seatIndex = seatIndex,
-            x = (tileIndex - (tileCount - 1) / 2.0) * (size.height + size.padding),
+            x = (tileIndex - (tileCount - 1) / 2.0) * stackStep(size),
             y = 0.0,
             z = passingLaneZ(size),
-            isSidewaysTile = true,
+            isSidewaysTile = false,
         )
     }
 
     /**
-     * 走道上橫放的牌中心的局部 Z：緊貼手牌列靠桌心的那一側，手牌推倒時也不會碰到。
+     * 走道所圍的桌心。
+     *
+     * @param controllerX 麻將桌 controller 的世界 X 座標。
+     * @param controllerZ 麻將桌 controller 的世界 Z 座標。
+     * @return 走道。
+     */
+    internal fun passingLane(controllerX: Int, controllerZ: Int): PassingLane = PassingLane(controllerX + BLOCK_CENTER, controllerZ + BLOCK_CENTER)
+
+    /**
+     * 走道上的牌中心的局部 Z：緊貼直立手牌靠桌心的那一側。換牌時手牌直立，不會碰到。
      *
      * @param size 牌的尺寸。
      * @return 局部 Z。
      */
-    internal fun passingLaneZ(size: MahjongTileSize): Double = handRowBand(size).left - size.width / 2.0 - size.padding
+    internal fun passingLaneZ(size: MahjongTileSize): Double = handEdgeOffset(size) - size.depth / 2.0 - size.padding - size.height / 2.0
 
     /**
      * 標準 17 墩牌牆中段的外緣還要再往桌心移動多少才不碰到走道上的牌，以標準大小的牌計算，與
@@ -1180,7 +1190,7 @@ object MahjongTileTableLayout {
      */
     internal fun passingLaneWallShortfall(tileLayout: TableTileLayoutProfile): Double {
         val size = tileLayout.tileSize
-        val laneInnerEdge = passingLaneZ(size) - size.width / 2.0
+        val laneInnerEdge = passingLaneZ(size) - size.height / 2.0
         return (wallOuterFace(STANDARD_WALL_STACKS_PER_SIDE, tileLayout) - laneInnerEdge) / tileLayout.tileScale
     }
 

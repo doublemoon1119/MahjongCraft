@@ -2,8 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.shortestYawDeltaDegrees
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.TileWallMotionSegment
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.path.TileWallMotionSegment
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.path.animationSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.TileWallTransitionMotionPlan
 import kotlin.uuid.Uuid
 
@@ -50,27 +50,5 @@ object TileWallTransitionAnimationCompiler {
     fun compileMotion(
         segments: List<TileWallMotionSegment>,
         pose: MahjongTilePose,
-    ): List<AnimationStep<MahjongTilePose>> = segments.flatMap { segment -> segment.toAnimationSteps(pose) }
-
-    /**
-     * 將一段真實世界路徑轉成「設定終點後由起點 offset 播放」的既有 motion 格式。
-     *
-     * @param pose 此路徑保持的牌姿態。
-     * @return 先定位終點再由起點 offset 播放的步驟。
-     */
-    private fun TileWallMotionSegment.toAnimationSteps(
-        pose: MahjongTilePose,
-    ): List<AnimationStep<MahjongTilePose>> = listOf(
-        AnimationStep.Teleport(end.x, end.y, end.z, end.yaw),
-        AnimationStep.PlayMotion(
-            durationTicks = durationTicks,
-            arcHeight = 0.0,
-            startOffsetX = start.x - end.x,
-            startOffsetY = start.y - end.y,
-            startOffsetZ = start.z - end.z,
-            startPoseRotationDegrees = pose.rotationDegrees,
-            endPoseRotationDegrees = pose.rotationDegrees,
-            startYawOffsetDegrees = shortestYawDeltaDegrees(end.yaw, start.yaw),
-        ),
-    )
+    ): List<AnimationStep<MahjongTilePose>> = segments.flatMap { segment -> segment.animationSteps(pose.rotationDegrees) }
 }
