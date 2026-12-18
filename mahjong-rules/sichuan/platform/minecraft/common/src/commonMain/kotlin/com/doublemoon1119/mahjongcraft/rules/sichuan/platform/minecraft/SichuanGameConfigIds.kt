@@ -11,7 +11,7 @@ object SichuanGameConfigIds {
     /** 棄三張玩法的欄位值。 */
     const val VARIANT_DISCARD_THREE: String = "mahjongcraft:sichuan/config/variant/discard_three"
 
-    /** 不換牌玩法的欄位值。 */
+    /** 不換三張玩法的欄位值。 */
     const val VARIANT_NO_EXCHANGE: String = "mahjongcraft:sichuan/config/variant/no_exchange"
 
     /** 換三張玩法，也是標準玩法。 */
@@ -20,7 +20,7 @@ object SichuanGameConfigIds {
     /** 棄三張玩法。 */
     const val DISCARD_THREE_VARIANT: String = "mahjongcraft:sichuan/config/discard_three_variant"
 
-    /** 不換牌玩法。 */
+    /** 不換三張玩法。 */
     const val NO_EXCHANGE_VARIANT: String = "mahjongcraft:sichuan/config/no_exchange_variant"
 
     /** 局數欄位。 */

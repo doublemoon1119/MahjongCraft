@@ -36,7 +36,7 @@ class SichuanRuleConfigTest {
         assertTrue(config.voidSuitRequired)
     }
 
-    /** 不換牌時照設定決定是否定缺。 */
+    /** 不換三張時照設定決定是否定缺。 */
     @Test
     fun `no exchange keeps the void suit setting`() {
         assertFalse(SichuanRuleConfig(variant = SichuanVariant.NO_EXCHANGE, voidSuit = false).voidSuitRequired)

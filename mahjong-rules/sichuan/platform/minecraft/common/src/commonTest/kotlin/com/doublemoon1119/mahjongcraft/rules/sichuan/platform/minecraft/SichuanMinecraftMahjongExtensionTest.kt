@@ -103,7 +103,7 @@ class SichuanMinecraftMahjongExtensionTest {
         assertEquals(expected = true, actual = rule.voidSuit)
     }
 
-    /** 玩法依序是換三張、棄三張、不換牌；預設設定是換三張，不顯示成通用的「標準」。 */
+    /** 玩法依序是換三張、棄三張、不換三張；預設設定是換三張，不顯示成通用的「標準」。 */
     @Test
     fun `the exchange three variant is the standard variant`() {
         val presentation = sichuanGameConfigPresentation()

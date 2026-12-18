@@ -38,7 +38,7 @@ import kotlin.uuid.Uuid
 class SichuanRuleDecisionResolverTest {
     private val resolver = SichuanRuleDecisionResolver
 
-    /** 每種玩法從各自的第一個步驟開始。不換牌也不定缺時沒有選擇。 */
+    /** 每種玩法從各自的第一個步驟開始。不換三張也不定缺時沒有選擇。 */
     @Test
     fun `each variant starts with its own step`() {
         val state = table()

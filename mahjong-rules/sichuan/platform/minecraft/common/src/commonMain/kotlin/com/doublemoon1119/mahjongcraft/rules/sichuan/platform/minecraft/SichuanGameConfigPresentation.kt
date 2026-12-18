@@ -25,7 +25,7 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.text.Sic
 /**
  * 四川麻將設定畫面的 schema。共用流程欄位由 registry 登記時附加。
  *
- * 標準玩法是換三張，以規則登記的玩法顯示；另有棄三張與不換牌兩種玩法。棄三張固定不承認七對、必須定缺；不換牌的玩法沒有換牌方向。
+ * 標準玩法是換三張，以規則登記的玩法顯示；另有棄三張與不換三張兩種玩法。棄三張固定不承認七對、必須定缺；不換三張的玩法沒有換牌方向。
  */
 internal fun sichuanGameConfigPresentation(): GameConfigPresentationDefinition = GameConfigPresentationDefinition(
     ruleModuleId = SichuanRuleModuleIds.SICHUAN,
@@ -224,7 +224,7 @@ internal fun sichuanGameConfigPresentation(): GameConfigPresentationDefinition =
     ),
 )
 
-/** 棄三張與不換牌的玩法沒有換牌，方向固定為依骰子決定。 */
+/** 棄三張與不換三張的玩法沒有換牌，方向固定為依骰子決定。 */
 private val NO_EXCHANGE_DIRECTION = GameConfigLockedField(
     value = GameConfigPresentationValue.ChoiceValue(SichuanGameConfigIds.EXCHANGE_DIRECTION_RANDOM),
     reasonTranslationKey = SichuanGameConfigTranslationKeys.LOCKED_NO_EXCHANGE,

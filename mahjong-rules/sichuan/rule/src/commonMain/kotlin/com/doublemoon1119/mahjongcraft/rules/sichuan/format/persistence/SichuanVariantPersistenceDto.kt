@@ -12,6 +12,6 @@ enum class SichuanVariantPersistenceDto {
     /** 棄三張。 */
     DISCARD_THREE,
 
-    /** 不換牌。 */
+    /** 不換三張。 */
     NO_EXCHANGE,
 }
