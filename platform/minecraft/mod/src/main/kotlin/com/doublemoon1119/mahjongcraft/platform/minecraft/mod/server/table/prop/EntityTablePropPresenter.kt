@@ -96,7 +96,7 @@ class EntityTablePropPresenter(
         findManagedProps(world, tableId, matchId, scene.tableLocation.toBlockPos()).forEach { prop ->
             val target = prop.target() ?: return@forEach
             val dimensions = kindRegistry.definitions[target.kind]?.dimensionsAt(scene.tileLayout.tileScale) ?: return@forEach
-            if (intersectsTablePropCenter(scene.tableLocation, target, dimensions, scene.tileLayout.tileSize)) prop.entity.discard()
+            if (intersectsTablePropCenter(scene.tableLocation, target, dimensions, scene.tileLayout)) prop.entity.discard()
         }
     }
 
@@ -131,7 +131,7 @@ class EntityTablePropPresenter(
                 return fail(presentation, world, existing, spawned, "Table prop is outside the supported search area")
             }
             val targets = plannedTargets.filterNot { target ->
-                hasActiveCenterReservation(presentation.tableId, presentation.matchId) && intersectsTablePropCenter(presentation.tableLocation, target, kindRegistry.definitions.getValue(target.kind).dimensionsAt(presentation.tileLayout.tileScale), presentation.tileLayout.tileSize)
+                hasActiveCenterReservation(presentation.tableId, presentation.matchId) && intersectsTablePropCenter(presentation.tableLocation, target, kindRegistry.definitions.getValue(target.kind).dimensionsAt(presentation.tileLayout.tileScale), presentation.tileLayout)
             }
             val applied = updateTablePropScene(
                 targets = targets,

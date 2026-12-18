@@ -19,6 +19,8 @@ import kotlin.uuid.Uuid
  * @property wallProjection 牌牆格位投影到這張桌子的方式。沒有實體牌牆時為 null，牌牆的牌只有正面朝上的公開牌排在桌子中央。
  * @property wallClearance 牌牆在這一局剩下時間裡可能佔到的範圍，各座位的牌列依此讓開牌牆。沒有實體牌牆時為 null。
  * @property faceUpWallTileIds 牌牆與保留區中正面朝上的公開牌。
+ * @property faceUpWallTileLimit 規則宣告一局最多同時翻開幾張牌山的牌，見
+ * [com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule.maxFaceUpWallTileCount]。散放的牌河依此在桌子中央留位。
  * @property unsortedTileIds 直接補進立牌、還沒理過的牌，依補進的順序排列。
  * @property standingOrderPublic 立牌順序是否可以公開，例如牌譜回放。為 true 時直立的牌也照桌況中的立牌順序排列。
  */
@@ -34,6 +36,7 @@ data class TableTileArrangementInput(
     val wallProjection: MahjongTileWallProjectionContext?,
     val wallClearance: MahjongTableWallClearance?,
     val faceUpWallTileIds: Set<Uuid>,
+    val faceUpWallTileLimit: Int = 0,
     val unsortedTileIds: List<Uuid> = emptyList(),
     val standingOrderPublic: Boolean = false,
 ) {

@@ -209,6 +209,16 @@ interface MahjongRuleModule<T : MahjongRuleConfig> {
     fun createPhysicalWallLayoutPolicy(): PhysicalWallLayoutPolicy? = ContinuousPhysicalWallLayoutPolicy
 
     /**
+     * 一局之中，牌山與保留區最多同時有幾張正面朝上的公開牌，例如日麻開局翻開的寶牌指示牌加上每次開槓追加的。
+     *
+     * 平台依這個數字在開局前就替這些牌在桌面上留好位置，不必等牌翻開才挪動其他牌。實際翻開的牌超過這個數字時，平台可能拒絕擺放。
+     * 張數可以依規則配置而不同。
+     *
+     * @return 最多同時翻開的張數。不翻開牌山的牌時為 `0`。
+     */
+    fun maxFaceUpWallTileCount(): Int = 0
+
+    /**
      * 建立目前規則用於一般牌面比較的解讀 policy。
      *
      * 沒有規則特有等價牌面的模組可使用預設原樣實作。共用流程不得自行判斷特定 extension ID。

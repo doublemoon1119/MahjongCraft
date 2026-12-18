@@ -1417,6 +1417,7 @@ public abstract interface class com/doublemoon1119/mahjongcraft/logic/module/Mah
 	public fun getSupportedAutomaticControlIds ()Ljava/util/Set;
 	public abstract fun getTileOrder ()Lcom/doublemoon1119/mahjongcraft/logic/base/TileOrder;
 	public fun isBonusTile (Lcom/doublemoon1119/mahjongcraft/logic/base/TileFaceView;Ljava/util/List;)Z
+	public fun maxFaceUpWallTileCount ()I
 	public fun onMeldCompleted (Lcom/doublemoon1119/mahjongcraft/logic/module/MeldCompletedContext;)Ljava/util/Map;
 	public fun onPlayerDeclinedWin (Lcom/doublemoon1119/mahjongcraft/logic/table/MahjongPlayer;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;
 	public fun onPlayerDiscarded (Lcom/doublemoon1119/mahjongcraft/logic/table/MahjongPlayer;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;

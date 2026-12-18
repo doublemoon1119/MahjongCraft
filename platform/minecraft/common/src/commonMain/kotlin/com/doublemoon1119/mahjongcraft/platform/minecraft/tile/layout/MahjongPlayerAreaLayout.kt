@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.platform.PublicHandOrder
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableAddedKanPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableDiscardArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableMeldArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.meldDisplayDirection
@@ -170,7 +171,14 @@ object MahjongPlayerAreaLayout {
         val items = melds.mapIndexed { index, meld -> AreaItem(meldGroup(meld, tileLayout, playerCount), meldIndex = index) } +
             List(setAsideTileCount) { AreaItem(listOf(PlannedSlot(tileId = null, isSideways = false, size = size)), meldIndex = null) }
         val placed = when (tileLayout.meldArea) {
-            TableMeldArea.CORNER -> cornerPlan(items, size, standingTileCount, handSpan, wall?.footprints.orEmpty() + others.footprints)
+            TableMeldArea.CORNER -> cornerPlan(
+                items = items,
+                size = size,
+                standingTileCount = standingTileCount,
+                handSpan = handSpan,
+                wall = wall,
+                blockers = wall?.footprints.orEmpty() + others.footprints + listOfNotNull(scatteredRiver(tileLayout, wall)),
+            )
             TableMeldArea.BETWEEN_WALL_AND_HAND -> frontPlan(items, tileLayout, wall, others, standingTileCount, handSpan)
         }
         return AreaPlan(
@@ -181,11 +189,12 @@ object MahjongPlayerAreaLayout {
     }
 
     /**
-     * 桌角副露：從桌角往手牌方向排開，貼齊桌緣。手牌碰到桌角區時往左讓。
+     * 桌角副露：從桌角往手牌方向排開，貼齊桌緣。手牌碰到桌角區時往左讓。牌牆伸進桌角時（例如斜擺或超出轉角的牌牆），整個桌角區
+     * 從桌角往手牌方向讓開，見 [cornerStart]。
      *
      * 排成一列時手牌放不下，依序改用下面的排法，用第一個手牌放得下的：
      * 1. 從最後面的項目起（先是移出的牌，再來是最後宣告的副露），逐項移到副露前面（靠桌子中央）的第二列，第二列從桌角起排；
-     * 2. 第二列會碰到牌牆或其他座位的牌時不用第二列，改從最後面的項目起逐項疊在自己的牌上面。
+     * 2. 第二列會碰到牌牆、其他座位的牌或散放的牌河時不用第二列，改從最後面的項目起逐項疊在自己的牌上面。
      *
      * 都放不下時用手牌最寬鬆的排法。
      *
@@ -193,20 +202,24 @@ object MahjongPlayerAreaLayout {
      * @param size 牌的尺寸。
      * @param standingTileCount 站立的手牌張數。
      * @param handSpan 手牌列可用的範圍。
-     * @param blockers 第二列要避開的牌牆與其他座位的牌。
+     * @param wall 從這個座位看出去，牌牆在這一局剩下時間裡可能佔到的範圍。沒有實體牌牆時為 null。
+     * @param blockers 第二列要避開的牌牆、其他座位的牌與散放的牌河。
      * @return 以局部座標表示的排法。
      */
+    @Suppress("LongParameterList")
     private fun cornerPlan(
         items: List<AreaItem>,
         size: MahjongTileSize,
         standingTileCount: Int,
         handSpan: RowSpan,
+        wall: MahjongSeatWallClearance?,
         blockers: List<SeatWallFootprint>,
     ): PlacedItems {
+        val start = cornerStart(items, size, wall)
         val candidates = buildList {
-            add(cornerArrangement(items, size, bottomCount = items.size, secondRow = true))
-            (items.size - 1 downTo 1).forEach { add(cornerArrangement(items, size, bottomCount = it, secondRow = true)) }
-            (items.size - 1 downTo 1).forEach { add(cornerArrangement(items, size, bottomCount = it, secondRow = false)) }
+            add(cornerArrangement(items, size, start, bottomCount = items.size, secondRow = true))
+            (items.size - 1 downTo 1).forEach { add(cornerArrangement(items, size, start, bottomCount = it, secondRow = true)) }
+            (items.size - 1 downTo 1).forEach { add(cornerArrangement(items, size, start, bottomCount = it, secondRow = false)) }
         }.filterNotNull().filter { arrangement -> arrangement.secondRowTiles.none { it.overlapsAny(blockers) } }
         val evaluated = candidates.map { arrangement ->
             val handShift = cornerHandShift(size, arrangement.width, standingTileCount, handSpan)
@@ -218,25 +231,42 @@ object MahjongPlayerAreaLayout {
     }
 
     /**
+     * 桌角區從桌角往手牌方向讓開的距離：貼齊桌緣那一列碰得到的牌牆牌，最靠手牌那一側再留 [MahjongTileTableLayout.handCornerGap]。
+     *
+     * @param items 依序從桌角排起的項目。
+     * @param size 牌的尺寸。
+     * @param wall 從這個座位看出去的牌牆範圍。沒有實體牌牆時為 null。
+     * @return 讓開的距離。牌牆沒有伸進桌角時為 `0`。
+     */
+    private fun cornerStart(items: List<AreaItem>, size: MahjongTileSize, wall: MahjongSeatWallClearance?): Double {
+        if (wall == null || items.isEmpty()) return 0.0
+        val depth = cornerRow(items, size, start = 0.0, depthOffset = 0.0, y = 0.0).tiles.flatten().maxOf { it.depthFromEdge() }
+        val edge = MahjongTileTableLayout.MELD_NEAR_EDGE_LINE
+        val span = MahjongTileTableLayout.rowSpan(wall, nearZ = edge - depth, farZ = edge, size = size)
+        return (MahjongTileTableLayout.MELD_AREA_CORNER_OFFSET - span.right).coerceAtLeast(0.0)
+    }
+
+    /**
      * 桌角的一種排法：前 [bottomCount] 項貼齊桌緣排成一列，其餘的排到第二列，或疊在第一列上面。
      *
      * @param items 依序從桌角排起的項目。
      * @param size 牌的尺寸。
+     * @param start 各列從桌角讓開的距離。
      * @param bottomCount 貼齊桌緣排在第一列的項目數。
      * @param secondRow 其餘項目排到第二列時為 true，疊在第一列上面時為 false。
      * @return 排法。往上疊時有一項比第一列還寬、疊不上去，回傳 null。
      */
-    private fun cornerArrangement(items: List<AreaItem>, size: MahjongTileSize, bottomCount: Int, secondRow: Boolean): CornerArrangement? {
-        val bottom = cornerRow(items.take(bottomCount), size, depthOffset = 0.0, y = 0.0)
+    private fun cornerArrangement(items: List<AreaItem>, size: MahjongTileSize, start: Double, bottomCount: Int, secondRow: Boolean): CornerArrangement? {
+        val bottom = cornerRow(items.take(bottomCount), size, start, depthOffset = 0.0, y = 0.0)
         val rest = items.drop(bottomCount)
         if (rest.isEmpty()) return CornerArrangement(bottom.tiles, secondRowTiles = emptyList(), width = bottom.width)
         if (secondRow) {
             val depth = bottom.tiles.flatten().maxOfOrNull { it.depthFromEdge() }?.plus(size.padding) ?: 0.0
-            val second = cornerRow(rest, size, depthOffset = depth, y = 0.0)
+            val second = cornerRow(rest, size, start, depthOffset = depth, y = 0.0)
             return CornerArrangement(bottom.tiles + second.tiles, secondRowTiles = second.tiles.flatten(), width = maxOf(bottom.width, second.width))
         }
-        val layers = stackLayers(rest, size, bottom.width) ?: return null
-        val stacked = layers.flatMapIndexed { layerIndex, layer -> cornerRow(layer, size, depthOffset = 0.0, y = (layerIndex + 1) * stackLayerHeight(size)).tiles }
+        val layers = stackLayers(rest, size, bottom.width - start) ?: return null
+        val stacked = layers.flatMapIndexed { layerIndex, layer -> cornerRow(layer, size, start, depthOffset = 0.0, y = (layerIndex + 1) * stackLayerHeight(size)).tiles }
         return CornerArrangement(bottom.tiles + stacked, secondRowTiles = emptyList(), width = bottom.width)
     }
 
@@ -245,12 +275,13 @@ object MahjongPlayerAreaLayout {
      *
      * @param items 由右到左依序排的項目。
      * @param size 牌的尺寸。
+     * @param start 整列從桌角讓開的距離。
      * @param depthOffset 整列往桌心推的距離。
      * @param y 整列離桌面的高度。
-     * @return 每項的牌與整列從桌角算起的寬度。
+     * @return 每項的牌與整列從桌角算起的寬度，含讓開的距離。
      */
-    private fun cornerRow(items: List<AreaItem>, size: MahjongTileSize, depthOffset: Double, y: Double): CornerRow {
-        var cursor = 0.0
+    private fun cornerRow(items: List<AreaItem>, size: MahjongTileSize, start: Double, depthOffset: Double, y: Double): CornerRow {
+        var cursor = start
         val placed = items.mapIndexed { index, item ->
             if (index > 0) cursor += gapBetween(items[index - 1], item, MahjongTileTableLayout.meldGroupGap(size))
             val tiles = mutableListOf<PlannedTile>()
@@ -329,7 +360,7 @@ object MahjongPlayerAreaLayout {
      * 也不伸進左右兩家的副露列。碰到左邊界線前先縮小組間縫隙。
      *
      * 仍放不下的項目（先是移出的牌，再來是最後宣告的副露）依序改用下面的排法，用第一個手牌放得下的：
-     * 1. 排到副露列前面（靠桌子中央）的第二列，第二列不碰到牌牆、其他座位的牌，也不伸進左右兩家的副露列；
+     * 1. 排到副露列前面（靠桌子中央）的第二列，第二列不碰到牌牆、其他座位的牌與散放的牌河，也不伸進左右兩家的副露列；
      * 2. 排到手牌那一列的右手邊貼齊桌緣，手牌往左讓；
      * 3. 疊在副露列上面。
      *
@@ -347,13 +378,8 @@ object MahjongPlayerAreaLayout {
         val size = tileLayout.tileSize
         val rowZ = MahjongTileTableLayout.frontMeldRowZ(size)
         val halfDepth = size.height / 2.0
-        // 標準 17 墩的牌牆在登記配置時已經檢查過；墩數更多的牌牆要等知道墩數才能檢查。
-        if (wall != null) {
-            check(MahjongTileTableLayout.frontMeldWallShortfall(wall.stacksPerSide, tileLayout) < 0.0) {
-                "The wall must move toward the centre far enough to leave room for melds between the wall and the hand"
-            }
-        }
-        val frontSpan = frontRowSpan(wall, MahjongSeatAreaObstacles.EMPTY, rowZ, size)
+        val river = scatteredRiver(tileLayout, wall)
+        val frontSpan = frontRowSpan(wall, MahjongSeatAreaObstacles.EMPTY, river, rowZ, size)
 
         fun totalWidth(count: Int, gap: Double) = (0 until count).sumOf { index ->
             items[index].width + size.padding + if (index > 0) gapBetween(items[index - 1], items[index], gap) else 0.0
@@ -385,7 +411,7 @@ object MahjongPlayerAreaLayout {
         val rest = items.drop(frontCount)
         val restWidth = rest.indices.sumOf { index -> rest[index].width + if (index > 0) gapBetween(rest[index - 1], rest[index], groupGap) else 0.0 }
         val secondZ = rowZ - halfDepth - MahjongTileTableLayout.frontMeldGap(size) - halfDepth
-        val secondSpan = frontRowSpan(wall, others, secondZ, size)
+        val secondSpan = frontRowSpan(wall, others, river, secondZ, size)
         if (restWidth <= secondSpan.right - secondSpan.left + LAYOUT_EPSILON) {
             val handShift = unblockedHandShift
             if (handFits(size, standingTileCount, handShift, handSpan)) {
@@ -413,20 +439,47 @@ object MahjongPlayerAreaLayout {
     }
 
     /**
-     * 牌牆與手牌之間一條副露列可用的範圍：不碰到牌牆與 [others]，也不伸進左右兩家的副露列。
+     * 散放牌河可能放牌的正方形，以座位局部座標表示。四面牌牆一樣，所以每個座位看出去都是同一個正方形。
+     *
+     * @param tileLayout 該規則的桌面牌位配置。
+     * @param wall 自己座位的牌牆範圍。沒有牌牆時為 null。
+     * @return 正方形。牌河不是散放時為 null。
+     */
+    private fun scatteredRiver(tileLayout: TableTileLayoutProfile, wall: MahjongSeatWallClearance?): SeatWallFootprint? {
+        if (tileLayout.discardArea != TableDiscardArea.SCATTERED) return null
+        val bounds = MahjongTileTableLayout.scatterBounds(tileLayout, wall?.stacksPerSide)
+        return SeatWallFootprint(x = 0.0, z = 0.0, halfWidth = bounds.reach, halfDepth = bounds.reach, cos = bounds.cos, sin = bounds.sin)
+    }
+
+    /**
+     * 牌牆與手牌之間一條副露列可用的範圍：不碰到牌牆、[others] 與散放的牌河，也不伸進左右兩家的副露列。
      *
      * @param wall 自己座位的牌牆範圍。沒有牌牆時為 null。
      * @param others 其他座位的牌。
+     * @param river 散放牌河的正方形，牌河不是散放時為 null。斜擺的正方形只在一個桌角伸進這一列，從那一端讓開。
      * @param rowZ 這一列平放牌中心的局部 Z。
      * @param size 牌的尺寸。
      * @return 可用範圍。
      */
-    private fun frontRowSpan(wall: MahjongSeatWallClearance?, others: MahjongSeatAreaObstacles, rowZ: Double, size: MahjongTileSize): RowSpan {
+    @Suppress("LongParameterList")
+    private fun frontRowSpan(
+        wall: MahjongSeatWallClearance?,
+        others: MahjongSeatAreaObstacles,
+        river: SeatWallFootprint?,
+        rowZ: Double,
+        size: MahjongTileSize,
+    ): RowSpan {
         val halfDepth = size.height / 2.0
         // 左右兩家的副露列與這一列垂直，在桌角交會。牌牆摸走後不再擋住這一列，所以另外限制這一列不伸進左右兩家的副露列。
         val neighbourRowInner = rowZ - halfDepth - MahjongTileTableLayout.handCornerGap(size)
-        return MahjongTileTableLayout.rowSpan(wall, rowZ - halfDepth, rowZ + halfDepth, others, size).let { span ->
+        val span = MahjongTileTableLayout.rowSpan(wall, rowZ - halfDepth, rowZ + halfDepth, others, size).let { span ->
             RowSpan(left = maxOf(span.left, -neighbourRowInner), right = minOf(span.right, neighbourRowInner))
+        }
+        val (riverLeft, riverRight) = river?.xRangeWithin(rowZ - halfDepth, rowZ + halfDepth, size.padding) ?: return span
+        return when {
+            riverLeft > 0.0 -> RowSpan(span.left, minOf(span.right, riverLeft))
+            riverRight < 0.0 -> RowSpan(maxOf(span.left, riverRight), span.right)
+            else -> RowSpan(span.left, span.left)
         }
     }
 

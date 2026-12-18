@@ -1,14 +1,19 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout
 
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableMeldArea
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableDiscardArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfileDefinition
 /**
  * [TableTileLayoutProfileRegistry] 的記憶體實作。
  *
- * 登記時拒絕只看配置就知道放不下的組合，例如副露放在牌牆與手牌之間、標準 17 墩的牌牆卻沒有往桌心移動夠多。
- * 跟規則牌牆墩數有關的部分要等擺牌時才知道墩數，留在擺牌時檢查。
+ * 登記時拒絕只看配置就知道放不下的組合，例如：
+ *
+ * - 副露放在牌牆與手牌之間，標準 17 墩的牌牆卻沒有往桌心移動夠多。
+ * - 斜擺的標準 17 墩牌牆超出桌面。
+ * - 牌河排成整齊的列，牌牆內縮或斜擺得太多，牌河往桌心收到相鄰兩家碰在一起。
+ *
+ * 墩數更多的牌牆要等擺牌時才知道墩數，留在建立牌牆投影時檢查，見 [MahjongTileTableLayout.requireWallFits]。
  */
 class TableTileLayoutProfileRegistryImpl : TableTileLayoutProfileRegistry {
     /** 依規則模組識別碼索引的登記內容。 */
@@ -38,11 +43,14 @@ class TableTileLayoutProfileRegistryImpl : TableTileLayoutProfileRegistry {
      * @param profile 登記的配置。
      */
     private fun requireFits(ruleModuleId: String, profile: TableTileLayoutProfile) {
-        if (profile.meldArea != TableMeldArea.BETWEEN_WALL_AND_HAND) return
-        val shortfall = MahjongTileTableLayout.frontMeldWallShortfall(MahjongTileTableLayout.STANDARD_WALL_STACKS_PER_SIDE, profile)
-        require(shortfall < 0.0) {
-            "Table tile layout profile of $ruleModuleId lays melds between the wall and the hand, so a standard " +
-                "${MahjongTileTableLayout.STANDARD_WALL_STACKS_PER_SIDE}-stack wall needs a wall inset above ${profile.wallInset + shortfall}: ${profile.wallInset}"
+        runCatching { MahjongTileTableLayout.requireWallFits(MahjongTileTableLayout.STANDARD_WALL_STACKS_PER_SIDE, profile) }.onFailure { error ->
+            throw IllegalArgumentException("Table tile layout profile of $ruleModuleId does not fit: ${error.message}", error)
+        }
+        if (profile.discardArea == TableDiscardArea.ROWS) {
+            val gap = MahjongTileTableLayout.discardRowCenterGap(profile)
+            require(gap >= profile.tileSize.padding) {
+                "Table tile layout profile of $ruleModuleId moves the discard rows so far toward the centre that neighbouring rows meet: $gap"
+            }
         }
     }
 

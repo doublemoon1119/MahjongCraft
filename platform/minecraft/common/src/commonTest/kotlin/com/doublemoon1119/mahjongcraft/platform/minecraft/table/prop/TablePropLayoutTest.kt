@@ -11,7 +11,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropTarget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableSeatAnchor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableSeatOffset
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import kotlin.test.Test
@@ -136,7 +135,7 @@ class TablePropLayoutTest {
                 value = presentation(placement("example:tile", 0), tableFacing = facing).targets(definition),
             )
             val target = result.targets.single()
-            val half = TablePropPresentation.centerHalfExtent(MahjongTileSize.BASE)
+            val half = TablePropPresentation.centerHalfExtent(TableTileLayoutProfile.STANDARD)
             assertTrue(target.x - 0.12 / 2.0 >= 0.5 - half)
             assertTrue(target.x + 0.12 / 2.0 <= 0.5 + half)
             assertTrue(target.z - 0.08 / 2.0 >= 0.5 - half)
@@ -256,8 +255,8 @@ class TablePropLayoutTest {
             yaw = 0f,
         )
         val dimensions = TablePropDimensions(0.4, 0.01, 0.02)
-        assertTrue(intersectsTablePropCenter(scene.tableLocation, target, dimensions, MahjongTileSize.BASE))
-        assertFalse(intersectsTablePropCenter(scene.tableLocation, target.copy(yaw = 90f), dimensions, MahjongTileSize.BASE))
+        assertTrue(intersectsTablePropCenter(scene.tableLocation, target, dimensions, TableTileLayoutProfile.STANDARD))
+        assertFalse(intersectsTablePropCenter(scene.tableLocation, target.copy(yaw = 90f), dimensions, TableTileLayoutProfile.STANDARD))
     }
 
     /** 第三方設定的任意有限轉角會隨桌子旋轉，並以旋轉後的完整尺寸檢查可用空間。 */

@@ -85,6 +85,7 @@ class TableTileArranger(
                 wallProjection = projection,
                 wallClearance = projection?.clearance(wallReach),
                 faceUpWallTileIds = module.publicFaceUpWallTileIds(state, componentRegistry),
+                faceUpWallTileLimit = module.maxFaceUpWallTileCount(),
                 unsortedTileIds = unsortedTileIds,
             ),
         )

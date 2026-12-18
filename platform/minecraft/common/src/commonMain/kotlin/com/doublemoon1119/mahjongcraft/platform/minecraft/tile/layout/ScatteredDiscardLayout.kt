@@ -167,14 +167,14 @@ internal object ScatteredDiscardLayout {
     }
 
     /**
-     * 牌整張落在牌河範圍內：四個角都在牌牆內側，整張牌都在擲骰區之外。
+     * 牌整張落在牌河範圍內：四個角都在牌牆內側，整張牌都在 [ScatterBounds.centerClearance] 之外。
      *
      * @param discard 候選位置。
      * @param bounds 牌河範圍。
      * @return 放得下時為 true。
      */
     internal fun fits(discard: ScatteredDiscard, bounds: ScatterBounds): Boolean = corners(discard, bounds.tileSize).all { (x, z) -> bounds.contains(x, z) } &&
-        distanceFromCentre(discard, bounds.tileSize) >= MahjongTileTableLayout.scatterDiceClearance(bounds.tileSize)
+        distanceFromCentre(discard, bounds.tileSize) >= bounds.centerClearance
 
     /**
      * 兩張牌是否重疊，以實際旋轉後的長方形判斷，並保留一點縫隙。
@@ -314,9 +314,10 @@ internal data class ScatteredDiscard(val x: Double, val y: Double, val z: Double
  *
  * @property reach 正方形中心到每一邊的距離。
  * @property yawDegrees 正方形相對桌邊斜擺的角度，與南側牌牆相同。
+ * @property centerClearance 桌心不放牌的半徑：擲骰區，沒有實體牌牆時也包含排在桌子中央的公開牌。
  * @property tileSize 牌的尺寸。
  */
-internal data class ScatterBounds(val reach: Double, val yawDegrees: Double, val tileSize: MahjongTileSize) {
+internal data class ScatterBounds(val reach: Double, val yawDegrees: Double, val centerClearance: Double, val tileSize: MahjongTileSize) {
     /** 正方形自己的橫向在桌子座標中的 X 分量。 */
     val cos: Double = kotlin.math.cos(yawDegrees * PI / HALF_TURN_DEGREES)
 

@@ -29,6 +29,7 @@ data class MahjongTileWallProjectionContext(
 
     init {
         require(stacksPerSide > 0) { "Stacks per side must be positive" }
+        MahjongTileTableLayout.requireWallFits(stacksPerSide, tileLayout)
     }
 
     /**

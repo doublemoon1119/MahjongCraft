@@ -1,15 +1,21 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableAddedKanPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableDiscardArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableMeldArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfileDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftTestExtensions
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModule
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 /** 驗證桌面牌位配置的登記、查詢與內建規則的登記。 */
@@ -17,7 +23,7 @@ class TableTileLayoutProfileRegistryTest {
     /** 已登記的規則取得自己的配置，未登記的規則取得標準配置。 */
     @Test
     fun `registered rules get their profile and others get the standard one`() {
-        val profile = TableTileLayoutProfile(wallInset = 0.07)
+        val profile = TableTileLayoutProfile(wallInset = 0.03)
         val registry = TableTileLayoutProfileRegistryImpl()
         registry.register(TableTileLayoutProfileDefinition("example:rule", profile))
 
@@ -75,6 +81,43 @@ class TableTileLayoutProfileRegistryTest {
         assertEquals(setOf("example:roomy", "example:small"), registry.registrationKeys)
     }
 
+    /** 牌河排成整齊的列時，牌牆內縮得讓相鄰兩家的牌河往桌心收到碰在一起的配置在登記時被拒絕；散放的牌河不受影響。 */
+    @Test
+    fun `rows rivers that would meet at the centre are rejected at registration`() {
+        val registry = TableTileLayoutProfileRegistryImpl()
+
+        assertFailsWith<IllegalArgumentException> { registry.register(TableTileLayoutProfileDefinition("example:crowded", TableTileLayoutProfile(wallInset = WIDE_INSET))) }
+        registry.register(TableTileLayoutProfileDefinition("example:scattered", TableTileLayoutProfile(wallInset = WIDE_INSET, discardArea = TableDiscardArea.SCATTERED)))
+        registry.register(TableTileLayoutProfileDefinition("example:narrow", TableTileLayoutProfile(wallInset = NARROW_INSET)))
+        assertEquals(setOf("example:scattered", "example:narrow"), registry.registrationKeys)
+    }
+
+    /** 斜擺又不內縮時，標準 17 墩的牌牆仍在桌面上，登記得進去；18 墩的牌牆兩端超出桌面，建立牌牆投影時拒絕。 */
+    @Test
+    fun `a tilted long wall that leaves the tabletop is rejected when the wall length is known`() {
+        val tilted = TableTileLayoutProfile(wallYaw = STEEP_YAW, discardArea = TableDiscardArea.SCATTERED)
+        TableTileLayoutProfileRegistryImpl().register(TableTileLayoutProfileDefinition("example:tilted", tilted))
+
+        assertTrue(MahjongTileTableLayout.wallTableOverhang(MahjongTileTableLayout.STANDARD_WALL_STACKS_PER_SIDE, tilted) <= 0.0)
+        assertTrue(MahjongTileTableLayout.wallTableOverhang(LONG_WALL_STACKS, tilted) > 0.0)
+        assertFailsWith<IllegalArgumentException> { MahjongTileTableLayout.requireWallFits(LONG_WALL_STACKS, tilted) }
+        MahjongTileTableLayout.requireWallFits(LONG_WALL_STACKS, tilted.copy(wallInset = WIDE_INSET))
+    }
+
+    /** 開局前依房間選項算出規則實際的牌牆墩數：有花牌的台麻 18 墩在斜擺又不內縮時放不下；不砌牌牆的玩法沒有牌牆要放。 */
+    @Test
+    fun `the table fit check uses the wall the room options build`() {
+        val tilted = TableTileLayoutProfile(wallYaw = STEEP_YAW, discardArea = TableDiscardArea.SCATTERED)
+        val flowers = TaiwanRuleModule(TaiwanRuleModuleIds.TAIWAN, TaiwanRuleConfig())
+        val noFlowers = TaiwanRuleModule(TaiwanRuleModuleIds.TAIWAN, TaiwanRuleConfig(useFlowerTiles = false))
+        val wallless = RiichiRuleModule(RiichiRuleModuleIds.RIICHI, RiichiRuleConfig(buildsWall = false))
+
+        assertTrue(MahjongTileTableLayout.tableFitProblem(flowers, playerCount = 4, tileLayout = tilted) != null)
+        assertNull(MahjongTileTableLayout.tableFitProblem(noFlowers, playerCount = 4, tileLayout = tilted))
+        assertNull(MahjongTileTableLayout.tableFitProblem(wallless, playerCount = 4, tileLayout = tilted.copy(wallYaw = TableTileLayoutProfile.MAX_WALL_YAW)))
+        assertNull(MahjongTileTableLayout.tableFitProblem(flowers, playerCount = 4, tileLayout = tilted.copy(wallInset = WIDE_INSET)))
+    }
+
     /** 內建的四人日麻、三人日麻與台麻都登記了配置。 */
     @Test
     fun `built in rules register table tile layout profiles`() {
@@ -105,5 +148,17 @@ class TableTileLayoutProfileRegistryTest {
 
         /** 縮小的牌。 */
         const val SMALL_SCALE = 0.6
+
+        /** 讓整齊排列的牌河往桌心收到相鄰兩家碰在一起的內縮距離。 */
+        const val WIDE_INSET = 0.105
+
+        /** 整齊排列的牌河往桌心收之後相鄰兩家仍不相碰的內縮距離。 */
+        const val NARROW_INSET = 0.04
+
+        /** 讓 18 墩牌牆在不內縮時超出桌面的斜擺角度，16/256 圈。 */
+        const val STEEP_YAW = 22.5
+
+        /** 比標準牌牆長的墩數，例如台麻有花牌時。 */
+        const val LONG_WALL_STACKS = 18
     }
 }

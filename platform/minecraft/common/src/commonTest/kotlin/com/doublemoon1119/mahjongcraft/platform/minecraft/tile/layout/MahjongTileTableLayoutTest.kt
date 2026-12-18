@@ -39,6 +39,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
 /** [MahjongTileTableLayout] 的墩位間距、四面旋轉、角落不重疊與輸入驗證測試。 */
 class MahjongTileTableLayoutTest {
     /** 牌牆大小直接向規則查詢，不需要開局時排出的牌牆結構。台麻依是否使用花牌決定。 */
@@ -369,6 +370,49 @@ class MahjongTileTableLayoutTest {
         assertEquals(MahjongTileTableLayout.discardWallClearanceMargin(size) + size.padding, wallInnerFace - rowOuterEdge, ABSOLUTE_TOLERANCE)
     }
 
+    /** 牌牆內縮時，整齊排列的牌河往桌心收，第三排與牌牆之間仍保留原本的留白。 */
+    @Test
+    fun `discard rows move inward with an inset wall`() {
+        val inset = TableTileLayoutProfile(wallInset = RIVER_INSET)
+        val size = MahjongTileSize.BASE
+        val lastSafeRow = discardPlacement(
+            seatLayout = MahjongTableSeatLayout.FOUR_PLAYER,
+            tileLayout = inset,
+            discardIndex = (MahjongTileTableLayout.DISCARD_SAFE_ROWS - 1) * MahjongTileTableLayout.DISCARD_TILES_PER_ROW,
+        )
+        val wall = wallPlacement(position = TileWallPosition(side = 0, stack = 8, layer = 0), tileLayout = inset)
+        val rowOuterEdge = lastSafeRow.z - CONTROLLER_CENTER_Z + size.height / 2.0
+        val wallInnerFace = wall.z - CONTROLLER_CENTER_Z - size.height / 2.0
+
+        assertEquals(MahjongTileTableLayout.discardWallClearanceMargin(size), wallInnerFace - rowOuterEdge, ABSOLUTE_TOLERANCE)
+    }
+
+    /** 斜擺的牌牆一端靠近牌河時，整齊排列的牌河往桌心收，三排牌（含一張側身標記牌）都不碰到那面牌牆。 */
+    @Test
+    fun `discard rows clear a tilted wall`() {
+        TableWallStagger.entries.forEach { stagger ->
+            val tilted = TableTileLayoutProfile(wallStagger = stagger, wallYaw = RIVER_TILT_DEGREES)
+            val size = MahjongTileSize.BASE
+            val walls = (0 until STACKS_PER_SIDE).map { stack ->
+                val tile = wallPlacement(position = TileWallPosition(side = 0, stack = stack, layer = 0), tileLayout = tilted)
+                seatFootprintOf(x = tile.x, z = tile.z, relativeYawRadians = tile.yaw * PI / 180.0, width = size.width, depth = size.height)
+            }
+            val rowCount = MahjongTileTableLayout.DISCARD_SAFE_ROWS * MahjongTileTableLayout.DISCARD_TILES_PER_ROW
+            val sidewaysIndex = MahjongTileTableLayout.DISCARD_TILES_PER_ROW - 1
+            (0 until rowCount).forEach { index ->
+                val tile = discardPlacement(
+                    seatLayout = MahjongTableSeatLayout.FOUR_PLAYER,
+                    tileLayout = tilted,
+                    discardIndex = index,
+                    isSidewaysMarked = index == sidewaysIndex,
+                    sidewaysMarkedDiscardIndex = sidewaysIndex,
+                )
+                val (halfX, halfZ) = if (index == sidewaysIndex) size.height / 2.0 to size.width / 2.0 else size.width / 2.0 to size.height / 2.0
+                walls.forEach { wall -> assertTrue(!wall.overlapsAxisAligned(tile.x, tile.z, halfX, halfZ), "$stagger discard $index overlaps the tilted wall") }
+            }
+        }
+    }
+
     /** 內縮、轉角超出與斜擺的牌牆縮小時，整面牌牆以桌心為中心等比例縮小，形狀不變。 */
     @Test
     fun `scaled walls keep the shape of their inset and overhang`() {
@@ -393,6 +437,21 @@ class MahjongTileTableLayoutTest {
 
         assertEquals((standard.x - CONTROLLER_CENTER_X) * SCALE, scaled.x - CONTROLLER_CENTER_X, ABSOLUTE_TOLERANCE)
         assertEquals((standard.z - CONTROLLER_CENTER_Z) * SCALE, scaled.z - CONTROLLER_CENTER_Z, ABSOLUTE_TOLERANCE)
+    }
+
+    /** 沒有實體牌牆時，散放的牌河在桌心留出中央那排公開牌不論朝向哪一家都放得下的圓；有實體牌牆時只留擲骰區。 */
+    @Test
+    fun `scatter area leaves the centre row free on a table without a wall`() {
+        val scattered = TableTileLayoutProfile(discardArea = TableDiscardArea.SCATTERED)
+        val size = MahjongTileSize.BASE
+        val withWall = MahjongTileTableLayout.scatterBounds(scattered, STACKS_PER_SIDE, CENTER_ROW_TILES)
+        val wallless = MahjongTileTableLayout.scatterBounds(scattered, null, CENTER_ROW_TILES)
+
+        assertEquals(MahjongTileTableLayout.scatterDiceClearance(size), withWall.centerClearance, ABSOLUTE_TOLERANCE)
+        assertTrue(wallless.centerClearance >= hypot(CENTER_ROW_TILES * (size.width + size.padding) / 2.0, size.height / 2.0))
+        ScatteredDiscardLayout.pattern(ScatteredDiscardLayout.roundPatternSeed(Uuid.NIL, 0), wallless).forEach { slot ->
+            assertTrue(ScatteredDiscardLayout.distanceFromCentre(slot, size) >= wallless.centerClearance, "$slot reaches the centre row")
+        }
     }
 
     /** 縮小的牌：散放牌河的範圍與桌心留給擲骰的半徑都跟著牌等比例縮小。 */
@@ -983,6 +1042,15 @@ class MahjongTileTableLayoutTest {
         const val ALONG_X: Double = 0.9
 
         const val STACKS_PER_SIDE: Int = 17
+
+        /** 沒有實體牌牆時排在桌子中央的公開牌張數，例如日麻最多的寶牌指示牌。 */
+        const val CENTER_ROW_TILES: Int = 5
+
+        /** 讓整齊排列的牌河往桌心收、相鄰兩家仍不相碰的內縮距離。 */
+        const val RIVER_INSET: Double = 0.04
+
+        /** 讓整齊排列的牌河往桌心收、相鄰兩家仍不相碰的斜擺角度，2/256 圈。 */
+        const val RIVER_TILT_DEGREES: Double = 2.8125
 
         /** 縮小測試使用的牌縮放倍率。 */
         const val SCALE: Double = 0.8

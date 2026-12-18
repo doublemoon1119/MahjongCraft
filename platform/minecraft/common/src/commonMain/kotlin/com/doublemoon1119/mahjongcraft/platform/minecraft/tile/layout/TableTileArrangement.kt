@@ -40,6 +40,7 @@ object TableTileArrangement {
                 seatLayout = input.seatLayout,
                 tileLayout = input.tileLayout,
                 wallStacksPerSide = input.wallProjection?.stacksPerSide,
+                centerRowTileLimit = input.faceUpWallTileLimit,
                 patternSeed = state.scatterPatternSeed,
                 discards = state.discardOrder.map(entryByTileId::getValue),
             )
@@ -166,12 +167,19 @@ object TableTileArrangement {
     /**
      * 沒有實體牌牆時，把正面朝上的公開牌依牌山與保留區順序排在桌子中央。
      *
+     * 散放的牌河依規則宣告的張數上限事先在桌子中央留位，翻開的牌超過上限時會與牌河相碰，所以直接拒絕。
+     *
      * @param input 桌子位置與桌況。
      * @param wall 牌山與保留區依順序排列的牌與所屬區域。
      * @return 中央一排的牌。沒有正面朝上的公開牌時為空清單。
+     * @throws IllegalStateException 牌河散放時，中央的公開牌超過 [TableTileArrangementInput.faceUpWallTileLimit]。
      */
     private fun centerRowTiles(input: TableTileArrangementInput, wall: List<Pair<Uuid, TileRegion>>): List<ArrangedTile> {
         val faceUp = wall.filter { (tileId, _) -> tileId in input.faceUpWallTileIds }
+        check(faceUp.size <= input.faceUpWallTileLimit || input.tileLayout.discardArea != TableDiscardArea.SCATTERED) {
+            "The rule reveals ${faceUp.size} wall tiles at once but declares at most ${input.faceUpWallTileLimit}; " +
+                "the scattered discard river leaves room in the centre only for the declared count"
+        }
         return faceUp.mapIndexed { index, (tileId, region) ->
             ArrangedTile(
                 tileId = tileId,

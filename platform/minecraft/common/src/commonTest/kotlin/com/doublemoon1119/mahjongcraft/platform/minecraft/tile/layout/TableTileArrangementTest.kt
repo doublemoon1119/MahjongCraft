@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableDiscardArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.UnsortedHandTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TableStepMotionPlanner
@@ -23,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFact
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 /** 驗證整桌擺放與牌區擺放一致，並把捨牌與摸牌後的變化分到正確的排。 */
@@ -234,6 +236,17 @@ class TableTileArrangementTest {
             expected = setOf(reserved[0].id to TileMotionKind.SLIDE, reserved[2].id to TileMotionKind.DROP),
             actual = motions.mapTo(mutableSetOf()) { it.tileId to it.kind },
         )
+    }
+
+    /** 沒有實體牌牆又散放牌河時，牌河只替規則宣告的張數在桌子中央留位，翻開的牌超過宣告時擺牌直接拒絕。 */
+    @Test
+    fun `a scattered river rejects more face-up wall tiles than the rule declares`() {
+        val reserved = List(2) { FakeIdentifiedTileFactory.create(HONORS[it]) }
+        val state = FakeTableStateFactory.create(players = Wind.entries.map { FakeMahjongPlayerFactory.create(it) }, reservedWallTiles = reserved)
+        val scattered = input(state).copy(tileLayout = TableTileLayoutProfile(discardArea = TableDiscardArea.SCATTERED), faceUpWallTileLimit = 1)
+
+        TableTileArrangement.arrange(scattered.copy(faceUpWallTileIds = setOf(reserved[0].id)))
+        assertFailsWith<IllegalStateException> { TableTileArrangement.arrange(scattered.copy(faceUpWallTileIds = reserved.mapTo(linkedSetOf()) { it.id })) }
     }
 
     private fun input(state: TableState) = TableTileArrangementInput(

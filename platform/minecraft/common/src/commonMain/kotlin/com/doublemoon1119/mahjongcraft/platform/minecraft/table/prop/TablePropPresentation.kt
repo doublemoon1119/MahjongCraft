@@ -9,7 +9,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropTarget
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
@@ -61,7 +60,7 @@ data class TablePropPresentation(
             val definition = definitions[placement.kind] ?: return TablePropLayoutResult.Invalid(TablePropLayoutFailure.INVALID_PLACEMENT, "Unknown table prop kind: ${placement.kind}")
             if (definition.id != placement.kind || !definition.accepts(placement.content)) return TablePropLayoutResult.Invalid(TablePropLayoutFailure.INVALID_PLACEMENT, "Unsupported table prop content: ${placement.id}")
         }
-        val centerHalfExtent = centerHalfExtent(tileLayout.tileSize)
+        val centerHalfExtent = centerHalfExtent(tileLayout)
         val placed = mutableListOf<TablePropTarget>()
         val dropped = mutableListOf<String>()
         val occupied = mutableListOf<TablePropBounds>()
@@ -220,10 +219,10 @@ data class TablePropPresentation(
         /**
          * 從四面牌河第一排內緣推導的中央區域半邊長。
          *
-         * @param size 桌上牌的尺寸。
+         * @param tileLayout 該規則的桌面牌位配置。
          * @return 半邊長。
          */
-        fun centerHalfExtent(size: MahjongTileSize): Double = MahjongTileTableLayout.discardRowBaseOffset(size) - size.height / 2.0
+        fun centerHalfExtent(tileLayout: TableTileLayoutProfile): Double = MahjongTileTableLayout.discardRowBaseOffset(tileLayout) - tileLayout.tileSize.height / 2.0
 
         /** 桌面可用內框的半寬。座位物件超出這個範圍就不擺。 */
         private const val TABLE_HALF_EXTENT = MahjongTileTableLayout.TABLE_HALF_EXTENT

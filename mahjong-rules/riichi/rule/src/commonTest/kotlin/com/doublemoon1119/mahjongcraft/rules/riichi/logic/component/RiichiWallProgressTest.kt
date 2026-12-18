@@ -10,6 +10,11 @@ import com.doublemoon1119.mahjongcraft.logic.base.closedKanFaceDownTileIds
 import com.doublemoon1119.mahjongcraft.logic.base.closedKanPubliclyRevealedTileIds
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
@@ -185,5 +190,17 @@ class RiichiWallProgressTest {
 
         assertEquals(5, dora.size, "Should cap at 5 dora indicators with 4 kan.")
         assertEquals(5, uraDora.size, "Should cap at 5 ura-dora indicators with 4 kan.")
+    }
+
+    /** 四人與三人日麻宣告的最多翻開張數，等於開過四次槓時實際翻開的寶牌指示牌張數；裏寶牌指示牌不翻開，不算在內。 */
+    @Test
+    fun `riichi rules declare the most dora indicators as their face-up wall tiles`() {
+        val players = Wind.entries.map { FakeMahjongPlayerFactory.create(initialSeat = it) }
+        val deadWallTiles = List(14) { i -> FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Bamboo, (i % 9) + 1)) }
+        val table = createTableStateWithWall(afterSupplementalDraws(deadWallTiles, 4), players)
+        val mostIndicators = RiichiWallProgress(completedSupplementalDrawCount = 4, revealedKanDoraCount = 4).getDoraIndicators(table).first.size
+
+        assertEquals(mostIndicators, RiichiRuleModule(RiichiRuleModuleIds.RIICHI, RiichiRuleConfig()).maxFaceUpWallTileCount())
+        assertEquals(mostIndicators, ThreePlayerRiichiRuleModule(RiichiRuleModuleIds.THREE_PLAYER, ThreePlayerRiichiRuleConfig()).maxFaceUpWallTileCount())
     }
 }

@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSide
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableDiscardArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftTestExtensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
@@ -252,6 +253,68 @@ class MahjongPlayerAreaLayoutTest {
         }
 
         assertTrue(rowCentre(taiwanTileLayout()) > rowCentre(straightTaiwanTileLayout()) + EPSILON)
+    }
+
+    /** 斜擺的牌牆伸進桌角時，桌角副露從桌角往手牌方向讓開，四組槓都不碰到任何一面牌牆。 */
+    @Test
+    fun `corner melds step aside from a tilted wall`() {
+        val tileLayout = TableTileLayoutProfile(wallYaw = TILTED_CORNER_YAW)
+        val walls = wallFootprints(MahjongTableFacing.NORTH, tileLayout)
+        val kans = TAIWAN_MELD_PATTERNS.first().take(CORNER_KAN_COUNT)
+        (0 until 4).forEach { seatIndex ->
+            val input = MahjongPlayerAreaLayoutInput(
+                controllerX = 0,
+                controllerY = 0,
+                controllerZ = 0,
+                tableFacing = MahjongTableFacing.NORTH,
+                seatLayout = MahjongTableSeatLayout.forPlayerCount(4),
+                seatIndex = seatIndex,
+                tileLayout = tileLayout,
+                wallClearance = fullWallClearance(tileLayout, TAIWAN_WALL_STACKS),
+                standingTileIds = List(INITIAL_HAND_SIZE - CORNER_KAN_COUNT * MELD_HAND_TILES) { Uuid.random() },
+                drawnTileId = null,
+                melds = kans.map { it.create() },
+                setAsideTileIds = emptyList(),
+                otherSeatTiles = MahjongSeatAreaObstacles.EMPTY,
+            )
+            val layout = MahjongPlayerAreaLayout.compute(input)
+            footprints(input, layout).forEach { tile ->
+                walls.forEach { (label, wall) -> if (tile.overlapsWall(wall)) fail("${tile.label} overlaps $label at seat $seatIndex") }
+            }
+            val withoutWall = MahjongPlayerAreaLayout.compute(input.copy(wallClearance = null))
+            assertTrue(layout.melds != withoutWall.melds, "Expected the tilted wall to move the corner melds at seat $seatIndex")
+        }
+    }
+
+    /** 牌河散放時，桌角放不下的副露與移出的牌不排到伸進牌河的第二列，改疊在自己的牌上面。 */
+    @Test
+    fun `corner rows keep out of a scattered river`() {
+        val tileLayout = TableTileLayoutProfile(wallYaw = TILTED_CORNER_YAW, discardArea = TableDiscardArea.SCATTERED)
+        val bounds = MahjongTileTableLayout.scatterBounds(tileLayout, null)
+        val river = SeatWallFootprint(x = TABLE_CENTRE, z = TABLE_CENTRE, halfWidth = bounds.reach, halfDepth = bounds.reach, cos = bounds.cos, sin = bounds.sin)
+        val kans = TAIWAN_MELD_PATTERNS.first()
+        (0 until 4).forEach { seatIndex ->
+            val input = MahjongPlayerAreaLayoutInput(
+                controllerX = 0,
+                controllerY = 0,
+                controllerZ = 0,
+                tableFacing = MahjongTableFacing.NORTH,
+                seatLayout = MahjongTableSeatLayout.forPlayerCount(4),
+                seatIndex = seatIndex,
+                tileLayout = tileLayout,
+                wallClearance = null,
+                standingTileIds = List(TAIWAN_HAND_SIZE - kans.size * MELD_HAND_TILES) { Uuid.random() },
+                drawnTileId = null,
+                melds = kans.map { it.create() },
+                setAsideTileIds = List(TAIWAN_FLOWER_COUNT) { Uuid.random() },
+                otherSeatTiles = MahjongSeatAreaObstacles.EMPTY,
+            )
+            val layout = MahjongPlayerAreaLayout.compute(input)
+            val areaTiles = (layout.melds.flatten() + layout.setAside).map { it.tileId.toString() }.toSet()
+            footprints(input, layout).filter { it.label in areaTiles }.forEach { tile ->
+                if (tile.overlapsWall(river)) fail("${tile.label} reaches the scattered river at seat $seatIndex")
+            }
+        }
     }
 
     /** 摸牌位一律預留：日麻各種桌角副露與台麻的牌區，摸牌前後立牌、副露與移出的牌都不移動。 */
@@ -641,6 +704,12 @@ class MahjongPlayerAreaLayoutTest {
 
         /** 台麻有花牌時每面牌牆的墩數。 */
         const val TAIWAN_WALL_STACKS: Int = 18
+
+        /** 讓牌牆一端伸進桌角的斜擺角度，6/256 圈。 */
+        const val TILTED_CORNER_YAW: Double = 8.4375
+
+        /** 桌角副露測試的槓數。 */
+        const val CORNER_KAN_COUNT: Int = 4
 
         /** 台麻測試的副露順序，最多五組。第一種全是槓。 */
         val TAIWAN_MELD_PATTERNS: List<List<MeldSpec>> = listOf(
