@@ -118,25 +118,18 @@ class PlannedTileMotionStepsTest {
         assertEquals(listOf(MahjongAnimationSounds.DRAW_TILE_LAND), steps.filterIsInstance<AnimationStep.PlaySound>().map { it.soundId })
     }
 
-    /** 放回手牌：背面朝上以拋物線移到手牌的位置，落下時播放摸牌聲，再原地翻開並播放翻牌聲。 */
+    /** 放回手牌：比照摸牌，背面朝上原地抬起、隱形移到手牌位置上方，再直立落下，落地播放摸牌聲。 */
     @Test
-    fun `moving out of the lane arcs before turning upright`() {
+    fun `moving out of the lane lifts, hides and drops upright like a draw`() {
         val motion = motion(TileMotionKind.OUT_OF_LANE, TileRegion.SET_ASIDE, TileRegion.HAND, TilePose.FACE_DOWN, TilePose.UPRIGHT)
 
         val steps = PlannedTileMotionSteps.steps(motion, START, MahjongTileSize.BASE)
 
-        val (arc, turn) = steps.filterIsInstance<AnimationStep.PlayMotion>()
-        assertEquals(TilePose.FACE_DOWN.rotationDegrees to TilePose.FACE_DOWN.rotationDegrees, arc.startPoseRotationDegrees to arc.endPoseRotationDegrees)
-        assertEquals(FROM.z - TO.z, arc.startOffsetZ, TOLERANCE)
-        assertEquals(TilePose.FACE_DOWN.rotationDegrees to TilePose.UPRIGHT.rotationDegrees, turn.startPoseRotationDegrees to turn.endPoseRotationDegrees)
-        assertEquals(0.0, turn.startOffsetZ)
-        assertEquals(
-            expected = listOf(
-                MahjongAnimationSounds.DRAW_TILE_LAND to START + arc.durationTicks,
-                MahjongAnimationSounds.TILE_HAND_TURN to START + TableStepMotionPlanner.durationTicks(motion),
-            ),
-            actual = steps.filterIsInstance<AnimationStep.PlaySound>().map { it.soundId to it.playAtGameTime },
-        )
+        assertEquals(PlannedTileMotionSteps.steps(motion.copy(kind = TileMotionKind.DRAW), START, MahjongTileSize.BASE), steps)
+        val (lift, drop) = steps.filterIsInstance<AnimationStep.PlayMotion>()
+        assertEquals(TilePose.FACE_DOWN.rotationDegrees, lift.startPoseRotationDegrees)
+        assertEquals(TilePose.UPRIGHT.rotationDegrees to TilePose.UPRIGHT.rotationDegrees, drop.startPoseRotationDegrees to drop.endPoseRotationDegrees)
+        assertEquals(listOf(MahjongAnimationSounds.DRAW_TILE_LAND), steps.filterIsInstance<AnimationStep.PlaySound>().map { it.soundId })
     }
 
     /** 交給相鄰玩家：原地升起，在空中沿走道繞過兩條走道相交的桌角，到對方的走道上落下並播放副露聲；朝向只在桌角轉動。 */

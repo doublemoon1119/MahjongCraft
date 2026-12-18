@@ -6,21 +6,19 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationSte
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.MahjongAnimationSounds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.path.animationSteps
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 import kotlin.uuid.Uuid
 
 /**
  * 把一個規劃好的牌動作展開成依序播放的動畫步驟。對局中的牌實體與牌譜回放的場景播放同一份步驟。
  *
- * - 摸牌：抬起後隱形移到新位置再落下。從手牌放到自己的走道上也一樣，落下時背面朝上。
+ * - 摸牌：抬起後隱形移到新位置再落下。手牌與自己的走道之間的移動也一樣：放到走道上時背面朝上落下，放回手牌時直立落下。
  * - 拋物線與弧線：一段連續可見的飛行。
- * - 從走道放回手牌：以拋物線移到手牌的位置，再原地翻開。
  * - 交給其他玩家：從走道上升起，在空中以牌牆的滑行方式沿走道繞過桌角，到對方的走道上落下，見 [PassingLanePath]。
  * - 平移：沒有弧線。
  * - 翻面：只轉姿態。
  * - 落地聲依動作與目的區域：
  *   - 牌河為捨牌聲，副露與移出區為副露聲。
- *   - 從牌牆摸進手牌、放到自己的走道上，以及從走道落回手牌為摸牌聲。從走道放回手牌翻開時再加上翻牌聲。
+ *   - 從牌牆摸進手牌，以及在手牌與自己的走道之間移動為摸牌聲。
  *   - 交給其他玩家、落到對方走道上為副露聲。
  * - 起點使用規劃的位置與姿態，不讀牌目前的位置。前面還有動畫在排隊時，也會從那些動畫結束的位置接著動。
  */
@@ -73,7 +71,7 @@ object PlannedTileMotionSteps {
                     steps += dropMotion(liftHeight, toPose)
                 }
             }
-            TileMotionKind.DRAW, TileMotionKind.INTO_LANE -> {
+            TileMotionKind.DRAW, TileMotionKind.INTO_LANE, TileMotionKind.OUT_OF_LANE -> {
                 val origin = checkNotNull(from)
                 val peakY = origin.y + liftHeight
                 steps += AnimationStep.Teleport(origin.x, peakY, origin.z, origin.yaw)
@@ -95,11 +93,6 @@ object PlannedTileMotionSteps {
                 )
                 steps += AnimationStep.SetInvisible(false)
                 steps += dropMotion(peakY - to.y, toPose)
-            }
-            TileMotionKind.OUT_OF_LANE -> {
-                val origin = checkNotNull(from)
-                steps += laneArc(origin, to, fromPose, size)
-                steps += turnInPlace(to, fromPose, toPose)
             }
             TileMotionKind.PASS -> {
                 val liftHeight = MahjongTileMotionTimings.scaledHeight(MahjongTileMotionTimings.PASS_LIFT_HEIGHT, size)
@@ -146,60 +139,9 @@ object PlannedTileMotionSteps {
                 )
             }
         }
-        if (playLandingSound) steps += landingSounds(motion, startGameTime, endGameTime)
+        if (playLandingSound) steps += landingSounds(motion, endGameTime)
         return steps
     }
-
-    /**
-     * 在 [placement] 原地從 [fromPose] 轉成 [toPose]。
-     *
-     * @param placement 原地的位置。
-     * @param fromPose 開始的姿態。
-     * @param toPose 結束的姿態。
-     * @return 依序播放的步驟。
-     */
-    private fun turnInPlace(placement: MahjongTileWallPlacement, fromPose: TilePose, toPose: TilePose): List<AnimationStep<TilePose>> = listOf(
-        AnimationStep.Teleport(placement.x, placement.y, placement.z, placement.yaw),
-        AnimationStep.Custom(toPose),
-        AnimationStep.PlayMotion(
-            durationTicks = MahjongTileMotionTimings.LANE_TURN_DURATION_TICKS,
-            arcHeight = 0.0,
-            startOffsetX = 0.0,
-            startOffsetY = 0.0,
-            startOffsetZ = 0.0,
-            startPoseRotationDegrees = fromPose.rotationDegrees,
-            endPoseRotationDegrees = toPose.rotationDegrees,
-        ),
-    )
-
-    /**
-     * 在手牌與走道之間以拋物線移動，姿態不變。
-     *
-     * @param origin 起點。
-     * @param to 終點。
-     * @param pose 移動時的姿態。
-     * @param size 桌上的牌大小，決定拋物線的高度。
-     * @return 依序播放的步驟。
-     */
-    private fun laneArc(
-        origin: MahjongTileWallPlacement,
-        to: MahjongTileWallPlacement,
-        pose: TilePose,
-        size: MahjongTileSize,
-    ): List<AnimationStep<TilePose>> = listOf(
-        AnimationStep.Teleport(to.x, to.y, to.z, to.yaw),
-        AnimationStep.Custom(pose),
-        AnimationStep.PlayMotion(
-            durationTicks = MahjongTileMotionTimings.LANE_ARC_DURATION_TICKS,
-            arcHeight = MahjongTileMotionTimings.rowArcHeight(size),
-            startOffsetX = origin.x - to.x,
-            startOffsetY = origin.y - to.y,
-            startOffsetZ = origin.z - to.z,
-            startPoseRotationDegrees = pose.rotationDegrees,
-            endPoseRotationDegrees = pose.rotationDegrees,
-            startYawOffsetDegrees = yawDelta(origin.yaw, to.yaw),
-        ),
-    )
 
     /**
      * 起點朝向相對終點朝向的最短角差，供動畫從起點朝向轉到終點朝向。
@@ -215,22 +157,17 @@ object PlannedTileMotionSteps {
      * 依動作與目的區域選擇落地聲，見 [PlannedTileMotionSteps]。同一排內的平移、弧線、翻面與直接擺放沒有聲音。
      *
      * @param motion 規劃好的動作。
-     * @param startGameTime 動作開始的絕對遊戲 tick。
      * @param endGameTime 動作結束的絕對遊戲 tick。
      * @return 依播放時間排列的聲音。不需要時為空清單。
      */
-    private fun landingSounds(motion: PlannedTileMotion, startGameTime: Long, endGameTime: Long): List<AnimationStep.PlaySound> = when (motion.kind) {
-        TileMotionKind.DRAW, TileMotionKind.DROP, TileMotionKind.INTO_LANE -> listOf(drawLandSound(endGameTime))
+    private fun landingSounds(motion: PlannedTileMotion, endGameTime: Long): List<AnimationStep.PlaySound> = when (motion.kind) {
+        TileMotionKind.DRAW, TileMotionKind.DROP, TileMotionKind.INTO_LANE, TileMotionKind.OUT_OF_LANE -> listOf(drawLandSound(endGameTime))
         TileMotionKind.FLIGHT -> if (motion.toRow.region == TileRegion.DISCARD) {
             listOf(sound(MahjongAnimationSounds.TILE_DISCARD_LAND, DISCARD_LAND_VOLUME, 1.0f, endGameTime))
         } else {
             listOf(sound(MahjongAnimationSounds.TILE_MELD_LAND, MELD_LAND_VOLUME, 1.0f, endGameTime))
         }
         TileMotionKind.PASS -> listOf(sound(MahjongAnimationSounds.TILE_MELD_LAND, MELD_LAND_VOLUME, 1.0f, endGameTime))
-        TileMotionKind.OUT_OF_LANE -> listOf(
-            drawLandSound(startGameTime + MahjongTileMotionTimings.LANE_ARC_DURATION_TICKS),
-            sound(MahjongAnimationSounds.TILE_HAND_TURN, LANE_TURN_VOLUME, 1.0f, endGameTime),
-        )
         TileMotionKind.PLACE, TileMotionKind.SLIDE, TileMotionKind.ARC, TileMotionKind.TURN -> emptyList()
     }
 
@@ -287,9 +224,6 @@ object PlannedTileMotionSteps {
 
     /** 牌落到副露區或移出區的音量。 */
     private const val MELD_LAND_VOLUME = 1.1f
-
-    /** 從走道收回手牌的牌翻開時的音量，與攤牌翻起手牌相同。 */
-    private const val LANE_TURN_VOLUME = 1.2f
 
     /** 半圈的角度。 */
     private const val HALF_TURN_DEGREES = 180.0

@@ -176,12 +176,6 @@ object MahjongTileMotionTimings {
     /** 同一排內越過其他牌的時長：提起、沿上緣滑行、落下插入。 */
     const val ROW_ARC_DURATION_TICKS: Int = 12
 
-    /** 牌在手牌與走道之間移動時，原地蓋下或翻開的時長。 */
-    const val LANE_TURN_DURATION_TICKS: Int = 5
-
-    /** 牌在手牌與走道之間以弧線移動的時長。 */
-    const val LANE_ARC_DURATION_TICKS: Int = 10
-
     /** 交給其他玩家的牌從走道升起或落下的時長。 */
     const val PASS_LIFT_DURATION_TICKS: Int = 4
 
