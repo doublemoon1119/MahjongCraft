@@ -17,12 +17,17 @@ import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
 import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicatorValue
 import com.doublemoon1119.mahjongcraft.logic.module.WinResolutionResult
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
+import com.doublemoon1119.mahjongcraft.logic.table.MatchProgressionPolicy
+import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
+import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionContext
+import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawDecision
 import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanPlayerComponents
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanTableComponents
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPublicIndicatorIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
@@ -54,6 +59,24 @@ class SichuanRuleModule(
 
     /** 本局自動操作只依合法動作決定：定缺與放過和牌的限制都已反映在合法動作中。 */
     override fun createAutomaticControlPolicy(): LegalActionAutomaticControlPolicy = LegalActionAutomaticControlPolicy
+
+    /** 打滿選定的局數就結束，連莊的局也算一局。 */
+    override fun createMatchProgressionPolicy(): MatchProgressionPolicy = SichuanMatchProgressionPolicy(config.scheduledRoundCount)
+
+    /**
+     * 下一局由這局第一次和牌的玩家坐莊；第一次和牌是一炮多響時由點炮者坐莊。沒有人和牌就流局時莊家連莊。
+     *
+     * @param context 本局結算後的完整結果情境。
+     * @return 下一局的莊家。
+     */
+    override fun resolveRoundTransition(context: RoundTransitionContext): RoundTransitionDirective {
+        val state = context.tableState
+        val nextDealer = state.components[SichuanTableComponents.NEXT_DEALER]
+            ?: context.beneficiaryPlayerIds.singleOrNull().takeIf { context.classification == RoundCompletionClassification.WIN }
+            ?: context.responsiblePlayerIds.singleOrNull().takeIf { context.classification == RoundCompletionClassification.WIN }
+            ?: return RoundTransitionDirective.RepeatDealer
+        return if (nextDealer == state.dealerPlayerId) RoundTransitionDirective.RepeatDealer else RoundTransitionDirective.PassTo(nextDealer)
+    }
 
     /** 四川麻將手牌整理排序規則。 */
     override val tileOrder: TileOrder = SichuanTileOrder

@@ -27,15 +27,22 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 /**
- * 四川麻將發牌後、第一次摸牌前的選擇，依玩法依序進行：
+ * 四川麻將的規則選擇。
+ *
+ * 發牌後、第一次摸牌前，依玩法依序進行：
  *
  * - 換三張：每位玩家選三張同花色的牌，全部選完後一起交給規則決定方向的玩家。
  * - 打三張：每位玩家選三張同花色的牌直接打進牌河，不補牌。
  * - 定缺：每位玩家選一門花色，這門花色的牌要先打掉，打完前不能和牌。
  *
  * 逾時與電腦玩家的預設選擇：換三張與打三張選張數最少、但至少三張的花色；定缺選張數最少的花色。
+ *
+ * 和牌後本局繼續時，不需要玩家選擇，自動完成：
+ *
+ * - 這局第一次和牌時記下下一局的莊家。
+ * - 血流成河自摸的玩家把和下的牌放到面前，繼續用原本的手牌打。
  */
-object SichuanOpeningDecisionResolver : RuleDecisionResolver {
+object SichuanRuleDecisionResolver : RuleDecisionResolver {
     override val ruleModuleId: String = SichuanRuleModuleIds.SICHUAN
 
     /** 換三張的選擇步驟。 */
@@ -47,6 +54,9 @@ object SichuanOpeningDecisionResolver : RuleDecisionResolver {
     /** 定缺的選擇步驟。 */
     val VOID_SUIT_STEP: String = MahjongCraftMetadata.id("sichuan/void_suit")
 
+    /** 和牌後本局繼續時自動完成的步驟。 */
+    val AFTER_WIN_STEP: String = MahjongCraftMetadata.id("sichuan/after_win")
+
     /** 每個選擇步驟的倒數時間。 */
     private val DECISION_TIME: Duration = 30.seconds
 
@@ -57,9 +67,11 @@ object SichuanOpeningDecisionResolver : RuleDecisionResolver {
 
     override fun begin(timing: RuleDecisionTiming, tableState: TableState, ruleModule: MahjongRuleModule<*>): RuleDecisionStep? {
         val config = ruleModule.config as? SichuanRuleConfig ?: return null
-        if (timing != RuleDecisionTiming.ROUND_START) return null
-        val stepId = firstStepId(config) ?: return null
-        return step(stepId, stepIndex = 0, tableState = tableState)
+        return when (timing) {
+            RuleDecisionTiming.ROUND_START -> firstStepId(config)?.let { step(it, stepIndex = 0, tableState = tableState) }
+            RuleDecisionTiming.WIN_CONTINUES -> RuleDecisionStep(stepId = AFTER_WIN_STEP, stepIndex = 0, inputSpecsByPlayerId = emptyMap())
+            else -> null
+        }
     }
 
     override fun accepts(
@@ -107,6 +119,7 @@ object SichuanOpeningDecisionResolver : RuleDecisionResolver {
     ): RuleDecisionResolution {
         val config = ruleModule.config as SichuanRuleConfig
         require(decision.isComplete) { "Sichuan opening decisions require every player to submit" }
+        if (decision.stepId == AFTER_WIN_STEP) return RuleDecisionResolution(tableState = SichuanAfterWinTableUpdate.apply(tableState), nextStep = null)
         val resolved = when (decision.stepId) {
             EXCHANGE_STEP -> exchange(tableState, decision, exchangeOffset(config.exchangeDirection, tableState))
             DISCARD_THREE_STEP -> discardThree(tableState, decision)

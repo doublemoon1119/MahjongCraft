@@ -1,7 +1,9 @@
 package com.doublemoon1119.mahjongcraft.rules.sichuan.extension
 
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.v0.RuleDecisionResolverRegistrar
+import com.doublemoon1119.mahjongcraft.flow.server.api.registration.v0.WinRoundContinuationResolverRegistrar
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.ComponentPersistenceDefinition
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.PersistenceDtoDefinition
 import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0.PersistenceRegistrars
@@ -11,9 +13,11 @@ import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.ComponentRegist
 import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.MahjongModuleRegistrar
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
-import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanOpeningDecisionResolver
+import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanRuleDecisionResolver
+import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanWinContinuationResolver
 import com.doublemoon1119.mahjongcraft.rules.sichuan.format.persistence.SichuanDiscardPilePersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.sichuan.format.persistence.SichuanKanPaymentsPersistenceDto
+import com.doublemoon1119.mahjongcraft.rules.sichuan.format.persistence.SichuanNextDealerPersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.sichuan.format.persistence.SichuanNormalExhaustiveDrawPersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.sichuan.format.persistence.SichuanPassedWinFanPersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.sichuan.format.persistence.SichuanPersistenceKeys
@@ -59,7 +63,11 @@ object SichuanMahjongExtension : MahjongExtension {
     }
 
     override fun registerRuleDecisionResolvers(registry: RuleDecisionResolverRegistrar) {
-        registry.register(SichuanOpeningDecisionResolver)
+        registry.register(SichuanRuleDecisionResolver)
+    }
+
+    override fun registerWinRoundContinuationResolvers(registry: WinRoundContinuationResolverRegistrar) {
+        registry.register(SichuanWinContinuationResolver)
     }
 
     override fun registerNetworkDtos(registries: NetworkDtoRegistrars) {
@@ -134,6 +142,14 @@ object SichuanMahjongExtension : MahjongExtension {
                 serializer = SichuanKanPaymentsPersistenceDto.serializer(),
                 toDto = { it.toPersistenceDto() },
                 toDomain = { it.toDomain() },
+            ),
+        )
+        registries.components.register(
+            definition = ComponentPersistenceDefinition(
+                component = SichuanTableComponents.NEXT_DEALER,
+                serializer = SichuanNextDealerPersistenceDto.serializer(),
+                toDto = { SichuanNextDealerPersistenceDto(it.toString()) },
+                toDomain = { parseCanonicalUuid(it.playerId) },
             ),
         )
         registries.discardPiles.register(

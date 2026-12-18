@@ -30,17 +30,17 @@ import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 /** 四川麻將開局的換三張、打三張與定缺。 */
-class SichuanOpeningDecisionResolverTest {
-    private val resolver = SichuanOpeningDecisionResolver
+class SichuanRuleDecisionResolverTest {
+    private val resolver = SichuanRuleDecisionResolver
 
     /** 每種玩法從各自的第一個步驟開始。不換牌也不定缺時沒有選擇。 */
     @Test
     fun `each variant starts with its own step`() {
         val state = table()
 
-        assertEquals(SichuanOpeningDecisionResolver.EXCHANGE_STEP, begin(SichuanRuleConfig(), state)?.stepId)
-        assertEquals(SichuanOpeningDecisionResolver.DISCARD_THREE_STEP, begin(SichuanRuleConfig(variant = SichuanVariant.DISCARD_THREE), state)?.stepId)
-        assertEquals(SichuanOpeningDecisionResolver.VOID_SUIT_STEP, begin(SichuanRuleConfig(variant = SichuanVariant.NO_EXCHANGE), state)?.stepId)
+        assertEquals(SichuanRuleDecisionResolver.EXCHANGE_STEP, begin(SichuanRuleConfig(), state)?.stepId)
+        assertEquals(SichuanRuleDecisionResolver.DISCARD_THREE_STEP, begin(SichuanRuleConfig(variant = SichuanVariant.DISCARD_THREE), state)?.stepId)
+        assertEquals(SichuanRuleDecisionResolver.VOID_SUIT_STEP, begin(SichuanRuleConfig(variant = SichuanVariant.NO_EXCHANGE), state)?.stepId)
         assertNull(begin(SichuanRuleConfig(variant = SichuanVariant.NO_EXCHANGE, voidSuit = false), state))
         assertNull(resolver.ruleDecisionConfig(SichuanRuleConfig(variant = SichuanVariant.NO_EXCHANGE, voidSuit = false)))
     }
@@ -73,7 +73,7 @@ class SichuanOpeningDecisionResolverTest {
         assertTrue(receiver.hand.standingTiles.map { it.id }.containsAll(selected.getValue(state.players[0].id)))
         assertTrue(receiver.hand.standingTiles.none { it.id in selected.getValue(receiver.id) })
         assertEquals(13, receiver.hand.standingTiles.size)
-        assertEquals(SichuanOpeningDecisionResolver.VOID_SUIT_STEP, resolution.nextStep?.stepId)
+        assertEquals(SichuanRuleDecisionResolver.VOID_SUIT_STEP, resolution.nextStep?.stepId)
     }
 
     /** 隨機方向依開局骰子點數除以 3 的餘數：點數 7 換給對家。 */
@@ -94,7 +94,7 @@ class SichuanOpeningDecisionResolverTest {
         val config = SichuanRuleConfig(variant = SichuanVariant.DISCARD_THREE)
         val state = table()
         val selected = state.players.associate { player -> player.id to bambooOf(state, player.id) }
-        val pending = decision(state, config, selected.mapValues { RuleDecisionSubmission.Tiles(it.value) }, SichuanOpeningDecisionResolver.DISCARD_THREE_STEP)
+        val pending = decision(state, config, selected.mapValues { RuleDecisionSubmission.Tiles(it.value) }, SichuanRuleDecisionResolver.DISCARD_THREE_STEP)
 
         val after = resolver.resolve(state, pending, module(config)).tableState
 
@@ -113,7 +113,7 @@ class SichuanOpeningDecisionResolverTest {
         val state = table()
         val choices = state.players.associate { it.id to RuleDecisionSubmission.Choice(SichuanPublicIndicatorIds.voidSuitOption(Tile.Suit.Dot)) }
 
-        val resolution = resolver.resolve(state, decision(state, config, choices, SichuanOpeningDecisionResolver.VOID_SUIT_STEP), module(config))
+        val resolution = resolver.resolve(state, decision(state, config, choices, SichuanRuleDecisionResolver.VOID_SUIT_STEP), module(config))
 
         assertTrue(resolution.tableState.players.all { it.components[SichuanPlayerComponents.VOID_SUIT] == Tile.Suit.Dot })
         assertNull(resolution.nextStep)
@@ -126,7 +126,7 @@ class SichuanOpeningDecisionResolverTest {
         val state = table()
         val player = state.players[0]
         val exchange = resolver.fallbackSubmission(state, decision(state, config, emptyMap()), player.id, module(config))
-        val void = resolver.fallbackSubmission(state, decision(state, config, emptyMap(), SichuanOpeningDecisionResolver.VOID_SUIT_STEP), player.id, module(config))
+        val void = resolver.fallbackSubmission(state, decision(state, config, emptyMap(), SichuanRuleDecisionResolver.VOID_SUIT_STEP), player.id, module(config))
 
         assertEquals(RuleDecisionSubmission.Tiles(bambooOf(state, player.id)), exchange)
         assertEquals(RuleDecisionSubmission.Choice(SichuanPublicIndicatorIds.voidSuitOption(Tile.Suit.Bamboo)), void)
@@ -158,13 +158,13 @@ class SichuanOpeningDecisionResolverTest {
         state: TableState,
         config: SichuanRuleConfig,
         submissions: Map<Uuid, RuleDecisionSubmission>,
-        stepId: String = SichuanOpeningDecisionResolver.EXCHANGE_STEP,
+        stepId: String = SichuanRuleDecisionResolver.EXCHANGE_STEP,
     ): PendingRuleDecision {
         val first = requireNotNull(begin(SichuanRuleConfig(variant = SichuanVariant.NO_EXCHANGE), state))
-        val step = if (stepId == SichuanOpeningDecisionResolver.VOID_SUIT_STEP) {
+        val step = if (stepId == SichuanRuleDecisionResolver.VOID_SUIT_STEP) {
             first
         } else {
-            requireNotNull(begin(config.copy(variant = if (stepId == SichuanOpeningDecisionResolver.EXCHANGE_STEP) SichuanVariant.THREE_TILE_EXCHANGE else SichuanVariant.DISCARD_THREE), state))
+            requireNotNull(begin(config.copy(variant = if (stepId == SichuanRuleDecisionResolver.EXCHANGE_STEP) SichuanVariant.THREE_TILE_EXCHANGE else SichuanVariant.DISCARD_THREE), state))
         }
         return PendingRuleDecision(id = Uuid.random(), timing = RuleDecisionTiming.ROUND_START, step = step, submissionsByPlayerId = submissions)
     }
