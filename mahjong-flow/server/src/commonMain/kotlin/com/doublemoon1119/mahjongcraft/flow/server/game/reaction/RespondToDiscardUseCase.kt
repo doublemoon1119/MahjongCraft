@@ -38,6 +38,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.toValue
+import com.doublemoon1119.mahjongcraft.logic.module.DeclinedWinContext
 import com.doublemoon1119.mahjongcraft.logic.module.DiscardReactionCandidate
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.MeldCompletedContext
@@ -196,7 +197,15 @@ class RespondToDiscardUseCase(
                         RuleComponentChecker(componentRegistry, module.id).applyPlayerPatch(
                             tableState = state,
                             player = responder,
-                            patch = module.onPlayerDeclinedWin(responder),
+                            patch = module.onPlayerDeclinedWin(
+                                context = DeclinedWinContext(
+                                    tableState = state,
+                                    player = responder,
+                                    winningTile = discardedTile,
+                                    discarderId = pendingReaction.discarderId,
+                                    isRobbingKan = false,
+                                ),
+                            ),
                             source = "onPlayerDeclinedWin",
                         )
                     } else {

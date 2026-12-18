@@ -29,6 +29,7 @@ import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionValidator
 import com.doublemoon1119.mahjongcraft.logic.judgment.TileSelectionRequirement
 import com.doublemoon1119.mahjongcraft.logic.module.DeclarationDiscardEffect
 import com.doublemoon1119.mahjongcraft.logic.module.DeclarationDiscardPolicy
+import com.doublemoon1119.mahjongcraft.logic.module.DeclinedWinContext
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
@@ -578,11 +579,11 @@ class DeclareAndDiscardUseCaseTest {
             }
         }
 
-        override fun onPlayerDeclinedWin(player: MahjongPlayer): ComponentPatch = when (hookMode) {
-            HookMode.RECORD_ORDER -> player.markPatch(DECLINED_WIN_MARK)
+        override fun onPlayerDeclinedWin(context: DeclinedWinContext): ComponentPatch = when (hookMode) {
+            HookMode.RECORD_ORDER -> context.player.markPatch(DECLINED_WIN_MARK)
             HookMode.STALE_PATCH -> STALE_MARK_PATCH
             HookMode.WRITE_OTHER_RULE_COMPONENT, HookMode.RECORD_DISCARD_NOTE -> ComponentPatch()
-            null -> delegate.onPlayerDeclinedWin(player)
+            null -> delegate.onPlayerDeclinedWin(context)
         }
 
         override fun onPlayerDiscarded(player: MahjongPlayer): ComponentPatch = when (hookMode) {

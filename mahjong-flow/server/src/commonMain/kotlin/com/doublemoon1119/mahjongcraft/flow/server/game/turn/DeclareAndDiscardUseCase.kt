@@ -22,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.step.recordAbortiveDraw
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionContext
+import com.doublemoon1119.mahjongcraft.logic.module.DeclinedWinContext
 import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
@@ -113,11 +114,20 @@ class DeclareAndDiscardUseCase(
                 discard
             }
             // 宣告附帶的捨牌與一般捨牌相同：先讓規則處理放棄自摸與打牌後的狀態，再套用宣告效果。
-            val declinedChecked = if (player.hand.lastDrawn != null && ownTurnActions.any { it is GameAction.Tsumo }) {
+            val lastDrawn = player.hand.lastDrawn
+            val declinedChecked = if (lastDrawn != null && ownTurnActions.any { it is GameAction.Tsumo }) {
                 ruleComponents.applyPlayerPatch(
                     tableState = state,
                     player = player,
-                    patch = module.onPlayerDeclinedWin(player),
+                    patch = module.onPlayerDeclinedWin(
+                        context = DeclinedWinContext(
+                            tableState = state,
+                            player = player,
+                            winningTile = lastDrawn,
+                            discarderId = null,
+                            isRobbingKan = false,
+                        ),
+                    ),
                     source = "onPlayerDeclinedWin",
                 )
             } else {

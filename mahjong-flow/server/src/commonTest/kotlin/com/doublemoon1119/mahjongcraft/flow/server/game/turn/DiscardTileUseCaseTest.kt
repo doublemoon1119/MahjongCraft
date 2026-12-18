@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.logic.component.ComponentPatch
 import com.doublemoon1119.mahjongcraft.logic.config.MultiRonPolicy
 import com.doublemoon1119.mahjongcraft.logic.config.RonResolution
 import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionContext
+import com.doublemoon1119.mahjongcraft.logic.module.DeclinedWinContext
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
@@ -1289,8 +1290,8 @@ class DiscardTileUseCaseTest {
         ) : MahjongRuleModule<RiichiRuleConfig> by delegate {
             override fun discardableTileIds(tableState: TableState, player: MahjongPlayer): Set<Uuid>? = probe.discardableTileIds
 
-            override fun onPlayerDeclinedWin(player: MahjongPlayer): ComponentPatch {
-                probe.declinedPlayerIds += player.id
+            override fun onPlayerDeclinedWin(context: DeclinedWinContext): ComponentPatch {
+                probe.declinedPlayerIds += context.player.id
                 return ComponentPatch()
             }
         }

@@ -638,14 +638,15 @@ interface MahjongRuleModule<T : MahjongRuleConfig> {
      * 玩家放棄一次原本合法的和牌機會時，回傳這位玩家規則資料的變更。
      *
      * - 呼叫端在玩家放過合法榮和、或摸牌後可以自摸卻選擇捨牌時呼叫，不預先篩選玩家狀態。
-     * - 是否產生後果由規則決定。例如日麻只對立直中的玩家設定本局永久振聽，未立直的玩家維持不變。
-     * - 變更帶著讀到的舊值。不符合契約時本局以規則錯誤中止。
+     * - 是否產生後果由規則決定。例如日麻只對立直中的玩家設定本局永久振聽，未立直的玩家維持不變；
+     *   有的規則依放過的那張牌值多少，限制之後能和的牌。
+     * - 變更帶著讀到的舊值，以 [DeclinedWinContext.player] 的組件為基準。不符合契約時本局以規則錯誤中止。
      * - 預設不做任何變更。
      *
-     * @param player 剛放棄和牌機會的玩家。
+     * @param context 放過和牌的玩家、那張牌與當下的桌況。
      * @return 這位玩家組件的變更。
      */
-    fun onPlayerDeclinedWin(player: MahjongPlayer): ComponentPatch = ComponentPatch()
+    fun onPlayerDeclinedWin(context: DeclinedWinContext): ComponentPatch = ComponentPatch()
 
     /**
      * 玩家宣告 [action] 時會移出手牌的那張牌。[action] 不是本規則會移出手牌的動作、或玩家手中沒有對應的牌時回傳 null。

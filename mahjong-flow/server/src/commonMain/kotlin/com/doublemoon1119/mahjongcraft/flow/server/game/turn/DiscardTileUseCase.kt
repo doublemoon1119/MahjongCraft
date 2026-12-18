@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.step.recordAbortiveDraw
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionContext
+import com.doublemoon1119.mahjongcraft.logic.module.DeclinedWinContext
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
@@ -119,7 +120,15 @@ class DiscardTileUseCase(
                                 ruleComponents.applyPlayerPatch(
                                     tableState = state,
                                     player = state.currentPlayer,
-                                    patch = module.onPlayerDeclinedWin(state.currentPlayer),
+                                    patch = module.onPlayerDeclinedWin(
+                                        context = DeclinedWinContext(
+                                            tableState = state,
+                                            player = state.currentPlayer,
+                                            winningTile = lastDrawn,
+                                            discarderId = null,
+                                            isRobbingKan = false,
+                                        ),
+                                    ),
                                     source = "onPlayerDeclinedWin",
                                 )
                             } else {

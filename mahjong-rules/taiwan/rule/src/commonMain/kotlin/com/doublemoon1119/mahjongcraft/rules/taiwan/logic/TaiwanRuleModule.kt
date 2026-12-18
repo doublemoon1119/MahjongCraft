@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.logic.judgment.HonorSetCompletionDetector
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.logic.module.DeclarationDiscardEffect
 import com.doublemoon1119.mahjongcraft.logic.module.DeclarationDiscardPolicy
+import com.doublemoon1119.mahjongcraft.logic.module.DeclinedWinContext
 import com.doublemoon1119.mahjongcraft.logic.module.ExhaustiveDrawSettlementResult
 import com.doublemoon1119.mahjongcraft.logic.module.LegalActionAutomaticControlPolicy
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
@@ -183,7 +184,8 @@ class TaiwanRuleModule(
     }
 
     /** 放過胡牌後進入過水。已宣告天聽或地聽時改為一般宣告聽牌。 */
-    override fun onPlayerDeclinedWin(player: MahjongPlayer): ComponentPatch {
+    override fun onPlayerDeclinedWin(context: DeclinedWinContext): ComponentPatch {
+        val player = context.player
         val declaration = player.components[TaiwanPlayerComponents.READY_DECLARATION]
         val values = ComponentSet.EMPTY.with(TaiwanPlayerComponents.PASSED_WIN, Unit).let { values ->
             if (declaration == TaiwanReadyKind.HEAVENLY || declaration == TaiwanReadyKind.EARTHLY) {

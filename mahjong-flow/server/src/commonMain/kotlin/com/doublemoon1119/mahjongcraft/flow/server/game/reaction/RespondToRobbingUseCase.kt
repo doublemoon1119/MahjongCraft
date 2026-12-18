@@ -32,6 +32,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionContext
+import com.doublemoon1119.mahjongcraft.logic.module.DeclinedWinContext
 import com.doublemoon1119.mahjongcraft.logic.module.WinResolutionResult
 import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
@@ -172,7 +173,15 @@ class RespondToRobbingUseCase(
                         val declinedResponder = RuleComponentChecker(componentRegistry, module.id).applyPlayerPatch(
                             tableState = state,
                             player = responder,
-                            patch = module.onPlayerDeclinedWin(responder),
+                            patch = module.onPlayerDeclinedWin(
+                                context = DeclinedWinContext(
+                                    tableState = state,
+                                    player = responder,
+                                    winningTile = pending.robbedTile,
+                                    discarderId = pending.declarerId,
+                                    isRobbingKan = true,
+                                ),
+                            ),
                             source = "onPlayerDeclinedWin",
                         )
                         state.copy(players = state.players.map { if (it.id == playerId) declinedResponder else it })
