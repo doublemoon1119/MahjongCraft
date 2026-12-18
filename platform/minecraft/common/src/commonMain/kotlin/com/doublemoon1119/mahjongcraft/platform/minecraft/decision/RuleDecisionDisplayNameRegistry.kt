@@ -22,6 +22,14 @@ interface RuleDecisionDisplayNameRegistry : RuleDecisionDisplayNameRegistrar {
      */
     fun findPreviewTileRange(id: String): TileFaceRange?
 
+    /**
+     * 查詢步驟說明的翻譯鍵。
+     *
+     * @param id 步驟完整 ID。
+     * @return 登記的說明翻譯鍵。未登記或沒有說明時為 null。
+     */
+    fun findDescription(id: String): String?
+
     /** 凍結 registry，禁止 runtime 再改變顯示名稱集合。 */
     fun freeze()
 }

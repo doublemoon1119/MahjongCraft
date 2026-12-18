@@ -14,11 +14,13 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMin
  *
  * @param ruleDecisionOptions 額外登記的規則選擇選項名稱。
  * @param optionTileRanges 與 [ruleDecisionOptions] 一起登記的選項牌面範圍。
+ * @param stepDescriptions 與 [ruleDecisionOptions] 一起登記的步驟說明翻譯鍵。
  * @return 以內建詞彙與提供選項建立的文字解析器。
  */
 internal fun testDecisionTextResolver(
     ruleDecisionOptions: Map<String, String> = emptyMap(),
     optionTileRanges: Map<String, TileFaceRange> = emptyMap(),
+    stepDescriptions: Map<String, String> = emptyMap(),
 ): DecisionTextResolver = DecisionTextResolver(
     actionVocabulary = GameActionVocabularyRegistryImpl().apply {
         BuiltInMinecraftMahjongExtension.registerGameActionVocabulary(this)
@@ -30,6 +32,6 @@ internal fun testDecisionTextResolver(
     },
     exhaustiveDrawReasonDisplayNames = ExhaustiveDrawReasonDisplayNameRegistryImpl().apply { RiichiMinecraftMahjongExtension.registerExhaustiveDrawReasonDisplayNames(this) },
     ruleDecisionDisplayNames = RuleDecisionDisplayNameRegistryImpl().apply {
-        ruleDecisionOptions.forEach { (id, translationKey) -> register(RuleDecisionDisplayNameDefinition(id, translationKey, previewTileRange = optionTileRanges[id])) }
+        ruleDecisionOptions.forEach { (id, translationKey) -> register(RuleDecisionDisplayNameDefinition(id, translationKey, previewTileRange = optionTileRanges[id], descriptionTranslationKey = stepDescriptions[id])) }
     },
 )

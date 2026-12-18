@@ -71,6 +71,14 @@ class DecisionTextResolver(
     fun ruleDecisionStepName(stepId: String): Component? = ruleDecisionDisplayNames.find(stepId)?.let(Component::translatable)
 
     /**
+     * 規則選擇步驟的說明，顯示在這個步驟卡片的提示框。
+     *
+     * @param stepId 規則選擇步驟 ID。
+     * @return 本地化說明。規則沒有登記說明時為 null。
+     */
+    fun ruleDecisionStepDescription(stepId: String): Component? = ruleDecisionDisplayNames.findDescription(stepId)?.let(Component::translatable)
+
+    /**
      * 規則選擇選項卡片上方展示的牌面範圍，例如定缺選項的花色。
      *
      * @param optionId 規則選擇選項 ID。

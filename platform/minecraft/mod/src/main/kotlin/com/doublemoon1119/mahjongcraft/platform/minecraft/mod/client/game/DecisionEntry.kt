@@ -63,7 +63,7 @@ private const val UNREGISTERED_ACTION_ORDER: Int = Int.MAX_VALUE
  * 由權威 prompt 組出由左至右的操作卡清單。
  *
  * 動作卡在前並依固定顯示順序排列，「跳過」不佔卡片位置（由 header 右側的專屬按鈕負責）。規則選擇的三種
- * 型態各自展開成確認、每個選項一張，或單一張選牌卡。
+ * 型態各自展開成確認、每個選項一張，或單一張選牌卡，提示框都顯示規則登記的步驟說明。
  *
  * @param texts 動作名稱、排序與說明的解析器。
  * @param prompt 伺服器提供的目前決策提示。
@@ -89,6 +89,7 @@ internal fun decisionEntriesFrom(texts: DecisionTextResolver, prompt: PlayerDeci
                 ),
             )
         }
+    val stepDescription = prompt.ruleDecision?.let { texts.ruleDecisionStepDescription(it.stepId) }
     when (val ruleDecision = prompt.ruleDecision) {
         is RuleDecisionPromptDto.Confirmation -> add(
             element = DecisionEntry(
@@ -96,6 +97,7 @@ internal fun decisionEntriesFrom(texts: DecisionTextResolver, prompt: PlayerDeci
                 previewTileAssetKeys = emptyList(),
                 claimedTileIndex = null,
                 intent = DecisionEntryIntent.ConfirmRuleDecision,
+                description = stepDescription,
             ),
         )
         // 代表跳過的選項由一般跳過按鈕呈現，不佔卡片位置。
@@ -107,6 +109,7 @@ internal fun decisionEntriesFrom(texts: DecisionTextResolver, prompt: PlayerDeci
                     previewTileAssetKeys = if (tileRange != null) emptyList() else ruleDecision.previewTileAssetKeysByOptionId[option].orEmpty(),
                     claimedTileIndex = null,
                     intent = DecisionEntryIntent.ChooseRuleDecisionOption(option),
+                    description = stepDescription,
                     previewTileRange = tileRange,
                 ),
             )
@@ -117,6 +120,7 @@ internal fun decisionEntriesFrom(texts: DecisionTextResolver, prompt: PlayerDeci
                 previewTileAssetKeys = ruleDecision.eligibleTileAssetKeys,
                 claimedTileIndex = null,
                 intent = DecisionEntryIntent.BeginRuleDecisionTileSelection,
+                description = stepDescription,
             ),
         )
         null -> Unit

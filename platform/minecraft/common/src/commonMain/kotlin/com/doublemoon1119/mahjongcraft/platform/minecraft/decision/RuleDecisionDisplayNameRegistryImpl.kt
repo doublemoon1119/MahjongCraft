@@ -12,6 +12,9 @@ class RuleDecisionDisplayNameRegistryImpl : RuleDecisionDisplayNameRegistry {
     /** 依完整 ID 索引的選項預覽牌面範圍。 */
     private val previewTileRanges = mutableMapOf<String, TileFaceRange>()
 
+    /** 依完整 ID 索引的步驟說明 translation key。 */
+    private val descriptions = mutableMapOf<String, String>()
+
     override val registrationKeys: Set<String> get() = translations.keys.toSet()
 
     override var isFrozen: Boolean = false
@@ -28,12 +31,16 @@ class RuleDecisionDisplayNameRegistryImpl : RuleDecisionDisplayNameRegistry {
         require(translations.putIfAbsent(id, translationKey) == null) {
             "Duplicate rule-decision display ID: $id"
         }
+        require(definition.descriptionTranslationKey?.isNotBlank() != false) { "Description translation key must not be blank: $id" }
         definition.previewTileRange?.let { previewTileRanges[id] = it }
+        definition.descriptionTranslationKey?.let { descriptions[id] = it }
     }
 
     override fun find(id: String): String? = translations[id]
 
     override fun findPreviewTileRange(id: String): TileFaceRange? = previewTileRanges[id]
+
+    override fun findDescription(id: String): String? = descriptions[id]
 
     override fun freeze() {
         isFrozen = true

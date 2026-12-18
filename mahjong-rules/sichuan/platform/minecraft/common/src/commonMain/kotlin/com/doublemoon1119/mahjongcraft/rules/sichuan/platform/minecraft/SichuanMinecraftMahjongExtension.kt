@@ -76,8 +76,20 @@ object SichuanMinecraftMahjongExtension : MinecraftMahjongExtension {
     }
 
     override fun registerRuleDecisionDisplayNames(registry: RuleDecisionDisplayNameRegistrar) {
-        registry.register(RuleDecisionDisplayNameDefinition(SichuanRuleDecisionResolver.EXCHANGE_STEP, SichuanTranslationKeys.DECISION_EXCHANGE_THREE))
-        registry.register(RuleDecisionDisplayNameDefinition(SichuanRuleDecisionResolver.VOID_SUIT_STEP, SichuanTranslationKeys.DECISION_VOID_SUIT))
+        registry.register(
+            definition = RuleDecisionDisplayNameDefinition(
+                id = SichuanRuleDecisionResolver.EXCHANGE_STEP,
+                translationKey = SichuanTranslationKeys.DECISION_EXCHANGE_THREE,
+                descriptionTranslationKey = SichuanTranslationKeys.DECISION_EXCHANGE_THREE_DESCRIPTION,
+            ),
+        )
+        registry.register(
+            definition = RuleDecisionDisplayNameDefinition(
+                id = SichuanRuleDecisionResolver.VOID_SUIT_STEP,
+                translationKey = SichuanTranslationKeys.DECISION_VOID_SUIT,
+                descriptionTranslationKey = SichuanTranslationKeys.DECISION_VOID_SUIT_DESCRIPTION,
+            ),
+        )
         VOID_SUIT_KEYS.forEach { (suit, translationKey) ->
             registry.register(RuleDecisionDisplayNameDefinition(SichuanPublicIndicatorIds.voidSuitOption(suit), translationKey, previewTileRange = suitTileRange(suit)))
         }

@@ -14,8 +14,14 @@ object SichuanTranslationKeys {
     /** 開局換三張的步驟名稱。 */
     const val DECISION_EXCHANGE_THREE: String = "mahjongcraft.sichuan.decision.exchange_three"
 
+    /** 開局換三張的步驟說明。 */
+    const val DECISION_EXCHANGE_THREE_DESCRIPTION: String = "mahjongcraft.sichuan.decision.exchange_three.description"
+
     /** 開局定缺的步驟名稱。 */
     const val DECISION_VOID_SUIT: String = "mahjongcraft.sichuan.decision.void_suit"
+
+    /** 開局定缺的步驟說明。 */
+    const val DECISION_VOID_SUIT_DESCRIPTION: String = "mahjongcraft.sichuan.decision.void_suit.description"
 
     /** 定缺選項：缺萬子。 */
     const val VOID_SUIT_CHARACTER: String = "mahjongcraft.sichuan.void_suit.character"
@@ -47,7 +53,9 @@ object SichuanTranslationKeys {
         ACTION_HU,
         ACTION_HU_MESSAGE,
         DECISION_EXCHANGE_THREE,
+        DECISION_EXCHANGE_THREE_DESCRIPTION,
         DECISION_VOID_SUIT,
+        DECISION_VOID_SUIT_DESCRIPTION,
         VOID_SUIT_CHARACTER,
         VOID_SUIT_DOT,
         VOID_SUIT_BAMBOO,

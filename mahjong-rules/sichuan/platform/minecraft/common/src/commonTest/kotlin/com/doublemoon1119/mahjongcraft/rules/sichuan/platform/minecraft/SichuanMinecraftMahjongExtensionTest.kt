@@ -28,13 +28,15 @@ import kotlin.test.assertTrue
 
 /** 驗證四川麻將在 Minecraft 登記的開局選擇名稱、結算番種文字與設定畫面的玩法。 */
 class SichuanMinecraftMahjongExtensionTest {
-    /** 換三張、定缺兩個步驟與三種定缺花色都有名稱。 */
+    /** 換三張、定缺兩個步驟都有名稱與說明，三種定缺花色都有名稱。 */
     @Test
     fun `every opening step and void suit option has a name`() {
         val registry = RuleDecisionDisplayNameRegistryImpl().apply { SichuanMinecraftMahjongExtension.registerRuleDecisionDisplayNames(this) }
 
         assertEquals(expected = SichuanTranslationKeys.DECISION_EXCHANGE_THREE, actual = registry.find(SichuanRuleDecisionResolver.EXCHANGE_STEP))
         assertEquals(expected = SichuanTranslationKeys.DECISION_VOID_SUIT, actual = registry.find(SichuanRuleDecisionResolver.VOID_SUIT_STEP))
+        assertEquals(expected = SichuanTranslationKeys.DECISION_EXCHANGE_THREE_DESCRIPTION, actual = registry.findDescription(SichuanRuleDecisionResolver.EXCHANGE_STEP))
+        assertEquals(expected = SichuanTranslationKeys.DECISION_VOID_SUIT_DESCRIPTION, actual = registry.findDescription(SichuanRuleDecisionResolver.VOID_SUIT_STEP))
         Tile.Suit.entries.forEach { suit -> assertTrue(registry.find(SichuanPublicIndicatorIds.voidSuitOption(suit)) != null, "Missing void suit name: $suit") }
     }
 

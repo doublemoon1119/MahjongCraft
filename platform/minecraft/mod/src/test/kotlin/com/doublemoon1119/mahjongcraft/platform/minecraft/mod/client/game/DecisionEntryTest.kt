@@ -12,6 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** 驗證由權威 prompt 組出的操作卡清單。 */
 class DecisionEntryTest {
@@ -236,6 +237,34 @@ class DecisionEntryTest {
 
         assertEquals("mahjongcraft.test.step", (named.ruleDecisionStepName(STEP_ID)?.contents as? TranslatableContents)?.key)
         assertNull(texts.ruleDecisionStepName(STEP_ID))
+    }
+
+    /** 規則為步驟登記說明時，這一步的每張卡都以說明作為提示框；沒有登記時沒有提示框。 */
+    @Test
+    fun `rule decision cards carry the registered step description`() {
+        val described = testDecisionTextResolver(
+            ruleDecisionOptions = mapOf(STEP_ID to "mahjongcraft.test.step"),
+            stepDescriptions = mapOf(STEP_ID to "mahjongcraft.test.step.description"),
+        )
+        val prompts = listOf(
+            RuleDecisionPromptDto.Confirmation(STEP_ID),
+            RuleDecisionPromptDto.SingleChoice(stepId = STEP_ID, optionIds = listOf("mahjongcraft:accept", "mahjongcraft:other"), previewTileAssetKeysByOptionId = emptyMap(), passOptionId = null),
+            RuleDecisionPromptDto.TileSelection(
+                stepId = STEP_ID,
+                eligibleTileIds = listOf("tile-a"),
+                eligibleTileAssetKeys = listOf("asset-a"),
+                minCount = 1,
+                maxCount = 1,
+                groupByTileId = emptyMap(),
+            ),
+        ).map(::ruleDecisionPrompt)
+
+        prompts.forEach { prompt ->
+            val entries = decisionEntriesFrom(described, prompt)
+            assertTrue(entries.isNotEmpty())
+            entries.forEach { entry -> assertEquals("mahjongcraft.test.step.description", (entry.description?.contents as? TranslatableContents)?.key) }
+            decisionEntriesFrom(texts, prompt).forEach { entry -> assertNull(entry.description) }
+        }
     }
 
     /** 動作卡排在規則選擇卡之前。 */
