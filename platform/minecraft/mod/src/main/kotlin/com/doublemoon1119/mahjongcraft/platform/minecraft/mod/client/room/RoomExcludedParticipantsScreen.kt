@@ -200,15 +200,15 @@ internal class RoomExcludedParticipantsScreen(
             val y = top + index * ROW_HEIGHT
             val hovered = mouseX in left until left + listWidth && mouseY in y until y + ROW_HEIGHT - 4
             context.fill(left, y, left + listWidth, y + ROW_HEIGHT - 4, if (hovered) 0xA0404040.toInt() else 0x90202020.toInt())
-            face(context, id, left + 4, y + 6, 24)
-            context.drawString(font, fitClientText(font, Component.literal(labels[id].orEmpty()), listWidth - 70), left + 36, y + 5, 0xFFFFFF)
+            face(context, id, left + 4, RoomExcludedParticipantRowLayout.faceTop(y), RoomExcludedParticipantRowLayout.FACE_SIZE)
+            context.drawString(font, fitClientText(font, Component.literal(labels[id].orEmpty()), listWidth - 70), left + 36, RoomExcludedParticipantRowLayout.nameTop(y), 0xFFFFFF)
             identities[id]?.let { identity ->
                 val value = Component.translatable(MinecraftRoomScreenKeys.EXCLUDED_UUID, identity.id.toString())
                 context.drawString(
                     font,
                     fitClientText(font, value, listWidth - 70),
                     left + 36,
-                    y + 19,
+                    RoomExcludedParticipantRowLayout.uuidTop(y),
                     0xA0A0A0,
                 )
             }
@@ -289,7 +289,7 @@ internal class RoomExcludedParticipantsScreen(
     /** 清單的固定列高與既有回覆等待上限。 */
     private companion object {
         /** 頭像與角落按鈕不與下一列重疊。 */
-        const val ROW_HEIGHT: Int = 40
+        const val ROW_HEIGHT: Int = RoomExcludedParticipantRowLayout.ROW_HEIGHT
 
         /** 搜尋欄的上界。 */
         const val SEARCH_Y: Int = FormScreenLayout.TITLE_BOTTOM

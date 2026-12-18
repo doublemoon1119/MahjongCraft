@@ -258,7 +258,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             vertexConsumers = vertexConsumers,
         )
         matrices.popPose()
-        renderPortrait(player, layout.faceLeftX, -FACE_TEXT_CENTER_OFFSET, alpha, matrices, vertexConsumers)
+        renderPortrait(player, layout.faceLeftX, WorldPanelRenderer.iconTopCenteredOnText(0f, FACE_SIZE), alpha, matrices, vertexConsumers)
         drawText(Component.literal(fitPlayerName(resolvePlayerName(player))), layout.nameLeftX, 0f, Alignment.LEFT, withAlpha(0xFFFFFF, alpha), matrices, vertexConsumers)
         settlementStatusText(reasonId, player)?.let { statusText ->
             drawText(statusText, layout.statusCenterX, 0f, Alignment.CENTER, withAlpha(0xFFE08A, alpha), matrices, vertexConsumers)
@@ -290,7 +290,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         vertexConsumers: MultiBufferSource,
         appearance: MinecraftTileSetAppearanceDefinition,
     ) {
-        renderPortrait(player, layout.faceLeftX, y - FACE_TEXT_CENTER_OFFSET, alpha, matrices, vertexConsumers)
+        renderPortrait(player, layout.faceLeftX, WorldPanelRenderer.iconTopCenteredOnText(y, FACE_SIZE), alpha, matrices, vertexConsumers)
         drawText(
             text = Component.literal(fitPlayerName(resolvePlayerName(player))),
             anchorX = layout.nameLeftX,
@@ -308,7 +308,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             renderTileFace(
                 assetKey = assetKey,
                 centerX = tileCenterX,
-                centerY = y + FACE_SIZE / 2f - FACE_TEXT_CENTER_OFFSET,
+                centerY = y + WorldPanelRenderer.VISIBLE_TEXT_HEIGHT / 2f,
                 width = WAIT_TILE_WIDTH,
                 height = WAIT_TILE_HEIGHT,
                 alpha = alpha,
@@ -654,7 +654,6 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         const val PANEL_Z = 0.5f
         const val FACE_Z = 0f
         const val FACE_SIZE = 10f
-        const val FACE_TEXT_CENTER_OFFSET = 0.5f
         const val NAME_MAX_WIDTH = 96
         const val PANEL_PADDING = 8f
         const val COLUMN_GAP = 7f

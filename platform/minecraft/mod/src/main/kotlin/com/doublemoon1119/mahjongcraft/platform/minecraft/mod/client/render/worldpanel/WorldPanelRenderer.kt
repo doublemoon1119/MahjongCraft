@@ -85,6 +85,30 @@ object WorldPanelRenderer {
     fun facesViewer(matrices: PoseStack): Boolean = PanelFacing.facesViewer(matrices.last().pose(), RenderSystem.getProjectionMatrix())
 
     /**
+     * 不帶陰影的文字看得見的字高：英數字從頂端到基線，不含下伸部分。圖示與同列文字以這段高度互相置中。
+     */
+    const val VISIBLE_TEXT_HEIGHT: Float = 7f
+
+    /**
+     * 讓文字看得見的部分以 [centerY] 為中線時，文字頂端的位置。
+     *
+     * @param centerY 要對齊的中線，例如旁邊頭像的中心。
+     * @param scale 文字的縮放倍數。
+     * @return 文字頂端。
+     */
+    fun textTopCenteredOn(centerY: Float, scale: Float = 1f): Float = centerY - VISIBLE_TEXT_HEIGHT * scale / 2f
+
+    /**
+     * 讓圖示與同列文字看得見的部分中線一致時，圖示頂端的位置。
+     *
+     * @param textTop 文字頂端。
+     * @param iconHeight 圖示高度。
+     * @param scale 文字的縮放倍數。
+     * @return 圖示頂端。
+     */
+    fun iconTopCenteredOnText(textTop: Float, iconHeight: Float, scale: Float = 1f): Float = textTop + VISIBLE_TEXT_HEIGHT * scale / 2f - iconHeight / 2f
+
+    /**
      * 依實際字型像素寬度截斷並補 `...`。寬度連省略號都容納不了時仍保留省略號。
      *
      * @param renderer 測量文字寬度的繪製器。

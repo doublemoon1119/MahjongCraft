@@ -231,7 +231,7 @@ internal class HistoryRoundStateScreen(
                     val hover = !dragging && layout.containsCard(mouseX.toDouble(), mouseY.toDouble(), y, row.height)
                     when (row) {
                         is Row.Line -> {
-                            row.participant?.let { session.participants.render(it, context, layout.left + 8, y, 10, matchId = session.controller.state.value.summary?.detail?.summary?.matchId) }
+                            row.participant?.let { session.participants.render(it, context, layout.left + 8, FormScreenLayout.iconTopCenteredOnText(y, FACE_SIZE), FACE_SIZE, matchId = session.controller.state.value.summary?.detail?.summary?.matchId) }
                             context.drawString(font, row.text, layout.left + row.indent, y, row.color)
                             if (hover) tooltip = listOf(row.fullText)
                         }
@@ -257,7 +257,7 @@ internal class HistoryRoundStateScreen(
                                 val nestedHover = !dragging && layout.containsCard(mouseX.toDouble(), mouseY.toDouble(), nestedY, nested.height)
                                 when (nested) {
                                     is Row.Line -> {
-                                        nested.participant?.let { session.participants.render(it, context, layout.left + 16, nestedY, 10, matchId = session.controller.state.value.summary?.detail?.summary?.matchId) }
+                                        nested.participant?.let { session.participants.render(it, context, layout.left + 16, FormScreenLayout.iconTopCenteredOnText(nestedY, FACE_SIZE), FACE_SIZE, matchId = session.controller.state.value.summary?.detail?.summary?.matchId) }
                                         context.drawString(font, nested.text, layout.left + nested.indent + 8, nestedY, nested.color)
                                         if (nestedHover) tooltip = listOf(nested.fullText)
                                     }
@@ -773,6 +773,9 @@ internal class HistoryRoundStateScreen(
 
     /** 共用尺寸與配色。 */
     private companion object {
+        /** 參與者頭像的邊長。 */
+        const val FACE_SIZE = 10
+
         /** 標題與局數之間的分隔。 */
         const val TITLE_SEPARATOR = " · "
 

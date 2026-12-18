@@ -160,18 +160,19 @@ class MahjongPlayerInfoEntityRenderer(
         val top = -height / 2f + PANEL_PADDING
         portraits.render(player.playerId, player.isAi, left + PANEL_PADDING, top, PORTRAIT_SIZE, 1f, TEXT_Z, matrices, consumers)
         val nameX = left + PANEL_PADDING + PORTRAIT_SIZE + PORTRAIT_GAP
+        val nameY = WorldPanelRenderer.textTopCenteredOn(top + PORTRAIT_SIZE / 2f)
         val suffixWidth = textRenderer.width(windText(player.seatWind)).toFloat() +
             if (isDealer) textRenderer.width(DEALER_MARK) + COLUMN_GAP else 0f
         val displayName = names.getValue(player.playerId)
         val fitted = WorldPanelRenderer.fitText(textRenderer, displayName, (left + width - PANEL_PADDING - nameX - suffixWidth).toInt())
-        WorldPanelRenderer.drawText(textRenderer, Component.literal(fitted), nameX, top + 1f, NAME_COLOR, TEXT_Z, light, matrices, consumers)
+        WorldPanelRenderer.drawText(textRenderer, Component.literal(fitted), nameX, nameY, NAME_COLOR, TEXT_Z, light, matrices, consumers)
         var right = left + width - PANEL_PADDING
         if (isDealer) {
-            WorldPanelRenderer.drawText(textRenderer, Component.literal(DEALER_MARK), right - textRenderer.width(DEALER_MARK), top + 1f, DEALER_COLOR, TEXT_Z, light, matrices, consumers)
+            WorldPanelRenderer.drawText(textRenderer, Component.literal(DEALER_MARK), right - textRenderer.width(DEALER_MARK), nameY, DEALER_COLOR, TEXT_Z, light, matrices, consumers)
             right -= textRenderer.width(DEALER_MARK) + COLUMN_GAP
         }
         val wind = windText(player.seatWind)
-        WorldPanelRenderer.drawText(textRenderer, wind, right - textRenderer.width(wind), top + 1f, WIND_COLOR, TEXT_Z, light, matrices, consumers)
+        WorldPanelRenderer.drawText(textRenderer, wind, right - textRenderer.width(wind), nameY, WIND_COLOR, TEXT_Z, light, matrices, consumers)
         val scoreY = top + FIRST_ROW_HEIGHT
         val score = Component.literal(player.score.toString())
         val delta = shownDelta?.let { change ->
@@ -191,8 +192,7 @@ class MahjongPlayerInfoEntityRenderer(
             val (text, color) = row.text
             val rowLeft = left + (width - row.width()) / 2f
             val centerY = rowY + row.height() / 2f
-            // 有牌面範圍時，文字以字形看得見的部分對齊牌面中線。
-            val textY = if (row.tileRange == null) rowY else centerY - TEXT_GLYPH_HEIGHT / 2f
+            val textY = if (row.tileRange == null) rowY else WorldPanelRenderer.textTopCenteredOn(centerY)
             row.icon?.let { icon -> renderIcon(icon, rowLeft, textY, light, matrices, consumers) }
             WorldPanelRenderer.drawText(
                 renderer = textRenderer, text = text, x = rowLeft + row.iconWidth(),
@@ -375,9 +375,6 @@ class MahjongPlayerInfoEntityRenderer(
 
         /** 牌面範圍中每張牌的寬度，與牌面頭像相同的 3:4 比例。 */
         const val RANGE_TILE_WIDTH = PORTRAIT_SIZE * 3f / 4f
-
-        /** 字形看得見的高度：英數字從頂端到基線，不含下伸部分與陰影。 */
-        const val TEXT_GLYPH_HEIGHT = 7f
 
         /** 牌面範圍列在牌面上下多留的空間。 */
         const val RANGE_ROW_PADDING = 2f

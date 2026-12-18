@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen
 
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryCardRow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryCardStyle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryTileGroupRenderer
@@ -53,7 +54,7 @@ internal class HistoryCardRowRenderer(
         var tooltip: List<Component>? = null
         when (row) {
             is HistoryCardRow.TextLine -> {
-                row.participant?.let { session.participants.render(it, context, left + row.portraitIndent, y - 1, PORTRAIT_SIZE, matchId = matchId()) }
+                row.participant?.let { session.participants.render(it, context, left + row.portraitIndent, FormScreenLayout.iconTopCenteredOnText(y, PORTRAIT_SIZE), PORTRAIT_SIZE, matchId = matchId()) }
                 context.drawString(textRenderer, row.text, left + row.indent, y, row.color)
                 if (hovered && mouseY >= y && mouseY < y + row.height) tooltip = row.tooltip
             }
@@ -64,7 +65,7 @@ internal class HistoryCardRowRenderer(
             is HistoryCardRow.LabeledTiles -> {
                 val textY = y + (HistoryCardStyle.TILE_HEIGHT - HistoryCardStyle.LINE_HEIGHT) / 2 + 1
                 context.drawString(textRenderer, HistoryCardStyle.SEAT_LINE_BULLET, left + row.bulletIndent, textY, HistoryCardStyle.TEXT_COLOR)
-                row.participant?.let { session.participants.render(it, context, left + row.portraitIndent, textY - 1, PORTRAIT_SIZE, matchId = matchId()) }
+                row.participant?.let { session.participants.render(it, context, left + row.portraitIndent, FormScreenLayout.iconTopCenteredOnText(textY, PORTRAIT_SIZE), PORTRAIT_SIZE, matchId = matchId()) }
                 context.drawString(textRenderer, row.label, left + row.labelIndent, textY, HistoryCardStyle.TEXT_COLOR)
                 row.tiles.forEachIndexed { index, tile ->
                     val x = left + row.tileIndent + index * HistoryCardStyle.TILE_STEP

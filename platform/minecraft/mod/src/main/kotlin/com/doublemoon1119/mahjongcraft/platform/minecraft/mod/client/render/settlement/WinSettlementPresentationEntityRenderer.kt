@@ -311,12 +311,14 @@ class WinSettlementPresentationEntityRenderer(
             }
             is PresentationLayout.PlayerIdentity -> (layoutSolver.resolve(layout, snapshot) as? PresentationValue.PlayerIdentityValue)?.let { identity ->
                 var cursor = x
+                val faceSize = PresentationLayoutSolver.FACE_SIZE * layout.scale
                 if (layout.showFace) {
-                    renderPlayerFace(identity.playerId, identity.isAi, cursor, y, alpha, matrices, consumers, PresentationLayoutSolver.FACE_SIZE * layout.scale)
-                    cursor += PresentationLayoutSolver.FACE_SIZE * layout.scale + if (layout.showName) layout.spacing * layout.scale else 0f
+                    renderPlayerFace(identity.playerId, identity.isAi, cursor, y, alpha, matrices, consumers, faceSize)
+                    cursor += faceSize + if (layout.showName) layout.spacing * layout.scale else 0f
                 }
                 if (layout.showName) {
-                    draw(Component.literal(identity.displayName), cursor, y, Align.LEFT, color(layout.argb and 0xFFFFFF, alpha * ((layout.argb ushr 24) / 255f)), layout.scale, matrices, consumers)
+                    val nameY = if (layout.showFace) WorldPanelRenderer.textTopCenteredOn(y + faceSize / 2f, layout.scale) else y
+                    draw(Component.literal(identity.displayName), cursor, nameY, Align.LEFT, color(layout.argb and 0xFFFFFF, alpha * ((layout.argb ushr 24) / 255f)), layout.scale, matrices, consumers)
                 }
             }
             is PresentationLayout.Tile -> (layoutSolver.resolve(layout, snapshot) as? PresentationValue.TileValue)?.let {
@@ -729,7 +731,7 @@ class WinSettlementPresentationEntityRenderer(
                 consumers = consumers,
             )
             matrices.popPose()
-            renderRankingPortrait(snapshot, faceLeftX, -1f, rowAlpha, matrices, consumers)
+            renderRankingPortrait(snapshot, faceLeftX, WorldPanelRenderer.iconTopCenteredOnText(0f, PresentationLayoutSolver.FACE_SIZE), rowAlpha, matrices, consumers)
             draw(Component.literal(fitPlayerName(playerName(row.player.playerId.toString()))), nameLeftX, 0f, Align.LEFT, color(0xFFFFFF, rowAlpha), 1f, matrices, consumers)
             draw(Component.literal(row.score.toString()), scoreRightX, 0f, Align.RIGHT, color(0xFFF3C4, rowAlpha), 1f, matrices, consumers)
             draw(Component.literal(SettlementRankingLayout.formatDelta(row.delta)), deltaRightX, 0f, Align.RIGHT, color(if (row.delta >= 0) 0x80FF80 else 0xFF8080, rowAlpha), 1f, matrices, consumers)

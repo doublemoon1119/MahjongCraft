@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryMatchDetai
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryParticipantSummaryDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.PixelIcon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.PixelIcons
@@ -351,7 +352,7 @@ internal class HistorySummaryScreen(
         val faceX = layout.left + ROW_INSET + rankWidth
         val nameX = faceX + FACE_WIDTH
         context.drawString(font, row.rank, layout.left + ROW_INSET, textY, KEY_COLOR)
-        session.participants.render(row.participant, context, faceX, textY - 1, FACE_SIZE, matchId = detail()?.summary?.matchId)
+        session.participants.render(row.participant, context, faceX, FormScreenLayout.iconTopCenteredOnText(textY, FACE_SIZE), FACE_SIZE, matchId = detail()?.summary?.matchId)
         val scoreRight = layout.right - ROW_INSET
         val nameWidth = (scoreRight - font.width(row.score) - COLUMN_GAP - nameX).coerceAtLeast(1)
         val name = HistoryScreenText.trim(row.name.string, nameWidth, font::width)
