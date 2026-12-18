@@ -32,10 +32,8 @@ class SichuanCatalogueProvider : RuleCatalogueProvider {
     override fun catalogue(config: MahjongRuleConfig): RuleCatalogue? {
         if (config !is SichuanRuleConfig) return null
         return RuleCatalogue(
-            categories = listOf(
-                RuleCatalogueCategory(BuiltInRuleCatalogueCategoryIds.BASICS, RuleCatalogueEntryKeys.CATEGORY_BASICS),
-                RuleCatalogueCategory(SichuanCatalogueKeys.FAN_CATEGORY_ID, SichuanCatalogueKeys.FAN_CATEGORY),
-            ),
+            categories = listOf(RuleCatalogueCategory(BuiltInRuleCatalogueCategoryIds.BASICS, RuleCatalogueEntryKeys.CATEGORY_BASICS)) +
+                SichuanCatalogueCategory.entries.map { RuleCatalogueCategory(it.id, it.nameKey) },
             entries = sichuanCatalogueBasicsEntries(config) + SichuanFanType.entries.map { type -> type.toCatalogueEntry(config) },
         )
     }
@@ -49,7 +47,7 @@ class SichuanCatalogueProvider : RuleCatalogueProvider {
  */
 private fun SichuanFanType.toCatalogueEntry(config: SichuanRuleConfig): RuleCatalogueEntry = RuleCatalogueEntry(
     id = MahjongCraftMetadata.id("sichuan/catalogue/fan/${name.lowercase()}"),
-    categoryId = SichuanCatalogueKeys.FAN_CATEGORY_ID,
+    categoryId = SichuanCatalogueCategory.of(this).id,
     nameTranslationKey = SichuanFanTranslationKeys.keyFor(this),
     descriptionTranslationKey = SichuanCatalogueKeys.FAN_DESCRIPTIONS.getValue(this),
     labels = listOf(RuleCatalogueLabel(fanLabel())),

@@ -1,16 +1,9 @@
 package com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.catalogue
 
-import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.scoring.SichuanFanType
 
 /** 四川麻將圖鑑的分類、標籤與不適用原因。 */
 internal object SichuanCatalogueKeys {
-    /** 番種分類 ID。 */
-    val FAN_CATEGORY_ID: String = MahjongCraftMetadata.id("sichuan/catalogue/category/fans")
-
-    /** 番種分類名稱。 */
-    const val FAN_CATEGORY: String = "mahjongcraft.sichuan.rule_catalogue.category.fans"
-
     /** 牌型番數標籤，依番數 0 到 4 排列。 */
     val FAN_VALUE_LABELS: List<String> = listOf(
         "mahjongcraft.sichuan.rule_catalogue.fan_value.0",
