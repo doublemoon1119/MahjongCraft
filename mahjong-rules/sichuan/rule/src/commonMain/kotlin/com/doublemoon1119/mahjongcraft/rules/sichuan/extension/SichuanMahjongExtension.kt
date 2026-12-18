@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.sichuan.extension
 
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.OpponentModelDefinition
+import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.OpponentModelRegistrar
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.WinSettlementDetailResolverDefinition
@@ -11,10 +13,12 @@ import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.Persi
 import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0.PersistenceRegistrars
 import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.DtoDefinition
 import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0.NetworkDtoRegistrars
+import com.doublemoon1119.mahjongcraft.format.protocol.component.ComponentViewNetworkDefinition
 import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.ComponentRegistrar
 import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.MahjongModuleRegistrar
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
+import com.doublemoon1119.mahjongcraft.rules.sichuan.ai.SichuanOpponentModel
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanWinContinuationResolver
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanWinSettlementDetailResolver
@@ -33,10 +37,13 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.format.protocol.SichuanExha
 import com.doublemoon1119.mahjongcraft.rules.sichuan.format.protocol.SichuanGameLengthDto
 import com.doublemoon1119.mahjongcraft.rules.sichuan.format.protocol.SichuanRuleConfigDto
 import com.doublemoon1119.mahjongcraft.rules.sichuan.format.protocol.SichuanScoreConfigDto
+import com.doublemoon1119.mahjongcraft.rules.sichuan.format.protocol.SichuanVoidSuitViewDto
 import com.doublemoon1119.mahjongcraft.rules.sichuan.format.protocol.toDomain
 import com.doublemoon1119.mahjongcraft.rules.sichuan.format.protocol.toSichuanDto
+import com.doublemoon1119.mahjongcraft.rules.sichuan.format.protocol.toSichuanSuitDto
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.SichuanRuleModule
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanPlayerComponentViews
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanTableComponents
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.registerSichuanComponents
@@ -52,7 +59,8 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanScoreCo
  * 四川麻將在平台無關層的所有登記都寫在這裡，透過與第三方相同的 [MahjongExtension] 回呼登記，包含：
  *
  * - 規則模組與規則資料。
- * - 規則設定、牌河、規則資料與流局原因的網路及存檔格式。
+ * - AI 的對手模型。
+ * - 規則設定、牌河、規則資料、公開的定缺與流局原因的網路及存檔格式。
  */
 object SichuanMahjongExtension : MahjongExtension {
     override val id: String = MahjongCraftMetadata.id("sichuan")
@@ -77,7 +85,24 @@ object SichuanMahjongExtension : MahjongExtension {
         registry.register(SichuanWinContinuationResolver)
     }
 
+    override fun registerOpponentModels(registry: OpponentModelRegistrar) {
+        registry.register(
+            definition = OpponentModelDefinition(SichuanRuleModuleIds.SICHUAN) { module, depth ->
+                SichuanOpponentModel(scoreConfig = (module.config as SichuanRuleConfig).scoreConfig, readingDepth = depth)
+            },
+        )
+    }
+
     override fun registerNetworkDtos(registries: NetworkDtoRegistrars) {
+        registries.componentViews.register(
+            definition = ComponentViewNetworkDefinition(
+                viewType = SichuanPlayerComponentViews.VOID_SUIT,
+                dtoClass = SichuanVoidSuitViewDto::class,
+                serializer = SichuanVoidSuitViewDto.serializer(),
+                toDto = { SichuanVoidSuitViewDto(it.toSichuanSuitDto()) },
+                toValue = { it.suit.toDomain() },
+            ),
+        )
         registries.ruleConfig.register(
             definition = DtoDefinition(
                 domainClass = SichuanRuleConfig::class,

@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.ComponentRegist
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRoundTransition
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentType
 import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentLifecycleDefinition
+import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentProjectionDefinition
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
@@ -12,13 +13,24 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleCon
 /**
  * 登記四川麻將的玩家與桌況組件，全部每局重設。
  *
- * 定缺透過公開的玩家狀態顯示，組件本身不交付讀取者。放過和牌的番數、槓錢紀錄與下一局莊家只供規則判斷與結算使用。
+ * 定缺對所有讀取者公開。放過和牌的番數、槓錢紀錄與下一局莊家只供規則判斷與結算使用。
  *
  * @param registry 本次執行尚未凍結的組件登記。
  */
 fun registerSichuanComponents(registry: ComponentRegistrar) {
     registry.register(SichuanPlayerComponents.VOID_SUIT)
+    registry.registerView(SichuanPlayerComponentViews.VOID_SUIT)
     registry.registerLifecycle(resetEachRound(SichuanPlayerComponents.VOID_SUIT))
+    registry.registerProjection(
+        definition = ComponentProjectionDefinition(
+            id = "mahjongcraft:sichuan/projection/void_suit",
+            ownerType = BuiltInComponentOwners.PLAYER,
+            component = SichuanPlayerComponents.VOID_SUIT,
+            viewType = SichuanPlayerComponentViews.VOID_SUIT,
+            appliesTo = { _, config -> config is SichuanRuleConfig },
+            project = { _, value -> value },
+        ),
+    )
     registry.register(SichuanPlayerComponents.PASSED_WIN_FAN)
     registry.registerLifecycle(resetEachRound(SichuanPlayerComponents.PASSED_WIN_FAN))
     registry.register(SichuanTableComponents.KAN_PAYMENTS)
