@@ -120,6 +120,32 @@ class SichuanRuleDecisionResolverTest {
         assertTrue(resolution.tableState.players.all { it.tileAreas.allTiles.isEmpty() })
     }
 
+    /** 選好三張就背面朝上放到自己面前，依手牌中的順序排列，其他玩家不受影響；全部選完後從放好的桌況接著傳牌。 */
+    @Test
+    fun `an exchange submission lays the tiles down at once`() {
+        val config = SichuanRuleConfig(exchangeDirection = SichuanExchangeDirection.NEXT_PLAYER)
+        val state = table()
+        val selected = state.players.associate { player -> player.id to bambooOf(state, player.id) }
+        val first = state.players[0]
+        // 依相反順序提交，放到面前時仍依手牌中的順序排列。
+        val reversed = RuleDecisionSubmission.Tiles(selected.getValue(first.id).reversed().toSet())
+
+        val laid = checkNotNull(resolver.applySubmission(state, decision(state, config, mapOf(first.id to reversed)), first.id, reversed, module(config)))
+
+        assertEquals(selected.getValue(first.id).toList(), exchangeArea(laid.players[0]))
+        assertEquals(10, laid.players[0].hand.standingTiles.size)
+        assertEquals(state.players.drop(1), laid.players.drop(1))
+        val allLaid = state.players.fold(state) { table, player ->
+            val submission = RuleDecisionSubmission.Tiles(selected.getValue(player.id))
+            checkNotNull(resolver.applySubmission(table, decision(table, config, emptyMap()), player.id, submission, module(config)))
+        }
+        val resolution = resolver.resolve(allLaid, decision(state, config, selected.mapValues { RuleDecisionSubmission.Tiles(it.value) }), module(config))
+        assertEquals(3, resolution.steps.size, "The tiles already lie in front of their owners, so the exchange starts by passing them.")
+        assertEquals(selected.getValue(state.players[3].id).toList(), exchangeArea(resolution.steps.first().tableState.players[0]))
+        val void = RuleDecisionSubmission.Choice(SichuanPublicIndicatorIds.voidSuitOption(Tile.Suit.Dot))
+        assertNull(resolver.applySubmission(state, decision(state, config, emptyMap(), SichuanRuleDecisionResolver.VOID_SUIT_STEP), first.id, void, module(config)))
+    }
+
     /** 莊家還留著摸到的牌時，換牌把它併入立牌，不會同時留在摸牌位。 */
     @Test
     fun `exchange merges the dealer's drawn tile into the standing tiles`() {

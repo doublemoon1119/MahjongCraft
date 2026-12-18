@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision
 
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
@@ -108,15 +109,17 @@ class SubmitRuleDecisionUseCase(
             val submitted = ruleDecision.copy(
                 submissionsByPlayerId = ruleDecision.submissionsByPlayerId + (playerId to submission),
             )
-            var updated = game.copy(pendingRuleDecision = submitted)
+            val applied = resolver.applySubmission(game.tableState, submitted, playerId, submission, module)
+            val submittedGame = game.copy(tableState = applied ?: game.tableState, pendingRuleDecision = submitted)
+            var updated = submittedGame
             var completedResolution: RuleDecisionResolution? = null
             if (submitted.isComplete) {
-                val resolution = resolver.resolve(game.tableState, submitted, module)
+                val resolution = resolver.resolve(submittedGame.tableState, submitted, module)
                 completedResolution = resolution
-                updated = RuleDecisionWindows.advance(game, submitted, resolution, module, resolverRegistry, handSortPreferenceStore::isEnabled)
+                updated = RuleDecisionWindows.advance(submittedGame, submitted, resolution, module, resolverRegistry, handSortPreferenceStore::isEnabled)
             }
             val winSettlement = completedResolution?.win?.let { win ->
-                winPresentationStager.settlement(game.tableState, updated.tableState, module, game.aiPlayerIds, win)
+                winPresentationStager.settlement(submittedGame.tableState, updated.tableState, module, game.aiPlayerIds, win)
             }
             updated to RuleDecisionSubmissionUpdate(
                 outcome = Outcome.Success(Unit),
@@ -135,13 +138,15 @@ class SubmitRuleDecisionUseCase(
                 ) + completedResolution?.replacementHistoryDrafts(ruleDecision.timing).orEmpty() + listOfNotNull(
                     element = completedResolution?.win?.let { win -> winPresentationStager.historyDraft(win, checkNotNull(winSettlement)) },
                 ),
-                presentationUpdate = if (submitted.isComplete) {
+                presentationUpdate = if (submitted.isComplete || applied != null) {
                     RuleDecisionPresentationUpdate(
                         matchId = game.matchId,
                         openingGeneration = updated.openingGeneration,
                         previous = game.tableState,
                         current = updated.tableState,
-                        steps = completedResolution?.let { RuleDecisionWindows.presentedSteps(it, module, handSortPreferenceStore::isEnabled) }.orEmpty(),
+                        // 提前生效的部分先播，之後才是收齊後的步驟。
+                        steps = listOfNotNull(applied?.let { TableStep(it, emptyList()) }) +
+                            completedResolution?.let { RuleDecisionWindows.presentedSteps(it, module, handSortPreferenceStore::isEnabled) }.orEmpty(),
                     )
                 } else {
                     null
@@ -166,7 +171,7 @@ class SubmitRuleDecisionUseCase(
      *
      * @property outcome 對外回傳的提交結果。
      * @property historyDrafts 本次成功提交的歷史事件，以及完成步驟的換牌結果。失敗時為空清單。
-     * @property presentationUpdate 已完成步驟的桌況差異。尚未收齊或提交失敗時為 null。
+     * @property presentationUpdate 提前生效的部分與已完成步驟的桌況差異。沒有桌況變化或提交失敗時為 null。
      * @property win 已完成步驟直接成立的和牌。沒有時為 null。
      * @property winSettlement [win] 在交易內建立的結算呈現，牌譜與畫面共用。沒有和牌時為 null。
      */

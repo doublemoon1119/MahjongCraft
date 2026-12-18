@@ -147,7 +147,8 @@ class PrivateHandLayout(tileSize: MahjongTileSize) {
             val input = inputs[id]
             var entry = entries[id]
             if (input == null || !input.visible) {
-                if (entry != null && now - entry.lastAvailable <= HANDOFF_GRACE_TICKS) {
+                // 已交回共享呈現的牌隱形時就離開本人布局，之後在別處出現時由共享呈現從頭播放。
+                if (entry != null && entry.isPrivate && now - entry.lastAvailable <= HANDOFF_GRACE_TICKS) {
                     frame[id] = entry.sample(now)
                 } else {
                     entries.remove(id)
@@ -214,7 +215,7 @@ class PrivateHandLayout(tileSize: MahjongTileSize) {
                     if (entry.isPrivate && ready) {
                         entry.move(
                             from = current,
-                            to = input.target,
+                            to = handoffTarget(current, input),
                             now = now,
                             ticks = duration(input, now),
                             spec = input.motion?.spec,
@@ -240,6 +241,26 @@ class PrivateHandLayout(tileSize: MahjongTileSize) {
             frame[id] = entry.sample(now)
         }
         return frame.toMap()
+    }
+
+    /**
+     * 離開本人排列的牌要前往的位置。共享呈現原地抬起這張牌時（例如抬起後隱形移到別處），從本人看到的位置往上抬同樣的高度，
+     * 不先移到共享排列中的格位；其他動作直接前往共享呈現的終點。
+     *
+     * @param current 本人目前看到的位置。
+     * @param input 這張牌的共享資料。
+     * @return 交接動作的終點。
+     */
+    private fun handoffTarget(current: TileDisplayTransform, input: TileDisplayInput): TileDisplayTransform {
+        val motion = input.motion ?: return input.target
+        val offset = motion.startOffset
+        val liftsInPlace = offset.x == 0.0 &&
+            offset.z == 0.0 &&
+            offset.y < 0.0 &&
+            motion.spec.arcHeight == 0.0 &&
+            motion.spec.startPoseRotationDegrees == motion.spec.endPoseRotationDegrees
+        if (!liftsInPlace) return input.target
+        return current.copy(position = current.position.copy(y = current.position.y - offset.y))
     }
 
     /** 清除回合與連線專用的所有位置、過渡及時間暫存。 */

@@ -41,6 +41,8 @@ import net.minecraft.util.Mth
 import net.minecraft.world.inventory.InventoryMenu
 import net.minecraft.world.item.ItemDisplayContext
 import org.joml.Quaternionf
+import java.util.WeakHashMap
+import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
 
 /**
@@ -78,6 +80,11 @@ class MahjongTileEntityRenderer(
     private val handTileLayoutController: ClientHandTileLayoutController,
     private val renderProbes: HandTileRenderProbes,
 ) : EntityRenderer<MahjongTileEntity>(context) {
+    /**
+     * 每張管理中的牌最後讀到的牌面，以牌的邏輯識別碼核對，見 [resolvedTileAssetKey]。牌隱形、牌面朝下或實體消失後不再保留。
+     */
+    private val lastReadableFaces = WeakHashMap<MahjongTileEntity, Pair<Uuid, String>>()
+
     /** 本人牌張依顯示位置裁切，避免共享位置在畫面外時把私人格位中的牌一起隱藏。 */
     override fun shouldRender(
         entity: MahjongTileEntity,
@@ -105,7 +112,10 @@ class MahjongTileEntityRenderer(
         // 觀察者，不需要另外設計一套同步欄位）當作「動畫佇列還沒輪到、先隱形等待」的統一開關，見
         // AnimatedMahjongEntity KDoc；EntityRenderDispatcher 本身只用這個旗標控制陰影／除錯 hitbox，
         // 不會自動幫自訂 renderer 跳過 render()，所以這裡要自己判斷。
-        if (entity.isInvisible) return
+        if (entity.isInvisible) {
+            lastReadableFaces.remove(entity)
+            return
+        }
         val localDisplay = handTileLayoutController.display(entity)
         val elapsedAnimationTicks = entity.level().gameTime.toDouble() + tickDelta - entity.animationStartGameTime
         val animationFrame = if (localDisplay == null && entity.animating) {
@@ -469,15 +479,27 @@ class MahjongTileEntityRenderer(
     override fun getTextureLocation(entity: MahjongTileEntity): ResourceLocation = InventoryMenu.BLOCK_ATLAS
 
     /**
-     * 自由放置牌沿用 entity 自身 tracked data。牌局管理中的牌改查 [stateStore]——查不到（不在目前
-     * 對局範圍）或未對目前觀察者揭露時顯示牌背，查得到就換算成對應正面 asset key。
+     * 自由放置牌沿用 entity 自身 tracked data。牌局管理中的牌改查 [stateStore]：
+     *
+     * - 查得到牌面時換算成對應正面 asset key。
+     * - 查不到（不在目前對局範圍）或未對目前觀察者揭露時顯示牌背。
+     * - 原本讀得到的牌在離開視線前就變成讀不到時（例如換牌時選出的牌抬起後才隱形），只要牌還沒隱形、也沒有牌面朝下，
+     *   就沿用最後讀到的牌面，不在這位觀察者眼前突然變成牌背。
      *
      * @return 此觀察者可見的牌面資產 key。無可見快照時為牌背 key。
      */
     private fun MahjongTileEntity.resolvedTileAssetKey(): String {
         if (!managedByGame) return tileAssetKey
-        val face = stateStore.findManagedTileSnapshot(this)?.face ?: return UNKNOWN_TILE_ASSET_KEY
-        return face.toAssetKey(tileAssetRegistry)
+        val tileId = stateStore.snapshotTileId(this)
+        val face = stateStore.findManagedTileSnapshot(this)?.face
+        if (face != null) {
+            val key = face.toAssetKey(tileAssetRegistry)
+            if (tileId != null) lastReadableFaces[this] = tileId to key
+            return key
+        }
+        val remembered = lastReadableFaces[this]?.takeIf { (rememberedId, _) -> rememberedId == tileId && tilePose != MahjongTilePose.FACE_DOWN }
+        if (remembered == null) lastReadableFaces.remove(this)
+        return remembered?.second ?: UNKNOWN_TILE_ASSET_KEY
     }
 
     /**

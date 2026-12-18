@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision
 
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStep
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
@@ -151,6 +152,58 @@ class SubmitRuleDecisionUseCaseTest {
             actual = after.copy(remainingReserveByPlayerId = before.remainingReserveByPlayerId, roundActivity = before.roundActivity),
         )
         assertEquals(mapOf(playerId to RuleDecisionSubmission.Confirmed), after.pendingRuleDecision?.submissionsByPlayerId)
+    }
+
+    /** 規則讓提交提前生效時，每位玩家送出就寫入並呈現自己的部分，收齊後從已生效的桌況接續處理。 */
+    @Test
+    fun `a submission that takes effect early changes the table before the window completes`() = runTest {
+        val repository = FakeGameRepository()
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
+        val presentationPublisher = FakeGamePresentationPublisher()
+        val otherId = Uuid.random()
+        val useCase = SubmitRuleDecisionUseCase(
+            gameRepository = repository,
+            moduleRegistry = moduleRegistry,
+            resolverRegistry = RuleDecisionResolverRegistry().apply { register(EarlyEffectResolver) },
+            presentationPublisher = presentationPublisher,
+            winPresentationStager = RuleDecisionWinPresentationStager(WinPresentationHandoff(), WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE)),
+            handSortPreferenceStore = HandSortPreferenceStore(),
+        )
+        val table = FakeRiichiTableStateFactory.create(
+            players = listOf(FakeMahjongPlayerFactory.create(id = playerId), FakeMahjongPlayerFactory.create(id = otherId)),
+            config = RiichiRuleConfig(),
+        )
+        repository.setGame(
+            game = Game(
+                tableState = table,
+                flowConfig = GameFlowConfig(ruleDecision = RuleDecisionConfig(30.seconds)),
+                pendingRuleDecision = PendingRuleDecision.open(
+                    step = RuleDecisionStep(
+                        stepId = "test:confirm",
+                        stepIndex = 0,
+                        inputSpecsByPlayerId = mapOf(playerId to RuleDecisionInputSpec.Confirmation, otherId to RuleDecisionInputSpec.Confirmation),
+                    ),
+                    timing = RuleDecisionTiming.ROUND_START,
+                ),
+            ),
+        )
+        fun scores(state: TableState?) = checkNotNull(state).players.map { it.score - table.players.first { player -> player.id == it.id }.score }
+
+        assertIs<Outcome.Success<Unit>>(useCase(table.id, playerId, repository.openWindowId(table.id), RuleDecisionSubmission.Confirmed))
+
+        val early = checkNotNull(repository.getGame(table.id))
+        assertEquals(listOf(SCORE_CHANGE, 0), scores(early.tableState), "Only the submitting player's part takes effect.")
+        assertEquals(table.comboCount, early.tableState.comboCount)
+        assertEquals(listOf(listOf(TableStep(early.tableState, emptyList()))), presentationPublisher.getPublishedTableStepBatches(table.id))
+
+        assertIs<Outcome.Success<Unit>>(useCase(table.id, otherId, repository.openWindowId(table.id), RuleDecisionSubmission.Confirmed))
+
+        val resolved = checkNotNull(repository.getGame(table.id))
+        assertEquals(listOf(SCORE_CHANGE, SCORE_CHANGE), scores(resolved.tableState), "The resolution continues from the early effects.")
+        assertEquals(table.comboCount + 1, resolved.tableState.comboCount)
+        val last = presentationPublisher.getPublishedTableStepBatches(table.id).last()
+        assertEquals(listOf(listOf(SCORE_CHANGE, SCORE_CHANGE), listOf(SCORE_CHANGE, SCORE_CHANGE)), last.map { scores(it.tableState) })
+        assertEquals(listOf(table.comboCount, table.comboCount + 1), last.map { it.tableState.comboCount })
     }
 
     /** 以權威狀態走正式提交：未收齊時對局版本不變，最後一人提交、規則改變桌況後版本前進。 */
@@ -690,6 +743,29 @@ class SubmitRuleDecisionUseCaseTest {
     private companion object {
         /** [ScoreChangingResolver] 替每位玩家加上的分數。 */
         const val SCORE_CHANGE = 1000
+    }
+
+    /** 測試用解析器：每位玩家確認時先替自己加上 [SCORE_CHANGE] 分，收齊後把本場數加一。 */
+    private object EarlyEffectResolver : RuleDecisionResolver {
+        override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
+
+        override fun ruleDecisionConfig(ruleConfig: MahjongRuleConfig): RuleDecisionConfig = RuleDecisionConfig(30.seconds)
+
+        override fun begin(timing: RuleDecisionTiming, tableState: TableState, ruleModule: MahjongRuleModule<*>): RuleDecisionStep? = null
+
+        override fun applySubmission(
+            tableState: TableState,
+            decision: PendingRuleDecision,
+            playerId: Uuid,
+            submission: RuleDecisionSubmission,
+            ruleModule: MahjongRuleModule<*>,
+        ): TableState = tableState.copy(players = tableState.players.map { if (it.id == playerId) it.copy(score = it.score + SCORE_CHANGE) else it })
+
+        override fun resolve(
+            tableState: TableState,
+            decision: PendingRuleDecision,
+            ruleModule: MahjongRuleModule<*>,
+        ): RuleDecisionResolution = RuleDecisionResolution(tableState.copy(comboCount = tableState.comboCount + 1), nextStep = null)
     }
 
     /** 收齊確認後把本場數加一，代表規則選擇改變了桌況。 */

@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
+import com.doublemoon1119.mahjongcraft.logic.table.PlayerTileAreas
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanPlayerComponents
@@ -33,7 +34,7 @@ import kotlin.uuid.Uuid
  *
  * 發牌後、第一次摸牌前，依設定依序進行：
  *
- * - 換三張：每位玩家選三張同花色的牌，全部選完後一起交給規則決定方向的玩家。
+ * - 換三張：每位玩家選三張同花色的牌，選好就背面朝上放到自己面前，全部選完後一起交給規則決定方向的玩家。
  * - 定缺：每位玩家選一門花色，這門花色的牌要先打掉，打完前不能和牌。
  *
  * 逾時與電腦玩家的預設選擇：換三張選張數最少、但至少三張的花色；定缺選張數最少的花色。
@@ -110,6 +111,14 @@ object SichuanRuleDecisionResolver : RuleDecisionResolver {
         }
     }
 
+    override fun applySubmission(
+        tableState: TableState,
+        decision: PendingRuleDecision,
+        playerId: Uuid,
+        submission: RuleDecisionSubmission,
+        ruleModule: MahjongRuleModule<*>,
+    ): TableState? = if (decision.stepId == EXCHANGE_STEP) layDown(tableState, playerId, (submission as RuleDecisionSubmission.Tiles).tileIds) else null
+
     override fun resolve(
         tableState: TableState,
         decision: PendingRuleDecision,
@@ -118,17 +127,25 @@ object SichuanRuleDecisionResolver : RuleDecisionResolver {
         val config = ruleModule.config as SichuanRuleConfig
         require(decision.isComplete) { "Sichuan opening decisions require every player to submit" }
         if (decision.stepId == AFTER_WIN_STEP) return RuleDecisionResolution(tableState = SichuanAfterWinTableUpdate.apply(tableState), nextStep = null)
-        val offset = exchangeOffset(config.exchangeDirection, tableState)
-        val resolved = when (decision.stepId) {
-            EXCHANGE_STEP -> exchange(tableState, decision, offset)
-            VOID_SUIT_STEP -> chooseVoidSuits(tableState, decision)
-            else -> error("Unknown Sichuan opening step: ${decision.stepId}")
-        }
         val nextStepId = VOID_SUIT_STEP.takeIf { decision.stepId != VOID_SUIT_STEP && config.voidSuit }
+        if (decision.stepId == VOID_SUIT_STEP) {
+            return RuleDecisionResolution(tableState = chooseVoidSuits(tableState, decision), nextStep = null)
+        }
+        require(decision.stepId == EXCHANGE_STEP) { "Unknown Sichuan opening step: ${decision.stepId}" }
+        val laid = tableState.players.fold(tableState) { state, player ->
+            if (exchangeArea(player).isNotEmpty()) state else layDown(state, player.id, (decision.submissionsByPlayerId.getValue(player.id) as RuleDecisionSubmission.Tiles).tileIds)
+        }
+        val offset = exchangeOffset(config.exchangeDirection, tableState)
+        val passed = pass(laid, offset)
+        val exchanged = takeIn(passed)
         return RuleDecisionResolution(
-            tableState = resolved,
-            nextStep = nextStepId?.let { step(it, decision.stepIndex + 1, resolved) },
-            steps = if (decision.stepId == EXCHANGE_STEP) exchangeSteps(tableState, resolved, decision, offset) else emptyList(),
+            tableState = exchanged,
+            nextStep = nextStepId?.let { step(it, decision.stepIndex + 1, exchanged) },
+            steps = listOfNotNull(laid.takeIf { it != tableState }?.let { TableStep(it, emptyList()) }) + listOf(
+                TableStep(passed, emptyList()),
+                TableStep(exchanged, emptyList()),
+                TableStep(exchanged, listOf(TableStepEvent.HandsSorted(exchanged.players.mapTo(mutableSetOf()) { it.id }))),
+            ),
         )
     }
 
@@ -193,64 +210,63 @@ object SichuanRuleDecisionResolver : RuleDecisionResolver {
     }
 
     /**
-     * 每位玩家把選出的三張交給往後數 [offset] 位的玩家。
+     * 玩家把選出的三張背面朝上放到自己面前，依它們在手牌中的順序排列。莊家摸到的牌沒被選出時併入立牌。
      *
-     * @param tableState 選擇前的桌況。
-     * @param decision 收齊的選擇。
-     * @param offset 往後數的位數。
-     * @return 換牌後的桌況。
+     * @param tableState 目前桌況。
+     * @param playerId 選好的玩家。
+     * @param tileIds 選出的牌。
+     * @return 放好之後的桌況。
      */
-    private fun exchange(tableState: TableState, decision: PendingRuleDecision, offset: Int): TableState {
+    private fun layDown(tableState: TableState, playerId: Uuid, tileIds: Set<Uuid>): TableState = tableState.copy(
+        players = tableState.players.map { player ->
+            if (player.id != playerId) return@map player
+            val (selected, kept) = player.hand.standingTiles.partition { it.id in tileIds }
+            require(selected.size == SichuanExchangeTiles.COUNT) { "Sichuan opening selection must name ${SichuanExchangeTiles.COUNT} standing tiles" }
+            player.copy(
+                hand = player.hand.copy(tiles = kept, lastDrawn = null),
+                tileAreas = player.tileAreas.withArea(SichuanPlayerTileAreaIds.EXCHANGE, selected),
+            )
+        },
+    )
+
+    /**
+     * 每位玩家面前的三張移到往後數 [offset] 位的玩家面前，順序不變。
+     *
+     * @param tableState 每位玩家都已放好三張的桌況。
+     * @param offset 往後數的位數。
+     * @return 移過去之後的桌況。
+     */
+    private fun pass(tableState: TableState, offset: Int): TableState {
         val players = tableState.players
-        val selectedByPlayer = selectedTiles(tableState, decision)
         return tableState.copy(
             players = players.mapIndexed { index, player ->
-                val source = players[sourceIndex(index, offset, players.size)]
-                val outgoing = selectedByPlayer.getValue(player.id).mapTo(mutableSetOf()) { it.id }
-                player.copy(
-                    hand = player.hand.copy(
-                        tiles = player.hand.standingTiles.filterNot { it.id in outgoing } + selectedByPlayer.getValue(source.id),
-                        lastDrawn = null,
-                    ),
-                )
+                player.copy(tileAreas = player.tileAreas.withArea(SichuanPlayerTileAreaIds.EXCHANGE, exchangeArea(players[sourceIndex(index, offset, players.size)])))
             },
         )
     }
 
     /**
-     * 換牌途中依序呈現的桌況，最後呈現換牌後的桌況：
+     * 每位玩家把面前收到的三張依原本的順序收進手牌，接在立牌最右邊，還沒理牌。面前不再留下換牌的區域。
      *
-     * 1. 每位玩家把選出的三張背面朝上放到自己面前，依它們在手牌中的順序排列。
-     * 2. 這些牌移到收牌玩家面前。
-     * 3. 收牌玩家把這些牌依原本的順序收進手牌，接在立牌最右邊，還沒理牌。
-     * 4. 各家整理手牌。
-     *
-     * @param tableState 選擇前的桌況。
-     * @param exchanged 換牌後、還沒整理手牌的桌況。
-     * @param decision 收齊的選擇。
-     * @param offset 往後數的位數。
-     * @return 途中的桌況。
+     * @param tableState 三張已移到收牌玩家面前的桌況。
+     * @return 換牌後的桌況。
      */
-    private fun exchangeSteps(tableState: TableState, exchanged: TableState, decision: PendingRuleDecision, offset: Int): List<TableStep> {
-        val players = tableState.players
-        val selectedByPlayer = selectedTiles(tableState, decision)
+    private fun takeIn(tableState: TableState): TableState = tableState.copy(
+        players = tableState.players.map { player ->
+            player.copy(
+                hand = player.hand.copy(tiles = player.hand.tiles + exchangeArea(player)),
+                tileAreas = PlayerTileAreas(player.tileAreas.areas.filterNot { it.id == SichuanPlayerTileAreaIds.EXCHANGE }),
+            )
+        },
+    )
 
-        fun staged(holderOf: (Int) -> MahjongPlayer): TableState = tableState.copy(
-            players = players.mapIndexed { index, player ->
-                val outgoing = selectedByPlayer.getValue(player.id).mapTo(mutableSetOf()) { it.id }
-                player.copy(
-                    hand = player.hand.copy(tiles = player.hand.standingTiles.filterNot { it.id in outgoing }, lastDrawn = null),
-                    tileAreas = player.tileAreas.withArea(SichuanPlayerTileAreaIds.EXCHANGE, selectedByPlayer.getValue(holderOf(index).id)),
-                )
-            },
-        )
-        return listOf(
-            TableStep(staged { index -> players[index] }, emptyList()),
-            TableStep(staged { index -> players[sourceIndex(index, offset, players.size)] }, emptyList()),
-            TableStep(exchanged, emptyList()),
-            TableStep(exchanged, listOf(TableStepEvent.HandsSorted(players.mapTo(mutableSetOf()) { it.id }))),
-        )
-    }
+    /**
+     * 玩家面前等著交換的牌。
+     *
+     * @param player 玩家。
+     * @return 依擺放順序排列的牌。沒有時為空清單。
+     */
+    private fun exchangeArea(player: MahjongPlayer): List<IdentifiedTile> = player.tileAreas[SichuanPlayerTileAreaIds.EXCHANGE]?.tiles.orEmpty()
 
     /**
      * 把牌交給這個座位的玩家：往前數 [offset] 位。
@@ -276,20 +292,6 @@ object SichuanRuleDecisionResolver : RuleDecisionResolver {
             player.copy(components = player.components.with(SichuanPlayerComponents.VOID_SUIT, suit))
         },
     )
-
-    /**
-     * 取出每位玩家選出的牌，維持手牌中的順序。
-     *
-     * @param tableState 選擇前的桌況。
-     * @param decision 收齊的選擇。
-     * @return 每位玩家選出的牌。
-     */
-    private fun selectedTiles(tableState: TableState, decision: PendingRuleDecision): Map<Uuid, List<IdentifiedTile>> = tableState.players.associate { player ->
-        val ids = (decision.submissionsByPlayerId.getValue(player.id) as RuleDecisionSubmission.Tiles).tileIds
-        val selected = player.hand.standingTiles.filter { it.id in ids }
-        require(selected.size == SichuanExchangeTiles.COUNT) { "Sichuan opening selection must name ${SichuanExchangeTiles.COUNT} standing tiles" }
-        player.id to selected
-    }
 
     /**
      * 取得數牌的花色。四川麻將只有數牌。

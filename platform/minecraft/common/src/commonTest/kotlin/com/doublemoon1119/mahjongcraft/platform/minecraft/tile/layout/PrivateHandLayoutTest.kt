@@ -770,6 +770,31 @@ class PrivateHandLayoutTest {
         assertEquals(transform(0.5).position.x, finished.getValue(secondId).position.x, 0.000001)
     }
 
+    /** 共享呈現把離手的牌原地抬起後隱形時，本人從自己看到的格位往上抬，不先移到共享排列的格位；隱形後就不再顯示。 */
+    @Test
+    fun `a tile lifted away rises from its private slot and leaves once hidden`() {
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
+        val height = 0.25
+        val old = transforms(firstId to transform(-1.0), secondId to transform(0.0), thirdId to transform(1.0))
+        val before = layout.update(time = 0.0, standingOrder = listOf(thirdId, secondId, firstId), drawnId = null, inputs = old, releaseHand = false)
+        val shared = transform(-1.0)
+        val peak = shared.copy(position = shared.position.copy(y = shared.position.y + height))
+        val lifted = input(target = peak, motion = motion(shared, peak).copy(spec = TileMotionAnimationSpec(durationTicks = 4, startPoseRotationDegrees = 0.0f, endPoseRotationDegrees = 0.0f)))
+        val lifting = old + (firstId to lifted)
+
+        layout.update(time = 0.0, standingOrder = listOf(thirdId, secondId, null), drawnId = null, inputs = lifting, releaseHand = false)
+        val risen = layout.update(time = 4.0, standingOrder = listOf(thirdId, secondId, null), drawnId = null, inputs = lifting, releaseHand = false).getValue(firstId)
+
+        val privateSlot = before.getValue(firstId)
+        assertEquals(privateSlot.position.x, risen.position.x, 0.000001)
+        assertEquals(privateSlot.position.z, risen.position.z, 0.000001)
+        assertEquals(privateSlot.position.y + height, risen.position.y, 0.000001)
+        val hidden = lifting + (firstId to lifted.copy(visible = false))
+        assertFalse(firstId in layout.update(time = 4.5, standingOrder = listOf(thirdId, secondId, null), drawnId = null, inputs = hidden, releaseHand = false))
+        val reappeared = lifting + (firstId to input(transform(5.0)))
+        assertFalse(firstId in layout.update(time = 6.0, standingOrder = listOf(thirdId, secondId, null), drawnId = null, inputs = reappeared, releaseHand = false))
+    }
+
     /** 原生交接的旋轉緩出設定必須保留，不能只有位置沿用原有曲線。 */
     @Test
     fun `handoff retains shared rotation easing`() {

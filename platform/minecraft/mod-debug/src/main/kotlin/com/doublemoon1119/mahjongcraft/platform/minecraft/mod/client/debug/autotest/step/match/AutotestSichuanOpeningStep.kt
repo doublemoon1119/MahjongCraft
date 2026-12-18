@@ -30,6 +30,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.Clien
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileSelectionConfirmEntity
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.SichuanRuleModule
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleModuleIds
 import kotlinx.coroutines.NonCancellable
@@ -80,6 +81,7 @@ internal object AutotestSichuanOpeningStep : AutotestStep {
         val exchange = context.awaitStep(tableId, playerId, SichuanRuleDecisionResolver.EXCHANGE_STEP) ?: return
         val handBefore = exchange.game.localHandIds(playerId)
         context.check("The local player is the dealer", exchange.game.tableState.dealerPlayerId == playerId)
+        context.checkOthersLayDownBeforeTheLocalPlayer(tableId, playerId)
         context.tableScreenshots("sichuan-exchange")
         context.handScreenshot("sichuan-exchange-hand")
         val logStart = context.handOrderLogEnd(tableId, playerId)
@@ -104,6 +106,33 @@ internal object AutotestSichuanOpeningStep : AutotestStep {
 
         if (!context.loadOpening()) return
         context.letExchangeTimeOut(tableId, playerId)
+    }
+
+    /**
+     * 電腦玩家選好換牌就把三張放到自己面前的走道上，不等本人選完。
+     *
+     * @param tableId 牌桌。
+     * @param playerId 還沒選的本人。
+     */
+    private suspend fun AutotestContext.checkOthersLayDownBeforeTheLocalPlayer(tableId: Uuid, playerId: Uuid) {
+        val repository = AutotestWorldServices.services().gameRepository
+        var game: Game? = null
+        val othersSubmitted = waitUntil {
+            game = repository.getGame(tableId)
+            val decision = game?.pendingRuleDecision?.takeIf { it.stepId == SichuanRuleDecisionResolver.EXCHANGE_STEP }
+            decision == null || decision.completedPlayerIds == decision.participantPlayerIds - playerId
+        }
+        val decision = game?.pendingRuleDecision?.takeIf { it.stepId == SichuanRuleDecisionResolver.EXCHANGE_STEP }
+        if (!check("The other players submit the exchange while the local player is still choosing", othersSubmitted && decision != null)) return
+        val players = checkNotNull(game).tableState.players
+        check(
+            name = "Each player who submitted the exchange already has the three tiles in the lane",
+            passed = players.all { player ->
+                val laid = player.tileAreas[SichuanPlayerTileAreaIds.EXCHANGE]?.tiles.orEmpty()
+                if (player.id == playerId) laid.isEmpty() else laid.size == SELECTION_COUNT && laid.none { it in player.hand.standingTiles }
+            },
+            detail = players.joinToString { player -> "${player.id}: ${player.tileAreas[SichuanPlayerTileAreaIds.EXCHANGE]?.tiles?.size ?: 0}" },
+        )
     }
 
     /**

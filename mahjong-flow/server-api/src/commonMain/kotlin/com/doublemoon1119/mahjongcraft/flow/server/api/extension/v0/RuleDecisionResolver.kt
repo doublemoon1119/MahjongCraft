@@ -81,12 +81,35 @@ interface RuleDecisionResolver {
     ): RuleDecisionSubmission = decision.inputSpecsByPlayerId.getValue(playerId).defaultSubmission()
 
     /**
+     * 玩家的提交通過驗證後、選擇視窗收齊前，先把這位玩家的部分寫進桌況。
+     *
+     * - 預設不提前生效：收齊之前桌況不變，由 [resolve] 一次套用。
+     * - 只適合其他玩家從結果看不出提交內容的步驟，例如把選出的牌背面朝上放到自己面前，其他玩家只知道這位玩家已選好。
+     *   要等所有人選完才一起公布的選擇，例如定缺，不應提前生效。
+     * - 回傳的桌況寫入對局並呈現。之後的驗證、提交與 [resolve] 都從這份桌況接續。
+     *
+     * @param tableState 目前桌況，已含先前提交提前生效的部分。
+     * @param decision 加入這次提交後的選擇視窗。
+     * @param playerId 提交資料的玩家識別碼。
+     * @param submission 已通過驗證的提交。
+     * @param ruleModule 目前對局使用的規則模組。
+     * @return 提前生效後的桌況。這個步驟不提前生效時為 null。
+     */
+    fun applySubmission(
+        tableState: TableState,
+        decision: PendingRuleDecision,
+        playerId: Uuid,
+        submission: RuleDecisionSubmission,
+        ruleModule: MahjongRuleModule<*>,
+    ): TableState? = null
+
+    /**
      * 收齊提交或遇到無參與者的自動步驟後，套用此步驟並解析下一步。
      *
      * [RuleDecisionTiming.ROUND_END] 時本局已結算，回傳的桌況不能改變任何玩家的分數。要依選擇改變收付的規則，
      * 應在結算前的時間點開啟選擇，例如 [RuleDecisionTiming.BEFORE_EXHAUSTIVE_DRAW]。
      *
-     * @param tableState 套用選擇結果前的桌況。
+     * @param tableState 套用選擇結果前的桌況，已含 [applySubmission] 提前生效的部分。
      * @param decision 已收齊提交、或沒有參與者的選擇視窗。
      * @param ruleModule 目前對局使用的規則模組。
      * @return 套用結果與後續選擇流程決策。
