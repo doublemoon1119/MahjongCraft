@@ -2,8 +2,10 @@ package com.doublemoon1119.mahjongcraft.rules.sichuan.extension
 
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.WinSettlementDetailResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.v0.RuleDecisionResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.v0.WinRoundContinuationResolverRegistrar
+import com.doublemoon1119.mahjongcraft.flow.server.api.registration.v0.WinSettlementDetailResolverRegistrar
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.ComponentPersistenceDefinition
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.PersistenceDtoDefinition
 import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0.PersistenceRegistrars
@@ -15,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanWinContinuationResolver
+import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanWinSettlementDetailResolver
 import com.doublemoon1119.mahjongcraft.rules.sichuan.format.persistence.SichuanDiscardPilePersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.sichuan.format.persistence.SichuanKanPaymentsPersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.sichuan.format.persistence.SichuanNextDealerPersistenceDto
@@ -64,6 +67,10 @@ object SichuanMahjongExtension : MahjongExtension {
 
     override fun registerRuleDecisionResolvers(registry: RuleDecisionResolverRegistrar) {
         registry.register(SichuanRuleDecisionResolver)
+    }
+
+    override fun registerWinSettlementDetailResolvers(registry: WinSettlementDetailResolverRegistrar) {
+        registry.register(WinSettlementDetailResolverDefinition(SichuanRuleModuleIds.SICHUAN, SichuanWinSettlementDetailResolver))
     }
 
     override fun registerWinRoundContinuationResolvers(registry: WinRoundContinuationResolverRegistrar) {
