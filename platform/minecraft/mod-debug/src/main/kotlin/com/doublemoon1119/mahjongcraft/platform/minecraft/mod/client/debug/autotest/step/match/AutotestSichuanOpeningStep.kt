@@ -151,7 +151,7 @@ internal object AutotestSichuanOpeningStep : AutotestStep {
     }
 
     /**
-     * 換牌時本人的手牌排列：收到的牌先以還沒理過的牌接在立牌最右邊，之後的項目才把它們理進手牌。
+     * 換牌時本人的手牌排列：收到的牌先以還沒理過的牌接在立牌最右邊，之後的項目才把它們理進手牌，不再算還沒理過的牌。
      *
      * @param tableId 牌桌。
      * @param playerId 本人。
@@ -171,7 +171,8 @@ internal object AutotestSichuanOpeningStep : AutotestStep {
         }
         val sortedLater = landed >= 0 &&
             entries.drop(landed + 1).any { entry ->
-                entry.effectiveAt > entries[landed].effectiveAt && entry.order.standing.takeLast(received.size).toSet() != received
+                // 理好的牌可能剛好仍在最右邊，所以只看它們是否已不算還沒理過的牌。
+                entry.effectiveAt > entries[landed].effectiveAt && entry.order.unsortedIds.none { it in received }
             }
         check(
             name = "The received tiles land at the right end of the hand before they are sorted in",
