@@ -127,6 +127,7 @@ includeResourcesOf(":minecraft_common", "src/jvmMain")
 // 內建規則的翻譯、材質、語音與這個版本格式的進度。
 includeResourcesOf(":mahjong-rules:riichi:mahjong-rules-riichi-minecraft-common", "src/jvmMain")
 includeResourcesOf(":mahjong-rules:taiwan:mahjong-rules-taiwan-minecraft-common", "src/jvmMain")
+includeResourcesOf(":mahjong-rules:sichuan:mahjong-rules-sichuan-minecraft-common", "src/jvmMain")
 includeResourcesOf(":mahjong-rules:riichi:mahjong-rules-riichi-minecraft-v1.20.1", "src/jvmMain")
 includeResourcesOf(":mahjong-rules:taiwan:mahjong-rules-taiwan-minecraft-v1.20.1", "src/jvmMain")
 includeSourcesOf(":minecraft_v1.20.1_mod")

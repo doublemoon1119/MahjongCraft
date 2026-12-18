@@ -32,6 +32,9 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModul
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.SichuanRuleModule
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModule
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds
@@ -648,5 +651,6 @@ internal object TableLayoutCheck {
             module = TaiwanRuleModule(TaiwanRuleModuleIds.TAIWAN, TaiwanRuleConfig(useFlowerTiles = false)),
             setAsideLimit = 0,
         ),
+        RuleUnderTest("sichuan", SichuanRuleModule(SichuanRuleModuleIds.SICHUAN, SichuanRuleConfig())),
     )
 }

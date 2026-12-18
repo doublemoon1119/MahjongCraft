@@ -1,0 +1,60 @@
+package com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.text
+
+/** 四川麻將專屬文字的 translation key，統一放在 `mahjongcraft.sichuan.` 底下。番種名稱另見 [SichuanFanTranslationKeys]。 */
+object SichuanTranslationKeys {
+    /** 四川麻將的規則名稱。 */
+    const val RULE_NAME: String = "mahjongcraft.sichuan.rule_name"
+
+    /** 胡牌的操作卡名稱。 */
+    const val ACTION_HU: String = "mahjongcraft.sichuan.action.hu"
+
+    /** 胡牌的聊天訊息，帶胡的牌。 */
+    const val ACTION_HU_MESSAGE: String = "mahjongcraft.sichuan.action.hu.message"
+
+    /** 開局換三張的步驟名稱。 */
+    const val DECISION_EXCHANGE_THREE: String = "mahjongcraft.sichuan.decision.exchange_three"
+
+    /** 開局打三張的步驟名稱。 */
+    const val DECISION_DISCARD_THREE: String = "mahjongcraft.sichuan.decision.discard_three"
+
+    /** 開局定缺的步驟名稱。 */
+    const val DECISION_VOID_SUIT: String = "mahjongcraft.sichuan.decision.void_suit"
+
+    /** 缺萬子，同時用於定缺的選項與座位上的公開標記。 */
+    const val VOID_SUIT_CHARACTER: String = "mahjongcraft.sichuan.void_suit.character"
+
+    /** 缺筒子，同時用於定缺的選項與座位上的公開標記。 */
+    const val VOID_SUIT_DOT: String = "mahjongcraft.sichuan.void_suit.dot"
+
+    /** 缺條子，同時用於定缺的選項與座位上的公開標記。 */
+    const val VOID_SUIT_BAMBOO: String = "mahjongcraft.sichuan.void_suit.bamboo"
+
+    /** 局況資訊的局數行，帶從 1 起算的局數。 */
+    const val ROUND_INFO_TITLE: String = "mahjongcraft.sichuan.round_info.title"
+
+    /** 牌譜上已和的牌區的標題。 */
+    const val HISTORY_TILE_AREA_WON_TILES: String = "mahjongcraft.sichuan.history_screen.tile_area.won_tiles"
+
+    /** 結算面板的番數，帶番數。 */
+    const val SETTLEMENT_FAN_COUNT: String = "mahjongcraft.sichuan.settlement.fan_count"
+
+    /** 結算面板中直接以封頂計的番種後面的文字。 */
+    const val SETTLEMENT_FAN_CAP: String = "mahjongcraft.sichuan.settlement.fan_cap"
+
+    /** 本物件列出的全部 key，語系檔必須提供。 */
+    val ALL: Set<String> = setOf(
+        RULE_NAME,
+        ACTION_HU,
+        ACTION_HU_MESSAGE,
+        DECISION_EXCHANGE_THREE,
+        DECISION_DISCARD_THREE,
+        DECISION_VOID_SUIT,
+        VOID_SUIT_CHARACTER,
+        VOID_SUIT_DOT,
+        VOID_SUIT_BAMBOO,
+        ROUND_INFO_TITLE,
+        HISTORY_TILE_AREA_WON_TILES,
+        SETTLEMENT_FAN_COUNT,
+        SETTLEMENT_FAN_CAP,
+    )
+}

@@ -29,6 +29,7 @@ kotlin {
             // 用內建規則跑完整對局的測試。
             implementation(project(":mahjong-rules:riichi:mahjong-rules-riichi"))
             implementation(project(":mahjong-rules:taiwan:mahjong-rules-taiwan"))
+            implementation(project(":mahjong-rules:sichuan:mahjong-rules-sichuan"))
             implementation(kotlin("test"))
             implementation(project(":mahjong-flow:mahjong-flow-testing"))
             implementation(project(":mahjong-rules:mahjong-rules-testing"))

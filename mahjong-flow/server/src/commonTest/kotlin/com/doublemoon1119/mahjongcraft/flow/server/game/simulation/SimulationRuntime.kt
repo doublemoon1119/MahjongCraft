@@ -66,6 +66,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.time.MonotonicClockImpl
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.rules.riichi.extension.RiichiMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.sichuan.extension.SichuanMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.taiwan.extension.TaiwanMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledWinCelebrationCueResolverRegistry
@@ -146,6 +147,7 @@ internal class SimulationRuntime(
     private val winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply {
         RiichiMahjongExtension.registerWinSettlementDetailResolvers(this)
         TaiwanMahjongExtension.registerWinSettlementDetailResolvers(this)
+        SichuanMahjongExtension.registerWinSettlementDetailResolvers(this)
         freeze()
     }
 
@@ -153,6 +155,7 @@ internal class SimulationRuntime(
     private val ruleDecisionResolverRegistry = RuleDecisionResolverRegistry().apply {
         RiichiMahjongExtension.registerRuleDecisionResolvers(this)
         TaiwanMahjongExtension.registerRuleDecisionResolvers(this)
+        SichuanMahjongExtension.registerRuleDecisionResolvers(this)
         freeze()
     }
 
@@ -309,7 +312,10 @@ internal class SimulationRuntime(
             concludeRoundUseCase = ConcludeRoundUseCase(
                 gameRepository = gameRepository,
                 moduleRegistry = moduleRegistry,
-                resolution = WinRoundContinuationResolverRegistry().apply { freeze() },
+                resolution = WinRoundContinuationResolverRegistry().apply {
+                    SichuanMahjongExtension.registerWinRoundContinuationResolvers(this)
+                    freeze()
+                },
                 ruleDecisionResolverRegistry = ruleDecisionResolverRegistry,
                 abortGameHandler = abortHandler,
             ),

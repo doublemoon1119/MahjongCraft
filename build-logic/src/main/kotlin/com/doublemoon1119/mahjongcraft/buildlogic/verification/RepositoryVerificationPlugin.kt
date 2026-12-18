@@ -217,7 +217,7 @@ private const val MINECRAFT_LANG_DIRECTORY: String = "platform/minecraft/common/
 private const val DEBUG_MINECRAFT_LANG_DIRECTORY: String = "platform/minecraft/common-debug/src/jvmMain/resources/assets/mahjongcraft/lang"
 
 /** 內建規則的 Minecraft 顯示模組的語系檔目錄，相對於 root project。 */
-private val RULE_MINECRAFT_LANG_DIRECTORIES: List<String> = listOf("riichi", "taiwan").map { rule ->
+private val RULE_MINECRAFT_LANG_DIRECTORIES: List<String> = listOf("riichi", "taiwan", "sichuan").map { rule ->
     "mahjong-rules/$rule/platform/minecraft/common/src/jvmMain/resources/assets/mahjongcraft/lang"
 }
 

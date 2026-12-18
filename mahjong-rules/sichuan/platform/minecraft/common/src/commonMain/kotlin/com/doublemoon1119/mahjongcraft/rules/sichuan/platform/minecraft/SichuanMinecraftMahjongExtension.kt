@@ -1,0 +1,172 @@
+package com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft
+
+import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.GameActionVocabulary
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.GameActionVocabularyDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.decision.v0.RuleDecisionDisplayNameDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.extension.v0.MinecraftMahjongExtension
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.history.v0.HistoryTileAreaDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PublicPlayerIndicatorDisplay
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PublicPlayerIndicatorDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.ExhaustiveDrawReasonDisplayNameRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.GameActionVocabularyRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.GameConfigPresentationRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.HistoryTileSetAsideDisplayRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.MinecraftTileAssetRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.PublicPlayerIndicatorDisplayRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RoundInfoLineDisplayRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RuleCatalogueRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RuleDecisionDisplayNameRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RuleModuleDisplayNameRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TableTileLayoutProfileRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.WinSettlementPresentationTemplateRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.rule.v0.RuleModuleDisplayNameDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.BuiltInExhaustiveDrawReasonTranslationKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.ExhaustiveDrawReasonDisplayNameDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementDetailTextFormatterDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementPresentationFieldProviderDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementRuleTemplateBindingDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.BuiltInRoundInfoLineKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoArgument
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLine
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLineDisplay
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLineDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLineProvider
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLineProviderDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.BuiltInMinecraftTileAppearanceIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftRuleTileAppearanceDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableAddedKanPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfileDefinition
+import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.SichuanWinSettlementIds
+import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanRuleDecisionResolver
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPlayerTileAreaIds
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPublicIndicatorIds
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.catalogue.SichuanCatalogueProvider
+import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.text.SichuanTranslationKeys
+
+/** 四川麻將在 Minecraft 的呈現：設定畫面、開局選擇與定缺標示、局況、已和的牌、結算番種與圖鑑。 */
+object SichuanMinecraftMahjongExtension : MinecraftMahjongExtension {
+    override val id: String = MahjongCraftMetadata.id("sichuan")
+
+    override fun registerTileAssets(registry: MinecraftTileAssetRegistrar) {
+        registry.register(MinecraftRuleTileAppearanceDefinition(SichuanRuleModuleIds.SICHUAN, BuiltInMinecraftTileAppearanceIds.DEFAULT))
+    }
+
+    override fun registerRuleModuleDisplayNames(registry: RuleModuleDisplayNameRegistrar) {
+        registry.register(RuleModuleDisplayNameDefinition(SichuanRuleModuleIds.SICHUAN, SichuanTranslationKeys.RULE_NAME))
+    }
+
+    override fun registerGameActionVocabulary(registry: GameActionVocabularyRegistrar) {
+        // 四川麻將把和別人打出的牌說成「胡牌」，不是「榮和」。
+        registry.register(
+            definition = GameActionVocabularyDefinition(
+                ruleModuleId = SichuanRuleModuleIds.SICHUAN,
+                actionId = BuiltInGameActionIds.RON,
+                vocabulary = GameActionVocabulary(labelKey = SichuanTranslationKeys.ACTION_HU, messageKey = SichuanTranslationKeys.ACTION_HU_MESSAGE, order = HU_ACTION_ORDER),
+            ),
+        )
+    }
+
+    override fun registerRuleDecisionDisplayNames(registry: RuleDecisionDisplayNameRegistrar) {
+        registry.register(RuleDecisionDisplayNameDefinition(SichuanRuleDecisionResolver.EXCHANGE_STEP, SichuanTranslationKeys.DECISION_EXCHANGE_THREE))
+        registry.register(RuleDecisionDisplayNameDefinition(SichuanRuleDecisionResolver.DISCARD_THREE_STEP, SichuanTranslationKeys.DECISION_DISCARD_THREE))
+        registry.register(RuleDecisionDisplayNameDefinition(SichuanRuleDecisionResolver.VOID_SUIT_STEP, SichuanTranslationKeys.DECISION_VOID_SUIT))
+        VOID_SUIT_KEYS.forEach { (suit, translationKey) ->
+            registry.register(RuleDecisionDisplayNameDefinition(SichuanPublicIndicatorIds.voidSuitOption(suit), translationKey))
+        }
+    }
+
+    override fun registerPublicPlayerIndicatorDisplays(registry: PublicPlayerIndicatorDisplayRegistrar) {
+        VOID_SUIT_KEYS.forEach { (suit, translationKey) ->
+            registry.register(PublicPlayerIndicatorDisplayDefinition(SichuanPublicIndicatorIds.voidSuitOption(suit), PublicPlayerIndicatorDisplay(translationKey)))
+        }
+    }
+
+    override fun registerRoundInfoPresentations(registry: RoundInfoLineDisplayRegistrar) {
+        registry.register(RoundInfoLineDisplayDefinition(SICHUAN_ROUND_TITLE_LINE, RoundInfoLineDisplay(SichuanTranslationKeys.ROUND_INFO_TITLE)))
+        registry.register(RoundInfoLineProviderDefinition(SichuanRuleModuleIds.SICHUAN, RoundInfoLineProvider(::sichuanRoundInfoLines)))
+    }
+
+    override fun registerHistoryTileSetAsideDisplays(registry: HistoryTileSetAsideDisplayRegistrar) {
+        registry.register(HistoryTileAreaDisplayDefinition(SichuanPlayerTileAreaIds.WON_TILES, SichuanTranslationKeys.HISTORY_TILE_AREA_WON_TILES))
+    }
+
+    override fun registerExhaustiveDrawReasonDisplayNames(registry: ExhaustiveDrawReasonDisplayNameRegistrar) {
+        registry.register(ExhaustiveDrawReasonDisplayNameDefinition(SichuanExhaustiveDrawReason.Normal.id, BuiltInExhaustiveDrawReasonTranslationKeys.NORMAL))
+    }
+
+    override fun registerWinSettlementPresentationTemplates(registry: WinSettlementPresentationTemplateRegistrar) {
+        registry.register(SichuanWinSettlementTemplates.TEMPLATE)
+        registry.register(WinSettlementRuleTemplateBindingDefinition(SichuanRuleModuleIds.SICHUAN, SichuanWinSettlementTemplates.TEMPLATE_KEY))
+        SichuanWinSettlementTemplates.EXTENSION_FIELDS.forEach { fieldId ->
+            registry.register(WinSettlementPresentationFieldProviderDefinition(fieldId) { snapshot -> snapshot.extensionField(fieldId) })
+        }
+        registry.register(WinSettlementDetailTextFormatterDefinition(SichuanWinSettlementIds.FAN_FIELD, SichuanWinSettlementDetailTexts.fanText))
+        registry.register(WinSettlementDetailTextFormatterDefinition(SichuanWinSettlementIds.FAN_TOTAL_FIELD, SichuanWinSettlementDetailTexts.fanTotalText))
+    }
+
+    override fun registerGameConfigPresentations(registry: GameConfigPresentationRegistrar) {
+        registry.register(sichuanGameConfigPresentation())
+    }
+
+    override fun registerRuleCatalogues(registry: RuleCatalogueRegistrar) {
+        registry.register(SichuanCatalogueProvider())
+    }
+
+    override fun registerTableTileLayoutProfiles(registry: TableTileLayoutProfileRegistrar) {
+        registry.register(
+            definition = TableTileLayoutProfileDefinition(
+                ruleModuleId = SichuanRuleModuleIds.SICHUAN,
+                profile = SICHUAN_TABLE_TILE_LAYOUT,
+                setAsideTileLimit = WON_TILE_LIMIT,
+            ),
+        )
+    }
+}
+
+/**
+ * 四川麻將的局況：第幾局與牌牆剩餘張數。
+ *
+ * @param tableState 目前的權威桌況。
+ * @return 依顯示順序排列的局況行。
+ */
+internal fun sichuanRoundInfoLines(tableState: TableState): List<RoundInfoLine> = listOf(
+    RoundInfoLine(SICHUAN_ROUND_TITLE_LINE, listOf(RoundInfoArgument.Number(tableState.roundSerial + 1))),
+    RoundInfoLine(BuiltInRoundInfoLineKeys.WALL_REMAINING, listOf(RoundInfoArgument.Number(tableState.tileWall.remainingCount))),
+)
+
+/** 局數行。 */
+internal const val SICHUAN_ROUND_TITLE_LINE: String = "mahjongcraft:sichuan/round_title"
+
+/** 每種花色的定缺文字，同時用於定缺選項與座位上的公開標記。 */
+private val VOID_SUIT_KEYS: Map<Tile.Suit, String> = mapOf(
+    Tile.Suit.Character to SichuanTranslationKeys.VOID_SUIT_CHARACTER,
+    Tile.Suit.Dot to SichuanTranslationKeys.VOID_SUIT_DOT,
+    Tile.Suit.Bamboo to SichuanTranslationKeys.VOID_SUIT_BAMBOO,
+)
+
+/**
+ * 四川麻將的桌面牌位：副露全部直立、加槓四張一列，其他沿用標準擺法。
+ *
+ * 四川麻將沒有吃，碰與槓不用把牌橫放標示來源。
+ */
+private val SICHUAN_TABLE_TILE_LAYOUT = TableTileLayoutProfile(
+    claimedTileSideways = false,
+    addedKan = TableAddedKanPlacement.IN_ROW,
+)
+
+/**
+ * 一位玩家一局最多擺到面前的已和的牌數。
+ *
+ * 血流成河每次自摸都把和的牌擺到面前。開局後牌牆剩 55 張，四人輪流摸，一位玩家最多摸到 14 張。
+ */
+private const val WON_TILE_LIMIT: Int = 14
+
+/** 胡牌在操作卡中的順序，與其他規則的榮和相同。 */
+private const val HU_ACTION_ORDER: Int = 3

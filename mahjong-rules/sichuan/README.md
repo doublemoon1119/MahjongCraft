@@ -9,3 +9,4 @@ The built-in Sichuan rule.
 | Module | Documentation |
 | --- | --- |
 | Rule | [Rule](rule/README.md) |
+| Minecraft presentation | [Minecraft common](platform/minecraft/common/README.md) |
