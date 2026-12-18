@@ -135,7 +135,7 @@ class HistoryReplayArrangementTest {
             tableFacing = MahjongTableFacing.NORTH,
             sideLayout = assertNotNull(MahjongTileWallSideLayout.forRule(module, PLAYERS, state.dealerIndex)),
             tileLayout = profile,
-            stacksPerSide = assertNotNull(MahjongTileTableLayout.wallStacksPerSide(module, PLAYERS)),
+            sideStacks = assertNotNull(MahjongTileTableLayout.wallSideStacks(module, PLAYERS)),
         )
         return TableTileArrangement.arrange(
             input = TableTileArrangementInput(

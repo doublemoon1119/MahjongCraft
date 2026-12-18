@@ -330,7 +330,7 @@ internal object TableLayoutCheck {
                 tableFacing = MahjongTableFacing.NORTH,
                 sideLayout = checkNotNull(MahjongTileWallSideLayout.forRule(rule.module, case.playerCount, case.dealerSeat)),
                 tileLayout = tileLayout,
-                stacksPerSide = physical.stacksPerSide,
+                sideStacks = physical.sideStacks,
             )
         }
         // 局末牌牆只剩保留區。
@@ -439,7 +439,7 @@ internal object TableLayoutCheck {
                 val physical = if (module.createPhysicalWallLayoutPolicy() == null) {
                     null
                 } else {
-                    PhysicalWall(stacksPerSide = stacks.first(), placements = result.structure.mapValues { (_, position) -> TileWallPlacement(position) })
+                    PhysicalWall(sideStacks = TileWallSideStacks(stacks), placements = result.structure.mapValues { (_, position) -> TileWallPlacement(position) })
                 }
                 return WallTiles(result.drawOrder.map { it.id }, result.reservedWallTiles.map { it.id }, physical)
             }
@@ -449,10 +449,10 @@ internal object TableLayoutCheck {
     /**
      * 實體牌牆。
      *
-     * @property stacksPerSide 每面墩數。
+     * @property sideStacks 每面墩數。
      * @property placements 每張牌的格位。
      */
-    private class PhysicalWall(val stacksPerSide: Int, val placements: Map<Uuid, TileWallPlacement>)
+    private class PhysicalWall(val sideStacks: TileWallSideStacks, val placements: Map<Uuid, TileWallPlacement>)
 
     /**
      * 一種桌況的整桌擺放。

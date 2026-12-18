@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.meldDisplayDirec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongMeldTileGroup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileWallSideLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileWallSideStacks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 import kotlin.uuid.Uuid
 
@@ -109,7 +110,7 @@ data class DebugVirtualTableLayout(
         tableFacing = tableFacing,
         sideLayout = wallSideLayout,
         tileLayout = tileLayout,
-        stacksPerSide = STANDARD_WALL_STACKS_PER_SIDE,
+        sideStacks = TileWallSideStacks.uniform(sideCount = wallSideLayout.sideCount, stacksPerSide = STANDARD_WALL_STACKS_PER_SIDE),
         position = TileWallPosition(
             side = 0,
             stack = tileIndex / WALL_LAYERS_PER_STACK,

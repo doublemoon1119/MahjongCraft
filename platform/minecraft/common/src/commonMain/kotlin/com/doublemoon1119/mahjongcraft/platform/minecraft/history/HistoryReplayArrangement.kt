@@ -52,9 +52,9 @@ object HistoryReplayArrangement {
         val playerCount = state.players.size
         // 牌譜的莊家以初始座位記錄，擺牌使用玩家在桌況中的位置。
         val dealerIndex = state.players.indexOfFirst { it.initialSeatIndex == state.dealerSeat }
-        val stacksPerSide = MahjongTileTableLayout.wallStacksPerSide(module, playerCount)
+        val sideStacks = MahjongTileTableLayout.wallSideStacks(module, playerCount)
         val sideLayout = MahjongTileWallSideLayout.forRule(module, playerCount, dealerIndex)
-        val projection = if (stacksPerSide != null && sideLayout != null && state.wallPlacements != null) {
+        val projection = if (sideStacks != null && sideLayout != null && state.wallPlacements != null) {
             MahjongTileWallProjectionContext(
                 controllerX = 0,
                 controllerY = 0,
@@ -62,7 +62,7 @@ object HistoryReplayArrangement {
                 tableFacing = MahjongTableFacing.NORTH,
                 sideLayout = sideLayout,
                 tileLayout = tileLayout,
-                stacksPerSide = stacksPerSide,
+                sideStacks = sideStacks,
             )
         } else {
             null

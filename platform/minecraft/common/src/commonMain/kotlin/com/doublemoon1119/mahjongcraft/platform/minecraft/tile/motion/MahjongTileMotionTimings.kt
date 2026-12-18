@@ -21,7 +21,7 @@ object MahjongTileMotionTimings {
      * 才落地。跟 [MahjongDiceTableLayout.totalAnimationTicks]（「最大 stagger + 單次動畫時長」）同一套
      * 算法模式，供呼叫端標記桌子忙碌時長使用。
      *
-     * @param stacksPerSide 牌牆每面的墩數。
+     * @param stacksPerSide 牌牆最長一面的墩數。
      * @return 從掉落開始到最後一墩落地的總 tick 數。
      */
     fun wallDropAnimationTicks(stacksPerSide: Int): Int = wallDropStartDelayTicks((stacksPerSide - 1).coerceAtLeast(0)) +

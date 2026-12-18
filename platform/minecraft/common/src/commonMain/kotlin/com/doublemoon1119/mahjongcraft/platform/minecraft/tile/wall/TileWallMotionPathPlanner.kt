@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileWallProjectionContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileWallPerimeterPath
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileWallSideStacks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.shortestYawDeltaDegrees
 import kotlin.math.abs
@@ -41,9 +42,9 @@ object TileWallMotionPathPlanner {
             return TileWallMotionPathDecision.Completed(listOf(segment(startWorld, endWorld)))
         }
 
-        val startCoordinate = circularCoordinate(start, context.stacksPerSide)
-        val endCoordinate = unwrapNear(startCoordinate, circularCoordinate(end, context.stacksPerSide), context.stacksPerSide * context.sideCount)
-        val traversedCornerCells = traversedCornerCells(startCoordinate, endCoordinate, context.stacksPerSide)
+        val startCoordinate = circularCoordinate(start, context.sideStacks)
+        val endCoordinate = unwrapNear(startCoordinate, circularCoordinate(end, context.sideStacks), context.sideStacks.total)
+        val traversedCornerCells = traversedCornerCells(startCoordinate, endCoordinate, context.sideStacks)
         if (traversedCornerCells.isEmpty()) {
             return TileWallMotionPathDecision.Completed(listOf(segment(startWorld, endWorld)))
         }
@@ -204,11 +205,10 @@ object TileWallMotionPathPlanner {
      * 將 placement 轉成包含小數沿牆位移的環狀墩座標。
      *
      * @param placement 要換算的牌牆位置。
-     * @param stacksPerSide 每一側的墩數。
+     * @param sideStacks 每一面的墩數。
      * @return 沿牌牆一圈累計的墩座標。
      */
-    private fun circularCoordinate(placement: TileWallPlacement, stacksPerSide: Int): Double = placement.position.side *
-        stacksPerSide + placement.position.stack + placement.offset.alongWallStacks
+    private fun circularCoordinate(placement: TileWallPlacement, sideStacks: TileWallSideStacks): Double = sideStacks.circularIndex(placement.position.side, placement.position.stack) + placement.offset.alongWallStacks
 
     /**
      * 將 [coordinate] 展開到最接近 [reference] 的同一圈表示。[stackCount] 是整圈牌牆的墩數。
@@ -231,15 +231,15 @@ object TileWallMotionPathPlanner {
      *
      * @param start 起始環狀座標。
      * @param end 結束環狀座標。
-     * @param stacksPerSide 每一側的墩數。
+     * @param sideStacks 每一面的墩數。
      * @return 起訖範圍內代表牆角的格子索引。
      */
-    private fun traversedCornerCells(start: Double, end: Double, stacksPerSide: Int): Set<Int> {
+    private fun traversedCornerCells(start: Double, end: Double, sideStacks: TileWallSideStacks): Set<Int> {
         val lower = floor(minOf(start, end)).toInt()
         val upper = floor(maxOf(start, end) - POSITION_EPSILON).toInt()
         if (upper < lower) return emptySet()
         return (lower..upper).filterTo(mutableSetOf()) { coordinate ->
-            coordinate.mod(stacksPerSide) == stacksPerSide - 1
+            sideStacks.isLastStackOfSide(coordinate)
         }
     }
 

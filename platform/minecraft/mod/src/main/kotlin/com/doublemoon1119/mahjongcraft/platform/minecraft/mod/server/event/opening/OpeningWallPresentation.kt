@@ -211,7 +211,7 @@ class OpeningWallPresentation(
         val started = lifecycle.ownedEffect(context, control) {
             if (!control.seatAdmitted) control.seat.complete(SeatOutcome.None)
             if (content != null) {
-                control.wallDropTicks = MahjongTileMotionTimings.wallDropAnimationTicks(content.stacksPerSide)
+                control.wallDropTicks = MahjongTileMotionTimings.wallDropAnimationTicks(content.longestSideStacks)
                 if (content.openingDiceCounts.isNotEmpty()) {
                     val release = lifecycle.centerReservation(control, server)
                     if (openingControls.publishResource(control, release)) {
@@ -341,9 +341,7 @@ class OpeningWallPresentation(
         val openingDiceCounts: List<Int>,
         val revealedTileIds: Set<Uuid>,
     ) {
-        /** 每一邊的疊數。 */
-        val stacksPerSide: Int = structure.assemblyStructure.values
-            .filter { position -> position.side == 0 }
-            .maxOfOrNull { position -> position.stack + 1 } ?: 0
+        /** 最長一面的墩數。 */
+        val longestSideStacks: Int = structure.assemblyStructure.values.maxOfOrNull { position -> position.stack + 1 } ?: 0
     }
 }

@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileL
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileWallProjectionContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileWallSideLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileWallSideStacks
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -78,7 +79,7 @@ class MahjongTileWallArrangementProjectionTest {
     /** 每面只有一墩時，跨相對牆面的小數位移也不會產生非有限座標。 */
     @Test
     fun `single stack opposite walls retain finite fractional projections`() {
-        val context = context(MahjongTableFacing.NORTH, 0, TileWallSideReference.TABLE, listOf(0, 2)).copy(stacksPerSide = 1)
+        val context = context(MahjongTableFacing.NORTH, 0, TileWallSideReference.TABLE, listOf(0, 2)).copy(sideStacks = TileWallSideStacks.uniform(sideCount = 2, stacksPerSide = 1))
         (0..20).forEach { step ->
             val placement = context.project(
                 placement = TileWallPlacement(
@@ -114,6 +115,6 @@ class MahjongTileWallArrangementProjectionTest {
             dealerSide = MahjongTableSeatLayout.TWO_PLAYER.sideOf(dealer),
         ),
         tileLayout = TableTileLayoutProfile.STANDARD,
-        stacksPerSide = 17,
+        sideStacks = TileWallSideStacks.uniform(sideCount = sides.size, stacksPerSide = 17),
     )
 }

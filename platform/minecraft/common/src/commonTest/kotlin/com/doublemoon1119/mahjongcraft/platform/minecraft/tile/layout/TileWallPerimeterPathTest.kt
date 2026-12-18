@@ -89,7 +89,7 @@ class TileWallPerimeterPathTest {
                 dealerSide = MahjongTableSide.SOUTH,
             ),
             tileLayout = TableTileLayoutProfile.STANDARD,
-            stacksPerSide = 17,
+            sideStacks = TileWallSideStacks.uniform(sideCount = 2, stacksPerSide = 17),
         )
         val decision = TileWallMotionPathPlanner.plan(
             context = context,
@@ -117,7 +117,7 @@ class TileWallPerimeterPathTest {
                 dealerSide = MahjongTableSide.SOUTH,
             ),
             tileLayout = TableTileLayoutProfile(wallInset = 0.105, wallStagger = TableWallStagger.LEFT, wallYaw = TILT_DEGREES),
-            stacksPerSide = 18,
+            sideStacks = TileWallSideStacks.uniform(sideCount = 4, stacksPerSide = 18),
         )
         val start = context.project(TileWallPlacement(TileWallPosition(side = 0, stack = 17, layer = 0)))
         val end = context.project(TileWallPlacement(TileWallPosition(side = 1, stack = 0, layer = 0)))

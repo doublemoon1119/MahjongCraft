@@ -429,7 +429,7 @@ class MahjongPlayerAreaLayoutTest {
             tableFacing = tableFacing,
             sideLayout = sideLayout,
             tileLayout = tileLayout,
-            stacksPerSide = TAIWAN_WALL_STACKS,
+            sideStacks = TileWallSideStacks.uniform(sideCount = 4, stacksPerSide = TAIWAN_WALL_STACKS),
             position = TileWallPosition(side = side, stack = stack, layer = 0),
         )
         // 斜擺的牌牆以實際轉過的長方形表示，世界座標直接當成局部座標使用。

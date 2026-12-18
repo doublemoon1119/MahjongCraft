@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileWallProjectionContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileWallSideLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileWallSideStacks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.shortestYawDeltaDegrees
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -27,6 +28,18 @@ class TileWallMotionPathPlannerTest {
 
         assertEquals(1, result.segments.size)
         assertTrue(result.segments.single().durationTicks > 0)
+    }
+
+    /** 各面墩數不同時，短的一面最後一墩到下一面第一墩只轉一個牆角。 */
+    @Test
+    fun `uneven walls turn one corner after the last stack of a short side`() {
+        val context = CONTEXT.copy(sideStacks = TileWallSideStacks(listOf(14, 13, 14, 13)))
+
+        val decision = TileWallMotionPathPlanner.plan(context = context, start = position(1, 12, 0), end = position(2, 0, 0))
+
+        assertTrue(assertIs<TileWallMotionPathDecision.Completed>(decision).segments.size >= 3)
+        val sameSide = TileWallMotionPathPlanner.plan(context = context, start = position(1, 11, 0), end = position(1, 12, 0))
+        assertEquals(1, assertIs<TileWallMotionPathDecision.Completed>(sameSide).segments.size)
     }
 
     /** 原地上下換層只建立垂直線段。 */
@@ -191,7 +204,7 @@ class TileWallMotionPathPlannerTest {
                 dealerSide = MahjongTableSide.SOUTH,
             ),
             tileLayout = TableTileLayoutProfile.STANDARD,
-            stacksPerSide = 17,
+            sideStacks = TileWallSideStacks.uniform(sideCount = 4, stacksPerSide = 17),
         )
 
         /** 三面牌牆的桌面投影：第零面在南、第一面在北、第二面在東，西側是沒有牌牆的空座位。 */
@@ -205,7 +218,7 @@ class TileWallMotionPathPlannerTest {
                 dealerSide = MahjongTableSide.SOUTH,
             ),
             tileLayout = TableTileLayoutProfile.STANDARD,
-            stacksPerSide = 18,
+            sideStacks = TileWallSideStacks.uniform(sideCount = 3, stacksPerSide = 18),
         )
 
         /** 三維長度比較使用的誤差容許值。 */

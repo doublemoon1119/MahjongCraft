@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileWallProjectionContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileWallSideLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileWallSideStacks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -169,7 +170,7 @@ class TileWallTransitionMotionPlannerTest {
                 dealerSide = MahjongTableSide.SOUTH,
             ),
             tileLayout = TableTileLayoutProfile.STANDARD,
-            stacksPerSide = 17,
+            sideStacks = TileWallSideStacks.uniform(sideCount = 4, stacksPerSide = 17),
         )
 
         /** 世界座標與高度差比較使用的誤差容許值。 */

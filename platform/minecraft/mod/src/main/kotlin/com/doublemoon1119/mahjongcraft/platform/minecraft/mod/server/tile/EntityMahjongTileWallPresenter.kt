@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.Tabl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileWallProjectionContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileWallSideStacks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotionAnimationSpec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileRevealFlipSteps
@@ -84,9 +85,7 @@ class EntityMahjongTileWallPresenter(
             return MahjongTileWallPresentationResult.TABLE_NOT_FOUND
         }
 
-        val stacksPerSide = presentation.assemblyStructure.values
-            .filter { position -> position.side == 0 }
-            .maxOfOrNull { position -> position.stack + 1 } ?: 0
+        val sideStacks by lazy { TileWallSideStacks.of(presentation.assemblyStructure.values) }
         require(presentation.assemblyStructure.isEmpty() || MahjongTileTableLayout.wallSideCount(presentation.assemblyStructure.values) == presentation.sideLayout.sideCount) {
             "Wall structure and side arrangement must contain the same sides"
         }
@@ -104,7 +103,7 @@ class EntityMahjongTileWallPresenter(
                 tableFacing = presentation.tableFacing,
                 sideLayout = presentation.sideLayout,
                 tileLayout = presentation.tileLayout,
-                stacksPerSide = stacksPerSide,
+                sideStacks = sideStacks,
                 placement = if (restoresFinalStateImmediately) finalPlacement else TileWallPlacement(assemblyPosition),
             )
             assemblyPosition to ManagedTileEntityIds.create(ModEntities.mahjongTile, world, presentation.tableId, presentation.matchId, tileId, presentation.tileLayout.tileScale).apply {
@@ -178,7 +177,7 @@ class EntityMahjongTileWallPresenter(
                 tableFacing = request.tableFacing,
                 sideLayout = request.sideLayout,
                 tileLayout = request.tileLayout,
-                stacksPerSide = request.projectionContext(controllerPos).stacksPerSide,
+                sideStacks = request.projectionContext(controllerPos).sideStacks,
                 placement = placement,
             )
             val steps = stepsByTile.getOrPut(tileId) { mutableListOf() }
@@ -332,9 +331,7 @@ class EntityMahjongTileWallPresenter(
         tableFacing = tableFacing,
         sideLayout = sideLayout,
         tileLayout = tileLayout,
-        stacksPerSide = assemblyStructure.values
-            .filter { position -> position.side == 0 }
-            .maxOf { position -> position.stack + 1 },
+        sideStacks = TileWallSideStacks.of(assemblyStructure.values),
     )
 
     /**
@@ -352,7 +349,7 @@ class EntityMahjongTileWallPresenter(
         tableFacing = tableFacing,
         sideLayout = sideLayout,
         tileLayout = tileLayout,
-        stacksPerSide = stacksPerSide,
+        sideStacks = sideStacks,
     )
 
     /**

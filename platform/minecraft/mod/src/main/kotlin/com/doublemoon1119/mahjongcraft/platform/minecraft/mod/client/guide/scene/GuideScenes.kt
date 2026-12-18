@@ -24,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeating
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileWallSideLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileWallSideStacks
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.world.level.block.Blocks
@@ -275,7 +276,7 @@ internal object GuideScenes {
                         tableFacing = MahjongTableFacing.NORTH,
                         sideLayout = sideLayout,
                         tileLayout = TableTileLayoutProfile.STANDARD,
-                        stacksPerSide = WALL_STACKS_PER_SIDE,
+                        sideStacks = TileWallSideStacks.uniform(sideCount = WALL_SIDES, stacksPerSide = WALL_STACKS_PER_SIDE),
                         placement = TileWallPlacement(TileWallPosition(side = side, stack = stack, layer = layer)),
                     )
                     GuideSceneTile(

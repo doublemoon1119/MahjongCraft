@@ -447,7 +447,7 @@ object MahjongPlayerAreaLayout {
      */
     private fun scatteredRiver(tileLayout: TableTileLayoutProfile, wall: MahjongSeatWallClearance?): SeatWallFootprint? {
         if (tileLayout.discardArea != TableDiscardArea.SCATTERED) return null
-        val bounds = MahjongTileTableLayout.scatterBounds(tileLayout, wall?.stacksPerSide)
+        val bounds = MahjongTileTableLayout.scatterBounds(tileLayout, wall?.longestSideStacks)
         return SeatWallFootprint(x = 0.0, z = 0.0, halfWidth = bounds.reach, halfDepth = bounds.reach, cos = bounds.cos, sin = bounds.sin)
     }
 

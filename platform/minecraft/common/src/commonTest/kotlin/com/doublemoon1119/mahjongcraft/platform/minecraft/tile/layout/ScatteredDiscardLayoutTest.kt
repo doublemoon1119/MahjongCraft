@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileL
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftTestExtensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.FULL_WALL_SIDE_LAYOUT
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.fullWallPlacements
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.fullWallSideStacks
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
@@ -157,7 +158,7 @@ class ScatteredDiscardLayoutTest {
 
     /** @return 有花牌的台麻四面完整牌牆每張牌的範圍，以南側座位的方向（也就是桌子座標）表示。 */
     private fun wallFootprints(): List<SeatWallFootprint> {
-        val clearance = MahjongTileTableLayout.wallClearance(FULL_WALL_SIDE_LAYOUT, taiwanTileLayout(), TAIWAN_WALL_STACKS, fullWallPlacements(TAIWAN_WALL_STACKS))
+        val clearance = MahjongTileTableLayout.wallClearance(FULL_WALL_SIDE_LAYOUT, taiwanTileLayout(), fullWallSideStacks(TAIWAN_WALL_STACKS), fullWallPlacements(TAIWAN_WALL_STACKS))
         return MahjongTileTableLayout.seatWallClearance(clearance, MahjongTableSide.SOUTH).footprints
     }
 

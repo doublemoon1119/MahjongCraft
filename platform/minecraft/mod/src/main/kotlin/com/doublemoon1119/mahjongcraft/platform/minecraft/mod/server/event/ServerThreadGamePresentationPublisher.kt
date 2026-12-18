@@ -347,8 +347,8 @@ class ServerThreadGamePresentationPublisher(
         phases: List<PhysicalWallLayoutTransitionPhase>,
         startGameTime: Long,
     ): Long? {
-        val stacksPerSide = arranger.wallStacksPerSide(state)
-        if (stacksPerSide == null) {
+        val sideStacks = arranger.wallSideStacks(state)
+        if (sideStacks == null) {
             logger.warn("Wall rearrangement gameId={} skipped: the rule has no wall layout", gameId)
             return null
         }
@@ -361,7 +361,7 @@ class ServerThreadGamePresentationPublisher(
                 tableFacing = resolved.facing,
                 sideLayout = sideLayout,
                 tileLayout = arranger.tileLayoutFor(state),
-                stacksPerSide = stacksPerSide,
+                sideStacks = sideStacks,
                 phases = phases,
                 startGameTime = startGameTime,
             ),
@@ -377,7 +377,7 @@ class ServerThreadGamePresentationPublisher(
             tableFacing = resolved.facing,
             sideLayout = sideLayout,
             tileLayout = arranger.tileLayoutFor(state),
-            stacksPerSide = stacksPerSide,
+            sideStacks = sideStacks,
         )
         val plan = (TileWallTransitionMotionPlanner.plan(context, phases) as? TileWallTransitionMotionDecision.Completed)?.plan ?: return null
         return startGameTime + plan.durationTicks

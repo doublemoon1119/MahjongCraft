@@ -39,7 +39,7 @@ object TableTileArrangement {
                 tableFacing = input.tableFacing,
                 seatLayout = input.seatLayout,
                 tileLayout = input.tileLayout,
-                wallStacksPerSide = input.wallProjection?.stacksPerSide,
+                wallStacksPerSide = input.wallProjection?.sideStacks?.longest,
                 centerRowTileLimit = input.faceUpWallTileLimit,
                 patternSeed = state.scatterPatternSeed,
                 discards = state.discardOrder.map(entryByTileId::getValue),

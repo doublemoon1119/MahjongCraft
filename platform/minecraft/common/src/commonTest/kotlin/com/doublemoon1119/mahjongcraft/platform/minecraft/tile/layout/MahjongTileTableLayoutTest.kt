@@ -45,21 +45,21 @@ class MahjongTileTableLayoutTest {
     /** 牌牆大小直接向規則查詢，不需要開局時排出的牌牆結構。台麻依是否使用花牌決定。 */
     @Test
     fun `wall size comes from the rule without an opening record`() {
-        assertEquals(17, MahjongTileTableLayout.wallStacksPerSide(RiichiRuleModule(RiichiRuleModuleIds.RIICHI, RiichiRuleConfig()), 4))
+        assertEquals(TileWallSideStacks.uniform(4, 17), MahjongTileTableLayout.wallSideStacks(RiichiRuleModule(RiichiRuleModuleIds.RIICHI, RiichiRuleConfig()), 4))
         assertEquals(
-            expected = 18,
-            actual = MahjongTileTableLayout.wallStacksPerSide(
+            expected = TileWallSideStacks.uniform(3, 18),
+            actual = MahjongTileTableLayout.wallSideStacks(
                 module = ThreePlayerRiichiRuleModule(RiichiRuleModuleIds.THREE_PLAYER, ThreePlayerRiichiRuleConfig()),
                 playerCount = 3,
             ),
         )
         assertEquals(
-            expected = 18,
-            actual = MahjongTileTableLayout.wallStacksPerSide(TaiwanRuleModule(TaiwanRuleModuleIds.TAIWAN, TaiwanRuleConfig(useFlowerTiles = true)), 4),
+            expected = TileWallSideStacks.uniform(4, 18),
+            actual = MahjongTileTableLayout.wallSideStacks(TaiwanRuleModule(TaiwanRuleModuleIds.TAIWAN, TaiwanRuleConfig(useFlowerTiles = true)), 4),
         )
         assertEquals(
-            expected = 17,
-            actual = MahjongTileTableLayout.wallStacksPerSide(TaiwanRuleModule(TaiwanRuleModuleIds.TAIWAN, TaiwanRuleConfig(useFlowerTiles = false)), 4),
+            expected = TileWallSideStacks.uniform(4, 17),
+            actual = MahjongTileTableLayout.wallSideStacks(TaiwanRuleModule(TaiwanRuleModuleIds.TAIWAN, TaiwanRuleConfig(useFlowerTiles = false)), 4),
         )
     }
 
@@ -315,6 +315,37 @@ class MahjongTileTableLayoutTest {
 
         assertEquals(17 / 2.0 * stackStep, seventeen.z - CONTROLLER_CENTER_Z, ABSOLUTE_TOLERANCE)
         assertEquals(18 / 2.0 * stackStep, eighteen.z - CONTROLLER_CENTER_Z, ABSOLUTE_TOLERANCE)
+    }
+
+    /** 各面墩數不同時，每面牌牆依自己的墩數置中，四面離桌心一樣遠。 */
+    @Test
+    fun `walls with sides of different lengths centre each side`() {
+        val sideStacks = TileWallSideStacks(listOf(14, 13, 14, 13))
+        val sideLayout = MahjongTileWallSideLayout.resolve(
+            arrangement = TileWallSideArrangement(reference = TileWallSideReference.TABLE, quarterTurns = listOf(0, 3, 2, 1)),
+            dealerSide = MahjongTableSide.SOUTH,
+        )
+        fun place(side: Int, stack: Int) = MahjongTileTableLayout.wallPlacement(
+            controllerX = 10,
+            controllerY = 64,
+            controllerZ = -4,
+            tableFacing = MahjongTableFacing.NORTH,
+            sideLayout = sideLayout,
+            tileLayout = TableTileLayoutProfile.STANDARD,
+            sideStacks = sideStacks,
+            position = TileWallPosition(side = side, stack = stack, layer = 0),
+        )
+        fun middleOf(side: Int): Pair<Double, Double> {
+            val first = place(side = side, stack = 0)
+            val last = place(side = side, stack = sideStacks.counts[side] - 1)
+            return (first.x + last.x) / 2.0 - CONTROLLER_CENTER_X to (first.z + last.z) / 2.0 - CONTROLLER_CENTER_Z
+        }
+        val long = middleOf(side = 0)
+        val short = middleOf(side = 1)
+
+        // 相鄰兩面差四分之一圈：短的一面置中時，兩面中點的沿牆與離桌心分量互換。
+        assertEquals(abs(long.first), abs(short.second), ABSOLUTE_TOLERANCE)
+        assertEquals(abs(long.second), abs(short.first), ABSOLUTE_TOLERANCE)
     }
 
     /** 縮小的牌：牌與牌的間距、牌牆層高跟著縮小，手牌離桌緣的留白不變。 */
@@ -896,7 +927,7 @@ class MahjongTileTableLayoutTest {
             dealerSide = MahjongTableSide.SOUTH,
         ),
         tileLayout = tileLayout,
-        stacksPerSide = stacksPerSide,
+        sideStacks = TileWallSideStacks.uniform(sideCount, stacksPerSide),
         placement = placement,
     )
 

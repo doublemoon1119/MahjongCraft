@@ -6,11 +6,11 @@ import kotlin.math.sqrt
 /**
  * 從一個座位看出去，牌牆在這一局剩下的時間裡可能佔到的範圍。由 [MahjongTableWallClearance.forSeat] 建立。
  *
- * @property stacksPerSide 牌牆每面的墩數。
+ * @property longestSideStacks 牌牆最長一面的墩數。
  * @property footprints 牌牆每張牌可能佔到的範圍，以這個座位的方向表示。
  */
 class MahjongSeatWallClearance internal constructor(
-    val stacksPerSide: Int,
+    val longestSideStacks: Int,
     internal val footprints: List<SeatWallFootprint>,
 )
 
