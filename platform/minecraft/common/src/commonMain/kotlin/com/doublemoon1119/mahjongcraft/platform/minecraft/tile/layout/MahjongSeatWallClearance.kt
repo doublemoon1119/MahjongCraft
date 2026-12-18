@@ -34,14 +34,29 @@ internal data class SeatWallFootprint(
     val cos: Double = 1.0,
     val sin: Double = 0.0,
 ) {
+    /** 四個角的局部座標，建立時算好。排一張牌要和整面牌牆逐一比較，每次重算會佔掉大部分時間。 */
+    private val cornerPoints: List<Point> = cornersOf(halfWidth, halfDepth)
+
+    /** 外接的軸對齊範圍：最左的局部 X。 */
+    private val boundsMinX: Double = cornerPoints.minOf { it.x }
+
+    /** 外接的軸對齊範圍：最右的局部 X。 */
+    private val boundsMaxX: Double = cornerPoints.maxOf { it.x }
+
+    /** 外接的軸對齊範圍：最靠近桌心的局部 Z。 */
+    private val boundsMinZ: Double = cornerPoints.minOf { it.z }
+
+    /** 外接的軸對齊範圍：最靠近玩家的局部 Z。 */
+    private val boundsMaxZ: Double = cornerPoints.maxOf { it.z }
+
     /** 四個角的局部座標。 */
-    fun corners(): List<Point> = cornersOf(halfWidth, halfDepth)
+    fun corners(): List<Point> = cornerPoints
 
     /** 最靠近玩家那一側的局部 Z。 */
-    fun maxZ(): Double = corners().maxOf { it.z }
+    fun maxZ(): Double = boundsMaxZ
 
     /** 最靠近桌心那一側的局部 Z。 */
-    fun minZ(): Double = corners().minOf { it.z }
+    fun minZ(): Double = boundsMinZ
 
     /**
      * 這張牌外擴 [gap] 後（四角變圓）在 Z 範圍 [nearZ]..[farZ] 之內佔到的 X 範圍，以真實距離計算：斜放的牌邊不會比 [gap]
@@ -71,14 +86,17 @@ internal data class SeatWallFootprint(
      * @param halfZ 那張牌沿局部 Z 的一半深度。
      * @return 重疊時為 true。
      */
-    fun overlapsAxisAligned(centerX: Double, centerZ: Double, halfX: Double, halfZ: Double): Boolean = overlapsConvex(
-        polygon = listOf(
-            Point(centerX - halfX, centerZ - halfZ),
-            Point(centerX + halfX, centerZ - halfZ),
-            Point(centerX + halfX, centerZ + halfZ),
-            Point(centerX - halfX, centerZ + halfZ),
-        ),
-    )
+    fun overlapsAxisAligned(centerX: Double, centerZ: Double, halfX: Double, halfZ: Double): Boolean {
+        if (!boundsOverlap(minX = centerX - halfX, maxX = centerX + halfX, minZ = centerZ - halfZ, maxZ = centerZ + halfZ)) return false
+        return overlapsConvex(
+            polygon = listOf(
+                Point(centerX - halfX, centerZ - halfZ),
+                Point(centerX + halfX, centerZ - halfZ),
+                Point(centerX + halfX, centerZ + halfZ),
+                Point(centerX - halfX, centerZ + halfZ),
+            ),
+        )
+    }
 
     /**
      * 是否與一個凸多邊形重疊，邊緣剛好相接不算。例如散放牌河裡斜放的一張牌。
@@ -87,14 +105,24 @@ internal data class SeatWallFootprint(
      * @return 重疊時為 true。
      */
     fun overlapsConvex(polygon: List<Point>): Boolean {
+        val outside = !boundsOverlap(
+            minX = polygon.minOf { it.x },
+            maxX = polygon.maxOf { it.x },
+            minZ = polygon.minOf { it.z },
+            maxZ = polygon.maxOf { it.z },
+        )
+        if (outside) return false
         val edgeNormals = polygon.indices.map { index ->
             val from = polygon[index]
             val to = polygon[(index + 1) % polygon.size]
             Point(from.z - to.z, to.x - from.x)
         }
         val axes = listOf(Point(cos, sin), Point(-sin, cos)) + edgeNormals
-        return axes.all { axis -> projectionsOverlap(corners(), polygon, axis) }
+        return axes.all { axis -> projectionsOverlap(cornerPoints, polygon, axis) }
     }
+
+    /** 外接範圍是否與另一個軸對齊範圍重疊，邊緣剛好相接不算。不重疊時兩者一定不重疊。 */
+    private fun boundsOverlap(minX: Double, maxX: Double, minZ: Double, maxZ: Double): Boolean = boundsMinX < maxX - EPSILON && minX < boundsMaxX - EPSILON && boundsMinZ < maxZ - EPSILON && minZ < boundsMaxZ - EPSILON
 
     /** 以這張牌自己的方向展開，四個角的局部座標。 */
     private fun cornersOf(alongWidth: Double, alongDepth: Double): List<Point> = listOf(-1.0 to -1.0, 1.0 to -1.0, 1.0 to 1.0, -1.0 to 1.0).map { (w, d) ->
