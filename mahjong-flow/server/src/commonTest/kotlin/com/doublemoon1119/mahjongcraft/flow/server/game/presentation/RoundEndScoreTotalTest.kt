@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPresen
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementWinnerPresentation
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
+import com.doublemoon1119.mahjongcraft.logic.module.SettlementPaymentReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,19 +24,19 @@ class RoundEndScoreTotalTest {
     fun `a single win stays as it is`() {
         val final = win(before = listOf(25, 25, 25, 25), after = listOf(33, 17, 25, 25))
 
-        val (earlier, total) = RoundEndScoreTotal.ofWins(emptyList(), final, WIN)
+        val (earlier, total) = RoundEndScoreTotal.ofWins(emptyList(), final, REASONS)
 
         assertEquals(emptyList(), earlier)
         assertSame(final, total)
     }
 
-    /** 較早的胡牌只列贏家詳情；最後一筆的排行從本局開始算，收付依先後接起，補回只有和牌一筆而沒列的玩家。 */
+    /** 較早的胡牌只列贏家詳情；最後一筆的排行從本局開始算，收付依先後接起，補回只有和牌或被自摸一筆而沒列的玩家。 */
     @Test
     fun `wins add up from the start of the round`() {
         val first = win(before = listOf(25, 25, 25, 25), after = listOf(33, 17, 25, 25))
         val second = win(before = listOf(33, 17, 25, 25), after = listOf(29, 13, 37, 21))
 
-        val (earlier, total) = RoundEndScoreTotal.ofWins(listOf(first), second, WIN)
+        val (earlier, total) = RoundEndScoreTotal.ofWins(listOf(first), second, REASONS)
 
         assertEquals(listOf(first.copy(includesScoreRanking = false, winnerTotal = 2)), earlier)
         assertEquals(listOf(25, 25, 25, 25), total.ranking.players.map { it.previousScore })
@@ -43,11 +44,22 @@ class RoundEndScoreTotalTest {
         assertEquals(listOf(1, 2, 3, 4), total.ranking.players.map { it.previousRank })
         assertEquals(
             expected = mapOf(
-                players[0] to listOf(reason(WIN, 8), reason(WIN, -4)),
-                players[1] to listOf(reason(WIN, -8), reason(WIN, -4)),
+                players[0] to listOf(reason(WIN, 8), reason(SELF_DRAWN_ON, -4)),
+                players[1] to listOf(reason(SELF_DRAWN_ON, -8), reason(SELF_DRAWN_ON, -4)),
             ),
             actual = total.paymentReasonsByPlayerId,
         )
+    }
+
+    /** 榮和時沒列出的支出補成放槍。 */
+    @Test
+    fun `an unlisted ron payment is a deal-in`() {
+        val first = win(before = listOf(25, 25, 25, 25), after = listOf(33, 17, 25, 25)).copy(isTsumo = false)
+        val second = win(before = listOf(33, 17, 25, 25), after = listOf(37, 13, 25, 25)).copy(isTsumo = false)
+
+        val (_, total) = RoundEndScoreTotal.ofWins(listOf(first), second, REASONS)
+
+        assertEquals(listOf(reason(DEAL_IN, -8), reason(DEAL_IN, -4)), total.paymentReasonsByPlayerId[players[1]])
     }
 
     /** 列出的其他原因照順序保留，與補回的和牌一筆交錯。 */
@@ -60,7 +72,7 @@ class RoundEndScoreTotalTest {
         )
         val second = win(before = listOf(35, 15, 25, 25), after = listOf(41, 15, 25, 19))
 
-        val (_, total) = RoundEndScoreTotal.ofWins(listOf(first), second, WIN)
+        val (_, total) = RoundEndScoreTotal.ofWins(listOf(first), second, REASONS)
 
         assertEquals(listOf(reason(WIN, 8), reason(KAN, 2), reason(WIN, 6)), total.paymentReasonsByPlayerId[players[0]])
         assertEquals(listOf(reason(WIN, -8), reason(KAN, -2)), total.paymentReasonsByPlayerId[players[1]])
@@ -73,7 +85,7 @@ class RoundEndScoreTotalTest {
         val first = win(before = listOf(25, 25, 25, 25), after = listOf(33, 17, 25, 25)).copy(includesWinnerDetails = false)
         val second = win(before = listOf(33, 17, 25, 25), after = listOf(29, 13, 37, 21))
 
-        val (earlier, total) = RoundEndScoreTotal.ofWins(listOf(first), second, WIN)
+        val (earlier, total) = RoundEndScoreTotal.ofWins(listOf(first), second, REASONS)
 
         assertEquals(emptyList(), earlier)
         assertEquals(listOf(25, 25, 25, 25), total.ranking.players.map { it.previousScore })
@@ -86,7 +98,7 @@ class RoundEndScoreTotalTest {
         val first = win(before = listOf(33, 17, 25, 25), after = listOf(41, 9, 25, 25))
         val second = win(before = listOf(41, 9, 25, 25), after = listOf(37, 5, 37, 21))
 
-        val (earlier, total) = RoundEndScoreTotal.ofWins(listOf(hidden, first), second, WIN)
+        val (earlier, total) = RoundEndScoreTotal.ofWins(listOf(hidden, first), second, REASONS)
 
         assertEquals(listOf(1 to 2), earlier.map { it.firstWinnerPosition to it.winnerTotal })
         assertEquals(2 to 2, total.firstWinnerPosition to total.winnerTotal)
@@ -102,7 +114,7 @@ class RoundEndScoreTotalTest {
             reasons = mapOf(players[1] to listOf(reason(CHECK, 4)), players[2] to listOf(reason(CHECK, -2))),
         )
 
-        val total = RoundEndScoreTotal.ofDraw(draw.copy(earlierWinSettlements = listOf(first)), WIN)
+        val total = RoundEndScoreTotal.ofDraw(draw.copy(earlierWinSettlements = listOf(first)), REASONS)
 
         assertEquals(listOf(first.copy(includesScoreRanking = false)), total.earlierWinSettlements)
         assertEquals(listOf(25, 25, 25, 25), total.players.map { it.ranking.previousScore })
@@ -110,7 +122,7 @@ class RoundEndScoreTotalTest {
         assertEquals(
             expected = listOf(
                 emptyList(),
-                listOf(reason(WIN, -8), reason(CHECK, 4)),
+                listOf(reason(SELF_DRAWN_ON, -8), reason(CHECK, 4)),
                 listOf(reason(CHECK, -2)),
                 emptyList(),
             ),
@@ -205,5 +217,8 @@ class RoundEndScoreTotalTest {
         const val WIN = "test:win_payment"
         const val KAN = "test:kan_payment"
         const val CHECK = "test:check_payment"
+        const val DEAL_IN = "test:deal_in_payment"
+        const val SELF_DRAWN_ON = "test:self_drawn_on_payment"
+        val REASONS = SettlementPaymentReasonIds(win = WIN, dealIn = DEAL_IN, selfDrawnOn = SELF_DRAWN_ON)
     }
 }

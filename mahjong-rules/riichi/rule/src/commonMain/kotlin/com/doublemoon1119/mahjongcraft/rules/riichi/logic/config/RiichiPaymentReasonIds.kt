@@ -10,6 +10,9 @@ object RiichiPaymentReasonIds {
     /** 和牌者收下的供託。 */
     val DEPOSITS: String = MahjongCraftMetadata.id("riichi/deposits_payment")
 
+    /** 放銃：打出被別人榮和的牌的玩家付出的和牌點數。 */
+    val DEAL_IN: String = MahjongCraftMetadata.id("riichi/deal_in_payment")
+
     /** 和牌時的本場點數。 */
     val HONBA: String = MahjongCraftMetadata.id("riichi/honba_payment")
 }

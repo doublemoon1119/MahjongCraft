@@ -1,13 +1,14 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryPaymentReasonDto
+import com.doublemoon1119.mahjongcraft.logic.module.SettlementPaymentReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 
 /**
  * 回放結算卡片在目前這一步要顯示的頁面。
  *
- * - 本局還會繼續的胡牌（例如血戰到底中途的胡牌）只列各家分數與變化。
- * - 本局結束之後依先後列出每筆胡牌的詳情，有多筆結算時最後一頁是整局合計。
+ * - 本局還會繼續的胡牌（例如血戰到底中途的胡牌）不顯示卡片，到本局結果確定時再一起列出。
+ * - 本局結果確定之後依先後列出每筆胡牌的詳情，有多筆結算時最後一頁是整局合計。
  * - 沒有人胡牌的流局只有流局那一頁。
  * - 其他結算（例如整場結束）照原樣一頁。
  */
@@ -27,9 +28,8 @@ internal object HistoryReplaySettlementPages {
          * 一筆交易中的結算。
          *
          * @property transactionIndex 交易索引。
-         * @property scoresOnly 只列各家分數與變化。
          */
-        data class Settlement(val transactionIndex: Int, val scoresOnly: Boolean = false) : Page
+        data class Settlement(val transactionIndex: Int) : Page
 
         /**
          * 整局合計。
@@ -44,7 +44,7 @@ internal object HistoryReplaySettlementPages {
      *
      * @param entries 本局所有帶結算的交易，依先後排列，包含目前這一步之後的。
      * @param step 目前的步數，索引小於它的交易已經發生。
-     * @return 依顯示順序排列的頁面。還沒有結算時為空。
+     * @return 依顯示順序排列的頁面。本局結果還沒確定時為空。
      */
     fun pages(entries: List<Entry>, step: Int): List<Page> {
         val shown = entries.filter { it.transactionIndex < step }
@@ -52,7 +52,7 @@ internal object HistoryReplaySettlementPages {
         val wins = shown.filter { it.win }
         val roundEnd = latest.roundEnd
         return when {
-            latest.win && continuesAfter(latest, entries) -> listOf(Page.Settlement(latest.transactionIndex, scoresOnly = true))
+            latest.win && continuesAfter(latest, entries) -> emptyList()
             latest.win || roundEnd == RoundCompletionClassification.WIN.name -> settledWins(wins).ifEmpty { listOf(Page.Settlement(latest.transactionIndex)) }
             roundEnd in WALL_EXHAUSTION && wins.isNotEmpty() ->
                 wins.map { Page.Settlement(it.transactionIndex) } + Page.RoundTotal((wins + latest).map(Entry::transactionIndex))
@@ -88,9 +88,15 @@ internal object HistoryReplaySettlementPages {
      *
      * @property scoreChanges 依座位的分數變化。
      * @property reasons 依座位逐項列出的收付。
-     * @property win 是否為胡牌結算。胡牌結算不列只有和牌一項的玩家，合計時補回那一項。
+     * @property win 是否為胡牌結算。胡牌結算不列只有和牌、放槍或被自摸一項的玩家，合計時補回那一項。
+     * @property tsumo 胡牌結算是否為自摸，決定補回的支出是被自摸還是放槍。
      */
-    data class Segment(val scoreChanges: Map<Int, Int>, val reasons: Map<Int, List<HistoryPaymentReasonDto>>, val win: Boolean)
+    data class Segment(
+        val scoreChanges: Map<Int, Int>,
+        val reasons: Map<Int, List<HistoryPaymentReasonDto>>,
+        val win: Boolean,
+        val tsumo: Boolean = false,
+    )
 
     /**
      * 合計中一位玩家的分數變化與收付。
@@ -103,22 +109,23 @@ internal object HistoryReplaySettlementPages {
     /**
      * 依結算先後接起每位玩家的分數變化與收付，與對局中整局合計的排行相同。
      *
-     * - 胡牌結算沒有列出、分數又有變化的玩家，補上一項和牌收付。不知道規則的和牌原因時無法補上，這位玩家不列收付。
+     * - 胡牌結算沒有列出、分數又有變化的玩家，補上一項：收入補和牌，支出在自摸時補被自摸、榮和時補放槍。不知道規則的收付
+     *   原因時無法補上，這位玩家不列收付。
      * - 其他結算沒有列出、分數又有變化的玩家，不列收付，只列分數變化。
-     * - 合計後只有和牌一項的玩家不列收付。
+     * - 合計後只有和牌、放槍或被自摸一項的玩家不列收付。
      *
      * @param segments 依先後排列的各筆結算。
-     * @param winReasonId 規則的和牌收付原因。不知道時為 null。
+     * @param reasonIds 規則的收付原因。不知道時為 null。
      * @return 依座位的合計。
      */
-    fun roundTotal(segments: List<Segment>, winReasonId: String?): Map<Int, TotalRow> {
+    fun roundTotal(segments: List<Segment>, reasonIds: SettlementPaymentReasonIds?): Map<Int, TotalRow> {
         val seats = segments.flatMap { it.scoreChanges.keys + it.reasons.keys }.distinct().sorted()
         return seats.associateWith { seat ->
             val lines = mutableListOf<HistoryPaymentReasonDto>()
             val itemized = segments.all { segment ->
                 val change = segment.scoreChanges[seat] ?: 0
                 val listed = segment.reasons[seat].orEmpty()
-                val fallback = winReasonId?.takeIf { segment.win }
+                val fallback = reasonIds?.takeIf { segment.win }?.winPayment(change, segment.tsumo)
                 when {
                     listed.isNotEmpty() -> lines += listed
                     change == 0 -> Unit
@@ -127,7 +134,7 @@ internal object HistoryReplaySettlementPages {
                 }
                 true
             }
-            val onlyWin = winReasonId != null && lines.singleOrNull()?.reasonId == winReasonId
+            val onlyWin = reasonIds != null && lines.singleOrNull()?.reasonId in reasonIds.winPayments
             TotalRow(
                 scoreChange = segments.sumOf { it.scoreChanges[seat] ?: 0 },
                 reasons = lines.takeIf { itemized && !onlyWin }.orEmpty(),

@@ -51,6 +51,7 @@ class WinSettlementPresentationRequestFactoryTest {
 
     /** 規則的和牌收付原因。 */
     private val winReasonId = module.settlementPaymentReasonIds.win
+    private val dealInReasonId = module.settlementPaymentReasonIds.dealIn
 
     /** 未額外註冊規則明細的解析器集合。 */
     private val detailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE)
@@ -483,7 +484,7 @@ class WinSettlementPresentationRequestFactoryTest {
             extraPaymentReasons = mapOf(seat1.id to listOf(SettlementPaymentReason("test:extra", -600))),
         )
 
-        assertEquals(listOf(SettlementPaymentReason(winReasonId, -2000), SettlementPaymentReason("test:extra", -600)), reasons[seat1.id])
+        assertEquals(listOf(SettlementPaymentReason(dealInReasonId, -2000), SettlementPaymentReason("test:extra", -600)), reasons[seat1.id])
         assertEquals(listOf(SettlementPaymentReason("test:earlier", -1000), SettlementPaymentReason("test:later", -1000)), reasons[seat3.id])
     }
 
@@ -505,6 +506,26 @@ class WinSettlementPresentationRequestFactoryTest {
         )
 
         assertEquals(listOf(SettlementPaymentReason("test:first", -1000), SettlementPaymentReason("test:second", -1000)), reasons[seat1.id])
+    }
+
+    /** 自摸時付款者的支出列為被自摸；只有被自摸一筆的付款者不列出。 */
+    @Test
+    fun `self-drawn payments are listed as self-drawn on`() {
+        val state = fourPlayerState()
+        val (winner, payer, quiet) = state.players
+        val honba = module.settlementPaymentReasonIds.comboBonus
+
+        val reasons = WinSettlementPresentationRequestFactory.itemizePayments(
+            state = state,
+            module = module,
+            responsiblePlayerId = null,
+            resolutions = mapOf(winner.id to resolution(payments = listOf(payer.id, quiet.id))),
+            extraPaymentReasons = mapOf(payer.id to listOf(SettlementPaymentReason(honba, -100))),
+        )
+
+        val selfDrawnOn = module.settlementPaymentReasonIds.selfDrawnOn
+        assertEquals(listOf(SettlementPaymentReason(selfDrawnOn, -1000), SettlementPaymentReason(honba, -100)), reasons[payer.id])
+        assertEquals(null, reasons[quiet.id])
     }
 
     /** 其他收付接在和牌點數之後，同一原因合成一筆，合計為 0 的原因與沒有收付的玩家不列出。 */
@@ -534,7 +555,7 @@ class WinSettlementPresentationRequestFactoryTest {
                     SettlementPaymentReason(honba, 300),
                     SettlementPaymentReason(deposits, 1000),
                 ),
-                discarder.id to listOf(SettlementPaymentReason(winReasonId, -1000), SettlementPaymentReason(honba, -300)),
+                discarder.id to listOf(SettlementPaymentReason(dealInReasonId, -1000), SettlementPaymentReason(honba, -300)),
             ),
             actual = reasons,
         )

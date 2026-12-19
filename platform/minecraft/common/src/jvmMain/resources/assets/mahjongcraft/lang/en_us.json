@@ -841,6 +841,8 @@
   "mahjongcraft.message.not_game_host": "Only the game host can start the game",
   "mahjongcraft.message.not_your_turn": "It's not your turn yet",
   "mahjongcraft.message.payment_reason_combo_bonus": "Repeat bonus",
+  "mahjongcraft.message.payment_reason_deal_in": "Deal-in",
+  "mahjongcraft.message.payment_reason_self_drawn_on": "Self-drawn on",
   "mahjongcraft.message.payment_reason_stick_pot": "Table pot",
   "mahjongcraft.message.payment_reason_win": "Win",
   "mahjongcraft.message.player_already_in_game": "You have already joined another mahjong game",

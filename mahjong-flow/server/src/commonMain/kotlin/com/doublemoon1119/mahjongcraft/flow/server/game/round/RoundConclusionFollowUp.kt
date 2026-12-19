@@ -503,7 +503,7 @@ class RoundConclusionFollowUp(
         val settlement = shownSettlement(presentation, continuing, includesWinnerDetails = detail == ContinuingWinSettlementDetail.WINNER_DETAILS)
         // 本局就此結束時，較早的胡牌只列贏家詳情，分數排行在最後一筆合計整局。
         val (earlier, shown) = if (continuing == null) {
-            RoundEndScoreTotal.ofWins(round.deferredWinSettlements, settlement, moduleRegistry.getModule(round.tableState.config).settlementPaymentReasonIds.win)
+            RoundEndScoreTotal.ofWins(round.deferredWinSettlements, settlement, moduleRegistry.getModule(round.tableState.config).settlementPaymentReasonIds)
         } else {
             emptyList<WinSettlementPresentationRequest>() to settlement
         }

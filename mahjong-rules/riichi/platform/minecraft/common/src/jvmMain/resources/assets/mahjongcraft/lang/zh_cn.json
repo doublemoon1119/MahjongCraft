@@ -80,6 +80,7 @@
   "mahjongcraft.riichi.message.wall_exhausted": "牌山已摸尽",
   "mahjongcraft.riichi.outcome.dealer_top_finish": "庄家以第一名符合终局条件",
   "mahjongcraft.riichi.outcome.nagashi_mangan": "流局满贯",
+  "mahjongcraft.riichi.payment.deal_in": "放铳",
   "mahjongcraft.riichi.payment.deposits": "供托",
   "mahjongcraft.riichi.payment.honba": "本场",
   "mahjongcraft.riichi.payment.riichi_stick": "立直棒",

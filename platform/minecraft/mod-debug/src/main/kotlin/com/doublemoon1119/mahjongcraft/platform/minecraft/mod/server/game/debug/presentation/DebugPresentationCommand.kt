@@ -23,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInPaymentReasonIds
+import com.doublemoon1119.mahjongcraft.logic.module.SettlementPaymentReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toMahjongTableFacing
@@ -858,7 +859,7 @@ class DebugPresentationCommand(
                     scoresBefore = ron.ranking.players.map { it.currentScore },
                     includesWinnerDetails = true,
                 )
-                val (earlier, total) = RoundEndScoreTotal.ofWins(listOf(ron), tsumo, BuiltInPaymentReasonIds.WIN)
+                val (earlier, total) = RoundEndScoreTotal.ofWins(listOf(ron), tsumo, SettlementPaymentReasonIds())
                 earlier + total
             }
             else -> listOf(
@@ -922,11 +923,14 @@ class DebugPresentationCommand(
         val win = BuiltInPaymentReasonIds.WIN
         val payments: Map<Int, List<SettlementPaymentReason>> = if (isTsumo) {
             mapOf(0 to listOf(SettlementPaymentReason(win, share * 3))) +
-                (1..3).associateWith { listOf(SettlementPaymentReason(win, -share)) }
+                (1..3).associateWith { listOf(SettlementPaymentReason(BuiltInPaymentReasonIds.SELF_DRAWN_ON, -share)) }
         } else {
             mapOf(
                 0 to listOf(SettlementPaymentReason(win, share), SettlementPaymentReason(SichuanSettlementIds.KAN_TRANSFER, SICHUAN_PREVIEW_KAN_MONEY)),
-                1 to listOf(SettlementPaymentReason(win, -share), SettlementPaymentReason(SichuanSettlementIds.KAN_TRANSFER, -SICHUAN_PREVIEW_KAN_MONEY)),
+                1 to listOf(
+                    SettlementPaymentReason(BuiltInPaymentReasonIds.DEAL_IN, -share),
+                    SettlementPaymentReason(SichuanSettlementIds.KAN_TRANSFER, -SICHUAN_PREVIEW_KAN_MONEY),
+                ),
             )
         }
         val scoresAfter = scoresBefore.mapIndexed { seatIndex, before -> before + payments[seatIndex].orEmpty().sumOf(SettlementPaymentReason::amount) }
@@ -1242,21 +1246,21 @@ class DebugPresentationCommand(
             WinSettlementPreview.NAGASHI -> return List(PREVIEW_SCORES_BEFORE.size) { emptyList() }
             WinSettlementPreview.TSUMO -> {
                 listOf(1 to 2_000, 2 to 2_000, 3 to 3_900).forEach { (payer, amount) ->
-                    pay(payer, win, -amount)
+                    pay(payer, BuiltInPaymentReasonIds.SELF_DRAWN_ON, -amount)
                     pay(payer, honba, -PREVIEW_HONBA_PER_PAYER)
                 }
                 pay(0, win, total)
                 pay(0, honba, PREVIEW_HONBA_PER_PAYER * 3)
             }
             WinSettlementPreview.PAO -> {
-                pay(1, win, -total / 2)
+                pay(1, RiichiPaymentReasonIds.DEAL_IN, -total / 2)
                 pay(1, honba, -PREVIEW_HONBA_PER_PAYER * 3)
                 pay(2, BuiltInPaymentReasonIds.PAO, -total / 2)
                 pay(0, win, total)
                 pay(0, honba, PREVIEW_HONBA_PER_PAYER * 3)
             }
             WinSettlementPreview.RON, WinSettlementPreview.YAKUMAN -> repeat(winnerCount) { winnerIndex ->
-                pay(winnerCount, win, -total)
+                pay(winnerCount, RiichiPaymentReasonIds.DEAL_IN, -total)
                 pay(winnerCount, honba, -PREVIEW_HONBA_PER_PAYER * 3)
                 pay(winnerIndex, win, total)
                 pay(winnerIndex, honba, PREVIEW_HONBA_PER_PAYER * 3)

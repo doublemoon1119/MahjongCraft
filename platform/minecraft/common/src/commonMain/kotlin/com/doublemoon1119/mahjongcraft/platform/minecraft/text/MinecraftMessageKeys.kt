@@ -146,6 +146,12 @@ object MinecraftMessageKeys {
     /** 結算排行中和牌點數的收付原因。 */
     const val PAYMENT_REASON_WIN = "mahjongcraft.message.payment_reason_win"
 
+    /** 結算排行中打出被別人榮和的牌的玩家付出的和牌點數。 */
+    const val PAYMENT_REASON_DEAL_IN = "mahjongcraft.message.payment_reason_deal_in"
+
+    /** 結算排行中別人自摸時其他玩家付出的和牌點數。 */
+    const val PAYMENT_REASON_SELF_DRAWN_ON = "mahjongcraft.message.payment_reason_self_drawn_on"
+
     /** 結算排行中場上點棒分給贏家的收付原因。 */
     const val PAYMENT_REASON_STICK_POT = "mahjongcraft.message.payment_reason_stick_pot"
 
@@ -601,6 +607,8 @@ object MinecraftMessageKeys {
         TARGET_NOT_AI,
         PLAYER_INDICATOR_PAO,
         PAYMENT_REASON_WIN,
+        PAYMENT_REASON_DEAL_IN,
+        PAYMENT_REASON_SELF_DRAWN_ON,
         PAYMENT_REASON_STICK_POT,
         PAYMENT_REASON_COMBO_BONUS,
         CHANGE_AI_STRATEGY_FAILED,

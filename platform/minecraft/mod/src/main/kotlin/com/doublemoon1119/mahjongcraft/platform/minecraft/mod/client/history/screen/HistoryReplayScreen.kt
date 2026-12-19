@@ -114,12 +114,15 @@ internal class HistoryReplayScreen(
             eventPresenter = session.eventPresenter,
             actorText = { seat -> session.controller.state.value.replay?.state?.identity?.let { actorText(it, seat) } ?: Component.translatable(MinecraftHistoryScreenKeys.ROUND_SEAT, seat + 1) },
             participant = { seat -> session.controller.state.value.replay?.state?.identity?.let { participant(it, seat) } },
-            winReasonId = { replay -> replay.state?.let { session.ruleModule(it) }?.settlementPaymentReasonIds?.win },
+            paymentReasonIds = { replay -> replay.state?.let { session.ruleModule(it) }?.settlementPaymentReasonIds },
         )
     }
 
     /** 收起結算卡片的按鈕。 */
     private lateinit var settlementHideButton: RestartableMarqueeButtonWidget
+
+    /** 結算按鈕與卡片已經出現的局序號。還沒出現時為 null。 */
+    private var settlementRevealedRound: Int? = null
 
     /** 收起後重新顯示結算卡片的按鈕。 */
     private lateinit var settlementShowButton: RestartableMarqueeButtonWidget
@@ -885,8 +888,10 @@ internal class HistoryReplayScreen(
     }
 
     /**
-     * 這一局有結算之後，在場景中間偏下畫出到目前這一步為止最近的一筆結算。預設收起，場景下方放一顆展開的按鈕。牌的動畫
-     * 播放中不畫。
+     * 本局結果確定之後，在場景中間偏下畫出本局的結算。預設收起，場景下方放一顆展開的按鈕。
+     *
+     * - 結果確定的那一步等牌的動畫播完，按鈕與卡片才出現。
+     * - 出現之後直到這一局結束都不再因為動畫藏起來；退回結果確定之前時一起消失。
      *
      * @param context 繪製上下文。
      * @param replay 目前回放。
@@ -898,8 +903,13 @@ internal class HistoryReplayScreen(
         val scene = layout.scene
         val bottom = layout.controlBar?.y ?: scene.bottom
         val available = settlementCard.available(replay)
-        // 展開的卡片在牌移動時讓開，不擋住動畫；收起時的按鈕一直留著，不隨每一步的動畫閃爍。
-        val showing = !tableScene.animating && available
+        // 本局結果確定的那一步等牌的動畫播完才出現；出現之後這一局不再因為動畫藏起來，連續播放時不會閃。
+        if (!available) {
+            settlementRevealedRound = null
+        } else if (!tableScene.animating) {
+            settlementRevealedRound = replay?.roundNumber
+        }
+        val showing = available && settlementRevealedRound == replay?.roundNumber
         val tooltip = if (showing) settlementCard.render(context, scene, bottom, replay, mouseX, mouseY) else null
         val card = settlementCard.bounds.takeIf { showing }
         settlementHideButton.visible = card != null
@@ -908,7 +918,7 @@ internal class HistoryReplayScreen(
             settlementHideButton.x = it.right - SETTLEMENT_BUTTON_MARGIN - settlementHideButton.width
             settlementHideButton.y = it.y + SETTLEMENT_BUTTON_MARGIN
         }
-        settlementShowButton.visible = available && settlementCard.collapsed
+        settlementShowButton.visible = showing && settlementCard.collapsed
         settlementShowButton.width = settlementButtonWidth(settlementShowButton, scene.width - SETTLEMENT_BUTTON_MARGIN * 2)
         settlementShowButton.x = scene.x + (scene.width - settlementShowButton.width) / 2
         settlementShowButton.y = bottom - SETTLEMENT_BUTTON_MARGIN * 2 - settlementShowButton.height

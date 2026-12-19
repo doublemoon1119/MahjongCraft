@@ -33,7 +33,6 @@ internal class HistoryOutcomeCardRows(
      * @param actorText 依初始座位取得玩家名稱。
      * @param participant 依初始座位取得頭像來源。
      * @param winningHand 畫出和牌手牌所需的牌面。
-     * @param scoresOnly 只列各家分數、變化與收付，不列贏家的手牌與規則明細，例如本局還會繼續時的胡牌。
      */
     fun add(
         builder: HistoryCardRowsBuilder,
@@ -44,7 +43,6 @@ internal class HistoryOutcomeCardRows(
         actorText: (Int) -> Component,
         participant: (Int) -> HistoryParticipantSummaryDto?,
         winningHand: () -> HistoryWinningHandSource,
-        scoresOnly: Boolean = false,
     ) {
         val rows = builder.rows
         builder.addText(Component.translatable(MinecraftHistoryScreenKeys.ROUND_OUTCOME_REASON, outcome.reasonText), HistoryCardStyle.ACCENT_COLOR, 24, identifiers = listOf(outcome.reasonId))
@@ -58,7 +56,6 @@ internal class HistoryOutcomeCardRows(
             if (row.responsible) score.append(" • ").append(Component.translatable(MinecraftHistoryScreenKeys.ROUND_RESPONSIBLE))
             val scoreColor = if (row.beneficiary && outcome.classification != RoundCompletionClassification.EXHAUSTIVE_DRAW.name && outcome.classification != RoundCompletionClassification.WALL_EXHAUSTED_AFTER_WINS.name) HistoryCardStyle.ACCENT_COLOR else HistoryCardStyle.TEXT_COLOR
             builder.addText(score, scoreColor, 24, participant(row.seatIndex))
-            if (scoresOnly) return@forEach
             eventPresenter.paymentReasonLines(row.paymentReasons).forEach { builder.addText(it, HistoryCardStyle.TEXT_COLOR, 38) }
             savedOutcome?.winnerDetails?.firstOrNull { it.seatIndex == row.seatIndex }?.let { winner ->
                 builder.addText(Component.translatable(MinecraftHistoryScreenKeys.STATE_WINNING_HAND), HistoryCardStyle.MUTED_COLOR, 38)

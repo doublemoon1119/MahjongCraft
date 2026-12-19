@@ -15,6 +15,12 @@ object BuiltInPaymentReasonIds {
     /** 和牌：和牌者收取、付款者支付的和牌點數。 */
     val WIN: String = MahjongCraftMetadata.id("win_payment")
 
+    /** 放槍：打出被別人榮和的牌的玩家付出的和牌點數。 */
+    val DEAL_IN: String = MahjongCraftMetadata.id("deal_in_payment")
+
+    /** 被自摸：別人自摸時其他玩家付出的和牌點數。 */
+    val SELF_DRAWN_ON: String = MahjongCraftMetadata.id("self_drawn_on_payment")
+
     /** 場上累積的點數，由規則分給收款者，例如日麻的供託。 */
     val STICK_POT: String = MahjongCraftMetadata.id("stick_pot_payment")
 

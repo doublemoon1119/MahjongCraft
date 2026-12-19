@@ -243,8 +243,9 @@ class ThreePlayerRiichiRuleModule(
     /** 收下供託點數，只將供託組件歸零。 */
     override fun collectStickPot(tableState: TableState): PointPotCollection = collectRiichiPot(tableState)
 
-    /** 供託與本場用日麻自己的叫法列出。 */
+    /** 放銃、供託與本場用日麻自己的叫法列出。 */
     override val settlementPaymentReasonIds: SettlementPaymentReasonIds = SettlementPaymentReasonIds(
+        dealIn = RiichiPaymentReasonIds.DEAL_IN,
         stickPot = RiichiPaymentReasonIds.DEPOSITS,
         comboBonus = RiichiPaymentReasonIds.HONBA,
     )

@@ -139,6 +139,6 @@ object ExhaustiveDrawSettlementPresentationRequestFactory {
                 )
             },
         )
-        return RoundEndScoreTotal.ofDraw(request, module.settlementPaymentReasonIds.win)
+        return RoundEndScoreTotal.ofDraw(request, module.settlementPaymentReasonIds)
     }
 }

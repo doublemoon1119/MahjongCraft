@@ -841,6 +841,8 @@
   "mahjongcraft.message.not_game_host": "ゲームマネージャーのみがゲームを開始できます",
   "mahjongcraft.message.not_your_turn": "まだあなたの番ではありません",
   "mahjongcraft.message.payment_reason_combo_bonus": "連荘",
+  "mahjongcraft.message.payment_reason_deal_in": "放銃",
+  "mahjongcraft.message.payment_reason_self_drawn_on": "ツモられ",
   "mahjongcraft.message.payment_reason_stick_pot": "場の点棒",
   "mahjongcraft.message.payment_reason_win": "和了",
   "mahjongcraft.message.player_already_in_game": "すでに別の麻雀ゲームに参加しています",

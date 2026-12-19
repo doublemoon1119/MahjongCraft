@@ -358,6 +358,8 @@ object BuiltInMinecraftMahjongExtension : MinecraftMahjongExtension {
         )
         listOf(
             BuiltInPaymentReasonIds.WIN to MinecraftMessageKeys.PAYMENT_REASON_WIN,
+            BuiltInPaymentReasonIds.DEAL_IN to MinecraftMessageKeys.PAYMENT_REASON_DEAL_IN,
+            BuiltInPaymentReasonIds.SELF_DRAWN_ON to MinecraftMessageKeys.PAYMENT_REASON_SELF_DRAWN_ON,
             BuiltInPaymentReasonIds.STICK_POT to MinecraftMessageKeys.PAYMENT_REASON_STICK_POT,
             BuiltInPaymentReasonIds.COMBO_BONUS to MinecraftMessageKeys.PAYMENT_REASON_COMBO_BONUS,
         ).forEach { (id, translationKey) ->

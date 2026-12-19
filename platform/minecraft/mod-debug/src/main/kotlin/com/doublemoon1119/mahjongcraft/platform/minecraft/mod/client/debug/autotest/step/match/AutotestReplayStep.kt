@@ -231,6 +231,10 @@ internal object AutotestReplayStep : AutotestStep {
             }
             shot("$name-${target.name.replace(' ', '-')}")
             if (target.settlementCard && !shootSettlementCard("$name-${target.name.replace(' ', '-')}-card")) return false
+            if (target.roundContinues) {
+                val pages = automation().automationReplaySettlementPageCount()
+                if (!check("The replay offers no settlement card while the round continues", pages == 0, "pages=$pages")) return false
+            }
         }
         if (checkDrags && !checkReplayDragsEndOnRebuild()) return false
         val visibility = automation().automationOpenReplayVisibility()
@@ -483,12 +487,14 @@ internal object AutotestReplayStep : AutotestStep {
      * @property name 截圖與檢查使用的名稱。
      * @property framed 這一步的交易在對局中是否分成幾段呈現，回放要帶著這些段落依序播放，例如槓後補牌。
      * @property settlementCard 是否打開結算卡片，每一頁各截一張。
+     * @property roundContinues 這一步之後本局還會繼續，結算卡片還不能打開。
      * @property matches 找出這一步的條件。
      */
     private class ReplayTarget(
         val name: String,
         val framed: Boolean = false,
         val settlementCard: Boolean = false,
+        val roundContinues: Boolean = false,
         val matches: (HistoryReplayFactDto) -> Boolean,
     )
 
@@ -512,8 +518,8 @@ internal object AutotestReplayStep : AutotestStep {
     /** 一局的結算。 */
     private val SETTLEMENT = ReplayTarget("settlement", settlementCard = true) { it.typeKey == ROUND_COMPLETED }
 
-    /** 本局還會繼續的自摸，結算卡片只列分數。 */
-    private val CONTINUING_TSUMO = ReplayTarget("continuing tsumo", settlementCard = true) {
+    /** 本局還會繼續的自摸，結算卡片要等本局結果確定才出現。 */
+    private val CONTINUING_TSUMO = ReplayTarget("continuing tsumo", roundContinues = true) {
         it is HistoryReplayFactDto.KnownAction && it.actionType == "tsumo"
     }
 

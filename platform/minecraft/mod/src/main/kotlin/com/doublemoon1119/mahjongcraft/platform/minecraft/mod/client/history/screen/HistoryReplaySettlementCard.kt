@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryParticipan
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayFactDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundOutcomeDto
+import com.doublemoon1119.mahjongcraft.logic.module.SettlementPaymentReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.ScrollbarLayout
@@ -28,7 +29,7 @@ import kotlin.math.max
  * 回放的結算卡片，疊在場景中間偏下，內容與事件頁的結算相同：顯示這一局到目前這一步為止最近的結算，例如胡牌後的
  * 後續處理那一步仍顯示剛才的胡牌結算。
  *
- * - 要顯示哪幾頁見 [HistoryReplaySettlementPages]：本局還會繼續的胡牌只列分數，本局結束後依序列出每筆胡牌與整局合計。
+ * - 要顯示哪幾頁見 [HistoryReplaySettlementPages]：本局結果確定後依序列出每筆胡牌與整局合計。
  * - 有多頁時標題列有換頁按鈕，預設顯示第一頁；同一筆結算期間換步保持在同一頁，換到另一筆結算時回到第一頁。
  * - 預設收起，由玩家展開。展開後換步仍保持展開，換局時回到收起並回到第一頁。內容放不下時可用滾輪或拖動捲軸捲動。
  *
@@ -39,7 +40,7 @@ import kotlin.math.max
  * @property eventPresenter 交易的呈現。
  * @property actorText 依初始座位取得玩家名稱。
  * @property participant 依初始座位取得頭像來源。
- * @property winReasonId 依目前回放取得規則的和牌收付原因，整局合計用來補回只有和牌一項的玩家。不知道時為 null。
+ * @property paymentReasonIds 依目前回放取得規則的收付原因，整局合計用來補回只有和牌、放槍或被自摸一項的玩家。不知道時為 null。
  */
 internal class HistoryReplaySettlementCard(
     private val session: HistoryBrowseSession,
@@ -49,7 +50,7 @@ internal class HistoryReplaySettlementCard(
     private val eventPresenter: HistoryRoundEventPresenter,
     private val actorText: (Int) -> Component,
     private val participant: (Int) -> HistoryParticipantSummaryDto?,
-    private val winReasonId: (HistoryBrowseReplayState) -> String?,
+    private val paymentReasonIds: (HistoryBrowseReplayState) -> SettlementPaymentReasonIds?,
 ) {
     /** 卡片是否收起。 */
     var collapsed = true
@@ -468,12 +469,13 @@ internal class HistoryReplaySettlementCard(
                 scoreChanges = outcome.scoreChangesBySeat,
                 reasons = outcome.paymentReasonsBySeat,
                 win = type == HistoryFactTypeKeys.WIN_SETTLED,
+                tsumo = outcome.responsibleSeats.isEmpty(),
             )
         }
         val finalScores = segments.lastOrNull()?.first?.scoresBySeat.orEmpty()
         outcomeRows.addRoundTotal(
             builder = builder,
-            totals = HistoryReplaySettlementPages.roundTotal(segments.map { it.second }, winReasonId(replay)),
+            totals = HistoryReplaySettlementPages.roundTotal(segments.map { it.second }, paymentReasonIds(replay)),
             scores = finalScores,
             actorText = actorText,
             participant = participant,
@@ -507,7 +509,6 @@ internal class HistoryReplaySettlementCard(
                 actorText = actorText,
                 participant = participant,
                 winningHand = { state?.let { HistoryWinningHandSource.Ready(it) } ?: HistoryWinningHandSource.Loading },
-                scoresOnly = page.scoresOnly,
             )
         }
     }

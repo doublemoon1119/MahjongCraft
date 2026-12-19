@@ -167,10 +167,12 @@ object WinSettlementPresentationRequestFactory {
     /**
      * 依原因逐筆列出每位玩家這次的收付：先列和牌點數，再列 [extraPaymentReasons]。
      *
-     * - 和牌者收到的點數與一般付款者付出的點數列在規則的和牌原因下，見 [MahjongRuleModule.settlementPaymentReasonIds]。
+     * - 和牌者收到的點數列在規則的和牌原因下；一般付款者付出的點數在榮和時列為放槍，自摸時列為被自摸，見
+     *   [MahjongRuleModule.settlementPaymentReasonIds]。
      * - 結算給了付款原因的付款者（例如包牌）改列在那個原因下。
+     * - 榮和時放槍者以外沒有指定原因的付款者列在和牌原因下。
      * - 同一位玩家同一個原因的金額合成一筆，例如一炮多響時付給幾家的點數；合計為 0 的原因不列出。
-     * - 只有和牌原因一筆的玩家不列出：那一筆就是分數變化本身，列出來沒有多的資訊。
+     * - 只有和牌、放槍或被自摸其中一筆的玩家不列出：那一筆就是分數變化本身，列出來沒有多的資訊。
      * - 贏家依頭跳順位（從 [responsiblePlayerId] 起算、座位順序最先輪到）處理，決定同一位玩家各原因出現的順序。
      *   沒有 [responsiblePlayerId] 時依 [resolutions] 的順序。
      *
@@ -193,7 +195,8 @@ object WinSettlementPresentationRequestFactory {
             val seatCount = state.players.size
             resolutions.keys.sortedBy { winnerId -> (state.players.indexOfFirst { it.id == winnerId } - fromSeat + seatCount) % seatCount }
         } ?: resolutions.keys.toList()
-        val winReasonId = module.settlementPaymentReasonIds.win
+        val reasonIds = module.settlementPaymentReasonIds
+        val winReasonId = reasonIds.win
         val amounts = linkedMapOf<Uuid, LinkedHashMap<String, Long>>()
         fun add(playerId: Uuid, reasonId: String, amount: Long) {
             val byReason = amounts.getOrPut(playerId) { linkedMapOf() }
@@ -203,12 +206,17 @@ object WinSettlementPresentationRequestFactory {
             val settlement = resolutions.getValue(winnerId).settlement
             add(winnerId, winReasonId, settlement.totalGained.toLong())
             settlement.paymentsByPlayerId.forEach { (payerId, amount) ->
-                add(payerId, settlement.paymentReasonIdsByPlayerId[payerId] ?: winReasonId, -amount.toLong())
+                val plainReasonId = when (responsiblePlayerId) {
+                    null -> reasonIds.selfDrawnOn
+                    payerId -> reasonIds.dealIn
+                    else -> winReasonId
+                }
+                add(payerId, settlement.paymentReasonIdsByPlayerId[payerId] ?: plainReasonId, -amount.toLong())
             }
         }
         extraPaymentReasons.forEach { (playerId, reasons) -> reasons.forEach { add(playerId, it.reasonId, it.amount.toLong()) } }
         return amounts.mapValues { (_, byReason) ->
             byReason.filterValues { it != 0L }.map { (reasonId, amount) -> SettlementPaymentReason(reasonId, amount.toInt()) }
-        }.filterValues { reasons -> reasons.isNotEmpty() && reasons.singleOrNull()?.reasonId != winReasonId }
+        }.filterValues { reasons -> reasons.isNotEmpty() && reasons.singleOrNull()?.reasonId !in reasonIds.winPayments }
     }
 }
