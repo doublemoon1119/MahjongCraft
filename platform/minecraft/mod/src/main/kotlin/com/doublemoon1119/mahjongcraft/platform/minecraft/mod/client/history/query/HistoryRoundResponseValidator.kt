@@ -263,6 +263,9 @@ internal object HistoryRoundResponseValidator {
                 if (fact is HistoryReplayFactDto.ActionScored && !seats.containsAll(fact.scoreDeltasBySeat.keys)) {
                     return HistoryRoundValidationResult.Invalid(HistoryRoundValidationError.SEAT_INDEX_INVALID)
                 }
+                if (fact is HistoryReplayFactDto.ActionScored && !namespaced(fact.reasonId)) {
+                    return HistoryRoundValidationResult.Invalid(HistoryRoundValidationError.CONTENT_MISMATCH)
+                }
                 val tiles = when (fact) {
                     is HistoryReplayFactDto.KnownAction -> fact.directTiles + fact.revealedTiles
                     is HistoryReplayFactDto.Opaque -> fact.directTiles + fact.revealedTiles

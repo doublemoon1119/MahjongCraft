@@ -185,6 +185,7 @@ internal object HistoryReplayProjectionMapper {
                         actorSeat = actor,
                         actionType = actionType,
                         extensionTypeId = extensionType,
+                        reasonId = namespacedId(fact.getValue(ReplaySourceKeys.REASON_ID)),
                         scoreDeltasBySeat = scores(fact.getValue(ReplaySourceKeys.SCORE_DELTAS_BY_PLAYER_ID), context),
                         potDeposit = integer(fact.getValue(ReplaySourceKeys.POT_DEPOSIT)),
                     )

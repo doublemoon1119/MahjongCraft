@@ -69,6 +69,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RiichiGameActio
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiHistoryDiscardMarkerIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiMatchEndReasonIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiPaymentReasonIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiPublicIndicatorIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
@@ -275,6 +276,7 @@ object RiichiMinecraftMahjongExtension : MinecraftMahjongExtension {
         val hundredStick = PublicPlayerIndicatorIcon(BuiltInTablePropKinds.SCORING_STICK, TablePropContent.CustomVariant(RiichiTableProps.COMBO_STICK_VARIANT))
         registry.register(PublicPlayerIndicatorDisplayDefinition(RiichiPublicIndicatorIds.RIICHI, PublicPlayerIndicatorDisplay(RiichiTranslationKeys.INDICATOR_RIICHI, icon = thousandStick)))
         registry.register(PublicPlayerIndicatorDisplayDefinition(RiichiPublicIndicatorIds.HONBA, PublicPlayerIndicatorDisplay(RiichiTranslationKeys.INDICATOR_HONBA, icon = hundredStick)))
+        registry.register(PublicPlayerIndicatorDisplayDefinition(RiichiPaymentReasonIds.RIICHI_STICK, PublicPlayerIndicatorDisplay(RiichiTranslationKeys.PAYMENT_RIICHI_STICK)))
         registry.register(
             definition = PublicPlayerIndicatorDisplayDefinition(
                 id = RiichiPublicIndicatorIds.CARRIED_DEPOSITS,

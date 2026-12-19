@@ -20,6 +20,7 @@ internal sealed interface HistoryCardRow {
      * @property color 文字色。
      * @property participant 可選頭像。
      * @property portraitIndent 頭像縮排。
+     * @property bulletIndent 條列符號縮排。不是條列項目，或是項目換行後的後續列時為 null。
      */
     data class TextLine(
         val text: FormattedCharSequence,
@@ -28,6 +29,7 @@ internal sealed interface HistoryCardRow {
         val color: Int,
         val participant: HistoryParticipantSummaryDto?,
         val portraitIndent: Int,
+        val bulletIndent: Int? = null,
     ) : HistoryCardRow {
         /** 共用文字列高度。 */
         override val height: Int = HistoryCardStyle.LINE_HEIGHT

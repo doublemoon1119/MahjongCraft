@@ -280,6 +280,7 @@ class CompactReplayRoundReaderTest {
                     put(ReplaySourceKeys.ACTION, buildJsonObject { put(ReplaySourceKeys.TYPE, HistoryActionTypeKeys.KAN) })
                     put(ReplaySourceKeys.SCORE_DELTAS_BY_PLAYER_ID, JsonObject(deltas.mapValues { JsonPrimitive(it.value) }))
                     put(ReplaySourceKeys.POT_DEPOSIT, 1000)
+                    put(ReplaySourceKeys.REASON_ID, "test:payment")
                 },
             ),
             actorSeats = listOf(0),
@@ -296,6 +297,7 @@ class CompactReplayRoundReaderTest {
                 actorSeat = 0,
                 actionType = HistoryActionTypeKeys.KAN,
                 extensionTypeId = null,
+                reasonId = "test:payment",
                 scoreDeltasBySeat = mapOf(0 to 2000, 1 to -3000),
                 potDeposit = 1000,
             ),

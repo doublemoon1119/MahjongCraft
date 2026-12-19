@@ -1151,14 +1151,16 @@ public final class com/doublemoon1119/mahjongcraft/logic/judgment/WaitingTileAva
 }
 
 public final class com/doublemoon1119/mahjongcraft/logic/module/ActionScoring {
-	public fun <init> (Ljava/util/Map;ILcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;)V
-	public final fun component1 ()Ljava/util/Map;
-	public final fun component2 ()I
-	public final fun component3 ()Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;
-	public final fun copy (Ljava/util/Map;ILcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;)Lcom/doublemoon1119/mahjongcraft/logic/module/ActionScoring;
-	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/logic/module/ActionScoring;Ljava/util/Map;ILcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/module/ActionScoring;
+	public fun <init> (Ljava/lang/String;Ljava/util/Map;ILcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/util/Map;
+	public final fun component3 ()I
+	public final fun component4 ()Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;
+	public final fun copy (Ljava/lang/String;Ljava/util/Map;ILcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;)Lcom/doublemoon1119/mahjongcraft/logic/module/ActionScoring;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/logic/module/ActionScoring;Ljava/lang/String;Ljava/util/Map;ILcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/module/ActionScoring;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getPotDeposit ()I
+	public final fun getReasonId ()Ljava/lang/String;
 	public final fun getScoreDeltas ()Ljava/util/Map;
 	public final fun getTableComponents ()Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;
 	public fun hashCode ()I
@@ -1251,16 +1253,18 @@ public final class com/doublemoon1119/mahjongcraft/logic/module/BuiltInPaymentRe
 }
 
 public final class com/doublemoon1119/mahjongcraft/logic/module/DeclarationDiscardEffect {
-	public fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;I)V
-	public synthetic fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;ILjava/lang/String;)V
+	public synthetic fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;ILjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;
 	public final fun component2 ()Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;
 	public final fun component3 ()Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;
 	public final fun component4 ()I
-	public final fun copy (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;I)Lcom/doublemoon1119/mahjongcraft/logic/module/DeclarationDiscardEffect;
-	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/logic/module/DeclarationDiscardEffect;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;IILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/module/DeclarationDiscardEffect;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun copy (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;ILjava/lang/String;)Lcom/doublemoon1119/mahjongcraft/logic/module/DeclarationDiscardEffect;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/logic/module/DeclarationDiscardEffect;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;ILjava/lang/String;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/module/DeclarationDiscardEffect;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCost ()I
+	public final fun getCostReasonId ()Ljava/lang/String;
 	public final fun getDiscardComponents ()Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;
 	public final fun getPlayerComponents ()Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;
 	public final fun getTableComponents ()Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;

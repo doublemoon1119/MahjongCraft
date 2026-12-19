@@ -42,6 +42,7 @@ sealed interface HistoryReplayFactDto {
      * @property actorSeat 執行動作的玩家座位。
      * @property actionType 觸發收付的動作種類。
      * @property extensionTypeId 擴充動作種類。
+     * @property reasonId 收付原因識別碼。
      * @property scoreDeltasBySeat 各座位的點數增減。
      * @property potDeposit 放進規則點數池的點數，正數為放入、負數為取出。
      */
@@ -52,6 +53,7 @@ sealed interface HistoryReplayFactDto {
         val actorSeat: Int?,
         val actionType: String,
         val extensionTypeId: String?,
+        val reasonId: String,
         val scoreDeltasBySeat: Map<Int, Int>,
         val potDeposit: Int,
     ) : HistoryReplayFactDto

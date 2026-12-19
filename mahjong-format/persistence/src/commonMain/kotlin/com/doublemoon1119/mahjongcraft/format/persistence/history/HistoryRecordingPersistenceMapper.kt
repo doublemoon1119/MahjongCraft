@@ -254,6 +254,7 @@ class HistoryRecordingPersistenceMapper(
         )
         is HistoryFact.ActionScored -> HistoryFactPersistenceDto.ActionScored(
             action = fact.action.toPersistenceDto(registries.exhaustiveDrawReasons, registries.extensionGameActions),
+            reasonId = fact.reasonId,
             scoreDeltasByPlayerId = fact.scoreDeltas.mapKeys { it.key.toString() },
             potDeposit = fact.potDeposit,
         )
@@ -348,6 +349,7 @@ class HistoryRecordingPersistenceMapper(
         )
         is HistoryFactPersistenceDto.ActionScored -> HistoryFact.ActionScored(
             action = dto.action.toDomain(registries.exhaustiveDrawReasons, registries.extensionGameActions),
+            reasonId = dto.reasonId,
             scoreDeltas = dto.scoreDeltasByPlayerId.mapKeys { parseCanonicalUuid(it.key) },
             potDeposit = dto.potDeposit,
         )

@@ -10,11 +10,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.Clie
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.playerInfoDisplayName
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.TileFaceRangeSeparator
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelBreakdownStyle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelDeferral
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongPlayerInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoEntry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.shownDeltaFor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.shownChangesFor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.math.Axis
@@ -100,15 +101,21 @@ class MahjongPlayerInfoEntityRenderer(
                 )
             }
         }
+        val scoreChanges = entity.scoreChanges
+        val gameTime = entity.level().gameTime
+        val shownChanges = players.associate { player ->
+            player.seatIndex to scoreChanges.shownChangesFor(player.seatIndex, gameTime).map { (reasonId, delta) ->
+                ScoreChangeLine(indicatorTextResolver.resolve(PublicPlayerIndicator(reasonId)), delta)
+            }
+        }
         val width = measureSharedWidth(
             players = players,
             dealerPlayerId = entity.dealerPlayerId,
             names = names,
+            shownChanges = shownChanges,
         )
-        val scoreChanges = entity.scoreChanges
-        val gameTime = entity.level().gameTime
         players.filter { shownSeat(it.seatIndex) }.forEach { player ->
-            val shownDelta = scoreChanges.shownDeltaFor(player.seatIndex, gameTime)
+            val shownChange = shownChanges[player.seatIndex].orEmpty()
             val side = rotateSide(seatLayout.sideOf(player.seatIndex), entity.tableFacing.ordinal)
             matrices.pushPose()
             val offset = sideOffset(side)
@@ -120,7 +127,7 @@ class MahjongPlayerInfoEntityRenderer(
             renderFace(
                 player = player,
                 isDealer = entity.dealerPlayerId == player.playerId,
-                shownDelta = shownDelta,
+                shownChanges = shownChange,
                 width = width,
                 light = light,
                 matrices = matrices,
@@ -136,7 +143,7 @@ class MahjongPlayerInfoEntityRenderer(
      *
      * @param player 要顯示的座位資訊。
      * @param isDealer 該玩家是否為莊家。
-     * @param shownDelta 正在顯示的分數增減。沒有時為 null。
+     * @param shownChanges 正在顯示的分數增減，依原因各一項。
      * @param width 所有玩家共用的面板寬度。
      * @param light 世界光照值。
      * @param matrices 目前的模型矩陣。
@@ -146,7 +153,7 @@ class MahjongPlayerInfoEntityRenderer(
     private fun renderFace(
         player: MahjongPlayerInfoEntry,
         isDealer: Boolean,
-        shownDelta: Int?,
+        shownChanges: List<ScoreChangeLine>,
         width: Float,
         light: Int,
         matrices: PoseStack,
@@ -154,7 +161,7 @@ class MahjongPlayerInfoEntityRenderer(
         names: Map<Uuid, String>,
     ) {
         val indicators = player.indicators.map(::indicatorRow)
-        val height = PANEL_PADDING * 2 + FIRST_ROW_HEIGHT + SCORE_ROW_HEIGHT + indicators.sumOf { it.height().toDouble() }.toFloat()
+        val height = PANEL_PADDING * 2 + FIRST_ROW_HEIGHT + SCORE_ROW_HEIGHT + shownChanges.size * SCORE_CHANGE_ROW_HEIGHT + indicators.sumOf { it.height().toDouble() }.toFloat()
         val left = -width / 2f
         WorldPanelRenderer.drawBackground(left, -height / 2f, left + width, height / 2f, BACKGROUND, 0f, matrices, consumers)
         val top = -height / 2f + PANEL_PADDING
@@ -175,19 +182,33 @@ class MahjongPlayerInfoEntityRenderer(
         WorldPanelRenderer.drawText(textRenderer, wind, right - textRenderer.width(wind), nameY, WIND_COLOR, TEXT_Z, light, matrices, consumers)
         val scoreY = top + FIRST_ROW_HEIGHT
         val score = Component.literal(player.score.toString())
-        val delta = shownDelta?.let { change ->
-            Component.literal(if (change > 0) "+$change" else "−${-change.toLong()}") to if (change > 0) SCORE_GAIN_COLOR else SCORE_LOSS_COLOR
-        }
-        val deltaWidth = delta?.let { (text, _) -> textRenderer.width(text) + COLUMN_GAP } ?: 0f
-        val scoreX = left + (width - textRenderer.width(score) - deltaWidth) / 2f
+        val scoreX = left + (width - textRenderer.width(score)) / 2f
         WorldPanelRenderer.drawText(textRenderer, score, scoreX, scoreY, SCORE_COLOR, TEXT_Z, light, matrices, consumers)
-        delta?.let { (text, color) ->
-            WorldPanelRenderer.drawText(
-                renderer = textRenderer, text = text, x = scoreX + textRenderer.width(score) + COLUMN_GAP,
-                y = scoreY, color = color, z = TEXT_Z, light = light, matrices = matrices, consumers = consumers,
-            )
-        }
         var rowY = scoreY + SCORE_ROW_HEIGHT
+        val changeColumns = scoreChangeColumns(shownChanges)
+        val changeLeft = left + (width - changeColumns.width) / 2f
+        shownChanges.forEach { line ->
+            val (label, labelArgb) = line.label
+            val labelColor = OPAQUE or WorldPanelBreakdownStyle.dim(labelArgb and 0xFFFFFF)
+            val labelX = changeLeft + changeColumns.labelLeft
+            WorldPanelRenderer.drawText(textRenderer, SCORE_CHANGE_BULLET, changeLeft, rowY, labelColor, TEXT_Z, light, matrices, consumers)
+            WorldPanelRenderer.drawText(textRenderer, label, labelX, rowY, labelColor, TEXT_Z, light, matrices, consumers)
+            val amount = line.amountText()
+            val amountX = changeLeft + changeColumns.width - textRenderer.width(amount)
+            val leader = Component.literal(
+                WorldPanelBreakdownStyle.leader(textRenderer, amountX - labelX - textRenderer.width(label) - WorldPanelBreakdownStyle.LEADER_GAP * 2),
+            )
+            WorldPanelRenderer.drawText(
+                renderer = textRenderer, text = leader, x = amountX - WorldPanelBreakdownStyle.LEADER_GAP - textRenderer.width(leader),
+                y = rowY, color = OPAQUE or WorldPanelBreakdownStyle.LEADER_RGB, z = TEXT_Z, light = light, matrices = matrices, consumers = consumers,
+            )
+            val amountColor = if (line.delta > 0) SCORE_GAIN_COLOR else SCORE_LOSS_COLOR
+            WorldPanelRenderer.drawText(
+                renderer = textRenderer, text = amount, x = amountX,
+                y = rowY, color = amountColor, z = TEXT_Z, light = light, matrices = matrices, consumers = consumers,
+            )
+            rowY += SCORE_CHANGE_ROW_HEIGHT
+        }
         indicators.forEach { row ->
             val (text, color) = row.text
             val rowLeft = left + (width - row.width()) / 2f
@@ -275,17 +296,33 @@ class MahjongPlayerInfoEntityRenderer(
     }
 
     /**
+     * 分數增減條列的欄位：條列符號、原因名稱，以及靠右對齊的增減。
+     *
+     * @param lines 要條列的增減。
+     * @return 原因名稱的左界與整塊寬度。沒有增減時寬度為 0。
+     */
+    private fun scoreChangeColumns(lines: List<ScoreChangeLine>): ScoreChangeColumns {
+        if (lines.isEmpty()) return ScoreChangeColumns(labelLeft = 0f, width = 0f)
+        val labelLeft = textRenderer.width(SCORE_CHANGE_BULLET).toFloat()
+        val labelWidth = lines.maxOf { textRenderer.width(it.label.first) }
+        val amountWidth = lines.maxOf { textRenderer.width(it.amountText()) }
+        return ScoreChangeColumns(labelLeft = labelLeft, width = labelLeft + labelWidth + SCORE_CHANGE_AMOUNT_GAP + amountWidth)
+    }
+
+    /**
      * 依名稱、分數與指示器文字量測所有玩家共用的面板寬度。
      *
      * @param players 本桌公開的玩家資訊。
      * @param dealerPlayerId 莊家玩家 ID。若與某位玩家相符，量測時預留莊家標記空間。
      * @param names 同一次繪製已解析的本地名稱。
+     * @param shownChanges 各座位正在顯示的分數增減。顯示期間一併預留寬度。
      * @return 介於最小與最大寬度之間的共用面板寬度。
      */
     private fun measureSharedWidth(
         players: List<MahjongPlayerInfoEntry>,
         dealerPlayerId: Uuid?,
         names: Map<Uuid, String>,
+        shownChanges: Map<Int, List<ScoreChangeLine>>,
     ): Float {
         var width = MIN_PANEL_WIDTH
         players.forEach { player ->
@@ -293,7 +330,7 @@ class MahjongPlayerInfoEntityRenderer(
             val header = PANEL_PADDING * 2 + PORTRAIT_SIZE + PORTRAIT_GAP +
                 textRenderer.width(displayName.take(MAX_NAME_CHARACTERS)) + COLUMN_GAP + textRenderer.width(windText(player.seatWind)) +
                 if (player.playerId == dealerPlayerId) textRenderer.width(DEALER_MARK) + COLUMN_GAP else 0f
-            val score = PANEL_PADDING * 2 + textRenderer.width(player.score.toString())
+            val score = PANEL_PADDING * 2 + max(textRenderer.width(player.score.toString()).toFloat(), scoreChangeColumns(shownChanges[player.seatIndex].orEmpty()).width)
             val indicator = player.indicators.maxOfOrNull {
                 PANEL_PADDING * 2 + indicatorRow(it).width()
             } ?: 0f
@@ -391,6 +428,35 @@ class MahjongPlayerInfoEntityRenderer(
         const val SCORE_COLOR = 0xFFF3F3F3.toInt()
         const val SCORE_GAIN_COLOR = 0xFF7DDA8B.toInt()
         const val SCORE_LOSS_COLOR = 0xFFF07A7A.toInt()
+        const val SCORE_CHANGE_ROW_HEIGHT = 10f
+        const val SCORE_CHANGE_AMOUNT_GAP = 20f
+        const val OPAQUE = 0xFF000000.toInt()
+        val SCORE_CHANGE_BULLET: Component = Component.literal(WorldPanelBreakdownStyle.BULLET)
         const val DEALER_MARK = "●"
     }
 }
+
+/**
+ * 玩家資訊上條列的一項分數增減。
+ *
+ * @property label 原因名稱與顏色。
+ * @property delta 這項原因的增減。
+ */
+private data class ScoreChangeLine(
+    val label: Pair<Component, Int>,
+    val delta: Int,
+) {
+    /** 增減文字，例如「+1000」「−1000」。 */
+    fun amountText(): Component = Component.literal(if (delta > 0) "+$delta" else "−${-delta.toLong()}")
+}
+
+/**
+ * 分數增減條列的欄位。
+ *
+ * @property labelLeft 原因名稱相對整塊左界的位置。
+ * @property width 整塊寬度。
+ */
+private data class ScoreChangeColumns(
+    val labelLeft: Float,
+    val width: Float,
+)

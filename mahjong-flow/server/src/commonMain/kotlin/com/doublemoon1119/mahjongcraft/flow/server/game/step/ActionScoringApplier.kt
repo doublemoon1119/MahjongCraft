@@ -81,6 +81,7 @@ internal object ActionScoringApplier {
             scoring = AppliedActionScoring(
                 actorPlayerId = actorPlayerId,
                 action = action,
+                reasonId = scoring.reasonId,
                 scoreDeltas = scoring.scoreDeltas,
                 potDeposit = scoring.potDeposit,
             ),

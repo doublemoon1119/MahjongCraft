@@ -255,7 +255,7 @@ class DrawFollowUpAndActionScoringIntegrationTest {
         val behavior = TestBehavior(
             scoring = { context ->
                 (context.action as? GameAction.Kan)?.let {
-                    ActionScoring(mapOf(context.actorPlayerId to -1000), potDeposit = 1000, tableComponents = ComponentPatch(values = ComponentSet.EMPTY.with(testPotComponent, TestPot(1000))))
+                    ActionScoring("test:payment", mapOf(context.actorPlayerId to -1000), potDeposit = 1000, tableComponents = ComponentPatch(values = ComponentSet.EMPTY.with(testPotComponent, TestPot(1000))))
                 }
             },
         )
@@ -290,6 +290,7 @@ class DrawFollowUpAndActionScoringIntegrationTest {
             scoring = { context ->
                 if (context.action is GameAction.Pon) {
                     ActionScoring(
+                        reasonId = "test:payment",
                         scoreDeltas = mapOf(context.actorPlayerId to 2000, requireNotNull(context.sourcePlayerId) to -2000),
                         potDeposit = 0,
                         tableComponents = ComponentPatch(),
@@ -325,11 +326,11 @@ class DrawFollowUpAndActionScoringIntegrationTest {
     @Test
     fun `invalid action scoring is a contract violation`() = runTest {
         val invalidScorings: List<(ActionScoringContext) -> ActionScoring> = listOf(
-            { ActionScoring(mapOf(it.actorPlayerId to 1000), potDeposit = 0, tableComponents = ComponentPatch()) },
-            { ActionScoring(mapOf(Uuid.random() to 1000, it.actorPlayerId to -1000), potDeposit = 0, tableComponents = ComponentPatch()) },
-            { ActionScoring(mapOf(it.actorPlayerId to 0), potDeposit = 0, tableComponents = ComponentPatch()) },
-            { ActionScoring(emptyMap(), potDeposit = 0, tableComponents = ComponentPatch()) },
-            { ActionScoring(mapOf(it.actorPlayerId to Int.MAX_VALUE), potDeposit = Int.MIN_VALUE + 1, tableComponents = ComponentPatch()) },
+            { ActionScoring("test:payment", mapOf(it.actorPlayerId to 1000), potDeposit = 0, tableComponents = ComponentPatch()) },
+            { ActionScoring("test:payment", mapOf(Uuid.random() to 1000, it.actorPlayerId to -1000), potDeposit = 0, tableComponents = ComponentPatch()) },
+            { ActionScoring("test:payment", mapOf(it.actorPlayerId to 0), potDeposit = 0, tableComponents = ComponentPatch()) },
+            { ActionScoring("test:payment", emptyMap(), potDeposit = 0, tableComponents = ComponentPatch()) },
+            { ActionScoring("test:payment", mapOf(it.actorPlayerId to Int.MAX_VALUE), potDeposit = Int.MIN_VALUE + 1, tableComponents = ComponentPatch()) },
         )
         invalidScorings.forEach { invalid ->
             val fixture = Fixture(TestBehavior(scoring = { context -> invalid(context).takeIf { context.action == FLOWER_ACTION } }))
@@ -348,7 +349,7 @@ class DrawFollowUpAndActionScoringIntegrationTest {
         val fixture = Fixture(
             behavior = TestBehavior(
                 scoring = { context ->
-                    ActionScoring(mapOf(context.actorPlayerId to 1000, context.tableStateAfterAction.players.first { it.id != context.actorPlayerId }.id to -1000), potDeposit = 0, tableComponents = ComponentPatch())
+                    ActionScoring("test:payment", mapOf(context.actorPlayerId to 1000, context.tableStateAfterAction.players.first { it.id != context.actorPlayerId }.id to -1000), potDeposit = 0, tableComponents = ComponentPatch())
                         .takeIf { context.action == FLOWER_ACTION }
                 },
             ),

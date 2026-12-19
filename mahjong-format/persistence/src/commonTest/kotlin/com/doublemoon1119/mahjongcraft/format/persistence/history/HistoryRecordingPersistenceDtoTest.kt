@@ -307,6 +307,7 @@ class HistoryRecordingPersistenceDtoTest {
                     actorPlayerId = actorId,
                     fact = HistoryFact.ActionScored(
                         action = GameAction.Kan(GameAction.KanType.CLOSED_KAN, Uuid.random(), List(3) { Uuid.random() }),
+                        reasonId = "test:payment",
                         scoreDeltas = mapOf(actorId to 2000, payerId to -3000),
                         potDeposit = 1000,
                     ),

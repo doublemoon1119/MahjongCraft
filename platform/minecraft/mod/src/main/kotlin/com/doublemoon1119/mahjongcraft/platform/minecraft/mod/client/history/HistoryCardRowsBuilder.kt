@@ -41,6 +41,29 @@ internal class HistoryCardRowsBuilder(
     }
 
     /**
+     * 加入條列項目，與補花等各家牌列使用相同的符號、頭像與縮排。過長時換列，後續列對齊項目文字。
+     *
+     * @param text 完整文字及 tooltip。
+     * @param participant 可選頭像來源。
+     * @param bulletIndent 條列符號的縮排。
+     */
+    fun addBulletText(text: Component, participant: HistoryParticipantSummaryDto?, bulletIndent: Int = HistoryCardStyle.BULLET_INDENT) {
+        val portraitIndent = bulletIndent + textRenderer.width(HistoryCardStyle.SEAT_LINE_BULLET)
+        val left = portraitIndent + if (participant != null) HistoryCardStyle.PORTRAIT_STEP else 0
+        textRenderer.split(text, (contentWidth - left - 8).coerceAtLeast(1)).forEachIndexed { index, line ->
+            rows += HistoryCardRow.TextLine(
+                text = line,
+                tooltip = listOf(text),
+                indent = left,
+                color = HistoryCardStyle.TEXT_COLOR,
+                participant = participant.takeIf { index == 0 },
+                portraitIndent = portraitIndent,
+                bulletIndent = bulletIndent.takeIf { index == 0 },
+            )
+        }
+    }
+
+    /**
      * 一列放得下幾張牌。
      *
      * @param indent 牌面縮排。

@@ -47,6 +47,12 @@ object SichuanTranslationKeys {
     /** 牌牆摸完時的收付原因：退槓錢。 */
     const val SETTLEMENT_KAN_REFUND: String = "mahjongcraft.sichuan.settlement.kan_refund"
 
+    /** 槓牌當下的收付原因：刮風，明槓與加槓。 */
+    const val SETTLEMENT_KAN_WIND: String = "mahjongcraft.sichuan.settlement.kan_wind"
+
+    /** 槓牌當下的收付原因：下雨，暗槓。 */
+    const val SETTLEMENT_KAN_RAIN: String = "mahjongcraft.sichuan.settlement.kan_rain"
+
     /** 局況資訊的局數行，帶從 1 起算的局數。 */
     const val ROUND_INFO_TITLE: String = "mahjongcraft.sichuan.round_info.title"
 
@@ -76,6 +82,8 @@ object SichuanTranslationKeys {
         SETTLEMENT_FLOWER_PIG_CHECK,
         SETTLEMENT_NOT_READY_CHECK,
         SETTLEMENT_KAN_REFUND,
+        SETTLEMENT_KAN_WIND,
+        SETTLEMENT_KAN_RAIN,
         ROUND_INFO_TITLE,
         HISTORY_TILE_AREA_WON_TILES,
         SETTLEMENT_FAN_COUNT,

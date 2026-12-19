@@ -6,10 +6,12 @@ import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.module.ActionScoring
 import com.doublemoon1119.mahjongcraft.logic.module.ActionScoringContext
 import com.doublemoon1119.mahjongcraft.logic.module.ActionScoringPolicy
+import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RIICHI_PULL_NORTH_GAME_ACTION
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RIICHI_STICK_POINTS
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiTableComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.riichiPotPoints
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiPaymentReasonIds
 
 /**
  * 拔北與槓牌成立當下的收付。
@@ -28,6 +30,7 @@ internal object DebugAutoNorthActionScoringPolicy : ActionScoringPolicy {
                 val potPoints = stateAfterAction.riichiPotPoints()
                 require(potPoints <= Int.MAX_VALUE - RIICHI_STICK_POINTS) { "Riichi pot points overflow" }
                 ActionScoring(
+                    reasonId = RiichiPaymentReasonIds.RIICHI_STICK,
                     scoreDeltas = mapOf(context.actorPlayerId to -RIICHI_STICK_POINTS),
                     potDeposit = RIICHI_STICK_POINTS,
                     tableComponents = ComponentPatch.basedOn(stateAfterAction.components, values = ComponentSet.EMPTY.with(RiichiTableComponents.POT_POINTS, potPoints + RIICHI_STICK_POINTS)),
@@ -38,6 +41,7 @@ internal object DebugAutoNorthActionScoringPolicy : ActionScoringPolicy {
                     ?: stateAfterAction.players.map { it.id }.filter { it != context.actorPlayerId }
                 val payment = if (context.sourcePlayerId != null) OPEN_KAN_PAYMENT else CLOSED_KAN_PAYMENT_PER_PLAYER
                 ActionScoring(
+                    reasonId = DEBUG_KAN_PAYMENT_REASON_ID,
                     scoreDeltas = payerIds.associateWith { -payment } + (context.actorPlayerId to payment * payerIds.size),
                     potDeposit = 0,
                     tableComponents = ComponentPatch(),
@@ -46,6 +50,9 @@ internal object DebugAutoNorthActionScoringPolicy : ActionScoringPolicy {
             else -> null
         }
     }
+
+    /** 槓牌收付的原因識別碼。 */
+    private val DEBUG_KAN_PAYMENT_REASON_ID: String = MahjongCraftMetadata.id("debug/kan_payment")
 
     /** 明槓時放槓者付給開槓者的點數。 */
     const val OPEN_KAN_PAYMENT: Int = 1000

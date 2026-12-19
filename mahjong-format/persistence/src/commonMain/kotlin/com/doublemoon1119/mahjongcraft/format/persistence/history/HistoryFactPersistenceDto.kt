@@ -150,6 +150,7 @@ sealed interface HistoryFactPersistenceDto {
      * 動作成立當下的點數收付。
      *
      * @property action 觸發收付的動作。
+     * @property reasonId 收付原因的完整 namespaced ID。
      * @property scoreDeltasByPlayerId 各玩家的點數增減，鍵為玩家 UUID 字串。
      * @property potDeposit 放進規則點數池的點數，正數為放入、負數為取出。
      */
@@ -157,6 +158,7 @@ sealed interface HistoryFactPersistenceDto {
     @SerialName(HistoryFactTypeKeys.ACTION_SCORED)
     data class ActionScored(
         val action: GameActionPersistenceDto,
+        val reasonId: String,
         val scoreDeltasByPlayerId: Map<String, Int>,
         val potDeposit: Int,
     ) : HistoryFactPersistenceDto

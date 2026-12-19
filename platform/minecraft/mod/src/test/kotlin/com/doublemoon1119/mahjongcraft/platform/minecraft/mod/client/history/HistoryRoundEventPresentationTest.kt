@@ -61,9 +61,9 @@ class HistoryRoundEventPresentationTest {
             MinecraftHistoryScreenKeys.ROUND_PAGE_RANGE to 2,
             MinecraftHistoryScreenKeys.RANGE_TOTAL to 1,
             MinecraftHistoryScreenKeys.ROUND_REACTION to 1,
-            MinecraftHistoryScreenKeys.ROUND_ACTION_SCORED to 1,
-            MinecraftHistoryScreenKeys.ROUND_ACTION_SCORED_POT_DEPOSIT to 2,
-            MinecraftHistoryScreenKeys.ROUND_ACTION_SCORED_POT_WITHDRAWAL to 2,
+            MinecraftHistoryScreenKeys.ROUND_ACTION_SCORED to 2,
+            MinecraftHistoryScreenKeys.ROUND_ACTION_SCORED_POT_DEPOSIT to 3,
+            MinecraftHistoryScreenKeys.ROUND_ACTION_SCORED_POT_WITHDRAWAL to 3,
             MinecraftHistoryScreenKeys.ROUND_SCORE to 2,
             MinecraftHistoryScreenKeys.ROUND_COMPLETION to 2,
             MinecraftHistoryScreenKeys.ROUND_COMPLETION_REASON_ONLY to 1,
@@ -151,7 +151,7 @@ class HistoryRoundEventPresentationTest {
         }
     }
 
-    /** 動作即時收付依點數池方向選擇文字，並保留行為者與各座位的增減。 */
+    /** 動作即時收付先寫規則登記的原因名稱，再依點數池方向選擇文字，並保留行為者與各座位的增減。 */
     @Test
     fun `action scored facts keep seats and describe the pot`() {
         val expectations = mapOf(
@@ -159,14 +159,18 @@ class HistoryRoundEventPresentationTest {
             1000 to MinecraftHistoryScreenKeys.ROUND_ACTION_SCORED_POT_DEPOSIT,
             -1000 to MinecraftHistoryScreenKeys.ROUND_ACTION_SCORED_POT_WITHDRAWAL,
         )
+        val displays = PublicPlayerIndicatorDisplayRegistryImpl().apply {
+            register(PublicPlayerIndicatorDisplayDefinition("test:rain", PublicPlayerIndicatorDisplay("test.rain")))
+        }
         expectations.forEach { (potDeposit, key) ->
-            val fact = presenter().present(
+            val fact = presenter(displays).present(
                 events = events(
                     fact = HistoryReplayFactDto.ActionScored(
                         typeKey = HistoryFactTypeKeys.ACTION_SCORED,
                         actorSeat = 1,
                         actionType = "kan",
                         extensionTypeId = null,
+                        reasonId = "test:rain",
                         scoreDeltasBySeat = mapOf(2 to -1000, 1 to 2000 - potDeposit, 0 to -1000),
                         potDeposit = potDeposit,
                     ),
@@ -174,7 +178,9 @@ class HistoryRoundEventPresentationTest {
                 ruleId = null,
             ).transactions.single().facts.single()
 
-            assertEquals(key, (fact.text.contents as TranslatableContents).key)
+            val contents = fact.text.contents as TranslatableContents
+            assertEquals(key, contents.key)
+            assertEquals("test.rain", (contents.args.first() as Component).string)
             assertEquals(1, fact.actorSeat)
             assertEquals(listOf(0, 1, 2), fact.scoreChanges.keys.toList())
             assertEquals(2000 - potDeposit, fact.scoreChanges.getValue(1))

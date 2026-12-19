@@ -500,15 +500,17 @@ public final class com/doublemoon1119/mahjongcraft/flow/common/game/history/Hist
 }
 
 public final class com/doublemoon1119/mahjongcraft/flow/common/game/history/HistoryFact$ActionScored : com/doublemoon1119/mahjongcraft/flow/common/game/history/HistoryFact {
-	public fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;Ljava/util/Map;I)V
+	public fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;Ljava/lang/String;Ljava/util/Map;I)V
 	public final fun component1 ()Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;
-	public final fun component2 ()Ljava/util/Map;
-	public final fun component3 ()I
-	public final fun copy (Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;Ljava/util/Map;I)Lcom/doublemoon1119/mahjongcraft/flow/common/game/history/HistoryFact$ActionScored;
-	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/common/game/history/HistoryFact$ActionScored;Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;Ljava/util/Map;IILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/history/HistoryFact$ActionScored;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/util/Map;
+	public final fun component4 ()I
+	public final fun copy (Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;Ljava/lang/String;Ljava/util/Map;I)Lcom/doublemoon1119/mahjongcraft/flow/common/game/history/HistoryFact$ActionScored;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/common/game/history/HistoryFact$ActionScored;Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;Ljava/lang/String;Ljava/util/Map;IILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/history/HistoryFact$ActionScored;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAction ()Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;
 	public final fun getPotDeposit ()I
+	public final fun getReasonId ()Ljava/lang/String;
 	public final fun getScoreDeltas ()Ljava/util/Map;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
@@ -1024,17 +1026,19 @@ public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/Action
 }
 
 public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/AppliedActionScoring {
-	public fun <init> (Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;Ljava/util/Map;I)V
+	public fun <init> (Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;Ljava/lang/String;Ljava/util/Map;I)V
 	public final fun component1 ()Lkotlin/uuid/Uuid;
 	public final fun component2 ()Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;
-	public final fun component3 ()Ljava/util/Map;
-	public final fun component4 ()I
-	public final fun copy (Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;Ljava/util/Map;I)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/AppliedActionScoring;
-	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/AppliedActionScoring;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;Ljava/util/Map;IILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/AppliedActionScoring;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/util/Map;
+	public final fun component5 ()I
+	public final fun copy (Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;Ljava/lang/String;Ljava/util/Map;I)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/AppliedActionScoring;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/AppliedActionScoring;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;Ljava/lang/String;Ljava/util/Map;IILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/AppliedActionScoring;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAction ()Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;
 	public final fun getActorPlayerId ()Lkotlin/uuid/Uuid;
 	public final fun getPotDeposit ()I
+	public final fun getReasonId ()Ljava/lang/String;
 	public final fun getScoreDeltas ()Ljava/util/Map;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;

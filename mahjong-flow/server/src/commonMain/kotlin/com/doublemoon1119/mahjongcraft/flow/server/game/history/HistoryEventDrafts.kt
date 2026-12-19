@@ -57,6 +57,7 @@ fun actionScoredHistoryDraft(scoring: AppliedActionScoring): HistoryEventDraft =
     actorPlayerId = scoring.actorPlayerId,
     fact = HistoryFact.ActionScored(
         action = scoring.action,
+        reasonId = scoring.reasonId,
         scoreDeltas = scoring.scoreDeltas,
         potDeposit = scoring.potDeposit,
     ),

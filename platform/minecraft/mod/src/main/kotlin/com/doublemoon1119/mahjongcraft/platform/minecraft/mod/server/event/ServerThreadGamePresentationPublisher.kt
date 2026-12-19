@@ -278,6 +278,7 @@ class ServerThreadGamePresentationPublisher(
                 delta = delta,
                 startGameTime = startGameTime,
                 endGameTime = startGameTime + MahjongPlayerScoreChange.DISPLAY_DURATION_TICKS,
+                reasonId = scoring.reasonId,
             )
         }
         playerInfoPresenter.showScoreChanges(gameId, matchId, resolved.location, changes)

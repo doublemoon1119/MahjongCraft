@@ -110,11 +110,13 @@ sealed interface HistoryFact {
      * 動作成立當下的點數收付。執行動作的玩家記在事件的 actor。
      *
      * @property action 觸發收付的動作。
+     * @property reasonId 收付原因的完整 namespaced ID。
      * @property scoreDeltas 各玩家的點數增減。
      * @property potDeposit 放進規則點數池的點數，正數為放入、負數為取出。
      */
     data class ActionScored(
         val action: GameAction,
+        val reasonId: String,
         val scoreDeltas: Map<Uuid, Int>,
         val potDeposit: Int,
     ) : HistoryFact

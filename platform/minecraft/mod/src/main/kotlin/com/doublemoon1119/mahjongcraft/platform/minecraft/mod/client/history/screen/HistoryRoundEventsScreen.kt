@@ -394,21 +394,22 @@ internal class HistoryRoundEventsScreen(
                 fact.seatLines.forEach { line ->
                     val label = Component.translatable(MinecraftHistoryScreenKeys.ROUND_SEAT_LINE, actorText(events.identity, line.seat))
                     val seatParticipant = participant(events.identity, line.seat)
-                    val portraitIndent = 24 + font.width(HistoryCardStyle.SEAT_LINE_BULLET)
+                    val portraitIndent = HistoryCardStyle.BULLET_INDENT + font.width(HistoryCardStyle.SEAT_LINE_BULLET)
                     val labelIndent = portraitIndent + if (seatParticipant != null) HistoryCardStyle.PORTRAIT_STEP else 0
                     val tileIndent = labelIndent + font.width(label) + 4
                     val perRow = ((layout.contentWidth - tileIndent - 8) / HistoryCardStyle.TILE_STEP).coerceAtLeast(1)
                     line.tiles.chunked(perRow).forEachIndexed { index, chunk ->
                         rows += if (index == 0) {
-                            HistoryCardRow.LabeledTiles(label, seatParticipant, chunk, bulletIndent = 24, portraitIndent = portraitIndent, labelIndent = labelIndent, tileIndent = tileIndent)
+                            HistoryCardRow.LabeledTiles(label, seatParticipant, chunk, bulletIndent = HistoryCardStyle.BULLET_INDENT, portraitIndent = portraitIndent, labelIndent = labelIndent, tileIndent = tileIndent)
                         } else {
                             HistoryCardRow.Tiles(chunk, tileIndent)
                         }
                     }
                 }
                 fact.scoreChanges.forEach { (seat, change) ->
+                    rows += HistoryCardRow.Space(HistoryCardStyle.BULLET_LIST_GAP)
                     val line = Component.translatable(MinecraftHistoryScreenKeys.ROUND_SCORE, actorText(events.identity, seat), eventPresenter.scoreChangeText(change))
-                    addText(line, HistoryCardStyle.TEXT_COLOR, 24, participant(events.identity, seat))
+                    builder.addBulletText(line, participant(events.identity, seat))
                 }
                 fact.outcome?.let { outcome ->
                     outcomeRows.add(

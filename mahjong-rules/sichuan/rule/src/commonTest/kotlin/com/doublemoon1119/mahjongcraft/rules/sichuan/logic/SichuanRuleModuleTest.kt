@@ -30,6 +30,7 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPlayerT
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPublicIndicatorIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanSettlementIds
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -75,7 +76,7 @@ class SichuanRuleModuleTest {
         assertNull(patch.applyTo(waiter.components, BuiltInComponentOwners.PLAYER)[SichuanPlayerComponents.PASSED_WIN_FAN])
     }
 
-    /** 暗槓由其他三家各付 2 份底分，並記進槓錢紀錄。 */
+    /** 暗槓由其他三家各付 2 份底分，以下雨為收付原因，並記進槓錢紀錄。 */
     @Test
     fun `closed kan collects two from every other player`() {
         val state = table(player(Wind.SOUTH))
@@ -85,11 +86,12 @@ class SichuanRuleModuleTest {
         val scoring = module.createActionScoringPolicy().resolve(scoringContext(state, GameAction.Kan(GameAction.KanType.CLOSED_KAN, kanTile.id, emptyList()), sourcePlayerId = null))!!
 
         assertEquals(state.players.associate { it.id to if (it.id == actor) 6 else -2 }, scoring.scoreDeltas)
+        assertEquals(SichuanSettlementIds.KAN_RAIN, scoring.reasonId)
         val recorded = scoring.tableComponents.applyTo(state.components, BuiltInComponentOwners.TABLE)[SichuanTableComponents.KAN_PAYMENTS]
         assertEquals(SichuanKanPayments(listOf(SichuanKanPayment(actor, kanTile.id, state.players.filter { it.id != actor }.associate { it.id to 2 }))), recorded)
     }
 
-    /** 明槓由打出那張牌的玩家付 2 份底分。 */
+    /** 明槓由打出那張牌的玩家付 2 份底分，以刮風為收付原因。 */
     @Test
     fun `open kan collects two from the discarder`() {
         val state = table(player(Wind.SOUTH))
@@ -98,6 +100,7 @@ class SichuanRuleModuleTest {
         val scoring = module.createActionScoringPolicy().resolve(scoringContext(state, GameAction.Kan(GameAction.KanType.OPEN_KAN, tile(Tile.Suit.Dot, 1).id, emptyList()), discarder))!!
 
         assertEquals(mapOf(discarder to -2, state.players[1].id to 2), scoring.scoreDeltas)
+        assertEquals(SichuanSettlementIds.KAN_WIND, scoring.reasonId)
     }
 
     /** 用剛摸到的牌加槓時其他三家各付 1 份底分；用早就在手上的牌加槓不收。 */

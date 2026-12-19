@@ -124,6 +124,7 @@ private fun HistoryReplayFact.toDto(registries: NetworkDtoConverter): HistoryRep
         actorSeat = actorSeat,
         actionType = actionType,
         extensionTypeId = extensionTypeId,
+        reasonId = reasonId,
         scoreDeltasBySeat = scoreDeltasBySeat,
         potDeposit = potDeposit,
     )

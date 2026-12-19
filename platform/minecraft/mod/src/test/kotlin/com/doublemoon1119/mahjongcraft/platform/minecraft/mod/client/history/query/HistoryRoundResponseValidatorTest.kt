@@ -174,25 +174,26 @@ class HistoryRoundResponseValidatorTest {
         assertEquals(HistoryRoundValidationError.SEAT_INDEX_INVALID, assertIs<HistoryRoundValidationResult.Invalid>(validate(choice(seat = 1))).reason)
     }
 
-    /** 動作即時收付的行為者或增減座位不存在時拒絕事件頁。 */
+    /** 動作即時收付的行為者或增減座位不存在、或收付原因不是命名空間識別碼時拒絕事件頁。 */
     @Test
     fun `action scored facts must reference existing seats`() {
         val request = HistoryRoundEventsRequestDto("request", TEST_MATCH_ID, roundNumber = 1, scope = HistoryQueryScopeDto.OWN, startTransactionIndex = 0, limit = 20)
         val facts = mapOf(
-            HistoryReplayFactDto.ActionScored(HistoryFactTypeKeys.ACTION_SCORED, 0, "kan", null, mapOf(0 to 1000), -1000) to true,
-            HistoryReplayFactDto.ActionScored(HistoryFactTypeKeys.ACTION_SCORED, 3, "kan", null, mapOf(0 to 1000), -1000) to false,
-            HistoryReplayFactDto.ActionScored(HistoryFactTypeKeys.ACTION_SCORED, 0, "kan", null, mapOf(3 to 1000), -1000) to false,
+            HistoryReplayFactDto.ActionScored(HistoryFactTypeKeys.ACTION_SCORED, 0, "kan", null, "test:payment", mapOf(0 to 1000), -1000) to null,
+            HistoryReplayFactDto.ActionScored(HistoryFactTypeKeys.ACTION_SCORED, 3, "kan", null, "test:payment", mapOf(0 to 1000), -1000) to HistoryRoundValidationError.SEAT_INDEX_INVALID,
+            HistoryReplayFactDto.ActionScored(HistoryFactTypeKeys.ACTION_SCORED, 0, "kan", null, "test:payment", mapOf(3 to 1000), -1000) to HistoryRoundValidationError.SEAT_INDEX_INVALID,
+            HistoryReplayFactDto.ActionScored(HistoryFactTypeKeys.ACTION_SCORED, 0, "kan", null, "payment", mapOf(0 to 1000), -1000) to HistoryRoundValidationError.CONTENT_MISMATCH,
         )
-        facts.forEach { (fact, valid) ->
+        facts.forEach { (fact, expectedError) ->
             val result = HistoryRoundResponseValidator.validateEvents(
                 request = request,
                 response = HistoryRoundEventsResponseDto("request", TEST_MATCH_ID, 1, 0, events(fact = fact), errorCode = null),
             )
 
-            if (valid) {
+            if (expectedError == null) {
                 assertIs<HistoryRoundValidationResult.Success<*>>(result)
             } else {
-                assertEquals(HistoryRoundValidationError.SEAT_INDEX_INVALID, assertIs<HistoryRoundValidationResult.Invalid>(result).reason)
+                assertEquals(expectedError, assertIs<HistoryRoundValidationResult.Invalid>(result).reason)
             }
         }
     }

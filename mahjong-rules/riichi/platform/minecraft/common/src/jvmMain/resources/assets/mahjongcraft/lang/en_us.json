@@ -80,6 +80,7 @@
   "mahjongcraft.riichi.message.wall_exhausted": "The wall has been exhausted",
   "mahjongcraft.riichi.outcome.dealer_top_finish": "Dealer finished top, meeting the end condition",
   "mahjongcraft.riichi.outcome.nagashi_mangan": "Nagashi Mangan",
+  "mahjongcraft.riichi.payment.riichi_stick": "Riichi stick",
   "mahjongcraft.riichi.room.config.description": "Japanese riichi mahjong settings.",
   "mahjongcraft.riichi.room.config.field.allow_open_tanyao": "Open Tanyao",
   "mahjongcraft.riichi.room.config.field.allow_open_tanyao.description": "Allow Tanyao with an open hand.",

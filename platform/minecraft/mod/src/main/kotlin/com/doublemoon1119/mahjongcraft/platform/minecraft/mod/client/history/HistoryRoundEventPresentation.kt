@@ -207,15 +207,21 @@ internal class HistoryRoundEventPresenter(
                 text = when {
                     potDeposit > 0 -> Component.translatable(
                         MinecraftHistoryScreenKeys.ROUND_ACTION_SCORED_POT_DEPOSIT,
+                        indicatorTexts.resolve(PublicPlayerIndicator(reasonId)).first,
                         actionText(ruleId, actionType, extensionTypeId),
                         potDeposit,
                     )
                     potDeposit < 0 -> Component.translatable(
                         MinecraftHistoryScreenKeys.ROUND_ACTION_SCORED_POT_WITHDRAWAL,
+                        indicatorTexts.resolve(PublicPlayerIndicator(reasonId)).first,
                         actionText(ruleId, actionType, extensionTypeId),
                         -potDeposit.toLong(),
                     )
-                    else -> Component.translatable(MinecraftHistoryScreenKeys.ROUND_ACTION_SCORED, actionText(ruleId, actionType, extensionTypeId))
+                    else -> Component.translatable(
+                        MinecraftHistoryScreenKeys.ROUND_ACTION_SCORED,
+                        indicatorTexts.resolve(PublicPlayerIndicator(reasonId)).first,
+                        actionText(ruleId, actionType, extensionTypeId),
+                    )
                 },
                 actorSeat = actorSeat,
                 directTiles = emptyList(),
@@ -317,7 +323,7 @@ internal class HistoryRoundEventPresenter(
     private fun HistoryReplayFactDto.identifiers(): List<String> = (
         listOf(typeKey) + when (this) {
             is HistoryReplayFactDto.KnownAction -> listOfNotNull(actionType, extensionTypeId)
-            is HistoryReplayFactDto.ActionScored -> listOfNotNull(actionType, extensionTypeId)
+            is HistoryReplayFactDto.ActionScored -> listOfNotNull(actionType, extensionTypeId, reasonId)
             is HistoryReplayFactDto.Reaction -> listOfNotNull(actionType)
             is HistoryReplayFactDto.RuleDecision -> listOfNotNull(stepId, optionId, nextStepId)
             is HistoryReplayFactDto.TileReplacementRound -> emptyList()

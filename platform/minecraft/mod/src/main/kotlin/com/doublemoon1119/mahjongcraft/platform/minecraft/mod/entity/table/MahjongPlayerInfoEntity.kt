@@ -237,6 +237,7 @@ class MahjongPlayerInfoEntity(
  * @property delta 點數增減。
  * @property startGameTime 開始顯示的遊戲時間。
  * @property endGameTime 停止顯示的遊戲時間。
+ * @property reasonId 收付原因的識別碼。
  */
 @Serializable
 internal data class ScoreChangeDto(
@@ -244,13 +245,14 @@ internal data class ScoreChangeDto(
     val delta: Int,
     val startGameTime: Long,
     val endGameTime: Long,
+    val reasonId: String,
 ) {
     /**
      * 還原領域資料。數值不合法時略過該筆。
      *
      * @return 有效的分數增減。資料無效時為 `null`。
      */
-    fun toDomain(): MahjongPlayerScoreChange? = runCatching { MahjongPlayerScoreChange(seatIndex, delta, startGameTime, endGameTime) }.getOrNull()
+    fun toDomain(): MahjongPlayerScoreChange? = runCatching { MahjongPlayerScoreChange(seatIndex, delta, startGameTime, endGameTime, reasonId) }.getOrNull()
 
     companion object {
         /**
@@ -259,7 +261,7 @@ internal data class ScoreChangeDto(
          * @param value 要轉換的分數增減。
          * @return 可序列化的分數增減。
          */
-        fun fromDomain(value: MahjongPlayerScoreChange) = ScoreChangeDto(value.seatIndex, value.delta, value.startGameTime, value.endGameTime)
+        fun fromDomain(value: MahjongPlayerScoreChange) = ScoreChangeDto(value.seatIndex, value.delta, value.startGameTime, value.endGameTime, value.reasonId)
     }
 }
 

@@ -54,6 +54,7 @@ internal class HistoryCardRowRenderer(
         var tooltip: List<Component>? = null
         when (row) {
             is HistoryCardRow.TextLine -> {
+                row.bulletIndent?.let { context.drawString(textRenderer, HistoryCardStyle.SEAT_LINE_BULLET, left + it, y, row.color) }
                 row.participant?.let { session.participants.render(it, context, left + row.portraitIndent, FormScreenLayout.iconTopCenteredOnText(y, PORTRAIT_SIZE), PORTRAIT_SIZE, matchId = matchId()) }
                 context.drawString(textRenderer, row.text, left + row.indent, y, row.color)
                 if (hovered && mouseY >= y && mouseY < y + row.height) tooltip = row.tooltip

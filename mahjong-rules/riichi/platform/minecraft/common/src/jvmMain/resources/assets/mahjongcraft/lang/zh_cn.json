@@ -80,6 +80,7 @@
   "mahjongcraft.riichi.message.wall_exhausted": "牌山已摸尽",
   "mahjongcraft.riichi.outcome.dealer_top_finish": "庄家以第一名符合终局条件",
   "mahjongcraft.riichi.outcome.nagashi_mangan": "流局满贯",
+  "mahjongcraft.riichi.payment.riichi_stick": "立直棒",
   "mahjongcraft.riichi.room.config.description": "日本立直麻将设置",
   "mahjongcraft.riichi.room.config.field.allow_open_tanyao": "食断",
   "mahjongcraft.riichi.room.config.field.allow_open_tanyao.description": "允许副露后成立断幺九",
