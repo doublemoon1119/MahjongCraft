@@ -3,12 +3,13 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.set
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.UprightPanelFacing
 import net.minecraft.client.Camera
+import net.minecraft.client.Minecraft
 import net.minecraft.world.phys.Vec3
 import kotlin.math.abs
 import kotlin.math.sqrt
 
 /**
- * 找出準星落在結算面板上哪一點，用來決定玩家正看著排名的哪一行。
+ * 找出準星落在結算面板上哪一點，用來決定玩家正看著排名的哪一行。只有本機玩家蹲下時才算在看，見 [inspecting]。
  *
  * 面板直立、水平轉向鏡頭的位置，見 [UprightPanelFacing]；這裡求準星射線與面板平面的交點。
  */
@@ -24,6 +25,13 @@ object SettlementPanelGaze {
 
     /** 世界的正上方。 */
     private val WORLD_UP = DiceAnimationVector(0.0, 1.0, 0.0)
+
+    /**
+     * 本機玩家是否正蹲下仔細看。面板很大，只是轉頭經過不算在看，免得明細區停住或跳到掃過的那一行。
+     *
+     * @return 本機玩家按著蹲下時為 true。
+     */
+    fun inspecting(): Boolean = Minecraft.getInstance().player?.isShiftKeyDown == true
 
     /**
      * 準星在面板上的位置，以面板的文字座標表示：x 往右、y 往下，原點在面板原點。

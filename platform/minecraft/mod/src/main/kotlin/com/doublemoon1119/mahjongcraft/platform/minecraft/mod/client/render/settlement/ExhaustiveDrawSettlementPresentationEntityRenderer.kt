@@ -138,7 +138,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         val raise = SettlementPanelLift.raise(sharedPanelBottom, ExhaustiveDrawSettlementPresentationEntity.STAGE_HEIGHT_ABOVE_TABLE + PANEL_ORIGIN_HEIGHT, TEXT_SCALE)
         val areaTop = FIRST_ROW_Y + entity.players.size * ROW_HEIGHT + SettlementPaymentBreakdown.AREA_GAP
         val focus = breakdownFocuses.getOrPut(entity) { SettlementBreakdownFocus() }
-        val gaze = SettlementPanelGaze.pointOnPanel(entityRenderDispatcher.camera, entity.getPosition(tickDelta).add(0.0, PANEL_ORIGIN_HEIGHT, 0.0), TEXT_SCALE)
+        val gaze = if (!SettlementPanelGaze.inspecting()) null else SettlementPanelGaze.pointOnPanel(entityRenderDispatcher.camera, entity.getPosition(tickDelta).add(0.0, PANEL_ORIGIN_HEIGHT, 0.0), TEXT_SCALE)
         val gazePoint = gaze?.let { (x, y) -> x to y + raise }
         val gazed = SettlementPanelGaze.rowAt(
             point = gazePoint,
