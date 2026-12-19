@@ -1,0 +1,29 @@
+{
+  "parent": "mahjongcraft:sichuan/root",
+  "display": {
+    "icon": {
+      "item": "mahjongcraft:mahjong_tile",
+      "nbt": "{tile:\"m7\"}"
+    },
+    "title": {
+      "translate": "mahjongcraft.sichuan.fan.full_flush_seven_pairs"
+    },
+    "description": {
+      "translate": "advancements.mahjongcraft.sichuan.full_flush_seven_pairs.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "achieved": {
+      "trigger": "mahjongcraft:mahjong_achievement",
+      "conditions": {
+        "achievements": [
+          "mahjongcraft:sichuan/full_flush_seven_pairs"
+        ]
+      }
+    }
+  }
+}

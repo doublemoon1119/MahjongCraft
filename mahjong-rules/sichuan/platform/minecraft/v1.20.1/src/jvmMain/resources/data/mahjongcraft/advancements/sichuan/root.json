@@ -1,0 +1,28 @@
+{
+  "display": {
+    "icon": {
+      "item": "mahjongcraft:red_mahjong_ruler"
+    },
+    "title": {
+      "translate": "mahjongcraft.sichuan.rule_name"
+    },
+    "description": {
+      "translate": "advancements.mahjongcraft.sichuan.root.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false,
+    "background": "minecraft:textures/block/bamboo_planks.png"
+  },
+  "criteria": {
+    "achieved": {
+      "trigger": "mahjongcraft:mahjong_achievement",
+      "conditions": {
+        "achievements": [
+          "mahjongcraft:sichuan/match_completed"
+        ]
+      }
+    }
+  }
+}

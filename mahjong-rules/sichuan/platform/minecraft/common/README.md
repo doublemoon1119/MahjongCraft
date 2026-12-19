@@ -10,8 +10,10 @@ extension that uses only the [rule](../../../rule/README.md) and the public
 
 - Room settings, round information, the names of the opening choices and settlement templates for the rule.
 - Where a player's won tiles appear in the round history, and the void suit marker on each seat.
+- The rule's achievements, decided from the fans of each win settlement.
 - The Minecraft extension that registers all of the above.
-- The rule's translations.
+- The rule's translations. The rule's advancements depend on the Minecraft version and live in the version
+  modules.
 
 ## Boundaries
 

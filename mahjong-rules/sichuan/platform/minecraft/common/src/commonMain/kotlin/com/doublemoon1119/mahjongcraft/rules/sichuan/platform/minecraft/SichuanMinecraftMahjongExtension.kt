@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.history.v0.History
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PublicPlayerIndicatorDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PublicPlayerIndicatorDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.ExhaustiveDrawReasonDisplayNameRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.GameAchievementResolverRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.GameActionVocabularyRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.GameConfigPresentationRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.HistoryTileSetAsideDisplayRegistrar
@@ -49,10 +50,11 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanExhaust
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPublicIndicatorIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.achievement.SichuanAchievementResolver
 import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.catalogue.SichuanCatalogueProvider
 import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.text.SichuanTranslationKeys
 
-/** 四川麻將在 Minecraft 的呈現：設定畫面、開局選擇與定缺標示、局況、已和的牌、結算番種與圖鑑。 */
+/** 四川麻將在 Minecraft 的呈現：設定畫面、開局選擇與定缺標示、局況、已和的牌、結算番種、圖鑑與進度。 */
 object SichuanMinecraftMahjongExtension : MinecraftMahjongExtension {
     override val id: String = MahjongCraftMetadata.id("sichuan")
 
@@ -127,6 +129,11 @@ object SichuanMinecraftMahjongExtension : MinecraftMahjongExtension {
         }
         registry.register(WinSettlementDetailTextFormatterDefinition(SichuanWinSettlementIds.FAN_FIELD, SichuanWinSettlementDetailTexts.fanText))
         registry.register(WinSettlementDetailTextFormatterDefinition(SichuanWinSettlementIds.FAN_TOTAL_FIELD, SichuanWinSettlementDetailTexts.fanTotalText))
+    }
+
+    /** 依正式結算的番種判定四川麻將專屬進度。 */
+    override fun registerGameAchievementResolvers(registry: GameAchievementResolverRegistrar) {
+        registry.register(SichuanAchievementResolver())
     }
 
     override fun registerGameConfigPresentations(registry: GameConfigPresentationRegistrar) {

@@ -78,6 +78,7 @@ includeResourcesOf(":mahjong-rules:taiwan:mahjong-rules-taiwan-minecraft-common"
 includeResourcesOf(":mahjong-rules:sichuan:mahjong-rules-sichuan-minecraft-common", "src/jvmMain")
 includeResourcesOf(":mahjong-rules:riichi:mahjong-rules-riichi-minecraft-v1.20.1", "src/jvmMain")
 includeResourcesOf(":mahjong-rules:taiwan:mahjong-rules-taiwan-minecraft-v1.20.1", "src/jvmMain")
+includeResourcesOf(":mahjong-rules:sichuan:mahjong-rules-sichuan-minecraft-v1.20.1", "src/jvmMain")
 includeSourcesOf(":minecraft_v1.20.1_mod")
 // 各正式載入器共用的組裝測試；本模組提供自己的伺服器端服務組合。
 includeTestSourcesOf(":minecraft_v1.20.1_mod", "src/loaderTest/kotlin")

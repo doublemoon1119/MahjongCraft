@@ -1,0 +1,29 @@
+{
+  "parent": "mahjongcraft:sichuan/root",
+  "display": {
+    "icon": {
+      "item": "mahjongcraft:mahjong_tile",
+      "nbt": "{tile:\"m1\"}"
+    },
+    "title": {
+      "translate": "mahjongcraft.sichuan.fan.heavenly_win"
+    },
+    "description": {
+      "translate": "advancements.mahjongcraft.sichuan.heavenly_win.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "achieved": {
+      "trigger": "mahjongcraft:mahjong_achievement",
+      "conditions": {
+        "achievements": [
+          "mahjongcraft:sichuan/heavenly_win"
+        ]
+      }
+    }
+  }
+}

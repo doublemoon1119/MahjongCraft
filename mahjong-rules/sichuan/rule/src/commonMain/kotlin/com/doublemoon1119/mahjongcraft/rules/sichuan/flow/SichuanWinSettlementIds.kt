@@ -35,6 +35,9 @@ object SichuanWinSettlementIds {
         SichuanFanType.EARTHLY_WIN to MahjongCraftMetadata.id("sichuan/fan/earthly_win"),
     )
 
+    /** 由條目 ID 反查番種。 */
+    private val FAN_BY_ID: Map<String, SichuanFanType> = FAN_IDS.entries.associate { (type, id) -> id to type }
+
     /** 全部番種的條目 ID，依番種宣告順序排列。 */
     val ALL_FAN_IDS: List<String> = SichuanFanType.entries.map { FAN_IDS.getValue(it) }
 
@@ -45,4 +48,12 @@ object SichuanWinSettlementIds {
      * @return 番種的 namespaced 條目 ID。
      */
     fun fan(type: SichuanFanType): String = FAN_IDS.getValue(type)
+
+    /**
+     * 由條目 ID 取得番種。
+     *
+     * @param id 條目 ID。
+     * @return 對應的番種。不是番種的條目時為 null。
+     */
+    fun fanType(id: String): SichuanFanType? = FAN_BY_ID[id]
 }
