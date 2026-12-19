@@ -872,7 +872,9 @@ internal class HistoryReplayScreen(
     private fun renderSettlement(context: GuiGraphics, replay: HistoryBrowseReplayState?, mouseX: Int, mouseY: Int): List<Component>? {
         val scene = layout.scene
         val bottom = layout.controlBar?.y ?: scene.bottom
-        val showing = !tableScene.animating && settlementCard.available(replay)
+        val available = settlementCard.available(replay)
+        // 展開的卡片在牌移動時讓開，不擋住動畫；收起時的按鈕一直留著，不隨每一步的動畫閃爍。
+        val showing = !tableScene.animating && available
         val tooltip = if (showing) settlementCard.render(context, scene, bottom, replay, mouseX, mouseY) else null
         val card = settlementCard.bounds.takeIf { showing }
         settlementHideButton.visible = card != null
@@ -881,7 +883,7 @@ internal class HistoryReplayScreen(
             settlementHideButton.x = it.right - SETTLEMENT_BUTTON_MARGIN - settlementHideButton.width
             settlementHideButton.y = it.y + SETTLEMENT_BUTTON_MARGIN
         }
-        settlementShowButton.visible = showing && settlementCard.collapsed
+        settlementShowButton.visible = available && settlementCard.collapsed
         settlementShowButton.width = settlementButtonWidth(settlementShowButton, scene.width - SETTLEMENT_BUTTON_MARGIN * 2)
         settlementShowButton.x = scene.x + (scene.width - settlementShowButton.width) / 2
         settlementShowButton.y = bottom - SETTLEMENT_BUTTON_MARGIN * 2 - settlementShowButton.height

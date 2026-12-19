@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.action.MinecraftKanAct
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.GameActionVocabulary
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.GameActionVocabularyDefaultDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.decision.v0.RuleDecisionDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.history.v0.HistoryTileReplacementDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.ExhaustiveDrawReasonDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.ExhaustiveDrawSettlementStatusLabels
@@ -68,6 +69,10 @@ class HistoryRoundEventPresentationTest {
             MinecraftHistoryScreenKeys.ROUND_UNKNOWN_FACT to 0,
             MinecraftHistoryScreenKeys.RULE_DECISION_NEXT to 0,
             MinecraftHistoryScreenKeys.RULE_DECISION_STEP to 1,
+            MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_STARTED to 1,
+            MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_SUBMITTED to 1,
+            MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_COMPLETED to 1,
+            MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_NEXT to 2,
         )
         listOf("en_us", "zh_tw", "zh_cn", "ja_jp").forEach { language ->
             val entries = mergedJsonResource("assets/mahjongcraft/lang/$language.json")
@@ -357,6 +362,43 @@ class HistoryRoundEventPresentationTest {
         val fact = presenter().present(events(HistoryReplayFactDto.RuleDecision(HistoryFactTypeKeys.RULE_DECISION_AUTOMATIC_RESOLVED, RuleDecisionTimingDto.ROUND_START, "custom:step", 0, "custom:next", null, null, false)), null).transactions.single().facts.single()
         assertEquals(MinecraftHistoryScreenKeys.RULE_DECISION_NEXT, ((fact.text.contents as TranslatableContents).args[1] as Component).string)
         assertTrue("custom:next" in fact.identifiers)
+    }
+
+    /** 規則登記了步驟名稱時，各階段以步驟名稱描述，不顯示步驟編號。 */
+    @Test
+    fun `rule decision steps with registered names use the step name`() {
+        val presenter = HistoryRoundEventPresenter(
+            actionVocabulary = GameActionVocabularyRegistryImpl(),
+            exhaustiveDrawReasons = ExhaustiveDrawReasonDisplayNameRegistryImpl(),
+            roundOutcomes = RoundOutcomeDisplayNameRegistryImpl(),
+            ruleDecisionNames = RuleDecisionDisplayNameRegistryImpl().apply {
+                register(RuleDecisionDisplayNameDefinition("test:exchange", "test.exchange"))
+                register(RuleDecisionDisplayNameDefinition("test:void", "test.void"))
+            },
+            setAsideDisplays = HistoryTileSetAsideDisplayRegistryImpl(),
+            ruleWordings = RuleWordingRegistryImpl().also(BuiltInMinecraftMahjongExtension::registerRuleWordings),
+        )
+
+        fun text(typeKey: String, stepId: String, nextStepId: String?): TranslatableContents = presenter.present(
+            events = events(HistoryReplayFactDto.RuleDecision(typeKey, RuleDecisionTimingDto.ROUND_START, stepId, 0, nextStepId, null, null, false)),
+            ruleId = null,
+        ).transactions.single().facts.single().text.contents as TranslatableContents
+
+        fun TranslatableContents.argKeys(): List<String> = args.map { ((it as Component).contents as TranslatableContents).key }
+
+        val started = text(HistoryFactTypeKeys.RULE_DECISION_STARTED, "test:exchange", null)
+        assertEquals(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_STARTED, started.key)
+        assertEquals(listOf("test.exchange"), started.argKeys())
+        val submitted = text(HistoryFactTypeKeys.RULE_DECISION_SUBMITTED, "test:exchange", null)
+        assertEquals(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_SUBMITTED, submitted.key)
+        val next = text(HistoryFactTypeKeys.RULE_DECISION_AUTOMATIC_RESOLVED, "test:exchange", "test:void")
+        assertEquals(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_NEXT, next.key)
+        assertEquals(listOf("test.exchange", "test.void"), next.argKeys())
+        val unnamedNext = text(HistoryFactTypeKeys.RULE_DECISION_AUTOMATIC_RESOLVED, "test:exchange", "custom:unnamed")
+        assertEquals(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_COMPLETED, unnamedNext.key)
+        val last = text(HistoryFactTypeKeys.RULE_DECISION_AUTOMATIC_RESOLVED, "test:void", null)
+        assertEquals(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_COMPLETED, last.key)
+        assertEquals(MinecraftHistoryScreenKeys.RULE_DECISION, text(HistoryFactTypeKeys.RULE_DECISION_STARTED, "custom:unnamed", null).key)
     }
 
     /** 保存的內建分類使用本地化標籤，未知分類使用安全通用文字。 */

@@ -560,6 +560,18 @@ object MinecraftHistoryScreenKeys {
     /** 玩家已提交規則選擇。 */
     const val RULE_DECISION_SUBMITTED = "mahjongcraft.history_screen.round.rule_decision.submitted"
 
+    /** 有名稱的選擇步驟開始，例如「開始換三張」。 */
+    const val RULE_DECISION_NAMED_STARTED = "mahjongcraft.history_screen.round.rule_decision.named.started"
+
+    /** 玩家已在有名稱的選擇步驟中選好，例如「換三張：已選好」。 */
+    const val RULE_DECISION_NAMED_SUBMITTED = "mahjongcraft.history_screen.round.rule_decision.named.submitted"
+
+    /** 有名稱的選擇步驟完成，例如「定缺完成」。 */
+    const val RULE_DECISION_NAMED_COMPLETED = "mahjongcraft.history_screen.round.rule_decision.named.completed"
+
+    /** 有名稱的選擇步驟完成並接著另一個有名稱的步驟，例如「換三張完成，接著定缺」。 */
+    const val RULE_DECISION_NAMED_NEXT = "mahjongcraft.history_screen.round.rule_decision.named.next"
+
     /** 單局完成事件格式。 */
     const val ROUND_COMPLETION = "mahjongcraft.history_screen.round.completion"
 

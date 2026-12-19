@@ -234,6 +234,7 @@ internal class HistoryRoundEventPresenter(
                 source = this,
                 text = choiceLabelKey(ruleId, this)?.let(Component::translatable)
                     ?: replacementStartText(ruleId).takeIf { typeKey == HistoryFactTypeKeys.RULE_DECISION_STARTED && stepKey() in replacementSteps }
+                    ?: namedStepText(this)
                     ?: Component.translatable(
                         MinecraftHistoryScreenKeys.RULE_DECISION,
                         Component.translatable(MinecraftHistoryScreenKeys.RULE_DECISION_STEP, stepIndex + 1),
@@ -336,6 +337,24 @@ internal class HistoryRoundEventPresenter(
             else -> MinecraftHistoryScreenKeys.ROUND_UNKNOWN_FACT
         },
     )
+
+    /**
+     * 以規則登記的步驟名稱描述規則選擇狀態，例如「開始換三張」「換三張完成，接著定缺」。
+     *
+     * @param fact 規則選擇事實。
+     * @return 本地化文字。規則沒有登記這個步驟的名稱，或事實種類未知時為 null。
+     */
+    private fun namedStepText(fact: HistoryReplayFactDto.RuleDecision): Component? {
+        val stepName = ruleDecisionNames.find(fact.stepId)?.let(Component::translatable) ?: return null
+        return when (fact.typeKey) {
+            HistoryFactTypeKeys.RULE_DECISION_STARTED -> Component.translatable(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_STARTED, stepName)
+            HistoryFactTypeKeys.RULE_DECISION_SUBMITTED -> Component.translatable(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_SUBMITTED, stepName)
+            HistoryFactTypeKeys.RULE_DECISION_AUTOMATIC_RESOLVED -> fact.nextStepId?.let(ruleDecisionNames::find)
+                ?.let { next -> Component.translatable(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_NEXT, stepName, Component.translatable(next)) }
+                ?: Component.translatable(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_COMPLETED, stepName)
+            else -> null
+        }
+    }
 
     /**
      * 依記錄種類描述規則選擇狀態，不將尚未開始推進的事件誤判為準備完成。
