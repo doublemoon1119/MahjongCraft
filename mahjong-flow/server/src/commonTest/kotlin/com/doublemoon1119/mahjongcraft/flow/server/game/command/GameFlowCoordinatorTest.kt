@@ -2844,6 +2844,23 @@ class GameFlowCoordinatorTest {
         assertNotNull(winner.components[BuiltInPlayerComponents.WINNER_HAND])
     }
 
+    /** 胡牌當下不倒牌、結算留到本局結束的胡牌，到時候的結算仍列出贏家胡牌當下的手牌。 */
+    @Test
+    fun `test a win settled at the round end lists the winner hand even without a reveal`() = runTest {
+        val fixtures = runContinuingWinTsumo(
+            winnerId = Uuid.random(),
+            otherId = Uuid.random(),
+            winningTile = FakeIdentifiedTileFactory.create(Tile.Honor.Red),
+            settlementDetail = ContinuingWinSettlementDetail.DETAILS_AT_ROUND_END,
+            revealsWinnerHands = false,
+        )
+
+        val published = fixtures.presentationPublisher.getPublishedWinPresentations(gameId).single()
+        assertFalse(published.celebration.revealsWinnerHands, "The table still keeps the winner hand standing.")
+        val deferred = assertNotNull(fixtures.gameRepo.getGame(gameId)).deferredWinSettlements.single()
+        assertTrue(deferred.winners.all { it.standingTileIds.isNotEmpty() })
+    }
+
     // 234m 567m 234p 567p 5s（斷么九，13 張立牌）——一般役，**不是**役滿，因此不會有 showcase cue。
     private val tanyaoTiles = listOf(
         Tile.Numeric(Tile.Suit.Character, 2), Tile.Numeric(Tile.Suit.Character, 3), Tile.Numeric(Tile.Suit.Character, 4),

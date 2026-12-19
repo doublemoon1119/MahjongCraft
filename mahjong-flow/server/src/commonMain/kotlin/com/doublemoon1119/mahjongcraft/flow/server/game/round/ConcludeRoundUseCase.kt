@@ -159,8 +159,9 @@ class ConcludeRoundUseCase(
                 // 下一位摸不到牌時本局接著以牌牆摸完結束，這次胡牌的結算整個留到本局結束時一起呈現。
                 val wallExhausted = continuedState.tileWall.draw().tile == null
                 val keepsSettlement = wallExhausted || directive.settlementDetail == ContinuingWinSettlementDetail.DETAILS_AT_ROUND_END
+                // 本局結束時已不需要替繼續打的贏家保密，留到那時的結算列出胡牌當下的手牌；只有規則選擇不攤牌的和牌照舊。
                 val deferred = game.concludedWinSettlement?.takeIf { keepsSettlement }?.shownAs(
-                    revealsWinnerHands = game.ruleDecisionWin?.revealsWinnerHands ?: directive.revealsWinnerHands,
+                    revealsWinnerHands = game.ruleDecisionWin?.revealsWinnerHands ?: true,
                     includesWinnerDetails = directive.settlementDetail != ContinuingWinSettlementDetail.SCORE_CHANGES_ONLY,
                 )
                 val continued = game.copy(
