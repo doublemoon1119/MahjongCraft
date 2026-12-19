@@ -58,6 +58,17 @@ internal fun sichuanGameConfigPresentation(): GameConfigPresentationDefinition =
             update = { config, afterWin -> config.withSichuan { copy(afterWin = afterWin) } },
         ),
         boolField(
+            id = SichuanGameConfigIds.FREE_DISCARD_AFTER_WIN,
+            category = RULE,
+            nameKey = SichuanGameConfigTranslationKeys.FREE_DISCARD_AFTER_WIN,
+            descriptionKey = SichuanGameConfigTranslationKeys.FREE_DISCARD_AFTER_WIN_DESCRIPTION,
+            read = { it.sichuan.freeDiscardAfterWin },
+            update = { config, enabled -> config.withSichuan { copy(freeDiscardAfterWin = enabled) } },
+        ).copy(
+            isEnabled = { it.sichuan.afterWin == SichuanAfterWin.BLOOD_FLOW },
+            disabledReasonTranslationKey = SichuanGameConfigTranslationKeys.FREE_DISCARD_AFTER_WIN_DISABLED,
+        ),
+        boolField(
             id = SichuanGameConfigIds.EXCHANGE_THREE,
             category = RULE,
             nameKey = SichuanGameConfigTranslationKeys.EXCHANGE_THREE,

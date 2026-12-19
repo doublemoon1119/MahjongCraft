@@ -52,6 +52,7 @@ class AutotestAutomaticControlsTest {
             revision = 1,
             supportedControlIds = CONTROLS,
             enabledControlIds = CONTROLS,
+            forcedControlIds = emptySet(),
         ),
     )
 

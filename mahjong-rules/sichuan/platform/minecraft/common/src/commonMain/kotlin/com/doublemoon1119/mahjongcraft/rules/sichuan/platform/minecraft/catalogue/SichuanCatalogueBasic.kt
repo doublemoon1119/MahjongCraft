@@ -97,7 +97,7 @@ internal enum class SichuanCatalogueBasic(
         slug = "after_win",
         nameKey = "mahjongcraft.sichuan.rule_catalogue.basics.after_win",
         descriptionKey = "mahjongcraft.sichuan.rule_catalogue.basics.after_win.description",
-        settingNameKeys = listOf(SichuanGameConfigTranslationKeys.AFTER_WIN),
+        settingNameKeys = listOf(SichuanGameConfigTranslationKeys.AFTER_WIN, SichuanGameConfigTranslationKeys.FREE_DISCARD_AFTER_WIN),
     ),
 
     /** 放過和牌。 */

@@ -118,6 +118,12 @@ class AutomaticControlCommand(
                     displayResolver.resolve(commandService.ruleModuleId(), result.controlId).label,
                 ),
             )
+            is ClientAutomaticControlCommandResult.Forced -> failure(
+                message = Component.translatable(
+                    MinecraftMessageKeys.AUTOMATIC_CONTROL_FORCED,
+                    displayResolver.resolve(commandService.ruleModuleId(), result.controlId).label,
+                ),
+            )
             is ClientAutomaticControlCommandResult.SaveFailed -> failure(
                 message = configSaveFailureMessage(
                     settingName = Component.translatable(MinecraftClientConfigScreenKeys.AUTO_SORT_HAND),

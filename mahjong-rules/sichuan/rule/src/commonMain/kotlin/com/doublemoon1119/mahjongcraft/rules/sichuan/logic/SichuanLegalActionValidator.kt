@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.rules.sichuan.logic
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
+import com.doublemoon1119.mahjongcraft.logic.base.Meld
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
@@ -24,10 +25,12 @@ import kotlin.uuid.Uuid
  * - 放過和牌後、到下次摸牌前，只能和番數比放過那次更高的牌。
  * - 加槓可以用剛摸進來的牌，也可以用早就在手上的牌。只能搶加槓，不能搶暗槓。
  * - 牌牆摸完後不能碰或槓。
+ * - 手牌已鎖住時（見 [SichuanWinnerHandLock]）照常可以和，不能碰、明槓；暗槓與加槓必須用到剛摸的牌，
+ *   而且槓前（摸牌前的手牌）與槓後（補牌前）聽的牌相同、不為空。
  *
- * @param config 規則設定。
+ * @property config 規則設定。
  */
-class SichuanLegalActionValidator(config: SichuanRuleConfig) : LegalActionValidator {
+class SichuanLegalActionValidator(private val config: SichuanRuleConfig) : LegalActionValidator {
     private val shantenCalculator = SichuanShantenCalculator(sevenPairs = config.sevenPairs)
     private val winEvaluation = SichuanWinEvaluation(config)
 
@@ -37,6 +40,7 @@ class SichuanLegalActionValidator(config: SichuanRuleConfig) : LegalActionValida
         val incomingTile = context.incomingTile
         val wallHasMoreTiles = tableState.tileWall.remainingCount > 0
         val voidSuit = player.components[SichuanPlayerComponents.VOID_SUIT]
+        val locked = SichuanWinnerHandLock.isLocked(config, tableState, context.player)
         val legalActions = mutableListOf<GameAction>()
 
         if (context.sourceDirection == RelativeDirection.Self) {
@@ -44,7 +48,10 @@ class SichuanLegalActionValidator(config: SichuanRuleConfig) : LegalActionValida
                 if (canWin(tableState, player, context.handWithIncoming, incomingTile, discarderId = null, isRobbingKan = false)) {
                     legalActions += GameAction.Tsumo
                 }
-                if (wallHasMoreTiles) legalActions += selfKanActions(context.handWithIncoming, incomingTile, voidSuit)
+                if (wallHasMoreTiles) {
+                    val kans = selfKanActions(context.handWithIncoming, incomingTile, voidSuit)
+                    legalActions += if (locked) kans.filter { keepsWaits(context.handBeforeIncoming, context.handWithIncoming, incomingTile, it) } else kans
+                }
             }
         } else if (incomingTile != null && context.sourceAction !is GameAction.Extension) {
             val sourceAction = context.sourceAction
@@ -55,7 +62,7 @@ class SichuanLegalActionValidator(config: SichuanRuleConfig) : LegalActionValida
             ) {
                 legalActions += GameAction.Ron(incomingTile.id)
             }
-            if (!isRobbing && wallHasMoreTiles && !isVoid(incomingTile.tile, voidSuit)) {
+            if (!locked && !isRobbing && wallHasMoreTiles && !isVoid(incomingTile.tile, voidSuit)) {
                 legalActions += claimActions(player, incomingTile)
             }
         }
@@ -97,7 +104,7 @@ class SichuanLegalActionValidator(config: SichuanRuleConfig) : LegalActionValida
      * @param voidSuit 定缺的花色。
      * @return 暗槓與加槓動作。
      */
-    private fun selfKanActions(handWithIncoming: Hand, incomingTile: IdentifiedTile, voidSuit: Tile.Suit?): List<GameAction> {
+    private fun selfKanActions(handWithIncoming: Hand, incomingTile: IdentifiedTile, voidSuit: Tile.Suit?): List<GameAction.Kan> {
         val standing = handWithIncoming.standingTiles.filterNot { isVoid(it.tile, voidSuit) }
         val closedKans = standing.groupBy { it.tile }
             .values
@@ -113,6 +120,53 @@ class SichuanLegalActionValidator(config: SichuanRuleConfig) : LegalActionValida
             .map { candidates -> candidates.firstOrNull { it.id == incomingTile.id } ?: candidates.first() }
             .map { GameAction.Kan(GameAction.KanType.ADDED_KAN, it.id, emptyList()) }
         return closedKans + addedKans
+    }
+
+    /**
+     * 手牌已鎖住時的槓是否合法：用到剛摸的牌，而且槓前與槓後聽的牌相同、不為空。聽的牌不算自己已經拿滿四張的牌，
+     * 例如加槓用掉第四張後，原本也聽的那張牌就不再算。
+     *
+     * @param handBeforeIncoming 摸牌前的手牌。
+     * @param handWithIncoming 含剛摸入牌的手牌。
+     * @param incomingTile 剛摸入的牌。
+     * @param kan 暗槓或加槓。
+     * @return 合法時為 true。
+     */
+    private fun keepsWaits(handBeforeIncoming: Hand, handWithIncoming: Hand, incomingTile: IdentifiedTile, kan: GameAction.Kan): Boolean {
+        val kanTileIds = setOf(kan.tileId) + kan.withTiles
+        if (incomingTile.id !in kanTileIds) return false
+        val before = liveWaits(handBeforeIncoming)
+        if (before.isEmpty()) return false
+        val standingAfter = handWithIncoming.standingTiles.filterNot { it.id in kanTileIds }
+        val meldsAfter = if (kan.type == GameAction.KanType.CLOSED_KAN) {
+            handWithIncoming.melds + Meld(
+                type = MeldType.ClosedKan,
+                tiles = handWithIncoming.standingTiles.filter { it.id in kanTileIds },
+                sourceDirection = RelativeDirection.Self,
+                publiclyRevealedTileIds = emptySet(),
+                faceDownTileIds = emptySet(),
+            )
+        } else {
+            handWithIncoming.melds
+        }
+        val meldsAfterKan = if (kan.type == GameAction.KanType.ADDED_KAN) {
+            val added = handWithIncoming.standingTiles.first { it.id == kan.tileId }
+            meldsAfter.map { meld -> if (meld.type == MeldType.Pon && meld.tiles.first().tile == added.tile) meld.copy(tiles = meld.tiles + added) else meld }
+        } else {
+            meldsAfter
+        }
+        return liveWaits(Hand(tiles = standingAfter, melds = meldsAfterKan)) == before
+    }
+
+    /**
+     * 手牌聽的牌，去掉自己的立牌與副露已經拿滿四張的牌。
+     *
+     * @param hand 不含和牌張的手牌。
+     * @return 還可能摸到或別人打出的聽牌。
+     */
+    private fun liveWaits(hand: Hand): Set<Tile> {
+        val held = (hand.standingTiles + hand.melds.flatMap { it.tiles }).groupingBy { it.tile }.eachCount()
+        return waits(hand).filterTo(mutableSetOf()) { (held[it] ?: 0) < TILE_COPIES }
     }
 
     /**
@@ -144,3 +198,6 @@ class SichuanLegalActionValidator(config: SichuanRuleConfig) : LegalActionValida
     /** 判斷這張牌是否屬於定缺的花色。 */
     private fun isVoid(tile: Tile, voidSuit: Tile.Suit?): Boolean = voidSuit != null && (tile as? Tile.Numeric)?.suit == voidSuit
 }
+
+/** 每種牌的張數。 */
+private const val TILE_COPIES: Int = 4

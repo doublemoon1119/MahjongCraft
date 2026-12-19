@@ -8,7 +8,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.decision.PlayerActionCon
 import kotlin.uuid.Uuid
 
 /**
- * 將真人玩家啟用的本局自動操作轉換成下一個可執行命令。
+ * 將真人玩家本局生效的自動操作（自己啟用的與規則強制打開的）轉換成下一個可執行命令。
  *
  * @property evaluator 依玩家啟用的自動操作政策找出可立即執行的動作。
  * @property commandMapper 將動作與選牌轉換成命令。
@@ -31,7 +31,7 @@ class AutomaticDecisionDriver(
         val contexts = actionContextResolver.resolve(state)
         for ((playerId, context) in contexts) {
             if (game.isAi(playerId) || playerId in game.forcedAutoPlayPlayerIds) continue
-            if (game.enabledAutomaticControlIdsByPlayerId[playerId].isNullOrEmpty()) continue
+            if (!evaluator.hasAutomaticControls(game, playerId)) continue
             val immediate = evaluator.evaluate(game, playerId)?.immediateAction ?: continue
             val command = requireNotNull(
                 commandMapper.toCommand(context, immediate.action, immediate.selectedTileIds),

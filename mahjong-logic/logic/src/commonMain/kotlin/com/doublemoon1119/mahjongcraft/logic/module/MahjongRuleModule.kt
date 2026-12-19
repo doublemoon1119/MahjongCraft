@@ -112,6 +112,17 @@ interface MahjongRuleModule<T : MahjongRuleConfig> {
     fun createAutomaticControlPolicy(): AutomaticControlPolicy = NoOpAutomaticControlPolicy
 
     /**
+     * 規則替一位玩家強制打開的本局自動操作，例如和牌後只能打剛摸的牌時打開自動摸切。
+     *
+     * 強制打開的控制與玩家自己啟用的一起生效；強制期間玩家不能關閉，玩家保存的選擇不變。
+     *
+     * @param tableState 目前桌況。
+     * @param player 要判斷的玩家。
+     * @return 強制打開的控制 ID，必須屬於 [getSupportedAutomaticControlIds]。預設沒有。
+     */
+    fun forcedAutomaticControlIds(tableState: TableState, player: MahjongPlayer): Set<String> = emptySet()
+
+    /**
      * 建立整場對局的局位與終局 progression policy。
      *
      * 未覆寫的規則沿用 [MahjongRuleConfig.gameLength] 的固定局數，不啟用延長賽。

@@ -29,6 +29,21 @@ class ClientAutomaticControlDraftSessionTest {
         assertFalse(session.state().stale)
     }
 
+    /** 同修訂只改變規則強制打開的控制時，已修改的草稿照樣保留，也不算過期，但鎖住狀態跟著最新的權威狀態。 */
+    @Test
+    fun `forced controls follow the authority without touching a dirty draft`() {
+        val initial = snapshot(revision = 1L, enabled = emptySet())
+        val session = ClientAutomaticControlDraftSession(initial)
+        assertTrue(session.replaceDraft(setOf("test:auto")))
+
+        session.applySnapshot(initial.copy(forcedControlIds = setOf("test:auto")))
+
+        assertEquals(setOf("test:auto"), session.state().forcedControlIds)
+        assertEquals(setOf("test:auto"), session.state().enabledControlIds)
+        assertFalse(session.state().stale)
+        assertEquals(initial, session.state().baseline)
+    }
+
     /** 已修改草稿保留本地選擇，外部更新使其標記為過期。 */
     @Test
     fun `dirty session preserves draft and becomes stale on external update`() {

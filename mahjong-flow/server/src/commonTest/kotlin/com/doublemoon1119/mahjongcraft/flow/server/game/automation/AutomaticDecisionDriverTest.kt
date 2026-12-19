@@ -15,16 +15,21 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanAfterWin
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
+import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -159,6 +164,15 @@ class AutomaticDecisionDriverTest {
         assertEquals(player.id to GameCommand.Discard(drawn.id), driver.resolveNextAction())
     }
 
+    /** 規則強制打開自動摸切時，玩家沒有啟用任何控制也會立即打出剛摸的牌。 */
+    @Test
+    fun `test a rule forced auto tsumogiri discards without stored controls`() = runTest {
+        val drawn = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 5))
+        val (state, winner) = lockedSichuanWinner(drawn)
+
+        assertEquals(winner.id to GameCommand.Discard(drawn.id), createDriver(state = state, enabledControlIds = emptyMap()).resolveNextAction())
+    }
+
     /** 剛摸到的牌可以宣告暗槓時，自動摸切必須讓玩家自己決定。 */
     @Test
     fun `test auto tsumogiri keeps a closed kan choice with the player`() = runTest {
@@ -232,6 +246,21 @@ class AutomaticDecisionDriverTest {
         Tile.Numeric(Tile.Suit.Bamboo, 2),
         Tile.Numeric(Tile.Suit.Bamboo, 3),
     ).map(FakeIdentifiedTileFactory::create)
+
+    /**
+     * 血流成河、東家本局已榮和的四川桌況，東家剛摸到一張牌。
+     *
+     * @param drawn 東家剛摸到的牌。
+     * @return 桌況與東家。
+     */
+    private fun lockedSichuanWinner(drawn: IdentifiedTile): Pair<TableState, MahjongPlayer> {
+        val tiles = listOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 2, 3, 4, 9).map { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Character, it)) }
+        val winner = FakeMahjongPlayerFactory.create(Wind.EAST, hand = Hand(tiles = tiles, lastDrawn = drawn), discardPile = SichuanDiscardPile())
+            .copy(actionHistory = listOf(GameAction.Ron(Uuid.random())))
+        val others = listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(it, discardPile = SichuanDiscardPile()) }
+        val state = FakeTableStateFactory.create(players = listOf(winner) + others, config = SichuanRuleConfig(afterWin = SichuanAfterWin.BLOOD_FLOW))
+        return state to winner
+    }
 
     /**
      * 以指定桌況與啟用控制建立自動決策解析器。

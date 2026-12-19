@@ -4,14 +4,26 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.logic.base.GameAction
+import com.doublemoon1119.mahjongcraft.logic.base.Hand
+import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
+import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
+import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanAfterWin
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
+import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
+import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -93,6 +105,33 @@ class UpdatePlayerAutomaticControlsUseCaseTest {
         val saved = fixtures.gameRepository.getGame(game.id)
         assertEquals(5L, saved?.automaticControlRevision)
         assertEquals(enabledIds, saved?.enabledAutomaticControlIdsByPlayerId?.get(playerId))
+    }
+
+    /** 規則強制打開的控制列在快照裡，但不寫進玩家的選擇；玩家關掉它只改自己的選擇，強制照樣生效。 */
+    @Test
+    fun `forced controls stay out of the stored preferences`() = runTest {
+        val fixtures = Fixtures()
+        val drawn = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 5))
+        val (state, winner) = lockedSichuanWinner(drawn)
+        val game = Game(
+            tableState = state,
+            flowConfig = GameFlowConfig(),
+            enabledAutomaticControlIdsByPlayerId = mapOf(winner.id to setOf(BuiltInAutomaticControlIds.AUTO_TSUMOGIRI)),
+        )
+        fixtures.gameRepository.setGame(game)
+
+        val result = fixtures.useCase(
+            gameId = game.id,
+            playerId = winner.id,
+            expectedMatchId = game.matchId,
+            expectedRevision = 0L,
+            enabledControlIds = setOf(BuiltInAutomaticControlIds.AUTO_WIN),
+        )
+
+        val accepted = assertIs<UpdatePlayerAutomaticControlsResult.Accepted>(result)
+        assertEquals(setOf(BuiltInAutomaticControlIds.AUTO_WIN), accepted.snapshot.enabledControlIds)
+        assertEquals(setOf(BuiltInAutomaticControlIds.AUTO_TSUMOGIRI), accepted.snapshot.forcedControlIds)
+        assertEquals(setOf(BuiltInAutomaticControlIds.AUTO_WIN), fixtures.gameRepository.getGame(game.id)?.enabledAutomaticControlIdsByPlayerId?.get(winner.id))
     }
 
     /** 集合實際改變時以這一場的場次通知一次；未改變、過期、別場與被拒的更新都不通知。 */
@@ -301,5 +340,20 @@ class UpdatePlayerAutomaticControlsUseCaseTest {
             expected = AutomaticControlUpdateUnavailableReason.MATCH_OVER,
             actual = assertIs<UpdatePlayerAutomaticControlsResult.Unavailable>(finished).reason,
         )
+    }
+
+    /**
+     * 血流成河、東家本局已榮和的四川桌況，東家剛摸到一張牌。
+     *
+     * @param drawn 東家剛摸到的牌。
+     * @return 桌況與東家。
+     */
+    private fun lockedSichuanWinner(drawn: IdentifiedTile): Pair<TableState, MahjongPlayer> {
+        val tiles = listOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 2, 3, 4, 9).map { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Character, it)) }
+        val winner = FakeMahjongPlayerFactory.create(Wind.EAST, hand = Hand(tiles = tiles, lastDrawn = drawn), discardPile = SichuanDiscardPile())
+            .copy(actionHistory = listOf(GameAction.Ron(Uuid.random())))
+        val others = listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(it, discardPile = SichuanDiscardPile()) }
+        val state = FakeTableStateFactory.create(players = listOf(winner) + others, config = SichuanRuleConfig(afterWin = SichuanAfterWin.BLOOD_FLOW))
+        return state to winner
     }
 }

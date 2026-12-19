@@ -728,6 +728,7 @@
   "mahjongcraft.message.ai_strategy_not_found": "That AI strategy doesn't exist",
   "mahjongcraft.message.ai_strategy_random": "Plays Randomly",
   "mahjongcraft.message.ai_strategy_unchanged": "AI player %s is already using the %s strategy",
+  "mahjongcraft.message.automatic_control_forced": "%s is turned on by the rules right now and cannot be changed",
   "mahjongcraft.message.automatic_control_not_applied": "The automatic-control update did not take effect; run the command again",
   "mahjongcraft.message.automatic_control_pending": "Another automatic-control update is awaiting server confirmation",
   "mahjongcraft.message.automatic_control_preference_sync_failed": "The preference was saved locally but could not be synchronized with the server",

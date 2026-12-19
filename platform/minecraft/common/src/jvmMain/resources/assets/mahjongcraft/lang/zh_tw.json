@@ -728,6 +728,7 @@
   "mahjongcraft.message.ai_strategy_not_found": "找不到這個 AI 策略",
   "mahjongcraft.message.ai_strategy_random": "隨機出牌",
   "mahjongcraft.message.ai_strategy_unchanged": "AI 玩家 %s 已經是使用「%s」策略了",
+  "mahjongcraft.message.automatic_control_forced": "%s 目前由規則強制開啟，無法更改",
   "mahjongcraft.message.automatic_control_not_applied": "自動操作更新沒有生效，請重新執行指令",
   "mahjongcraft.message.automatic_control_pending": "已有另一筆自動操作更新正在等待伺服器確認",
   "mahjongcraft.message.automatic_control_preference_sync_failed": "偏好已保存在本機，但無法同步至伺服器",

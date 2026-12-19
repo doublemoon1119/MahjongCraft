@@ -56,6 +56,15 @@ object SichuanGameConfigTranslationKeys {
     /** 放過和牌限制的說明。 */
     const val PASSED_WIN_RESTRICTION_DESCRIPTION: String = "mahjongcraft.sichuan.room.config.passed_win_restriction.description"
 
+    /** 和牌後換牌的名稱。 */
+    const val FREE_DISCARD_AFTER_WIN: String = "mahjongcraft.sichuan.room.config.free_discard_after_win"
+
+    /** 和牌後換牌的說明。 */
+    const val FREE_DISCARD_AFTER_WIN_DESCRIPTION: String = "mahjongcraft.sichuan.room.config.free_discard_after_win.description"
+
+    /** 和牌後換牌只在血流成河可以設定的原因。 */
+    const val FREE_DISCARD_AFTER_WIN_DISABLED: String = "mahjongcraft.sichuan.room.config.free_discard_after_win.disabled"
+
     /** 呼叫轉移的名稱。 */
     const val KAN_TRANSFER: String = "mahjongcraft.sichuan.room.config.kan_transfer"
 

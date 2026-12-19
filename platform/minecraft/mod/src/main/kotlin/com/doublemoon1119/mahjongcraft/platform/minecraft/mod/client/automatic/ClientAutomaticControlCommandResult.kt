@@ -19,6 +19,13 @@ sealed interface ClientAutomaticControlCommandResult {
     ) : ClientAutomaticControlCommandResult
 
     /**
+     * 規則目前強制打開這項控制，玩家不能更改，未產生寫入或網路請求。
+     *
+     * @property controlId 控制 ID。
+     */
+    data class Forced(val controlId: String) : ClientAutomaticControlCommandResult
+
+    /**
      * 控制已是要求的狀態，未產生寫入或網路請求。
      *
      * @property controlId 控制 ID。

@@ -370,7 +370,7 @@ class ClientTableViewReceiverTest {
     )
 
     /** 本人自動操作的快照。 */
-    private fun controlSnapshot(tableId: Uuid) = AutomaticControlSnapshotDto(tableId.toString(), MATCH_ID.toString(), "mahjongcraft:riichi", 1L, emptySet(), emptySet())
+    private fun controlSnapshot(tableId: Uuid) = AutomaticControlSnapshotDto(tableId.toString(), MATCH_ID.toString(), "mahjongcraft:riichi", 1L, emptySet(), emptySet(), emptySet())
 
     /** 記錄開關的畫面動作。 */
     private class RecordingScreens : ClientTableScreens {

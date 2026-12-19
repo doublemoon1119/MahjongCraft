@@ -728,6 +728,7 @@
   "mahjongcraft.message.ai_strategy_not_found": "その AI 戦略は存在しません",
   "mahjongcraft.message.ai_strategy_random": "ランダムに打牌",
   "mahjongcraft.message.ai_strategy_unchanged": "AIプレイヤー %s はすでに「%s」の戦略です",
+  "mahjongcraft.message.automatic_control_forced": "%s は現在ルールによりオンになっているため変更できません",
   "mahjongcraft.message.automatic_control_not_applied": "自動操作の更新は反映されませんでした\nもう一度コマンドを実行してください",
   "mahjongcraft.message.automatic_control_pending": "別の自動操作の変更がサーバーの確認待ちです",
   "mahjongcraft.message.automatic_control_preference_sync_failed": "設定はローカルに保存されましたが、サーバーと同期できませんでした",

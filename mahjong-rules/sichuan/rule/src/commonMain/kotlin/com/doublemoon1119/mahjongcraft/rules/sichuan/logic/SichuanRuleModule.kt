@@ -121,8 +121,11 @@ class SichuanRuleModule(
     /** 建立四川麻將的合法動作判定器。 */
     override fun createLegalActionValidator(): SichuanLegalActionValidator = SichuanLegalActionValidator(config)
 
-    /** 手上還有定缺花色的牌時只能先打這些牌。 */
-    override fun discardableTileIds(tableState: TableState, player: MahjongPlayer): Set<Uuid>? = SichuanDiscardRestriction.discardableTileIds(player)
+    /** 和過牌、手牌已鎖住時強制打開自動摸切：只剩打剛摸的牌可做時自動打，能和或能槓時照常詢問。 */
+    override fun forcedAutomaticControlIds(tableState: TableState, player: MahjongPlayer): Set<String> = if (SichuanWinnerHandLock.isLocked(config, tableState, player)) setOf(BuiltInAutomaticControlIds.AUTO_TSUMOGIRI) else emptySet()
+
+    /** 和過牌、手牌已鎖住時只能打剛摸的牌；否則手上還有定缺花色的牌時只能先打這些牌。 */
+    override fun discardableTileIds(tableState: TableState, player: MahjongPlayer): Set<Uuid>? = SichuanDiscardRestriction.discardableTileIds(config, tableState, player)
 
     /** 換三張途中的牌背面朝上，誰都讀不到牌面；其他牌區沿用標準姿態與讀取權。 */
     override fun tileRegionComponents(tableState: TableState, area: TileAreaEntry): ComponentSet = if (area.playerAreaId == SichuanPlayerTileAreaIds.EXCHANGE) {

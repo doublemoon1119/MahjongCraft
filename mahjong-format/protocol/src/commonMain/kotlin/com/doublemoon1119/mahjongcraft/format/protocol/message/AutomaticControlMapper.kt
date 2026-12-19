@@ -20,6 +20,7 @@ fun PlayerAutomaticControlSnapshot.toDto(): AutomaticControlSnapshotDto = Automa
     revision = revision,
     supportedControlIds = supportedControlIds,
     enabledControlIds = enabledControlIds,
+    forcedControlIds = forcedControlIds,
 )
 
 /**
@@ -35,6 +36,7 @@ fun AutomaticControlSnapshotDto.toDomain(): PlayerAutomaticControlSnapshot = Pla
     revision = revision,
     supportedControlIds = supportedControlIds,
     enabledControlIds = enabledControlIds,
+    forcedControlIds = forcedControlIds,
 )
 
 /**

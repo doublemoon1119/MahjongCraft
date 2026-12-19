@@ -19,6 +19,7 @@ import kotlinx.serialization.Serializable
  * @property flowerPigCheck 流局時是否查花豬。
  * @property notReadyCheck 流局時是否查沒聽牌的人。
  * @property passedWinRestriction 是否限制過水後和牌。
+ * @property freeDiscardAfterWin 血流成河時和過牌的人是否可以自由換牌。
  * @property minimumWinConstraint 和牌所需的最低番數。
  * @property baseScore 底分。
  * @property fanCap 封頂番數。
@@ -41,6 +42,7 @@ data class SichuanRuleConfigPersistenceDto(
     val flowerPigCheck: Boolean,
     val notReadyCheck: Boolean,
     val passedWinRestriction: Boolean,
+    val freeDiscardAfterWin: Boolean,
     val minimumWinConstraint: Int,
     val baseScore: Int,
     val fanCap: Int,

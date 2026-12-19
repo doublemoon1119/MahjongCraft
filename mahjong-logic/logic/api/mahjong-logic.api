@@ -1431,6 +1431,7 @@ public abstract interface class com/doublemoon1119/mahjongcraft/logic/module/Mah
 	public abstract fun declareTsumo (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/logic/table/MahjongPlayer;)Lcom/doublemoon1119/mahjongcraft/logic/module/WinResolutionResult;
 	public fun describeTileComponents (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;)Ljava/util/List;
 	public fun discardableTileIds (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/logic/table/MahjongPlayer;)Ljava/util/Set;
+	public fun forcedAutomaticControlIds (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/logic/table/MahjongPlayer;)Ljava/util/Set;
 	public fun forcedRoundEndDeclaration ()Lcom/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndDeclaration;
 	public abstract fun getConfig ()Lcom/doublemoon1119/mahjongcraft/logic/config/MahjongRuleConfig;
 	public abstract fun getId ()Ljava/lang/String;

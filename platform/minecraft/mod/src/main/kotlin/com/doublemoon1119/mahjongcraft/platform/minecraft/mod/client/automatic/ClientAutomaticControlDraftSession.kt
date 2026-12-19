@@ -38,6 +38,7 @@ class ClientAutomaticControlDraftSession(initialSnapshot: PlayerAutomaticControl
     fun state(): ClientAutomaticControlDraftState = ClientAutomaticControlDraftState(
         baseline = currentBaseline,
         enabledControlIds = currentEnabledControlIds,
+        forcedControlIds = latestAuthority?.forcedControlIds.orEmpty(),
         pendingRequestId = currentPendingRequest?.requestId,
         stale = currentStale,
         failure = currentFailure,
@@ -117,7 +118,13 @@ class ClientAutomaticControlDraftSession(initialSnapshot: PlayerAutomaticControl
             replaceLifecycle(snapshot)
             return
         }
-        if (snapshot.revision <= (latestAuthority?.revision ?: Long.MIN_VALUE)) return
+        val latest = latestAuthority
+        if (latest != null && snapshot.revision == latest.revision) {
+            // 同一個 revision 只有規則強制打開的控制可能改變，例如和牌後被鎖住；玩家的選擇與草稿不受影響。
+            if (snapshot.forcedControlIds != latest.forcedControlIds) latestAuthority = snapshot
+            return
+        }
+        if (latest != null && snapshot.revision < latest.revision) return
         latestAuthority = snapshot
         val pending = currentPendingRequest
         if (pending != null) {

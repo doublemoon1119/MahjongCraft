@@ -34,6 +34,7 @@ class SichuanConfigFormatTest {
         notReadyCheck = false,
         passedWinRestriction = false,
         minimumWinConstraint = 1,
+        freeDiscardAfterWin = true,
         scoreConfig = SichuanScoreConfig(baseScore = 5, fanCap = 4, selfDrawBonus = SichuanSelfDrawBonus.ADD_FAN, initialScore = 100),
         gameLength = SichuanGameLength(totalRounds = 8),
         multiRonPolicy = MultiRonPolicy(doubleRonResolution = RonResolution.NEAREST_WINNER, tripleRonResolution = RonResolution.NEAREST_WINNER),

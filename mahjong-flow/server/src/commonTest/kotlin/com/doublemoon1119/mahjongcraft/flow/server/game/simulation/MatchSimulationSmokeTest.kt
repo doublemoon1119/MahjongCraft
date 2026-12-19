@@ -98,7 +98,7 @@ class MatchSimulationSmokeTest {
     }
 
     /**
-     * 四個內建策略以四川麻將的每種玩法與和牌後玩法各打完一場四局：沒有不合法命令、流程沒有卡住、點數守恆、打滿局數。
+     * 四個內建策略以四川麻將的每種玩法與和牌後玩法（血流成河含和牌後能否換牌）各打完一場四局：沒有不合法命令、流程沒有卡住、點數守恆、打滿局數。
      * 每一局的胡牌與放炮互相對應。
      */
     @Test
@@ -107,6 +107,7 @@ class MatchSimulationSmokeTest {
         val configs = listOf(
             SichuanRuleConfig(gameLength = SichuanGameLength(totalRounds = SICHUAN_ROUNDS)),
             SichuanRuleConfig(gameLength = SichuanGameLength(totalRounds = SICHUAN_ROUNDS), afterWin = SichuanAfterWin.BLOOD_FLOW),
+            SichuanRuleConfig(gameLength = SichuanGameLength(totalRounds = SICHUAN_ROUNDS), afterWin = SichuanAfterWin.BLOOD_FLOW, freeDiscardAfterWin = true),
             SichuanRuleConfig(gameLength = SichuanGameLength(totalRounds = SICHUAN_ROUNDS), exchangeThree = false, afterWin = SichuanAfterWin.ROUND_ENDS),
         )
 

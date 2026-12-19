@@ -19,6 +19,8 @@ import com.doublemoon1119.mahjongcraft.logic.config.validate
  * @property flowerPigCheck 流局時手上還有缺門牌的人（花豬）是否付給其他不是花豬的人封頂的分數。
  * @property notReadyCheck 流局時沒聽牌的人是否付給每位聽牌的人該人可能和到的最高分數。
  * @property passedWinRestriction 放過一次和牌後，到自己下次摸牌前是否不能和同等或更低分數的牌。
+ * @property freeDiscardAfterWin 血流成河時，和過牌的人是否可以自由換牌。否時只能打剛摸的牌，不能碰、明槓，暗槓與補槓
+ *   必須用剛摸的牌而且不改變聽的牌。其他和牌後的玩法不看這一項。
  * @property minimumWinConstraint 和牌所需的最低番數。
  * @property scoreConfig 計分設定。
  * @property gameLength 一場打幾局。
@@ -36,6 +38,7 @@ data class SichuanRuleConfig(
     val flowerPigCheck: Boolean = true,
     val notReadyCheck: Boolean = true,
     val passedWinRestriction: Boolean = true,
+    val freeDiscardAfterWin: Boolean = false,
     override val minimumWinConstraint: Int = 0,
     override val scoreConfig: SichuanScoreConfig = SichuanScoreConfig(),
     override val gameLength: SichuanGameLength = SichuanGameLength(),

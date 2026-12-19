@@ -29,6 +29,21 @@ class ClientAutomaticControlStateStoreTest {
         assertEquals(newer, store.snapshot())
     }
 
+    /** 同修訂的快照只在規則強制打開的控制改變時採用，觀察者視圖與請求回覆都一樣。 */
+    @Test
+    fun `an equal revision with different forced controls replaces the snapshot`() {
+        val store = ClientAutomaticControlStateStore()
+        val gameId = Uuid.random()
+        val unlocked = snapshot(gameId, 4L, setOf("auto:one"))
+        val locked = unlocked.copy(forcedControlIds = setOf("auto:one"))
+
+        assertTrue(store.applySnapshot(unlocked))
+        assertTrue(store.applySnapshot(locked))
+        assertFalse(store.applySnapshot(locked))
+        assertTrue(store.applyReplySnapshot(unlocked))
+        assertEquals(unlocked, store.snapshot())
+    }
+
     /** 新對局可用較低修訂取代舊快照並清除待處理要求。 */
     @Test
     fun `different game replaces the snapshot even with a lower revision`() {

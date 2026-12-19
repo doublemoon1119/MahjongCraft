@@ -12,6 +12,7 @@ import kotlinx.serialization.Serializable
  * @property revision 建立快照時的權威 revision。
  * @property supportedControlIds 目前規則支援的完整控制 ID 集合。
  * @property enabledControlIds 該玩家目前已啟用的控制 ID 集合。
+ * @property forcedControlIds 規則目前替該玩家強制打開的控制 ID 集合。
  */
 @Serializable
 @SerialName("automatic_control_snapshot")
@@ -22,4 +23,5 @@ data class AutomaticControlSnapshotDto(
     val revision: Long,
     val supportedControlIds: Set<String>,
     val enabledControlIds: Set<String>,
+    val forcedControlIds: Set<String>,
 )

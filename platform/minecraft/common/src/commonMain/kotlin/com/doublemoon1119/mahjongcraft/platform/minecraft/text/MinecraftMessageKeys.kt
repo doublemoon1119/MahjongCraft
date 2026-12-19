@@ -427,6 +427,9 @@ object MinecraftMessageKeys {
     /** 目前規則不支援指定自動操作，帶控制名稱參數。 */
     const val AUTOMATIC_CONTROL_UNSUPPORTED = "mahjongcraft.message.automatic_control_unsupported"
 
+    /** 規則目前強制打開指定自動操作，玩家不能更改，帶控制名稱參數。 */
+    const val AUTOMATIC_CONTROL_FORCED = "mahjongcraft.message.automatic_control_forced"
+
     /** 自動操作請求未能送出。 */
     const val AUTOMATIC_CONTROL_SEND_FAILED = "mahjongcraft.message.automatic_control_send_failed"
 
@@ -662,6 +665,7 @@ object MinecraftMessageKeys {
         AUTOMATIC_CONTROL_PENDING,
         AUTOMATIC_CONTROL_UNAVAILABLE,
         AUTOMATIC_CONTROL_UNSUPPORTED,
+        AUTOMATIC_CONTROL_FORCED,
         AUTOMATIC_CONTROL_SEND_FAILED,
         AUTOMATIC_CONTROL_PREFERENCE_SYNC_FAILED,
         AUTOMATIC_CONTROL_REJECTED,
