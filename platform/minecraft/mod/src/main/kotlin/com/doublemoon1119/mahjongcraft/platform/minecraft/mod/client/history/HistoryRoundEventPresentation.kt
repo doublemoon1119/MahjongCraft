@@ -432,6 +432,8 @@ internal class HistoryRoundEventPresenter(
             row.statusId != null -> indicatorTexts.resolve(PublicPlayerIndicator(row.statusId)).let { (text, argb) ->
                 text.copy().withStyle { it.withColor(argb and 0xFFFFFF) }
             }
+            // 先前已和牌而離場的玩家（例如血流成河）不參與流局查驗，不標聽牌與否。
+            labels != null && row.seatIndex in outcome.earlierWinnerSeats -> null
             labels != null -> Component.translatable(
                 if (row.beneficiary) labels.beneficiaryTranslationKey else labels.othersTranslationKey,
             ).withStyle { it.withColor(0xFFE08A) }
@@ -735,7 +737,7 @@ private data class RuleDecisionStepKey(
  * @property transitionDirective 保存的下一任莊家類型 ID。缺少時為 null。
  * @property nextDealerSeat 規則指定的下一任莊家座位。其他類型或缺少時為 null。
  * @property rows 身分與結算涉及的玩家列。缺少分數時仍保留玩家及角色資訊。
- * @property hasEarlierWinSettlement 同局先前已有獨立和牌結算記錄，不將後續摘要誤標為缺少明細。
+ * @property earlierWinnerSeats 同局先前獨立和牌結算的贏家座位。有贏家時不將後續摘要誤標為缺少明細。
  */
 internal data class HistoryOutcomePresentation(
     val reasonId: String,
@@ -744,7 +746,7 @@ internal data class HistoryOutcomePresentation(
     val transitionDirective: String?,
     val nextDealerSeat: Int?,
     val rows: List<HistoryOutcomeRowPresentation>,
-    val hasEarlierWinSettlement: Boolean = false,
+    val earlierWinnerSeats: List<Int> = emptyList(),
 )
 
 /**
@@ -800,7 +802,7 @@ private fun HistoryRoundOutcomeDto.toPresentation(identitySeats: List<Int>, reas
             paymentReasons = paymentReasonsBySeat[seat].orEmpty(),
         )
     },
-    hasEarlierWinSettlement = hasEarlierWinSettlement,
+    earlierWinnerSeats = earlierWinnerSeats,
 )
 
 /** 牌牆摸完時結束本局的保存分類名稱，兩者的玩家結算身分都照流局原因的用語顯示。 */

@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.set
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPlayer
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPresentation
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInExhaustiveDrawSettlementStatusIds
 import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.BuiltInExhaustiveDrawReasonTranslationKeys
@@ -484,13 +485,18 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
     /**
      * 中央排行榜只顯示語意狀態。等待牌由手牌上方的獨立牌面面板承擔。
      *
+     * - 聽牌與未聽使用流局原因登記的用語；規則沒有登記時不顯示。
+     * - 規則自訂的狀態使用規則登記的公開指示器文字。
+     *
      * @param reasonId 流局原因的完整識別碼。
      * @param player 玩家結算資料。
      * @return 已知狀態的翻譯文字。沒有對應狀態時為 null。
      */
-    private fun settlementStatusText(reasonId: String, player: ExhaustiveDrawSettlementPlayerSnapshot): Component? = exhaustiveDrawSettlementStatusTranslationKey(reasonId, player.statusId, reasonDisplayNames)
-        ?.let(Component::translatable)
-        ?: player.statusId?.let { indicatorTexts.resolve(PublicPlayerIndicator(it)).first }
+    private fun settlementStatusText(reasonId: String, player: ExhaustiveDrawSettlementPlayerSnapshot): Component? {
+        exhaustiveDrawSettlementStatusTranslationKey(reasonId, player.statusId, reasonDisplayNames)?.let { return Component.translatable(it) }
+        val ruleStatusId = player.statusId?.takeUnless { it == BuiltInExhaustiveDrawSettlementStatusIds.TENPAI || it == BuiltInExhaustiveDrawSettlementStatusIds.NOTEN }
+        return ruleStatusId?.let { indicatorTexts.resolve(PublicPlayerIndicator(it)).first }
+    }
 
     /**
      * 玩家因各原因收付的分數，例如「查大叫 -16」「退槓錢 +4」，依規則的結算順序各佔一行。

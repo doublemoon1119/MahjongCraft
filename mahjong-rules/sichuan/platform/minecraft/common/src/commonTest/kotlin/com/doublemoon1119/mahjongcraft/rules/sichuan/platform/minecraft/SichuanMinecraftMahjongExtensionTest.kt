@@ -7,14 +7,17 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.EntryEmphasis
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.ExhaustiveDrawSettlementStatusLabels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileFaceRange
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.standardAssetKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PublicPlayerIndicatorDisplayRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.SichuanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanAfterWin
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPublicIndicatorIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.scoring.SichuanFanType
@@ -130,6 +133,20 @@ class SichuanMinecraftMahjongExtensionTest {
     @Test
     fun `sichuan registers no variants`() {
         assertTrue(sichuanGameConfigPresentation().variants.isEmpty())
+    }
+
+    /** 流局結算依聽牌與否查大叫，所以一般流局登記聽牌與未聽的身分用語。 */
+    @Test
+    fun `normal exhaustive draw labels ready and not ready players`() {
+        val registry = ExhaustiveDrawReasonDisplayNameRegistryImpl().apply { SichuanMinecraftMahjongExtension.registerExhaustiveDrawReasonDisplayNames(this) }
+
+        assertEquals(
+            expected = ExhaustiveDrawSettlementStatusLabels(
+                beneficiaryTranslationKey = SichuanTranslationKeys.SETTLEMENT_READY,
+                othersTranslationKey = SichuanTranslationKeys.SETTLEMENT_NOT_READY,
+            ),
+            actual = registry.findSettlementStatusLabels(SichuanExhaustiveDrawReason.Normal.id),
+        )
     }
 
     private fun GameConfigPresentationDefinition.field(id: String) = fields.single { it.id == id }

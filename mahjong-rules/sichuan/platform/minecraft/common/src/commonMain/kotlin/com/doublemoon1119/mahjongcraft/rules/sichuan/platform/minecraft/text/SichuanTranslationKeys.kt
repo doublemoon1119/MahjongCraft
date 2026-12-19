@@ -53,6 +53,12 @@ object SichuanTranslationKeys {
     /** 槓牌當下的收付原因：下雨，暗槓。 */
     const val SETTLEMENT_KAN_RAIN: String = "mahjongcraft.sichuan.settlement.kan_rain"
 
+    /** 流局結算時已聽牌玩家的身分。 */
+    const val SETTLEMENT_READY: String = "mahjongcraft.sichuan.settlement.ready"
+
+    /** 流局結算時沒有聽牌玩家的身分。 */
+    const val SETTLEMENT_NOT_READY: String = "mahjongcraft.sichuan.settlement.not_ready"
+
     /** 局況資訊的局數行，帶從 1 起算的局數。 */
     const val ROUND_INFO_TITLE: String = "mahjongcraft.sichuan.round_info.title"
 
@@ -84,6 +90,8 @@ object SichuanTranslationKeys {
         SETTLEMENT_KAN_REFUND,
         SETTLEMENT_KAN_WIND,
         SETTLEMENT_KAN_RAIN,
+        SETTLEMENT_READY,
+        SETTLEMENT_NOT_READY,
         ROUND_INFO_TITLE,
         HISTORY_TILE_AREA_WON_TILES,
         SETTLEMENT_FAN_COUNT,

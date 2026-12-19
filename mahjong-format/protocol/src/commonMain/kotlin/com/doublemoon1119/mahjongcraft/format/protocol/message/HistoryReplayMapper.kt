@@ -167,7 +167,7 @@ private fun HistoryRoundOutcome.toDto(registries: NetworkDtoConverter): HistoryR
     nextDealerSeat = (transitionDirective as? HistoryTransitionDirective.PassTo)?.nextDealerSeat,
     scoreChangesBySeat = scoreChangesBySeat,
     winnerDetails = winnerDetails.map { it.toDto(registries) },
-    hasEarlierWinSettlement = hasEarlierWinSettlement,
+    earlierWinnerSeats = earlierWinnerSeats,
     winningTile = winningTile?.tileIndex,
     settlementStatusIdsBySeat = settlementStatusIdsBySeat,
     paymentReasonsBySeat = paymentReasonsBySeat.mapValues { (_, reasons) -> reasons.map { HistoryPaymentReasonDto(it.reasonId, it.amount) } },

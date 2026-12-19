@@ -695,7 +695,7 @@ class CompactReplayRoundReaderGenuineTest {
             value = reader().readEvents(fixture.document, fixture.matchId, 1, 4, 1),
         ).value.transactions.single().facts.filterIsInstance<HistoryReplayFact.Completion>().single { it.typeKey == HistoryFactTypeKeys.ROUND_COMPLETED }.outcome
         assertEquals(emptyMap(), summary?.scoreChangesBySeat)
-        assertEquals(true, summary?.hasEarlierWinSettlement)
+        assertEquals(listOf(0), summary?.earlierWinnerSeats)
     }
 
     /** 規則效果直接完成胡牌時，同樣抑制後續局完成事實的重複差額。 */
@@ -705,7 +705,7 @@ class CompactReplayRoundReaderGenuineTest {
         val summary = assertIs<ReplayReadResult.Success<HistoryRoundEvents>>(
             value = reader().readEvents(fixture.document, fixture.matchId, 1, 4, 1),
         ).value.transactions.single().facts.filterIsInstance<HistoryReplayFact.Completion>().single { it.typeKey == HistoryFactTypeKeys.ROUND_COMPLETED }.outcome
-        assertEquals(true, summary?.hasEarlierWinSettlement)
+        assertEquals(listOf(0), summary?.earlierWinnerSeats)
         assertEquals(emptyMap(), summary?.scoreChangesBySeat)
     }
 
@@ -717,7 +717,7 @@ class CompactReplayRoundReaderGenuineTest {
             value = reader().readEvents(fixture.document, fixture.matchId, 1, 4, 1),
         ).value.transactions.single().facts.filterIsInstance<HistoryReplayFact.Completion>().single { it.typeKey == HistoryFactTypeKeys.ROUND_COMPLETED }.outcome
         assertEquals(emptyMap(), summary?.scoreChangesBySeat)
-        assertEquals(false, summary?.hasEarlierWinSettlement)
+        assertEquals(emptyList(), summary?.earlierWinnerSeats)
         assertTrue(summary?.winnerDetails.orEmpty().isEmpty())
     }
 

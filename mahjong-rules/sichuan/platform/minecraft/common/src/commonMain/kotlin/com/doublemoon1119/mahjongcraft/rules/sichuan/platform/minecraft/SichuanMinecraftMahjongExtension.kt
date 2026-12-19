@@ -27,6 +27,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.Wi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.rule.v0.RuleModuleDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.BuiltInExhaustiveDrawReasonTranslationKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.ExhaustiveDrawReasonDisplayNameDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.ExhaustiveDrawSettlementStatusLabels
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.ExhaustiveDrawSettlementStatusLabelsDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementDetailTextFormatterDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementPresentationFieldProviderDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementRuleTemplateBindingDefinition
@@ -130,6 +132,15 @@ object SichuanMinecraftMahjongExtension : MinecraftMahjongExtension {
 
     override fun registerExhaustiveDrawReasonDisplayNames(registry: ExhaustiveDrawReasonDisplayNameRegistrar) {
         registry.register(ExhaustiveDrawReasonDisplayNameDefinition(SichuanExhaustiveDrawReason.Normal.id, BuiltInExhaustiveDrawReasonTranslationKeys.NORMAL))
+        registry.register(
+            definition = ExhaustiveDrawSettlementStatusLabelsDefinition(
+                reasonId = SichuanExhaustiveDrawReason.Normal.id,
+                labels = ExhaustiveDrawSettlementStatusLabels(
+                    beneficiaryTranslationKey = SichuanTranslationKeys.SETTLEMENT_READY,
+                    othersTranslationKey = SichuanTranslationKeys.SETTLEMENT_NOT_READY,
+                ),
+            ),
+        )
     }
 
     override fun registerWinSettlementPresentationTemplates(registry: WinSettlementPresentationTemplateRegistrar) {

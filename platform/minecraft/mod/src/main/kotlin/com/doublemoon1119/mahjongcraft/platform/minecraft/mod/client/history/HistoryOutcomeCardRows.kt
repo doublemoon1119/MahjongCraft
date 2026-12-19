@@ -99,7 +99,7 @@ internal class HistoryOutcomeCardRows(
                     }
                     faces.takeIf { it.isNotEmpty() }?.chunked(builder.tilesPerRow(HistoryCardStyle.HAND_INDENT))?.forEach { rows += HistoryCardRow.Tiles(it, HistoryCardStyle.HAND_INDENT) }
                 }
-            } else if (row.beneficiary && outcome.classification == RoundCompletionClassification.WIN.name && !outcome.hasEarlierWinSettlement) {
+            } else if (row.beneficiary && outcome.classification == RoundCompletionClassification.WIN.name && outcome.earlierWinnerSeats.isEmpty()) {
                 builder.addText(Component.translatable(MinecraftHistoryScreenKeys.ROUND_WIN_DETAILS_UNAVAILABLE), HistoryCardStyle.MUTED_COLOR, 38)
             }
         }

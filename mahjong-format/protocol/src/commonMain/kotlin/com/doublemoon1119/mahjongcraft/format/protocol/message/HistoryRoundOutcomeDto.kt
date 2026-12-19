@@ -15,7 +15,7 @@ import kotlinx.serialization.Serializable
  * @property nextDealerSeat 規則指定的下一任莊家座位。其他類型為 null。
  * @property scoreChangesBySeat 該次結算相對於交易前的分數變化。
  * @property winnerDetails 各贏家的規則專屬詳情。
- * @property hasEarlierWinSettlement 是否已有較早的胡牌結算事實。
+ * @property earlierWinnerSeats 局完成摘要之前，同局各次胡牌結算的贏家座位。其他結算為空。
  * @property winningTile 胡牌結算的和牌張索引，不論是否攤牌。其他結算或沒有和牌張時為 null。
  * @property settlementStatusIdsBySeat 規則自訂的玩家結算狀態，依座位索引。
  * @property paymentReasonsBySeat 各玩家因各原因收付的分數，依座位索引，原因依規則的結算順序排列。
@@ -32,7 +32,7 @@ data class HistoryRoundOutcomeDto(
     val nextDealerSeat: Int?,
     val scoreChangesBySeat: Map<Int, Int>,
     val winnerDetails: List<HistoryWinnerDetailsDto>,
-    val hasEarlierWinSettlement: Boolean,
+    val earlierWinnerSeats: List<Int>,
     val winningTile: Int?,
     val settlementStatusIdsBySeat: Map<Int, String>,
     val paymentReasonsBySeat: Map<Int, List<HistoryPaymentReasonDto>>,

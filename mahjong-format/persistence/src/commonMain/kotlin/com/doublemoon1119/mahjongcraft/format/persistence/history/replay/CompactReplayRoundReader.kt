@@ -321,14 +321,14 @@ class CompactReplayRoundReader(
      *
      * @param beforeScores 交易套用前的座位分數。
      * @param afterScores 交易套用後的座位分數。
-     * @param hasPriorWinSettlement 是否已有同局胡牌結算事實。
+     * @param priorWinnerSeats 同局較早胡牌結算的贏家座位，依胡牌順序排列。
      * @param exhaustiveDrawSettlement 已保存的流局動作交易前後分數快照。
      * @return 帶有本次結算分數變化的事實。
      */
     private fun HistoryReplayFact.withScoreChanges(
         beforeScores: Map<Int, Int>,
         afterScores: Map<Int, Int>,
-        hasPriorWinSettlement: Boolean,
+        priorWinnerSeats: List<Int>,
         exhaustiveDrawSettlement: ScoreSnapshot?,
     ): HistoryReplayFact {
         if (typeKey == HistoryFactTypeKeys.MATCH_COMPLETED || typeKey == HistoryFactTypeKeys.MATCH_ABORTED) return this
@@ -338,9 +338,10 @@ class CompactReplayRoundReader(
             else -> null
         } ?: return this
         // 和牌分數在較早的結算交易改變；單憑局完成摘要不能把流程推進的零變化視為和牌分差。
+        val earlierWinnerSeats = if (typeKey == HistoryFactTypeKeys.ROUND_COMPLETED) priorWinnerSeats else outcome.earlierWinnerSeats
         if (typeKey == HistoryFactTypeKeys.ROUND_COMPLETED && outcome.classification == RoundCompletionClassification.WIN) {
             return when (this) {
-                is HistoryReplayFact.Completion -> copy(outcome = outcome.copy(hasEarlierWinSettlement = hasPriorWinSettlement))
+                is HistoryReplayFact.Completion -> copy(outcome = outcome.copy(earlierWinnerSeats = earlierWinnerSeats))
                 is HistoryReplayFact.RuleEffect -> this
                 else -> this
             }
@@ -361,7 +362,7 @@ class CompactReplayRoundReader(
             difference.toInt()
         }
         val settledScores = if (typeKey == HistoryFactTypeKeys.WIN_SETTLED && outcome.scoresBySeat.isEmpty()) effectiveAfterScores else outcome.scoresBySeat
-        val updated = outcome.copy(scoresBySeat = settledScores, scoreChangesBySeat = changes)
+        val updated = outcome.copy(scoresBySeat = settledScores, scoreChangesBySeat = changes, earlierWinnerSeats = earlierWinnerSeats)
         return when (this) {
             is HistoryReplayFact.Completion -> copy(outcome = updated)
             is HistoryReplayFact.RuleEffect -> copy(outcome = updated)
@@ -490,13 +491,18 @@ class CompactReplayRoundReader(
                 val enriched = fact.withScoreChanges(
                     beforeScores = beforeScores,
                     afterScores = afterScores,
-                    hasPriorWinSettlement = cursor.hasWinSettlement,
+                    priorWinnerSeats = cursor.winnerSeats,
                     exhaustiveDrawSettlement = cursor.exhaustiveDrawSettlement,
                 )
                 if (fact.typeKey == HistoryFactTypeKeys.WIN_SETTLED ||
                     (fact is HistoryReplayFact.RuleEffect && fact.outcome?.classification == RoundCompletionClassification.WIN)
                 ) {
-                    cursor.hasWinSettlement = true
+                    val winners = when (fact) {
+                        is HistoryReplayFact.Completion -> fact.outcome?.beneficiarySeats
+                        is HistoryReplayFact.RuleEffect -> fact.outcome?.beneficiarySeats
+                        else -> null
+                    }
+                    cursor.winnerSeats = (cursor.winnerSeats + winners.orEmpty()).distinct()
                 }
                 enriched
             }
@@ -608,7 +614,7 @@ class CompactReplayRoundReader(
      * @property presentations 截至目前交易保存的牌張呈現，依牌索引排列。
      * @property decodedPresentationTypes 已解碼的牌張呈現字典項目，依字典代碼排列。每個項目只解碼一次。
      * @property outcome 截至目前交易已保存的結算結果。
-     * @property hasWinSettlement 是否已遇到較早的胡牌結算交易。
+     * @property winnerSeats 已遇到的胡牌結算交易的贏家座位，依胡牌順序排列。
      * @property exhaustiveDrawSettlement 流局動作交易前後的分數快照。
      */
     private data class Cursor(
@@ -618,7 +624,7 @@ class CompactReplayRoundReader(
         val presentations: MutableMap<Int, ReplayTilePresentation> = mutableMapOf(),
         val decodedPresentationTypes: MutableMap<Int, ReplayTilePresentation> = mutableMapOf(),
         var outcome: HistoryRoundOutcome? = null,
-        var hasWinSettlement: Boolean = false,
+        var winnerSeats: List<Int> = emptyList(),
         var exhaustiveDrawSettlement: ScoreSnapshot? = null,
     )
 
