@@ -223,6 +223,8 @@ internal object AutotestPresentationsStep : AutotestStep {
         Presentation(name = "win-settlement-sichuan-ron", command = "mahjongcraft debug win_settlement sichuan ron", captureTicks = 290),
         // 中途胡牌只列分數變化，不展開明細。
         Presentation(name = "win-settlement-sichuan-continuing", command = "mahjongcraft debug win_settlement sichuan continuing", captureTicks = 25),
+        Presentation(name = "win-settlement-sichuan-round-end-earlier", command = "mahjongcraft debug win_settlement sichuan round_end", captureTicks = 120),
+        Presentation(name = "win-settlement-sichuan-round-end", command = "mahjongcraft debug win_settlement sichuan round_end", captureTicks = 390),
         Presentation(name = "exhaustive-draw", command = "mahjongcraft debug exhaustive_draw_settlement riichi [tenpai=2]", captureTicks = 210),
         Presentation(name = "exhaustive-draw-sichuan", command = "mahjongcraft debug exhaustive_draw_settlement sichuan", captureTicks = 210),
         Presentation(name = "match-settlement", command = "mahjongcraft debug match_settlement", captureTicks = 160),

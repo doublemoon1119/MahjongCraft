@@ -127,7 +127,7 @@ class WinSettlementPresentationEntityRenderer(
             when {
                 entity.isCompact -> renderCompactPanel(entity, elapsed, panelMatrices, panelConsumers)
                 elapsed < rankingStart -> renderWinnerPhase(entity, elapsed, panelMatrices, panelConsumers, appearance)
-                else -> renderRankingPhase(entity, elapsed - rankingStart, panelMatrices, panelConsumers)
+                entity.rankings.isNotEmpty() -> renderRankingPhase(entity, elapsed - rankingStart, panelMatrices, panelConsumers)
             }
             panelMatrices.popPose()
         }

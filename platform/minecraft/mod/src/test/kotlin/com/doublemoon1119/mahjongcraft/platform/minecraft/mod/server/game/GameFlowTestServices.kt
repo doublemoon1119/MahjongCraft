@@ -256,6 +256,7 @@ internal open class GameFlowTestServices(
             exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher, moduleRegistry),
             winPresentationHandoff = winPresentationHandoff,
             presentationPublisher = presentationPublisher,
+            moduleRegistry = moduleRegistry,
             diagnostics = FailingDiagnostics,
             failurePolicy = ExtensionFailurePolicy.Default,
         ),

@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuant
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementWinnerPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInExhaustiveDrawSettlementStatusIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRoundOutcomeIds
+import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.RoundEndScoreTotal
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
@@ -829,6 +830,7 @@ class DebugPresentationCommand(
      * - 自摸：座位 0 自摸，另外三家各付一份。每人只有和牌一筆，所以不列明細。
      * - 胡牌：座位 0 胡座位 1 槓後打出的牌（槓上炮），座位 1 的槓錢以呼叫轉移轉給座位 0。
      * - 中途胡牌：同一手胡牌在血戰到底裡的中途面板，只列分數變化、不列明細，完整內容留到本局結束。
+     * - 本局結束：先前的槓上炮只列贏家詳情，接著最後的自摸，排行合計整局。
      *
      * @param source 指令發起來源。
      * @param preview 要呈現的結算情境。
@@ -846,9 +848,70 @@ class DebugPresentationCommand(
         )
         val playerIds = List(4) { index -> if (index == 0) player.uuid.toKotlinUuid() else Uuid.random() }
         val tileAssetsById = mutableMapOf<Uuid, String>()
+        val requests = when (preview) {
+            SichuanWinSettlementPreview.ROUND_END -> {
+                val ron = sichuanPreviewRequest(playerIds, tileAssetsById, isTsumo = false, scoresBefore = SICHUAN_PREVIEW_SCORES_BEFORE, includesWinnerDetails = true)
+                val tsumo = sichuanPreviewRequest(
+                    playerIds = playerIds,
+                    tileAssetsById = tileAssetsById,
+                    isTsumo = true,
+                    scoresBefore = ron.ranking.players.map { it.currentScore },
+                    includesWinnerDetails = true,
+                )
+                val (earlier, total) = RoundEndScoreTotal.ofWins(listOf(ron), tsumo, BuiltInPaymentReasonIds.WIN)
+                earlier + total
+            }
+            else -> listOf(
+                element = sichuanPreviewRequest(
+                    playerIds = playerIds,
+                    tileAssetsById = tileAssetsById,
+                    isTsumo = preview == SichuanWinSettlementPreview.TSUMO,
+                    scoresBefore = SICHUAN_PREVIEW_SCORES_BEFORE,
+                    includesWinnerDetails = preview != SichuanWinSettlementPreview.CONTINUING,
+                ),
+            )
+        }
+        val previewTableId = Uuid.random()
+        // 多面面板依序排定，一面結束才接下一面，與本局結束時相同。
+        var end: Long? = world.gameTime
+        requests.forEach { request ->
+            val start = end ?: return@forEach
+            end = winSettlementScheduler.schedule(
+                world = world,
+                tableId = previewTableId,
+                // 預覽桌沒有對局，演出屬於一個不存在的場次。
+                matchId = Uuid.random(),
+                presentationKey = activeTablePresentations.previewKey(previewTableId),
+                controllerPos = BlockPos(layout.controllerX, layout.controllerY, layout.controllerZ),
+                placement = layout.showcaseStagePlacement(),
+                earliestStartGameTime = start,
+                request = request,
+                tileAssetsById = tileAssetsById,
+            )
+        }
+        releasePreviewAt(world, previewTableId, end)
+        return if (end != null) COMMAND_SUCCESS else COMMAND_FAILURE
+    }
+
+    /**
+     * 建立一筆四川麻將預覽用的胡牌結算，座位 0 胡牌。
+     *
+     * @param playerIds 各座位的玩家。
+     * @param tileAssetsById 收集預覽牌的素材。
+     * @param isTsumo 是否自摸。否則是座位 1 放的槓上炮。
+     * @param scoresBefore 結算前各座位的分數。
+     * @param includesWinnerDetails 是否列出贏家詳情。
+     * @return 胡牌結算。
+     */
+    private fun sichuanPreviewRequest(
+        playerIds: List<Uuid>,
+        tileAssetsById: MutableMap<Uuid, String>,
+        isTsumo: Boolean,
+        scoresBefore: List<Int>,
+        includesWinnerDetails: Boolean,
+    ): WinSettlementPresentationRequest {
         val handIds = SICHUAN_PREVIEW_HAND.map { asset -> Uuid.random().also { tileAssetsById[it] = asset } }
         val winningTileId = Uuid.random().also { tileAssetsById[it] = SICHUAN_PREVIEW_WINNING_TILE }
-        val isTsumo = preview == SichuanWinSettlementPreview.TSUMO
         val fans = if (isTsumo) {
             listOf(SichuanFanType.ALL_PUNGS, SichuanFanType.ROOT, SichuanFanType.SELF_DRAW)
         } else {
@@ -866,8 +929,8 @@ class DebugPresentationCommand(
                 1 to listOf(SettlementPaymentReason(win, -share), SettlementPaymentReason(SichuanSettlementIds.KAN_TRANSFER, -SICHUAN_PREVIEW_KAN_MONEY)),
             )
         }
-        val scoresAfter = SICHUAN_PREVIEW_SCORES_BEFORE.mapIndexed { seatIndex, before -> before + payments[seatIndex].orEmpty().sumOf(SettlementPaymentReason::amount) }
-        val request = WinSettlementPresentationRequest(
+        val scoresAfter = scoresBefore.mapIndexed { seatIndex, before -> before + payments[seatIndex].orEmpty().sumOf(SettlementPaymentReason::amount) }
+        return WinSettlementPresentationRequest(
             outcomeId = if (isTsumo) BuiltInRoundOutcomeIds.TSUMO else BuiltInRoundOutcomeIds.RON,
             ruleModuleId = SichuanRuleModuleIds.SICHUAN,
             isTsumo = isTsumo,
@@ -900,39 +963,24 @@ class DebugPresentationCommand(
                 ),
             ),
             ranking = ScoreRankingPresentation(
-                players = SICHUAN_PREVIEW_SCORES_BEFORE.zip(scoresAfter).mapIndexed { seatIndex, (before, after) ->
+                players = scoresBefore.zip(scoresAfter).mapIndexed { seatIndex, (before, after) ->
                     ScoreRankingPlayer(
                         playerId = playerIds[seatIndex],
                         seatIndex = seatIndex,
                         isAi = seatIndex != 0,
                         previousScore = before,
                         currentScore = after,
-                        previousRank = previewRank(SICHUAN_PREVIEW_SCORES_BEFORE, seatIndex),
+                        previousRank = previewRank(scoresBefore, seatIndex),
                         currentRank = previewRank(scoresAfter, seatIndex),
                     )
                 },
             ),
-            includesWinnerDetails = preview != SichuanWinSettlementPreview.CONTINUING,
+            includesWinnerDetails = includesWinnerDetails,
             // 只有和牌一筆的玩家不列出，與正式結算一致；自摸示範因此沒有任何明細。
             paymentReasonsByPlayerId = payments
                 .filterValues { reasons -> reasons.singleOrNull()?.reasonId != win }
                 .mapKeys { (seatIndex, _) -> playerIds[seatIndex] },
         )
-        val previewTableId = Uuid.random()
-        val end = winSettlementScheduler.schedule(
-            world = world,
-            tableId = previewTableId,
-            // 預覽桌沒有對局，演出屬於一個不存在的場次。
-            matchId = Uuid.random(),
-            presentationKey = activeTablePresentations.previewKey(previewTableId),
-            controllerPos = BlockPos(layout.controllerX, layout.controllerY, layout.controllerZ),
-            placement = layout.showcaseStagePlacement(),
-            earliestStartGameTime = world.gameTime,
-            request = request,
-            tileAssetsById = tileAssetsById,
-        )
-        releasePreviewAt(world, previewTableId, end)
-        return if (end != null) COMMAND_SUCCESS else COMMAND_FAILURE
     }
 
     /**
@@ -1278,6 +1326,9 @@ class DebugPresentationCommand(
 
         /** 血戰到底的中途胡牌面板：只列分數變化。 */
         CONTINUING("continuing"),
+
+        /** 本局結束：先前的槓上炮只列贏家詳情，最後的自摸合計整局排行。 */
+        ROUND_END("round_end"),
     }
 
     /** 演出預覽的子指令名稱、引數名稱與取樣設定。 */

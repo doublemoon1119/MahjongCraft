@@ -37,7 +37,7 @@ object ExhaustiveDrawSettlementPresentationRequestFactory {
     }
 
     /**
-     * 依結算前後桌況及規則公開結果建立 request。
+     * 依結算前後桌況及規則公開結果建立 request。本局較早有人胡牌時，排行與收付改成整局合計，見 [RoundEndScoreTotal]。
      *
      * [tenpaiPlayerIds] 為 null 時不顯示聽牌／未聽狀態：途中流局，或一般荒牌流局有玩家收下供託時。[aiPlayerIds] 為由 AI 操控的玩家。
      *
@@ -70,7 +70,7 @@ object ExhaustiveDrawSettlementPresentationRequestFactory {
         val revealedByPlayer = revealedHands.associateBy { it.playerId }
         val revealingPlayerIds = revealedHandPlayerIds(currentState, revealedHands)
 
-        return ExhaustiveDrawSettlementPresentationRequest(
+        val request = ExhaustiveDrawSettlementPresentationRequest(
             reasonId = reasonId,
             afterWins = currentState.concludedDrawOutcome()?.classification == RoundCompletionClassification.WALL_EXHAUSTED_AFTER_WINS,
             earlierWinSettlements = earlierWinSettlements,
@@ -139,5 +139,6 @@ object ExhaustiveDrawSettlementPresentationRequestFactory {
                 )
             },
         )
+        return RoundEndScoreTotal.ofDraw(request, module.settlementPaymentReasonIds.win)
     }
 }

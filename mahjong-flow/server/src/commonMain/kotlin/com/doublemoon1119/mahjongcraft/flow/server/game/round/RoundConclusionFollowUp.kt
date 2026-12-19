@@ -24,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusi
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.currentRoundConclusionClaimScope
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.EndContinuationPresentationWaitUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.ExhaustiveDrawSettlementPresentationService
+import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.RoundEndScoreTotal
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.RuleFailureLedger
@@ -34,6 +35,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.BeginRuleDe
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueCommitReceipt
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.collectingCommitReceipts
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
@@ -70,6 +72,7 @@ import kotlin.uuid.Uuid
  * @property exhaustiveDrawSettlementPresentationService 建立並發布流局結算呈現資料的服務。
  * @property winPresentationHandoff 胡牌 use case 建構好的呈現內容交接點，見 [WinPresentationHandoff]。
  * @property presentationPublisher 發布不依賴特定平台的呈現請求。
+ * @property moduleRegistry 合計本局結算時查詢規則的和牌收付原因。
  * @property diagnostics 接收呈現發布時的可隔離失敗。
  * @property failurePolicy 判斷失敗能否隔離。
  */
@@ -84,6 +87,7 @@ class RoundConclusionFollowUp(
     private val exhaustiveDrawSettlementPresentationService: ExhaustiveDrawSettlementPresentationService,
     private val winPresentationHandoff: WinPresentationHandoff,
     private val presentationPublisher: GamePresentationPublisher,
+    private val moduleRegistry: MahjongModuleRegistry,
     private val diagnostics: GameFailureDiagnosticsReporter,
     private val failurePolicy: ExtensionFailurePolicy,
 ) {
@@ -496,6 +500,13 @@ class RoundConclusionFollowUp(
         // 「結算提供多少資訊」由 settlementDetail 決定；「是否暫停其他玩家」由 roundContinues 與平台
         // 決定（見 WinPresentationRequest KDoc），兩者互不牽連。
         val detail = continuing?.settlementDetail ?: ContinuingWinSettlementDetail.WINNER_DETAILS
+        val settlement = shownSettlement(presentation, continuing, includesWinnerDetails = detail == ContinuingWinSettlementDetail.WINNER_DETAILS)
+        // 本局就此結束時，較早的胡牌只列贏家詳情，分數排行在最後一筆合計整局。
+        val (earlier, shown) = if (continuing == null) {
+            RoundEndScoreTotal.ofWins(round.deferredWinSettlements, settlement, moduleRegistry.getModule(round.tableState.config).settlementPaymentReasonIds.win)
+        } else {
+            emptyList<WinSettlementPresentationRequest>() to settlement
+        }
         return presenting(gameId, WIN_PRESENTATION_STEP) {
             presentationPublisher.publishWinPresentation(
                 gameId = gameId,
@@ -506,9 +517,9 @@ class RoundConclusionFollowUp(
                     winnerPlayerIds = presentation.winnerPlayerIds,
                     // 胡牌呈現在任何模式下都完整提供（見 ContinuingWinSettlementDetail KDoc）；模式只決定結算提供的資訊範圍。
                     celebration = presentation.celebration.copy(revealsWinnerHands = revealsWinnerHands(presentation, continuing)),
-                    settlement = shownSettlement(presentation, continuing, includesWinnerDetails = detail == ContinuingWinSettlementDetail.WINNER_DETAILS),
+                    settlement = shown,
                     roundContinues = continuing != null,
-                    earlierWinSettlements = if (continuing == null) round.deferredWinSettlements else emptyList(),
+                    earlierWinSettlements = earlier,
                     settlementAtRoundEnd = settlementAtRoundEnd,
                 ),
             )

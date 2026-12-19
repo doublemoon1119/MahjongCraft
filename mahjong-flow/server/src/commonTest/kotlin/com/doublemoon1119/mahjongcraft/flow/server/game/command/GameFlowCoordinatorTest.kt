@@ -538,6 +538,7 @@ class GameFlowCoordinatorTest {
                 exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher, moduleRegistry),
                 winPresentationHandoff = winPresentationHandoff,
                 presentationPublisher = presentationPublisher,
+                moduleRegistry = moduleRegistry,
                 diagnostics = diagnostics,
                 failurePolicy = ExtensionFailurePolicy.Default,
             ),
@@ -2737,7 +2738,7 @@ class GameFlowCoordinatorTest {
      * 規則把詳情留到本局結束時：
      *
      * - 中途胡牌只送出分數變化，完整結算存進對局。
-     * - 結束本局的胡牌先帶上存下的結算，再列出自己的完整結算。
+     * - 結束本局的胡牌先帶上存下的結算的贏家詳情，再列出自己的完整結算，排行從本局開始合計。
      */
     @Test
     fun `test continuing win details wait for the round end`() = runTest {
@@ -2775,8 +2776,9 @@ class GameFlowCoordinatorTest {
 
         val last = fixtures.presentationPublisher.getPublishedWinPresentations(gameId).last()
         assertFalse(last.roundContinues)
-        assertEquals(listOf(deferred), last.earlierWinSettlements)
+        assertEquals(listOf(deferred.copy(includesScoreRanking = false)), last.earlierWinSettlements)
         assertTrue(last.settlement.includesWinnerDetails)
+        assertEquals(deferred.ranking.players.map { it.previousScore }, last.settlement.ranking.players.map { it.previousScore })
         assertEquals(listOf(secondWinnerId), last.settlement.winners.map { it.playerId })
     }
 
@@ -2784,7 +2786,7 @@ class GameFlowCoordinatorTest {
      * 胡牌時牌牆已摸不到下一張牌：
      *
      * - 這次只呈現胡牌演出，結算存進對局，即使規則要求當下列出贏家詳情。
-     * - 下一位摸牌時牌牆摸完，本局結束的結算先列出存下的結算。
+     * - 下一位摸牌時牌牆摸完，本局結束的結算先列出存下的結算的贏家詳情，排行從本局開始合計。
      */
     @Test
     fun `test a continuing win on the last tile leaves its settlement to the round end`() = runTest {
@@ -2815,7 +2817,12 @@ class GameFlowCoordinatorTest {
 
         val draw = assertNotNull(fixtures.presentationPublisher.getPublishedExhaustiveDrawSettlement(gameId))
         assertTrue(draw.afterWins)
-        assertEquals(listOf(deferred), draw.earlierWinSettlements)
+        assertEquals(listOf(deferred.copy(includesScoreRanking = false)), draw.earlierWinSettlements)
+        assertEquals(
+            expected = deferred.ranking.players.map { it.previousScore },
+            actual = draw.players.map { it.ranking.previousScore },
+            message = "The draw ranking counts from the start of the round.",
+        )
     }
 
     /** 規則回報不倒牌時，自摸也不倒牌，結算不列贏家的手牌，贏家身上記下演出之後的擺法。 */

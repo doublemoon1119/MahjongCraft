@@ -74,8 +74,9 @@ class WinSettlementPresentationEntity(
     /**
      * 設定這面結算面板的完整內容。
      *
-     * [winners] **允許為空**：此時是只列分數變化的小面板，見 [isCompact]。
-     * [rankings] 則一定要有內容——分數變動是這面面板唯一不可省略的部分。
+     * [winners] 與 [rankings] 不可同時為空：
+     * - [winners] 為空時是只列分數變化的小面板，見 [isCompact]。
+     * - [rankings] 為空時只列贏家詳情，例如本局結束時較早的胡牌，分數排行由最後一面合計。
      *
      * @param tableId 所屬麻將桌 UUID。
      * @param startGameTime 舞台開始的絕對遊戲時間。
@@ -84,7 +85,7 @@ class WinSettlementPresentationEntity(
      * @param isTsumo 本次是否為自摸。
      * @param winActionLabelKey 這次和牌動作在本規則的名稱 translation key。
      * @param winners 贏家詳情快照。可為空。
-     * @param rankings 結算前後分數及排行。不可為空。
+     * @param rankings 結算前後分數及排行。可為空。
      * @param revealTiming 贏家詳情揭示節奏。
      * @param customSoundCues 自訂音效 cue。空集合時使用內建 cue。
      */
@@ -101,13 +102,14 @@ class WinSettlementPresentationEntity(
         customSoundCues: List<WinSettlementSoundCueSnapshot>,
     ) {
         check(!level().isClientSide)
-        require(rankings.isNotEmpty()) { "A settlement panel must always show the score changes" }
+        require(winners.isNotEmpty() || rankings.isNotEmpty()) { "A settlement panel must show the winners or the score changes" }
         entityData.set(TABLE_ID, tableId.toString())
         entityData.set(START_GAME_TIME, startGameTime)
         entityData.set(REVEAL_TIMING, encodeRevealTiming(revealTiming))
         entityData.set(CUSTOM_SOUND_CUES, encodeSoundCues(customSoundCues))
         val hasBreakdown = rankings.any { it.paymentReasons.isNotEmpty() }
-        entityData.set(END_GAME_TIME, startGameTime + durationTicks(winners, revealTiming, scoreRevealDelayTicks(layoutOf(templateKey)), hasBreakdown))
+        val duration = durationTicks(winners, revealTiming, scoreRevealDelayTicks(layoutOf(templateKey)), hasBreakdown, rankings.isNotEmpty())
+        entityData.set(END_GAME_TIME, startGameTime + duration)
         entityData.set(OUTCOME_ID, outcomeId)
         entityData.set(TEMPLATE_KEY, templateKey)
         entityData.set(IS_TSUMO, isTsumo)
@@ -496,12 +498,14 @@ class WinSettlementPresentationEntity(
         }
 
         /**
-         * 計算整面面板的長度。[scoreRevealDelayTicks] 同 [winnerDurationTicks]。沒有贏家段的小面板固定為 [COMPACT_DURATION_TICKS]。
+         * 計算整面面板的長度。[scoreRevealDelayTicks] 同 [winnerDurationTicks]。沒有贏家段的小面板固定為 [COMPACT_DURATION_TICKS]，
+         * 沒有排行時在最後一位贏家段結束。
          *
          * @param winners 依揭示順序排列的贏家快照。可為空。
          * @param timing 贏家詳情揭示時間設定。
          * @param scoreRevealDelayTicks 模板版面決定的分數揭示延遲 tick 數。
          * @param hasBreakdown 排名是否有任何收付明細。
+         * @param hasRanking 是否顯示排行。
          * @return 所有贏家段落、排行榜與淡出所需的總 tick 數。
          */
         fun durationTicks(
@@ -509,10 +513,11 @@ class WinSettlementPresentationEntity(
             timing: WinSettlementRevealTimingSnapshot,
             scoreRevealDelayTicks: Long,
             hasBreakdown: Boolean,
-        ): Long = if (winners.isEmpty()) {
-            COMPACT_DURATION_TICKS
-        } else {
-            winners.sumOf { winnerDurationTicks(it, timing, scoreRevealDelayTicks) } + rankingTicks(hasBreakdown) + FADE_OUT_TICKS
+            hasRanking: Boolean,
+        ): Long = when {
+            winners.isEmpty() -> COMPACT_DURATION_TICKS
+            !hasRanking -> winners.sumOf { winnerDurationTicks(it, timing, scoreRevealDelayTicks) }
+            else -> winners.sumOf { winnerDurationTicks(it, timing, scoreRevealDelayTicks) } + rankingTicks(hasBreakdown) + FADE_OUT_TICKS
         }
 
         /**

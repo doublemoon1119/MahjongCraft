@@ -107,7 +107,8 @@ class WinSettlementPresentationScheduler(
                 },
             )
         }
-        val rankings = winSettlementRankingSnapshots(request)
+        // 本局結束時較早的胡牌只列贏家詳情，分數排行由最後一面合計。
+        val rankings = if (request.includesScoreRanking) winSettlementRankingSnapshots(request) else emptyList()
         val template = templateRegistry.findTemplateForRule(request.ruleModuleId)
         val templateKey = template?.key ?: BuiltInWinSettlementTemplateKeys.GENERIC
         val reveal = template?.reveal ?: WinSettlementRevealSequence()
