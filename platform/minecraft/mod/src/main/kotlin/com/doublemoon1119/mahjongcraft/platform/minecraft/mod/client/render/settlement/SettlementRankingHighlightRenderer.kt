@@ -16,11 +16,14 @@ internal object SettlementRankingHighlightRenderer {
     /** 目前顯示明細的那一行底色的最大透明度。 */
     private const val FOCUS_ALPHA = 0.22f
 
-    /** 分隔線的透明度。 */
-    private const val DIVIDER_ALPHA = 0.35f
+    /** 分隔線的顏色：與深色面板底色相襯的淺灰。 */
+    private const val DIVIDER_RGB = 0xC8C8C8
+
+    /** 分隔線的透明度，半透明地透出面板底色。 */
+    private const val DIVIDER_ALPHA = 0.3f
 
     /** 分隔線厚度的一半。 */
-    private const val DIVIDER_HALF_THICKNESS = 0.5f
+    private const val DIVIDER_HALF_THICKNESS = 1f
 
     /** 高亮 quad 的 Z 座標，位於面板底色之上、文字之下。 */
     private const val HIGHLIGHT_Z = 0.25f
@@ -74,7 +77,7 @@ internal object SettlementRankingHighlightRenderer {
     }
 
     /**
-     * 排名列與明細區之間的分隔線。
+     * 排名列與明細區之間的分隔線：半透明的淺灰色。
      *
      * @param panelHalfWidth 排名面板半寬。
      * @param y 分隔線的 Y 座標。
@@ -83,7 +86,21 @@ internal object SettlementRankingHighlightRenderer {
      * @param consumers 提供分隔線頂點緩衝。
      */
     fun renderDivider(panelHalfWidth: Float, y: Float, alpha: Float, matrices: PoseStack, consumers: MultiBufferSource) {
-        renderQuad(-panelHalfWidth + 8f, panelHalfWidth - 8f, y - DIVIDER_HALF_THICKNESS, y + DIVIDER_HALF_THICKNESS, alpha * DIVIDER_ALPHA, matrices, consumers)
+        val left = -panelHalfWidth + 8f
+        val right = panelHalfWidth - 8f
+        val top = y - DIVIDER_HALF_THICKNESS
+        val bottom = y + DIVIDER_HALF_THICKNESS
+        val a = (alpha.coerceIn(0f, 1f) * DIVIDER_ALPHA * 255).roundToInt()
+        if (right <= left || a <= 0) return
+        val red = (DIVIDER_RGB shr 16) and 0xFF
+        val green = (DIVIDER_RGB shr 8) and 0xFF
+        val blue = DIVIDER_RGB and 0xFF
+        val matrix = matrices.last().pose()
+        val buffer = consumers.getBuffer(WorldPanelRenderType.layer)
+        buffer.addVertex(matrix, left, top, HIGHLIGHT_Z).setColor(red, green, blue, a).finishVertex()
+        buffer.addVertex(matrix, right, top, HIGHLIGHT_Z).setColor(red, green, blue, a).finishVertex()
+        buffer.addVertex(matrix, right, bottom, HIGHLIGHT_Z).setColor(red, green, blue, a).finishVertex()
+        buffer.addVertex(matrix, left, bottom, HIGHLIGHT_Z).setColor(red, green, blue, a).finishVertex()
     }
 
     /**
