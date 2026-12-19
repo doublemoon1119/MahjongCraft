@@ -241,6 +241,7 @@ class RespondToRobbingUseCase(
                             winningTileId = pending.robbedTile.id,
                             responsiblePlayerId = pending.declarerId,
                             resolutions = resolved.resolutions,
+                            extraPaymentReasons = resolved.extraPaymentReasons,
                             detailResolverRegistry = winSettlementDetailResolverRegistry,
                         )
                         newState to Outcome.Success(

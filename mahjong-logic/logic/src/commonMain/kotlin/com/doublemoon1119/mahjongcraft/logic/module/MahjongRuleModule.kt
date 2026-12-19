@@ -538,13 +538,16 @@ interface MahjongRuleModule<T : MahjongRuleConfig> {
      *
      * - 一炮多響時只呼叫一次，[WinExtraPaymentContext] 帶齊全部和牌者與各自的手牌結算。
      * - 只讀且無副作用。相同的情境必須得到相同結果。
-     * - 回傳各玩家的分數變化，只含有變化的玩家，總和必須為 0。違反時以規則錯誤中止。
+     * - 每項收付帶自己的原因，結算逐筆列出時依原因分開顯示。每項的分數變化總和必須為 0，違反時以規則錯誤中止。
      * - 預設沒有額外收付。
      *
      * @param context 這次和牌的全部和牌者與結算。
-     * @return 各玩家的分數變化。
+     * @return 依規則的結算順序排列的額外收付。
      */
-    fun resolveWinExtraPayments(context: WinExtraPaymentContext): Map<Uuid, Int> = emptyMap()
+    fun resolveWinExtraPayments(context: WinExtraPaymentContext): List<WinExtraPayment> = emptyList()
+
+    /** 結算逐筆列出收付時，和牌點數、場上累積點數與連莊點數使用的原因 ID。預設是通用 ID。 */
+    val settlementPaymentReasonIds: SettlementPaymentReasonIds get() = SettlementPaymentReasonIds()
 
     /**
      * 計算一次一般流局（牌山摸盡）的點數結算。

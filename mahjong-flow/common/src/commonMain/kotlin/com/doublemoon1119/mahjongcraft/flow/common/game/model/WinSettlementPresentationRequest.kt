@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.model
 
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
-import com.doublemoon1119.mahjongcraft.logic.module.WinSettlementResult
+import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import kotlin.uuid.Uuid
 
 /**
@@ -14,9 +14,11 @@ import kotlin.uuid.Uuid
  * @property ranking 結算前後的分數排行。
  * @property includesWinnerDetails 是否提供贏家詳情。為 false 時只提供分數變動，例如中途胡牌時贏家的牌已經公開在桌上
  * （見 [ContinuingWinSettlementDetail]）。
- * @property paymentReasonIdsByPlayerId 排行中付款方式有別於一般結算的玩家，對應規則提供的付款原因 ID
- * （見 [WinSettlementResult.paymentReasonIdsByPlayerId]）。呈現層依 ID 查出顯示文字，不認識任何規則。
- * key 必須是 [ranking] 中的玩家。
+ * @property paymentReasonsByPlayerId 排行中分數有變的玩家這次依原因逐筆列出的收付，例如和牌點數、包牌、供託與規則的額外收付。
+ *   呈現層依原因 ID 查出顯示文字，不認識任何規則。
+ *   - key 必須是 [ranking] 中的玩家。
+ *   - 有列出的玩家，原因不重複，金額加總等於排行中的分數變化。
+ *   - 沒有逐筆資料的結算（例如規則直接給出分數變化的特殊結果）為空 map。
  * @property detailsUnavailable 至少一位贏家的規則詳情解析失敗。各贏家分開解析：
  * - 解析失敗的贏家，詳情欄位以空清單代替。
  * - 解析成功的贏家保留自己的詳情，例如雙響時其中一家失敗，另一家的詳情照常顯示。
@@ -29,13 +31,17 @@ data class WinSettlementPresentationRequest(
     val winners: List<WinSettlementWinnerPresentation>,
     val ranking: ScoreRankingPresentation,
     val includesWinnerDetails: Boolean = true,
-    val paymentReasonIdsByPlayerId: Map<Uuid, String> = emptyMap(),
+    val paymentReasonsByPlayerId: Map<Uuid, List<SettlementPaymentReason>> = emptyMap(),
     val detailsUnavailable: Boolean = false,
 ) {
     init {
         require(winners.isNotEmpty())
-        require(paymentReasonIdsByPlayerId.keys.all { playerId -> ranking.players.any { it.playerId == playerId } })
-        require(paymentReasonIdsByPlayerId.values.all(NamespacedId::isValid)) { "Payment reason IDs must be namespaced" }
+        paymentReasonsByPlayerId.forEach { (playerId, reasons) ->
+            val player = requireNotNull(ranking.players.firstOrNull { it.playerId == playerId }) { "Payment reasons must belong to ranked players" }
+            require(SettlementPaymentReason.isConsistent(reasons, player.currentScore.toLong() - player.previousScore)) {
+                "Payment reasons of $playerId must be distinct and add up to the score change"
+            }
+        }
         NamespacedId.requireValid(outcomeId) { "Win settlement outcome ID must be namespaced: $outcomeId" }
         NamespacedId.requireValid(ruleModuleId) { "Rule module ID must be namespaced: $ruleModuleId" }
     }

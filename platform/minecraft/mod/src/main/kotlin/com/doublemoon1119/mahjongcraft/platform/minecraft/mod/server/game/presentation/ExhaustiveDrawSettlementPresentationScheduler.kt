@@ -6,9 +6,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ActiveTablePresentations
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.ExhaustiveDrawPaymentReasonSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.ExhaustiveDrawSettlementPlayerSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.ExhaustiveDrawSettlementPresentationEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.SettlementPaymentReasonSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
@@ -87,7 +87,7 @@ class ExhaustiveDrawSettlementPresentationScheduler(
                 revealedHandTileIds = player.revealedHandTileIds.map(Uuid::toString),
                 revealedHandAssetKeys = player.revealedHandTileIds.mapNotNull(revealedTileAssetsById::get),
                 waitingTileAssetKeys = waitingTileAssetsBySeat[ranking.seatIndex].orEmpty(),
-                paymentReasons = player.paymentReasons.map { ExhaustiveDrawPaymentReasonSnapshot(it.reasonId, it.amount) },
+                paymentReasons = player.paymentReasons.map { SettlementPaymentReasonSnapshot(it.reasonId, it.amount) },
             )
         }
         val stage = ExhaustiveDrawSettlementPresentationEntity(type = ModEntities.exhaustiveDrawSettlementPresentation, world = world).apply {

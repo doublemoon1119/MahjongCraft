@@ -1249,7 +1249,10 @@ public final class com/doublemoon1119/mahjongcraft/logic/module/BuiltInAutomatic
 
 public final class com/doublemoon1119/mahjongcraft/logic/module/BuiltInPaymentReasonIds {
 	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/logic/module/BuiltInPaymentReasonIds;
+	public final fun getCOMBO_BONUS ()Ljava/lang/String;
 	public final fun getPAO ()Ljava/lang/String;
+	public final fun getSTICK_POT ()Ljava/lang/String;
+	public final fun getWIN ()Ljava/lang/String;
 }
 
 public final class com/doublemoon1119/mahjongcraft/logic/module/DeclarationDiscardEffect {
@@ -1444,6 +1447,7 @@ public abstract interface class com/doublemoon1119/mahjongcraft/logic/module/Mah
 	public abstract fun getConfig ()Lcom/doublemoon1119/mahjongcraft/logic/config/MahjongRuleConfig;
 	public abstract fun getId ()Ljava/lang/String;
 	public fun getPublicPlayerIndicators (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/logic/table/MahjongPlayer;)Ljava/util/List;
+	public fun getSettlementPaymentReasonIds ()Lcom/doublemoon1119/mahjongcraft/logic/module/SettlementPaymentReasonIds;
 	public fun getSupportedAutomaticControlIds ()Ljava/util/Set;
 	public abstract fun getTileOrder ()Lcom/doublemoon1119/mahjongcraft/logic/base/TileOrder;
 	public fun isBonusTile (Lcom/doublemoon1119/mahjongcraft/logic/base/TileFaceView;Ljava/util/List;)Z
@@ -1456,7 +1460,7 @@ public abstract interface class com/doublemoon1119/mahjongcraft/logic/module/Mah
 	public fun resolveComboBonusPayments (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lkotlin/uuid/Uuid;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/module/WinResolutionResult;)Ljava/util/Map;
 	public abstract fun resolveMultiRonAbortiveDraw (I)Lcom/doublemoon1119/mahjongcraft/logic/base/ExhaustiveDrawReason;
 	public fun resolveRoundTransition (Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionContext;)Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;
-	public fun resolveWinExtraPayments (Lcom/doublemoon1119/mahjongcraft/logic/module/WinExtraPaymentContext;)Ljava/util/Map;
+	public fun resolveWinExtraPayments (Lcom/doublemoon1119/mahjongcraft/logic/module/WinExtraPaymentContext;)Ljava/util/List;
 	public fun tileRegionComponents (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/logic/tile/component/TileAreaEntry;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;
 	public fun tileSetAsideBy (Lcom/doublemoon1119/mahjongcraft/logic/table/MahjongPlayer;Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction$Extension;)Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;
 }
@@ -1632,6 +1636,36 @@ public final class com/doublemoon1119/mahjongcraft/logic/module/SettlementExtras
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/logic/module/SettlementExtrasOccasion;
 	public static fun values ()[Lcom/doublemoon1119/mahjongcraft/logic/module/SettlementExtrasOccasion;
+}
+
+public final class com/doublemoon1119/mahjongcraft/logic/module/SettlementPaymentReasonIds {
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/logic/module/SettlementPaymentReasonIds;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/logic/module/SettlementPaymentReasonIds;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/module/SettlementPaymentReasonIds;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getComboBonus ()Ljava/lang/String;
+	public final fun getStickPot ()Ljava/lang/String;
+	public final fun getWin ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/logic/module/WinExtraPayment {
+	public fun <init> (Ljava/lang/String;Ljava/util/Map;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/util/Map;
+	public final fun copy (Ljava/lang/String;Ljava/util/Map;)Lcom/doublemoon1119/mahjongcraft/logic/module/WinExtraPayment;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/logic/module/WinExtraPayment;Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/module/WinExtraPayment;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getReasonId ()Ljava/lang/String;
+	public final fun getScoreDeltas ()Ljava/util/Map;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/doublemoon1119/mahjongcraft/logic/module/WinExtraPaymentContext {

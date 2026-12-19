@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementWinne
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.component.platform.ComponentViewPersistenceRegistry
+import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import kotlin.uuid.Uuid
 
 /**
@@ -55,7 +56,9 @@ fun WinSettlementPresentationRequest.toDeferredPersistenceDto(componentViews: Co
         )
     },
     includesWinnerDetails = includesWinnerDetails,
-    paymentReasonIdsByPlayerId = paymentReasonIdsByPlayerId.mapKeys { (playerId, _) -> playerId.toString() },
+    paymentReasonsByPlayerId = paymentReasonsByPlayerId.entries.associate { (playerId, reasons) ->
+        playerId.toString() to reasons.map { SettlementPaymentReasonPersistenceDto(it.reasonId, it.amount) }
+    },
     detailsUnavailable = detailsUnavailable,
 )
 
@@ -104,6 +107,8 @@ fun DeferredWinSettlementPersistenceDto.toDomain(componentViews: ComponentViewPe
         },
     ),
     includesWinnerDetails = includesWinnerDetails,
-    paymentReasonIdsByPlayerId = paymentReasonIdsByPlayerId.mapKeys { (playerId, _) -> parseCanonicalUuid(playerId) },
+    paymentReasonsByPlayerId = paymentReasonsByPlayerId.entries.associate { (playerId, reasons) ->
+        parseCanonicalUuid(playerId) to reasons.map { SettlementPaymentReason(it.reasonId, it.amount) }
+    },
     detailsUnavailable = detailsUnavailable,
 )

@@ -80,6 +80,8 @@
   "mahjongcraft.riichi.message.wall_exhausted": "牌山が尽きました",
   "mahjongcraft.riichi.outcome.dealer_top_finish": "親がトップで終局条件を満たしました",
   "mahjongcraft.riichi.outcome.nagashi_mangan": "流し満貫",
+  "mahjongcraft.riichi.payment.deposits": "供託",
+  "mahjongcraft.riichi.payment.honba": "本場",
   "mahjongcraft.riichi.payment.riichi_stick": "立直棒",
   "mahjongcraft.riichi.room.config.description": "日本リーチ麻雀の設定です",
   "mahjongcraft.riichi.room.config.field.allow_open_tanyao": "喰いタン",

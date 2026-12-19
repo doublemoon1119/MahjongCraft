@@ -21,4 +21,7 @@ object SichuanSettlementIds {
 
     /** 下雨：暗槓當下收的槓錢。 */
     val KAN_RAIN: String = MahjongCraftMetadata.id("sichuan/kan_rain")
+
+    /** 呼叫轉移：點炮者把剛收的槓錢轉給和牌者。 */
+    val KAN_TRANSFER: String = MahjongCraftMetadata.id("sichuan/kan_transfer")
 }

@@ -47,6 +47,9 @@ object SichuanTranslationKeys {
     /** 牌牆摸完時的收付原因：退槓錢。 */
     const val SETTLEMENT_KAN_REFUND: String = "mahjongcraft.sichuan.settlement.kan_refund"
 
+    /** 和牌時的收付原因：呼叫轉移，槓後打出的牌被和下時把槓錢轉給和牌者。 */
+    const val SETTLEMENT_KAN_TRANSFER: String = "mahjongcraft.sichuan.settlement.kan_transfer"
+
     /** 槓牌當下的收付原因：刮風，明槓與加槓。 */
     const val SETTLEMENT_KAN_WIND: String = "mahjongcraft.sichuan.settlement.kan_wind"
 
@@ -88,6 +91,7 @@ object SichuanTranslationKeys {
         SETTLEMENT_FLOWER_PIG_CHECK,
         SETTLEMENT_NOT_READY_CHECK,
         SETTLEMENT_KAN_REFUND,
+        SETTLEMENT_KAN_TRANSFER,
         SETTLEMENT_KAN_WIND,
         SETTLEMENT_KAN_RAIN,
         SETTLEMENT_READY,

@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.Pres
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementRevealSequence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ActiveTablePresentations
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.SettlementPaymentReasonSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.WinSettlementDetailSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.WinSettlementMeldSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.WinSettlementPresentationEntity
@@ -106,18 +107,7 @@ class WinSettlementPresentationScheduler(
                 },
             )
         }
-        val rankings = request.ranking.players.map {
-            WinSettlementRankingSnapshot(
-                playerId = it.playerId.toString(),
-                seatIndex = it.seatIndex,
-                isAi = it.isAi,
-                previousScore = it.previousScore,
-                currentScore = it.currentScore,
-                previousRank = it.previousRank,
-                currentRank = it.currentRank,
-                paymentReasonId = request.paymentReasonIdsByPlayerId[it.playerId],
-            )
-        }
+        val rankings = winSettlementRankingSnapshots(request)
         val template = templateRegistry.findTemplateForRule(request.ruleModuleId)
         val templateKey = template?.key ?: BuiltInWinSettlementTemplateKeys.GENERIC
         val reveal = template?.reveal ?: WinSettlementRevealSequence()
@@ -245,3 +235,24 @@ private fun entrySnapshotValues(entry: PresentationValue.EntryListValue.Entry): 
     entry.emphasis.name,
     entry.translationArgument.orEmpty(),
 )
+
+/**
+ * 結算面板的排名列。只列分數變化的精簡面板（例如中途胡牌）不列收付明細，完整明細在本局結束時隨胡牌詳情再列一次。
+ *
+ * @param request 胡牌結算呈現請求。
+ * @return 依排行順序的排名列。
+ */
+internal fun winSettlementRankingSnapshots(request: WinSettlementPresentationRequest): List<WinSettlementRankingSnapshot> = request.ranking.players.map {
+    WinSettlementRankingSnapshot(
+        playerId = it.playerId.toString(),
+        seatIndex = it.seatIndex,
+        isAi = it.isAi,
+        previousScore = it.previousScore,
+        currentScore = it.currentScore,
+        previousRank = it.previousRank,
+        currentRank = it.currentRank,
+        paymentReasons = request.paymentReasonsByPlayerId[it.playerId].orEmpty().takeIf { request.includesWinnerDetails }.orEmpty().map { reason ->
+            SettlementPaymentReasonSnapshot(reason.reasonId, reason.amount)
+        },
+    )
+}

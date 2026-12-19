@@ -30,5 +30,5 @@ data class ExhaustiveDrawSettlementPlayerSnapshot(
     val revealedHandTileIds: List<String>,
     val revealedHandAssetKeys: List<String>,
     val waitingTileAssetKeys: List<String>,
-    val paymentReasons: List<ExhaustiveDrawPaymentReasonSnapshot> = emptyList(),
+    val paymentReasons: List<SettlementPaymentReasonSnapshot> = emptyList(),
 )

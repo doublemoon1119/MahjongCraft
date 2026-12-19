@@ -238,16 +238,13 @@ class ExhaustiveDrawSettlementPresentationEntity(
         private const val RANKING_ONLY_SETTLED_SOUND_TICK = 110L
 
         /**
-         * 依是否有公開等待牌決定舞台總長度，據此保留或略過等待牌資訊階段。
+         * 依是否有公開等待牌決定舞台總長度，據此保留或略過等待牌資訊階段；有收付明細時再多留時間看完，見 [SettlementBreakdownTiming]。
          *
          * @param players 結算玩家快照。
-         * @return 有等待牌資訊時的雙階段長度，否則為排行榜單階段長度。
+         * @return 有等待牌資訊時的雙階段長度，否則為排行榜單階段長度，加上明細多留的時間。
          */
-        fun durationTicks(players: List<ExhaustiveDrawSettlementPlayerSnapshot>): Long = if (players.any { it.waitingTileAssetKeys.isNotEmpty() }) {
-            DURATION_TICKS
-        } else {
-            RANKING_ONLY_DURATION_TICKS
-        }
+        fun durationTicks(players: List<ExhaustiveDrawSettlementPlayerSnapshot>): Long = SettlementBreakdownTiming.extraTicks(players.any { it.paymentReasons.isNotEmpty() }) +
+            if (players.any { it.waitingTileAssetKeys.isNotEmpty() }) DURATION_TICKS else RANKING_ONLY_DURATION_TICKS
 
         /**
          * 依玩家列 index 計算逐列出現時間，renderer 與 server 音效共用。
@@ -352,7 +349,7 @@ class ExhaustiveDrawSettlementPresentationEntity(
                     waitingTileAssetKeys = fields[11].takeIf(String::isNotBlank)?.split(LIST_SEPARATOR).orEmpty(),
                     paymentReasons = fields[12].takeIf(String::isNotBlank)?.split(LIST_SEPARATOR).orEmpty().map { entry ->
                         val (reasonId, amount) = entry.split(PAIR_SEPARATOR).takeIf { it.size == 2 } ?: return@mapNotNull null
-                        ExhaustiveDrawPaymentReasonSnapshot(reasonId, amount.toIntOrNull() ?: return@mapNotNull null)
+                        SettlementPaymentReasonSnapshot(reasonId, amount.toIntOrNull() ?: return@mapNotNull null)
                     },
                 )
             }

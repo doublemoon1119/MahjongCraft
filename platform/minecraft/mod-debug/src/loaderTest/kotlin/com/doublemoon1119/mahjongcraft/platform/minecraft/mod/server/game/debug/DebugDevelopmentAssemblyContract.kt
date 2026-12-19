@@ -224,9 +224,10 @@ abstract class DebugDevelopmentAssemblyContract {
         assertEquals(setOf("riichi", "sichuan", "abortive"), exhaustiveDrawSettlementNode.childNames())
         assertEquals(setOf("kyuushu", "options"), exhaustiveDrawSettlementNode.getChild("riichi").childNames())
         val winSettlementNode = debugNode.getChild("win_settlement")
-        assertEquals(setOf("riichi", "taiwan"), winSettlementNode.childNames())
+        assertEquals(setOf("riichi", "taiwan", "sichuan"), winSettlementNode.childNames())
         assertEquals(setOf("tsumo", "ron", "yakuman", "pao", "nagashi"), winSettlementNode.getChild("riichi").childNames())
         assertEquals(setOf("tsumo", "ron", "eight_flowers", "seven_flowers"), winSettlementNode.getChild("taiwan").childNames())
+        assertEquals(setOf("tsumo", "ron", "continuing"), winSettlementNode.getChild("sichuan").childNames())
         assertEquals(
             expected = setOf("winner_count"),
             actual = winSettlementNode.getChild("riichi").getChild("ron").childNames(),

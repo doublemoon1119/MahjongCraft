@@ -13,7 +13,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.Clie
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelBreakdownStyle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelDeferral
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderType
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
@@ -24,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.fin
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setColor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.ExhaustiveDrawSettlementPlayerSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.ExhaustiveDrawSettlementPresentationEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.SettlementBreakdownTiming
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ScoreRankingAnimation
@@ -90,16 +90,20 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         if (elapsed !in 0.0..duration) return
         val hasInformationPhase = entity.hasInformationPhase
         val informationAlpha = if (hasInformationPhase) WorldPanelRenderer.phaseAlpha(elapsed, 30.0, 40.0, 92.0, 100.0) else 0f
+        // 有收付明細時，排行榜多留一段時間讓玩家看完展開的明細。
+        val extraTicks = SettlementBreakdownTiming.extraTicks(entity.players.any { it.paymentReasons.isNotEmpty() }).toDouble()
         val rankingAlpha = if (hasInformationPhase) {
-            WorldPanelRenderer.phaseAlpha(elapsed, 100.0, 110.0, 220.0, 240.0)
+            WorldPanelRenderer.phaseAlpha(elapsed, 100.0, 110.0, 220.0 + extraTicks, 240.0 + extraTicks)
         } else {
-            WorldPanelRenderer.phaseAlpha(elapsed, 40.0, 50.0, 160.0, 180.0)
+            WorldPanelRenderer.phaseAlpha(elapsed, 40.0, 50.0, 160.0 + extraTicks, 180.0 + extraTicks)
         }
+        val settledTick = ExhaustiveDrawSettlementPresentationEntity.rankingSettledSoundTick(hasInformationPhase).toDouble()
+        val expansion = SettlementBreakdownTiming.expansion(elapsed, settledTick)
         val panelAlpha = maxOf(informationAlpha, rankingAlpha)
         if (panelAlpha <= 0f) return
         val scoreAnimationStart = if (hasInformationPhase) 130.0 else 70.0
         val scoreProgress = ((elapsed - scoreAnimationStart) / 40.0).coerceIn(0.0, 1.0)
-        val rankingLayout = measureLayout(entity.reasonId, entity.players)
+        val rankingLayout = measureLayout(entity.reasonId, entity.players, expansion)
         val informationPlayers = informationPlayers(entity.players)
         val informationLayout = measureInformationLayout(informationPlayers)
         val sharedPanelHalfWidth = maxOf(rankingLayout.panelHalfWidth, informationLayout.panelHalfWidth)
@@ -147,10 +151,10 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
                 val player = row.player
                 val rowProgress = rowRevealProgress(elapsed, row.revealIndex, hasInformationPhase)
                 if (rowProgress <= 0f) return@forEach
-                val targetY = FIRST_ROW_Y + rowTop(row, animatedRows)
+                val targetY = FIRST_ROW_Y + rowTop(row, animatedRows, expansion)
                 val settledEffect = SettlementRankingSettledEffect.resolve(
                     elapsed = elapsed,
-                    settledTick = ExhaustiveDrawSettlementPresentationEntity.rankingSettledSoundTick(hasInformationPhase).toDouble(),
+                    settledTick = settledTick,
                     rankChanged = player.previousRank != player.currentRank,
                 )
                 drawRow(
@@ -162,6 +166,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
                     delta = row.delta,
                     y = targetY - (1f - rowProgress) * ROW_REVEAL_OFFSET,
                     alpha = rankingAlpha * rowProgress,
+                    expansion = expansion,
                     settledEffect = settledEffect,
                     matrices = panelMatrices,
                     vertexConsumers = panelConsumers,
@@ -224,6 +229,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
      * @param delta 動畫期間顯示的分數變化。
      * @param y 此列目前的垂直位置。
      * @param alpha 此列透明度。
+     * @param expansion 收付明細的展開進度。
      * @param settledEffect 名次結算動畫狀態。
      * @param matrices 目前繪製矩陣。
      * @param vertexConsumers 頂點消費者。
@@ -237,12 +243,11 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         delta: Int,
         y: Float,
         alpha: Float,
+        expansion: Float,
         settledEffect: SettlementRankingSettledEffect.State,
         matrices: PoseStack,
         vertexConsumers: MultiBufferSource,
     ) {
-        val deltaText = SettlementRankingLayout.formatDelta(delta)
-
         SettlementRankingHighlightRenderer.render(
             panelHalfWidth = layout.panelHalfWidth,
             y = y,
@@ -250,7 +255,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             effect = settledEffect,
             matrices = matrices,
             consumers = vertexConsumers,
-            extraHeight = rowHeight(player) - ROW_HEIGHT,
+            extraHeight = rowHeight(player, expansion) - ROW_HEIGHT,
         )
         matrices.pushPose()
         matrices.translate(0f, y, 0f)
@@ -274,42 +279,17 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             drawText(statusText, layout.statusCenterX, 0f, Alignment.CENTER, withAlpha(0xFFE08A, alpha), matrices, vertexConsumers)
         }
         drawText(Component.literal(score.toString()), layout.scoreRightX, 0f, Alignment.RIGHT, withAlpha(0xFFF3C4, alpha), matrices, vertexConsumers)
-        // 總變化放大並加粗，與下方同色的明細分數區分主次。放大時以文字垂直中心為準。
-        matrices.pushPose()
-        matrices.translate(layout.deltaRightX, -(DELTA_SCALE - 1f) * WorldPanelRenderer.VISIBLE_TEXT_HEIGHT / 2f, 0f)
-        matrices.scale(DELTA_SCALE, DELTA_SCALE, 1f)
-        drawText(Component.literal(deltaText).withStyle(ChatFormatting.BOLD), 0f, 0f, Alignment.RIGHT, withAlpha(deltaColor(delta), alpha), matrices, vertexConsumers)
-        matrices.popPose()
-        paymentReasonLines(player).forEachIndexed { index, line ->
-            val lineY = PAYMENT_REASON_FIRST_LINE_Y + index * PAYMENT_REASON_LINE_HEIGHT
-            val color = withAlpha(WorldPanelBreakdownStyle.dim(line.argb and 0xFFFFFF), alpha)
-            drawText(PAYMENT_REASON_BULLET, layout.nameLeftX, lineY, Alignment.LEFT, color, matrices, vertexConsumers)
-            drawText(line.label, layout.paymentReasonLabelLeftX, lineY, Alignment.LEFT, color, matrices, vertexConsumers)
-            val amount = Component.literal(SettlementRankingLayout.formatDelta(line.amount))
-            val amountLeftX = layout.paymentReasonAmountRightX - textRenderer.width(amount)
-            val leader = WorldPanelBreakdownStyle.leader(
-                font = textRenderer,
-                width = amountLeftX - layout.paymentReasonLabelLeftX - textRenderer.width(line.label) - WorldPanelBreakdownStyle.LEADER_GAP * 2,
-            )
-            drawText(
-                text = Component.literal(leader),
-                anchorX = amountLeftX - WorldPanelBreakdownStyle.LEADER_GAP,
-                y = lineY,
-                alignment = Alignment.RIGHT,
-                color = withAlpha(WorldPanelBreakdownStyle.LEADER_RGB, alpha),
-                matrices = matrices,
-                vertexConsumers = vertexConsumers,
-            )
-            drawText(
-                text = amount,
-                anchorX = layout.paymentReasonAmountRightX,
-                y = lineY,
-                alignment = Alignment.RIGHT,
-                color = withAlpha(deltaColor(line.amount), alpha),
-                matrices = matrices,
-                vertexConsumers = vertexConsumers,
-            )
-        }
+        SettlementPaymentBreakdown.drawTotalDelta(textRenderer, delta, layout.deltaRightX, alpha, matrices, vertexConsumers)
+        SettlementPaymentBreakdown.drawLines(
+            font = textRenderer,
+            lines = SettlementPaymentBreakdown.lines(player.paymentReasons, indicatorTexts),
+            nameLeftX = layout.nameLeftX,
+            columns = layout.breakdown,
+            expansion = expansion,
+            rowAlpha = alpha,
+            matrices = matrices,
+            consumers = vertexConsumers,
+        )
         matrices.popPose()
     }
 
@@ -499,46 +479,25 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
     }
 
     /**
-     * 玩家因各原因收付的分數，例如「查大叫 -16」「退槓錢 +4」，依規則的結算順序各佔一行。
+     * 玩家在排行榜目前佔用的高度：名稱那一行，加上展開中的每項收付原因。
      *
      * @param player 玩家結算資料。
-     * @return 各行的原因名稱、ARGB 顏色與分數。
-     */
-    private fun paymentReasonLines(player: ExhaustiveDrawSettlementPlayerSnapshot): List<PaymentReasonLine> = player.paymentReasons.map { reason ->
-        val (label, argb) = indicatorTexts.resolve(PublicPlayerIndicator(reason.reasonId))
-        PaymentReasonLine(label, argb, reason.amount)
-    }
-
-    /**
-     * 玩家在排行榜佔用的高度：名稱那一行，加上每項收付原因各一行。
-     *
-     * @param player 玩家結算資料。
+     * @param expansion 收付明細的展開進度。
      * @return 列高。
      */
-    private fun rowHeight(player: ExhaustiveDrawSettlementPlayerSnapshot): Float = ROW_HEIGHT + player.paymentReasons.size * PAYMENT_REASON_LINE_HEIGHT
+    private fun rowHeight(player: ExhaustiveDrawSettlementPlayerSnapshot, expansion: Float): Float = ROW_HEIGHT + SettlementPaymentBreakdown.height(player.paymentReasons.size, expansion)
 
     /**
      * 一列相對第一列的位置：排在它上面的各列高度總和。換名次途中，交錯的兩列按交錯的進度計入對方的高度，位置連續變化。
      *
      * @param row 要計算的列。
      * @param rows 同一畫面的所有列。
+     * @param expansion 收付明細的展開進度。
      * @return 相對第一列頂端的距離。
      */
-    private fun rowTop(row: AnimatedRow, rows: List<AnimatedRow>): Float = rows.filter { it !== row }.sumOf { other ->
-        rowHeight(other.player) * (row.position - other.position).coerceIn(0.0, 1.0)
+    private fun rowTop(row: AnimatedRow, rows: List<AnimatedRow>, expansion: Float): Float = rows.filter { it !== row }.sumOf { other ->
+        rowHeight(other.player, expansion) * (row.position - other.position).coerceIn(0.0, 1.0)
     }.toFloat()
-
-    /**
-     * 分數變化的顏色：加分綠色、扣分紅色、不變灰色。
-     *
-     * @param delta 分數變化。
-     * @return RGB 顏色。
-     */
-    private fun deltaColor(delta: Int): Int = when {
-        delta > 0 -> 0x80FF80
-        delta < 0 -> 0xFF8080
-        else -> 0xC8C8C8
-    }
 
     /**
      * 計算排行榜單列的揭示進度。
@@ -601,25 +560,21 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
     }
 
     /**
-     * 依所有起訖數值及本地化狀態的實際像素寬度建立穩定欄位。動畫中途不會改變面板尺寸。
+     * 依所有起訖數值及本地化狀態的實際像素寬度建立穩定欄位。動畫中途寬度不變，高度隨收付明細展開往下長。
      *
      * @param reasonId 流局原因的完整識別碼。
      * @param players 本局所有玩家的保存結算資料。
+     * @param expansion 收付明細的展開進度。
      * @return 排名面板欄位及尺寸。
      */
-    private fun measureLayout(reasonId: String, players: List<ExhaustiveDrawSettlementPlayerSnapshot>): TableLayout {
+    private fun measureLayout(reasonId: String, players: List<ExhaustiveDrawSettlementPlayerSnapshot>, expansion: Float): TableLayout {
         val (scoreWidth, plainDeltaWidth) = SettlementRankingLayout.scoreColumnWidths(players.map { it.previousScore to it.currentScore }, textRenderer::width)
-        // 總變化以放大的粗體繪製，粗體每個字多佔 1 像素。
-        val deltaWidth = (plainDeltaWidth + BOLD_EXTRA_WIDTH) * DELTA_SCALE
+        val deltaWidth = SettlementPaymentBreakdown.deltaColumnWidth(plainDeltaWidth)
         val statusWidth = SettlementRankingLayout.contentColumnWidth(
             contentWidths = players.map { player -> settlementStatusText(reasonId, player)?.let(textRenderer::width)?.toFloat() ?: 0f },
             padding = STATUS_COLUMN_PADDING,
             minWidth = MIN_STATUS_COLUMN_WIDTH,
         )
-        // 收付原因在名稱下方逐項條列，不佔用排名列的寬度。
-        val paymentReasonLines = players.map(::paymentReasonLines)
-        val paymentReasonLabelWidth = paymentReasonLines.flatten().maxOfOrNull { textRenderer.width(it.label).toFloat() } ?: 0f
-        val paymentReasonAmountWidth = paymentReasonLines.flatten().maxOfOrNull { textRenderer.width(SettlementRankingLayout.formatDelta(it.amount)).toFloat() } ?: 0f
         val columns = SettlementRankingLayout.arrange(
             columns = SettlementRankingLayout.standardColumns(
                 faceSize = FACE_SIZE,
@@ -630,14 +585,18 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             panelPadding = PANEL_PADDING,
         )
         val nameLeftX = columns[SettlementRankingColumnId.NAME].left
-        val paymentReasonLabelLeftX = nameLeftX + textRenderer.width(PAYMENT_REASON_BULLET)
-        // 明細分數與分數變化欄靠右對齊。原因名稱太長時往右推，面板跟著變寬。
-        val paymentReasonMinimumRightX = paymentReasonLabelLeftX + paymentReasonLabelWidth + PAYMENT_REASON_AMOUNT_GAP + paymentReasonAmountWidth
-        val paymentReasonAmountRightX = maxOf(columns[SettlementRankingColumnId.DELTA].right, paymentReasonMinimumRightX)
-        val panelHalfWidth = if (paymentReasonLines.any { it.isNotEmpty() }) maxOf(columns.panelHalfWidth, paymentReasonAmountRightX + PANEL_PADDING) else columns.panelHalfWidth
-        val panelBottom = FIRST_ROW_Y + (players.sumOf { rowHeight(it).toDouble() }.toFloat()).coerceAtLeast(ROW_HEIGHT) + PANEL_BOTTOM_PADDING
+        // 收付原因在名稱下方逐項條列，不佔用排名列的寬度。
+        val breakdown = SettlementPaymentBreakdown.columns(
+            font = textRenderer,
+            lines = players.flatMap { SettlementPaymentBreakdown.lines(it.paymentReasons, indicatorTexts) },
+            nameLeftX = nameLeftX,
+            deltaRightX = columns[SettlementRankingColumnId.DELTA].right,
+            panelHalfWidth = columns.panelHalfWidth,
+            panelPadding = PANEL_PADDING,
+        )
+        val panelBottom = FIRST_ROW_Y + (players.sumOf { rowHeight(it, expansion).toDouble() }.toFloat()).coerceAtLeast(ROW_HEIGHT) + PANEL_BOTTOM_PADDING
         return TableLayout(
-            panelHalfWidth = panelHalfWidth,
+            panelHalfWidth = breakdown.panelHalfWidth,
             panelBottom = panelBottom,
             rankRightX = columns[SettlementRankingColumnId.RANK].right,
             faceLeftX = columns[SettlementRankingColumnId.FACE].left,
@@ -645,8 +604,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             statusCenterX = columns[SettlementRankingColumnId.STATUS].centerX,
             scoreRightX = columns[SettlementRankingColumnId.SCORE].right,
             deltaRightX = columns[SettlementRankingColumnId.DELTA].right,
-            paymentReasonLabelLeftX = paymentReasonLabelLeftX,
-            paymentReasonAmountRightX = paymentReasonAmountRightX,
+            breakdown = breakdown,
         )
     }
 
@@ -701,8 +659,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
      * @property statusCenterX 狀態欄中心。
      * @property scoreRightX 分數欄右界。
      * @property deltaRightX 分數變化欄右界。
-     * @property paymentReasonLabelLeftX 收付原因名稱左界。
-     * @property paymentReasonAmountRightX 收付原因分數右界。
+     * @property breakdown 收付明細的水平位置。
      */
     private data class TableLayout(
         val panelHalfWidth: Float,
@@ -713,21 +670,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         val statusCenterX: Float,
         val scoreRightX: Float,
         val deltaRightX: Float,
-        val paymentReasonLabelLeftX: Float,
-        val paymentReasonAmountRightX: Float,
-    )
-
-    /**
-     * 一項收付原因。
-     *
-     * @property label 原因名稱。
-     * @property argb 原因名稱的 ARGB 顏色。
-     * @property amount 這項原因的收付分數。
-     */
-    private data class PaymentReasonLine(
-        val label: Component,
-        val argb: Int,
-        val amount: Int,
+        val breakdown: SettlementPaymentBreakdown.Columns,
     )
 
     /**
@@ -773,23 +716,6 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         const val FIRST_ROW_Y = -24f
         const val ROW_HEIGHT = 16f
 
-        /** 每位玩家總變化的放大倍率。 */
-        const val DELTA_SCALE = 1.25f
-
-        /** 粗體比一般文字多佔的寬度，以最長的總變化文字估計。 */
-        const val BOLD_EXTRA_WIDTH = 6f
-
-        /** 第一項收付原因相對玩家第一行的位置。 */
-        const val PAYMENT_REASON_FIRST_LINE_Y = 12f
-
-        /** 每項收付原因佔用的高度。 */
-        const val PAYMENT_REASON_LINE_HEIGHT = 10f
-
-        /** 收付原因名稱與分數之間的最小間距。 */
-        const val PAYMENT_REASON_AMOUNT_GAP = 12f
-
-        /** 收付原因每項前的條列符號。 */
-        val PAYMENT_REASON_BULLET: Component = Component.literal(WorldPanelBreakdownStyle.BULLET)
         const val PANEL_TOP = -61f
         const val PANEL_BOTTOM_PADDING = 8f
         const val PANEL_ALPHA = 0.72f

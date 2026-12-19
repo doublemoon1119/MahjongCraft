@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.LegalActionAutomaticControlP
 import com.doublemoon1119.mahjongcraft.logic.module.MeldCompletedContext
 import com.doublemoon1119.mahjongcraft.logic.module.PointPotCollection
 import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
+import com.doublemoon1119.mahjongcraft.logic.module.SettlementPaymentReasonIds
 import com.doublemoon1119.mahjongcraft.logic.module.WinResolutionResult
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.table.DealerAndComboForcedRoundEndDeclaration
@@ -47,6 +48,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.collectRiich
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.riichiPotPoints
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.riichiTileComponentDescriptions
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiPaymentReasonIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.RiichiShantenCalculator
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.riichiDeclaration
@@ -240,6 +242,12 @@ class ThreePlayerRiichiRuleModule(
 
     /** 收下供託點數，只將供託組件歸零。 */
     override fun collectStickPot(tableState: TableState): PointPotCollection = collectRiichiPot(tableState)
+
+    /** 供託與本場用日麻自己的叫法列出。 */
+    override val settlementPaymentReasonIds: SettlementPaymentReasonIds = SettlementPaymentReasonIds(
+        stickPot = RiichiPaymentReasonIds.DEPOSITS,
+        comboBonus = RiichiPaymentReasonIds.HONBA,
+    )
 
     /** 每本場 200 點：榮和由放銃者支付，自摸由另外兩家各付 100。 */
     override fun resolveComboBonusPayments(

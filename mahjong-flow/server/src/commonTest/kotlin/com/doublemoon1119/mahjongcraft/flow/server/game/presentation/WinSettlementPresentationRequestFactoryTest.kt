@@ -23,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.logic.judgment.HandValueResult
 import com.doublemoon1119.mahjongcraft.logic.module.WinResolutionResult
 import com.doublemoon1119.mahjongcraft.logic.module.WinSettlementResult
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
+import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.rules.riichi.extension.RiichiMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiRoundOutcomeIds
@@ -47,6 +48,9 @@ class WinSettlementPresentationRequestFactoryTest {
 
     /** 提供牌序與結算政策的日麻模組。 */
     private val module = RiichiRuleModule("mahjongcraft:riichi", config)
+
+    /** 規則的和牌收付原因。 */
+    private val winReasonId = module.settlementPaymentReasonIds.win
 
     /** 未額外註冊規則明細的解析器集合。 */
     private val detailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE)
@@ -190,16 +194,18 @@ class WinSettlementPresentationRequestFactoryTest {
             config = config,
         )
 
+        val resolutions = mapOf(winner.id to resolution(payments = state.players.drop(1).map { it.id }))
         val request = WinSettlementPresentationRequestFactory.create(
             previousState = state,
-            currentState = state,
+            currentState = settle(state, resolutions),
             module = module,
             aiPlayerIds = emptySet(),
             outcomeId = BuiltInRoundOutcomeIds.TSUMO,
             isTsumo = true,
             winningTileId = winningTile.id,
             responsiblePlayerId = null,
-            resolutions = mapOf(winner.id to resolution(payments = state.players.drop(1).map { it.id })),
+            resolutions = resolutions,
+            extraPaymentReasons = emptyMap(),
             detailResolverRegistry = detailResolverRegistry,
         )
 
@@ -236,16 +242,18 @@ class WinSettlementPresentationRequestFactoryTest {
             config = TaiwanRuleConfig(),
         )
 
+        val resolutions = mapOf(winner.id to resolution(payments = state.players.drop(1).map { it.id }))
         val request = WinSettlementPresentationRequestFactory.create(
             previousState = state,
-            currentState = state,
+            currentState = settle(state, resolutions),
             module = module,
             aiPlayerIds = emptySet(),
             outcomeId = BuiltInRoundOutcomeIds.TSUMO,
             isTsumo = true,
             winningTileId = winningTile.id,
             responsiblePlayerId = null,
-            resolutions = mapOf(winner.id to resolution(payments = state.players.drop(1).map { it.id })),
+            resolutions = resolutions,
+            extraPaymentReasons = emptyMap(),
             detailResolverRegistry = detailResolverRegistry,
         )
 
@@ -306,9 +314,9 @@ class WinSettlementPresentationRequestFactoryTest {
         assertEquals(RiichiWinSettlementIds.YAKU_FIELD, request.winners.single().detailFields.single().id)
     }
 
-    /** 贏家結算給出的付款原因會帶進 request，沒有原因的玩家不出現。 */
+    /** 結算給了付款原因的付款者列在那個原因下；只有和牌一筆的贏家與放銃者不列出。 */
     @Test
-    fun `carries the payment reasons of the winner into the request`() {
+    fun `lists a payer with a payment reason under that reason`() {
         val state = fourPlayerState()
         val (winner, liable, discarder) = state.players
 
@@ -318,12 +326,15 @@ class WinSettlementPresentationRequestFactoryTest {
             resolutions = mapOf(winner.id to resolution(payments = listOf(discarder.id, liable.id), reasons = mapOf(liable.id to "test:liable"))),
         )
 
-        assertEquals(mapOf(liable.id to "test:liable"), request.paymentReasonIdsByPlayerId)
+        assertEquals(
+            expected = mapOf(liable.id to listOf(SettlementPaymentReason("test:liable", -1000))),
+            actual = request.paymentReasonsByPlayerId,
+        )
     }
 
-    /** 沒有任何付款原因時 request 也沒有。 */
+    /** 一般和牌每位玩家只有和牌一筆，等同分數變化，所以沒有人逐筆列出。 */
     @Test
-    fun `has no payment reasons for an ordinary win`() {
+    fun `lists nobody when every player only has the win payment`() {
         val state = fourPlayerState()
         val (winner, _, discarder) = state.players
 
@@ -333,7 +344,7 @@ class WinSettlementPresentationRequestFactoryTest {
             resolutions = mapOf(winner.id to resolution(payments = listOf(discarder.id))),
         )
 
-        assertEquals(emptyMap(), request.paymentReasonIdsByPlayerId)
+        assertEquals(emptyMap(), request.paymentReasonsByPlayerId)
     }
 
     /** 詳情解析器丟出例外時，和牌照常結算：詳情為空、標記無法取得，並回報失敗。 */
@@ -454,41 +465,79 @@ class WinSettlementPresentationRequestFactoryTest {
         assertEquals(state.players.size, request.ranking.players.size)
     }
 
-    /** 同一位玩家被兩位贏家標上不同原因時，取頭跳順位較前的贏家給出的原因。 */
+    /** 一炮多響付給幾家的和牌點數合成一筆；同一位玩家不同原因的順序依頭跳順位。放銃者另有其他收付，所以和牌那筆照樣列出。 */
     @Test
-    fun `prefers the reason of the winner first in turn order from the discarder`() {
+    fun `merges payments to several winners in turn order from the discarder`() {
         val state = fourPlayerState()
         val (seat0, seat1, seat2, seat3) = state.players
 
         // 放銃者在座位 1：座位 2 先輪到，座位 0 最後；座位 3 是兩位贏家共同的責任者。
-        val reasons = WinSettlementPresentationRequestFactory.mergePaymentReasons(
+        val reasons = WinSettlementPresentationRequestFactory.itemizePayments(
             state = state,
+            module = module,
             responsiblePlayerId = seat1.id,
             resolutions = linkedMapOf(
                 seat0.id to resolution(payments = listOf(seat1.id, seat3.id), reasons = mapOf(seat3.id to "test:later")),
                 seat2.id to resolution(payments = listOf(seat1.id, seat3.id), reasons = mapOf(seat3.id to "test:earlier")),
             ),
+            extraPaymentReasons = mapOf(seat1.id to listOf(SettlementPaymentReason("test:extra", -600))),
         )
 
-        assertEquals(mapOf(seat3.id to "test:earlier"), reasons)
+        assertEquals(listOf(SettlementPaymentReason(winReasonId, -2000), SettlementPaymentReason("test:extra", -600)), reasons[seat1.id])
+        assertEquals(listOf(SettlementPaymentReason("test:earlier", -1000), SettlementPaymentReason("test:later", -1000)), reasons[seat3.id])
     }
 
-    /** 自摸沒有放銃者時，依結算的順序合併。 */
+    /** 自摸沒有放銃者時，依結算的順序列出。 */
     @Test
     fun `keeps the resolution order without a responsible player`() {
         val state = fourPlayerState()
         val (seat0, seat1, _, seat3) = state.players
 
-        val reasons = WinSettlementPresentationRequestFactory.mergePaymentReasons(
+        val reasons = WinSettlementPresentationRequestFactory.itemizePayments(
             state = state,
+            module = module,
             responsiblePlayerId = null,
             resolutions = linkedMapOf(
                 seat3.id to resolution(payments = listOf(seat1.id), reasons = mapOf(seat1.id to "test:first")),
                 seat0.id to resolution(payments = listOf(seat1.id), reasons = mapOf(seat1.id to "test:second")),
             ),
+            extraPaymentReasons = emptyMap(),
         )
 
-        assertEquals(mapOf(seat1.id to "test:first"), reasons)
+        assertEquals(listOf(SettlementPaymentReason("test:first", -1000), SettlementPaymentReason("test:second", -1000)), reasons[seat1.id])
+    }
+
+    /** 其他收付接在和牌點數之後，同一原因合成一筆，合計為 0 的原因與沒有收付的玩家不列出。 */
+    @Test
+    fun `appends extra payments after the win payment`() {
+        val state = fourPlayerState()
+        val (winner, discarder, refunded) = state.players
+        val honba = module.settlementPaymentReasonIds.comboBonus
+        val deposits = module.settlementPaymentReasonIds.stickPot
+
+        val reasons = WinSettlementPresentationRequestFactory.itemizePayments(
+            state = state,
+            module = module,
+            responsiblePlayerId = discarder.id,
+            resolutions = mapOf(winner.id to resolution(payments = listOf(discarder.id, refunded.id))),
+            extraPaymentReasons = mapOf(
+                winner.id to listOf(SettlementPaymentReason(honba, 300), SettlementPaymentReason(deposits, 1000)),
+                discarder.id to listOf(SettlementPaymentReason(honba, -300)),
+                refunded.id to listOf(SettlementPaymentReason(winReasonId, 1000)),
+            ),
+        )
+
+        assertEquals(
+            expected = mapOf(
+                winner.id to listOf(
+                    SettlementPaymentReason(winReasonId, 2000),
+                    SettlementPaymentReason(honba, 300),
+                    SettlementPaymentReason(deposits, 1000),
+                ),
+                discarder.id to listOf(SettlementPaymentReason(winReasonId, -1000), SettlementPaymentReason(honba, -300)),
+            ),
+            actual = reasons,
+        )
     }
 
     /** 排名只把傳入的 AI 玩家標成 AI。 */
@@ -535,7 +584,7 @@ class WinSettlementPresentationRequestFactoryTest {
         registry: WinSettlementDetailResolverRegistry = detailResolverRegistry,
     ) = WinSettlementPresentationRequestFactory.create(
         previousState = state,
-        currentState = state,
+        currentState = settle(state, resolutions),
         module = module,
         aiPlayerIds = aiPlayerIds,
         outcomeId = BuiltInRoundOutcomeIds.RON,
@@ -543,8 +592,25 @@ class WinSettlementPresentationRequestFactoryTest {
         winningTileId = Uuid.random(),
         responsiblePlayerId = responsiblePlayerId,
         resolutions = resolutions,
+        extraPaymentReasons = emptyMap(),
         detailResolverRegistry = registry,
     )
+
+    /**
+     * 把各贏家的結算套到桌況的分數上。
+     *
+     * @param state 結算前的桌況。
+     * @param resolutions 每位贏家的權威結算結果。
+     * @return 分數已依結算增減的桌況。
+     */
+    private fun settle(state: TableState, resolutions: Map<Uuid, WinResolutionResult>): TableState {
+        val deltas = mutableMapOf<Uuid, Int>()
+        resolutions.forEach { (winnerId, resolution) ->
+            deltas[winnerId] = (deltas[winnerId] ?: 0) + resolution.settlement.totalGained
+            resolution.settlement.paymentsByPlayerId.forEach { (payerId, amount) -> deltas[payerId] = (deltas[payerId] ?: 0) - amount }
+        }
+        return state.copy(players = state.players.map { it.copy(score = it.score + (deltas[it.id] ?: 0)) })
+    }
 
     /**
      * 建立每位付款者各付 1000 點的結算。

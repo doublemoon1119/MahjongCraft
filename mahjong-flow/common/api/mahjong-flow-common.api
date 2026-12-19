@@ -2328,7 +2328,7 @@ public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/WinSet
 	public final fun getDetailsUnavailable ()Z
 	public final fun getIncludesWinnerDetails ()Z
 	public final fun getOutcomeId ()Ljava/lang/String;
-	public final fun getPaymentReasonIdsByPlayerId ()Ljava/util/Map;
+	public final fun getPaymentReasonsByPlayerId ()Ljava/util/Map;
 	public final fun getRanking ()Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/ScoreRankingPresentation;
 	public final fun getRuleModuleId ()Ljava/lang/String;
 	public final fun getWinners ()Ljava/util/List;

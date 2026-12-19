@@ -49,6 +49,7 @@ import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.DrawSource
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
+import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
@@ -235,6 +236,7 @@ class RespondToDiscardUseCase(
                                 winningTileId = result.ronWinningTileId,
                                 responsiblePlayerId = result.ronDiscarderId,
                                 resolutions = result.ronResolutions,
+                                extraPaymentReasons = result.ronExtraPaymentReasons,
                                 detailResolverRegistry = winSettlementDetailResolverRegistry,
                             ),
                         )
@@ -321,6 +323,7 @@ class RespondToDiscardUseCase(
      * @property ronWinnerIds 本次榮和成立的贏家識別碼集合。
      * @property ronWinningTileId 本次榮和使用的捨牌識別碼。
      * @property ronResolutions 各榮和贏家的算役結果。
+     * @property ronExtraPaymentReasons 榮和點數以外的收付依原因拆開的結果。
      * @property ruleModuleId 本次榮和所用規則模組的識別碼。
      * @property previousTableState 榮和結算前、仍保留反應視窗資訊的桌況。
      * @property ronDiscarderId 榮和結算中的放銃者識別碼。
@@ -341,6 +344,7 @@ class RespondToDiscardUseCase(
         override val ronWinnerIds: Set<Uuid> = emptySet(),
         override val ronWinningTileId: Uuid? = null,
         override val ronResolutions: Map<Uuid, WinResolutionResult> = emptyMap(),
+        val ronExtraPaymentReasons: Map<Uuid, List<SettlementPaymentReason>> = emptyMap(),
         override val ruleModuleId: String? = null,
         val previousTableState: TableState? = null,
         override val ronDiscarderId: Uuid? = null,
@@ -422,6 +426,7 @@ class RespondToDiscardUseCase(
                 ronWinnerIds = ronWinnerIds,
                 ronWinningTileId = discardedTile.id,
                 ronResolutions = resolved.resolutions,
+                ronExtraPaymentReasons = resolved.extraPaymentReasons,
                 ruleModuleId = module.id,
                 previousTableState = state.copy(players = respondedPlayers),
                 ronDiscarderId = pendingReaction.discarderId,

@@ -190,6 +190,7 @@ class DeclareTsumoUseCase(
                         winningTileId = winningTile.id,
                         responsiblePlayerId = null,
                         resolutions = mapOf(playerId to tsumoResult),
+                        extraPaymentReasons = extras.paymentReasons,
                         detailResolverRegistry = winSettlementDetailResolverRegistry,
                     )
 

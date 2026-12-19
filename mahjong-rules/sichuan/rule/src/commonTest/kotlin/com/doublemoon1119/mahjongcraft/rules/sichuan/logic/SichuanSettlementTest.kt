@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
+import com.doublemoon1119.mahjongcraft.logic.module.WinExtraPayment
 import com.doublemoon1119.mahjongcraft.logic.module.WinExtraPaymentContext
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
@@ -39,8 +40,11 @@ class SichuanSettlementTest {
 
         val context = WinExtraPaymentContext(tableState = state, winnerIds = winners, discarderId = discarder.id, resolutions = emptyMap())
 
-        assertEquals(mapOf(discarder.id to -6, winners[0] to 6), module(SichuanRuleConfig()).resolveWinExtraPayments(context))
-        assertEquals(emptyMap(), module(SichuanRuleConfig(kanTransfer = false)).resolveWinExtraPayments(context))
+        assertEquals(
+            expected = listOf(WinExtraPayment(SichuanSettlementIds.KAN_TRANSFER, mapOf(discarder.id to -6, winners[0] to 6))),
+            actual = module(SichuanRuleConfig()).resolveWinExtraPayments(context),
+        )
+        assertEquals(emptyList(), module(SichuanRuleConfig(kanTransfer = false)).resolveWinExtraPayments(context))
     }
 
     /** 一般打牌被和下時沒有呼叫轉移。 */
@@ -52,7 +56,7 @@ class SichuanSettlementTest {
 
         val context = WinExtraPaymentContext(tableState = state, winnerIds = listOf(players[1].id), discarderId = discarder.id, resolutions = emptyMap())
 
-        assertEquals(emptyMap(), module(SichuanRuleConfig()).resolveWinExtraPayments(context))
+        assertEquals(emptyList(), module(SichuanRuleConfig()).resolveWinExtraPayments(context))
     }
 
     /**

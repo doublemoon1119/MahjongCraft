@@ -352,6 +352,13 @@ object BuiltInMinecraftMahjongExtension : MinecraftMahjongExtension {
                 display = PublicPlayerIndicatorDisplay(MinecraftMessageKeys.PLAYER_INDICATOR_PAO, colorRgb = PAO_PAYMENT_REASON_COLOR),
             ),
         )
+        listOf(
+            BuiltInPaymentReasonIds.WIN to MinecraftMessageKeys.PAYMENT_REASON_WIN,
+            BuiltInPaymentReasonIds.STICK_POT to MinecraftMessageKeys.PAYMENT_REASON_STICK_POT,
+            BuiltInPaymentReasonIds.COMBO_BONUS to MinecraftMessageKeys.PAYMENT_REASON_COMBO_BONUS,
+        ).forEach { (id, translationKey) ->
+            registry.register(PublicPlayerIndicatorDisplayDefinition(id, PublicPlayerIndicatorDisplay(translationKey)))
+        }
     }
 
     /** 摸完提示與牌譜槓動作的中立用語。說法不同的規則以同一個文字 ID 覆寫。 */

@@ -62,10 +62,14 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinCelebrationCueIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiPaymentReasonIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
+import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.SichuanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanSettlementIds
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.scoring.SichuanFanType
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanExhaustiveDrawReason
@@ -719,13 +723,7 @@ class DebugPresentationCommand(
                 playerId = playerIds[winnerIndex],
                 seatIndex = winnerIndex,
                 responsiblePlayerId = if (dealsIn) playerIds.getOrNull(winnerCount) else null,
-                totalScore = if (yakuman) {
-                    32_000
-                } else if (preview == WinSettlementPreview.NAGASHI) {
-                    8_000
-                } else {
-                    7_700
-                },
+                totalScore = previewWinTotal(preview),
                 standingTileIds = handIds,
                 melds = listOf(
                     MeldPresentation(MeldType.Pon, ponIds, ponIds.first(), RelativeDirection.Left, false, emptySet()),
@@ -776,15 +774,21 @@ class DebugPresentationCommand(
                 },
             )
         }
-        // 包牌預覽：座位 0 役滿榮和 32000，座位 1 放銃、座位 2 為包牌責任者，各付一半；其餘預覽沿用固定示意分數。
-        val (scoresBefore, scoresAfter, ranksAfter) = if (preview == WinSettlementPreview.PAO) {
-            Triple(listOf(25_000, 25_000, 25_000, 25_000), listOf(57_000, 9_000, 9_000, 25_000), listOf(1, 3, 4, 2))
-        } else {
-            Triple(listOf(31_000, 28_000, 24_000, 17_000), listOf(26_000, 23_000, 19_000, 32_000), listOf(2, 3, 4, 1))
+        val payments = previewWinPayments(preview, winnerCount)
+        val scoresAfter = PREVIEW_SCORES_BEFORE.mapIndexed { seatIndex, before ->
+            before + if (preview == WinSettlementPreview.NAGASHI) PREVIEW_NAGASHI_DELTAS[seatIndex] else payments[seatIndex].sumOf(SettlementPaymentReason::amount)
         }
         val ranking = ScoreRankingPresentation(
-            players = scoresBefore.zip(scoresAfter).mapIndexed { seatIndex, (before, after) ->
-                ScoreRankingPlayer(playerIds[seatIndex], seatIndex, seatIndex != 0, before, after, seatIndex + 1, ranksAfter[seatIndex])
+            players = PREVIEW_SCORES_BEFORE.zip(scoresAfter).mapIndexed { seatIndex, (before, after) ->
+                ScoreRankingPlayer(
+                    playerId = playerIds[seatIndex],
+                    seatIndex = seatIndex,
+                    isAi = seatIndex != 0,
+                    previousScore = before,
+                    currentScore = after,
+                    previousRank = previewRank(PREVIEW_SCORES_BEFORE, seatIndex),
+                    currentRank = previewRank(scoresAfter, seatIndex),
+                )
             },
         )
         val request = WinSettlementPresentationRequest(
@@ -800,11 +804,119 @@ class DebugPresentationCommand(
             isTsumo = preview == WinSettlementPreview.TSUMO,
             winners = winners,
             ranking = ranking,
-            paymentReasonIdsByPlayerId = if (preview == WinSettlementPreview.PAO) {
-                mapOf(playerIds[2] to BuiltInPaymentReasonIds.PAO)
-            } else {
-                emptyMap()
-            },
+            paymentReasonsByPlayerId = payments.withIndex().filter { it.value.isNotEmpty() }.associate { (seatIndex, lines) -> playerIds[seatIndex] to lines },
+        )
+        val previewTableId = Uuid.random()
+        val end = winSettlementScheduler.schedule(
+            world = world,
+            tableId = previewTableId,
+            // 預覽桌沒有對局，演出屬於一個不存在的場次。
+            matchId = Uuid.random(),
+            presentationKey = activeTablePresentations.previewKey(previewTableId),
+            controllerPos = BlockPos(layout.controllerX, layout.controllerY, layout.controllerZ),
+            placement = layout.showcaseStagePlacement(),
+            earliestStartGameTime = world.gameTime,
+            request = request,
+            tileAssetsById = tileAssetsById,
+        )
+        releasePreviewAt(world, previewTableId, end)
+        return if (end != null) COMMAND_SUCCESS else COMMAND_FAILURE
+    }
+
+    /**
+     * 使用正式排程器預覽四川麻將的胡牌結算。手牌、番種與分數皆為版面測試資料，不保證構成合法和牌。
+     *
+     * - 自摸：座位 0 自摸，另外三家各付一份。每人只有和牌一筆，所以不列明細。
+     * - 胡牌：座位 0 胡座位 1 槓後打出的牌（槓上炮），座位 1 的槓錢以呼叫轉移轉給座位 0。
+     * - 中途胡牌：同一手胡牌在血戰到底裡的中途面板，只列分數變化、不列明細，完整內容留到本局結束。
+     *
+     * @param source 指令發起來源。
+     * @param preview 要呈現的結算情境。
+     * @return 指令執行狀態碼。
+     */
+    private fun previewSichuanWinSettlement(source: CommandSourceStack, preview: SichuanWinSettlementPreview): Int {
+        val player = source.player ?: return COMMAND_FAILURE
+        val world = player.serverLevel()
+        val layout = layoutFactory.create(
+            playerBlockX = player.blockX,
+            playerBlockY = player.blockY,
+            playerBlockZ = player.blockZ,
+            tableFacing = player.direction.toMahjongTableFacing(),
+            seatLayout = MahjongTableSeatLayout.FOUR_PLAYER,
+        )
+        val playerIds = List(4) { index -> if (index == 0) player.uuid.toKotlinUuid() else Uuid.random() }
+        val tileAssetsById = mutableMapOf<Uuid, String>()
+        val handIds = SICHUAN_PREVIEW_HAND.map { asset -> Uuid.random().also { tileAssetsById[it] = asset } }
+        val winningTileId = Uuid.random().also { tileAssetsById[it] = SICHUAN_PREVIEW_WINNING_TILE }
+        val isTsumo = preview == SichuanWinSettlementPreview.TSUMO
+        val fans = if (isTsumo) {
+            listOf(SichuanFanType.ALL_PUNGS, SichuanFanType.ROOT, SichuanFanType.SELF_DRAW)
+        } else {
+            listOf(SichuanFanType.FULL_FLUSH, SichuanFanType.WIN_ON_KAN_DISCARD)
+        }
+        val totalFan = fans.sumOf { it.fan }
+        val share = 1 shl totalFan
+        val win = BuiltInPaymentReasonIds.WIN
+        val payments: Map<Int, List<SettlementPaymentReason>> = if (isTsumo) {
+            mapOf(0 to listOf(SettlementPaymentReason(win, share * 3))) +
+                (1..3).associateWith { listOf(SettlementPaymentReason(win, -share)) }
+        } else {
+            mapOf(
+                0 to listOf(SettlementPaymentReason(win, share), SettlementPaymentReason(SichuanSettlementIds.KAN_TRANSFER, SICHUAN_PREVIEW_KAN_MONEY)),
+                1 to listOf(SettlementPaymentReason(win, -share), SettlementPaymentReason(SichuanSettlementIds.KAN_TRANSFER, -SICHUAN_PREVIEW_KAN_MONEY)),
+            )
+        }
+        val scoresAfter = SICHUAN_PREVIEW_SCORES_BEFORE.mapIndexed { seatIndex, before -> before + payments[seatIndex].orEmpty().sumOf(SettlementPaymentReason::amount) }
+        val request = WinSettlementPresentationRequest(
+            outcomeId = if (isTsumo) BuiltInRoundOutcomeIds.TSUMO else BuiltInRoundOutcomeIds.RON,
+            ruleModuleId = SichuanRuleModuleIds.SICHUAN,
+            isTsumo = isTsumo,
+            winners = listOf(
+                element = WinSettlementWinnerPresentation(
+                    playerId = playerIds[0],
+                    seatIndex = 0,
+                    responsiblePlayerId = if (isTsumo) null else playerIds[1],
+                    totalScore = if (isTsumo) share * 3 else share,
+                    standingTileIds = handIds,
+                    melds = emptyList(),
+                    winningTileId = winningTileId,
+                    detailFields = listOf(
+                        WinSettlementDetailField(
+                            id = SichuanWinSettlementIds.FAN_FIELD,
+                            value = WinSettlementDetailValue.Entries(
+                                entries = fans.map { type ->
+                                    WinSettlementDetailEntry(
+                                        id = SichuanWinSettlementIds.fan(type),
+                                        quantity = WinSettlementQuantity(SichuanWinSettlementIds.FAN_UNIT, type.fan),
+                                    )
+                                },
+                            ),
+                        ),
+                        WinSettlementDetailField(
+                            id = SichuanWinSettlementIds.FAN_TOTAL_FIELD,
+                            value = WinSettlementDetailValue.Quantities(listOf(WinSettlementQuantity(SichuanWinSettlementIds.FAN_UNIT, totalFan))),
+                        ),
+                    ),
+                ),
+            ),
+            ranking = ScoreRankingPresentation(
+                players = SICHUAN_PREVIEW_SCORES_BEFORE.zip(scoresAfter).mapIndexed { seatIndex, (before, after) ->
+                    ScoreRankingPlayer(
+                        playerId = playerIds[seatIndex],
+                        seatIndex = seatIndex,
+                        isAi = seatIndex != 0,
+                        previousScore = before,
+                        currentScore = after,
+                        previousRank = previewRank(SICHUAN_PREVIEW_SCORES_BEFORE, seatIndex),
+                        currentRank = previewRank(scoresAfter, seatIndex),
+                    )
+                },
+            ),
+            includesWinnerDetails = preview != SichuanWinSettlementPreview.CONTINUING,
+            // 只有和牌一筆的玩家不列出，與正式結算一致；自摸示範因此沒有任何明細。
+            paymentReasonsByPlayerId = payments
+                .filterValues { reasons -> reasons.singleOrNull()?.reasonId != win }
+                .mapKeys { (seatIndex, _) -> playerIds[seatIndex] },
         )
         val previewTableId = Uuid.random()
         val end = winSettlementScheduler.schedule(
@@ -932,7 +1044,7 @@ class DebugPresentationCommand(
                     ScoreRankingPlayer(playerIds[seatIndex], seatIndex, seatIndex != 0, before, after, seatIndex + 1, seatIndex + 1)
                 },
             ),
-            paymentReasonIdsByPlayerId = emptyMap(),
+            paymentReasonsByPlayerId = emptyMap(),
         )
         val previewTableId = Uuid.random()
         val end = winSettlementScheduler.schedule(
@@ -1045,6 +1157,76 @@ class DebugPresentationCommand(
         }
     }
 
+    /**
+     * 預覽贏家的和牌點數。
+     *
+     * @param preview 預覽情境。
+     * @return 每位贏家的和牌點數。
+     */
+    private fun previewWinTotal(preview: WinSettlementPreview): Int = when (preview) {
+        WinSettlementPreview.YAKUMAN, WinSettlementPreview.PAO -> 32_000
+        WinSettlementPreview.NAGASHI -> 8_000
+        WinSettlementPreview.TSUMO -> 7_900
+        WinSettlementPreview.RON -> 7_700
+    }
+
+    /**
+     * 預覽各座位依原因逐筆列出的收付。日麻預覽都在一本場、場上有一根供託的情況下胡牌。
+     *
+     * - 榮和：前 [winnerCount] 個座位是贏家，下一個座位放銃。頭跳的座位 0 拿走供託。
+     * - 自摸：座位 0 自摸，座位 3 是莊家。
+     * - 包牌：座位 1 放銃付一半，座位 2 是包牌責任者付另一半。
+     * - 流局滿貫是規則直接給出分數的特殊結果，不逐筆列出。
+     *
+     * @param preview 預覽情境。
+     * @param winnerCount 榮和贏家數。
+     * @return 依座位排列、每個座位的收付。
+     */
+    private fun previewWinPayments(preview: WinSettlementPreview, winnerCount: Int): List<List<SettlementPaymentReason>> {
+        val amounts = List(PREVIEW_SCORES_BEFORE.size) { linkedMapOf<String, Int>() }
+        fun pay(seatIndex: Int, reasonId: String, amount: Int) {
+            amounts[seatIndex][reasonId] = (amounts[seatIndex][reasonId] ?: 0) + amount
+        }
+        val win = BuiltInPaymentReasonIds.WIN
+        val honba = RiichiPaymentReasonIds.HONBA
+        val total = previewWinTotal(preview)
+        when (preview) {
+            WinSettlementPreview.NAGASHI -> return List(PREVIEW_SCORES_BEFORE.size) { emptyList() }
+            WinSettlementPreview.TSUMO -> {
+                listOf(1 to 2_000, 2 to 2_000, 3 to 3_900).forEach { (payer, amount) ->
+                    pay(payer, win, -amount)
+                    pay(payer, honba, -PREVIEW_HONBA_PER_PAYER)
+                }
+                pay(0, win, total)
+                pay(0, honba, PREVIEW_HONBA_PER_PAYER * 3)
+            }
+            WinSettlementPreview.PAO -> {
+                pay(1, win, -total / 2)
+                pay(1, honba, -PREVIEW_HONBA_PER_PAYER * 3)
+                pay(2, BuiltInPaymentReasonIds.PAO, -total / 2)
+                pay(0, win, total)
+                pay(0, honba, PREVIEW_HONBA_PER_PAYER * 3)
+            }
+            WinSettlementPreview.RON, WinSettlementPreview.YAKUMAN -> repeat(winnerCount) { winnerIndex ->
+                pay(winnerCount, win, -total)
+                pay(winnerCount, honba, -PREVIEW_HONBA_PER_PAYER * 3)
+                pay(winnerIndex, win, total)
+                pay(winnerIndex, honba, PREVIEW_HONBA_PER_PAYER * 3)
+            }
+        }
+        pay(0, RiichiPaymentReasonIds.DEPOSITS, PREVIEW_DEPOSITS)
+        return amounts.map { byReason -> byReason.map { (reasonId, amount) -> SettlementPaymentReason(reasonId, amount) } }
+    }
+
+    /**
+     * 預覽分數的名次：分數較高者在前，同分時座位較前者在前。
+     *
+     * @param scores 依座位排列的分數。
+     * @param seatIndex 要查的座位。
+     * @return 從 1 起算的名次。
+     */
+    private fun previewRank(scores: List<Int>, seatIndex: Int): Int = 1 + scores.indices.count { other -> scores[other] > scores[seatIndex] || (scores[other] == scores[seatIndex] && other < seatIndex) }
+
     /** `win_settlement` 的固定測試情境。 */
     private enum class WinSettlementPreview {
         /** 一般榮和。 */
@@ -1080,6 +1262,22 @@ class DebugPresentationCommand(
 
         /** 七搶一：不攤牌，自己的七張花與被搶的那張。 */
         SEVEN_FLOWERS("seven_flowers"),
+    }
+
+    /**
+     * `win_settlement sichuan` 的固定測試情境。
+     *
+     * @property argument 指令引數。
+     */
+    private enum class SichuanWinSettlementPreview(val argument: String) {
+        /** 自摸，三家各付一份，不列明細。 */
+        TSUMO("tsumo"),
+
+        /** 槓上炮，附呼叫轉移。 */
+        RON("ron"),
+
+        /** 血戰到底的中途胡牌面板：只列分數變化。 */
+        CONTINUING("continuing"),
     }
 
     /** 演出預覽的子指令名稱、引數名稱與取樣設定。 */
@@ -1241,8 +1439,8 @@ class DebugPresentationCommand(
             )
 
         /**
-         * 建立 `win_settlement`：`riichi` 底下日麻的自摸、榮和（可指定贏家數）、役滿、包牌役滿與流局滿貫，以及 `taiwan` 底下
-         * 台灣麻將的自摸、胡牌、八仙過海與七搶一的結算預覽。
+         * 建立 `win_settlement`：`riichi` 底下日麻的自摸、榮和（可指定贏家數）、役滿、包牌役滿與流局滿貫，`taiwan` 底下
+         * 台灣麻將的自摸、胡牌、八仙過海與七搶一，以及 `sichuan` 底下四川麻將的自摸、槓上炮與中途胡牌的結算預覽。
          *
          * @return 已包含引數與執行處理的子指令節點，供上層指令註冊。
          */
@@ -1251,6 +1449,11 @@ class DebugPresentationCommand(
             .then(
                 TaiwanWinSettlementPreview.entries.fold(literal(TAIWAN_ARGUMENT)) { node, preview ->
                     node.then(literal(preview.argument).executesIn { context -> previewTaiwanWinSettlement(context.source, preview) })
+                },
+            )
+            .then(
+                SichuanWinSettlementPreview.entries.fold(literal(SICHUAN_ARGUMENT)) { node, preview ->
+                    node.then(literal(preview.argument).executesIn { context -> previewSichuanWinSettlement(context.source, preview) })
                 },
             )
 
@@ -1495,6 +1698,18 @@ class DebugPresentationCommand(
         /** 一般和牌預覽顯示的符數。 */
         const val PREVIEW_FU: Int = 30
 
+        /** 和牌預覽開始時各座位的分數。場上另有一根供託。 */
+        val PREVIEW_SCORES_BEFORE: List<Int> = listOf(25_000, 30_000, 22_000, 22_000)
+
+        /** 流局滿貫預覽各座位的分數變化：座位 0 是子家，座位 3 是莊家。 */
+        val PREVIEW_NAGASHI_DELTAS: List<Int> = listOf(8_000, -2_000, -2_000, -4_000)
+
+        /** 和牌預覽一本場時每位付款者多付的點數。 */
+        const val PREVIEW_HONBA_PER_PAYER: Int = 100
+
+        /** 和牌預覽場上供託的點數。 */
+        const val PREVIEW_DEPOSITS: Int = 1_000
+
         /** 役滿預覽顯示的役滿合計倍數。 */
         const val PREVIEW_YAKUMAN_MULTIPLIER: Int = 3
 
@@ -1524,6 +1739,18 @@ class DebugPresentationCommand(
 
         /** 台灣麻將結算預覽的贏家得分。 */
         const val TAIWAN_PREVIEW_SCORE: Int = 340
+
+        /** 四川胡牌預覽贏家的清一色筒子手牌，只供版面測試。 */
+        val SICHUAN_PREVIEW_HAND: List<String> = listOf("p1", "p1", "p1", "p3", "p3", "p3", "p5", "p5", "p5", "p7", "p7", "p7", "p9")
+
+        /** 四川胡牌預覽的和牌。 */
+        const val SICHUAN_PREVIEW_WINNING_TILE: String = "p9"
+
+        /** 四川胡牌預覽開始時各座位的分數。 */
+        val SICHUAN_PREVIEW_SCORES_BEFORE: List<Int> = listOf(8, 12, 6, 10)
+
+        /** 四川槓上炮預覽中以呼叫轉移轉給贏家的槓錢。 */
+        const val SICHUAN_PREVIEW_KAN_MONEY: Int = 2
 
         /** 包牌役滿結算預覽 literal。 */
         const val PAO_ARGUMENT: String = "pao"

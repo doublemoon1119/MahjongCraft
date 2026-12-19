@@ -40,6 +40,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
+import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
@@ -368,7 +369,7 @@ class AuthoritativeStatePersistenceDtoTest {
                     ),
                 ),
             ),
-            paymentReasonIdsByPlayerId = mapOf(player.id to "test:reason"),
+            paymentReasonsByPlayerId = mapOf(player.id to listOf(SettlementPaymentReason("test:win", 10), SettlementPaymentReason("test:reason", -2))),
         )
         val brief = settlement.copy(outcomeId = "test:brief", includesWinnerDetails = false, detailsUnavailable = true)
         val game = Game(tableState = table, flowConfig = GameFlowConfig(), deferredWinSettlements = listOf(settlement, brief), concludedWinSettlement = settlement)

@@ -114,6 +114,7 @@ object SichuanMinecraftMahjongExtension : MinecraftMahjongExtension {
             SichuanSettlementIds.FLOWER_PIG_CHECK to SichuanTranslationKeys.SETTLEMENT_FLOWER_PIG_CHECK,
             SichuanSettlementIds.NOT_READY_CHECK to SichuanTranslationKeys.SETTLEMENT_NOT_READY_CHECK,
             SichuanSettlementIds.KAN_REFUND to SichuanTranslationKeys.SETTLEMENT_KAN_REFUND,
+            SichuanSettlementIds.KAN_TRANSFER to SichuanTranslationKeys.SETTLEMENT_KAN_TRANSFER,
             SichuanSettlementIds.KAN_WIND to SichuanTranslationKeys.SETTLEMENT_KAN_WIND,
             SichuanSettlementIds.KAN_RAIN to SichuanTranslationKeys.SETTLEMENT_KAN_RAIN,
         ).forEach { (id, translationKey) ->

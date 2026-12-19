@@ -53,6 +53,12 @@ object RiichiTranslationKeys {
     /** 收付原因：宣告立直放進供託的立直棒。 */
     const val PAYMENT_RIICHI_STICK: String = "mahjongcraft.riichi.payment.riichi_stick"
 
+    /** 收付原因：和牌者拿走的供託。 */
+    const val PAYMENT_DEPOSITS: String = "mahjongcraft.riichi.payment.deposits"
+
+    /** 收付原因：本場加給和牌者的點數。 */
+    const val PAYMENT_HONBA: String = "mahjongcraft.riichi.payment.honba"
+
     /** 莊家本場數的標示，參數為本場數。 */
     const val INDICATOR_HONBA: String = "mahjongcraft.riichi.indicator.honba"
 
@@ -216,6 +222,8 @@ object RiichiTranslationKeys {
         EXHAUSTIVE_DRAW_NOTEN,
         INDICATOR_RIICHI,
         PAYMENT_RIICHI_STICK,
+        PAYMENT_DEPOSITS,
+        PAYMENT_HONBA,
         INDICATOR_HONBA,
         INDICATOR_CARRIED_DEPOSITS,
         HUD_FURITEN_DISCARD,

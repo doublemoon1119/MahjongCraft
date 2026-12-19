@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.toValue
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.WinResolutionResult
+import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid
 
@@ -93,6 +94,7 @@ object WinSettlementPresentationRequestFactory {
      * @param winningTileId 本次胡牌使用的牌識別碼。
      * @param responsiblePlayerId 負責支付的玩家。沒有時為 null。
      * @param resolutions 各贏家的規則結算結果。
+     * @param extraPaymentReasons 同一次結算的其他收付依原因拆開的結果，例如供託、連莊點數與規則的額外收付。
      * @param detailResolverRegistry 解析規則專屬結算詳情的註冊表。
      * @return 一般胡牌的呈現請求。
      */
@@ -106,6 +108,7 @@ object WinSettlementPresentationRequestFactory {
         winningTileId: Uuid,
         responsiblePlayerId: Uuid?,
         resolutions: Map<Uuid, WinResolutionResult>,
+        extraPaymentReasons: Map<Uuid, List<SettlementPaymentReason>>,
         detailResolverRegistry: WinSettlementDetailResolverRegistry,
     ): WinSettlementPresentationRequest {
         val previousRanks = roundRanksByPlayer(previousState, module)
@@ -145,7 +148,7 @@ object WinSettlementPresentationRequestFactory {
                     )
                 },
             ),
-            paymentReasonIdsByPlayerId = mergePaymentReasons(currentState, responsiblePlayerId, resolutions),
+            paymentReasonsByPlayerId = itemizePayments(currentState, module, responsiblePlayerId, resolutions, extraPaymentReasons),
             detailsUnavailable = resolvedFields.values.any { it == null },
         )
     }
@@ -162,32 +165,50 @@ object WinSettlementPresentationRequestFactory {
         .map { it.id }
 
     /**
-     * 合併各贏家結算給出的付款原因。
+     * 依原因逐筆列出每位玩家這次的收付：先列和牌點數，再列 [extraPaymentReasons]。
      *
-     * 同一位玩家被多位贏家標上不同原因時，取頭跳順位較前（從 [responsiblePlayerId] 起算、座位順序最先
-     * 輪到）的贏家給出的原因。沒有 [responsiblePlayerId] 時依 [resolutions] 的順序。
+     * - 和牌者收到的點數與一般付款者付出的點數列在規則的和牌原因下，見 [MahjongRuleModule.settlementPaymentReasonIds]。
+     * - 結算給了付款原因的付款者（例如包牌）改列在那個原因下。
+     * - 同一位玩家同一個原因的金額合成一筆，例如一炮多響時付給幾家的點數；合計為 0 的原因不列出。
+     * - 只有和牌原因一筆的玩家不列出：那一筆就是分數變化本身，列出來沒有多的資訊。
+     * - 贏家依頭跳順位（從 [responsiblePlayerId] 起算、座位順序最先輪到）處理，決定同一位玩家各原因出現的順序。
+     *   沒有 [responsiblePlayerId] 時依 [resolutions] 的順序。
      *
      * @param state 胡牌結算後的權威桌況。
+     * @param module 對局採用的規則模組。
      * @param responsiblePlayerId 頭跳順位的起點。沒有責任支付者時為 null。
      * @param resolutions 各贏家的結算結果。
-     * @return 每位付款者對應的第一個結算原因識別碼。
+     * @param extraPaymentReasons 同一次結算的其他收付，例如供託、連莊點數與規則的額外收付。
+     * @return 需要逐筆說明的玩家依原因列出的收付。
      */
-    internal fun mergePaymentReasons(
+    internal fun itemizePayments(
         state: TableState,
+        module: MahjongRuleModule<*>,
         responsiblePlayerId: Uuid?,
         resolutions: Map<Uuid, WinResolutionResult>,
-    ): Map<Uuid, String> {
+        extraPaymentReasons: Map<Uuid, List<SettlementPaymentReason>>,
+    ): Map<Uuid, List<SettlementPaymentReason>> {
         val winnersInPriority = responsiblePlayerId?.let { fromId ->
             val fromSeat = state.players.indexOfFirst { it.id == fromId }
             val seatCount = state.players.size
             resolutions.keys.sortedBy { winnerId -> (state.players.indexOfFirst { it.id == winnerId } - fromSeat + seatCount) % seatCount }
         } ?: resolutions.keys.toList()
-        val reasons = linkedMapOf<Uuid, String>()
+        val winReasonId = module.settlementPaymentReasonIds.win
+        val amounts = linkedMapOf<Uuid, LinkedHashMap<String, Long>>()
+        fun add(playerId: Uuid, reasonId: String, amount: Long) {
+            val byReason = amounts.getOrPut(playerId) { linkedMapOf() }
+            byReason[reasonId] = (byReason[reasonId] ?: 0L) + amount
+        }
         winnersInPriority.forEach { winnerId ->
-            resolutions.getValue(winnerId).settlement.paymentReasonIdsByPlayerId.forEach { (playerId, reasonId) ->
-                reasons.putIfAbsent(playerId, reasonId)
+            val settlement = resolutions.getValue(winnerId).settlement
+            add(winnerId, winReasonId, settlement.totalGained.toLong())
+            settlement.paymentsByPlayerId.forEach { (payerId, amount) ->
+                add(payerId, settlement.paymentReasonIdsByPlayerId[payerId] ?: winReasonId, -amount.toLong())
             }
         }
-        return reasons
+        extraPaymentReasons.forEach { (playerId, reasons) -> reasons.forEach { add(playerId, it.reasonId, it.amount.toLong()) } }
+        return amounts.mapValues { (_, byReason) ->
+            byReason.filterValues { it != 0L }.map { (reasonId, amount) -> SettlementPaymentReason(reasonId, amount.toInt()) }
+        }.filterValues { reasons -> reasons.isNotEmpty() && reasons.singleOrNull()?.reasonId != winReasonId }
     }
 }

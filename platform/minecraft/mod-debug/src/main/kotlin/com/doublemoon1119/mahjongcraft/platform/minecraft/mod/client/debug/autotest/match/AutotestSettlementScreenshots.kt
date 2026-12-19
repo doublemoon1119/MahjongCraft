@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.holdWorldWhen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TablePresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.ExhaustiveDrawSettlementPresentationEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.SettlementBreakdownTiming
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.WinSettlementPresentationEntity
 import net.minecraft.server.MinecraftServer
 import kotlin.uuid.Uuid
@@ -22,8 +23,8 @@ private const val BEFORE_FADE_OUT_TICKS = 20L
 /** 最後一列揭曉之後等它的揭曉動畫播完的刻數。 */
 private const val AFTER_REVEAL_TICKS = 20L
 
-/** 排行落定之後等名次動畫停下的刻數。 */
-private const val AFTER_RANKING_SETTLED_TICKS = 10L
+/** 排行落定之後等名次動畫停下、收付明細展開完的刻數。 */
+private const val AFTER_RANKING_SETTLED_TICKS = SettlementBreakdownTiming.EXPAND_DELAY_TICKS + SettlementBreakdownTiming.EXPAND_TICKS + 10L
 
 /**
  * 依序停在和牌結算每位贏家的詳情與分數排行完整顯示的時刻，各截兩張牌桌的圖。

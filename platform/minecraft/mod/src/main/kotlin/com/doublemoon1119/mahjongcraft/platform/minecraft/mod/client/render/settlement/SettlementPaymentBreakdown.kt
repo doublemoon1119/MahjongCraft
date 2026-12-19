@@ -1,0 +1,184 @@
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement
+
+import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelBreakdownStyle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.SettlementBreakdownTiming
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.SettlementPaymentReasonSnapshot
+import com.mojang.blaze3d.vertex.PoseStack
+import net.minecraft.ChatFormatting
+import net.minecraft.client.gui.Font
+import net.minecraft.client.renderer.LightTexture
+import net.minecraft.client.renderer.MultiBufferSource
+import net.minecraft.network.chat.Component
+
+/**
+ * 結算排名面板共用的分數變化與收付明細：和牌與流局面板畫法相同。
+ *
+ * - 總變化以放大的粗體繪製，與下方同色的明細分數區分主次。
+ * - 名次落定的閃爍之後，每項收付原因在名稱下方展開條列一行：項目符號、調暗的原因名稱、點線引導，以及靠右對齊總變化欄的金額。
+ * - 原因名稱太長時金額往右推，面板跟著變寬。
+ */
+internal object SettlementPaymentBreakdown {
+    /** 總變化放大的倍數。 */
+    const val DELTA_SCALE = 1.25f
+
+    /** 第一行明細相對名稱那一行的位置。 */
+    const val FIRST_LINE_Y = 12f
+
+    /** 每行明細的高度。 */
+    const val LINE_HEIGHT = 10f
+
+    /** 粗體每個字多佔 1 像素，總變化欄預留的額外寬度。 */
+    private const val BOLD_EXTRA_WIDTH = 6f
+
+    /** 原因名稱與金額之間至少保留的距離。 */
+    private const val AMOUNT_GAP = 12f
+
+    private val BULLET: Component = Component.literal(WorldPanelBreakdownStyle.BULLET)
+
+    /**
+     * 一項收付原因。
+     *
+     * @property label 原因名稱。
+     * @property argb 原因名稱的 ARGB 顏色。
+     * @property amount 這項原因的收付分數。
+     */
+    data class Line(val label: Component, val argb: Int, val amount: Int)
+
+    /**
+     * 明細的水平位置。
+     *
+     * @property labelLeftX 原因名稱左界。
+     * @property amountRightX 金額右界。
+     * @property panelHalfWidth 容納明細後的面板半寬。
+     */
+    data class Columns(val labelLeftX: Float, val amountRightX: Float, val panelHalfWidth: Float)
+
+    /**
+     * 把收付原因解析成要顯示的行。
+     *
+     * @param reasons 依結算順序排列的收付原因。
+     * @param texts 原因識別碼的顯示文字。
+     * @return 每項原因一行。
+     */
+    fun lines(reasons: List<SettlementPaymentReasonSnapshot>, texts: PublicPlayerIndicatorTextResolver): List<Line> = reasons.map { reason ->
+        val (label, argb) = texts.resolve(PublicPlayerIndicator(reason.reasonId))
+        Line(label, argb, reason.amount)
+    }
+
+    /**
+     * 總變化欄的寬度：放大的粗體比一般文字寬。
+     *
+     * @param plainWidth 一般文字的最大寬度。
+     * @return 總變化欄寬。
+     */
+    fun deltaColumnWidth(plainWidth: Float): Float = (plainWidth + BOLD_EXTRA_WIDTH) * DELTA_SCALE
+
+    /**
+     * 決定明細的水平位置。金額靠右對齊總變化欄；原因名稱太長時往右推，面板跟著變寬。
+     *
+     * @param font 量測文字的字型。
+     * @param lines 所有玩家的明細。
+     * @param nameLeftX 名稱欄左界，項目符號從這裡開始。
+     * @param deltaRightX 總變化欄右界。
+     * @param panelHalfWidth 不含明細時的面板半寬。
+     * @param panelPadding 面板左右留白。
+     * @return 明細的水平位置與面板半寬。
+     */
+    fun columns(font: Font, lines: List<Line>, nameLeftX: Float, deltaRightX: Float, panelHalfWidth: Float, panelPadding: Float): Columns {
+        val labelLeftX = nameLeftX + font.width(BULLET)
+        if (lines.isEmpty()) return Columns(labelLeftX, deltaRightX, panelHalfWidth)
+        val labelWidth = lines.maxOf { font.width(it.label) }
+        val amountWidth = lines.maxOf { font.width(SettlementRankingLayout.formatDelta(it.amount)) }
+        val amountRightX = maxOf(deltaRightX, labelLeftX + labelWidth + AMOUNT_GAP + amountWidth)
+        return Columns(labelLeftX, amountRightX, maxOf(panelHalfWidth, amountRightX + panelPadding))
+    }
+
+    /**
+     * 明細目前佔用的高度。
+     *
+     * @param lineCount 明細行數。
+     * @param expansion 展開進度，見 [SettlementBreakdownTiming.expansion]。
+     * @return 高度。
+     */
+    fun height(lineCount: Int, expansion: Float): Float = lineCount * LINE_HEIGHT * expansion
+
+    /**
+     * 以放大的粗體繪製總變化，放大時以文字垂直中心為準。
+     *
+     * @param font 字型。
+     * @param delta 分數變化。
+     * @param rightX 總變化欄右界。
+     * @param alpha 不透明度。
+     * @param matrices 目前的模型矩陣，原點在名稱那一行。
+     * @param consumers 文字頂點緩衝。
+     */
+    fun drawTotalDelta(font: Font, delta: Int, rightX: Float, alpha: Float, matrices: PoseStack, consumers: MultiBufferSource) {
+        matrices.pushPose()
+        matrices.translate(rightX, -(DELTA_SCALE - 1f) * WorldPanelRenderer.VISIBLE_TEXT_HEIGHT / 2f, 0f)
+        matrices.scale(DELTA_SCALE, DELTA_SCALE, 1f)
+        val text = Component.literal(SettlementRankingLayout.formatDelta(delta)).withStyle(ChatFormatting.BOLD)
+        drawRight(font, text, 0f, 0f, WorldPanelRenderer.withAlpha(deltaColor(delta), alpha), matrices, consumers)
+        matrices.popPose()
+    }
+
+    /**
+     * 在名稱下方逐行繪製明細。展開途中各行從名稱下方往下散開並淡入。
+     *
+     * @param font 字型。
+     * @param lines 這位玩家的明細。
+     * @param nameLeftX 名稱欄左界。
+     * @param columns 明細的水平位置。
+     * @param expansion 展開進度，見 [SettlementBreakdownTiming.expansion]。
+     * @param rowAlpha 這一列的不透明度。
+     * @param matrices 目前的模型矩陣，原點在名稱那一行。
+     * @param consumers 文字頂點緩衝。
+     */
+    fun drawLines(
+        font: Font,
+        lines: List<Line>,
+        nameLeftX: Float,
+        columns: Columns,
+        expansion: Float,
+        rowAlpha: Float,
+        matrices: PoseStack,
+        consumers: MultiBufferSource,
+    ) {
+        if (expansion <= 0f) return
+        val alpha = rowAlpha * expansion * expansion
+        lines.forEachIndexed { index, line ->
+            val y = FIRST_LINE_Y - (1f - expansion) * LINE_HEIGHT + index * LINE_HEIGHT * expansion
+            val color = WorldPanelRenderer.withAlpha(WorldPanelBreakdownStyle.dim(line.argb and 0xFFFFFF), alpha)
+            drawLeft(font, BULLET, nameLeftX, y, color, matrices, consumers)
+            drawLeft(font, line.label, columns.labelLeftX, y, color, matrices, consumers)
+            val amount = Component.literal(SettlementRankingLayout.formatDelta(line.amount))
+            val amountLeftX = columns.amountRightX - font.width(amount)
+            val leaderWidth = amountLeftX - columns.labelLeftX - font.width(line.label) - WorldPanelBreakdownStyle.LEADER_GAP * 2
+            val leader = Component.literal(WorldPanelBreakdownStyle.leader(font = font, width = leaderWidth))
+            drawRight(font, leader, amountLeftX - WorldPanelBreakdownStyle.LEADER_GAP, y, WorldPanelRenderer.withAlpha(WorldPanelBreakdownStyle.LEADER_RGB, alpha), matrices, consumers)
+            drawRight(font, amount, columns.amountRightX, y, WorldPanelRenderer.withAlpha(deltaColor(line.amount), alpha), matrices, consumers)
+        }
+    }
+
+    /**
+     * 分數變化的顏色：加分綠色、扣分紅色、不變灰色。
+     *
+     * @param delta 分數變化。
+     * @return RGB 顏色。
+     */
+    fun deltaColor(delta: Int): Int = when {
+        delta > 0 -> 0x80FF80
+        delta < 0 -> 0xFF8080
+        else -> 0xC8C8C8
+    }
+
+    private fun drawLeft(font: Font, text: Component, x: Float, y: Float, color: Int, matrices: PoseStack, consumers: MultiBufferSource) {
+        font.drawInBatch(text, x, y, color, false, matrices.last().pose(), consumers, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT)
+    }
+
+    private fun drawRight(font: Font, text: Component, rightX: Float, y: Float, color: Int, matrices: PoseStack, consumers: MultiBufferSource) {
+        drawLeft(font, text, rightX - font.width(text), y, color, matrices, consumers)
+    }
+}

@@ -277,6 +277,8 @@ object RiichiMinecraftMahjongExtension : MinecraftMahjongExtension {
         registry.register(PublicPlayerIndicatorDisplayDefinition(RiichiPublicIndicatorIds.RIICHI, PublicPlayerIndicatorDisplay(RiichiTranslationKeys.INDICATOR_RIICHI, icon = thousandStick)))
         registry.register(PublicPlayerIndicatorDisplayDefinition(RiichiPublicIndicatorIds.HONBA, PublicPlayerIndicatorDisplay(RiichiTranslationKeys.INDICATOR_HONBA, icon = hundredStick)))
         registry.register(PublicPlayerIndicatorDisplayDefinition(RiichiPaymentReasonIds.RIICHI_STICK, PublicPlayerIndicatorDisplay(RiichiTranslationKeys.PAYMENT_RIICHI_STICK)))
+        registry.register(PublicPlayerIndicatorDisplayDefinition(RiichiPaymentReasonIds.DEPOSITS, PublicPlayerIndicatorDisplay(RiichiTranslationKeys.PAYMENT_DEPOSITS)))
+        registry.register(PublicPlayerIndicatorDisplayDefinition(RiichiPaymentReasonIds.HONBA, PublicPlayerIndicatorDisplay(RiichiTranslationKeys.PAYMENT_HONBA)))
         registry.register(
             definition = PublicPlayerIndicatorDisplayDefinition(
                 id = RiichiPublicIndicatorIds.CARRIED_DEPOSITS,

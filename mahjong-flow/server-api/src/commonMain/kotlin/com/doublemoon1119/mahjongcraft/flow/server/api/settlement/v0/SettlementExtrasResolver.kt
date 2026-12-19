@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.SettlementExtrasOccasion
 import com.doublemoon1119.mahjongcraft.logic.module.WinExtraPaymentContext
 import com.doublemoon1119.mahjongcraft.logic.module.WinResolutionResult
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
+import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid
 
@@ -27,11 +28,15 @@ object SettlementExtrasResolver {
      * @property scoreDeltas 供託與連莊點數造成的分數變化，只含分數有變的玩家。
      * @property components 收下供託後的桌況組件。其他組件保持原值。
      * @property stickPotRecipientIds 分到供託的玩家。
+     * @property paymentReasons [scoreDeltas] 依原因拆開的收付：供託、連莊點數與和牌時規則的額外收付，原因 ID 見
+     *   [MahjongRuleModule.settlementPaymentReasonIds] 與 [MahjongRuleModule.resolveWinExtraPayments]。只含分數有變的玩家，
+     *   每位玩家的金額加總等於 [scoreDeltas] 中的變化。
      */
     data class Result(
         val scoreDeltas: Map<Uuid, Int>,
         val components: ComponentSet,
         val stickPotRecipientIds: Set<Uuid>,
+        val paymentReasons: Map<Uuid, List<SettlementPaymentReason>> = emptyMap(),
     )
 
     /**
@@ -80,14 +85,15 @@ object SettlementExtrasResolver {
         }
 
         val tablePlayerIds = state.players.mapTo(mutableSetOf()) { it.id }
-        val deltas = mutableMapOf<Uuid, Long>()
-        shares.forEach { (playerId, share) -> deltas[playerId] = (deltas[playerId] ?: 0L) + share }
+        val reasonIds = module.settlementPaymentReasonIds
+        val deltas = PaymentReasonTally()
+        shares.forEach { (playerId, share) -> deltas.add(playerId, reasonIds.stickPot, share.toLong()) }
         candidatePlayerIds.filter { it in comboRecipients }.forEach { recipientId ->
             module.resolveComboBonusPayments(state, recipientId, discarderId, resolutions[recipientId]).forEach { (payerId, amount) ->
                 requireContract(payerId in tablePlayerIds && payerId != recipientId) { "Combo bonus payer $payerId is not another table player" }
                 requireContract(amount >= 0) { "Combo bonus payments must not be negative" }
-                deltas[recipientId] = (deltas[recipientId] ?: 0L) + amount
-                deltas[payerId] = (deltas[payerId] ?: 0L) - amount
+                deltas.add(recipientId, reasonIds.comboBonus, amount.toLong())
+                deltas.add(payerId, reasonIds.comboBonus, -amount.toLong())
             }
         }
         if (occasion == SettlementExtrasOccasion.WIN) {
@@ -99,18 +105,23 @@ object SettlementExtrasResolver {
                     resolutions = resolutions,
                 ),
             )
-            requireContract(extra.keys.all { it in tablePlayerIds }) { "Win extra payments went to a player not at the table" }
-            requireContract(extra.values.sumOf { it.toLong() } == 0L) { "Win extra payments must sum to zero" }
-            extra.forEach { (playerId, delta) -> deltas[playerId] = (deltas[playerId] ?: 0L) + delta }
+            extra.forEach { payment ->
+                requireContract(payment.scoreDeltas.keys.all { it in tablePlayerIds }) { "Win extra payments went to a player not at the table" }
+                requireContract(payment.scoreDeltas.values.sumOf { it.toLong() } == 0L) { "Win extra payment ${payment.reasonId} must sum to zero" }
+                payment.scoreDeltas.forEach { (playerId, delta) -> deltas.add(playerId, payment.reasonId, delta.toLong()) }
+            }
         }
-        requireContract(deltas.values.all { it >= Int.MIN_VALUE && it <= Int.MAX_VALUE }) { "Settlement extras overflow a score" }
+        val totals = deltas.totals()
+        requireContract(totals.values.all { it >= Int.MIN_VALUE && it <= Int.MAX_VALUE }) { "Settlement extras overflow a score" }
+        requireContract(deltas.amounts().all { it >= Int.MIN_VALUE && it <= Int.MAX_VALUE }) { "Settlement extras overflow a payment" }
 
         return Result(
-            scoreDeltas = deltas.filterValues { it != 0L }.mapValues { (_, delta) -> delta.toInt() },
+            scoreDeltas = totals.filterValues { it != 0L }.mapValues { (_, delta) -> delta.toInt() },
             components = stickPot?.let {
                 requireValidRuleComponents("pointPotCollection") { it.tableComponents.applyTo(state.components, BuiltInComponentOwners.TABLE) }
             } ?: state.components,
             stickPotRecipientIds = shares.filterValues { it > 0 }.keys,
+            paymentReasons = deltas.reasons(),
         )
     }
 

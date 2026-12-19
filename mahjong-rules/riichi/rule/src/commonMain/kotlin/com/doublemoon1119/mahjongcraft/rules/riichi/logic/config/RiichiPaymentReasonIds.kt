@@ -6,4 +6,10 @@ import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 object RiichiPaymentReasonIds {
     /** 宣告立直時放進供託的一支立直棒。 */
     val RIICHI_STICK: String = MahjongCraftMetadata.id("riichi/riichi_stick_payment")
+
+    /** 和牌者收下的供託。 */
+    val DEPOSITS: String = MahjongCraftMetadata.id("riichi/deposits_payment")
+
+    /** 和牌時的本場點數。 */
+    val HONBA: String = MahjongCraftMetadata.id("riichi/honba_payment")
 }

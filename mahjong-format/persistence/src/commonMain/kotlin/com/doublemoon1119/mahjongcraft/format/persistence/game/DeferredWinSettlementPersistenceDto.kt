@@ -14,7 +14,7 @@ import kotlinx.serialization.Serializable
  * @property winners 贏家詳情。
  * @property ranking 結算前後的分數與名次。
  * @property includesWinnerDetails 是否列出贏家詳情。
- * @property paymentReasonIdsByPlayerId 以玩家 UUID 字串索引的付款原因 ID。
+ * @property paymentReasonsByPlayerId 以玩家 UUID 字串索引、依原因逐筆列出的收付。
  * @property detailsUnavailable 至少一位贏家的規則詳情解析失敗。
  */
 @Serializable
@@ -26,7 +26,7 @@ data class DeferredWinSettlementPersistenceDto(
     val winners: List<Winner>,
     val ranking: List<RankingPlayer>,
     val includesWinnerDetails: Boolean,
-    val paymentReasonIdsByPlayerId: Map<String, String>,
+    val paymentReasonsByPlayerId: Map<String, List<SettlementPaymentReasonPersistenceDto>>,
     val detailsUnavailable: Boolean,
 ) {
     /**

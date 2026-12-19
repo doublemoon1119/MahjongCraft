@@ -143,6 +143,15 @@ object MinecraftMessageKeys {
     /** 結算排行中包牌責任者的付款原因。 */
     const val PLAYER_INDICATOR_PAO = "mahjongcraft.message.player_indicator_pao"
 
+    /** 結算排行中和牌點數的收付原因。 */
+    const val PAYMENT_REASON_WIN = "mahjongcraft.message.payment_reason_win"
+
+    /** 結算排行中場上點棒分給贏家的收付原因。 */
+    const val PAYMENT_REASON_STICK_POT = "mahjongcraft.message.payment_reason_stick_pot"
+
+    /** 結算排行中連莊點數的收付原因。 */
+    const val PAYMENT_REASON_COMBO_BONUS = "mahjongcraft.message.payment_reason_combo_bonus"
+
     /** 更換 AI 策略失敗。 */
     const val CHANGE_AI_STRATEGY_FAILED = "mahjongcraft.message.change_ai_strategy_failed"
 
@@ -591,6 +600,9 @@ object MinecraftMessageKeys {
         AI_STRATEGY_UNCHANGED,
         TARGET_NOT_AI,
         PLAYER_INDICATOR_PAO,
+        PAYMENT_REASON_WIN,
+        PAYMENT_REASON_STICK_POT,
+        PAYMENT_REASON_COMBO_BONUS,
         CHANGE_AI_STRATEGY_FAILED,
         GAME_CONFIG_CHANGED,
         GAME_CONFIG_UNCHANGED,

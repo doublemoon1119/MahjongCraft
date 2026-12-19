@@ -215,8 +215,16 @@ internal object AutotestPresentationsStep : AutotestStep {
         Presentation(name = "win-tsumo", command = "mahjongcraft debug win tsumo", captureTicks = 50),
         Presentation(name = "showcase-ron", command = "mahjongcraft debug showcase ron", captureTicks = 160),
         Presentation(name = "win-settlement", command = "mahjongcraft debug win_settlement riichi tsumo", captureTicks = 160),
-        Presentation(name = "exhaustive-draw", command = "mahjongcraft debug exhaustive_draw_settlement riichi [tenpai=2]", captureTicks = 160),
-        Presentation(name = "exhaustive-draw-sichuan", command = "mahjongcraft debug exhaustive_draw_settlement sichuan", captureTicks = 160),
+        // 排名落定的閃爍之後，名稱下方才展開每位玩家逐筆的收付，截在展開之後。
+        Presentation(name = "win-settlement-ranking", command = "mahjongcraft debug win_settlement riichi tsumo", captureTicks = 300),
+        Presentation(name = "win-settlement-pao", command = "mahjongcraft debug win_settlement riichi pao", captureTicks = 300),
+        Presentation(name = "win-settlement-double-ron", command = "mahjongcraft debug win_settlement riichi ron 2", captureTicks = 470),
+        Presentation(name = "win-settlement-sichuan-tsumo", command = "mahjongcraft debug win_settlement sichuan tsumo", captureTicks = 290),
+        Presentation(name = "win-settlement-sichuan-ron", command = "mahjongcraft debug win_settlement sichuan ron", captureTicks = 290),
+        // 中途胡牌只列分數變化，不展開明細。
+        Presentation(name = "win-settlement-sichuan-continuing", command = "mahjongcraft debug win_settlement sichuan continuing", captureTicks = 70),
+        Presentation(name = "exhaustive-draw", command = "mahjongcraft debug exhaustive_draw_settlement riichi [tenpai=2]", captureTicks = 210),
+        Presentation(name = "exhaustive-draw-sichuan", command = "mahjongcraft debug exhaustive_draw_settlement sichuan", captureTicks = 210),
         Presentation(name = "match-settlement", command = "mahjongcraft debug match_settlement", captureTicks = 160),
     )
 }

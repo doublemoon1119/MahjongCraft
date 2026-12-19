@@ -102,7 +102,8 @@ class WinSettlementPresentationEntity(
         entityData.set(START_GAME_TIME, startGameTime)
         entityData.set(REVEAL_TIMING, encodeRevealTiming(revealTiming))
         entityData.set(CUSTOM_SOUND_CUES, encodeSoundCues(customSoundCues))
-        entityData.set(END_GAME_TIME, startGameTime + durationTicks(winners, revealTiming, scoreRevealDelayTicks(layoutOf(templateKey))))
+        val hasBreakdown = rankings.any { it.paymentReasons.isNotEmpty() }
+        entityData.set(END_GAME_TIME, startGameTime + durationTicks(winners, revealTiming, scoreRevealDelayTicks(layoutOf(templateKey)), hasBreakdown))
         entityData.set(OUTCOME_ID, outcomeId)
         entityData.set(TEMPLATE_KEY, templateKey)
         entityData.set(IS_TSUMO, isTsumo)
@@ -148,6 +149,13 @@ class WinSettlementPresentationEntity(
      * @return 排行榜時間軸上的 tick。
      */
     fun rankingLocalTicks(elapsedSinceRankingStart: Double): Double = elapsedSinceRankingStart * rankingSpeed
+
+    /**
+     * 排行榜段落在排行榜時間軸上的長度，不含淡出：有收付明細時多留時間讓玩家看完，見 [SettlementBreakdownTiming]。
+     *
+     * @return 排行榜段落的 tick 數。
+     */
+    fun rankingTicks(): Long = rankingTicks(rankings.any { it.paymentReasons.isNotEmpty() })
 
     /**
      * 排行落定的相對 tick（從舞台開始起算）。
@@ -398,7 +406,7 @@ class WinSettlementPresentationEntity(
         /** 贏家段落與排行榜段落間的轉場 tick 數。 */
         const val TRANSITION_TICKS = 12L
 
-        /** 排行榜段落的固定 tick 數。 */
+        /** 沒有收付明細時排行榜段落的 tick 數。 */
         const val RANKING_TICKS = 150L
 
         /** 舞台結束前的淡出 tick 數。 */
@@ -470,14 +478,24 @@ class WinSettlementPresentationEntity(
          * @param winners 依揭示順序排列的贏家快照。可為空。
          * @param timing 贏家詳情揭示時間設定。
          * @param scoreRevealDelayTicks 模板版面決定的分數揭示延遲 tick 數。
+         * @param hasBreakdown 排名是否有任何收付明細。
          * @return 所有贏家段落、排行榜與淡出所需的總 tick 數。
          */
         fun durationTicks(
             winners: List<WinSettlementWinnerSnapshot>,
             timing: WinSettlementRevealTimingSnapshot,
             scoreRevealDelayTicks: Long,
+            hasBreakdown: Boolean,
         ): Long = winners.sumOf { winnerDurationTicks(it, timing, scoreRevealDelayTicks) } +
-            (RANKING_TICKS + FADE_OUT_TICKS) / rankingSpeed(winners.isEmpty())
+            (rankingTicks(hasBreakdown) + FADE_OUT_TICKS) / rankingSpeed(winners.isEmpty())
+
+        /**
+         * 排行榜段落在排行榜時間軸上的長度，不含淡出。
+         *
+         * @param hasBreakdown 排名是否有任何收付明細。
+         * @return [RANKING_TICKS] 加上明細多留的時間。
+         */
+        fun rankingTicks(hasBreakdown: Boolean): Long = RANKING_TICKS + SettlementBreakdownTiming.extraTicks(hasBreakdown)
 
         /**
          * 排行榜段落的播放倍速。

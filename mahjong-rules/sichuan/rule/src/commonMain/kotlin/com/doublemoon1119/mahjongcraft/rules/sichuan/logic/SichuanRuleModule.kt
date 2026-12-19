@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.PointPotCollection
 import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
 import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicatorValue
+import com.doublemoon1119.mahjongcraft.logic.module.WinExtraPayment
 import com.doublemoon1119.mahjongcraft.logic.module.WinExtraPaymentContext
 import com.doublemoon1119.mahjongcraft.logic.module.WinResolutionResult
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
@@ -36,6 +37,7 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanTabl
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPublicIndicatorIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.judgment.SichuanShantenCalculator
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.layout.SichuanWallLayout
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.opening.SichuanWallOpeningPolicy
@@ -229,11 +231,16 @@ class SichuanRuleModule(
     /**
      * 開啟呼叫轉移時，點炮者槓後補摸打出的牌被人和下，就把這次槓收到的槓錢交給從點炮者下家起算的第一位和牌者。
      */
-    override fun resolveWinExtraPayments(context: WinExtraPaymentContext): Map<Uuid, Int> {
+    override fun resolveWinExtraPayments(context: WinExtraPaymentContext): List<WinExtraPayment> {
         val discarderId = context.discarderId
-        if (!config.kanTransfer || discarderId == null) return emptyMap()
-        val payment = SichuanKanTransfer.transferredPayment(context.tableState, discarderId) ?: return emptyMap()
-        return mapOf(discarderId to -payment.total, context.winnerIds.first() to payment.total)
+        if (!config.kanTransfer || discarderId == null) return emptyList()
+        val payment = SichuanKanTransfer.transferredPayment(context.tableState, discarderId) ?: return emptyList()
+        return listOf(
+            element = WinExtraPayment(
+                reasonId = SichuanSettlementIds.KAN_TRANSFER,
+                scoreDeltas = mapOf(discarderId to -payment.total, context.winnerIds.first() to payment.total),
+            ),
+        )
     }
 
     /** 一炮多響時每位和牌者都和牌，不會因此流局。 */
