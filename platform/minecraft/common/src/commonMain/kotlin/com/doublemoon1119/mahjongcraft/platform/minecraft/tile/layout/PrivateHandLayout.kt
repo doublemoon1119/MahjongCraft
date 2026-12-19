@@ -79,6 +79,9 @@ class PrivateHandLayout(private val tileSize: MahjongTileSize) {
     /** 只是重新排序（立牌組成不變）時，下次換到新格位要直接到位的牌。 */
     private val snappingIds = mutableSetOf<Uuid>()
 
+    /** 因共享位置換了而交回的牌。仍在換位置就交回的名單上時不再接管，例如流局攤牌時排序後才翻開的牌。 */
+    private val releasedOnMoveIds = mutableSetOf<Uuid>()
+
     /**
      * 更新本人布局，不因某張牌動畫中或資料缺少而取消其他牌的排序。
      *
@@ -89,6 +92,7 @@ class PrivateHandLayout(private val tileSize: MahjongTileSize) {
      * @param releaseHand 和牌或完整攤牌時，立即交回共享呈現，不另外補間私人牌位。倒牌動畫由共享呈現播放。
      * @param releaseTileIds 立即交回共享呈現的個別牌張，不使用缺少封包時的短暫保留機制。
      * @param unsortedIds 還沒理過、共享呈現接在立牌最右邊的牌，依共享呈現的順序排列。用來對照共享位置推算牌排。
+     * @param releaseOnMoveIds 共享呈現一換位置就交回的牌，例如流局要攤開的手牌：維持本人看到的順序，直到共享呈現把它們排序。
      * @return 本幀由私人布局接管的最終絕對位置與姿態。
      */
     fun update(
@@ -99,6 +103,7 @@ class PrivateHandLayout(private val tileSize: MahjongTileSize) {
         releaseHand: Boolean,
         releaseTileIds: Set<Uuid> = emptySet(),
         unsortedIds: List<Uuid> = emptyList(),
+        releaseOnMoveIds: Set<Uuid> = emptySet(),
     ): Map<Uuid, TileDisplayTransform> {
         if (releaseHand) {
             clear()
@@ -155,13 +160,19 @@ class PrivateHandLayout(private val tileSize: MahjongTileSize) {
             }
         }
         val frame = mutableMapOf<Uuid, TileDisplayTransform>()
+        releasedOnMoveIds.retainAll(releaseOnMoveIds)
         (entries.keys + privateIds).toList().forEach { id ->
-            if (id in releaseTileIds) {
+            if (id in releaseTileIds || id in releasedOnMoveIds) {
                 entries.remove(id)
                 return@forEach
             }
             val input = inputs[id]
             var entry = entries[id]
+            if (input != null && entry != null && id in releaseOnMoveIds && input.target.position != entry.input.target.position) {
+                entries.remove(id)
+                releasedOnMoveIds += id
+                return@forEach
+            }
             if (input == null || !input.visible) {
                 // 已交回共享呈現的牌隱形時就離開本人布局，之後在別處出現時由共享呈現從頭播放。
                 if (entry != null && entry.isPrivate && now - entry.lastAvailable <= HANDOFF_GRACE_TICKS) {
@@ -246,6 +257,32 @@ class PrivateHandLayout(private val tileSize: MahjongTileSize) {
                 } else {
                     val motionChanged = input.motion != null && input.motion != entry.input.motion
                     val endpointChanged = input.target != entry.input.target
+                    val previous = entry.input.target
+                    val turnsInPlace = input.target.position == previous.position &&
+                        input.target.yawDegrees == previous.yawDegrees &&
+                        input.target.poseDegrees != previous.poseDegrees
+                    if (entry.isPrivate && turnsInPlace) {
+                        // 共享呈現原地翻面（例如流局蓋牌）：在本人看到的格位原地翻，不跳回共享呈現的格位。
+                        entry.move(
+                            from = current,
+                            to = entry.target.copy(poseDegrees = input.target.poseDegrees),
+                            now = now,
+                            ticks = duration(input, now),
+                            spec = input.motion?.spec,
+                        )
+                        entry.turnedInPlace = true
+                        entry.input = input
+                        entry.lastAvailable = now
+                        frame[id] = entry.sample(now)
+                        return@forEach
+                    }
+                    if (entry.turnedInPlace && !endpointChanged && !motionChanged) {
+                        entry.input = input
+                        entry.lastAvailable = now
+                        frame[id] = entry.sample(now)
+                        return@forEach
+                    }
+                    entry.turnedInPlace = false
                     if (entry.isPrivate && entry.waitingSince == null) entry.waitingSince = now
                     // 離開本人排列的牌等共享呈現讓它離開才交回；共享資料沒有跟上時只短暫保留。
                     val ready = motionChanged ||
@@ -313,6 +350,7 @@ class PrivateHandLayout(private val tileSize: MahjongTileSize) {
         crossingLayers.clear()
         layeredCrossing = null
         snappingIds.clear()
+        releasedOnMoveIds.clear()
         row = null
         rowProvisional = false
         previousTargets = emptyMap()
@@ -542,6 +580,9 @@ class PrivateHandLayout(private val tileSize: MahjongTileSize) {
     ) {
         /** 是否仍使用本人格位，包含等待離手資料銜接的短暫期間。 */
         var isPrivate = true
+
+        /** 共享呈現原地翻面後，是否留在本人格位翻好的樣子，直到共享呈現把它移走。 */
+        var turnedInPlace = false
 
         /** 開始等待離手／缺格資料的時間。 */
         var waitingSince: Double? = null

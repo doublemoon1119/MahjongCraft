@@ -5,7 +5,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
-/** 驗證本機排列的手牌只在完成或整副公開時交回共享呈現。 */
+/** 驗證本機排列的手牌只在完成或整副翻開時交回共享呈現。 */
 class LocalHandReleaseTest {
     /** 手牌的主人。 */
     private val owner = Uuid.random()
@@ -16,16 +16,15 @@ class LocalHandReleaseTest {
     /** 還在打牌、只有部分牌翻開時維持本機排列。 */
     @Test
     fun `hands in play stay arranged locally`() {
-        assertFalse(release(faceUpIds = setOf(hand.first()), evidence = setOf(hand.last())))
-        assertFalse(release(handIds = emptySet(), faceUpIds = emptySet(), evidence = emptySet()))
+        assertFalse(release(faceUpIds = setOf(hand.first())))
+        assertFalse(release(handIds = emptySet(), faceUpIds = emptySet()))
     }
 
-    /** 完成、整副翻開或整副作為結算證據公開時交回共享呈現。 */
+    /** 完成或整副翻開時交回共享呈現。 */
     @Test
     fun `finished or fully revealed hands are released`() {
         assertTrue(release(finished = setOf(owner)))
         assertTrue(release(faceUpIds = hand))
-        assertTrue(release(evidence = hand))
     }
 
     /**
@@ -34,13 +33,11 @@ class LocalHandReleaseTest {
      * @param handIds 手牌。
      * @param finished 已完成的玩家。
      * @param faceUpIds 已翻成正面的牌。
-     * @param evidence 作為結算證據公開的牌。
      * @return 是否交回共享呈現。
      */
     private fun release(
         handIds: Set<Uuid> = hand,
         finished: Set<Uuid> = emptySet(),
         faceUpIds: Set<Uuid> = emptySet(),
-        evidence: Set<Uuid> = emptySet(),
-    ) = LocalHandRelease.isReleased(owner, handIds, finished, faceUpIds, evidence)
+    ) = LocalHandRelease.isReleased(owner, handIds, finished, faceUpIds)
 }

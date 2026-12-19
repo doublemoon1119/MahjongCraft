@@ -168,10 +168,10 @@ class ClientHandTileLayoutController(
                         handIds = (player.hand.standingTiles.map { it.id } + listOfNotNull(player.hand.lastDrawn?.id)).toSet(),
                         finishedPlayerIds = snapshot.finishedPlayerIds,
                         faceUpIds = faceUpIds,
-                        publicEvidenceTileIds = snapshot.publicEvidenceTileIds,
                     ),
                     releaseTileIds = faceUpIds,
                     unsortedIds = order.unsortedIds,
+                    releaseOnMoveIds = snapshot.publicEvidenceTileIds,
                 ).mapNotNull { (tileId, transform) -> tilesBySnapshotId[tileId]?.let { tile -> tile.uuid.toKotlinUuid() to transform } }
             }
         }

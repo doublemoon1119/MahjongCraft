@@ -69,6 +69,69 @@ class PrivateHandLayoutTest {
         assertTrue(secondId in delayed)
     }
 
+    /** 共享呈現原地把手牌蓋下（例如流局沒聽的手牌）時，牌在本人看到的格位原地翻面，不跳回共享呈現的格位。 */
+    @Test
+    fun `tiles turning face down in place stay in their private slots`() {
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
+        // 共享呈現的順序與本人排列相反。
+        val standing = transforms(firstId to transform(1.0), secondId to transform(0.0))
+        val order = listOf(firstId, secondId)
+        val arranged = layout.update(time = 0.0, standingOrder = order, drawnId = null, inputs = standing, releaseHand = false)
+        val concealed = transforms(
+            firstId to transform(1.0).copy(poseDegrees = faceDownDegrees),
+            secondId to transform(0.0).copy(poseDegrees = faceDownDegrees),
+        )
+        layout.update(time = 1.0, standingOrder = order, drawnId = null, inputs = concealed, releaseHand = false)
+        val settled = layout.update(time = 40.0, standingOrder = order, drawnId = null, inputs = concealed, releaseHand = false)
+
+        order.forEach { id ->
+            assertEquals(arranged.getValue(id).position, settled.getValue(id).position, "Tile $id turns where it stood.")
+            assertEquals(faceDownDegrees, settled.getValue(id).poseDegrees)
+        }
+    }
+
+    /** 換位置就交回的牌在共享呈現排序之前維持本人排列，共享位置一換就交回並從此不再接管，沒換位置的牌照樣留在本人排列。 */
+    @Test
+    fun `tiles released on move stay arranged until the shared layout moves them`() {
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
+        val order = listOf(firstId, secondId)
+        val standing = transforms(firstId to transform(1.0), secondId to transform(0.0))
+        layout.update(time = 0.0, standingOrder = order, drawnId = null, inputs = standing, releaseHand = false)
+        val waiting = layout.update(
+            time = 1.0,
+            standingOrder = order,
+            drawnId = null,
+            inputs = standing,
+            releaseHand = false,
+            releaseOnMoveIds = order.toSet(),
+        )
+        assertTrue(waiting.keys.containsAll(order))
+
+        val sorted = transforms(firstId to transform(0.0), secondId to transform(0.0))
+        val moved = layout.update(
+            time = 2.0,
+            standingOrder = order,
+            drawnId = null,
+            inputs = sorted,
+            releaseHand = false,
+            releaseOnMoveIds = order.toSet(),
+        )
+        assertFalse(firstId in moved)
+        assertTrue(secondId in moved)
+
+        // 交回的牌仍然直立、仍在本人排列裡，之後的幀也不再接管，不會滑回本人格位。
+        val later = layout.update(
+            time = 3.0,
+            standingOrder = order,
+            drawnId = null,
+            inputs = sorted,
+            releaseHand = false,
+            releaseOnMoveIds = order.toSet(),
+        )
+        assertFalse(firstId in later)
+        assertTrue(secondId in later)
+    }
+
     /** 靜止牌張依私人牌序占用固定格位，並保留獨立摸牌位。 */
     @Test
     fun `static hand uses sorted private slots and drawn slot`() {
