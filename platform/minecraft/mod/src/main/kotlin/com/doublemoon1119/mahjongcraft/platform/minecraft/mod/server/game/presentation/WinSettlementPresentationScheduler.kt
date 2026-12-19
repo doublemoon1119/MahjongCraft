@@ -28,6 +28,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.winni
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
+import net.minecraft.world.phys.AABB
 import kotlin.uuid.Uuid
 
 /**
@@ -74,9 +75,8 @@ class WinSettlementPresentationScheduler(
         onSpawned: (endGameTime: Long) -> Unit = {},
     ): Long? {
         val start = maxOf(world.gameTime, earliestStartGameTime)
-        // 精簡面板直接跳過贏家段：不送任何 winner snapshot，rankingStartTick 因此是 0，面板一開場
-        // 就是分數變動動畫。牌桌上贏家的牌已經攤開了，「誰放銃給誰」從分數增減就看得出來，面板再
-        // 重現一次只是讓其他仍在局中的玩家乾等。
+        // 只列分數變化時不送任何 winner snapshot，實體因此是小面板。牌桌上贏家的牌已經攤開了，「誰放銃給誰」
+        // 從分數增減就看得出來，面板再重現一次只是讓其他仍在局中的玩家乾等。
         val winners = request.winners.takeIf { request.includesWinnerDetails }.orEmpty().map { winner ->
             WinSettlementWinnerSnapshot(
                 playerId = winner.playerId.toString(),
@@ -136,6 +136,7 @@ class WinSettlementPresentationScheduler(
             moveTo(placement.x, placement.y + STAGE_HEIGHT_OFFSET, placement.z, placement.yaw, 0f)
         }
         if (!spawnGateway.spawn(world, stage, "win-settlement", tableId)) return null
+        endEarlierCompactPanels(world, tableId, controllerPos, stage)
         onSpawned(stage.endGameTime)
         if (!request.includesWinnerDetails) {
             overlays.hideUntil(world, tableId, matchId, controllerPos, stage.endGameTime + BRIEF_PRESENTATION_HANDOFF_GRACE_TICKS)
@@ -143,6 +144,21 @@ class WinSettlementPresentationScheduler(
             overlays.hideUntilRemoved(world, tableId, matchId, controllerPos)
         }
         return stage.endGameTime
+    }
+
+    /**
+     * 同一桌還在顯示的小面板最晚在 [stage] 開始時結束，兩面面板不重疊。
+     *
+     * @param world 舞台所在世界。
+     * @param tableId 牌桌。
+     * @param controllerPos 查詢範圍中心的控制方塊座標。
+     * @param stage 剛生成的面板。
+     */
+    private fun endEarlierCompactPanels(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos, stage: WinSettlementPresentationEntity) {
+        world.getEntitiesOfClass(
+            WinSettlementPresentationEntity::class.java,
+            AABB(controllerPos).inflate(STAGE_SEARCH_RADIUS),
+        ) { it !== stage && it.managedTableId == tableId }.forEach { it.endCompactBy(stage.startGameTime) }
     }
 
     /**
@@ -218,6 +234,9 @@ class WinSettlementPresentationScheduler(
     private companion object {
         const val STAGE_HEIGHT_OFFSET = 1.6
         const val BRIEF_PRESENTATION_HANDOFF_GRACE_TICKS = 5L
+
+        /** 找同桌小面板的範圍半徑，面板都擺在牌桌上方。 */
+        const val STAGE_SEARCH_RADIUS = 8.0
     }
 }
 

@@ -229,6 +229,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
         WinCase("round ends") { tableId -> checkRoundEnds(tableId) },
         WinCase("skipped") { tableId -> checkSkipped(tableId) },
         WinCase("continuing") { tableId -> checkContinuing(tableId, showcase = false) },
+        WinCase("continuing score changes only") { tableId -> checkContinuingScoreChangesOnly(tableId) },
         WinCase("orphan continuation wait") { tableId -> checkOrphanContinuationWait(tableId) },
         WinCase("continuing showcase") { tableId -> checkContinuing(tableId, showcase = true) },
         WinCase("adjuster fault") { tableId -> checkAdjusterFault(tableId) },
@@ -309,6 +310,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
      * @param tableId 牌桌。
      * @param scenarioId 情境。
      * @param continuing 是否讓和牌後本局繼續。
+     * @param continuingMode 本局繼續時的結算面板模式：`full` 列出贏家詳情，`brief` 只列分數變化。
      * @param showcase 是否以要求等待的展示理由覆寫這次和牌。
      * @param arm 送出自摸之前，讓演出的某一步故意失敗。
      * @return 停住的和牌。任一步失敗時為 null。
@@ -318,6 +320,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
         tableId: Uuid,
         scenarioId: String = SCENARIO_ID,
         continuing: Boolean = false,
+        continuingMode: String = "full",
         showcase: Boolean = false,
         arm: () -> Unit = {},
     ): HeldWin? {
@@ -327,7 +330,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
         val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result" }
         if (!check("[$name] The scenario loads", answered && feedback.succeeded, detail)) return null
         if (!check("[$name] The scenario presentation finishes", waitUntilTableIdle())) return null
-        if (continuing && !check("[$name] The continuing win mode is set", runCheckedCommand("mahjongcraft debug continuing_win full"))) return null
+        if (continuing && !check("[$name] The continuing win mode is set", runCheckedCommand("mahjongcraft debug continuing_win $continuingMode"))) return null
         val riichi = waitForAction(RiichiGameAction.Riichi.id)
         if (!check("[$name] Riichi is offered", riichi != null, offeredActions()) || riichi == null) return null
         if (!check("[$name] Riichi is accepted", submit(riichi))) return null
@@ -625,6 +628,37 @@ internal object AutotestWinPresentationStep : AutotestStep {
         } else {
             checkOverlaysHiddenDuringShowcase(name, tableId)
         }
+    }
+
+    /**
+     * 續打、只列分數變化：小面板照樣出現，但續打期限不等它，下一家在面板還在顯示時就摸牌。
+     *
+     * @param tableId 牌桌。
+     */
+    private suspend fun AutotestContext.checkContinuingScoreChangesOnly(tableId: Uuid) {
+        val name = "continuing score changes only"
+        val held = holdTsumo(name, tableId, continuing = true, continuingMode = "brief") ?: return
+        if (!checkNoDrawWhileHeld(held)) return
+        val settled = release(held) ?: return
+        check("[$name] The body ends without failure", settled.settled.failure == null, settled.settled.failure.toString())
+        val panelEnd = settled.entities.panels.singleOrNull()
+        if (!check("[$name] One score panel spawns", panelEnd != null, settled.entities.panels.toString()) || panelEnd == null) return
+        val snapshot = settled.snapshot
+        if (!check("[$name] The presentation reports its cleanup", snapshot != null) || snapshot == null) return
+        val celebrationEnd = (settled.entities.celebrations + settled.entities.showcases).maxOrNull()
+        val expected = celebrationEnd?.plus(MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS)
+        val continuingEnd = snapshot.continuingBusyUntilGameTime
+        check(
+            name = "[$name] The continuing timeline ends after the celebration and the laydown, not after the score panel",
+            passed = expected != null && continuingEnd == expected && expected < panelEnd,
+            detail = "continuing=$continuingEnd expected=$expected panel=$panelEnd",
+        )
+        val drawnAt = waitForNextDraw(held, settled.release)
+        check(
+            name = "[$name] The next player draws while the score panel still shows",
+            passed = drawnAt != null && drawnAt < panelEnd,
+            detail = "drawnAt=$drawnAt panelEnd=$panelEnd",
+        )
     }
 
     /**

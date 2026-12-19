@@ -111,6 +111,7 @@ class WinPresentationSequence(
      *
      * - 本局結束：有安裝任何部分時，整桌時間軸延展到收尾開始的時間。不收尾手牌，下一局的重設會處理牌。
      * - 續打：展示要求等待且已生成時，整桌時間軸延展到展示結束；中途胡牌時間軸延展到蓋牌結束；之後收尾贏家手牌。
+     *   收尾不等只列分數變化的面板，面板與續打同時進行。
      *
      * @param gameId 桌子識別碼。
      * @param matchId 請求所屬的場次。
@@ -132,11 +133,11 @@ class WinPresentationSequence(
         progress: WinPresentationProgress,
         startGameTime: Long,
     ): Map<Uuid, ArrangedTile> {
-        val cleanupStart = progress.cleanupStartGameTime(startGameTime)
         if (!request.roundContinues) {
-            if (progress.latestEndGameTime != null) resolved.tableState.extendPresentationUntil(cleanupStart)
+            if (progress.latestEndGameTime != null) resolved.tableState.extendPresentationUntil(progress.cleanupStartGameTime(startGameTime))
             return emptyMap()
         }
+        val cleanupStart = progress.continuingCleanupStartGameTime(startGameTime)
         if (pausesContinuingRound) progress.showcaseEndGameTime?.let { resolved.tableState.extendPresentationUntil(it) }
         val cleanupEnd = cleanupStart + MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS
         resolved.tableState.extendContinuingWinPresentationUntil(cleanupEnd)
@@ -318,7 +319,7 @@ class WinPresentationSequence(
             earliestStartGameTime = earliestStartGameTime,
             request = request,
             tileAssetsById = assets,
-            onSpawned = progress::recordEnd,
+            onSpawned = if (request.includesWinnerDetails) progress::recordEnd else progress::recordScoreOnlyPanel,
         )
     }
 

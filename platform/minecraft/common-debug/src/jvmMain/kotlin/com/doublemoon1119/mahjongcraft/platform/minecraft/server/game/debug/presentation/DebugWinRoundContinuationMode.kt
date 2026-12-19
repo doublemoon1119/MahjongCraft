@@ -14,6 +14,6 @@ enum class DebugWinRoundContinuationMode(val settlementDetail: ContinuingWinSett
     /** 中途胡牌，胡牌演出照常，接完整結算面板。 */
     FULL(settlementDetail = ContinuingWinSettlementDetail.WINNER_DETAILS),
 
-    /** 中途胡牌，胡牌演出照常，接精簡結算面板（只有贏家、放銃者與分數）。 */
+    /** 中途胡牌，胡牌演出照常，接只列分數變化的小面板。 */
     BRIEF(settlementDetail = ContinuingWinSettlementDetail.SCORE_CHANGES_ONLY),
 }

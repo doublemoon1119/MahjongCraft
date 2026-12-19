@@ -124,10 +124,10 @@ class WinSettlementPresentationEntityRenderer(
             panelMatrices.mulPose(entityRenderDispatcher.cameraFacingRotation())
             panelMatrices.scale(-SCALE, -SCALE, SCALE)
             val rankingStart = entity.rankingStartTick().toDouble()
-            if (elapsed < rankingStart) {
-                renderWinnerPhase(entity, elapsed, panelMatrices, panelConsumers, appearance)
-            } else {
-                renderRankingPhase(entity, entity.rankingLocalTicks(elapsed - rankingStart), panelMatrices, panelConsumers)
+            when {
+                entity.isCompact -> renderCompactPanel(entity, elapsed, panelMatrices, panelConsumers)
+                elapsed < rankingStart -> renderWinnerPhase(entity, elapsed, panelMatrices, panelConsumers, appearance)
+                else -> renderRankingPhase(entity, elapsed - rankingStart, panelMatrices, panelConsumers)
             }
             panelMatrices.popPose()
         }
@@ -681,7 +681,7 @@ class WinSettlementPresentationEntityRenderer(
      * 繪製最終排名與分數變化。每位玩家的收付在名稱下方逐筆條列，與流局面板畫法相同。
      *
      * @param entity 提供排名快照及時間軸的結算 entity。
-     * @param local 排名階段時間軸上已經過的 tick，已依 [WinSettlementPresentationEntity.rankingSpeed] 換算。
+     * @param local 排名階段開始後已經過的 tick。
      * @param matrices 目前的模型矩陣。
      * @param consumers 提供面板、頭像與文字頂點緩衝。
      */
@@ -770,6 +770,51 @@ class WinSettlementPresentationEntityRenderer(
                 matrices = matrices,
                 consumers = consumers,
             )
+            matrices.popPose()
+        }
+    }
+
+    /**
+     * 繪製只列分數變化的小面板：沒有標題、名次與排序動畫，分數有變的玩家各佔一行頭像、名稱與分數變化，得分多的在上。
+     *
+     * @param entity 提供排名快照及時間軸的結算 entity。
+     * @param elapsed 面板出現後已經過的 tick。
+     * @param matrices 目前的模型矩陣。
+     * @param consumers 提供面板、頭像與文字頂點緩衝。
+     */
+    private fun renderCompactPanel(entity: WinSettlementPresentationEntity, elapsed: Double, matrices: PoseStack, consumers: MultiBufferSource) {
+        // 下一面板提早出現時結束時間會縮短，淡出跟著提早。
+        val duration = (entity.endGameTime - entity.startGameTime).toDouble()
+        val alpha = WorldPanelRenderer.phaseAlpha(
+            value = elapsed,
+            inStart = 0.0,
+            inEnd = minOf(WinSettlementPresentationEntity.COMPACT_FADE_IN_TICKS.toDouble(), duration / 2.0),
+            outStart = maxOf(duration - WinSettlementPresentationEntity.COMPACT_FADE_OUT_TICKS, duration / 2.0),
+            outEnd = duration,
+        )
+        if (alpha <= MIN_VISIBLE_ALPHA) return
+        val players = entity.rankings
+            .filter { it.currentScore != it.previousScore }
+            .sortedWith(compareByDescending<WinSettlementRankingSnapshot> { it.currentScore - it.previousScore }.thenBy { it.seatIndex })
+        if (players.isEmpty()) return
+        val names = players.associate { it.playerId to fitPlayerName(playerName(it.playerId)) }
+        val nameWidth = names.values.maxOf { textRenderer.width(it) }.toFloat()
+        val deltaWidth = SettlementPaymentBreakdown.deltaColumnWidth(players.maxOf { textRenderer.width(SettlementRankingLayout.formatDelta(it.currentScore - it.previousScore)) }.toFloat())
+        val faceSize = PresentationLayoutSolver.FACE_SIZE
+        val contentWidth = faceSize + COMPACT_COLUMN_GAP + nameWidth + COMPACT_DELTA_GAP + deltaWidth
+        val halfWidth = contentWidth / 2f + COMPACT_PADDING
+        val faceLeftX = -contentWidth / 2f
+        val nameLeftX = faceLeftX + faceSize + COMPACT_COLUMN_GAP
+        val deltaRightX = contentWidth / 2f
+        val top = -players.size * COMPACT_ROW_HEIGHT / 2f
+        renderPanel(halfWidth, top - COMPACT_PADDING / 2f, top + players.size * COMPACT_ROW_HEIGHT + COMPACT_PADDING / 2f, alpha, matrices, consumers)
+        players.forEachIndexed { index, player ->
+            val textTop = top + index * COMPACT_ROW_HEIGHT + (COMPACT_ROW_HEIGHT - WorldPanelRenderer.VISIBLE_TEXT_HEIGHT) / 2f
+            renderRankingPortrait(player, faceLeftX, WorldPanelRenderer.iconTopCenteredOnText(textTop, faceSize), alpha, matrices, consumers)
+            draw(Component.literal(names.getValue(player.playerId)), nameLeftX, textTop, Align.LEFT, color(0xFFFFFF, alpha), 1f, matrices, consumers)
+            matrices.pushPose()
+            matrices.translate(0f, textTop, 0f)
+            SettlementPaymentBreakdown.drawTotalDelta(textRenderer, player.currentScore - player.previousScore, deltaRightX, alpha, matrices, consumers)
             matrices.popPose()
         }
     }
@@ -934,5 +979,17 @@ class WinSettlementPresentationEntityRenderer(
 
         /** 排名列名稱那一行佔用的高度。 */
         const val RANKING_ROW_HEIGHT = 16f
+
+        /** 小面板每位玩家一行的高度。 */
+        const val COMPACT_ROW_HEIGHT = 14f
+
+        /** 小面板內容與面板邊緣的距離。 */
+        const val COMPACT_PADDING = 6f
+
+        /** 小面板頭像與名稱的間距。 */
+        const val COMPACT_COLUMN_GAP = 4f
+
+        /** 小面板名稱與分數變化的最小間距。 */
+        const val COMPACT_DELTA_GAP = 10f
     }
 }

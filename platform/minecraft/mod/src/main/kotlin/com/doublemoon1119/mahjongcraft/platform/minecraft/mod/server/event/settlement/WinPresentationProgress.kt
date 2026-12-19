@@ -24,6 +24,9 @@ internal class WinPresentationProgress : WinCelebrationInstallRecorder {
     var latestEndGameTime: Long? = null
         private set
 
+    /** 不含只列分數變化的面板，已記錄的各段中最晚的結束時間。續打時的收尾從這裡開始。什麼都還沒安裝時為 null。 */
+    private var latestHoldingEndGameTime: Long? = null
+
     /** 展示舞台的結束時間。舞台沒有生成時為 null。 */
     var showcaseEndGameTime: Long? = null
         private set
@@ -45,6 +48,17 @@ internal class WinPresentationProgress : WinCelebrationInstallRecorder {
      * @param endGameTime 這一段結束的絕對世界遊戲時間。
      */
     fun recordEnd(endGameTime: Long) {
+        latestEndGameTime = maxOf(latestEndGameTime ?: endGameTime, endGameTime)
+        latestHoldingEndGameTime = maxOf(latestHoldingEndGameTime ?: endGameTime, endGameTime)
+    }
+
+    /**
+     * 記下只列分數變化的面板（例如中途胡牌）的結束時間。它照樣是整段演出的一部分，但續打不等它播完，見
+     * [continuingCleanupStartGameTime]。
+     *
+     * @param endGameTime 面板結束的絕對世界遊戲時間。
+     */
+    fun recordScoreOnlyPanel(endGameTime: Long) {
         latestEndGameTime = maxOf(latestEndGameTime ?: endGameTime, endGameTime)
     }
 
@@ -77,6 +91,14 @@ internal class WinPresentationProgress : WinCelebrationInstallRecorder {
     fun cleanupStartGameTime(startGameTime: Long): Long = maxOf(startGameTime, latestEndGameTime ?: startGameTime)
 
     /**
+     * 續打時收尾開始的時間：同 [cleanupStartGameTime]，但不等只列分數變化的面板，面板與續打同時進行。
+     *
+     * @param startGameTime 演出最早開始的絕對世界遊戲時間。
+     * @return 收尾開始的絕對世界遊戲時間。
+     */
+    fun continuingCleanupStartGameTime(startGameTime: Long): Long = maxOf(startGameTime, latestHoldingEndGameTime ?: startGameTime)
+
+    /**
      * 這份紀錄的快照，交給開發工具的探針。
      *
      * @param roundContinues 和牌後本局是否繼續。
@@ -90,7 +112,7 @@ internal class WinPresentationProgress : WinCelebrationInstallRecorder {
         startGameTime = startGameTime,
         latestEndGameTime = latestEndGameTime,
         showcaseEndGameTime = showcaseEndGameTime,
-        cleanupStartGameTime = cleanupStartGameTime(startGameTime),
+        cleanupStartGameTime = if (roundContinues) continuingCleanupStartGameTime(startGameTime) else cleanupStartGameTime(startGameTime),
         celebratedTileIds = celebrated.toSet(),
         hiddenTiles = hidden.toMap(),
     )

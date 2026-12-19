@@ -66,11 +66,15 @@ class WinSettlementPresentationEntity(
     }
 
     /**
+     * 只列分數變化的小面板：沒有贏家段（見 `WinSettlementPresentationRequest.includesWinnerDetails` 為 false），例如中途胡牌。
+     * 只列分數有變的玩家的頭像、名稱與分數變化，沒有標題、名次與排序動畫，顯示 [COMPACT_DURATION_TICKS]。
+     */
+    val isCompact: Boolean get() = winners.isEmpty()
+
+    /**
      * 設定這面結算面板的完整內容。
      *
-     * [winners] **允許為空**：中途胡牌（本局在胡牌後仍繼續）用的精簡收尾會跳過贏家段，面板一開場就
-     * 是分數變動動畫（見 `WinSettlementPresentationRequest.includesWinnerDetails` 為 false）。此時 [rankingStartTick] 為 0，
-     * client 端 renderer 的 `elapsed < rankingStart` 分支永遠不成立，贏家段的繪製不會被進入。
+     * [winners] **允許為空**：此時是只列分數變化的小面板，見 [isCompact]。
      * [rankings] 則一定要有內容——分數變動是這面面板唯一不可省略的部分。
      *
      * @param tableId 所屬麻將桌 UUID。
@@ -114,6 +118,17 @@ class WinSettlementPresentationEntity(
     }
 
     /**
+     * 讓小面板最晚在 [gameTime] 結束，交給接著出現的面板。[gameTime] 已過時下一個 tick 移除；不是小面板時不變。
+     *
+     * @param gameTime 下一面板開始的絕對遊戲時間。
+     */
+    fun endCompactBy(gameTime: Long) {
+        check(!level().isClientSide)
+        if (!isCompact || gameTime >= endGameTime) return
+        entityData.set(END_GAME_TIME, maxOf(gameTime, startGameTime + 1))
+    }
+
+    /**
      * 取得含 partial tick 的相對演出時間。
      *
      * @param tickDelta 本 tick 的部分經過時間。
@@ -137,20 +152,6 @@ class WinSettlementPresentationEntity(
     fun rankingStartTick(): Long = winners.sumOf(::winnerDurationTicks)
 
     /**
-     * 排行榜段落的播放倍速：沒有贏家段的精簡面板（例如中途胡牌只列分數變化）以 [BRIEF_RANKING_SPEED] 倍速播放，其餘為 1。
-     * 排行榜段落內的時間都以這個倍速換算，見 [rankingLocalTicks]。
-     */
-    val rankingSpeed: Long get() = rankingSpeed(winners.isEmpty())
-
-    /**
-     * 把排行榜開始後實際經過的 tick 換算成排行榜時間軸上的 tick，排行榜各段常數都以後者為準。
-     *
-     * @param elapsedSinceRankingStart 排行榜開始後實際經過的 tick。
-     * @return 排行榜時間軸上的 tick。
-     */
-    fun rankingLocalTicks(elapsedSinceRankingStart: Double): Double = elapsedSinceRankingStart * rankingSpeed
-
-    /**
      * 排行榜段落在排行榜時間軸上的長度，不含淡出：有收付明細時多留時間讓玩家看完，見 [SettlementBreakdownTiming]。
      *
      * @return 排行榜段落的 tick 數。
@@ -162,7 +163,7 @@ class WinSettlementPresentationEntity(
      *
      * @return 排行落定的相對 tick。
      */
-    fun rankingSettledTick(): Long = rankingStartTick() + RANKING_SETTLED_SOUND_TICKS / rankingSpeed
+    fun rankingSettledTick(): Long = rankingStartTick() + RANKING_SETTLED_SOUND_TICKS
 
     /**
      * 依目前揭示節奏與模板版面計算贏家段長度。
@@ -185,9 +186,25 @@ class WinSettlementPresentationEntity(
      * @param startGameTime 舞台開始的絕對遊戲時間。
      */
     private fun enqueueSettlementSounds(startGameTime: Long) {
-        val cues = if (customSoundCues.isNotEmpty()) customSoundCues else defaultWinnerSoundCues()
-        enqueueAll((cues + rankingSoundCues()).map { cue -> cue.toAnimationStep(startGameTime) })
+        val cues = when {
+            isCompact -> listOf(compactSoundCue())
+            customSoundCues.isNotEmpty() -> customSoundCues + rankingSoundCues()
+            else -> defaultWinnerSoundCues() + rankingSoundCues()
+        }
+        enqueueAll(cues.map { cue -> cue.toAnimationStep(startGameTime) })
     }
+
+    /**
+     * 小面板出現時的一聲提示。
+     *
+     * @return 淡入時播放的音效 cue。
+     */
+    private fun compactSoundCue(): WinSettlementSoundCueSnapshot = WinSettlementSoundCueSnapshot(
+        eventTick = 0L,
+        soundId = DETAIL_SOUND_ID,
+        volume = SettlementPresentationSoundSpec.ROW_VOLUME,
+        pitch = SettlementPresentationSoundSpec.ROW_BASE_PITCH,
+    )
 
     /**
      * 建立沒有自訂聲音模板時的既有贏家詳情聲音。
@@ -245,7 +262,7 @@ class WinSettlementPresentationEntity(
         rankings.indices.forEach { rowIndex ->
             add(
                 element = WinSettlementSoundCueSnapshot(
-                    eventTick = rankingStart + (RANKING_ROW_START_TICKS + rowIndex * RANKING_ROW_STAGGER_TICKS) / rankingSpeed,
+                    eventTick = rankingStart + RANKING_ROW_START_TICKS + rowIndex * RANKING_ROW_STAGGER_TICKS,
                     soundId = DETAIL_SOUND_ID,
                     volume = SettlementPresentationSoundSpec.ROW_VOLUME,
                     pitch = SettlementPresentationSoundSpec.ROW_BASE_PITCH +
@@ -412,8 +429,14 @@ class WinSettlementPresentationEntity(
         /** 舞台結束前的淡出 tick 數。 */
         const val FADE_OUT_TICKS = 18L
 
-        /** 沒有贏家段的精簡面板播放排行榜段落的倍速。 */
-        const val BRIEF_RANKING_SPEED = 2L
+        /** 小面板顯示的總長度，含淡入與淡出。 */
+        const val COMPACT_DURATION_TICKS = 60L
+
+        /** 小面板淡入的 tick 數。 */
+        const val COMPACT_FADE_IN_TICKS = 6L
+
+        /** 小面板淡出的 tick 數。 */
+        const val COMPACT_FADE_OUT_TICKS = 10L
 
         /** 第一列排行揭示相對排行榜開始的延遲 tick 數。 */
         const val RANKING_ROW_START_TICKS = 14L
@@ -473,7 +496,7 @@ class WinSettlementPresentationEntity(
         }
 
         /**
-         * 計算整面面板的長度。[scoreRevealDelayTicks] 同 [winnerDurationTicks]。
+         * 計算整面面板的長度。[scoreRevealDelayTicks] 同 [winnerDurationTicks]。沒有贏家段的小面板固定為 [COMPACT_DURATION_TICKS]。
          *
          * @param winners 依揭示順序排列的贏家快照。可為空。
          * @param timing 贏家詳情揭示時間設定。
@@ -486,8 +509,11 @@ class WinSettlementPresentationEntity(
             timing: WinSettlementRevealTimingSnapshot,
             scoreRevealDelayTicks: Long,
             hasBreakdown: Boolean,
-        ): Long = winners.sumOf { winnerDurationTicks(it, timing, scoreRevealDelayTicks) } +
-            (rankingTicks(hasBreakdown) + FADE_OUT_TICKS) / rankingSpeed(winners.isEmpty())
+        ): Long = if (winners.isEmpty()) {
+            COMPACT_DURATION_TICKS
+        } else {
+            winners.sumOf { winnerDurationTicks(it, timing, scoreRevealDelayTicks) } + rankingTicks(hasBreakdown) + FADE_OUT_TICKS
+        }
 
         /**
          * 排行榜段落在排行榜時間軸上的長度，不含淡出。
@@ -496,14 +522,6 @@ class WinSettlementPresentationEntity(
          * @return [RANKING_TICKS] 加上明細多留的時間。
          */
         fun rankingTicks(hasBreakdown: Boolean): Long = RANKING_TICKS + SettlementBreakdownTiming.extraTicks(hasBreakdown)
-
-        /**
-         * 排行榜段落的播放倍速。
-         *
-         * @param brief 是否為沒有贏家段的精簡面板。
-         * @return 精簡面板為 [BRIEF_RANKING_SPEED]，其餘為 1。
-         */
-        fun rankingSpeed(brief: Boolean): Long = if (brief) BRIEF_RANKING_SPEED else 1L
 
         /**
          * 計算分數在逐條揭示結束後的延遲。找不到模板時視為 0，逐條揭示一結束就出現。
