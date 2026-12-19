@@ -143,6 +143,13 @@ object RiichiTranslationKeys {
     /** 自動打出摸到的牌的日麻名稱（自動摸切）。 */
     const val AUTOMATIC_CONTROL_TSUMOGIRI: String = "mahjongcraft.riichi.automatic_control.auto_tsumogiri"
 
+    /** 三人日麻沒有吃，自動拒絕鳴牌的名稱只提碰與槓。 */
+    const val THREE_PLAYER_AUTOMATIC_CONTROL_DECLINE_CALLS: String = "mahjongcraft.riichi.three_player.automatic_control.decline_calls"
+
+    /** 三人日麻自動拒絕鳴牌的說明，只提碰與明槓。 */
+    const val THREE_PLAYER_AUTOMATIC_CONTROL_DECLINE_CALLS_DESCRIPTION: String =
+        "mahjongcraft.riichi.three_player.automatic_control.decline_calls.description"
+
     /** 局況資訊的牌山剩餘張數。 */
     const val ROUND_INFO_WALL_REMAINING: String = "mahjongcraft.riichi.round_info.wall_remaining"
 
@@ -251,6 +258,8 @@ object RiichiTranslationKeys {
         ACTION_TSUMO_MESSAGE,
         ROUND_INFO_WALL_REMAINING,
         AUTOMATIC_CONTROL_TSUMOGIRI,
+        THREE_PLAYER_AUTOMATIC_CONTROL_DECLINE_CALLS,
+        THREE_PLAYER_AUTOMATIC_CONTROL_DECLINE_CALLS_DESCRIPTION,
         WALL_EXHAUSTED,
         HISTORY_ACTION_KAN,
         OUTCOME_NAGASHI_MANGAN,

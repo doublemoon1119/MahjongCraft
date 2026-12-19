@@ -319,7 +319,12 @@ object RiichiMinecraftMahjongExtension : MinecraftMahjongExtension {
         }
     }
 
-    /** 日麻把「打出剛摸到的牌」稱為摸切，覆寫這個自動操作的名稱。說明與排列順序沿用預設。 */
+    /**
+     * 覆寫自動操作的名稱，排列順序沿用預設。
+     *
+     * - 日麻把「打出剛摸到的牌」稱為摸切，說明沿用預設。
+     * - 三人日麻沒有吃，「不吃碰槓」改叫「不碰槓」。
+     */
     override fun registerAutomaticControlDisplays(registry: AutomaticControlDisplayRegistrar) {
         RIICHI_FAMILY_RULE_MODULE_IDS.forEach { ruleModuleId ->
             registry.register(
@@ -334,6 +339,17 @@ object RiichiMinecraftMahjongExtension : MinecraftMahjongExtension {
                 ),
             )
         }
+        registry.register(
+            definition = AutomaticControlRuleDisplayDefinition(
+                ruleModuleId = RiichiRuleModuleIds.THREE_PLAYER,
+                controlId = BuiltInAutomaticControlIds.DECLINE_CALLS,
+                display = AutomaticControlDisplay(
+                    labelTranslationKey = RiichiTranslationKeys.THREE_PLAYER_AUTOMATIC_CONTROL_DECLINE_CALLS,
+                    descriptionTranslationKey = RiichiTranslationKeys.THREE_PLAYER_AUTOMATIC_CONTROL_DECLINE_CALLS_DESCRIPTION,
+                    displayOrder = BuiltInAutomaticControlDisplayOrders.DECLINE_CALLS,
+                ),
+            ),
+        )
     }
 
     /** 立直與九種九牌接在核心動作（自摸為 4）之後。三人日麻另有拔北。 */

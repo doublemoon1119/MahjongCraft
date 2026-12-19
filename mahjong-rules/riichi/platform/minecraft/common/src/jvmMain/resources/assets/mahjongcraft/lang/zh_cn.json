@@ -333,6 +333,8 @@
   "mahjongcraft.riichi.showcase.suukantsu": "四杠子",
   "mahjongcraft.riichi.showcase.tenhou": "天和",
   "mahjongcraft.riichi.showcase.tsuuiisou": "字一色",
+  "mahjongcraft.riichi.three_player.automatic_control.decline_calls": "不碰杠",
+  "mahjongcraft.riichi.three_player.automatic_control.decline_calls.description": "自动拒绝碰与明杠，但不会拒绝和牌",
   "mahjongcraft.riichi.tile.red_five_bamboo": "赤5索",
   "mahjongcraft.riichi.tile.red_five_character": "赤5万",
   "mahjongcraft.riichi.tile.red_five_dot": "赤5筒",

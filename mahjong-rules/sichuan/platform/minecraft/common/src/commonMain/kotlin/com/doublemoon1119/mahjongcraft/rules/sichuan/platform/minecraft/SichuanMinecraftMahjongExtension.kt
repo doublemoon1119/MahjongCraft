@@ -1,16 +1,21 @@
 package com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.GameActionVocabulary
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.GameActionVocabularyDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.v0.AutomaticControlDisplay
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.v0.AutomaticControlRuleDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.v0.BuiltInAutomaticControlDisplayOrders
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.decision.v0.RuleDecisionDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.extension.v0.MinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.history.v0.HistoryTileAreaDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PublicPlayerIndicatorDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PublicPlayerIndicatorDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.AutomaticControlDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.ExhaustiveDrawReasonDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.GameAchievementResolverRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.GameActionVocabularyRegistrar
@@ -80,6 +85,21 @@ object SichuanMinecraftMahjongExtension : MinecraftMahjongExtension {
         )
     }
 
+    /** 四川麻將沒有吃，「不吃碰槓」改叫「不碰槓」。排列順序沿用預設。 */
+    override fun registerAutomaticControlDisplays(registry: AutomaticControlDisplayRegistrar) {
+        registry.register(
+            definition = AutomaticControlRuleDisplayDefinition(
+                ruleModuleId = SichuanRuleModuleIds.SICHUAN,
+                controlId = BuiltInAutomaticControlIds.DECLINE_CALLS,
+                display = AutomaticControlDisplay(
+                    labelTranslationKey = SichuanTranslationKeys.AUTOMATIC_CONTROL_DECLINE_CALLS,
+                    descriptionTranslationKey = SichuanTranslationKeys.AUTOMATIC_CONTROL_DECLINE_CALLS_DESCRIPTION,
+                    displayOrder = BuiltInAutomaticControlDisplayOrders.DECLINE_CALLS,
+                ),
+            ),
+        )
+    }
+
     override fun registerRuleDecisionDisplayNames(registry: RuleDecisionDisplayNameRegistrar) {
         registry.register(
             definition = RuleDecisionDisplayNameDefinition(
@@ -93,6 +113,14 @@ object SichuanMinecraftMahjongExtension : MinecraftMahjongExtension {
                 id = SichuanRuleDecisionResolver.VOID_SUIT_STEP,
                 translationKey = SichuanTranslationKeys.DECISION_VOID_SUIT,
                 descriptionTranslationKey = SichuanTranslationKeys.DECISION_VOID_SUIT_DESCRIPTION,
+            ),
+        )
+        // 和牌後的整理沒有玩家操作，牌譜只會出現開始與完成兩筆，完成那一筆直接寫成「和牌後繼續本局」。
+        registry.register(
+            definition = RuleDecisionDisplayNameDefinition(
+                id = SichuanRuleDecisionResolver.AFTER_WIN_STEP,
+                translationKey = SichuanTranslationKeys.DECISION_AFTER_WIN,
+                historyCompletedTranslationKey = SichuanTranslationKeys.DECISION_AFTER_WIN_COMPLETED,
             ),
         )
         VOID_SUIT_KEYS.forEach { (suit, translationKey) ->

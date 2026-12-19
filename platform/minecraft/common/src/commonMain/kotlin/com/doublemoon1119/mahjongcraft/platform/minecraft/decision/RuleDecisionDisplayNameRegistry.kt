@@ -30,6 +30,14 @@ interface RuleDecisionDisplayNameRegistry : RuleDecisionDisplayNameRegistrar {
      */
     fun findDescription(id: String): String?
 
+    /**
+     * 查詢牌譜中步驟自動完成那一筆的完整文字。
+     *
+     * @param id 步驟完整 ID。
+     * @return 登記的翻譯鍵。未登記或沒有指定時為 null，呼叫端使用預設的「（步驟名稱）完成」。
+     */
+    fun findHistoryCompleted(id: String): String?
+
     /** 凍結 registry，禁止 runtime 再改變顯示名稱集合。 */
     fun freeze()
 }

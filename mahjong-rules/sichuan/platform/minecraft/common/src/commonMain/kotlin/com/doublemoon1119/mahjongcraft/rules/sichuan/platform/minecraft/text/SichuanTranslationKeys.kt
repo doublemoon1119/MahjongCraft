@@ -74,6 +74,18 @@ object SichuanTranslationKeys {
     /** 結算面板中直接以封頂計的番種後面的文字。 */
     const val SETTLEMENT_FAN_CAP: String = "mahjongcraft.sichuan.settlement.fan_cap"
 
+    /** 和牌後本局繼續時自動整理桌面的步驟名稱。 */
+    const val DECISION_AFTER_WIN: String = "mahjongcraft.sichuan.decision.after_win"
+
+    /** 牌譜中和牌後整理步驟完成那一筆的文字。 */
+    const val DECISION_AFTER_WIN_COMPLETED: String = "mahjongcraft.sichuan.decision.after_win.completed"
+
+    /** 四川麻將沒有吃，自動拒絕鳴牌的名稱只提碰與槓。 */
+    const val AUTOMATIC_CONTROL_DECLINE_CALLS: String = "mahjongcraft.sichuan.automatic_control.decline_calls"
+
+    /** 自動拒絕鳴牌的說明，只提碰與明槓。 */
+    const val AUTOMATIC_CONTROL_DECLINE_CALLS_DESCRIPTION: String = "mahjongcraft.sichuan.automatic_control.decline_calls.description"
+
     /** 本物件列出的全部 key，語系檔必須提供。 */
     val ALL: Set<String> = setOf(
         RULE_NAME,
@@ -92,6 +104,10 @@ object SichuanTranslationKeys {
         SETTLEMENT_NOT_READY_CHECK,
         SETTLEMENT_KAN_REFUND,
         SETTLEMENT_KAN_TRANSFER,
+        AUTOMATIC_CONTROL_DECLINE_CALLS,
+        DECISION_AFTER_WIN,
+        DECISION_AFTER_WIN_COMPLETED,
+        AUTOMATIC_CONTROL_DECLINE_CALLS_DESCRIPTION,
         SETTLEMENT_KAN_WIND,
         SETTLEMENT_KAN_RAIN,
         SETTLEMENT_READY,

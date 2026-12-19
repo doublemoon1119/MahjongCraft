@@ -44,6 +44,18 @@ class SichuanMinecraftMahjongExtensionTest {
         Tile.Suit.entries.forEach { suit -> assertTrue(registry.find(SichuanPublicIndicatorIds.voidSuitOption(suit)) != null, "Missing void suit name: $suit") }
     }
 
+    /** 和牌後的整理步驟有名稱，牌譜中完成那一筆直接寫成「和牌後繼續本局」。 */
+    @Test
+    fun `the after-win step names its history completion`() {
+        val registry = RuleDecisionDisplayNameRegistryImpl().apply { SichuanMinecraftMahjongExtension.registerRuleDecisionDisplayNames(this) }
+
+        assertEquals(expected = SichuanTranslationKeys.DECISION_AFTER_WIN, actual = registry.find(SichuanRuleDecisionResolver.AFTER_WIN_STEP))
+        assertEquals(
+            expected = SichuanTranslationKeys.DECISION_AFTER_WIN_COMPLETED,
+            actual = registry.findHistoryCompleted(SichuanRuleDecisionResolver.AFTER_WIN_STEP),
+        )
+    }
+
     /** 定缺選項卡片與座位上的定缺標記都畫出那一門的一到九。 */
     @Test
     fun `void suit options and indicators show the suit from one to nine`() {

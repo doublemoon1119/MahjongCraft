@@ -391,16 +391,18 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/decisi
 }
 
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/decision/v0/RuleDecisionDisplayNameDefinition {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TileFaceRange;Ljava/lang/String;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TileFaceRange;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TileFaceRange;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TileFaceRange;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TileFaceRange;
 	public final fun component4 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TileFaceRange;Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/decision/v0/RuleDecisionDisplayNameDefinition;
-	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/decision/v0/RuleDecisionDisplayNameDefinition;Ljava/lang/String;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TileFaceRange;Ljava/lang/String;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/decision/v0/RuleDecisionDisplayNameDefinition;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TileFaceRange;Ljava/lang/String;Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/decision/v0/RuleDecisionDisplayNameDefinition;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/decision/v0/RuleDecisionDisplayNameDefinition;Ljava/lang/String;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TileFaceRange;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/decision/v0/RuleDecisionDisplayNameDefinition;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getDescriptionTranslationKey ()Ljava/lang/String;
+	public final fun getHistoryCompletedTranslationKey ()Ljava/lang/String;
 	public final fun getId ()Ljava/lang/String;
 	public final fun getPreviewTileRange ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/tile/v0/TileFaceRange;
 	public final fun getTranslationKey ()Ljava/lang/String;

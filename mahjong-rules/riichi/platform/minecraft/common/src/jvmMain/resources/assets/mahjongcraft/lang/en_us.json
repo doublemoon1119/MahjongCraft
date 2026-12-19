@@ -333,6 +333,8 @@
   "mahjongcraft.riichi.showcase.suukantsu": "Four Quads",
   "mahjongcraft.riichi.showcase.tenhou": "Blessing of Heaven",
   "mahjongcraft.riichi.showcase.tsuuiisou": "All Honors",
+  "mahjongcraft.riichi.three_player.automatic_control.decline_calls": "Decline Calls",
+  "mahjongcraft.riichi.three_player.automatic_control.decline_calls.description": "Automatically decline pung and exposed kong calls without declining a win.",
   "mahjongcraft.riichi.tile.red_five_bamboo": "Red 5 Sou",
   "mahjongcraft.riichi.tile.red_five_character": "Red 5 Man",
   "mahjongcraft.riichi.tile.red_five_dot": "Red 5 Pin",

@@ -420,6 +420,7 @@ class HistoryRoundEventPresentationTest {
             ruleDecisionNames = RuleDecisionDisplayNameRegistryImpl().apply {
                 register(RuleDecisionDisplayNameDefinition("test:exchange", "test.exchange"))
                 register(RuleDecisionDisplayNameDefinition("test:void", "test.void"))
+                register(RuleDecisionDisplayNameDefinition("test:after_win", "test.after_win", historyCompletedTranslationKey = "test.after_win.completed"))
             },
             setAsideDisplays = HistoryTileSetAsideDisplayRegistryImpl(),
             ruleWordings = RuleWordingRegistryImpl().also(BuiltInMinecraftMahjongExtension::registerRuleWordings),
@@ -446,6 +447,9 @@ class HistoryRoundEventPresentationTest {
         val last = text(HistoryFactTypeKeys.RULE_DECISION_AUTOMATIC_RESOLVED, "test:void", null)
         assertEquals(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_COMPLETED, last.key)
         assertEquals(MinecraftHistoryScreenKeys.RULE_DECISION, text(HistoryFactTypeKeys.RULE_DECISION_STARTED, "custom:unnamed", null).key)
+        // 規則登記了完成文字的步驟，自動完成那一筆直接用該文字，開始那一筆仍用步驟名稱。
+        assertEquals("test.after_win.completed", text(HistoryFactTypeKeys.RULE_DECISION_AUTOMATIC_RESOLVED, "test:after_win", null).key)
+        assertEquals(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_STARTED, text(HistoryFactTypeKeys.RULE_DECISION_STARTED, "test:after_win", null).key)
     }
 
     /** 保存的內建分類使用本地化標籤，未知分類使用安全通用文字。 */
