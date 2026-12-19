@@ -38,6 +38,7 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.format.persistence.toPersis
 import com.doublemoon1119.mahjongcraft.rules.sichuan.format.persistence.toSichuanVoidSuitDto
 import com.doublemoon1119.mahjongcraft.rules.sichuan.format.protocol.SichuanExhaustiveDrawReasonDto
 import com.doublemoon1119.mahjongcraft.rules.sichuan.format.protocol.SichuanGameLengthDto
+import com.doublemoon1119.mahjongcraft.rules.sichuan.format.protocol.SichuanPassedWinFanViewDto
 import com.doublemoon1119.mahjongcraft.rules.sichuan.format.protocol.SichuanRuleConfigDto
 import com.doublemoon1119.mahjongcraft.rules.sichuan.format.protocol.SichuanScoreConfigDto
 import com.doublemoon1119.mahjongcraft.rules.sichuan.format.protocol.SichuanVoidSuitViewDto
@@ -108,6 +109,15 @@ object SichuanMahjongExtension : MahjongExtension {
                 serializer = SichuanVoidSuitViewDto.serializer(),
                 toDto = { SichuanVoidSuitViewDto(it.toSichuanSuitDto()) },
                 toValue = { it.suit.toDomain() },
+            ),
+        )
+        registries.componentViews.register(
+            definition = ComponentViewNetworkDefinition(
+                viewType = SichuanPlayerComponentViews.PASSED_WIN_FAN,
+                dtoClass = SichuanPassedWinFanViewDto::class,
+                serializer = SichuanPassedWinFanViewDto.serializer(),
+                toDto = { SichuanPassedWinFanViewDto(it) },
+                toValue = { it.fan },
             ),
         )
         registries.ruleConfig.register(

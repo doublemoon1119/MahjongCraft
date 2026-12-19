@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.logic.component.ComponentRoundTransition
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentType
 import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentLifecycleDefinition
 import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentProjectionDefinition
+import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentReadContext
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
@@ -13,7 +14,7 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleCon
 /**
  * 登記四川麻將的玩家與桌況組件，全部每局重設。
  *
- * 定缺對所有讀取者公開。放過和牌的番數、槓錢紀錄與下一局莊家只供規則判斷與結算使用。
+ * 定缺對所有讀取者公開，放過和牌的番數只交付本人。槓錢紀錄與下一局莊家只供規則判斷與結算使用。
  *
  * @param registry 本次執行尚未凍結的組件登記。
  */
@@ -32,7 +33,21 @@ fun registerSichuanComponents(registry: ComponentRegistrar) {
         ),
     )
     registry.register(SichuanPlayerComponents.PASSED_WIN_FAN)
+    registry.registerView(SichuanPlayerComponentViews.PASSED_WIN_FAN)
     registry.registerLifecycle(resetEachRound(SichuanPlayerComponents.PASSED_WIN_FAN))
+    registry.registerProjection(
+        definition = ComponentProjectionDefinition(
+            id = "mahjongcraft:sichuan/projection/passed_win_fan",
+            ownerType = BuiltInComponentOwners.PLAYER,
+            component = SichuanPlayerComponents.PASSED_WIN_FAN,
+            viewType = SichuanPlayerComponentViews.PASSED_WIN_FAN,
+            appliesTo = { _, config -> config is SichuanRuleConfig },
+            project = { context, value ->
+                val owner = context.owner
+                value.takeIf { owner != null && (context.reader as? ComponentReadContext.Player)?.playerId == owner.id }
+            },
+        ),
+    )
     registry.register(SichuanTableComponents.KAN_PAYMENTS)
     registry.registerLifecycle(resetEachRoundOnTable(SichuanTableComponents.KAN_PAYMENTS))
     registry.register(SichuanTableComponents.NEXT_DEALER)

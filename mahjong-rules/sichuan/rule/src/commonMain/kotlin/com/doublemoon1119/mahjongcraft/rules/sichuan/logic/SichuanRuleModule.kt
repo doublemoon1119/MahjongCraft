@@ -178,6 +178,9 @@ class SichuanRuleModule(
     /** 建立四川麻將的計番上下文計算器。 */
     override fun createHandValueContextCalculator(): SichuanHandValueContextCalculator = SichuanHandValueContextCalculator()
 
+    /** 建立與正式結算共用計番與付款計算的四川麻將規則查詢。 */
+    override fun createPositionRules(): SichuanPositionRules = SichuanPositionRules(config)
+
     /** 自摸由其他仍在牌局中的玩家各付一筆。牌型不成立時為 null。 */
     override fun declareTsumo(tableState: TableState, player: MahjongPlayer): WinResolutionResult? {
         val winningTile = player.hand.lastDrawn ?: return null
