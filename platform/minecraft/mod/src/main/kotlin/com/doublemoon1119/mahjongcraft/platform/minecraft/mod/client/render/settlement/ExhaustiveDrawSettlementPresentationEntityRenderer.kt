@@ -94,12 +94,12 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         val duration = (entity.endGameTime - entity.startGameTime).toDouble()
         if (elapsed !in 0.0..duration) return
         val hasInformationPhase = entity.hasInformationPhase
-        val informationAlpha = if (hasInformationPhase) WorldPanelRenderer.phaseAlpha(elapsed, 30.0, 40.0, 92.0, 100.0) else 0f
+        val informationAlpha = if (hasInformationPhase) WorldPanelRenderer.phaseAlpha(elapsed, 30.0, 40.0, INFORMATION_FADE_OUT_START, 100.0) else 0f
         // 有收付明細時，排行榜多留時間讓每位有明細的玩家輪流展開。
         val turnOrder = ExhaustiveDrawSettlementPresentationEntity.breakdownTurnOrder(entity.players)
         val extraTicks = SettlementBreakdownTiming.extraTicks(turnOrder.map { it.second }).toDouble()
         val rankingAlpha = if (hasInformationPhase) {
-            WorldPanelRenderer.phaseAlpha(elapsed, 100.0, 110.0, 220.0 + extraTicks, 240.0 + extraTicks)
+            WorldPanelRenderer.phaseAlpha(elapsed, 100.0, RANKING_FADE_IN_END, 220.0 + extraTicks, 240.0 + extraTicks)
         } else {
             WorldPanelRenderer.phaseAlpha(elapsed, 40.0, 50.0, 160.0 + extraTicks, 180.0 + extraTicks)
         }
@@ -123,11 +123,18 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         }
         val informationPlayers = informationPlayers(entity.players)
         val informationLayout = measureInformationLayout(informationPlayers)
-        // 排名列下方的明細區一次顯示一位玩家；面板大小整段不變，會碰到桌面時整個面板墊高。
+        // 排名列下方的明細區一次顯示一位玩家，排行頁的大小整段不變。聽牌頁與排行頁的背景各照自己的內容決定大小，
+        // 換頁的淡出淡入期間平順過渡；會碰到桌面時整個面板墊高。
         val maxLineCount = turnOrder.maxOfOrNull { it.second } ?: 0
         val rankingLayout = measureLayout(entity.reasonId, entity.players, maxLineCount)
-        val sharedPanelHalfWidth = maxOf(rankingLayout.panelHalfWidth, informationLayout.panelHalfWidth)
-        val sharedPanelBottom = maxOf(rankingLayout.panelBottom, informationLayout.panelBottom)
+        val rankingShare = if (hasInformationPhase) {
+            val linear = ((elapsed - INFORMATION_FADE_OUT_START) / (RANKING_FADE_IN_END - INFORMATION_FADE_OUT_START)).coerceIn(0.0, 1.0).toFloat()
+            linear * linear * (3f - 2f * linear)
+        } else {
+            1f
+        }
+        val sharedPanelHalfWidth = informationLayout.panelHalfWidth + (rankingLayout.panelHalfWidth - informationLayout.panelHalfWidth) * rankingShare
+        val sharedPanelBottom = informationLayout.panelBottom + (rankingLayout.panelBottom - informationLayout.panelBottom) * rankingShare
         val raise = SettlementPanelLift.raise(sharedPanelBottom, ExhaustiveDrawSettlementPresentationEntity.STAGE_HEIGHT_ABOVE_TABLE + PANEL_ORIGIN_HEIGHT, TEXT_SCALE)
         val areaTop = FIRST_ROW_Y + entity.players.size * ROW_HEIGHT + SettlementPaymentBreakdown.AREA_GAP
         val focus = breakdownFocuses.getOrPut(entity) { SettlementBreakdownFocus() }
@@ -778,6 +785,12 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
     )
 
     private companion object {
+        /** 聽牌頁開始淡出的時間點（tick），背景大小從這裡開始往排行頁過渡。 */
+        const val INFORMATION_FADE_OUT_START: Double = 92.0
+
+        /** 排行頁完成淡入的時間點（tick），背景大小在這裡過渡完成。 */
+        const val RANKING_FADE_IN_END: Double = 110.0
+
         const val TEXT_SCALE = 0.02f
         const val TITLE_SCALE = 1.3f
         const val TITLE_Y = -49f
