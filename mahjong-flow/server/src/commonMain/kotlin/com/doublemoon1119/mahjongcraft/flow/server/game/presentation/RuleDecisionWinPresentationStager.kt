@@ -53,7 +53,10 @@ class RuleDecisionWinPresentationStager(
                     isTsumo = outcome.responsiblePlayerIds.isEmpty(),
                     revealsWinnerHands = outcome.revealsWinnerHands,
                     winners = outcome.winnerPlayerIds.map { winnerId ->
-                        WinCelebrationWinner(currentState.players.indexOfFirst { it.id == winnerId })
+                        WinCelebrationWinner(
+                            seatIndex = currentState.players.indexOfFirst { it.id == winnerId },
+                            cueIds = win.celebrationCueIds[winnerId].orEmpty(),
+                        )
                     },
                 ),
                 settlement = settlement,

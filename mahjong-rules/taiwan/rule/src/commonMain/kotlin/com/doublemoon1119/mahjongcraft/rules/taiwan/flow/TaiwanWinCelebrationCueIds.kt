@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.rules.taiwan.flow
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
 
-/** 內建台灣麻將大牌的胡牌展示理由 ID。逐一明列，不由 [TaiwanTaiType] 的名稱推導。 */
+/** 內建台灣麻將大牌的胡牌展示理由 ID，包含一般和牌的大牌台種與花胡。逐一明列，不由 [TaiwanTaiType] 的名稱推導。 */
 object TaiwanWinCelebrationCueIds {
     /** 有展示的台種與展示理由 ID，依展示優先序由高到低排列。 */
     private val BIG_HAND_CUE_IDS: Map<TaiwanTaiType, String> = linkedMapOf(
@@ -12,6 +12,8 @@ object TaiwanWinCelebrationCueIds {
         TaiwanTaiType.HumanWin to MahjongCraftMetadata.id("taiwan/big_hand/human_win"),
         TaiwanTaiType.BigWinds to MahjongCraftMetadata.id("taiwan/big_hand/big_winds"),
         TaiwanTaiType.AllHonors to MahjongCraftMetadata.id("taiwan/big_hand/all_honors"),
+        TaiwanTaiType.EightFlowers to MahjongCraftMetadata.id("taiwan/big_hand/eight_flowers"),
+        TaiwanTaiType.SevenFlowers to MahjongCraftMetadata.id("taiwan/big_hand/seven_flowers"),
         TaiwanTaiType.BigDragons to MahjongCraftMetadata.id("taiwan/big_hand/big_dragons"),
         TaiwanTaiType.LittleWinds to MahjongCraftMetadata.id("taiwan/big_hand/little_winds"),
         TaiwanTaiType.FullFlush to MahjongCraftMetadata.id("taiwan/big_hand/full_flush"),

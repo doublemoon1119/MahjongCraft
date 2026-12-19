@@ -37,6 +37,8 @@ private val BIG_HAND_SHOWCASES = listOf(
     TaiwanBigHandShowcase(TaiwanTaiType.HumanWin, TaiwanShowcaseTranslationKeys.HUMAN_WIN, "mahjongcraft:textures/showcase/taiwan/human_win.png"),
     TaiwanBigHandShowcase(TaiwanTaiType.BigWinds, TaiwanShowcaseTranslationKeys.BIG_WINDS, "mahjongcraft:textures/showcase/taiwan/big_winds.png"),
     TaiwanBigHandShowcase(TaiwanTaiType.AllHonors, TaiwanShowcaseTranslationKeys.ALL_HONORS, "mahjongcraft:textures/showcase/taiwan/all_honors.png"),
+    TaiwanBigHandShowcase(TaiwanTaiType.EightFlowers, TaiwanShowcaseTranslationKeys.EIGHT_FLOWERS, "mahjongcraft:textures/showcase/taiwan/eight_flowers.png"),
+    TaiwanBigHandShowcase(TaiwanTaiType.SevenFlowers, TaiwanShowcaseTranslationKeys.SEVEN_FLOWERS, "mahjongcraft:textures/showcase/taiwan/seven_flowers.png"),
     TaiwanBigHandShowcase(TaiwanTaiType.BigDragons, TaiwanShowcaseTranslationKeys.BIG_DRAGONS, "mahjongcraft:textures/showcase/taiwan/big_dragons.png"),
     TaiwanBigHandShowcase(TaiwanTaiType.LittleWinds, TaiwanShowcaseTranslationKeys.LITTLE_WINDS, "mahjongcraft:textures/showcase/taiwan/little_winds.png"),
     TaiwanBigHandShowcase(TaiwanTaiType.FullFlush, TaiwanShowcaseTranslationKeys.FULL_FLUSH, "mahjongcraft:textures/showcase/taiwan/full_flush.png"),

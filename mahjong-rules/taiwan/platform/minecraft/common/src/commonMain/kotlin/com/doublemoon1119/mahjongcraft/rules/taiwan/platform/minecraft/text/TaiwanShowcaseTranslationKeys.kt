@@ -7,6 +7,8 @@ object TaiwanShowcaseTranslationKeys {
     const val HUMAN_WIN: String = "mahjongcraft.taiwan.showcase.human_win"
     const val BIG_WINDS: String = "mahjongcraft.taiwan.showcase.big_winds"
     const val ALL_HONORS: String = "mahjongcraft.taiwan.showcase.all_honors"
+    const val EIGHT_FLOWERS: String = "mahjongcraft.taiwan.showcase.eight_flowers"
+    const val SEVEN_FLOWERS: String = "mahjongcraft.taiwan.showcase.seven_flowers"
     const val BIG_DRAGONS: String = "mahjongcraft.taiwan.showcase.big_dragons"
     const val LITTLE_WINDS: String = "mahjongcraft.taiwan.showcase.little_winds"
     const val FULL_FLUSH: String = "mahjongcraft.taiwan.showcase.full_flush"
@@ -19,6 +21,8 @@ object TaiwanShowcaseTranslationKeys {
         HUMAN_WIN,
         BIG_WINDS,
         ALL_HONORS,
+        EIGHT_FLOWERS,
+        SEVEN_FLOWERS,
         BIG_DRAGONS,
         LITTLE_WINDS,
         FULL_FLUSH,

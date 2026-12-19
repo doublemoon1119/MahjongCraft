@@ -222,17 +222,25 @@ class WinPresentationSequence(
                 endGameTime = effectEndGameTime,
                 onSpawned = { progress.recordEnd(effectEndGameTime) },
             )
-            val publicFaces = visibilityPolicy.publicTileFaces(state, state.players.flatMap { player -> player.hand.allTiles.map { it.id } } + request.winningTileId)
+            val publicFaces = visibilityPolicy.publicTileFaces(
+                tableState = state,
+                tileIds = state.players.flatMap { player -> (player.hand.allTiles + player.setAsideTiles).map { it.id } } + request.winningTileId,
+            )
             val ruleAppearance = tileAssetRegistry.findAppearanceForRule(moduleRegistry.getModule(state.config).id) ?: BuiltInMinecraftTileAppearances.DEFAULT
-            // 不倒牌的胡牌只放特效，不進手牌展示。
-            val eligibleWings = request.winners.filter { request.revealsWinnerHands && showcaseScheduler.hasShowcase(it.cueIds) }.map { requestedWinner ->
+            val eligibleWings = request.winners.filter { showcaseScheduler.hasShowcase(it.cueIds) }.map { requestedWinner ->
                 val (standingTiles, melds) = organizedBySeat.getValue(requestedWinner.seatIndex)
+                // 不攤牌的胡牌改展示贏家已公開移出的牌，例如湊齊的花牌；手牌維持原樣。
+                val wingTileIds = if (request.revealsWinnerHands) {
+                    standingTiles.map { it.id }
+                } else {
+                    state.players[requestedWinner.seatIndex].setAsideTiles.map { it.id }
+                }
                 WinCelebrationShowcaseScheduler.Wing(
                     seatIndex = requestedWinner.seatIndex,
                     cueIds = requestedWinner.cueIds,
                     cards = showcaseWingCards(
-                        standingTileIds = standingTiles.map { it.id }.filterNot { it == request.winningTileId },
-                        melds = melds,
+                        standingTileIds = wingTileIds.filterNot { it == request.winningTileId },
+                        melds = if (request.revealsWinnerHands) melds else emptyList(),
                         assetKeyOf = { id -> publicFaces[id]?.toAssetKey(tileAssetRegistry) },
                         backAppearanceOf = { asset -> tileAssetRegistry.backAppearance(asset, ruleAppearance).id },
                     ),
