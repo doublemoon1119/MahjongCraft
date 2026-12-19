@@ -81,7 +81,7 @@ internal enum class SichuanCatalogueBasic(
         slug = "winning",
         nameKey = "mahjongcraft.sichuan.rule_catalogue.basics.winning",
         descriptionKey = "mahjongcraft.sichuan.rule_catalogue.basics.winning.description",
-        settingNameKeys = listOf(SichuanGameConfigTranslationKeys.SEVEN_PAIRS),
+        settingNameKeys = listOf(SichuanGameConfigTranslationKeys.SEVEN_PAIRS, SichuanGameConfigTranslationKeys.MINIMUM_FAN),
     ),
 
     /** 碰與槓。 */

@@ -56,6 +56,12 @@ object SichuanGameConfigTranslationKeys {
     /** 放過和牌限制的說明。 */
     const val PASSED_WIN_RESTRICTION_DESCRIPTION: String = "mahjongcraft.sichuan.room.config.passed_win_restriction.description"
 
+    /** 最低和牌番數的名稱。 */
+    const val MINIMUM_FAN: String = "mahjongcraft.sichuan.room.config.minimum_fan"
+
+    /** 最低和牌番數的說明。 */
+    const val MINIMUM_FAN_DESCRIPTION: String = "mahjongcraft.sichuan.room.config.minimum_fan.description"
+
     /** 和牌後換牌的名稱。 */
     const val FREE_DISCARD_AFTER_WIN: String = "mahjongcraft.sichuan.room.config.free_discard_after_win"
 

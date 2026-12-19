@@ -125,6 +125,16 @@ internal fun sichuanGameConfigPresentation(): GameConfigPresentationDefinition =
             read = { it.sichuan.passedWinRestriction },
             update = { config, enabled -> config.withSichuan { copy(passedWinRestriction = enabled) } },
         ),
+        intField(
+            id = SichuanGameConfigIds.MINIMUM_FAN,
+            category = RULE,
+            nameKey = SichuanGameConfigTranslationKeys.MINIMUM_FAN,
+            descriptionKey = SichuanGameConfigTranslationKeys.MINIMUM_FAN_DESCRIPTION,
+            minimum = 0,
+            maximum = MAXIMUM_FAN_CAP,
+            read = { it.sichuan.minimumWinConstraint },
+            update = { config, number -> config.withSichuan { copy(minimumWinConstraint = number) } },
+        ),
         boolField(
             id = SichuanGameConfigIds.KAN_TRANSFER,
             category = SCORE,

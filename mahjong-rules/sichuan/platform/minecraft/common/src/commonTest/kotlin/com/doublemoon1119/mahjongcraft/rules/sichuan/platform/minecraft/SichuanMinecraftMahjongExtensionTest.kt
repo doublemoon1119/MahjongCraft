@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionD
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PublicPlayerIndicatorDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.SichuanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanRuleDecisionResolver
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanAfterWin
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPublicIndicatorIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.scoring.SichuanFanType
@@ -100,6 +101,29 @@ class SichuanMinecraftMahjongExtensionTest {
         assertFalse(direction.isEnabled(disabled))
         assertEquals(expected = false, actual = (disabled.ruleConfig as SichuanRuleConfig).exchangeThree)
         assertEquals(expected = SichuanGameConfigTranslationKeys.EXCHANGE_DIRECTION_DISABLED, actual = direction.disabledReasonTranslationKey)
+    }
+
+    /** 和牌後換牌只在血流成河時可以調整，其他時候停用並寫出原因。 */
+    @Test
+    fun `free discard after win follows blood flow`() {
+        val presentation = sichuanGameConfigPresentation()
+        val freeDiscard = presentation.field(SichuanGameConfigIds.FREE_DISCARD_AFTER_WIN)
+
+        assertFalse(freeDiscard.isEnabled(GameConfig(SichuanRuleConfig(afterWin = SichuanAfterWin.BLOOD_BATTLE))))
+        assertTrue(freeDiscard.isEnabled(GameConfig(SichuanRuleConfig(afterWin = SichuanAfterWin.BLOOD_FLOW))))
+        assertEquals(expected = SichuanGameConfigTranslationKeys.FREE_DISCARD_AFTER_WIN_DISABLED, actual = freeDiscard.disabledReasonTranslationKey)
+        val updated = checkNotNull(freeDiscard.update)(GameConfig(SichuanRuleConfig(afterWin = SichuanAfterWin.BLOOD_FLOW)), GameConfigPresentationValue.BooleanValue(true))
+        assertTrue((updated.ruleConfig as SichuanRuleConfig).freeDiscardAfterWin)
+    }
+
+    /** 最低和牌番數欄位讀寫規則設定的最低番數。 */
+    @Test
+    fun `the minimum fan field sets the minimum win constraint`() {
+        val minimumFan = sichuanGameConfigPresentation().field(SichuanGameConfigIds.MINIMUM_FAN)
+
+        val updated = checkNotNull(minimumFan.update)(GameConfig(SichuanRuleConfig()), GameConfigPresentationValue.IntegerValue(2))
+
+        assertEquals(expected = 2, actual = (updated.ruleConfig as SichuanRuleConfig).minimumWinConstraint)
     }
 
     /** 四川麻將不登記玩法，設定畫面顯示通用的「標準」。 */

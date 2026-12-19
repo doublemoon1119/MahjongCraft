@@ -60,6 +60,9 @@ object SichuanGameConfigIds {
     /** 放過和牌限制欄位。 */
     const val PASSED_WIN_RESTRICTION: String = "mahjongcraft:sichuan/config/passed_win_restriction"
 
+    /** 最低和牌番數欄位。 */
+    const val MINIMUM_FAN: String = "mahjongcraft:sichuan/config/minimum_fan"
+
     /** 和牌後換牌欄位。 */
     const val FREE_DISCARD_AFTER_WIN: String = "mahjongcraft:sichuan/config/free_discard_after_win"
 
