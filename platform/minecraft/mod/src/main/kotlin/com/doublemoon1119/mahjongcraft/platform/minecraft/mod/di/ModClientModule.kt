@@ -38,6 +38,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.que
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.ClientHistoryChatEntryStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.ClientHistoryQueryCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.ClientHistoryQuerySettings
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.ClientHistoryRequestGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.HistoryArchiveStatusPacketSender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.HistoryArchiveStatusSender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.HistoryArchiveStatusTransport
@@ -71,6 +72,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.Latest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.MatchingTileHighlightController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.TileLabelCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.time.PauseAwareClientMonotonicClock
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.time.RealTimeClientMonotonicClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.ClientDisplayConfirmationObservers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.LoaderPlatform
 import kotlinx.coroutines.CoroutineDispatcher
@@ -131,6 +133,15 @@ val modClientModule = module {
     single<HistoryQueryPacketSender>() bind HistoryQuerySender::class
     single<HistoryScreenCommand>()
     single<HistoryParticipantPresentationResolver>()
+    single {
+        val transport = get<HistoryQueryTransport>()
+        val clock = get<RealTimeClientMonotonicClock>()
+        ClientHistoryRequestGate(
+            minimumInterval = { transport.minimumInterval.value },
+            now = clock::now,
+            sessionRevision = { transport.sessionRevision.value },
+        )
+    }
     single<HistoryScreenController>()
 
     single<ClientPlayerDisplayNameResolver>()
@@ -155,6 +166,7 @@ val modClientModule = module {
     single<ClientAutomaticControlStateStore>()
     // 客戶端的計時一律使用這個時鐘；伺服器的 tick 時鐘屬於每個存檔，連到專用伺服器時客戶端程序也沒有它。
     single<PauseAwareClientMonotonicClock>() bind MonotonicClock::class
+    single<RealTimeClientMonotonicClock>()
     single<AiCharacterClientStateStore>()
     single<ClientMahjongStateStore>()
     single<ClientTableSpaceObstructionStore>()

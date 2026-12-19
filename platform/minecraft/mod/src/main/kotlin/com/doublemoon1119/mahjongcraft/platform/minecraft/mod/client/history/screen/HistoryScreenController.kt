@@ -65,6 +65,7 @@ import kotlin.uuid.Uuid
  * @property characterPreviews 牌桌場景中 AI 角色預覽模型的來源。
  * @property tablePropPreviews 牌桌場景中桌上物件的實體來源。
  * @property clientConfig 玩家的顯示設定，例如牌桌場景的最新捨牌與同種牌提示。
+ * @property requestGate 同一 client 連線共用的歷史查詢送出 gate。
  * @property clock 查詢節流、保存狀態冷卻與畫面提示計時的時鐘。
  */
 class HistoryScreenController internal constructor(
@@ -93,14 +94,9 @@ class HistoryScreenController internal constructor(
     private val characterPreviews: ClientAiCharacterPreviews,
     private val tablePropPreviews: ClientTablePropPreviews,
     private val clientConfig: MahjongClientConfigStore,
+    private val requestGate: ClientHistoryRequestGate,
     private val clock: MonotonicClock,
 ) : HistoryScreenAutomation {
-    /** 同一 client 連線共用的歷史查詢送出 gate。 */
-    private val requestGate = ClientHistoryRequestGate(
-        minimumInterval = { transport.minimumInterval.value },
-        now = clock::now,
-        sessionRevision = { transport.sessionRevision.value },
-    )
 
     /** 單局事件頁與牌面頁共用的事件文字呈現。 */
     private val eventPresenter = HistoryRoundEventPresenter(

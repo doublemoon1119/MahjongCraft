@@ -27,7 +27,8 @@ internal enum class ClientHistoryRequestPriority {
  * - 連線工作階段改變時，上一個工作階段的在途名額與間隔不再適用。
  *
  * @property minimumInterval 目前連線公布的最短查詢間隔。
- * @property now 單調時間來源。
+ * @property now 每次讀取都取當下真實時間的單調時間來源。伺服器以真實時間量測間隔，只在 tick 時前進的時鐘會把交還名額的時刻記得太早，
+ *   下一筆就可能在伺服器量到的間隔還不夠時送出。
  * @property sessionRevision 目前 client 連線工作階段版本。
  */
 internal class ClientHistoryRequestGate(
