@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.UprightPanelFacing
 import net.minecraft.client.Camera
 import net.minecraft.world.phys.Vec3
 import kotlin.math.abs
@@ -9,7 +10,7 @@ import kotlin.math.sqrt
 /**
  * 找出準星落在結算面板上哪一點，用來決定玩家正看著排名的哪一行。
  *
- * 面板直立、水平轉向鏡頭的位置，見 [SettlementPanelFacing]；這裡求準星射線與面板平面的交點。
+ * 面板直立、水平轉向鏡頭的位置，見 [UprightPanelFacing]；這裡求準星射線與面板平面的交點。
  */
 object SettlementPanelGaze {
     /** 超過這個距離的面板不看視線，避免遠處的人誤觸展開。 */

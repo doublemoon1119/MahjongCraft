@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.scal
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table.MahjongBotEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileItemRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.UprightPanelFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.LatestDiscardHighlightController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.MatchingTileHighlightController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
@@ -350,7 +351,7 @@ internal class GuideSceneRenderer : AutoCloseable {
             dispatcher.overrideCameraFacingRotation(Quaternionf().setFromNormalized(rotation).conjugate().rotateY(Math.PI.toFloat()))
             matrices.pushPose()
             matrices.translate(info.x, info.y, info.z)
-            dispatcher.getRenderer(entity).render(entity, 0f, 0f, matrices, consumers, FULL_LIGHT)
+            UprightPanelFacing.followingCameraFacing { dispatcher.getRenderer(entity).render(entity, 0f, 0f, matrices, consumers, FULL_LIGHT) }
             matrices.popPose()
         }
         scene.playerInfo?.let { info ->

@@ -2,70 +2,116 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** 驗證結算排名一次只展開一位玩家，以及自動輪流與視線的優先順序。 */
+/** 驗證結算排名的明細區像輪播一樣輪流顯示，以及看著時的跳轉與暫停。 */
 class SettlementBreakdownFocusTest {
     private val settled = 0.0
     private val start = settled + SettlementBreakdownTiming.EXPAND_DELAY_TICKS
     private val done = SettlementBreakdownTiming.EXPAND_TICKS.toDouble()
     private val turnOrder = listOf("a" to 2, "b" to 0, "c" to 1)
+    private val turnA = SettlementBreakdownTiming.turnTicks(2).toDouble()
+    private val turnC = SettlementBreakdownTiming.turnTicks(1).toDouble()
 
-    /** 輪流開始前全部收起，視線也不會展開任何一行。 */
+    /** 輪流開始前全部收起，視線也不會展開任何一行，也沒有指示器。 */
     @Test
     fun `nothing expands before the turns start`() {
         val focus = SettlementBreakdownFocus<String>()
 
         assertTrue(focus.update(start - 1.0, settled, turnOrder, gazed = "c").values.all { it == 0f })
+        assertNull(focus.indicator)
     }
 
-    /** 沒有看著時照名次輪流，換人時上一位收起、下一位展開。 */
+    /** 沒有看著時照名次輪流，換人時上一位收起、下一位展開，最後一位之後回到第一位。 */
     @Test
-    fun `turns move from one player to the next`() {
+    fun `turns move on and wrap around`() {
         val focus = SettlementBreakdownFocus<String>()
         focus.update(start, settled, turnOrder, gazed = null)
         assertEquals(1f, focus.update(start + done, settled, turnOrder, gazed = null)["a"])
 
-        val next = start + SettlementBreakdownTiming.turnTicks(2)
+        val next = start + turnA
         focus.update(next, settled, turnOrder, gazed = null)
-        val settledLevels = focus.update(next + done, settled, turnOrder, gazed = null)
-        assertEquals(1f, settledLevels["c"])
-        assertEquals(0f, settledLevels["a"] ?: 0f)
+        val levels = focus.update(next + done, settled, turnOrder, gazed = null)
+        assertEquals(1f, levels["c"])
+        assertEquals(0f, levels["a"] ?: 0f)
+
+        focus.update(next + turnC, settled, turnOrder, gazed = null)
+        assertEquals(1f, focus.update(next + turnC + done, settled, turnOrder, gazed = null)["a"])
     }
 
-    /** 畫面很久才更新一次時，自動輪流照輪次開始的時間算，第一次畫出來就已經展開好。 */
+    /** 畫面很久才更新一次時，換人照播放時間算，第一次畫出來就已經展開好。 */
     @Test
-    fun `automatic turns follow the schedule even when frames are sparse`() {
+    fun `turns follow the played time even when frames are sparse`() {
         val focus = SettlementBreakdownFocus<String>()
-        val next = start + SettlementBreakdownTiming.turnTicks(2)
 
         assertEquals(1f, focus.update(start + done, settled, turnOrder, gazed = null)["a"])
-        val levels = focus.update(next + done, settled, turnOrder, gazed = null)
+        val levels = focus.update(start + turnA + done, settled, turnOrder, gazed = null)
         assertEquals(1f, levels["c"])
         assertEquals(0f, levels["a"] ?: 0f)
     }
 
-    /** 看著有明細的一行就展開那一行；看著沒有明細的一行或移開視線時回到自動輪流。 */
+    /** 指示器的點是有明細的玩家，目前這位的進度隨播放時間增加。 */
     @Test
-    fun `the gazed row wins over the automatic turn`() {
+    fun `the indicator fills with the played time`() {
         val focus = SettlementBreakdownFocus<String>()
-        focus.update(start, settled, turnOrder, gazed = "c")
-        assertEquals(1f, focus.update(start + done, settled, turnOrder, gazed = "c")["c"])
+        focus.update(start + turnA / 2, settled, turnOrder, gazed = null)
 
-        focus.update(start + done, settled, turnOrder, gazed = "b")
-        assertEquals(1f, focus.update(start + 2 * done, settled, turnOrder, gazed = "b")["a"])
+        assertEquals(SettlementBreakdownIndicator(count = 2, current = 0, progress = 0.5f), focus.indicator)
     }
 
-    /** 看著明細區時留在目前的玩家，輪到下一位的時間過了也不換；移開視線後回到自動輪流。 */
+    /** 只有一位玩家有明細時不顯示指示器。 */
     @Test
-    fun `looking at the breakdown keeps the current player`() {
+    fun `a single breakdown has no indicator`() {
         val focus = SettlementBreakdownFocus<String>()
-        val next = start + SettlementBreakdownTiming.turnTicks(2)
-        focus.update(start, settled, turnOrder, gazed = null)
+        focus.update(start + 1.0, settled, listOf("a" to 2, "b" to 0), gazed = null)
 
-        assertEquals(1f, focus.update(next + done, settled, turnOrder, gazed = null, holding = true)["a"])
-        focus.update(next + done, settled, turnOrder, gazed = null)
-        assertEquals(1f, focus.update(next + 2 * done, settled, turnOrder, gazed = null)["c"])
+        assertNull(focus.indicator)
+    }
+
+    /** 看著有明細的一行時跳到那一行，進度從 0 開始並停住；看著沒有明細的一行不算。 */
+    @Test
+    fun `the gazed row jumps there and pauses at zero`() {
+        val focus = SettlementBreakdownFocus<String>()
+        focus.update(start + 1.0, settled, turnOrder, gazed = null)
+        focus.update(start + 2.0, settled, turnOrder, gazed = "c")
+
+        assertEquals(1f, focus.update(start + 2.0 + turnC * 2, settled, turnOrder, gazed = "c")["c"])
+        assertEquals(SettlementBreakdownIndicator(count = 2, current = 1, progress = 0f), focus.indicator)
+        focus.update(start + 3.0 + turnC * 2, settled, turnOrder, gazed = "b")
+        assertEquals(1, focus.indicator?.current)
+    }
+
+    /** 視線離開後從停住的地方繼續，播完換下一位。 */
+    @Test
+    fun `leaving the row resumes from where it paused`() {
+        val focus = SettlementBreakdownFocus<String>()
+        val gazedAt = start + 1.0
+        focus.update(start, settled, turnOrder, gazed = null)
+        focus.update(gazedAt, settled, turnOrder, gazed = "c")
+        val leftAt = gazedAt + 100.0
+        focus.update(leftAt, settled, turnOrder, gazed = "c")
+        focus.update(leftAt, settled, turnOrder, gazed = null)
+
+        focus.update(leftAt + turnC / 2, settled, turnOrder, gazed = null)
+        assertEquals(SettlementBreakdownIndicator(count = 2, current = 1, progress = 0.5f), focus.indicator)
+        focus.update(leftAt + turnC, settled, turnOrder, gazed = null)
+        assertEquals(0, focus.indicator?.current)
+    }
+
+    /** 看著明細區時進度停住，不換人；移開視線後繼續。 */
+    @Test
+    fun `looking at the breakdown pauses the turn`() {
+        val focus = SettlementBreakdownFocus<String>()
+        val halfway = start + turnA / 2
+        focus.update(start, settled, turnOrder, gazed = null)
+        focus.update(halfway, settled, turnOrder, gazed = null, holding = true)
+
+        assertEquals(1f, focus.update(halfway + turnA * 3, settled, turnOrder, gazed = null, holding = true)["a"])
+        assertEquals(0.5f, focus.indicator?.progress)
+        focus.update(halfway + turnA * 3, settled, turnOrder, gazed = null)
+        focus.update(halfway + turnA * 3 + turnA / 2, settled, turnOrder, gazed = null)
+        assertEquals(1, focus.indicator?.current)
     }
 
     /** 換回收起到一半的玩家時，從目前的展開程度繼續展開，不會先跳回收起。 */

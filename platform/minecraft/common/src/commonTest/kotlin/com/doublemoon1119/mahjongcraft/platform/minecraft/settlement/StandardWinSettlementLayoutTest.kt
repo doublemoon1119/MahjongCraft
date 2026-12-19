@@ -129,6 +129,16 @@ class StandardWinSettlementLayoutTest {
         )
     }
 
+    /** 和牌者與放銃者之間是畫出來的箭頭，不靠字型的箭頭字元，只在有放銃者時出現。 */
+    @Test
+    fun `the relationship arrow is drawn between the players`() {
+        val relationship = assertIs<PresentationLayout.Row>((BuiltInWinSettlementTemplates.GENERIC.root as PresentationLayout.Box).children[1].child)
+        val responsible = assertIs<PresentationLayout.IfPresent>(relationship.children.last())
+
+        assertEquals(BuiltInWinSettlementFieldIds.RESPONSIBLE_PLAYER_IDENTITY, responsible.fieldId)
+        assertIs<PresentationLayout.Arrow>(assertIs<PresentationLayout.Row>(responsible.child).children.first())
+    }
+
     /** 台麻台種清單只有八台以上的台種使用強調樣式。 */
     @Test
     fun `taiwan tai entries highlight eight tai or more`() {

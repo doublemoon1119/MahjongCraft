@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel
 
 import org.joml.Quaternionf
 import org.joml.Vector3f
@@ -7,13 +7,13 @@ import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** 驗證結算面板直立，只在水平方向轉向鏡頭的位置。 */
-class SettlementPanelFacingTest {
+/** 驗證資訊面板直立，只在水平方向轉向鏡頭的位置。 */
+class UprightPanelFacingTest {
     /** 鏡頭往下看時，面板仍然直立，正面朝向鏡頭的水平方向。 */
     @Test
     fun `the panel stays upright while the camera looks down`() {
         val lookingDown = Quaternionf().rotateY(0.3f).rotateX((PI / 4).toFloat())
-        val rotation = SettlementPanelFacing.rotation(lookingDown, Vector3f(0f, 2f, 3f))
+        val rotation = UprightPanelFacing.rotation(lookingDown, Vector3f(0f, 2f, 3f))
 
         val up = rotation.transform(Vector3f(0f, 1f, 0f))
         val front = rotation.transform(Vector3f(0f, 0f, 1f))
@@ -26,8 +26,8 @@ class SettlementPanelFacingTest {
     @Test
     fun `turning the head in place does not turn the panel`() {
         val toCamera = Vector3f(1f, 0.5f, 2f)
-        val a = SettlementPanelFacing.rotation(Quaternionf().rotateY(2.6f), toCamera)
-        val b = SettlementPanelFacing.rotation(Quaternionf().rotateY(2.9f).rotateX(0.4f), toCamera)
+        val a = UprightPanelFacing.rotation(Quaternionf().rotateY(2.6f), toCamera)
+        val b = UprightPanelFacing.rotation(Quaternionf().rotateY(2.9f).rotateX(0.4f), toCamera)
 
         val frontA = a.transform(Vector3f(0f, 0f, 1f))
         val frontB = b.transform(Vector3f(0f, 0f, 1f))

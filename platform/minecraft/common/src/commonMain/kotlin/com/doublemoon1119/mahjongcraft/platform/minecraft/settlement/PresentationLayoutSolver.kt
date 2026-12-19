@@ -118,6 +118,7 @@ class PresentationLayoutSolver(
             )
         }
         is PresentationLayout.Spacer -> PresentationNodeSize(layout.width, layout.height)
+        is PresentationLayout.Arrow -> PresentationNodeSize(layout.width, layout.height)
         is PresentationLayout.SizeConstraint -> measure(layout.child, snapshot).let {
             PresentationNodeSize(minOf(it.width, layout.maxWidth ?: it.width), minOf(it.height, layout.maxHeight ?: it.height))
         }

@@ -24,6 +24,7 @@ internal fun PresentationLayout.snapshot(): PresentationLayout = when (this) {
     is PresentationLayout.Weighted -> copy(child = child.snapshot())
     is PresentationLayout.Grid -> copy(children = children.map(PresentationLayout::snapshot))
     is PresentationLayout.Spacer -> copy()
+    is PresentationLayout.Arrow -> copy()
     is PresentationLayout.SizeConstraint -> copy(child = child.snapshot())
     is PresentationLayout.Box -> copy(children = children.map { it.snapshot() as PresentationLayout.Positioned })
     is PresentationLayout.Positioned -> copy(child = child.snapshot())

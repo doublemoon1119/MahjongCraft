@@ -321,11 +321,6 @@ object BuiltInMinecraftMahjongExtension : MinecraftMahjongExtension {
                 }
             },
         )
-        registry.register(
-            definition = WinSettlementPresentationFieldProviderDefinition(BuiltInWinSettlementFieldIds.RELATION_ARROW) { snapshot ->
-                snapshot.responsiblePlayerId?.let { PresentationValue.TextValue(WinSettlementTextKeys.RELATIONSHIP_ARROW) }
-            },
-        )
         registry.register(WinSettlementPresentationFieldProviderDefinition(BuiltInWinSettlementFieldIds.PAYMENT_SUMMARY) { null })
         registry.register(
             definition = WinSettlementPresentationFieldProviderDefinition(BuiltInWinSettlementFieldIds.WINNING_TILE) { snapshot ->

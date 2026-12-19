@@ -1067,7 +1067,6 @@
   "mahjongcraft.settings.unsaved_changes.discard_changes": "Discard Changes",
   "mahjongcraft.settings.unsaved_changes.message": "Apply the changes before returning?",
   "mahjongcraft.settings.unsaved_changes.title": "Unsaved Changes",
-  "mahjongcraft.settlement.relationship_arrow": "←",
   "mahjongcraft.settlement.ron_relationship": "%s ← %s",
   "mahjongcraft.settlement.score_ranking": "Score Ranking",
   "mahjongcraft.settlement.template_fallback": "Unknown template: %s",

@@ -8,7 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.
  *
  * - 排名動畫期間每位玩家只佔一行。名次落定的閃爍結束後，有明細的玩家依最後名次輪流展開明細，一次只展開一位。
  * - 每位玩家輪到的時間是 [TURN_BASE_TICKS] 加上每行 [TURN_LINE_TICKS]；面板因此多留這些時間，伺服器排定的舞台長度也據此計算。
- * - 輪完之後最後一位維持展開，直到面板淡出。
+ * - 輪完一次後從第一位重新輪起，直到面板淡出；玩家看著時的暫停與跳轉見 [SettlementBreakdownFocus]。
  */
 object SettlementBreakdownTiming {
     /** 名次落定後多久開始第一位的展開，與落定閃爍的長度相同。 */
@@ -38,37 +38,6 @@ object SettlementBreakdownTiming {
      * @return 所有玩家輪到的時間總和。
      */
     fun extraTicks(lineCounts: List<Int>): Long = lineCounts.sumOf(::turnTicks)
-
-    /**
-     * 自動輪流時目前輪到的玩家。
-     *
-     * @param elapsed 面板時間軸上目前的 tick。
-     * @param settledTick 同一時間軸上名次落定的 tick。
-     * @param lineCounts 依輪流順序（最後名次）排列的每位玩家明細行數。
-     * @return 輪到的玩家在 [lineCounts] 中的位置。還沒開始或沒有人有明細時為 null；輪完之後為最後一位有明細的玩家。
-     */
-    fun autoTurn(elapsed: Double, settledTick: Double, lineCounts: List<Int>): Int? {
-        var start = settledTick + EXPAND_DELAY_TICKS
-        if (elapsed < start) return null
-        var last: Int? = null
-        lineCounts.forEachIndexed { index, lineCount ->
-            if (lineCount <= 0) return@forEachIndexed
-            last = index
-            start += turnTicks(lineCount)
-            if (elapsed < start) return index
-        }
-        return last
-    }
-
-    /**
-     * 一位玩家的輪次開始的時間。
-     *
-     * @param index 玩家在 [lineCounts] 中的位置。
-     * @param settledTick 面板時間軸上名次落定的 tick。
-     * @param lineCounts 依輪流順序排列的每位玩家明細行數。
-     * @return 輪次開始的 tick。
-     */
-    fun turnStart(index: Int, settledTick: Double, lineCounts: List<Int>): Double = settledTick + EXPAND_DELAY_TICKS + lineCounts.take(index).sumOf(::turnTicks)
 
     /**
      * 從 0 到 1 的平滑展開進度。

@@ -175,7 +175,7 @@ object StandardWinSettlementLayout {
                 fieldId = BuiltInWinSettlementFieldIds.RESPONSIBLE_PLAYER_IDENTITY,
                 child = PresentationLayout.Row(
                     children = listOf(
-                        PresentationLayout.Text(BuiltInWinSettlementFieldIds.RELATION_ARROW, argb = LABEL_ARGB),
+                        PresentationLayout.Arrow(argb = LABEL_ARGB),
                         PresentationLayout.PlayerIdentity(BuiltInWinSettlementFieldIds.RESPONSIBLE_PLAYER_IDENTITY),
                     ),
                     spacing = 5f,

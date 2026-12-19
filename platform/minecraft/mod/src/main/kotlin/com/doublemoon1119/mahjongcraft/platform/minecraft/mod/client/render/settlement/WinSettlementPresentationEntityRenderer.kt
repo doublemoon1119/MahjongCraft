@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.Entr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.ExtensionPresentationField
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationAlignment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationAnimationEffect
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationArrowDirection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationContainerStyle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationFieldId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationLayout
@@ -22,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.Clie
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.UprightPanelFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelDeferral
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderType
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
@@ -125,7 +127,7 @@ class WinSettlementPresentationEntityRenderer(
             currentTableId = entity.managedTableId
             panelMatrices.pushPose()
             panelMatrices.translate(0.0, PANEL_ORIGIN_HEIGHT, 0.0)
-            panelMatrices.mulPose(SettlementPanelFacing.rotation(entityRenderDispatcher, entity.getPosition(tickDelta).add(0.0, PANEL_ORIGIN_HEIGHT, 0.0)))
+            panelMatrices.mulPose(UprightPanelFacing.rotation(entityRenderDispatcher, entity.getPosition(tickDelta).add(0.0, PANEL_ORIGIN_HEIGHT, 0.0)))
             panelMatrices.scale(-SCALE, -SCALE, SCALE)
             val rankingStart = entity.rankingStartTick().toDouble()
             when {
@@ -196,6 +198,44 @@ class WinSettlementPresentationEntityRenderer(
         matrices.scale(scale, scale, 1f)
         renderLayout(root, snapshot, -size.width / 2f, -size.height / 2f, local, alpha, matrices, consumers, appearance = appearance)
         matrices.popPose()
+    }
+
+    /**
+     * 畫出版面中的箭頭：三角形的頭部加上細長的箭身，上下置中在節點高度的中線。
+     *
+     * @param arrow 箭頭節點。
+     * @param x 節點左界。
+     * @param y 節點上界。
+     * @param alpha 面板透明度。
+     * @param matrices 目前的模型矩陣。
+     * @param consumers 提供箭頭頂點緩衝。
+     */
+    private fun renderArrow(arrow: PresentationLayout.Arrow, x: Float, y: Float, alpha: Float, matrices: PoseStack, consumers: MultiBufferSource) {
+        val a = ((arrow.argb ushr 24) / 255f * alpha * 255f).roundToInt().coerceIn(0, 255)
+        if (a <= 0) return
+        val r = (arrow.argb shr 16) and 0xFF
+        val g = (arrow.argb shr 8) and 0xFF
+        val b = arrow.argb and 0xFF
+        val matrix = matrices.last().pose()
+        val buffer = consumers.getBuffer(WorldPanelRenderType.layer)
+        val centerY = y + arrow.height / 2f
+        val headLength = minOf(arrow.width, arrow.height * ARROW_HEAD_LENGTH_RATIO)
+        val shaftHalf = arrow.height * ARROW_SHAFT_THICKNESS_RATIO / 2f
+        // 以指向左邊畫，指向右邊時左右鏡射。
+        val pointsRight = arrow.direction == PresentationArrowDirection.RIGHT
+
+        fun px(offset: Float): Float = if (pointsRight) x + arrow.width - offset else x + offset
+        val tip = px(0f)
+        val headBase = px(headLength)
+        val tail = px(arrow.width)
+        buffer.addVertex(matrix, tip, centerY, ARROW_Z).setColor(r, g, b, a).finishVertex()
+        buffer.addVertex(matrix, headBase, y, ARROW_Z).setColor(r, g, b, a).finishVertex()
+        buffer.addVertex(matrix, headBase, y + arrow.height, ARROW_Z).setColor(r, g, b, a).finishVertex()
+        buffer.addVertex(matrix, tip, centerY, ARROW_Z).setColor(r, g, b, a).finishVertex()
+        buffer.addVertex(matrix, headBase, centerY - shaftHalf, ARROW_Z).setColor(r, g, b, a).finishVertex()
+        buffer.addVertex(matrix, tail, centerY - shaftHalf, ARROW_Z).setColor(r, g, b, a).finishVertex()
+        buffer.addVertex(matrix, tail, centerY + shaftHalf, ARROW_Z).setColor(r, g, b, a).finishVertex()
+        buffer.addVertex(matrix, headBase, centerY + shaftHalf, ARROW_Z).setColor(r, g, b, a).finishVertex()
     }
 
     /**
@@ -423,6 +463,7 @@ class WinSettlementPresentationEntityRenderer(
                 }
             }
             is PresentationLayout.Spacer -> Unit
+            is PresentationLayout.Arrow -> renderArrow(layout, x, y, alpha, matrices, consumers)
             is PresentationLayout.SizeConstraint -> renderLayout(layout.child, snapshot, x, y, local, alpha, matrices, consumers, appearance)
             is PresentationLayout.Box -> {
                 renderContainer(layout.style, x, y, size, alpha, matrices, consumers)
@@ -750,13 +791,22 @@ class WinSettlementPresentationEntityRenderer(
         )
         renderPanel(panelHalfWidth, -55f, panelBottom, alpha, matrices, consumers)
         if (turnOrder.any { it.second > 0 }) {
-            SettlementRankingHighlightRenderer.renderDivider(panelHalfWidth, areaTop - SettlementPaymentBreakdown.AREA_GAP / 2f, alpha, matrices, consumers)
+            val lastRowRevealedTick = WinSettlementPresentationEntity.RANKING_ROW_START_TICKS +
+                (entity.rankings.size - 1) * WinSettlementPresentationEntity.RANKING_ROW_STAGGER_TICKS + RANKING_ROW_REVEAL_TICKS
+            SettlementRankingHighlightRenderer.renderDivider(
+                panelHalfWidth = panelHalfWidth,
+                y = areaTop - SettlementPaymentBreakdown.AREA_GAP / 2f,
+                alpha = alpha,
+                matrices = matrices,
+                consumers = consumers,
+                progress = SettlementRankingHighlightRenderer.dividerProgress(local, lastRowRevealedTick),
+            )
         }
         draw(Component.translatable(WinSettlementTextKeys.SCORE_RANKING), 0f, -42f, Align.CENTER, color(0xFFD45A, alpha), 1.25f, matrices, consumers)
         val ranks = ScoreRankingAnimation.liveRanks(rows)
         val settledRankings = entity.settledRankings()
         rows.sortedBy { it.player.previousRank }.forEachIndexed { index, row ->
-            val reveal = ((local - WinSettlementPresentationEntity.RANKING_ROW_START_TICKS - index * WinSettlementPresentationEntity.RANKING_ROW_STAGGER_TICKS) / 6.0).coerceIn(0.0, 1.0).toFloat()
+            val reveal = ((local - WinSettlementPresentationEntity.RANKING_ROW_START_TICKS - index * WinSettlementPresentationEntity.RANKING_ROW_STAGGER_TICKS) / RANKING_ROW_REVEAL_TICKS).coerceIn(0.0, 1.0).toFloat()
             if (reveal <= 0f) return@forEachIndexed
             val y = rowTopById.getValue(row.player.playerId.toString())
             val rowAlpha = alpha * reveal
@@ -817,6 +867,7 @@ class WinSettlementPresentationEntityRenderer(
             )
             matrices.popPose()
         }
+        focus.indicator?.let { SettlementRankingHighlightRenderer.renderIndicator(it, deltaRightX, areaTop, alpha, matrices, consumers) }
         matrices.popPose()
     }
 
@@ -1022,6 +1073,18 @@ class WinSettlementPresentationEntityRenderer(
 
         /** 判斷視線落在哪一行時，每一行往上多算的範圍，涵蓋文字上方的留白。 */
         const val ROW_HIT_TOP_MARGIN = 4f
+
+        /** 排名每一行滑進來的時間。 */
+        const val RANKING_ROW_REVEAL_TICKS = 6.0
+
+        /** 箭頭頭部長度相對高度的比例。 */
+        const val ARROW_HEAD_LENGTH_RATIO = 0.6f
+
+        /** 箭身粗細相對箭頭高度的比例。 */
+        const val ARROW_SHAFT_THICKNESS_RATIO = 0.3f
+
+        /** 箭頭的 Z 座標，位於面板底色之上、文字之下。 */
+        const val ARROW_Z = 0.25f
 
         /** 明細區開頭玩家名稱的顏色。 */
         const val AREA_NAME_RGB = 0xFFE08A

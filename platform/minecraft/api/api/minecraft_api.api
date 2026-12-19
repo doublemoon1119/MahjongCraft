@@ -1343,7 +1343,6 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/settle
 	public final fun getCOMPLETE_HAND_GROUPS-0JKVqVo ()Ljava/lang/String;
 	public final fun getOUTCOME_TITLE-0JKVqVo ()Ljava/lang/String;
 	public final fun getPAYMENT_SUMMARY-0JKVqVo ()Ljava/lang/String;
-	public final fun getRELATION_ARROW-0JKVqVo ()Ljava/lang/String;
 	public final fun getRESPONSIBLE_PLAYER_IDENTITY-0JKVqVo ()Ljava/lang/String;
 	public final fun getTOTAL_SCORE-0JKVqVo ()Ljava/lang/String;
 	public final fun getWINNER_IDENTITY-0JKVqVo ()Ljava/lang/String;
@@ -1588,6 +1587,14 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/settle
 	public static fun values ()[Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/v0/PresentationArrangement;
 }
 
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/v0/PresentationArrowDirection : java/lang/Enum {
+	public static final field LEFT Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/v0/PresentationArrowDirection;
+	public static final field RIGHT Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/v0/PresentationArrowDirection;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/v0/PresentationArrowDirection;
+	public static fun values ()[Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/v0/PresentationArrowDirection;
+}
+
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/v0/PresentationContainerStyle {
 	public fun <init> ()V
 	public fun <init> (IIFFIF)V
@@ -1644,6 +1651,25 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/settle
 	public final fun getTimeline ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/v0/PresentationTimeline;
 	public final fun getTransformOriginX ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/v0/PresentationAlignment;
 	public final fun getTransformOriginY ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/v0/PresentationAlignment;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/v0/PresentationLayout$Arrow : com/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/v0/PresentationLayout {
+	public fun <init> ()V
+	public fun <init> (FFILcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/v0/PresentationArrowDirection;)V
+	public synthetic fun <init> (FFILcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/v0/PresentationArrowDirection;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()F
+	public final fun component2 ()F
+	public final fun component3 ()I
+	public final fun component4 ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/v0/PresentationArrowDirection;
+	public final fun copy (FFILcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/v0/PresentationArrowDirection;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/v0/PresentationLayout$Arrow;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/v0/PresentationLayout$Arrow;FFILcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/v0/PresentationArrowDirection;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/v0/PresentationLayout$Arrow;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getArgb ()I
+	public final fun getDirection ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/v0/PresentationArrowDirection;
+	public final fun getHeight ()F
+	public final fun getWidth ()F
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }

@@ -1067,7 +1067,6 @@
   "mahjongcraft.settings.unsaved_changes.discard_changes": "放棄變更",
   "mahjongcraft.settings.unsaved_changes.message": "返回前要先套用變更嗎？",
   "mahjongcraft.settings.unsaved_changes.title": "尚未套用的變更",
-  "mahjongcraft.settlement.relationship_arrow": "←",
   "mahjongcraft.settlement.ron_relationship": "%s ← %s",
   "mahjongcraft.settlement.score_ranking": "分數排行",
   "mahjongcraft.settlement.template_fallback": "未註冊模板：%s",

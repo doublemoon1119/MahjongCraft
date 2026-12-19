@@ -18,9 +18,6 @@ object BuiltInWinSettlementFieldIds {
     /** 負責玩家身分欄位。 */
     val RESPONSIBLE_PLAYER_IDENTITY = PresentationFieldId(MahjongCraftMetadata.id("responsible_player_identity"))
 
-    /** 關係箭頭欄位。 */
-    val RELATION_ARROW = PresentationFieldId(MahjongCraftMetadata.id("relation_arrow"))
-
     /** 完整手牌欄位。 */
     val COMPLETE_HAND = PresentationFieldId(MahjongCraftMetadata.id("complete_hand"))
 

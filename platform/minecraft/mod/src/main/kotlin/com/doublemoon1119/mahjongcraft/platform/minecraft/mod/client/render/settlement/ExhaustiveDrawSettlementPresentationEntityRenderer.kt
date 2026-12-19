@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.Clie
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.UprightPanelFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelDeferral
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderType
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
@@ -153,7 +154,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             currentTableId = entity.managedTableId
             panelMatrices.pushPose()
             panelMatrices.translate(0.0, PANEL_ORIGIN_HEIGHT, 0.0)
-            panelMatrices.mulPose(SettlementPanelFacing.rotation(entityRenderDispatcher, entity.getPosition(tickDelta).add(0.0, PANEL_ORIGIN_HEIGHT, 0.0)))
+            panelMatrices.mulPose(UprightPanelFacing.rotation(entityRenderDispatcher, entity.getPosition(tickDelta).add(0.0, PANEL_ORIGIN_HEIGHT, 0.0)))
             panelMatrices.scale(-TEXT_SCALE, -TEXT_SCALE, TEXT_SCALE)
             panelMatrices.translate(0f, -raise, 0f)
             renderPanel(sharedPanelHalfWidth, sharedPanelBottom, panelAlpha, panelMatrices, panelConsumers)
@@ -201,13 +202,22 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
                 )
             }
             if (maxLineCount > 0) {
-                SettlementRankingHighlightRenderer.renderDivider(sharedPanelHalfWidth, areaTop - SettlementPaymentBreakdown.AREA_GAP / 2f, rankingAlpha, panelMatrices, panelConsumers)
+                val lastRowRevealedTick = ExhaustiveDrawSettlementPresentationEntity.rowRevealTick(entity.players.size - 1, hasInformationPhase) + ROW_REVEAL_DURATION
+                SettlementRankingHighlightRenderer.renderDivider(
+                    panelHalfWidth = sharedPanelHalfWidth,
+                    y = areaTop - SettlementPaymentBreakdown.AREA_GAP / 2f,
+                    alpha = rankingAlpha,
+                    matrices = panelMatrices,
+                    consumers = panelConsumers,
+                    progress = SettlementRankingHighlightRenderer.dividerProgress(elapsed, lastRowRevealedTick),
+                )
             }
             levels.forEach { (playerId, level) ->
                 val areaAlpha = rankingAlpha * SettlementPaymentBreakdown.areaAlpha(level)
                 val player = entity.players.firstOrNull { it.playerId == playerId }
                 if (areaAlpha > 0f && player != null) drawBreakdownArea(player, rankingLayout, areaTop, areaAlpha, panelMatrices, panelConsumers)
             }
+            focus.indicator?.let { SettlementRankingHighlightRenderer.renderIndicator(it, rankingLayout.deltaRightX, areaTop, rankingAlpha, panelMatrices, panelConsumers) }
             panelMatrices.popPose()
         }
     }
