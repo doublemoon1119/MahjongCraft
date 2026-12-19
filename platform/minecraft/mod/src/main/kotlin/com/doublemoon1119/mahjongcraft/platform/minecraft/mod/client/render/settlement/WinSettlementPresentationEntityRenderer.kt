@@ -715,6 +715,7 @@ class WinSettlementPresentationEntityRenderer(
         val rows = ScoreRankingAnimation.rows(presentation, progress)
         val ranks = ScoreRankingAnimation.liveRanks(rows)
         val snapshotsById = entity.rankings.associateBy { it.playerId }
+        val settledRankings = entity.settledRankings()
         val heightsById = rows.associate { row -> row.player.playerId to rankingRowHeight(snapshotsById.getValue(row.player.playerId.toString()), expansion) }
         rows.sortedBy { it.player.previousRank }.forEachIndexed { index, row ->
             val reveal = ((local - WinSettlementPresentationEntity.RANKING_ROW_START_TICKS - index * WinSettlementPresentationEntity.RANKING_ROW_STAGGER_TICKS) / 6.0).coerceIn(0.0, 1.0).toFloat()
@@ -728,7 +729,7 @@ class WinSettlementPresentationEntityRenderer(
             val settledEffect = SettlementRankingSettledEffect.resolve(
                 elapsed = local,
                 settledTick = WinSettlementPresentationEntity.RANKING_SETTLED_SOUND_TICKS.toDouble(),
-                rankChanged = snapshot.previousRank != snapshot.currentRank,
+                rankChanged = snapshot in settledRankings,
             )
             SettlementRankingHighlightRenderer.render(
                 panelHalfWidth = panelHalfWidth,

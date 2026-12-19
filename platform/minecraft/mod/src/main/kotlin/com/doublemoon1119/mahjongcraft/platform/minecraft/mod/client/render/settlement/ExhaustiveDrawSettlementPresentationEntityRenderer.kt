@@ -147,6 +147,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
                     position = row.position,
                 )
             }
+            val settledPlayers = entity.settledPlayers()
             animatedRows.forEach { row ->
                 val player = row.player
                 val rowProgress = rowRevealProgress(elapsed, row.revealIndex, hasInformationPhase)
@@ -155,7 +156,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
                 val settledEffect = SettlementRankingSettledEffect.resolve(
                     elapsed = elapsed,
                     settledTick = settledTick,
-                    rankChanged = player.previousRank != player.currentRank,
+                    rankChanged = player in settledPlayers,
                 )
                 drawRow(
                     player = player,

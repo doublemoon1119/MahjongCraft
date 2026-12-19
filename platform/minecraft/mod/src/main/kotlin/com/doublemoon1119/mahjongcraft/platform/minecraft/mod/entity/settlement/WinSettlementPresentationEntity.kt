@@ -139,6 +139,19 @@ class WinSettlementPresentationEntity(
     fun elapsedTicks(tickDelta: Float): Double = level().gameTime + tickDelta.toDouble() - startGameTime
 
     /**
+     * 排行榜上要播名次落定效果的列，見 [SettlementRankSettling]。
+     *
+     * @return 要播落定效果的列。
+     */
+    fun settledRankings(): Set<WinSettlementRankingSnapshot> = SettlementRankSettling.settledRows(
+        rows = rankings,
+        previousScore = WinSettlementRankingSnapshot::previousScore,
+        currentScore = WinSettlementRankingSnapshot::currentScore,
+        previousRank = WinSettlementRankingSnapshot::previousRank,
+        currentRank = WinSettlementRankingSnapshot::currentRank,
+    )
+
+    /**
      * 取得指定贏家在目前揭示序列中的開始 tick。
      *
      * @param index 贏家序列索引。
@@ -272,7 +285,7 @@ class WinSettlementPresentationEntity(
                 ),
             )
         }
-        if (rankings.any { it.previousRank != it.currentRank }) {
+        if (settledRankings().isNotEmpty()) {
             add(
                 element = WinSettlementSoundCueSnapshot(
                     eventTick = rankingSettledTick(),

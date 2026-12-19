@@ -88,6 +88,19 @@ class ExhaustiveDrawSettlementPresentationEntity(
      */
     fun elapsedTicks(tickDelta: Float): Double = level().gameTime + tickDelta.toDouble() - startGameTime
 
+    /**
+     * 排行榜上要播名次落定效果的玩家，見 [SettlementRankSettling]。
+     *
+     * @return 要播落定效果的玩家。
+     */
+    fun settledPlayers(): Set<ExhaustiveDrawSettlementPlayerSnapshot> = SettlementRankSettling.settledRows(
+        rows = players,
+        previousScore = ExhaustiveDrawSettlementPlayerSnapshot::previousScore,
+        currentScore = ExhaustiveDrawSettlementPlayerSnapshot::currentScore,
+        previousRank = ExhaustiveDrawSettlementPlayerSnapshot::previousRank,
+        currentRank = ExhaustiveDrawSettlementPlayerSnapshot::currentRank,
+    )
+
     override fun canBeCollidedWith(): Boolean = false
 
     override fun isPushable(): Boolean = false
@@ -133,7 +146,7 @@ class ExhaustiveDrawSettlementPresentationEntity(
                     ),
                 )
             }
-            if (players.any { it.previousRank != it.currentRank }) {
+            if (settledPlayers().isNotEmpty()) {
                 add(
                     element = soundStep(
                         gameTime = startGameTime + rankingSettledSoundTick(hasInformationPhase),
