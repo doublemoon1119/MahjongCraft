@@ -44,7 +44,6 @@ import kotlin.uuid.toKotlinUuid
  *   - 本人的手牌排列不再標記還沒理過的牌。這份排列也是重連時補送的紀錄，重送本身由手牌排列送達的單元測試涵蓋。
  *   - 其他人看到的共享牌排整排依牌張身分排列，不再把補牌接在最右邊。
  * - 之後放棄八仙過海。步驟結束時（包括提早結束）還原原本的自動理牌設定，中止對局讓牌桌回到房間，再把房間改回原本的設定。
- * - 場景把牌桌換成台灣麻將，排在莊家補花步驟之後。
  */
 internal object AutotestUnsortedHandSortStep : AutotestStep {
     override val id: String = "unsorted-hand-sort"

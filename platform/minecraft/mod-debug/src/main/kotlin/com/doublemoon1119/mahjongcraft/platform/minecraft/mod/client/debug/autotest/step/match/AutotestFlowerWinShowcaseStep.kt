@@ -39,7 +39,6 @@ import kotlin.uuid.toKotlinUuid
  * - 每種花胡都開新的一局再載入場景，展示舞台要在結算面板之前出現，展示理由是那種花胡。
  * - 在花牌飛行中與標題亮出後各從坐著的高度截一張圖。
  * - 步驟結束時（包括提早結束）中止對局讓牌桌回到房間，再把房間改回原本的設定。
- * - 場景把牌桌換成台灣麻將，排在其他台灣麻將步驟之後。
  */
 internal object AutotestFlowerWinShowcaseStep : AutotestStep {
     override val id: String = "flower-win-showcase"
