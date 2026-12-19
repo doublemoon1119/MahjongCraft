@@ -1,0 +1,18 @@
+package com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config
+
+import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
+
+/** 四川麻將牌牆摸完時的玩家結算狀態與收付原因識別碼。 */
+object SichuanSettlementIds {
+    /** 手上還有定缺花色的牌的玩家。 */
+    val FLOWER_PIG: String = MahjongCraftMetadata.id("sichuan/flower_pig")
+
+    /** 查花豬：花豬付給其他玩家。 */
+    val FLOWER_PIG_CHECK: String = MahjongCraftMetadata.id("sichuan/flower_pig_check")
+
+    /** 查大叫：沒聽牌的玩家付給聽牌的玩家。 */
+    val NOT_READY_CHECK: String = MahjongCraftMetadata.id("sichuan/not_ready_check")
+
+    /** 退槓錢：花豬與沒聽牌的玩家退還這局收到的槓錢。 */
+    val KAN_REFUND: String = MahjongCraftMetadata.id("sichuan/kan_refund")
+}

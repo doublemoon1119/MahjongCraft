@@ -19,7 +19,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryTileSet
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryOutcomePresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryRoundEventPresenter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.BundledMinecraftMahjongExtensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PublicPlayerIndicatorDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundOutcomeDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistryImpl
@@ -83,6 +85,8 @@ class HistoryWinDetailPresentationTest {
             winnerDetails = listOf(HistoryWinnerDetailsDto(2, listOf(second), hand = null), HistoryWinnerDetailsDto(1, listOf(first), hand = null)),
             hasEarlierWinSettlement = false,
             winningTile = null,
+            settlementStatusIdsBySeat = emptyMap(),
+            paymentReasonsBySeat = emptyMap(),
         )
         val result = present(outcome)
         assertEquals(listOf(-5000, 3000, 2000), result.rows.map { it.scoreChange })
@@ -94,7 +98,7 @@ class HistoryWinDetailPresentationTest {
     /** 缺少分差或和牌明細的歷史不從初始分數猜測，也不補出役種。 */
     @Test
     fun `missing saved information remains absent`() {
-        val result = present(HistoryRoundOutcomeDto("mahjongcraft:tsumo", listOf(0), mapOf(0 to 26100), RoundCompletionClassification.WIN.name, emptyList(), null, nextDealerSeat = null, scoreChangesBySeat = emptyMap(), winnerDetails = emptyList(), hasEarlierWinSettlement = false, winningTile = null))
+        val result = present(HistoryRoundOutcomeDto("mahjongcraft:tsumo", listOf(0), mapOf(0 to 26100), RoundCompletionClassification.WIN.name, emptyList(), null, nextDealerSeat = null, scoreChangesBySeat = emptyMap(), winnerDetails = emptyList(), hasEarlierWinSettlement = false, winningTile = null, settlementStatusIdsBySeat = emptyMap(), paymentReasonsBySeat = emptyMap()))
         assertNull(result.rows[0].scoreChange)
         assertTrue(result.rows.all { it.detailFields.isEmpty() })
     }
@@ -144,7 +148,7 @@ class HistoryWinDetailPresentationTest {
      *
      * @return 空動作與流局名稱 registry 的 presenter。
      */
-    private fun presenter(): HistoryRoundEventPresenter = HistoryRoundEventPresenter(GameActionVocabularyRegistryImpl().apply { BuiltInMinecraftMahjongExtension.registerGameActionVocabulary(this) }, ExhaustiveDrawReasonDisplayNameRegistryImpl(), RoundOutcomeDisplayNameRegistryImpl(), RuleDecisionDisplayNameRegistryImpl(), HistoryTileSetAsideDisplayRegistryImpl(), RuleWordingRegistryImpl().also(BuiltInMinecraftMahjongExtension::registerRuleWordings))
+    private fun presenter(): HistoryRoundEventPresenter = HistoryRoundEventPresenter(GameActionVocabularyRegistryImpl().apply { BuiltInMinecraftMahjongExtension.registerGameActionVocabulary(this) }, ExhaustiveDrawReasonDisplayNameRegistryImpl(), RoundOutcomeDisplayNameRegistryImpl(), RuleDecisionDisplayNameRegistryImpl(), HistoryTileSetAsideDisplayRegistryImpl(), RuleWordingRegistryImpl().also(BuiltInMinecraftMahjongExtension::registerRuleWordings), PublicPlayerIndicatorTextResolver(PublicPlayerIndicatorDisplayRegistryImpl()))
 
     /**
      * 建立單次和牌結算的事件呈現資料。

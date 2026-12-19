@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.module.WinExtraPaymentContext
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
+import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.SichuanTestTables.player
@@ -17,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanPlay
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanTableComponents
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanSettlementIds
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -82,6 +84,19 @@ class SichuanSettlementTest {
         assertEquals(mapOf(ready.id to 11, pig.id to -14, notReady.id to 1, finished.id to 2), result.scoreDeltas)
         assertEquals(setOf(ready.id), result.tenpaiPlayerIds)
         assertEquals(listOf(ready.id), result.revealedHands.map { it.playerId })
+        assertEquals(mapOf(pig.id to SichuanSettlementIds.FLOWER_PIG), result.statusIdsByPlayerId)
+        val flowerPigCheck = SichuanSettlementIds.FLOWER_PIG_CHECK
+        val notReadyCheck = SichuanSettlementIds.NOT_READY_CHECK
+        val kanRefund = SichuanSettlementIds.KAN_REFUND
+        assertEquals(
+            expected = mapOf(
+                ready.id to listOf(SettlementPaymentReason(flowerPigCheck, 8), SettlementPaymentReason(notReadyCheck, 1), SettlementPaymentReason(kanRefund, 2)),
+                pig.id to listOf(SettlementPaymentReason(flowerPigCheck, -16), SettlementPaymentReason(kanRefund, 2)),
+                notReady.id to listOf(SettlementPaymentReason(flowerPigCheck, 8), SettlementPaymentReason(notReadyCheck, -1), SettlementPaymentReason(kanRefund, -6)),
+                finished.id to listOf(SettlementPaymentReason(kanRefund, 2)),
+            ),
+            actual = result.paymentReasonsByPlayerId,
+        )
     }
 
     /** 關閉查花豬、查大叫與退槓錢時流局不收付。 */
@@ -92,7 +107,11 @@ class SichuanSettlementTest {
         val state = table(listOf(player(Wind.EAST), pig, player(Wind.WEST), player(Wind.NORTH)), payments = emptyList())
         val config = SichuanRuleConfig(flowerPigCheck = false, notReadyCheck = false, kanRefundWhenNotReady = false)
 
-        assertEquals(state.players.associate { it.id to 0 }, module(config).declareExhaustiveDraw(state)!!.scoreDeltas)
+        val result = module(config).declareExhaustiveDraw(state)!!
+
+        assertEquals(state.players.associate { it.id to 0 }, result.scoreDeltas)
+        assertEquals(emptyMap(), result.statusIdsByPlayerId)
+        assertEquals(emptyMap(), result.paymentReasonsByPlayerId)
     }
 
     /** 建立規則模組。 */

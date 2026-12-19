@@ -226,6 +226,8 @@ class HistoryReplayHandRevealsTest {
                     winnerDetails = listOf(winner),
                     hasEarlierWinSettlement = false,
                     winningTile = null,
+                    settlementStatusIdsBySeat = emptyMap(),
+                    paymentReasonsBySeat = emptyMap(),
                 ),
             ),
         ),

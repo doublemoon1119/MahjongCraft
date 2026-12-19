@@ -831,6 +831,7 @@
   "mahjongcraft.message.kick_candidate_ai_label": "麻雀AIプレイヤー %s（%s）",
   "mahjongcraft.message.kick_failed": "そのプレイヤーを追放できません",
   "mahjongcraft.message.kicked_from_game": "ゲームマネージャーによってゲームから追放されました",
+  "mahjongcraft.message.list_separator": "、",
   "mahjongcraft.message.match_result_broadcast": "対局終了",
   "mahjongcraft.message.match_settlement.rank": "%s位",
   "mahjongcraft.message.match_settlement.title": "終局",

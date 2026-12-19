@@ -50,6 +50,7 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanExhaust
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPublicIndicatorIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.achievement.SichuanAchievementResolver
 import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.catalogue.SichuanCatalogueProvider
 import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.text.SichuanTranslationKeys
@@ -105,6 +106,14 @@ object SichuanMinecraftMahjongExtension : MinecraftMahjongExtension {
                     display = PublicPlayerIndicatorDisplay(SichuanTranslationKeys.VOID_SUIT_INDICATOR, tileRange = suitTileRange(suit)),
                 ),
             )
+        }
+        listOf(
+            SichuanSettlementIds.FLOWER_PIG to SichuanTranslationKeys.SETTLEMENT_FLOWER_PIG,
+            SichuanSettlementIds.FLOWER_PIG_CHECK to SichuanTranslationKeys.SETTLEMENT_FLOWER_PIG_CHECK,
+            SichuanSettlementIds.NOT_READY_CHECK to SichuanTranslationKeys.SETTLEMENT_NOT_READY_CHECK,
+            SichuanSettlementIds.KAN_REFUND to SichuanTranslationKeys.SETTLEMENT_KAN_REFUND,
+        ).forEach { (id, translationKey) ->
+            registry.register(PublicPlayerIndicatorDisplayDefinition(id, PublicPlayerIndicatorDisplay(translationKey, colorRgb = SETTLEMENT_TEXT_COLOR)))
         }
     }
 
@@ -210,3 +219,6 @@ private const val WON_TILE_LIMIT: Int = 14
 
 /** 胡牌在操作卡中的順序，與其他規則的榮和相同。 */
 private const val HU_ACTION_ORDER: Int = 3
+
+/** 牌牆摸完時規則自訂的結算狀態與收付原因的文字顏色。 */
+private const val SETTLEMENT_TEXT_COLOR: Int = 0xFFB05C

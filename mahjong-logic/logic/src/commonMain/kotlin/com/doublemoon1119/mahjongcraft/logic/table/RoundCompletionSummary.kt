@@ -14,6 +14,8 @@ import kotlin.uuid.Uuid
  * @property settledScoresByPlayerId 本局結算後每位玩家的權威分數。
  * @property nextComboCountOverride 指定的下一局連莊次數，從 `0` 到 [TableState.MAX_COMBO_COUNT]，取代換局時照常計算的次數。
  * 只有 [RoundCompletionClassification.FORCED_END] 可以指定；沒有指定時為 null。
+ * @property settlementStatusIdsByPlayerId 規則自訂的玩家結算狀態，例如川麻流局時的花豬。沒有時為空。
+ * @property paymentReasonsByPlayerId 各玩家本局結算因各原因收付的分數，依規則的結算順序排列。沒有時為空。
  */
 data class RoundCompletionSummary(
     val outcomeId: String,
@@ -23,9 +25,17 @@ data class RoundCompletionSummary(
     val transitionDirective: RoundTransitionDirective,
     val settledScoresByPlayerId: Map<Uuid, Int>,
     val nextComboCountOverride: Int?,
+    val settlementStatusIdsByPlayerId: Map<Uuid, String> = emptyMap(),
+    val paymentReasonsByPlayerId: Map<Uuid, List<SettlementPaymentReason>> = emptyMap(),
 ) {
     init {
         NamespacedId.requireValid(outcomeId) { "Round completion outcomeId must be a full namespaced id: $outcomeId" }
+        require(settlementStatusIdsByPlayerId.keys.all { it in settledScoresByPlayerId }) { "Round completion statuses must belong to the table" }
+        require(settlementStatusIdsByPlayerId.values.all(NamespacedId::isValid)) { "Round completion status IDs must be namespaced" }
+        require(paymentReasonsByPlayerId.keys.all { it in settledScoresByPlayerId }) { "Round completion payment reasons must belong to the table" }
+        require(paymentReasonsByPlayerId.values.all { it.isNotEmpty() && it.map(SettlementPaymentReason::reasonId).distinct().size == it.size }) {
+            "Round completion payment reasons must not repeat"
+        }
         require(beneficiaryPlayerIds.all { it in settledScoresByPlayerId }) { "Round completion beneficiaries must belong to the table" }
         require(responsiblePlayerIds.all { it in settledScoresByPlayerId }) { "Round completion responsible players must belong to the table" }
         (transitionDirective as? RoundTransitionDirective.PassTo)?.let { directive ->

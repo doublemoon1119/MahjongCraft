@@ -63,5 +63,7 @@ class HistoryReplayWinEffectsTest {
         winnerDetails = emptyList(),
         hasEarlierWinSettlement = false,
         winningTile = winningTile,
+        settlementStatusIdsBySeat = emptyMap(),
+        paymentReasonsBySeat = emptyMap(),
     )
 }

@@ -372,6 +372,8 @@ class RoundConclusionFollowUp(
                         tenpaiPlayerIds = settlement.tenpaiPlayerIds.takeIf { settlement.stickPotCollectorPlayerIds.isEmpty() },
                         revealedHands = settlement.revealedHands,
                         earlierWinSettlements = settled.deferredWinSettlements,
+                        statusIdsByPlayerId = settlement.statusIdsByPlayerId,
+                        paymentReasonsByPlayerId = settlement.paymentReasonsByPlayerId,
                     )
                 }
             }

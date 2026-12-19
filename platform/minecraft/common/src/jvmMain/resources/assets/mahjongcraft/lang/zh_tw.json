@@ -831,6 +831,7 @@
   "mahjongcraft.message.kick_candidate_ai_label": "AI 玩家 %s（%s）",
   "mahjongcraft.message.kick_failed": "無法將該玩家移出遊戲",
   "mahjongcraft.message.kicked_from_game": "你已被遊戲主持人移出遊戲",
+  "mahjongcraft.message.list_separator": "、",
   "mahjongcraft.message.match_result_broadcast": "對局結束",
   "mahjongcraft.message.match_settlement.rank": "第 %s 位",
   "mahjongcraft.message.match_settlement.title": "終局",

@@ -168,6 +168,8 @@ private fun HistoryRoundOutcome.toDto(registries: NetworkDtoConverter): HistoryR
     winnerDetails = winnerDetails.map { it.toDto(registries) },
     hasEarlierWinSettlement = hasEarlierWinSettlement,
     winningTile = winningTile?.tileIndex,
+    settlementStatusIdsBySeat = settlementStatusIdsBySeat,
+    paymentReasonsBySeat = paymentReasonsBySeat.mapValues { (_, reasons) -> reasons.map { HistoryPaymentReasonDto(it.reasonId, it.amount) } },
 )
 
 /**

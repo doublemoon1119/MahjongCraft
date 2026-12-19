@@ -353,6 +353,12 @@ internal object ReplaySourceKeys {
     /** 結算後玩家分數。 */
     const val SETTLED_SCORES_BY_PLAYER_ID = "settledScoresByPlayerId"
 
+    /** 結算摘要中規則自訂的玩家結算狀態。 */
+    const val SETTLEMENT_STATUS_IDS_BY_PLAYER_ID = "settlementStatusIdsByPlayerId"
+
+    /** 結算摘要中各玩家因各原因收付的分數。 */
+    const val PAYMENT_REASONS_BY_PLAYER_ID = "paymentReasonsByPlayerId"
+
     /** 結算摘要指定的下一局連莊次數。 */
     const val NEXT_COMBO_COUNT_OVERRIDE = "nextComboCountOverride"
 

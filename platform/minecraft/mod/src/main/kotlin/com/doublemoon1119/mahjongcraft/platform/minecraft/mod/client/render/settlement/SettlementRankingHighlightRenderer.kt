@@ -25,6 +25,7 @@ internal object SettlementRankingHighlightRenderer {
      * @param effect 落定效果的透明度與掃光進度。
      * @param matrices 目前的模型矩陣。
      * @param consumers 提供高亮頂點緩衝。
+     * @param extraHeight 排名列在第一行文字之下多出的高度，例如另起一行的收付原因。
      */
     fun render(
         panelHalfWidth: Float,
@@ -33,17 +34,19 @@ internal object SettlementRankingHighlightRenderer {
         effect: SettlementRankingSettledEffect.State,
         matrices: PoseStack,
         consumers: MultiBufferSource,
+        extraHeight: Float = 0f,
     ) {
         if (!effect.active) return
         val left = -panelHalfWidth + 5f
         val right = panelHalfWidth - 5f
-        renderQuad(left, right, y - 3f, y + 11f, alpha * effect.highlightAlpha, matrices, consumers)
+        val bottom = y + 11f + extraHeight
+        renderQuad(left, right, y - 3f, bottom, alpha * effect.highlightAlpha, matrices, consumers)
         val sweepCenter = left + (right - left) * effect.sweepProgress
         renderQuad(
             left = maxOf(left, sweepCenter - SWEEP_HALF_WIDTH),
             right = minOf(right, sweepCenter + SWEEP_HALF_WIDTH),
             top = y - 3f,
-            bottom = y + 11f,
+            bottom = bottom,
             alpha = alpha * effect.highlightAlpha * 1.6f,
             matrices = matrices,
             consumers = consumers,

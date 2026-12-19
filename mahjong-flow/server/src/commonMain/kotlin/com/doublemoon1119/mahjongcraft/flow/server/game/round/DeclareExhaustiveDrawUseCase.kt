@@ -219,6 +219,8 @@ class DeclareExhaustiveDrawUseCase(
                             transitionDirective = transitionDirective,
                             settledScoresByPlayerId = newState.players.associate { it.id to it.score },
                             nextComboCountOverride = null,
+                            settlementStatusIdsByPlayerId = settlement.statusIdsByPlayerId,
+                            paymentReasonsByPlayerId = settlement.paymentReasonsByPlayerId,
                         ),
                     )
                     settled to Outcome.Success(ExhaustiveDrawResult(settled, state, settlement))

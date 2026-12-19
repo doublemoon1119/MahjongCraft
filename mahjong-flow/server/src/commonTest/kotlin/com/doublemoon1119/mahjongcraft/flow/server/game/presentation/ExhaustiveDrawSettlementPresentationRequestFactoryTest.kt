@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.base.platform.PublicHandOrder
 import com.doublemoon1119.mahjongcraft.logic.table.RevealedHandSettlement
+import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
@@ -271,6 +272,38 @@ class ExhaustiveDrawSettlementPresentationRequestFactoryTest {
             ),
             actual = request.players.first().waitingTiles,
         )
+    }
+
+    /**
+     * 規則自訂的狀態取代依聽牌判定的狀態，收付原因原樣帶到該玩家；沒有列出的玩家照常判定、沒有原因。
+     * 已和牌退場的玩家不顯示狀態，但保留收付原因。
+     */
+    @Test
+    fun `rule statuses replace tenpai statuses and payment reasons stay with each player`() {
+        val base = tableState(4)
+        val (ready, pig, notReady, finished) = base.players
+        val state = base.copy(finishedPlayerIds = setOf(finished.id))
+
+        val request = ExhaustiveDrawSettlementPresentationRequestFactory.create(
+            previousState = base,
+            currentState = state,
+            module = module,
+            aiPlayerIds = emptySet(),
+            reasonId = RiichiExhaustiveDrawReason.Normal.id,
+            tenpaiPlayerIds = setOf(ready.id),
+            revealedHands = emptyList(),
+            earlierWinSettlements = emptyList(),
+            statusIdsByPlayerId = mapOf(pig.id to "test:pig", finished.id to "test:pig"),
+            paymentReasonsByPlayerId = mapOf(pig.id to listOf(SettlementPaymentReason("test:check", -8), SettlementPaymentReason("test:refund", 2)), finished.id to listOf(SettlementPaymentReason("test:refund", 2))),
+        )
+        val rows = request.players.associateBy { it.ranking.playerId }
+
+        assertEquals("test:pig", rows.getValue(pig.id).statusId)
+        assertEquals(BuiltInExhaustiveDrawSettlementStatusIds.NOTEN, rows.getValue(notReady.id).statusId)
+        assertEquals(null, rows.getValue(finished.id).statusId)
+        assertEquals(listOf(SettlementPaymentReason("test:check", -8), SettlementPaymentReason("test:refund", 2)), rows.getValue(pig.id).paymentReasons)
+        assertEquals(listOf(SettlementPaymentReason("test:refund", 2)), rows.getValue(finished.id).paymentReasons)
+        assertEquals(emptyList(), rows.getValue(notReady.id).paymentReasons)
     }
 
     /** 驗證本局已和牌的玩家保留排名資料，但不再包含流局手牌處理要求或聽牌狀態。 */

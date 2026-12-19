@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetai
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuantity
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryPaymentReasonDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayFactDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayTransactionDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsDto
@@ -15,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryWinDetailQ
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryWinDetailValueDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.RuleDecisionTimingDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
+import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInMatchEndReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
@@ -30,6 +32,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionD
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryReplayMarkerClassifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryTileSetAsideDisplayRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundOutcomeDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistry
@@ -52,6 +55,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInG
  * @property ruleDecisionNames 規則選擇選項的顯示名稱來源。
  * @property setAsideDisplays 移出牌區標題與換牌用語來源。
  * @property ruleWordings 依規則選擇共用文字說法的來源。
+ * @property indicatorTexts 規則自訂的玩家結算狀態與收付原因的文字來源。
  */
 internal class HistoryRoundEventPresenter(
     private val actionVocabulary: GameActionVocabularyRegistry,
@@ -60,6 +64,7 @@ internal class HistoryRoundEventPresenter(
     private val ruleDecisionNames: RuleDecisionDisplayNameRegistry,
     private val setAsideDisplays: HistoryTileSetAsideDisplayRegistry,
     private val ruleWordings: RuleWordingRegistry,
+    private val indicatorTexts: PublicPlayerIndicatorTextResolver,
 ) {
     /** 回放標記分類，與事件文字共用同一份動作用語。 */
     private val markerClassifier = HistoryReplayMarkerClassifier(actionVocabulary)
@@ -418,12 +423,27 @@ internal class HistoryRoundEventPresenter(
             .takeIf { outcome.classification in WALL_EXHAUSTION_CLASSIFICATIONS }
             ?.let(exhaustiveDrawReasons::findSettlementStatusLabels)
         return when {
+            row.statusId != null -> indicatorTexts.resolve(PublicPlayerIndicator(row.statusId)).let { (text, argb) ->
+                text.copy().withStyle { it.withColor(argb and 0xFFFFFF) }
+            }
             labels != null -> Component.translatable(
                 if (row.beneficiary) labels.beneficiaryTranslationKey else labels.othersTranslationKey,
             ).withStyle { it.withColor(0xFFE08A) }
             row.beneficiary -> Component.translatable(MinecraftHistoryScreenKeys.ROUND_BENEFICIARY)
             else -> null
         }
+    }
+
+    /**
+     * 玩家這次因各原因收付的分數，例如「查大叫 −16、退槓錢 +4」，依規則的結算順序以分隔字串接。
+     *
+     * @param row 玩家的結算列。
+     * @return 原因文字。沒有原因時為 null。
+     */
+    fun paymentReasonText(row: HistoryOutcomeRowPresentation): Component? = indicatorTexts.resolveJoined(
+        entries = row.paymentReasons.map { it.reasonId to scoreChangeText(it.amount).string },
+    )?.let { (text, argb) ->
+        text.copy().withStyle { it.withColor(argb and 0xFFFFFF) }
     }
 
     /**
@@ -730,6 +750,8 @@ internal data class HistoryOutcomePresentation(
  * @property responsible 是否屬於結算責任玩家。
  * @property scoreChange 該筆交易的權威分數差。缺少可信的前後資料時為 null。
  * @property detailFields 該玩家已保存的和牌明細。缺少時為空，不重新計分。
+ * @property statusId 規則自訂的玩家結算狀態。沒有時為 null，改依受益與否顯示。
+ * @property paymentReasons 玩家因各原因收付的分數，依規則的結算順序排列。
  */
 internal data class HistoryOutcomeRowPresentation(
     val seatIndex: Int,
@@ -738,6 +760,8 @@ internal data class HistoryOutcomeRowPresentation(
     val responsible: Boolean,
     val scoreChange: Int? = null,
     val detailFields: List<HistoryWinDetailFieldDto> = emptyList(),
+    val statusId: String? = null,
+    val paymentReasons: List<HistoryPaymentReasonDto> = emptyList(),
 )
 
 /**
@@ -766,6 +790,8 @@ private fun HistoryRoundOutcomeDto.toPresentation(identitySeats: List<Int>, reas
             responsible = seat in responsibleSeats,
             scoreChange = scoreChangesBySeat[seat],
             detailFields = winnerDetails.firstOrNull { it.seatIndex == seat }?.detailFields.orEmpty(),
+            statusId = settlementStatusIdsBySeat[seat],
+            paymentReasons = paymentReasonsBySeat[seat].orEmpty(),
         )
     },
     hasEarlierWinSettlement = hasEarlierWinSettlement,

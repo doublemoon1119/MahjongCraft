@@ -35,6 +35,18 @@ object SichuanTranslationKeys {
     /** 座位上的定缺標記，後面畫出那一門的牌面。 */
     const val VOID_SUIT_INDICATOR: String = "mahjongcraft.sichuan.void_suit.indicator"
 
+    /** 牌牆摸完時手上還有定缺花色的牌的玩家狀態。 */
+    const val SETTLEMENT_FLOWER_PIG: String = "mahjongcraft.sichuan.settlement.flower_pig"
+
+    /** 牌牆摸完時的收付原因：查花豬。 */
+    const val SETTLEMENT_FLOWER_PIG_CHECK: String = "mahjongcraft.sichuan.settlement.flower_pig_check"
+
+    /** 牌牆摸完時的收付原因：查大叫。 */
+    const val SETTLEMENT_NOT_READY_CHECK: String = "mahjongcraft.sichuan.settlement.not_ready_check"
+
+    /** 牌牆摸完時的收付原因：退槓錢。 */
+    const val SETTLEMENT_KAN_REFUND: String = "mahjongcraft.sichuan.settlement.kan_refund"
+
     /** 局況資訊的局數行，帶從 1 起算的局數。 */
     const val ROUND_INFO_TITLE: String = "mahjongcraft.sichuan.round_info.title"
 
@@ -60,6 +72,10 @@ object SichuanTranslationKeys {
         VOID_SUIT_DOT,
         VOID_SUIT_BAMBOO,
         VOID_SUIT_INDICATOR,
+        SETTLEMENT_FLOWER_PIG,
+        SETTLEMENT_FLOWER_PIG_CHECK,
+        SETTLEMENT_NOT_READY_CHECK,
+        SETTLEMENT_KAN_REFUND,
         ROUND_INFO_TITLE,
         HISTORY_TILE_AREA_WON_TILES,
         SETTLEMENT_FAN_COUNT,

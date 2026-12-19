@@ -15,6 +15,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement
  * @property revealedHandTileIds 公開手牌的牌實體識別碼。
  * @property revealedHandAssetKeys 公開手牌的牌面資源識別碼。
  * @property waitingTileAssetKeys 等待牌的牌面資源識別碼。
+ * @property paymentReasons 因各原因收付的分數，依規則的結算順序排列。
  */
 data class ExhaustiveDrawSettlementPlayerSnapshot(
     val playerId: String,
@@ -29,4 +30,5 @@ data class ExhaustiveDrawSettlementPlayerSnapshot(
     val revealedHandTileIds: List<String>,
     val revealedHandAssetKeys: List<String>,
     val waitingTileAssetKeys: List<String>,
+    val paymentReasons: List<ExhaustiveDrawPaymentReasonSnapshot> = emptyList(),
 )

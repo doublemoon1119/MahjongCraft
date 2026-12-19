@@ -53,6 +53,7 @@ internal class HistoryOutcomeCardRows(
             val score = Component.translatable(MinecraftHistoryScreenKeys.ROUND_SCORE, actorText(row.seatIndex), row.score?.toString() ?: "—")
             row.scoreChange?.let { score.append(" (").append(eventPresenter.scoreChangeText(it)).append(")") }
             eventPresenter.settlementStatusText(outcome, row)?.let { score.append(" • ").append(it) }
+            eventPresenter.paymentReasonText(row)?.let { score.append(" • ").append(it) }
             if (row.responsible) score.append(" • ").append(Component.translatable(MinecraftHistoryScreenKeys.ROUND_RESPONSIBLE))
             val scoreColor = if (row.beneficiary && outcome.classification != RoundCompletionClassification.EXHAUSTIVE_DRAW.name && outcome.classification != RoundCompletionClassification.WALL_EXHAUSTED_AFTER_WINS.name) HistoryCardStyle.ACCENT_COLOR else HistoryCardStyle.TEXT_COLOR
             builder.addText(score, scoreColor, 24, participant(row.seatIndex))

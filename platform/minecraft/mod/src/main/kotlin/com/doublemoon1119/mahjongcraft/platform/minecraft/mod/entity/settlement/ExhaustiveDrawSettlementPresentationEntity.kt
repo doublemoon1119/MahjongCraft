@@ -223,6 +223,7 @@ class ExhaustiveDrawSettlementPresentationEntity(
         private const val FIELD_SEPARATOR = '\u001f'
         private const val ROW_SEPARATOR = '\u001e'
         private const val LIST_SEPARATOR = '\u001d'
+        private const val PAIR_SEPARATOR = '\u001c'
         private const val NBT_START_GAME_TIME = "StartGameTime"
         private const val NBT_END_GAME_TIME = "EndGameTime"
         private const val NBT_REASON_ID = "ReasonId"
@@ -321,6 +322,7 @@ class ExhaustiveDrawSettlementPresentationEntity(
                 player.revealedHandTileIds.joinToString(LIST_SEPARATOR.toString()),
                 player.revealedHandAssetKeys.joinToString(LIST_SEPARATOR.toString()),
                 player.waitingTileAssetKeys.joinToString(LIST_SEPARATOR.toString()),
+                player.paymentReasons.joinToString(LIST_SEPARATOR.toString()) { "${it.reasonId}$PAIR_SEPARATOR${it.amount}" },
             ).joinToString(FIELD_SEPARATOR.toString())
         }
 
@@ -334,7 +336,7 @@ class ExhaustiveDrawSettlementPresentationEntity(
             .split(ROW_SEPARATOR)
             .mapNotNull { row ->
                 val fields = row.split(FIELD_SEPARATOR)
-                if (fields.size != 12) return@mapNotNull null
+                if (fields.size != 13) return@mapNotNull null
                 ExhaustiveDrawSettlementPlayerSnapshot(
                     playerId = fields[0],
                     seatIndex = fields[1].toIntOrNull() ?: return@mapNotNull null,
@@ -348,6 +350,10 @@ class ExhaustiveDrawSettlementPresentationEntity(
                     revealedHandTileIds = fields[9].takeIf(String::isNotBlank)?.split(LIST_SEPARATOR).orEmpty(),
                     revealedHandAssetKeys = fields[10].takeIf(String::isNotBlank)?.split(LIST_SEPARATOR).orEmpty(),
                     waitingTileAssetKeys = fields[11].takeIf(String::isNotBlank)?.split(LIST_SEPARATOR).orEmpty(),
+                    paymentReasons = fields[12].takeIf(String::isNotBlank)?.split(LIST_SEPARATOR).orEmpty().map { entry ->
+                        val (reasonId, amount) = entry.split(PAIR_SEPARATOR).takeIf { it.size == 2 } ?: return@mapNotNull null
+                        ExhaustiveDrawPaymentReasonSnapshot(reasonId, amount.toIntOrNull() ?: return@mapNotNull null)
+                    },
                 )
             }
     }

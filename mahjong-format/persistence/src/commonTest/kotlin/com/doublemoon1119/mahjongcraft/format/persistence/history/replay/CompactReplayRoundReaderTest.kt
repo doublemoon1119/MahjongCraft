@@ -170,6 +170,8 @@ class CompactReplayRoundReaderTest {
                 put(ReplaySourceKeys.RESPONSIBLE_PLAYER_IDS, JsonArray(emptyList()))
                 put(ReplaySourceKeys.SETTLED_SCORES_BY_PLAYER_ID, JsonObject(mapOf("0" to JsonPrimitive(25000), "1" to JsonPrimitive(25000))))
                 override?.let { put(ReplaySourceKeys.NEXT_COMBO_COUNT_OVERRIDE, it) }
+                put(ReplaySourceKeys.SETTLEMENT_STATUS_IDS_BY_PLAYER_ID, JsonObject(emptyMap()))
+                put(ReplaySourceKeys.PAYMENT_REASONS_BY_PLAYER_ID, JsonObject(emptyMap()))
                 put(ReplaySourceKeys.TRANSITION_DIRECTIVE, JsonObject(mapOf(ReplaySourceKeys.TYPE to JsonPrimitive(HistoryTransitionDirective.REPEAT_DEALER_TYPE_ID))))
             },
         )
@@ -206,6 +208,8 @@ class CompactReplayRoundReaderTest {
                 ReplaySourceKeys.RESPONSIBLE_PLAYER_IDS to JsonArray(listOf(JsonPrimitive(1))),
                 ReplaySourceKeys.SETTLED_SCORES_BY_PLAYER_ID to JsonObject(mapOf("0" to JsonPrimitive(26000), "1" to JsonPrimitive(24000))),
                 ReplaySourceKeys.NEXT_COMBO_COUNT_OVERRIDE to JsonNull,
+                ReplaySourceKeys.SETTLEMENT_STATUS_IDS_BY_PLAYER_ID to JsonObject(emptyMap()),
+                ReplaySourceKeys.PAYMENT_REASONS_BY_PLAYER_ID to JsonObject(emptyMap()),
                 ReplaySourceKeys.TRANSITION_DIRECTIVE to JsonObject(
                     content = mapOf(
                         ReplaySourceKeys.TYPE to JsonPrimitive(HistoryTransitionDirective.PASS_TO_TYPE_ID),

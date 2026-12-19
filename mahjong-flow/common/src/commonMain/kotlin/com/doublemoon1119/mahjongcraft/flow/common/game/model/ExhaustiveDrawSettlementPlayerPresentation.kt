@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.common.game.model
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
+import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import kotlin.uuid.Uuid
 
 /**
@@ -15,6 +16,7 @@ import kotlin.uuid.Uuid
  * @property revealedHandTileIds 規則要求公開的完整手牌 Uuid。空集合代表不推牌。
  * @property waitingTiles 規則已計算完成的等待牌。空集合代表不顯示等待牌。
  * @property statusId 玩家狀態的 namespaced ID。不需要額外狀態時為 null。
+ * @property paymentReasons 這名玩家因各原因收付的分數，依規則的結算順序排列。沒有時為空。
  */
 data class ExhaustiveDrawSettlementPlayerPresentation(
     val ranking: ScoreRankingPlayer,
@@ -25,4 +27,5 @@ data class ExhaustiveDrawSettlementPlayerPresentation(
     val revealedHandTileIds: List<Uuid>,
     val waitingTiles: List<Tile>,
     val statusId: String?,
+    val paymentReasons: List<SettlementPaymentReason> = emptyList(),
 )

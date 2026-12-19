@@ -22,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.que
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.HistoryQueryTransport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerProfileResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviews
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationResolver
@@ -56,6 +57,7 @@ import kotlin.uuid.Uuid
  * @param ruleDecisionNames 規則選擇選項的顯示名稱來源。
  * @property setAsideDisplays 移出牌區標題與換牌用語來源。
  * @param ruleWordings 依規則選擇共用文字說法的來源。
+ * @param indicatorTexts 規則自訂的玩家結算狀態與收付原因的文字來源。
  * @property tileDisplayNames 牌面提示中牌名的查詢來源。
  * @property ruleCatalogue 從規則設定頁開啟規則一覽。
  * @property archiveStatus 保存狀態查詢。
@@ -85,6 +87,7 @@ class HistoryScreenController internal constructor(
     ruleDecisionNames: RuleDecisionDisplayNameRegistry,
     private val setAsideDisplays: HistoryTileSetAsideDisplayRegistry,
     ruleWordings: RuleWordingRegistry,
+    indicatorTexts: PublicPlayerIndicatorTextResolver,
     private val tileDisplayNames: TileDisplayNameRegistry,
     private val ruleCatalogue: RuleCatalogueScreenController,
     private val archiveStatus: HistoryArchiveStatusTransport,
@@ -106,6 +109,7 @@ class HistoryScreenController internal constructor(
         ruleDecisionNames = ruleDecisionNames,
         setAsideDisplays = setAsideDisplays,
         ruleWordings = ruleWordings,
+        indicatorTexts = indicatorTexts,
     )
 
     /** 等待下一個 tick 的單一開啟要求。 */

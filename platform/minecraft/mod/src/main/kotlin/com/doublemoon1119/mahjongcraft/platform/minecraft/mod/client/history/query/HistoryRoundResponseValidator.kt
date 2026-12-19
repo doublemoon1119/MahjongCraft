@@ -361,6 +361,12 @@ internal object HistoryRoundResponseValidator {
                 outcome.scoresBySeat.keys.all(seats::contains) &&
                 outcome.scoreChangesBySeat.keys.all(seats::contains) &&
                 outcome.scoreChangesBySeat.keys.all(outcome.scoresBySeat::containsKey) &&
+                outcome.settlementStatusIdsBySeat.keys.all(seats::contains) &&
+                outcome.settlementStatusIdsBySeat.values.all(NamespacedId::isValid) &&
+                outcome.paymentReasonsBySeat.keys.all(seats::contains) &&
+                outcome.paymentReasonsBySeat.values.all { reasons ->
+                    reasons.isNotEmpty() && reasons.map { it.reasonId }.distinct().size == reasons.size && reasons.all { NamespacedId.isValid(it.reasonId) }
+                } &&
                 outcome.winnerDetails.map { it.seatIndex }.let { winnerSeats ->
                     winnerSeats.distinct().size == winnerSeats.size &&
                         winnerSeats.all(seats::contains) &&

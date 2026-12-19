@@ -40,6 +40,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
+import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
 import kotlinx.serialization.builtins.ListSerializer
@@ -427,6 +428,13 @@ internal object HistoryReplayProjectionMapper {
             responsibleSeats = array(value.getValue(ReplaySourceKeys.RESPONSIBLE_PLAYER_IDS)).map { context.seat(integer(it)) },
             transitionDirective = transitionDirective(obj(value.getValue(ReplaySourceKeys.TRANSITION_DIRECTIVE)), context),
             winnerDetails = savedWinnerDetails ?: emptyList(),
+            settlementStatusIdsBySeat = seatKeyed(value.getValue(ReplaySourceKeys.SETTLEMENT_STATUS_IDS_BY_PLAYER_ID), context) { namespacedId(it) },
+            paymentReasonsBySeat = seatKeyed(value.getValue(ReplaySourceKeys.PAYMENT_REASONS_BY_PLAYER_ID), context) { reasons ->
+                array(reasons).map { reason ->
+                    val fields = obj(reason)
+                    SettlementPaymentReason(namespacedId(fields.getValue(ReplaySourceKeys.REASON_ID)), integer(fields.getValue(ReplaySourceKeys.AMOUNT)))
+                }.also { require(it.isNotEmpty() && it.map(SettlementPaymentReason::reasonId).distinct().size == it.size) { "Replay payment reasons must be distinct" } }
+            },
         )
         val override = value.getValue(ReplaySourceKeys.NEXT_COMBO_COUNT_OVERRIDE).let { if (it is JsonNull) null else integer(it) }
         RoundCompletionSummary.requireConsistentClassification(
@@ -552,6 +560,31 @@ internal object HistoryReplayProjectionMapper {
         unitId = string(value.getValue(ReplaySourceKeys.UNIT_ID)),
         amount = integer(value.getValue(ReplaySourceKeys.AMOUNT)),
     )
+
+    /**
+     * 讀取以座位索引字串為鍵的結算表。
+     *
+     * @param value 以座位為鍵的結算表。
+     * @param context 座位驗證上下文。
+     * @param read 讀取每個座位的值。
+     * @return 依座位索引的值。
+     */
+    private fun <T> seatKeyed(value: JsonElement, context: HistoryReplayProjectionContext, read: (JsonElement) -> T): Map<Int, T> {
+        val result = linkedMapOf<Int, T>()
+        obj(value).forEach { (key, entry) ->
+            val seat = context.seat(key.toIntOrNull() ?: invalid())
+            require(key == seat.toString() && result.put(seat, read(entry)) == null) { "Replay settlement entry contains an invalid seat key" }
+        }
+        return result
+    }
+
+    /**
+     * 讀取完整 namespaced 識別碼。
+     *
+     * @param value 保存的識別碼。
+     * @return 識別碼。
+     */
+    private fun namespacedId(value: JsonElement): String = string(value).also { require(NamespacedId.isValid(it)) { "Replay identifier must be namespaced" } }
 
     /**
      * 將索引字串鍵分數表轉為座位分數。

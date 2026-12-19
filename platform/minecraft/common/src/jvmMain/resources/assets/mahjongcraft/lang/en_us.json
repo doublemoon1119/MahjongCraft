@@ -831,6 +831,7 @@
   "mahjongcraft.message.kick_candidate_ai_label": "AI player %s (%s)",
   "mahjongcraft.message.kick_failed": "Could not remove that player",
   "mahjongcraft.message.kicked_from_game": "You were removed from the game by the host",
+  "mahjongcraft.message.list_separator": ", ",
   "mahjongcraft.message.match_result_broadcast": "Match ended",
   "mahjongcraft.message.match_settlement.rank": "#%s",
   "mahjongcraft.message.match_settlement.title": "Final Standings",

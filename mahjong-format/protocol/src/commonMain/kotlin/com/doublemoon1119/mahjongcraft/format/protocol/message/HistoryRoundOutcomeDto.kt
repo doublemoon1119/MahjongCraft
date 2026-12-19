@@ -17,6 +17,8 @@ import kotlinx.serialization.Serializable
  * @property winnerDetails 各贏家的規則專屬詳情。
  * @property hasEarlierWinSettlement 是否已有較早的胡牌結算事實。
  * @property winningTile 胡牌結算的和牌張索引，不論是否攤牌。其他結算或沒有和牌張時為 null。
+ * @property settlementStatusIdsBySeat 規則自訂的玩家結算狀態，依座位索引。
+ * @property paymentReasonsBySeat 各玩家因各原因收付的分數，依座位索引，原因依規則的結算順序排列。
  */
 @Serializable
 @SerialName("history_round_outcome")
@@ -32,4 +34,6 @@ data class HistoryRoundOutcomeDto(
     val winnerDetails: List<HistoryWinnerDetailsDto>,
     val hasEarlierWinSettlement: Boolean,
     val winningTile: Int?,
+    val settlementStatusIdsBySeat: Map<Int, String>,
+    val paymentReasonsBySeat: Map<Int, List<HistoryPaymentReasonDto>>,
 )

@@ -47,6 +47,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
+import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
@@ -541,6 +542,23 @@ class CompactReplayRoundReaderGenuineTest {
         assertEquals(mapOf(0 to 1_000, 1 to -1_000), state.outcome?.scoreChangesBySeat)
     }
 
+    /** 局完成摘要中規則自訂的狀態與各原因的收付分數依座位讀出，原因保留規則給的順序。 */
+    @Test
+    fun `reader keeps settlement statuses and payment reasons by seat`() = runTest {
+        val fixture = exhaustiveDrawFixture(
+            scores = listOf(26_000, 24_000),
+            statusesBySeat = mapOf(1 to "test:pig"),
+            paymentReasonsBySeat = mapOf(0 to listOf(SettlementPaymentReason("test:check", 2_000), SettlementPaymentReason("test:refund", -1_000)), 1 to listOf(SettlementPaymentReason("test:refund", 1_000), SettlementPaymentReason("test:check", -2_000))),
+        )
+        val page = assertIs<ReplayReadResult.Success<HistoryRoundEvents>>(
+            value = reader().readEvents(fixture.document, fixture.matchId, 1, 2, 1),
+        ).value
+        val completion = page.transactions.single().facts.filterIsInstance<HistoryReplayFact.Completion>().single()
+
+        assertEquals(mapOf(1 to "test:pig"), completion.outcome?.settlementStatusIdsBySeat)
+        assertEquals(mapOf(0 to listOf(SettlementPaymentReason("test:check", 2_000), SettlementPaymentReason("test:refund", -1_000)), 1 to listOf(SettlementPaymentReason("test:refund", 1_000), SettlementPaymentReason("test:check", -2_000))), completion.outcome?.paymentReasonsBySeat)
+    }
+
     /** 流局前後分數相同時仍保留合法的零分差，不虛構非零結算。 */
     @Test
     fun `reader preserves legitimate zero exhaustive draw settlement delta`() = runTest {
@@ -913,9 +931,16 @@ class CompactReplayRoundReaderGenuineTest {
      *
      * @param scores 流局結算交易寫入的玩家分數，依初始座位排列。
      * @param intermediateScores 流局結算後、局完成前的額外分數。沒有時為 null。
+     * @param statusesBySeat 局完成摘要中規則自訂的玩家結算狀態，依初始座位。
+     * @param paymentReasonsBySeat 局完成摘要中各玩家因各原因收付的分數，依初始座位。
      * @return 正式編碼的流局測試 Replay fixture。
      */
-    private fun exhaustiveDrawFixture(scores: List<Int>, intermediateScores: List<Int>? = null): Fixture {
+    private fun exhaustiveDrawFixture(
+        scores: List<Int>,
+        intermediateScores: List<Int>? = null,
+        statusesBySeat: Map<Int, String> = emptyMap(),
+        paymentReasonsBySeat: Map<Int, List<SettlementPaymentReason>> = emptyMap(),
+    ): Fixture {
         require(scores.size == 2)
         require(intermediateScores == null || intermediateScores.size == 2)
         val base = FakeRiichiTableStateFactory.create(
@@ -970,6 +995,8 @@ class CompactReplayRoundReaderGenuineTest {
                             transitionDirective = RoundTransitionDirective.PassToNextSeat,
                             settledScoresByPlayerId = settledScores,
                             nextComboCountOverride = null,
+                            settlementStatusIdsByPlayerId = statusesBySeat.mapKeys { (seat, _) -> settled.players.single { it.initialSeatIndex == seat }.id },
+                            paymentReasonsByPlayerId = paymentReasonsBySeat.mapKeys { (seat, _) -> settled.players.single { it.initialSeatIndex == seat }.id },
                         ),
                     ),
                 ),

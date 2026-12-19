@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
+import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -42,6 +43,30 @@ class RoundCompletionSummaryPersistenceTest {
 
             assertEquals(summary, decoded)
         }
+    }
+
+    /** 規則自訂的結算狀態與收付原因原樣存讀，原因保留規則給的順序。 */
+    @Test
+    fun `settlement statuses and payment reasons round-trip`() {
+        val playerIds = List(3) { Uuid.random() }
+        val summary = RoundCompletionSummary(
+            outcomeId = "test:draw",
+            classification = RoundCompletionClassification.EXHAUSTIVE_DRAW,
+            beneficiaryPlayerIds = setOf(playerIds[0]),
+            transitionDirective = RoundTransitionDirective.RepeatDealer,
+            settledScoresByPlayerId = playerIds.associateWith { 25000 },
+            nextComboCountOverride = null,
+            settlementStatusIdsByPlayerId = mapOf(playerIds[2] to "test:pig"),
+            paymentReasonsByPlayerId = mapOf(
+                playerIds[0] to listOf(SettlementPaymentReason("test:check", 16), SettlementPaymentReason("test:refund", -4)),
+                playerIds[2] to listOf(SettlementPaymentReason("test:refund", 4), SettlementPaymentReason("test:check", -16)),
+            ),
+        )
+        val encoded = persistenceJson.encodeToString(RoundCompletionSummaryPersistenceDto.serializer(), summary.toPersistenceDto())
+
+        val decoded = persistenceJson.decodeFromString(RoundCompletionSummaryPersistenceDto.serializer(), encoded).toDomain()
+
+        assertEquals(summary, decoded)
     }
 
     /** 強制結束的摘要連同指定與沒有指定的連莊次數原樣存讀。 */
@@ -100,6 +125,8 @@ class RoundCompletionSummaryPersistenceTest {
             transitionDirective = RoundTransitionDirective.RepeatDealer.toPersistenceDto(),
             settledScoresByPlayerId = mapOf(playerId.toString() to 25000),
             nextComboCountOverride = 3,
+            settlementStatusIdsByPlayerId = emptyMap(),
+            paymentReasonsByPlayerId = emptyMap(),
         )
 
         assertFailsWith<IllegalArgumentException> { dto.toDomain() }

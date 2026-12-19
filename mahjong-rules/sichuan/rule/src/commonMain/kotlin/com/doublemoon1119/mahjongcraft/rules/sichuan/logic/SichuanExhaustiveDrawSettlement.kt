@@ -5,11 +5,13 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.ExhaustiveDrawSettlementResult
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.RevealedHandSettlement
+import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanTableComponents
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanSettlementIds
 import kotlin.uuid.Uuid
 
 /**
@@ -19,7 +21,8 @@ import kotlin.uuid.Uuid
  * - 查大叫：不是花豬也沒有聽牌的玩家，付給每位聽牌的玩家該玩家聽的牌中最大的番數。
  * - 退槓錢：花豬與沒聽牌的玩家把這局收到的槓錢退還付款者。已經呼叫轉移給別人的槓錢不退。
  *
- * 已經和牌離開的玩家不參與。每項都可以在規則設定中關閉。
+ * 已經和牌離開的玩家不參與。每項都可以在規則設定中關閉。花豬標上花豬的狀態；每項實際收付的雙方都列出那一項與
+ * 自己因它增減的分數，依上面的順序排列。
  *
  * @property config 規則設定。
  */
@@ -42,26 +45,31 @@ internal class SichuanExhaustiveDrawSettlement(private val config: SichuanRuleCo
         }
         val notReadyIds = active.map { it.id }.filter { it !in flowerPigIds && it !in bestFanByPlayerId }.toSet()
         val deltas = tableState.players.associate { it.id to 0L }.toMutableMap()
+        val reasons = mutableMapOf<Uuid, LinkedHashMap<String, Long>>()
 
-        fun pay(payerId: Uuid, receiverId: Uuid, amount: Long) {
+        fun pay(payerId: Uuid, receiverId: Uuid, amount: Long, reasonId: String) {
             deltas[payerId] = deltas.getValue(payerId) - amount
             deltas[receiverId] = deltas.getValue(receiverId) + amount
+            listOf(payerId to -amount, receiverId to amount).forEach { (playerId, change) ->
+                val playerReasons = reasons.getOrPut(playerId) { LinkedHashMap() }
+                playerReasons[reasonId] = playerReasons.getOrElse(reasonId) { 0L } + change
+            }
         }
 
         val score = config.scoreConfig
         flowerPigIds.forEach { pigId ->
-            active.filter { it.id !in flowerPigIds }.forEach { pay(pigId, it.id, score.baseScore.toLong() shl score.fanCap) }
+            active.filter { it.id !in flowerPigIds }.forEach { pay(pigId, it.id, score.baseScore.toLong() shl score.fanCap, SichuanSettlementIds.FLOWER_PIG_CHECK) }
         }
         if (config.notReadyCheck) {
             notReadyIds.forEach { payerId ->
-                bestFanByPlayerId.forEach { (readyId, fan) -> pay(payerId, readyId, score.baseScore.toLong() shl fan) }
+                bestFanByPlayerId.forEach { (readyId, fan) -> pay(payerId, readyId, score.baseScore.toLong() shl fan, SichuanSettlementIds.NOT_READY_CHECK) }
             }
         }
         if (config.kanRefundWhenNotReady) {
             val refunding = flowerPigIds + notReadyIds
             tableState.components[SichuanTableComponents.KAN_PAYMENTS]?.payments.orEmpty()
                 .filter { it.receiverId in refunding && !SichuanKanTransfer.wasTransferred(tableState, it) }
-                .forEach { payment -> payment.paymentsByPlayerId.forEach { (payerId, amount) -> pay(payment.receiverId, payerId, amount.toLong()) } }
+                .forEach { payment -> payment.paymentsByPlayerId.forEach { (payerId, amount) -> pay(payment.receiverId, payerId, amount.toLong(), SichuanSettlementIds.KAN_REFUND) } }
         }
         require(deltas.values.all { it in Int.MIN_VALUE..Int.MAX_VALUE }) { "Sichuan exhaustive draw payments exceed the supported point range" }
         return ExhaustiveDrawSettlementResult(
@@ -70,6 +78,10 @@ internal class SichuanExhaustiveDrawSettlement(private val config: SichuanRuleCo
             revealedHands = waitsByPlayerId.map { (playerId, waits) -> RevealedHandSettlement(playerId = playerId, waitingTiles = waits) },
             stickPotCollectorPlayerIds = emptySet(),
             scoreDeltas = deltas.mapValues { it.value.toInt() },
+            statusIdsByPlayerId = flowerPigIds.associateWith { SichuanSettlementIds.FLOWER_PIG },
+            paymentReasonsByPlayerId = reasons.mapValues { (_, playerReasons) ->
+                playerReasons.map { (reasonId, amount) -> SettlementPaymentReason(reasonId, amount.toInt()) }
+            },
         )
     }
 
