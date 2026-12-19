@@ -68,12 +68,15 @@ class AutomaticControlCommand(
     }
 
     /**
-     * 反轉一個控制項，回饋與輸入 `toggle` 指令相同，例如在聊天畫面點擊自動操作狀態 HUD 的一列。
+     * 反轉一個控制項，例如在聊天畫面點擊自動操作狀態 HUD 的一列。
+     *
+     * - 送出請求與成功時不發聊天訊息，那一列的狀態變化就是回饋。
+     * - 失敗時與輸入 `toggle` 指令一樣在聊天欄說明原因。
      *
      * @param controlId 要反轉的控制項識別碼。
      */
     fun toggle(controlId: String) {
-        execute(controlId, AutomaticControlCommandMode.TOGGLE)
+        execute(controlId, AutomaticControlCommandMode.TOGGLE, quiet = true)
     }
 
     /**
@@ -86,22 +89,23 @@ class AutomaticControlCommand(
     private fun execute(
         context: CommandContext<*>,
         mode: AutomaticControlCommandMode,
-    ): Int = execute(context.getArgument(CONTROL_ID_ARGUMENT, ResourceLocation::class.java).toString(), mode)
+    ): Int = execute(context.getArgument(CONTROL_ID_ARGUMENT, ResourceLocation::class.java).toString(), mode, quiet = false)
 
     /**
      * 執行指定模式，並立即回饋本機結果或保存待回覆資料。
      *
      * @param controlId 要更新的控制項識別碼。
      * @param mode 要套用的開關模式。
+     * @param quiet 為 true 時送出請求與成功都不發聊天訊息，只回報失敗。
      * @return Brigadier 成功或失敗值。
      */
-    private fun execute(controlId: String, mode: AutomaticControlCommandMode): Int = when (val result = commandService.execute(controlId, mode)) {
+    private fun execute(controlId: String, mode: AutomaticControlCommandMode, quiet: Boolean): Int = when (val result = commandService.execute(controlId, mode)) {
         is ClientAutomaticControlCommandResult.Updated -> {
-            ClientCommandFeedback.send(updatedMessage(result.controlId, result.previousEnabled, result.enabled))
+            if (!quiet) ClientCommandFeedback.send(updatedMessage(result.controlId, result.previousEnabled, result.enabled))
             COMMAND_SUCCESS
         }
         is ClientAutomaticControlCommandResult.Unchanged -> {
-            ClientCommandFeedback.send(unchangedMessage(result.controlId, result.enabled))
+            if (!quiet) ClientCommandFeedback.send(unchangedMessage(result.controlId, result.enabled))
             COMMAND_SUCCESS
         }
         is ClientAutomaticControlCommandResult.Submitted -> {
@@ -111,15 +115,18 @@ class AutomaticControlCommand(
                 previousEnabled = result.previousEnabled,
                 requestedEnabled = result.enabled,
                 resyncReported = false,
+                quiet = quiet,
             )
-            ClientCommandFeedback.send(
-                message = Component.translatable(
-                    MinecraftMessageKeys.AUTOMATIC_CONTROL_WAITING,
-                    displayResolver.resolve(commandService.ruleModuleId(), result.controlId).label,
-                    stateText(result.previousEnabled),
-                    stateText(result.enabled),
-                ),
-            )
+            if (!quiet) {
+                ClientCommandFeedback.send(
+                    message = Component.translatable(
+                        MinecraftMessageKeys.AUTOMATIC_CONTROL_WAITING,
+                        displayResolver.resolve(commandService.ruleModuleId(), result.controlId).label,
+                        stateText(result.previousEnabled),
+                        stateText(result.enabled),
+                    ),
+                )
+            }
             COMMAND_SUCCESS
         }
         ClientAutomaticControlCommandResult.Pending -> failure(
@@ -184,24 +191,29 @@ class AutomaticControlCommand(
                 pendingFeedback = null
             } else if (!pending.resyncReported && commandService.isResyncing(pending.requestId)) {
                 pendingFeedback = pending.copy(resyncReported = true)
-                client.player?.displayClientMessage(Component.translatable(MinecraftMessageKeys.AUTOMATIC_CONTROL_RESYNCING), false)
+                // 重新同步只是進度，安靜的請求不顯示，結果失敗時才在聊天欄顯示。
+                if (!pending.quiet) client.player?.displayClientMessage(Component.translatable(MinecraftMessageKeys.AUTOMATIC_CONTROL_RESYNCING), false)
             }
             return
         }
         pendingFeedback = null
         val message = when (completion.result) {
-            ClientAutomaticControlResultKind.ACCEPTED -> updatedMessage(
-                controlId = pending.controlId,
-                previousEnabled = pending.previousEnabled,
-                enabled = completion.enabled ?: pending.requestedEnabled,
-            )
+            ClientAutomaticControlResultKind.ACCEPTED -> if (pending.quiet) {
+                null
+            } else {
+                updatedMessage(
+                    controlId = pending.controlId,
+                    previousEnabled = pending.previousEnabled,
+                    enabled = completion.enabled ?: pending.requestedEnabled,
+                )
+            }
             ClientAutomaticControlResultKind.REJECTED -> Component.translatable(MinecraftMessageKeys.AUTOMATIC_CONTROL_REJECTED)
             ClientAutomaticControlResultKind.STALE -> Component.translatable(MinecraftMessageKeys.AUTOMATIC_CONTROL_STALE)
             ClientAutomaticControlResultKind.UNAVAILABLE -> Component.translatable(MinecraftMessageKeys.AUTOMATIC_CONTROL_UNAVAILABLE)
             ClientAutomaticControlResultKind.NOT_APPLIED -> Component.translatable(MinecraftMessageKeys.AUTOMATIC_CONTROL_NOT_APPLIED)
             ClientAutomaticControlResultKind.UNCONFIRMED -> Component.translatable(MinecraftMessageKeys.AUTOMATIC_CONTROL_UNCONFIRMED)
         }
-        client.player?.displayClientMessage(message, false)
+        message?.let { client.player?.displayClientMessage(it, false) }
     }
 
     /**
@@ -261,6 +273,7 @@ class AutomaticControlCommand(
      * @property previousEnabled 送出時已確認的狀態。
      * @property requestedEnabled 請求要求的狀態。
      * @property resyncReported 是否已提示正在重新同步。
+     * @property quiet 成功時是否不發聊天訊息，例如點擊 HUD 送出的請求。
      */
     private data class PendingFeedback(
         val requestId: Uuid,
@@ -268,6 +281,7 @@ class AutomaticControlCommand(
         val previousEnabled: Boolean,
         val requestedEnabled: Boolean,
         val resyncReported: Boolean,
+        val quiet: Boolean,
     )
 
     private companion object {
