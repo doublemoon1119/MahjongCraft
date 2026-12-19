@@ -2195,16 +2195,21 @@ public abstract interface class com/doublemoon1119/mahjongcraft/flow/common/game
 }
 
 public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/WinRoundDirective$ContinueRound : com/doublemoon1119/mahjongcraft/flow/common/game/model/WinRoundDirective {
-	public fun <init> (Ljava/util/Set;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/ContinuingWinSettlementDetail;)V
+	public fun <init> (Ljava/util/Set;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/ContinuingWinSettlementDetail;ZLcom/doublemoon1119/mahjongcraft/logic/table/WinnerHand;)V
+	public synthetic fun <init> (Ljava/util/Set;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/ContinuingWinSettlementDetail;ZLcom/doublemoon1119/mahjongcraft/logic/table/WinnerHand;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/util/Set;
 	public final fun component2 ()Lkotlin/uuid/Uuid;
 	public final fun component3 ()Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/ContinuingWinSettlementDetail;
-	public final fun copy (Ljava/util/Set;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/ContinuingWinSettlementDetail;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/WinRoundDirective$ContinueRound;
-	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/WinRoundDirective$ContinueRound;Ljava/util/Set;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/ContinuingWinSettlementDetail;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/WinRoundDirective$ContinueRound;
+	public final fun component4 ()Z
+	public final fun component5 ()Lcom/doublemoon1119/mahjongcraft/logic/table/WinnerHand;
+	public final fun copy (Ljava/util/Set;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/ContinuingWinSettlementDetail;ZLcom/doublemoon1119/mahjongcraft/logic/table/WinnerHand;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/WinRoundDirective$ContinueRound;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/WinRoundDirective$ContinueRound;Ljava/util/Set;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/ContinuingWinSettlementDetail;ZLcom/doublemoon1119/mahjongcraft/logic/table/WinnerHand;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/WinRoundDirective$ContinueRound;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getNewlyFinishedPlayerIds ()Ljava/util/Set;
 	public final fun getNextPlayerId ()Lkotlin/uuid/Uuid;
+	public final fun getRevealsWinnerHands ()Z
 	public final fun getSettlementDetail ()Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/ContinuingWinSettlementDetail;
+	public final fun getWinnerHand ()Lcom/doublemoon1119/mahjongcraft/logic/table/WinnerHand;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }

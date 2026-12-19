@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.rules.riichi.testing
 import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
+import com.doublemoon1119.mahjongcraft.logic.table.resolution.registerBuiltInPlayerComponents
 import com.doublemoon1119.mahjongcraft.logic.tile.component.resolution.registerBuiltInTileComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.registerRiichiDiscardComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.registerRiichiPlayerComponents
@@ -17,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.registerRiichiTil
 fun riichiComponentRegistryForTests(): ComponentRegistry = ComponentRegistryImpl().apply {
     BuiltInComponentOwners.ALL.forEach(::registerOwner)
     registerBuiltInTileComponents(this)
+    registerBuiltInPlayerComponents(this)
     registerRiichiTileComponents(this)
     registerRiichiPlayerComponents(this)
     registerRiichiTableComponents(this)

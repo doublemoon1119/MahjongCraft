@@ -32,18 +32,35 @@ import kotlin.test.assertTrue
 
 /** 驗證牌譜回放的攤牌判斷與共用的倒牌步驟。 */
 class HistoryReplayHandRevealsTest {
-    /** 記下手牌的胡牌從那一步之後倒牌。不記手牌的胡牌不倒。胡牌後繼續打時前一位贏家維持倒下。 */
+    /** 記下手牌的胡牌從那一步之後倒牌，不記手牌的胡牌不倒。之後有人出手時倒牌收起來，下一次胡牌只倒新的贏家。 */
     @Test
-    fun `winners reveal from the step after their win`() {
+    fun `winners stay revealed until play continues`() {
         val transactions = listOf(
             transaction(index = 0, winner(seat = 1, standing = listOf(3, 4), winningTile = 9)),
             transaction(index = 1, winner(seat = 2, standing = emptyList(), winningTile = null)),
-            transaction(index = 2, winner(seat = 3, standing = listOf(5), winningTile = null)),
+            HistoryReplayTransactionDto(
+                index = 2,
+                occurredAtEpochMillis = 0L,
+                isOpening = false,
+                declaredTileCountAfter = 0,
+                facts = listOf(
+                    element = HistoryReplayFactDto.KnownAction(
+                        typeKey = "test:action",
+                        actorSeat = 0,
+                        actionType = "test:draw",
+                        directTiles = emptyList(),
+                        revealedTiles = emptyList(),
+                        extensionTypeId = null,
+                    ),
+                ),
+            ),
+            transaction(index = 3, winner(seat = 3, standing = listOf(5), winningTile = null)),
         )
         assertEquals(emptyMap(), HistoryReplayHandReveals.revealedWinners(transactions, step = 0))
         assertEquals(mapOf(1 to 9), HistoryReplayHandReveals.revealedWinners(transactions, step = 1))
         assertEquals(mapOf(1 to 9), HistoryReplayHandReveals.revealedWinners(transactions, step = 2))
-        assertEquals(mapOf(1 to 9, 3 to null), HistoryReplayHandReveals.revealedWinners(transactions, step = 3))
+        assertEquals(emptyMap(), HistoryReplayHandReveals.revealedWinners(transactions, step = 3))
+        assertEquals(mapOf(3 to null), HistoryReplayHandReveals.revealedWinners(transactions, step = 4))
     }
 
     /** 自摸時自摸那張先倒，其餘的牌等它倒完再停一下才倒。榮和時理好後停一下全部一起倒。 */

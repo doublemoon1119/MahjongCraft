@@ -127,7 +127,7 @@ class DebugWinRoundContinuationResolverTest {
         state.setMode(table.id, DebugWinRoundContinuationMode.FULL)
 
         val continueRound = assertContinueRound(resolver.resolve(tsumoContext(table, winnerIndex = 0), ruleModule))
-        val applied = continueRound.applyTo(table)
+        val applied = continueRound.applyTo(table, setOf(table.players[0].id))
 
         assertEquals(setOf(table.players[0].id), applied.finishedPlayerIds)
         assertEquals(table.players[1].id, applied.currentPlayer.id)

@@ -18,6 +18,9 @@ sealed interface WinRoundDirectivePersistenceDto {
      * @property newlyFinishedPlayerIds 因本次結算而完成的玩家 UUID 字串。
      * @property nextPlayerId 下一個行動玩家的 UUID 字串。
      * @property settlementDetail 結算模式的列舉名稱。
+     * @property revealsWinnerHands 胡牌當下是否倒下贏家的手牌。
+     * @property winnerHandPose 演出之後贏家手牌擺法的列舉名稱。
+     * @property winnerHandAudience 演出之後贏家手牌公開範圍的列舉名稱。
      */
     @Serializable
     @SerialName("continue_round")
@@ -25,5 +28,8 @@ sealed interface WinRoundDirectivePersistenceDto {
         val newlyFinishedPlayerIds: Set<String>,
         val nextPlayerId: String,
         val settlementDetail: String,
+        val revealsWinnerHands: Boolean,
+        val winnerHandPose: String,
+        val winnerHandAudience: String,
     ) : WinRoundDirectivePersistenceDto
 }

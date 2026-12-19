@@ -147,7 +147,7 @@ class ConcludeRoundUseCase(
 
             is WinRoundDirective.ContinueRound -> {
                 val continuedState = try {
-                    directive.applyTo(game.tableState)
+                    directive.applyTo(game.tableState, winBasis.winnerPlayerIds)
                 } catch (invalid: IllegalArgumentException) {
                     throw RuleContractViolationException(GameAbortReasonIds.INVALID_PROGRESSION, "Invalid win continuation: ${invalid.message}", invalid)
                 }

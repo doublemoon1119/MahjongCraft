@@ -15,6 +15,9 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionContext
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.logic.table.WinnerHand
+import com.doublemoon1119.mahjongcraft.logic.table.WinnerHandAudience
+import com.doublemoon1119.mahjongcraft.logic.table.WinnerHandPose
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.SichuanRuleModule
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanTableComponents
@@ -41,7 +44,7 @@ class SichuanAfterWinTest {
 
         val directive = resolve(SichuanAfterWin.BLOOD_BATTLE, state, winners = setOf(winner), discarderId = state.players[0].id)
 
-        assertEquals(WinRoundDirective.ContinueRound(setOf(winner), state.players[2].id, ContinuingWinSettlementDetail.WINNER_DETAILS), directive)
+        assertEquals(WinRoundDirective.ContinueRound(setOf(winner), state.players[2].id, ContinuingWinSettlementDetail.WINNER_DETAILS, revealsWinnerHands = true, winnerHand = WinnerHand(WinnerHandPose.CONCEALED, WinnerHandAudience.EVERYONE)), directive)
     }
 
     /** 血戰到底自摸：自摸的和牌者是目前玩家，離開後由他的下一位繼續。 */
@@ -66,7 +69,7 @@ class SichuanAfterWinTest {
         assertEquals(WinRoundDirective.EndRound, directive)
     }
 
-    /** 一炮多響時由依點炮者順序最後一位和牌者的下一位繼續；血流成河的和牌者留在牌局中。 */
+    /** 一炮多響時由依點炮者順序最後一位和牌者的下一位繼續；血流成河的和牌者留在牌局中，不倒牌，手牌只給自己看，結算只列分數變化。 */
     @Test
     fun `blood flow keeps the winners and continues after the last one`() {
         val state = table()
@@ -74,7 +77,16 @@ class SichuanAfterWinTest {
 
         val directive = resolve(SichuanAfterWin.BLOOD_FLOW, state, winners = winners, discarderId = state.players[0].id)
 
-        assertEquals(WinRoundDirective.ContinueRound(emptySet(), state.players[3].id, ContinuingWinSettlementDetail.WINNER_DETAILS), directive)
+        assertEquals(
+            expected = WinRoundDirective.ContinueRound(
+                newlyFinishedPlayerIds = emptySet(),
+                nextPlayerId = state.players[3].id,
+                settlementDetail = ContinuingWinSettlementDetail.SCORE_CHANGES_ONLY,
+                revealsWinnerHands = false,
+                winnerHand = WinnerHand(WinnerHandPose.STANDING, WinnerHandAudience.OWNER),
+            ),
+            actual = directive,
+        )
     }
 
     /** 設定為一人和牌即結束時本局結束。 */

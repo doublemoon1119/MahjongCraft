@@ -1771,6 +1771,11 @@ public final class com/doublemoon1119/mahjongcraft/logic/table/BuiltInMatchEndRe
 	public final fun getTARGET_SCORE_REACHED ()Ljava/lang/String;
 }
 
+public final class com/doublemoon1119/mahjongcraft/logic/table/BuiltInPlayerComponents {
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/logic/table/BuiltInPlayerComponents;
+	public final fun getWINNER_HAND ()Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentType;
+}
+
 public final class com/doublemoon1119/mahjongcraft/logic/table/DealerAndComboForcedRoundEndDeclaration : com/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndDeclaration {
 	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/logic/table/DealerAndComboForcedRoundEndDeclaration;
 	public fun equals (Ljava/lang/Object;)Z
@@ -3097,6 +3102,36 @@ public abstract interface class com/doublemoon1119/mahjongcraft/logic/table/Wall
 	public abstract fun resolve (Lcom/doublemoon1119/mahjongcraft/logic/table/WallRevealContext;)Lcom/doublemoon1119/mahjongcraft/logic/table/WallRevealDecision;
 }
 
+public final class com/doublemoon1119/mahjongcraft/logic/table/WinnerHand {
+	public fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/table/WinnerHandPose;Lcom/doublemoon1119/mahjongcraft/logic/table/WinnerHandAudience;)V
+	public final fun component1 ()Lcom/doublemoon1119/mahjongcraft/logic/table/WinnerHandPose;
+	public final fun component2 ()Lcom/doublemoon1119/mahjongcraft/logic/table/WinnerHandAudience;
+	public final fun copy (Lcom/doublemoon1119/mahjongcraft/logic/table/WinnerHandPose;Lcom/doublemoon1119/mahjongcraft/logic/table/WinnerHandAudience;)Lcom/doublemoon1119/mahjongcraft/logic/table/WinnerHand;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/logic/table/WinnerHand;Lcom/doublemoon1119/mahjongcraft/logic/table/WinnerHandPose;Lcom/doublemoon1119/mahjongcraft/logic/table/WinnerHandAudience;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/table/WinnerHand;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAudience ()Lcom/doublemoon1119/mahjongcraft/logic/table/WinnerHandAudience;
+	public final fun getPose ()Lcom/doublemoon1119/mahjongcraft/logic/table/WinnerHandPose;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/logic/table/WinnerHandAudience : java/lang/Enum {
+	public static final field EVERYONE Lcom/doublemoon1119/mahjongcraft/logic/table/WinnerHandAudience;
+	public static final field OWNER Lcom/doublemoon1119/mahjongcraft/logic/table/WinnerHandAudience;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/logic/table/WinnerHandAudience;
+	public static fun values ()[Lcom/doublemoon1119/mahjongcraft/logic/table/WinnerHandAudience;
+}
+
+public final class com/doublemoon1119/mahjongcraft/logic/table/WinnerHandPose : java/lang/Enum {
+	public static final field CONCEALED Lcom/doublemoon1119/mahjongcraft/logic/table/WinnerHandPose;
+	public static final field REVEALED Lcom/doublemoon1119/mahjongcraft/logic/table/WinnerHandPose;
+	public static final field STANDING Lcom/doublemoon1119/mahjongcraft/logic/table/WinnerHandPose;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/logic/table/WinnerHandPose;
+	public static fun values ()[Lcom/doublemoon1119/mahjongcraft/logic/table/WinnerHandPose;
+}
+
 public final class com/doublemoon1119/mahjongcraft/logic/table/layout/InitialPhysicalWallLayoutContext {
 	public fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/table/layout/TileWallLayoutResult;Lcom/doublemoon1119/mahjongcraft/logic/table/layout/WallOpening;Ljava/util/Set;)V
 	public final fun component1 ()Lcom/doublemoon1119/mahjongcraft/logic/table/layout/TileWallLayoutResult;
@@ -3479,6 +3514,10 @@ public final class com/doublemoon1119/mahjongcraft/logic/table/opening/RoundOpen
 public abstract interface class com/doublemoon1119/mahjongcraft/logic/table/opening/WallOpeningPolicy {
 	public abstract fun getDiceCount ()I
 	public abstract fun resolve-yYhEPLo (Ljava/util/List;)Lcom/doublemoon1119/mahjongcraft/logic/table/layout/WallOpening;
+}
+
+public final class com/doublemoon1119/mahjongcraft/logic/table/resolution/BuiltInPlayerComponentRegistrationKt {
+	public static final fun registerBuiltInPlayerComponents (Lcom/doublemoon1119/mahjongcraft/logic/api/registration/v0/ComponentRegistrar;)V
 }
 
 public final class com/doublemoon1119/mahjongcraft/logic/table/seat/SeatWindAssignmentContext {

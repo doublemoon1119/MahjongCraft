@@ -30,6 +30,9 @@ import com.doublemoon1119.mahjongcraft.format.persistence.game.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.game.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRegistries
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.logic.table.WinnerHand
+import com.doublemoon1119.mahjongcraft.logic.table.WinnerHandAudience
+import com.doublemoon1119.mahjongcraft.logic.table.WinnerHandPose
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -509,6 +512,9 @@ private fun WinRoundDirective.toPersistenceDto(): WinRoundDirectivePersistenceDt
         newlyFinishedPlayerIds = newlyFinishedPlayerIds.map(Uuid::toString).toSet(),
         nextPlayerId = nextPlayerId.toString(),
         settlementDetail = settlementDetail.name,
+        revealsWinnerHands = revealsWinnerHands,
+        winnerHandPose = winnerHand.pose.name,
+        winnerHandAudience = winnerHand.audience.name,
     )
 }
 
@@ -519,6 +525,8 @@ private fun WinRoundDirectivePersistenceDto.toDomain(): WinRoundDirective = when
         newlyFinishedPlayerIds = newlyFinishedPlayerIds.map(::parseCanonicalUuid).toSet(),
         nextPlayerId = parseCanonicalUuid(nextPlayerId),
         settlementDetail = ContinuingWinSettlementDetail.valueOf(settlementDetail),
+        revealsWinnerHands = revealsWinnerHands,
+        winnerHand = WinnerHand(WinnerHandPose.valueOf(winnerHandPose), WinnerHandAudience.valueOf(winnerHandAudience)),
     )
 }
 

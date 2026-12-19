@@ -57,6 +57,7 @@ class RuleDecisionWinPresentationStager(
                     },
                 ),
                 settlement = settlement,
+                fromRuleDecision = true,
             ),
         )
     }

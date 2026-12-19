@@ -123,6 +123,17 @@ object HandRevealSteps {
     fun conceal(startPose: TilePose, startTick: Long, playSound: Boolean): List<AnimationStep<TilePose>> = turn(startPose, TilePose.FACE_DOWN, startTick, playSound, easeRotation = true)
 
     /**
+     * 在原地轉成指定姿態，例如中途胡牌演出之後贏家的牌立回來。已經是該姿態時沒有動作。
+     *
+     * @param startPose 轉動前的姿態。
+     * @param endPose 轉動後的姿態。
+     * @param startTick 開始的遊戲 tick。
+     * @param playSound 是否播放整組的翻牌聲。
+     * @return 動作步驟。
+     */
+    fun turnTo(startPose: TilePose, endPose: TilePose, startTick: Long, playSound: Boolean): List<AnimationStep<TilePose>> = turn(startPose, endPose, startTick, playSound, easeRotation = true)
+
+    /**
      * 選出負責播放整組翻牌聲的牌：在這次真的要倒下的牌中取中間那張，已平放的牌不參與。
      *
      * @param startPoses 各張牌倒下前的姿態，依呈現順序排列。

@@ -5,7 +5,12 @@ import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.Compo
 import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0.ComponentPersistenceRegistrar
 import com.doublemoon1119.mahjongcraft.format.persistence.component.internal.ComponentStringPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.component.internal.TileFaceAccessPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.component.internal.WinnerHandPersistenceDto
+import com.doublemoon1119.mahjongcraft.logic.table.BuiltInPlayerComponents
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
+import com.doublemoon1119.mahjongcraft.logic.table.WinnerHand
+import com.doublemoon1119.mahjongcraft.logic.table.WinnerHandAudience
+import com.doublemoon1119.mahjongcraft.logic.table.WinnerHandPose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponents
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileFaceAccess
 import kotlin.uuid.Uuid
@@ -56,6 +61,14 @@ fun registerBuiltInComponentPersistence(registry: ComponentPersistenceRegistrar)
             serializer = ComponentStringPersistenceDto.serializer(),
             toDto = ::ComponentStringPersistenceDto,
             toDomain = { it.value },
+        ),
+    )
+    registry.register(
+        definition = ComponentPersistenceDefinition(
+            component = BuiltInPlayerComponents.WINNER_HAND,
+            serializer = WinnerHandPersistenceDto.serializer(),
+            toDto = { WinnerHandPersistenceDto(it.pose.name, it.audience.name) },
+            toDomain = { WinnerHand(WinnerHandPose.valueOf(it.pose), WinnerHandAudience.valueOf(it.audience)) },
         ),
     )
     registry.register(

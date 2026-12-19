@@ -480,6 +480,8 @@ class RoundConclusionFollowUp(
         // 「結算提供多少資訊」由 settlementDetail 決定；「是否暫停其他玩家」由 roundContinues 與平台
         // 決定（見 WinPresentationRequest KDoc），兩者互不牽連。
         val detail = continuing?.settlementDetail ?: ContinuingWinSettlementDetail.WINNER_DETAILS
+        // 本局繼續時，自摸、榮和與搶槓是否倒牌照規則回報的設定；規則選擇直接成立的和牌照該規則選擇自己的決定。
+        val reveals = if (continuing == null || presentation.fromRuleDecision) presentation.celebration.revealsWinnerHands else continuing.revealsWinnerHands
         return presenting(gameId, WIN_PRESENTATION_STEP) {
             presentationPublisher.publishWinPresentation(
                 gameId = gameId,
@@ -489,9 +491,15 @@ class RoundConclusionFollowUp(
                 request = WinPresentationRequest(
                     winnerPlayerIds = presentation.winnerPlayerIds,
                     // 胡牌呈現在任何模式下都完整提供（見 ContinuingWinSettlementDetail KDoc）；模式只決定結算提供的資訊範圍。
-                    celebration = presentation.celebration,
+                    celebration = presentation.celebration.copy(revealsWinnerHands = reveals),
                     settlement = presentation.settlement.copy(
                         includesWinnerDetails = detail == ContinuingWinSettlementDetail.WINNER_DETAILS,
+                        // 不倒牌時結算也不列出贏家的手牌，與規則選擇不倒牌的和牌相同。
+                        winners = if (reveals) {
+                            presentation.settlement.winners
+                        } else {
+                            presentation.settlement.winners.map { it.copy(standingTileIds = emptyList(), melds = emptyList()) }
+                        },
                     ),
                     roundContinues = continuing != null,
                 ),

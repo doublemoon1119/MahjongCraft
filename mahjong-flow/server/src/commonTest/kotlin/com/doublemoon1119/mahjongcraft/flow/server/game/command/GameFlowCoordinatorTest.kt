@@ -161,6 +161,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.WinSettlementResult
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.table.BuiltInPlayerComponents
 import com.doublemoon1119.mahjongcraft.logic.table.ForcedRoundEndValue
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
@@ -2732,6 +2733,25 @@ class GameFlowCoordinatorTest {
         )
     }
 
+    /** 規則回報不倒牌時，自摸也不倒牌，結算不列贏家的手牌，贏家身上記下演出之後的擺法。 */
+    @Test
+    fun `test continuing win without reveal keeps the winner hand standing`() = runTest {
+        val winnerId = Uuid.random()
+        val fixtures = runContinuingWinTsumo(
+            winnerId = winnerId,
+            otherId = Uuid.random(),
+            winningTile = FakeIdentifiedTileFactory.create(Tile.Honor.Red),
+            settlementDetail = ContinuingWinSettlementDetail.WINNER_DETAILS,
+            revealsWinnerHands = false,
+        )
+
+        val published = fixtures.presentationPublisher.getPublishedWinPresentations(gameId).single()
+        assertFalse(published.celebration.revealsWinnerHands)
+        assertTrue(published.settlement.winners.all { it.standingTileIds.isEmpty() && it.melds.isEmpty() })
+        val winner = fixtures.gameRepo.getTableState(gameId)!!.players.single { it.id == winnerId }
+        assertNotNull(winner.components[BuiltInPlayerComponents.WINNER_HAND])
+    }
+
     // 234m 567m 234p 567p 5s（斷么九，13 張立牌）——一般役，**不是**役滿，因此不會有 showcase cue。
     private val tanyaoTiles = listOf(
         Tile.Numeric(Tile.Suit.Character, 2), Tile.Numeric(Tile.Suit.Character, 3), Tile.Numeric(Tile.Suit.Character, 4),
@@ -2827,11 +2847,13 @@ class GameFlowCoordinatorTest {
      * 每次胡牌都判定本局繼續的續局 registry：本次贏家完成，輪到第一位仍在局中的其他玩家。
      *
      * @param settlementDetail 結算要求保留的明細範圍。
+     * @param revealsWinnerHands 回報的胡牌當下是否倒牌。
      * @param ruleModuleId 套用的規則模組，未提供時為內建日麻模組。
      * @return 已凍結的續局 registry。
      */
     private fun continuingWinRegistry(
         settlementDetail: ContinuingWinSettlementDetail,
+        revealsWinnerHands: Boolean = true,
         ruleModuleId: String = MahjongModuleRegistryImpl().also(::registerBundledRuleModules).getModule(RiichiRuleConfig()).id,
     ): WinRoundContinuationResolverRegistry {
         return WinRoundContinuationResolverRegistry().apply {
@@ -2853,6 +2875,7 @@ class GameFlowCoordinatorTest {
                             newlyFinishedPlayerIds = context.winnerPlayerIds,
                             nextPlayerId = nextActive.id,
                             settlementDetail = settlementDetail,
+                            revealsWinnerHands = revealsWinnerHands,
                         )
                     }
                 },
@@ -2870,6 +2893,7 @@ class GameFlowCoordinatorTest {
      * @param settlementDetail 結算要求保留的明細範圍。
      * @param handTiles 不含和牌張的立牌牌種。
      * @param ruleDecisionResolvers 規則選擇的解析器。預設沒有任何規則選擇。
+     * @param revealsWinnerHands 規則回報的胡牌當下是否倒牌。
      * @return 自摸及續局指令套用後的測試環境。
      */
     private suspend fun runContinuingWinTsumo(
@@ -2879,8 +2903,9 @@ class GameFlowCoordinatorTest {
         settlementDetail: ContinuingWinSettlementDetail,
         handTiles: List<Tile> = daisangenTiles,
         ruleDecisionResolvers: RuleDecisionResolverRegistry = RuleDecisionResolverRegistry().apply { freeze() },
+        revealsWinnerHands: Boolean = true,
     ): Fixtures {
-        val fixtures = continuingWinFixtures(winnerId, otherId, winningTile, settlementDetail, handTiles, ruleDecisionResolvers)
+        val fixtures = continuingWinFixtures(winnerId, otherId, winningTile, settlementDetail, handTiles, ruleDecisionResolvers, revealsWinnerHands)
         val result = fixtures.coordinator.dispatchThenDrive(gameId, winnerId, GameCommand.Tsumo)
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         return fixtures
@@ -2895,6 +2920,7 @@ class GameFlowCoordinatorTest {
      * @param settlementDetail 結算要求保留的明細範圍。
      * @param handTiles 不含和牌張的立牌牌種。
      * @param ruleDecisionResolvers 規則選擇的解析器。預設沒有任何規則選擇。
+     * @param revealsWinnerHands 規則回報的胡牌當下是否倒牌。
      * @return 輪到 [winnerId] 自摸的測試環境。
      */
     private fun continuingWinFixtures(
@@ -2904,8 +2930,12 @@ class GameFlowCoordinatorTest {
         settlementDetail: ContinuingWinSettlementDetail,
         handTiles: List<Tile> = daisangenTiles,
         ruleDecisionResolvers: RuleDecisionResolverRegistry = RuleDecisionResolverRegistry().apply { freeze() },
+        revealsWinnerHands: Boolean = true,
     ): Fixtures {
-        val fixtures = Fixtures(winRoundContinuationResolverRegistry = continuingWinRegistry(settlementDetail), ruleDecisionResolvers = ruleDecisionResolvers)
+        val fixtures = Fixtures(
+            winRoundContinuationResolverRegistry = continuingWinRegistry(settlementDetail, revealsWinnerHands),
+            ruleDecisionResolvers = ruleDecisionResolvers,
+        )
         val winner = FakeMahjongPlayerFactory.create(
             id = winnerId,
             initialSeat = Wind.EAST,

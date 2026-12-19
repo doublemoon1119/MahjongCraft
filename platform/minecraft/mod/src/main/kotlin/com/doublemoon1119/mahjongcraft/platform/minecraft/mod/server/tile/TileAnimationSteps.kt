@@ -289,9 +289,21 @@ object TileAnimationSteps {
     ): List<AnimationStep<MahjongTilePose>> = HandRevealSteps.laydown(startPose.toSharedPose(), startGameTime, playGroupSound).map { it.toEntityStep() }
 
     /**
-     * 將牌從佇列最後排定的姿態平滑蓋成牌背朝上，例如流局時未公開的手牌，或中途和牌演出後贏家倒下的手牌與翻開的暗槓。
+     * 將牌從佇列最後排定的姿態平滑轉成指定姿態，例如中途和牌演出後贏家的手牌依規則蓋起來、立回來或維持攤開。
      * 從排定的姿態起算，接在同一張牌還沒播完的倒牌或翻牌之後。姿態與動畫步驟一起寫入 entity NBT，重新載入
-     * 世界後會接續尚未完成的旋轉，不會瞬間跳到終點。
+     * 世界後會接續尚未完成的旋轉，不會瞬間跳到終點。已經是該姿態時不排任何步驟。
+     *
+     * @param tile 要轉動的牌 entity。
+     * @param endPose 轉動後的姿態。
+     * @param startGameTime 同組牌共用的絕對開始 tick。
+     * @param playGroupSound 是否為整組播放一次翻牌聲。
+     */
+    fun scheduleTurn(tile: MahjongTileEntity, endPose: TilePose, startGameTime: Long, playGroupSound: Boolean = false) {
+        tile.enqueueAll(HandRevealSteps.turnTo(tile.queuedTilePose.toSharedPose(), endPose, startGameTime, playGroupSound).map { it.toEntityStep() })
+    }
+
+    /**
+     * 將牌從佇列最後排定的姿態平滑蓋成牌背朝上，例如流局時未公開的手牌。與 [scheduleTurn] 轉成 [TilePose.FACE_DOWN] 相同。
      *
      * @param tile 要蓋回牌背的牌 entity。
      * @param startGameTime 同組牌共用的絕對開始 tick。
