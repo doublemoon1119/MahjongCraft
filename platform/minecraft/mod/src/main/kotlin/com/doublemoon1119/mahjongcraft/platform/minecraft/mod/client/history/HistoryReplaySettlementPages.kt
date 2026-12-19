@@ -113,12 +113,14 @@ internal object HistoryReplaySettlementPages {
      *   原因時無法補上，這位玩家不列收付。
      * - 其他結算沒有列出、分數又有變化的玩家，不列收付，只列分數變化。
      * - 合計後只有和牌、放槍或被自摸一項的玩家不列收付。
+     * - 有提供整段的實際分數變化時，分數變化以它為準；收付加起來不等於它的玩家不列收付，例如兩次胡牌之間有槓的即時收付。
      *
      * @param segments 依先後排列的各筆結算。
      * @param reasonIds 規則的收付原因。不知道時為 null。
+     * @param spanChanges 依座位、從第一筆結算之前到最後一筆結算之後的實際分數變化。不知道時為 null，改以各筆結算相加。
      * @return 依座位的合計。
      */
-    fun roundTotal(segments: List<Segment>, reasonIds: SettlementPaymentReasonIds?): Map<Int, TotalRow> {
+    fun roundTotal(segments: List<Segment>, reasonIds: SettlementPaymentReasonIds?, spanChanges: Map<Int, Int>? = null): Map<Int, TotalRow> {
         val seats = segments.flatMap { it.scoreChanges.keys + it.reasons.keys }.distinct().sorted()
         return seats.associateWith { seat ->
             val lines = mutableListOf<HistoryPaymentReasonDto>()
@@ -135,9 +137,11 @@ internal object HistoryReplaySettlementPages {
                 true
             }
             val onlyWin = reasonIds != null && lines.singleOrNull()?.reasonId in reasonIds.winPayments
+            val scoreChange = spanChanges?.get(seat) ?: segments.sumOf { it.scoreChanges[seat] ?: 0 }
+            val reconciles = lines.sumOf { it.amount.toLong() } == scoreChange.toLong()
             TotalRow(
-                scoreChange = segments.sumOf { it.scoreChanges[seat] ?: 0 },
-                reasons = lines.takeIf { itemized && !onlyWin }.orEmpty(),
+                scoreChange = scoreChange,
+                reasons = lines.takeIf { itemized && reconciles && !onlyWin }.orEmpty(),
             )
         }
     }

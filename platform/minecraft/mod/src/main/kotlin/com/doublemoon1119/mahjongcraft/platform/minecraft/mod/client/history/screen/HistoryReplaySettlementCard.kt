@@ -473,9 +473,14 @@ internal class HistoryReplaySettlementCard(
             )
         }
         val finalScores = segments.lastOrNull()?.first?.scoresBySeat.orEmpty()
+        // 整段的實際分數變化：最後的分數減去第一筆結算之前的分數，包含結算之間的即時收付。
+        val first = segments.firstOrNull()?.first
+        val spanChanges = first?.let { outcome ->
+            finalScores.mapValues { (seat, score) -> score - ((outcome.scoresBySeat[seat] ?: score) - (outcome.scoreChangesBySeat[seat] ?: 0)) }
+        }
         outcomeRows.addRoundTotal(
             builder = builder,
-            totals = HistoryReplaySettlementPages.roundTotal(segments.map { it.second }, paymentReasonIds(replay)),
+            totals = HistoryReplaySettlementPages.roundTotal(segments.map { it.second }, paymentReasonIds(replay), spanChanges),
             scores = finalScores,
             actorText = actorText,
             participant = participant,

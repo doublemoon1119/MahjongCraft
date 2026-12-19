@@ -102,6 +102,26 @@ class HistoryReplaySettlementPagesTest {
         assertEquals(TotalRow(2300, listOf(HistoryPaymentReasonDto(WIN, 2000), HistoryPaymentReasonDto("test:honba", 300))), totals[2])
     }
 
+    /** 結算之間有即時收付時，分數變化以整段的實際變化為準，收付加不起來的玩家不列收付。 */
+    @Test
+    fun `a payment between settlements uses the actual change and drops the lines that do not add up`() {
+        val ron = Segment(scoreChanges = mapOf(0 to 8000, 1 to -8000, 2 to 0), reasons = emptyMap(), win = true)
+        val tsumo = Segment(
+            scoreChanges = mapOf(0 to -1000, 1 to -1000, 2 to 2000),
+            reasons = mapOf(0 to listOf(HistoryPaymentReasonDto(SELF_DRAWN_ON, -1000)), 2 to listOf(HistoryPaymentReasonDto(WIN, 2000))),
+            win = true,
+            tsumo = true,
+        )
+        // 兩次胡牌之間第三位玩家收了第一位玩家 500 點。
+        val spanChanges = mapOf(0 to 6500, 1 to -9000, 2 to 2500)
+
+        val totals = HistoryReplaySettlementPages.roundTotal(listOf(ron, tsumo), reasonIds = REASONS, spanChanges = spanChanges)
+
+        assertEquals(TotalRow(6500, emptyList()), totals[0])
+        assertEquals(TotalRow(-9000, listOf(HistoryPaymentReasonDto(DEAL_IN, -8000), HistoryPaymentReasonDto(SELF_DRAWN_ON, -1000))), totals[1])
+        assertEquals(TotalRow(2500, emptyList()), totals[2])
+    }
+
     /** 只贏過一次榮和的玩家與只放槍一次的玩家都不列收付：那一項就是分數變化本身。 */
     @Test
     fun `a single win payment is not listed`() {

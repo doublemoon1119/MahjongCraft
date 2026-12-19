@@ -17,6 +17,7 @@ import kotlin.uuid.Uuid
  *     補回那一筆：收入補和牌，支出在自摸時補被自摸、榮和時補放槍。
  *   - 某筆結算沒有逐筆資料、又不是胡牌結算的玩家，合計時不列收付，只列分數變化。
  *   - 合計後仍只有和牌、放槍或被自摸一筆的玩家不列。
+ *   - 收付加起來不等於合計排行的分數變化的玩家不列，只列分數變化，例如兩次胡牌之間有槓的即時收付。
  * - 較早的胡牌只列贏家詳情；沒有贏家詳情可列的較早胡牌不再單獨顯示，分數照樣算進合計。
  * - 有列出詳情的贏家依序接續編號，面板標題可以標出目前是第幾位、共幾位。
  */
@@ -156,6 +157,8 @@ object RoundEndScoreTotal {
             true
         }
         val onlyWin = lines.singleOrNull()?.reasonId in reasonIds.winPayments
-        (player.playerId to lines.toList()).takeIf { itemized && lines.isNotEmpty() && !onlyWin }
+        val spanChange = player.currentScore.toLong() - segments.first().players.first { it.playerId == player.playerId }.previousScore
+        val reconciles = lines.sumOf { it.amount.toLong() } == spanChange
+        (player.playerId to lines.toList()).takeIf { itemized && reconciles && lines.isNotEmpty() && !onlyWin }
     }.toMap()
 }

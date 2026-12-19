@@ -51,6 +51,20 @@ class RoundEndScoreTotalTest {
         )
     }
 
+    /** 兩次胡牌之間有即時收付（例如槓）時，收付加起來不等於合計分數變化的玩家只列分數變化，不列收付。 */
+    @Test
+    fun `a payment between wins leaves the affected players without lines`() {
+        val first = win(before = listOf(25, 25, 25, 25), after = listOf(33, 17, 25, 25))
+        // 兩次胡牌之間第三位玩家收了第四位玩家 2 點的槓錢。
+        val second = win(before = listOf(33, 17, 27, 23), after = listOf(29, 13, 39, 19))
+
+        val (_, total) = RoundEndScoreTotal.ofWins(listOf(first), second, REASONS)
+
+        assertEquals(listOf(25, 25, 25, 25), total.ranking.players.map { it.previousScore })
+        assertEquals(listOf(29, 13, 39, 19), total.ranking.players.map { it.currentScore })
+        assertEquals(setOf(players[0], players[1]), total.paymentReasonsByPlayerId.keys)
+    }
+
     /** 榮和時沒列出的支出補成放槍。 */
     @Test
     fun `an unlisted ron payment is a deal-in`() {
