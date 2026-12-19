@@ -21,7 +21,9 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.text.Riic
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.text.RiichiTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.text.RiichiYakuTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.text.SichuanFanTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.text.SichuanShowcaseTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.text.SichuanTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.text.TaiwanShowcaseTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.text.TaiwanTaiTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.text.TaiwanTranslationKeys
 import kotlinx.serialization.json.JsonObject
@@ -145,8 +147,8 @@ class MinecraftLanguageFilesTest {
         "mahjongcraft.taiwan.rule_catalogue.basics.schedule.description" to 5,
     )
 
-    /** 日麻役滿 showcase translation key 的命名空間前綴。 */
-    private val showcasePrefix = "mahjongcraft.riichi.showcase."
+    /** 內建規則 showcase translation key 的命名空間前綴。 */
+    private val showcasePrefixes = listOf("mahjongcraft.riichi.showcase.", "mahjongcraft.taiwan.showcase.", "mahjongcraft.sichuan.showcase.")
 
     /** 日麻役種 translation key 的命名空間前綴。 */
     private val yakuPrefix = "mahjongcraft.riichi.yaku."
@@ -232,10 +234,10 @@ class MinecraftLanguageFilesTest {
     @Test
     fun `language showcase keys match the production showcase key schema`() {
         locales.forEach { locale ->
-            val showcaseKeys = loadTranslations(locale).keys.filterTo(mutableSetOf()) { it.startsWith(showcasePrefix) }
+            val showcaseKeys = loadTranslations(locale).keys.filterTo(mutableSetOf()) { key -> showcasePrefixes.any(key::startsWith) }
 
             assertEquals(
-                expected = RiichiShowcaseTranslationKeys.ALL,
+                expected = RiichiShowcaseTranslationKeys.ALL + TaiwanShowcaseTranslationKeys.ALL + SichuanShowcaseTranslationKeys.ALL,
                 actual = showcaseKeys,
                 message = "$locale showcase keys do not match the production showcase schema",
             )

@@ -5,7 +5,9 @@ import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.OpponentModelDefiniti
 import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.ExtensionGameActionAiRegistrar
 import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.OpponentModelRegistrar
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.WinCelebrationCueResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.api.registration.v0.WinCelebrationCueResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.ExtensionGameActionCommandFactoryDefinition
@@ -35,6 +37,7 @@ import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.rules.taiwan.ai.TaiwanOpponentModel
 import com.doublemoon1119.mahjongcraft.rules.taiwan.ai.TaiwanReadyDeclarationAiHandler
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanDeclareReadyCommand
+import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinCelebrationCueResolver
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.server.TaiwanFlowerRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.server.TaiwanFourKansResolver
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.server.TaiwanFourWindsResolver
@@ -148,6 +151,10 @@ object TaiwanMahjongExtension : MahjongExtension {
 
     override fun registerWinSettlementDetailResolvers(registry: WinSettlementDetailResolverRegistrar) {
         registry.register(WinSettlementDetailResolverDefinition(TaiwanRuleModuleIds.TAIWAN, TaiwanWinSettlementDetailResolver))
+    }
+
+    override fun registerWinCelebrationCueResolvers(registry: WinCelebrationCueResolverRegistrar) {
+        registry.register(WinCelebrationCueResolverDefinition(TaiwanRuleModuleIds.TAIWAN, TaiwanWinCelebrationCueResolver))
     }
 
     /** 登記固定的四槓流局與可選的四風連打判定。 */

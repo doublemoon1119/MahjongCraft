@@ -5,7 +5,9 @@ import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.RuleDecisionAiDefinit
 import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.OpponentModelRegistrar
 import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.RuleDecisionAiRegistrar
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.WinCelebrationCueResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.api.registration.v0.WinCelebrationCueResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.WinSettlementDetailResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.v0.RuleDecisionResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.v0.WinRoundContinuationResolverRegistrar
@@ -22,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.rules.sichuan.ai.SichuanOpponentModel
 import com.doublemoon1119.mahjongcraft.rules.sichuan.ai.SichuanRuleDecisionAi
+import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.SichuanWinCelebrationCueResolver
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanWinContinuationResolver
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanWinSettlementDetailResolver
@@ -83,6 +86,10 @@ object SichuanMahjongExtension : MahjongExtension {
 
     override fun registerWinSettlementDetailResolvers(registry: WinSettlementDetailResolverRegistrar) {
         registry.register(WinSettlementDetailResolverDefinition(SichuanRuleModuleIds.SICHUAN, SichuanWinSettlementDetailResolver))
+    }
+
+    override fun registerWinCelebrationCueResolvers(registry: WinCelebrationCueResolverRegistrar) {
+        registry.register(WinCelebrationCueResolverDefinition(SichuanRuleModuleIds.SICHUAN, SichuanWinCelebrationCueResolver))
     }
 
     override fun registerWinRoundContinuationResolvers(registry: WinRoundContinuationResolverRegistrar) {

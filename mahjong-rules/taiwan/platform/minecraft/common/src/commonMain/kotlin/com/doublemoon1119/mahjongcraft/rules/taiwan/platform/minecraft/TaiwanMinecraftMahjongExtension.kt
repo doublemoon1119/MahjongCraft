@@ -30,6 +30,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.Ta
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TileDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TileEmojiRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TileLabelRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.WinCelebrationShowcaseRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.WinSettlementPresentationTemplateRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.rule.v0.RuleModuleDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.BuiltInExhaustiveDrawReasonTranslationKeys
@@ -209,6 +210,10 @@ object TaiwanMinecraftMahjongExtension : MinecraftMahjongExtension {
     override fun registerRoundOutcomeDisplayNames(registry: RoundOutcomeDisplayNameRegistrar) {
         registry.register(RoundOutcomeDisplayNameDefinition(TaiwanRoundOutcomeIds.EIGHT_FLOWERS, TaiwanTranslationKeys.OUTCOME_EIGHT_FLOWERS))
         registry.register(RoundOutcomeDisplayNameDefinition(TaiwanRoundOutcomeIds.SEVEN_FLOWERS, TaiwanTranslationKeys.OUTCOME_SEVEN_FLOWERS))
+    }
+
+    override fun registerWinCelebrationShowcases(registry: WinCelebrationShowcaseRegistrar) {
+        taiwanWinCelebrationShowcases().forEach(registry::register)
     }
 
     override fun registerWinSettlementPresentationTemplates(registry: WinSettlementPresentationTemplateRegistrar) {

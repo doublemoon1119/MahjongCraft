@@ -31,6 +31,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.Ru
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RuleDecisionDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RuleModuleDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TableTileLayoutProfileRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.WinCelebrationShowcaseRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.WinSettlementPresentationTemplateRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.rule.v0.RuleModuleDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.BuiltInExhaustiveDrawReasonTranslationKeys
@@ -177,6 +178,10 @@ object SichuanMinecraftMahjongExtension : MinecraftMahjongExtension {
                 ),
             ),
         )
+    }
+
+    override fun registerWinCelebrationShowcases(registry: WinCelebrationShowcaseRegistrar) {
+        sichuanWinCelebrationShowcases().forEach(registry::register)
     }
 
     override fun registerWinSettlementPresentationTemplates(registry: WinSettlementPresentationTemplateRegistrar) {
