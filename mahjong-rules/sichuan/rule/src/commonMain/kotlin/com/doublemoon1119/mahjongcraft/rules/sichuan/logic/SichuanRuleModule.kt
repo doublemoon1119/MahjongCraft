@@ -123,6 +123,9 @@ class SichuanRuleModule(
     /** 建立四川麻將的合法動作判定器。 */
     override fun createLegalActionValidator(): SichuanLegalActionValidator = SichuanLegalActionValidator(config)
 
+    /** 建立四川麻將的聽牌分析器，供聽牌提示使用。 */
+    override fun createDiscardReadinessAnalyzer(): SichuanDiscardReadinessAnalyzer = SichuanDiscardReadinessAnalyzer(config)
+
     /** 和過牌、手牌已鎖住時強制打開自動摸切：只剩打剛摸的牌可做時自動打，能和或能槓時照常詢問。 */
     override fun forcedAutomaticControlIds(tableState: TableState, player: MahjongPlayer): Set<String> = if (SichuanWinnerHandLock.isLocked(config, tableState, player)) setOf(BuiltInAutomaticControlIds.AUTO_TSUMOGIRI) else emptySet()
 

@@ -14,11 +14,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.BuiltInGa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.GameActionSoundDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileFaceRange
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.standardAssetKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionStatusDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PublicPlayerIndicatorDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.SichuanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanRuleDecisionResolver
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.SichuanDiscardReadinessAnalyzer
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanAfterWin
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPublicIndicatorIds
@@ -36,6 +38,19 @@ import kotlin.test.assertTrue
 
 /** 驗證四川麻將在 Minecraft 登記的開局選擇名稱、結算番種文字與設定畫面的玩法。 */
 class SichuanMinecraftMahjongExtensionTest {
+    /** 聽牌提示的每個四川麻將狀態都有名稱。 */
+    @Test
+    fun `every readiness status has a name`() {
+        val registry = DecisionStatusDisplayNameRegistryImpl().apply { SichuanMinecraftMahjongExtension.registerDecisionStatusDisplayNames(this) }
+
+        listOf(
+            SichuanDiscardReadinessAnalyzer.StatusIds.PASSED_WIN to SichuanTranslationKeys.HUD_PASSED_WIN,
+            SichuanDiscardReadinessAnalyzer.StatusIds.WIN_TSUMO_ONLY to SichuanTranslationKeys.HUD_WIN_TSUMO_ONLY,
+            SichuanDiscardReadinessAnalyzer.StatusIds.WIN_BELOW_MINIMUM to SichuanTranslationKeys.HUD_WIN_BELOW_MINIMUM,
+            SichuanDiscardReadinessAnalyzer.StatusIds.WIN_NOT_AVAILABLE to SichuanTranslationKeys.HUD_WIN_NOT_AVAILABLE,
+        ).forEach { (statusId, key) -> assertEquals(expected = key, actual = registry.find(SichuanRuleModuleIds.SICHUAN, statusId)) }
+    }
+
     /** 碰、槓、胡牌與自摸各有一段宣告語音；四川麻將不能吃牌，也沒有宣告聽牌，所以只有這四段。 */
     @Test
     fun `pon, kan, ron and tsumo have a voice`() {

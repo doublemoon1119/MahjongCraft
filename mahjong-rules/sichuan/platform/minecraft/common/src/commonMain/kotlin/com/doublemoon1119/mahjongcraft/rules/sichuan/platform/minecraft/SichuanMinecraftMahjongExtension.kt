@@ -10,12 +10,14 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.GameActi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.v0.AutomaticControlDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.v0.AutomaticControlRuleDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.v0.BuiltInAutomaticControlDisplayOrders
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.decision.v0.DecisionStatusDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.decision.v0.RuleDecisionDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.extension.v0.MinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.history.v0.HistoryTileAreaDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PublicPlayerIndicatorDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PublicPlayerIndicatorDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.AutomaticControlDisplayRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.DecisionStatusDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.ExhaustiveDrawReasonDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.GameAchievementResolverRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.GameActionSoundPresentationRegistrar
@@ -57,6 +59,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileFaceRa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.standardAssetKey
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.SichuanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanRuleDecisionResolver
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.SichuanDiscardReadinessAnalyzer
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPublicIndicatorIds
@@ -184,6 +187,18 @@ object SichuanMinecraftMahjongExtension : MinecraftMahjongExtension {
         }
         registry.register(WinSettlementDetailTextFormatterDefinition(SichuanWinSettlementIds.FAN_FIELD, SichuanWinSettlementDetailTexts.fanText))
         registry.register(WinSettlementDetailTextFormatterDefinition(SichuanWinSettlementIds.FAN_TOTAL_FIELD, SichuanWinSettlementDetailTexts.fanTotalText))
+    }
+
+    /** 聽牌提示中四川麻將的和牌資格與放過和牌狀態。 */
+    override fun registerDecisionStatusDisplayNames(registry: DecisionStatusDisplayNameRegistrar) {
+        listOf(
+            SichuanDiscardReadinessAnalyzer.StatusIds.PASSED_WIN to SichuanTranslationKeys.HUD_PASSED_WIN,
+            SichuanDiscardReadinessAnalyzer.StatusIds.WIN_TSUMO_ONLY to SichuanTranslationKeys.HUD_WIN_TSUMO_ONLY,
+            SichuanDiscardReadinessAnalyzer.StatusIds.WIN_BELOW_MINIMUM to SichuanTranslationKeys.HUD_WIN_BELOW_MINIMUM,
+            SichuanDiscardReadinessAnalyzer.StatusIds.WIN_NOT_AVAILABLE to SichuanTranslationKeys.HUD_WIN_NOT_AVAILABLE,
+        ).forEach { (statusId, translationKey) ->
+            registry.register(DecisionStatusDisplayNameDefinition(SichuanRuleModuleIds.SICHUAN, statusId, translationKey))
+        }
     }
 
     /** 登記四川麻將碰、槓、胡牌與自摸的宣告語音。四川麻將不能吃牌，也沒有宣告聽牌。 */

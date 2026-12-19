@@ -58,19 +58,30 @@ internal class SichuanWinEvaluation(config: SichuanRuleConfig) {
      * @return 番數。這張牌湊不成和牌時為 0。
      */
     fun evaluateWait(tableState: TableState, player: MahjongPlayer, waitingTile: IdentifiedTile): Int {
-        val value = handValueCalculator.calculate(
-            context = contextCalculator.calculate(
-                input = SichuanHandValueContextCalculator.Input(
-                    tableState = tableState,
-                    player = player,
-                    incomingTile = waitingTile,
-                    isTsumo = false,
-                    situation = SichuanWinSituation(),
-                ),
-            ),
-        )
+        val value = evaluateWaitValue(tableState = tableState, player = player, waitingTile = waitingTile, isTsumo = false)
         return if (value.isWinningHand) value.totalFan else 0
     }
+
+    /**
+     * 計算聽的一張牌以自摸或和別人的牌和下時的計番結果，不計槓上開花、槓上炮、搶槓、海底等和牌當下的情境。
+     *
+     * @param tableState 目前桌況。
+     * @param player 聽牌的玩家。
+     * @param waitingTile 聽的牌。
+     * @param isTsumo 是否以自摸和下。
+     * @return 計番結果。
+     */
+    fun evaluateWaitValue(tableState: TableState, player: MahjongPlayer, waitingTile: IdentifiedTile, isTsumo: Boolean): SichuanHandValueResult = handValueCalculator.calculate(
+        context = contextCalculator.calculate(
+            input = SichuanHandValueContextCalculator.Input(
+                tableState = tableState,
+                player = player,
+                incomingTile = waitingTile,
+                isTsumo = isTsumo,
+                situation = SichuanWinSituation(),
+            ),
+        ),
+    )
 
     /**
      * 依桌況判斷槓上開花、槓上炮、搶槓、海底與天胡、地胡。

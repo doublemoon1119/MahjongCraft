@@ -86,6 +86,18 @@ object SichuanTranslationKeys {
     /** 自動拒絕鳴牌的說明，只提碰與明槓。 */
     const val AUTOMATIC_CONTROL_DECLINE_CALLS_DESCRIPTION: String = "mahjongcraft.sichuan.automatic_control.decline_calls.description"
 
+    /** 聽牌提示：放過和牌後到下次摸牌前的狀態。 */
+    const val HUD_PASSED_WIN: String = "mahjongcraft.sichuan.hud.passed_win"
+
+    /** 聽牌提示：這張等待牌目前只能自摸。 */
+    const val HUD_WIN_TSUMO_ONLY: String = "mahjongcraft.sichuan.hud.win_availability.tsumo_only"
+
+    /** 聽牌提示：牌型成立但未達最低番數。 */
+    const val HUD_WIN_BELOW_MINIMUM: String = "mahjongcraft.sichuan.hud.win_availability.below_minimum"
+
+    /** 聽牌提示：目前不能用這張牌和牌。 */
+    const val HUD_WIN_NOT_AVAILABLE: String = "mahjongcraft.sichuan.hud.win_availability.not_available"
+
     /** 本物件列出的全部 key，語系檔必須提供。 */
     val ALL: Set<String> = setOf(
         RULE_NAME,
@@ -116,5 +128,9 @@ object SichuanTranslationKeys {
         HISTORY_TILE_AREA_WON_TILES,
         SETTLEMENT_FAN_COUNT,
         SETTLEMENT_FAN_CAP,
+        HUD_PASSED_WIN,
+        HUD_WIN_TSUMO_ONLY,
+        HUD_WIN_BELOW_MINIMUM,
+        HUD_WIN_NOT_AVAILABLE,
     )
 }
