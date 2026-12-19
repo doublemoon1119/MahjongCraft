@@ -165,5 +165,9 @@
   "mahjongcraft.sichuan.void_suit.bamboo": "索子",
   "mahjongcraft.sichuan.void_suit.character": "萬子",
   "mahjongcraft.sichuan.void_suit.dot": "筒子",
-  "mahjongcraft.sichuan.void_suit.indicator": "欠け"
+  "mahjongcraft.sichuan.void_suit.indicator": "欠け",
+  "subtitles.mahjongcraft.voice.sichuan.hu": "和了を宣言",
+  "subtitles.mahjongcraft.voice.sichuan.kan": "カンを宣言",
+  "subtitles.mahjongcraft.voice.sichuan.pon": "ポンを宣言",
+  "subtitles.mahjongcraft.voice.sichuan.tsumo": "ツモを宣言"
 }

@@ -18,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PublicPl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.AutomaticControlDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.ExhaustiveDrawReasonDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.GameAchievementResolverRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.GameActionSoundPresentationRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.GameActionVocabularyRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.GameConfigPresentationRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.HistoryTileSetAsideDisplayRegistrar
@@ -37,6 +38,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.Exha
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementDetailTextFormatterDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementPresentationFieldProviderDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementRuleTemplateBindingDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.BuiltInGameActionSoundIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.GameActionSoundDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.GameActionSoundPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.BuiltInRoundInfoLineKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLine
@@ -180,6 +184,18 @@ object SichuanMinecraftMahjongExtension : MinecraftMahjongExtension {
         }
         registry.register(WinSettlementDetailTextFormatterDefinition(SichuanWinSettlementIds.FAN_FIELD, SichuanWinSettlementDetailTexts.fanText))
         registry.register(WinSettlementDetailTextFormatterDefinition(SichuanWinSettlementIds.FAN_TOTAL_FIELD, SichuanWinSettlementDetailTexts.fanTotalText))
+    }
+
+    /** 登記四川麻將碰、槓、胡牌與自摸的宣告語音。四川麻將不能吃牌，也沒有宣告聽牌。 */
+    override fun registerGameActionSounds(registry: GameActionSoundPresentationRegistrar) {
+        listOf(
+            BuiltInGameActionSoundIds.PON to SichuanGameActionVoiceSoundIds.PON,
+            BuiltInGameActionSoundIds.KAN to SichuanGameActionVoiceSoundIds.KAN,
+            BuiltInGameActionSoundIds.RON to SichuanGameActionVoiceSoundIds.HU,
+            BuiltInGameActionSoundIds.TSUMO to SichuanGameActionVoiceSoundIds.TSUMO,
+        ).forEach { (actionId, soundId) ->
+            registry.register(GameActionSoundDefinition(SichuanRuleModuleIds.SICHUAN, actionId, GameActionSoundPresentation(soundId)))
+        }
     }
 
     /** 依正式結算的番種判定四川麻將專屬進度。 */

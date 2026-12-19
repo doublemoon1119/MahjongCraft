@@ -165,5 +165,9 @@
   "mahjongcraft.sichuan.void_suit.bamboo": "缺條",
   "mahjongcraft.sichuan.void_suit.character": "缺萬",
   "mahjongcraft.sichuan.void_suit.dot": "缺筒",
-  "mahjongcraft.sichuan.void_suit.indicator": "缺"
+  "mahjongcraft.sichuan.void_suit.indicator": "缺",
+  "subtitles.mahjongcraft.voice.sichuan.hu": "宣告胡牌",
+  "subtitles.mahjongcraft.voice.sichuan.kan": "宣告槓牌",
+  "subtitles.mahjongcraft.voice.sichuan.pon": "宣告碰牌",
+  "subtitles.mahjongcraft.voice.sichuan.tsumo": "宣告自摸"
 }

@@ -165,5 +165,9 @@
   "mahjongcraft.sichuan.void_suit.bamboo": "Bamboo",
   "mahjongcraft.sichuan.void_suit.character": "Characters",
   "mahjongcraft.sichuan.void_suit.dot": "Dots",
-  "mahjongcraft.sichuan.void_suit.indicator": "Void"
+  "mahjongcraft.sichuan.void_suit.indicator": "Void",
+  "subtitles.mahjongcraft.voice.sichuan.hu": "Win declared",
+  "subtitles.mahjongcraft.voice.sichuan.kan": "Kong declared",
+  "subtitles.mahjongcraft.voice.sichuan.pon": "Pon declared",
+  "subtitles.mahjongcraft.voice.sichuan.tsumo": "Self-draw declared"
 }

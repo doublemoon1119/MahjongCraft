@@ -4,11 +4,14 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailEntry
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuantity
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.GameActionSoundPresentationRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.EntryEmphasis
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.ExhaustiveDrawSettlementStatusLabels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationValue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.BuiltInGameActionSoundIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.GameActionSoundDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileFaceRange
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.standardAssetKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionDisplayNameRegistryImpl
@@ -20,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanAfterWi
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPublicIndicatorIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.scoring.SichuanFanType
 import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.text.SichuanFanTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.text.SichuanGameConfigTranslationKeys
@@ -32,6 +36,31 @@ import kotlin.test.assertTrue
 
 /** 驗證四川麻將在 Minecraft 登記的開局選擇名稱、結算番種文字與設定畫面的玩法。 */
 class SichuanMinecraftMahjongExtensionTest {
+    /** 碰、槓、胡牌與自摸各有一段宣告語音；四川麻將不能吃牌，也沒有宣告聽牌，所以只有這四段。 */
+    @Test
+    fun `pon, kan, ron and tsumo have a voice`() {
+        val definitions = mutableListOf<GameActionSoundDefinition>()
+        SichuanMinecraftMahjongExtension.registerGameActionSounds(
+            registry = object : GameActionSoundPresentationRegistrar {
+                override val registrationKeys: Set<String> get() = emptySet()
+                override val isFrozen: Boolean get() = false
+
+                override fun register(definition: GameActionSoundDefinition) {
+                    definitions += definition
+                }
+            },
+        )
+
+        val expected = mapOf(
+            BuiltInGameActionSoundIds.PON to SichuanGameActionVoiceSoundIds.PON,
+            BuiltInGameActionSoundIds.KAN to SichuanGameActionVoiceSoundIds.KAN,
+            BuiltInGameActionSoundIds.RON to SichuanGameActionVoiceSoundIds.HU,
+            BuiltInGameActionSoundIds.TSUMO to SichuanGameActionVoiceSoundIds.TSUMO,
+        )
+        assertEquals(expected, definitions.associate { it.actionId to it.presentation.soundId })
+        assertTrue(definitions.all { it.ruleModuleId == SichuanRuleModuleIds.SICHUAN })
+    }
+
     /** 換三張、定缺兩個步驟都有名稱與說明，三種定缺花色都有名稱。 */
     @Test
     fun `every opening step and void suit option has a name`() {
