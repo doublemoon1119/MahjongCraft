@@ -7,7 +7,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.Worl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexFormat
-import java.util.concurrent.CopyOnWriteArrayList
 import net.minecraft.client.Camera
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
@@ -45,6 +44,7 @@ import net.neoforged.neoforge.client.gui.VanillaGuiLayers
 import net.neoforged.neoforge.common.NeoForge
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * 以 NeoForge 的事件匯流排實作 [ClientEvents]。
