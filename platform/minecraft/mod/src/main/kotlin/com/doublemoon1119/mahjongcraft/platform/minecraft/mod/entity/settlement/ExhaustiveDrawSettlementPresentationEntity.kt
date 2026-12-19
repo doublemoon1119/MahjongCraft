@@ -256,8 +256,19 @@ class ExhaustiveDrawSettlementPresentationEntity(
          * @param players 結算玩家快照。
          * @return 有等待牌資訊時的雙階段長度，否則為排行榜單階段長度，加上明細多留的時間。
          */
-        fun durationTicks(players: List<ExhaustiveDrawSettlementPlayerSnapshot>): Long = SettlementBreakdownTiming.extraTicks(players.any { it.paymentReasons.isNotEmpty() }) +
+        fun durationTicks(players: List<ExhaustiveDrawSettlementPlayerSnapshot>): Long = SettlementBreakdownTiming.extraTicks(breakdownTurnOrder(players).map { it.second }) +
             if (players.any { it.waitingTileAssetKeys.isNotEmpty() }) DURATION_TICKS else RANKING_ONLY_DURATION_TICKS
+
+        /**
+         * 依明細輪流展開的順序（最後名次）排列的玩家與明細行數。
+         *
+         * @param players 結算玩家快照。
+         * @return 依最後名次排列的玩家識別碼與明細行數。
+         */
+        fun breakdownTurnOrder(players: List<ExhaustiveDrawSettlementPlayerSnapshot>): List<Pair<String, Int>> = players.sortedBy { it.currentRank }.map { it.playerId to it.paymentReasons.size }
+
+        /** 舞台在桌面上方的高度。 */
+        const val STAGE_HEIGHT_ABOVE_TABLE = 1.4
 
         /**
          * 依玩家列 index 計算逐列出現時間，renderer 與 server 音效共用。

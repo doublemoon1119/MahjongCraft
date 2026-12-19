@@ -99,7 +99,7 @@ class ExhaustiveDrawSettlementPresentationScheduler(
                 players = playerSnapshots,
                 afterWins = request.afterWins,
             )
-            moveTo(placement.x, placement.y + STAGE_HEIGHT_OFFSET, placement.z, placement.yaw, 0f)
+            moveTo(placement.x, placement.y + ExhaustiveDrawSettlementPresentationEntity.STAGE_HEIGHT_ABOVE_TABLE, placement.z, placement.yaw, 0f)
         }
         if (!spawnGateway.spawn(world, stage, "exhaustive-draw-settlement", tableId)) return null
         val endGameTime = startGameTime + ExhaustiveDrawSettlementPresentationEntity.durationTicks(playerSnapshots)
@@ -149,9 +149,5 @@ class ExhaustiveDrawSettlementPresentationScheduler(
         }
         overlays.hideUntilRemoved(world, tableId, matchId, controllerPos)
         return endGameTime
-    }
-
-    private companion object {
-        const val STAGE_HEIGHT_OFFSET = 1.4
     }
 }

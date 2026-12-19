@@ -4,7 +4,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelBreakdownStyle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.SettlementBreakdownTiming
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.SettlementBreakdownFocus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.SettlementPaymentReasonSnapshot
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.ChatFormatting
@@ -100,7 +100,7 @@ internal object SettlementPaymentBreakdown {
      * 明細目前佔用的高度。
      *
      * @param lineCount 明細行數。
-     * @param expansion 展開進度，見 [SettlementBreakdownTiming.expansion]。
+     * @param expansion 展開程度，0 為收起、1 為全部展開，見 [SettlementBreakdownFocus]。
      * @return 高度。
      */
     fun height(lineCount: Int, expansion: Float): Float = lineCount * LINE_HEIGHT * expansion
@@ -131,7 +131,7 @@ internal object SettlementPaymentBreakdown {
      * @param lines 這位玩家的明細。
      * @param nameLeftX 名稱欄左界。
      * @param columns 明細的水平位置。
-     * @param expansion 展開進度，見 [SettlementBreakdownTiming.expansion]。
+     * @param expansion 展開程度，0 為收起、1 為全部展開，見 [SettlementBreakdownFocus]。
      * @param rowAlpha 這一列的不透明度。
      * @param matrices 目前的模型矩陣，原點在名稱那一行。
      * @param consumers 文字頂點緩衝。

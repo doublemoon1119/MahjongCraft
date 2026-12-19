@@ -107,8 +107,7 @@ class WinSettlementPresentationEntity(
         entityData.set(START_GAME_TIME, startGameTime)
         entityData.set(REVEAL_TIMING, encodeRevealTiming(revealTiming))
         entityData.set(CUSTOM_SOUND_CUES, encodeSoundCues(customSoundCues))
-        val hasBreakdown = rankings.any { it.paymentReasons.isNotEmpty() }
-        val duration = durationTicks(winners, revealTiming, scoreRevealDelayTicks(layoutOf(templateKey)), hasBreakdown, rankings.isNotEmpty())
+        val duration = durationTicks(winners, revealTiming, scoreRevealDelayTicks(layoutOf(templateKey)), breakdownLineCounts(rankings), rankings.isNotEmpty())
         entityData.set(END_GAME_TIME, startGameTime + duration)
         entityData.set(OUTCOME_ID, outcomeId)
         entityData.set(TEMPLATE_KEY, templateKey)
@@ -171,7 +170,7 @@ class WinSettlementPresentationEntity(
      *
      * @return 排行榜段落的 tick 數。
      */
-    fun rankingTicks(): Long = rankingTicks(rankings.any { it.paymentReasons.isNotEmpty() })
+    fun rankingTicks(): Long = rankingTicks(breakdownLineCounts(rankings))
 
     /**
      * 排行落定的相對 tick（從舞台開始起算）。
@@ -517,7 +516,7 @@ class WinSettlementPresentationEntity(
          * @param winners 依揭示順序排列的贏家快照。可為空。
          * @param timing 贏家詳情揭示時間設定。
          * @param scoreRevealDelayTicks 模板版面決定的分數揭示延遲 tick 數。
-         * @param hasBreakdown 排名是否有任何收付明細。
+         * @param breakdownLineCounts 每位玩家的收付明細行數，見 [breakdownLineCounts]。
          * @param hasRanking 是否顯示排行。
          * @return 所有贏家段落、排行榜與淡出所需的總 tick 數。
          */
@@ -525,21 +524,40 @@ class WinSettlementPresentationEntity(
             winners: List<WinSettlementWinnerSnapshot>,
             timing: WinSettlementRevealTimingSnapshot,
             scoreRevealDelayTicks: Long,
-            hasBreakdown: Boolean,
+            breakdownLineCounts: List<Int>,
             hasRanking: Boolean,
         ): Long = when {
             winners.isEmpty() -> COMPACT_DURATION_TICKS
             !hasRanking -> winners.sumOf { winnerDurationTicks(it, timing, scoreRevealDelayTicks) }
-            else -> winners.sumOf { winnerDurationTicks(it, timing, scoreRevealDelayTicks) } + rankingTicks(hasBreakdown) + FADE_OUT_TICKS
+            else -> winners.sumOf { winnerDurationTicks(it, timing, scoreRevealDelayTicks) } + rankingTicks(breakdownLineCounts) + FADE_OUT_TICKS
         }
 
         /**
          * 排行榜段落在排行榜時間軸上的長度，不含淡出。
          *
-         * @param hasBreakdown 排名是否有任何收付明細。
-         * @return [RANKING_TICKS] 加上明細多留的時間。
+         * @param breakdownLineCounts 每位玩家的收付明細行數。
+         * @return [RANKING_TICKS] 加上明細輪流展開的時間。
          */
-        fun rankingTicks(hasBreakdown: Boolean): Long = RANKING_TICKS + SettlementBreakdownTiming.extraTicks(hasBreakdown)
+        fun rankingTicks(breakdownLineCounts: List<Int>): Long = RANKING_TICKS + SettlementBreakdownTiming.extraTicks(breakdownLineCounts)
+
+        /**
+         * 依明細輪流展開的順序（最後名次）排列的玩家與明細行數。
+         *
+         * @param rankings 排名快照。
+         * @return 依最後名次排列的玩家識別碼與明細行數。
+         */
+        fun breakdownTurnOrder(rankings: List<WinSettlementRankingSnapshot>): List<Pair<String, Int>> = rankings.sortedBy { it.currentRank }.map { it.playerId to it.paymentReasons.size }
+
+        /**
+         * 每位玩家的收付明細行數，依明細輪流展開的順序排列。
+         *
+         * @param rankings 排名快照。
+         * @return 明細行數。
+         */
+        fun breakdownLineCounts(rankings: List<WinSettlementRankingSnapshot>): List<Int> = breakdownTurnOrder(rankings).map { it.second }
+
+        /** 舞台在桌面上方的高度。 */
+        const val STAGE_HEIGHT_ABOVE_TABLE = 1.6
 
         /**
          * 計算分數在逐條揭示結束後的延遲。找不到模板時視為 0，逐條揭示一結束就出現。

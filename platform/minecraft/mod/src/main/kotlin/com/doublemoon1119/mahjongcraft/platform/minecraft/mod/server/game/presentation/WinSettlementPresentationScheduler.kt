@@ -134,7 +134,7 @@ class WinSettlementPresentationScheduler(
                 revealTiming = timing,
                 customSoundCues = soundCues,
             )
-            moveTo(placement.x, placement.y + STAGE_HEIGHT_OFFSET, placement.z, placement.yaw, 0f)
+            moveTo(placement.x, placement.y + WinSettlementPresentationEntity.STAGE_HEIGHT_ABOVE_TABLE, placement.z, placement.yaw, 0f)
         }
         if (!spawnGateway.spawn(world, stage, "win-settlement", tableId)) return null
         endEarlierCompactPanels(world, tableId, controllerPos, stage)
@@ -233,7 +233,6 @@ class WinSettlementPresentationScheduler(
     }
 
     private companion object {
-        const val STAGE_HEIGHT_OFFSET = 1.6
         const val BRIEF_PRESENTATION_HANDOFF_GRACE_TICKS = 5L
 
         /** 找同桌小面板的範圍半徑，面板都擺在牌桌上方。 */
