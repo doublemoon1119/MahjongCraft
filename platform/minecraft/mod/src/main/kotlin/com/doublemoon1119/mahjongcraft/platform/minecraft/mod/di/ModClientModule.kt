@@ -8,6 +8,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterC
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.flowClientModule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlDisplayResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlSettingsOpener
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlStatusHudClicks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlStatusHudRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.ClientAutomaticControlCommandService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.ClientAutomaticControlRequestPacketSender
@@ -102,6 +104,7 @@ val modClientModule = module {
         )
     }
     single<AutomaticControlCommand>()
+    single<AutomaticControlStatusHudClicks>()
     single<ClientAutoSortHandPreferencePacketSender>() bind ClientAutoSortHandPreferenceSender::class
     single<ClientAutomaticControlRequestPacketSender>() bind ClientAutomaticControlRequestSender::class
 
@@ -112,7 +115,7 @@ val modClientModule = module {
     single<ClientThreadCoroutineDispatcher>() bind CoroutineDispatcher::class
 
     single<ClientConfigCommand>()
-    single<MahjongClientConfigScreenController>()
+    single<MahjongClientConfigScreenController>() bind AutomaticControlSettingsOpener::class
     single<HandbookScreenCommand>()
     single<MahjongHandbookScreenController>()
     single<GuideScreenCommand>()

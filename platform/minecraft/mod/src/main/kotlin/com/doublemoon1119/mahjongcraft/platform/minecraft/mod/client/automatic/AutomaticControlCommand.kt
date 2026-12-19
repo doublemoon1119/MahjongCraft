@@ -68,7 +68,16 @@ class AutomaticControlCommand(
     }
 
     /**
-     * 執行指定模式，並立即回饋本機結果或保存待回覆資料。
+     * 反轉一個控制項，回饋與輸入 `toggle` 指令相同，例如在聊天畫面點擊自動操作狀態 HUD 的一列。
+     *
+     * @param controlId 要反轉的控制項識別碼。
+     */
+    fun toggle(controlId: String) {
+        execute(controlId, AutomaticControlCommandMode.TOGGLE)
+    }
+
+    /**
+     * 執行指令指定的模式。
      *
      * @param context 含控制項識別碼的指令情境。
      * @param mode 要套用的開關模式。
@@ -77,66 +86,72 @@ class AutomaticControlCommand(
     private fun execute(
         context: CommandContext<*>,
         mode: AutomaticControlCommandMode,
-    ): Int {
-        val controlId = context.getArgument(CONTROL_ID_ARGUMENT, ResourceLocation::class.java).toString()
-        return when (val result = commandService.execute(controlId, mode)) {
-            is ClientAutomaticControlCommandResult.Updated -> {
-                ClientCommandFeedback.send(updatedMessage(result.controlId, result.previousEnabled, result.enabled))
-                COMMAND_SUCCESS
-            }
-            is ClientAutomaticControlCommandResult.Unchanged -> {
-                ClientCommandFeedback.send(unchangedMessage(result.controlId, result.enabled))
-                COMMAND_SUCCESS
-            }
-            is ClientAutomaticControlCommandResult.Submitted -> {
-                pendingFeedback = PendingFeedback(
-                    requestId = result.requestId,
-                    controlId = result.controlId,
-                    previousEnabled = result.previousEnabled,
-                    requestedEnabled = result.enabled,
-                    resyncReported = false,
-                )
-                ClientCommandFeedback.send(
-                    message = Component.translatable(
-                        MinecraftMessageKeys.AUTOMATIC_CONTROL_WAITING,
-                        displayResolver.resolve(commandService.ruleModuleId(), result.controlId).label,
-                        stateText(result.previousEnabled),
-                        stateText(result.enabled),
-                    ),
-                )
-                COMMAND_SUCCESS
-            }
-            ClientAutomaticControlCommandResult.Pending -> failure(
-                message = Component.translatable(MinecraftMessageKeys.AUTOMATIC_CONTROL_PENDING),
-            )
-            ClientAutomaticControlCommandResult.Unavailable -> failure(
-                message = Component.translatable(MinecraftMessageKeys.AUTOMATIC_CONTROL_UNAVAILABLE),
-            )
-            is ClientAutomaticControlCommandResult.Unsupported -> failure(
-                message = Component.translatable(
-                    MinecraftMessageKeys.AUTOMATIC_CONTROL_UNSUPPORTED,
-                    displayResolver.resolve(commandService.ruleModuleId(), result.controlId).label,
-                ),
-            )
-            is ClientAutomaticControlCommandResult.Forced -> failure(
-                message = Component.translatable(
-                    MinecraftMessageKeys.AUTOMATIC_CONTROL_FORCED,
-                    displayResolver.resolve(commandService.ruleModuleId(), result.controlId).label,
-                ),
-            )
-            is ClientAutomaticControlCommandResult.SaveFailed -> failure(
-                message = configSaveFailureMessage(
-                    settingName = Component.translatable(MinecraftClientConfigScreenKeys.AUTO_SORT_HAND),
-                    details = result.failure.message,
-                ),
-            )
-            is ClientAutomaticControlCommandResult.PreferenceSyncFailed -> failure(
-                message = Component.translatable(MinecraftMessageKeys.AUTOMATIC_CONTROL_PREFERENCE_SYNC_FAILED),
-            )
-            ClientAutomaticControlCommandResult.RoundControlSendFailed -> failure(
-                message = Component.translatable(MinecraftMessageKeys.AUTOMATIC_CONTROL_SEND_FAILED),
-            )
+    ): Int = execute(context.getArgument(CONTROL_ID_ARGUMENT, ResourceLocation::class.java).toString(), mode)
+
+    /**
+     * 執行指定模式，並立即回饋本機結果或保存待回覆資料。
+     *
+     * @param controlId 要更新的控制項識別碼。
+     * @param mode 要套用的開關模式。
+     * @return Brigadier 成功或失敗值。
+     */
+    private fun execute(controlId: String, mode: AutomaticControlCommandMode): Int = when (val result = commandService.execute(controlId, mode)) {
+        is ClientAutomaticControlCommandResult.Updated -> {
+            ClientCommandFeedback.send(updatedMessage(result.controlId, result.previousEnabled, result.enabled))
+            COMMAND_SUCCESS
         }
+        is ClientAutomaticControlCommandResult.Unchanged -> {
+            ClientCommandFeedback.send(unchangedMessage(result.controlId, result.enabled))
+            COMMAND_SUCCESS
+        }
+        is ClientAutomaticControlCommandResult.Submitted -> {
+            pendingFeedback = PendingFeedback(
+                requestId = result.requestId,
+                controlId = result.controlId,
+                previousEnabled = result.previousEnabled,
+                requestedEnabled = result.enabled,
+                resyncReported = false,
+            )
+            ClientCommandFeedback.send(
+                message = Component.translatable(
+                    MinecraftMessageKeys.AUTOMATIC_CONTROL_WAITING,
+                    displayResolver.resolve(commandService.ruleModuleId(), result.controlId).label,
+                    stateText(result.previousEnabled),
+                    stateText(result.enabled),
+                ),
+            )
+            COMMAND_SUCCESS
+        }
+        ClientAutomaticControlCommandResult.Pending -> failure(
+            message = Component.translatable(MinecraftMessageKeys.AUTOMATIC_CONTROL_PENDING),
+        )
+        ClientAutomaticControlCommandResult.Unavailable -> failure(
+            message = Component.translatable(MinecraftMessageKeys.AUTOMATIC_CONTROL_UNAVAILABLE),
+        )
+        is ClientAutomaticControlCommandResult.Unsupported -> failure(
+            message = Component.translatable(
+                MinecraftMessageKeys.AUTOMATIC_CONTROL_UNSUPPORTED,
+                displayResolver.resolve(commandService.ruleModuleId(), result.controlId).label,
+            ),
+        )
+        is ClientAutomaticControlCommandResult.Forced -> failure(
+            message = Component.translatable(
+                MinecraftMessageKeys.AUTOMATIC_CONTROL_FORCED,
+                displayResolver.resolve(commandService.ruleModuleId(), result.controlId).label,
+            ),
+        )
+        is ClientAutomaticControlCommandResult.SaveFailed -> failure(
+            message = configSaveFailureMessage(
+                settingName = Component.translatable(MinecraftClientConfigScreenKeys.AUTO_SORT_HAND),
+                details = result.failure.message,
+            ),
+        )
+        is ClientAutomaticControlCommandResult.PreferenceSyncFailed -> failure(
+            message = Component.translatable(MinecraftMessageKeys.AUTOMATIC_CONTROL_PREFERENCE_SYNC_FAILED),
+        )
+        ClientAutomaticControlCommandResult.RoundControlSendFailed -> failure(
+            message = Component.translatable(MinecraftMessageKeys.AUTOMATIC_CONTROL_SEND_FAILED),
+        )
     }
 
     /**

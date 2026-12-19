@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.mixin;
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestCursor;
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestMouse;
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestRuntime;
 import net.minecraft.client.MouseHandler;
 import org.spongepowered.asm.mixin.Mixin;
@@ -12,10 +13,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /** 自動測試期間忽略滑鼠的點擊、捲動與移動，也不鎖定游標；畫面讀到的游標位置改用 {@link AutotestCursor} 指定的位置。 */
 @Mixin(MouseHandler.class)
 public abstract class MouseHandlerMixin {
-    /** 忽略滑鼠按鍵。 */
+    /** 忽略滑鼠按鍵。{@link AutotestMouse} 送出的點擊照常處理。 */
     @Inject(method = "onPress", at = @At("HEAD"), cancellable = true)
     private void mahjongcraft$ignorePress(long window, int button, int action, int modifiers, CallbackInfo callbackInfo) {
-        if (AutotestRuntime.isActive()) callbackInfo.cancel();
+        if (AutotestRuntime.isActive() && !AutotestMouse.isPressing()) callbackInfo.cancel();
     }
 
     /** 忽略滑鼠滾輪。 */

@@ -162,6 +162,15 @@ object MinecraftClientConfigScreenKeys {
     /** 自動操作狀態 HUD 顯示的溢出摘要。 */
     const val HUD_AUTOMATIC_CONTROL_MORE: String = "mahjongcraft.hud.automatic_control_more"
 
+    /** 聊天畫面中滑鼠指著關閉中的自動操作時的提示。參數是項目名稱。 */
+    const val HUD_AUTOMATIC_CONTROL_CLICK_ENABLE: String = "mahjongcraft.hud.automatic_control_click_enable"
+
+    /** 聊天畫面中滑鼠指著開啟中的自動操作時的提示。參數是項目名稱。 */
+    const val HUD_AUTOMATIC_CONTROL_CLICK_DISABLE: String = "mahjongcraft.hud.automatic_control_click_disable"
+
+    /** 聊天畫面中滑鼠指著溢出摘要時的提示。 */
+    const val HUD_AUTOMATIC_CONTROL_CLICK_MORE: String = "mahjongcraft.hud.automatic_control_click_more"
+
     /** HUD 位置編輯器標題。 */
     const val HUD_LAYOUT_TITLE: String = "mahjongcraft.hud_layout.title"
 

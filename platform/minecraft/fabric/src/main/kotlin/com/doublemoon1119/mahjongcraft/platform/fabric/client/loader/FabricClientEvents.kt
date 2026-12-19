@@ -14,6 +14,8 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
 import net.fabricmc.fabric.api.client.rendering.v1.CoreShaderRegistrationCallback
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents
 import net.fabricmc.fabric.api.event.player.UseEntityCallback
 import net.fabricmc.fabric.api.event.player.UseItemCallback
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper
@@ -22,6 +24,7 @@ import net.minecraft.client.Camera
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.client.renderer.MultiBufferSource
@@ -85,6 +88,20 @@ object FabricClientEvents : ClientEvents {
     /** Fabric 以原版 `Gui.render` 繪製遊戲畫面，由共用的 mixin 經 [HudBeforeChatHook] 通知。 */
     override fun onHudRenderBeforeChat(listener: (GuiGraphics) -> Unit) {
         HudBeforeChatHook.addListener(listener)
+    }
+
+    /** Fabric 的畫面事件跟著畫面，每次畫面初始化後登記到那個畫面上。 */
+    override fun onScreenMouseClick(listener: (Screen, Double, Double, Int) -> Boolean) {
+        ScreenEvents.AFTER_INIT.register { _, screen, _, _ ->
+            ScreenMouseEvents.allowMouseClick(screen).register { current, mouseX, mouseY, button -> !listener(current, mouseX, mouseY, button) }
+        }
+    }
+
+    /** Fabric 的畫面事件跟著畫面，每次畫面初始化後登記到那個畫面上。 */
+    override fun onScreenRenderAfter(listener: (Screen, GuiGraphics, Int, Int) -> Unit) {
+        ScreenEvents.AFTER_INIT.register { _, screen, _, _ ->
+            ScreenEvents.afterRender(screen).register { current, context, mouseX, mouseY, _ -> listener(current, context, mouseX, mouseY) }
+        }
     }
 
     override fun onWorldRenderBeforeDebug(listener: (PoseStack, MultiBufferSource, Camera) -> Unit) {

@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.scr
 import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlUpdateCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlDisplayResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlSettingsOpener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue.RuleCatalogueScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handorder.ClientAutoSortHandPreferenceService
@@ -32,7 +33,7 @@ class MahjongClientConfigScreenController(
     private val historyScreenController: HistoryScreenController,
     private val ruleCatalogueScreenController: RuleCatalogueScreenController,
     private val hudPreviewRenderer: MahjongHudPreviewRenderer,
-) {
+) : AutomaticControlSettingsOpener {
     /** 開啟 Client Config Screen 的按鍵綁定，預設不綁定。分號預設開啟麻將手冊。 */
     private lateinit var openKeyBinding: KeyMapping
 
@@ -92,6 +93,10 @@ class MahjongClientConfigScreenController(
         open(Minecraft.getInstance(), returnScreen)
     }
 
+    override fun openAutomatic() {
+        Minecraft.getInstance().setScreen(screen(parent = null, initialCategory = MahjongClientConfigScreen.Category.AUTOMATIC))
+    }
+
     /** 從指令開啟設定畫面。延到下一個 client tick，避免指令執行後關閉聊天畫面時一併關掉設定畫面。 */
     fun openFromCommand() {
         openRequested = true
@@ -140,8 +145,18 @@ class MahjongClientConfigScreenController(
      * @param parent 返回目標。null 表示關回遊戲。
      * @return 設定畫面。
      */
-    fun screen(parent: Screen?): Screen = MahjongClientConfigScreen(
+    fun screen(parent: Screen?): Screen = screen(parent, MahjongClientConfigScreen.Category.HUD)
+
+    /**
+     * 建立指定分類的設定畫面但不開啟。
+     *
+     * @param parent 返回目標。null 表示關回遊戲。
+     * @param initialCategory 開啟時顯示的分類。
+     * @return 設定畫面。
+     */
+    private fun screen(parent: Screen?, initialCategory: MahjongClientConfigScreen.Category): Screen = MahjongClientConfigScreen(
         parent = parent,
+        initialCategory = initialCategory,
         configStore = configStore,
         automaticCoordinator = automaticCoordinator,
         displayResolver = displayResolver,

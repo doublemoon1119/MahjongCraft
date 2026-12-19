@@ -28,24 +28,37 @@ class AutomaticControlStatusHudRenderer(
      * @param context 本次 GUI 繪製環境。
      */
     fun render(context: GuiGraphics) {
+        val panel = currentPanel(context.guiWidth(), context.guiHeight()) ?: return
+        renderRows(context, panel.rows, panel.layout)
+    }
+
+    /**
+     * 目前畫面上正式 HUD 的內容與位置。與 [render] 的顯示條件相同，聊天畫面的點擊也以這裡判斷指到哪一列。
+     *
+     * @param screenWidth GUI 畫面寬度。
+     * @param screenHeight GUI 畫面高度。
+     * @return 目前顯示中的面板。沒有顯示時為 null。
+     */
+    internal fun currentPanel(screenWidth: Int, screenHeight: Int): AutomaticControlStatusPanel? {
         val client = Minecraft.getInstance()
-        if (client.options.hideGui || !configStore.current.presentationVisibility.automaticControlStatusEnabled) return
-        if (client.screen != null && client.screen !is ChatScreen) return
-        val playerId = client.player?.uuid?.toKotlinUuid() ?: return
-        val snapshot = coordinator.snapshot() ?: return
+        if (client.options.hideGui || !configStore.current.presentationVisibility.automaticControlStatusEnabled) return null
+        if (client.screen != null && client.screen !is ChatScreen) return null
+        val playerId = client.player?.uuid?.toKotlinUuid() ?: return null
+        val snapshot = coordinator.snapshot() ?: return null
         val gameId = snapshot.gameId
-        if (stateStore.findTableWhereSeated(playerId) != gameId) return
-        val game = stateStore.gameSnapshot(gameId) ?: return
-        if (game.id != gameId || game.players.none { it.id == playerId }) return
+        if (stateStore.findTableWhereSeated(playerId) != gameId) return null
+        val game = stateStore.gameSnapshot(gameId) ?: return null
+        if (game.id != gameId || game.players.none { it.id == playerId }) return null
         val rows = automaticControlStatusRows(
             activeGameId = gameId,
             snapshot = snapshot,
             autoSortHandEnabled = configStore.current.autoSortHandEnabled,
             displays = displays,
         )
-        if (rows.isEmpty()) return
+        if (rows.isEmpty()) return null
         val hudLayout = configStore.current.hudLayout
-        renderRows(context, rows, hudLayout.automaticControlStatusX, hudLayout.automaticControlStatusY)
+        val layout = layout(rows, screenWidth, screenHeight, hudLayout.automaticControlStatusX, hudLayout.automaticControlStatusY) ?: return null
+        return AutomaticControlStatusPanel(rows, layout)
     }
 
     /**
@@ -62,18 +75,49 @@ class AutomaticControlStatusHudRenderer(
         ratioX: Double,
         ratioY: Double,
     ) {
+        val layout = layout(rows, context.guiWidth(), context.guiHeight(), ratioX, ratioY) ?: return
+        renderRows(context, rows, layout)
+    }
+
+    /**
+     * 依實際文字寬高排出狀態列。
+     *
+     * @param rows 依顯示順序排列的控制項狀態。
+     * @param screenWidth GUI 畫面寬度。
+     * @param screenHeight GUI 畫面高度。
+     * @param ratioX 水平位置比例。
+     * @param ratioY 垂直位置比例。
+     * @return 面板佈局。畫面尺寸無效時為 null。
+     */
+    private fun layout(
+        rows: List<AutomaticControlStatusRow>,
+        screenWidth: Int,
+        screenHeight: Int,
+        ratioX: Double,
+        ratioY: Double,
+    ): AutomaticControlStatusHudLayout? {
         val renderer = Minecraft.getInstance().font
-        val dotWidth = AutomaticControlStatusHudText.dotWidth(renderer)
-        val layout = automaticControlStatusHudLayout(
+        return automaticControlStatusHudLayout(
             rowWidths = AutomaticControlStatusHudText.rowWidths(renderer, rows.map { it.label }),
             textHeight = AutomaticControlStatusHudText.textHeight(renderer),
-            screenWidth = context.guiWidth(),
-            screenHeight = context.guiHeight(),
+            screenWidth = screenWidth,
+            screenHeight = screenHeight,
             ratioX = ratioX,
             ratioY = ratioY,
             summaryWidth = { AutomaticControlStatusHudText.summaryWidth(renderer, it) },
-        ) ?: return
+        )
+    }
 
+    /**
+     * 依排好的佈局繪製狀態列。
+     *
+     * @param context 本次 GUI 繪製環境。
+     * @param rows 依顯示順序排列的控制項狀態。
+     * @param layout 這些狀態列的佈局。
+     */
+    private fun renderRows(context: GuiGraphics, rows: List<AutomaticControlStatusRow>, layout: AutomaticControlStatusHudLayout) {
+        val renderer = Minecraft.getInstance().font
+        val dotWidth = AutomaticControlStatusHudText.dotWidth(renderer)
         context.pose().pushPose()
         context.pose().translate(layout.bounds.left.toDouble(), layout.bounds.top.toDouble(), 0.0)
         context.pose().scale(layout.scale, layout.scale, 1f)

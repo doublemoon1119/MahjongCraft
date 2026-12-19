@@ -52,4 +52,35 @@ class AutomaticControlStatusHudLayoutTest {
         assertEquals(null, automaticControlStatusHudLayout(emptyList(), 10, 320, 240, 0.0, 0.0, { 0 }))
         assertEquals(null, automaticControlStatusHudLayout(listOf(20), 10, 0, 240, 0.0, 0.0, { 0 }))
     }
+
+    /** 指到一列的文字範圍時回傳那一列；列與列之間的空隙各分一半，文字右邊與面板外都不算。 */
+    @Test
+    fun `placement at finds the row under the mouse`() {
+        val layout = assertNotNull(automaticControlStatusHudLayout(listOf(45, 72, 60), 10, 320, 240, 0.0, 0.0, { 30 }))
+        val left = layout.bounds.left + 6.0
+        val top = layout.bounds.top + 6.0
+
+        assertEquals(0, layout.placementAt(left, top)?.rowIndex)
+        assertEquals(0, layout.placementAt(left + 44.5, top + 10.9)?.rowIndex)
+        assertEquals(1, layout.placementAt(left, top + 11.0)?.rowIndex)
+        assertEquals(1, layout.placementAt(left + 71.5, top + 12.0)?.rowIndex)
+        assertEquals(null, layout.placementAt(left + 45.0, top))
+        assertEquals(2, layout.placementAt(left, top + 24.0)?.rowIndex)
+        assertEquals(null, layout.placementAt(left, top + 35.0))
+        assertEquals(null, layout.placementAt(left - 1.0, top))
+    }
+
+    /** 縮小的面板依縮放換算滑鼠位置，剩餘項數摘要也可以指到。 */
+    @Test
+    fun `placement at follows scale and finds the summary`() {
+        val layout = assertNotNull(automaticControlStatusHudLayout(List(40) { 90 }, 10, 240, 80, 1.0, 1.0, { 35 }))
+        val summary = layout.placements.last()
+        val scale = layout.scale.toDouble()
+
+        val found = layout.placementAt(layout.bounds.left + (summary.x + 1) * scale, layout.bounds.top + (summary.y + 1) * scale)
+
+        assertEquals(summary, found)
+        assertEquals(null, found?.rowIndex)
+        assertEquals(35, summary.width)
+    }
 }

@@ -44,14 +44,16 @@ import kotlin.uuid.Uuid
  * @property displayResolver 自動操作顯示解析器。
  * @property preferenceService 手牌偏好保存服務。
  * @property hudPreviewRenderer HUD 位置編輯器的真實 HUD 預覽繪製。
+ * @param initialCategory 開啟時顯示的設定分類。
  */
-class MahjongClientConfigScreen(
+class MahjongClientConfigScreen internal constructor(
     private val parent: Screen?,
     private val configStore: MahjongClientConfigStore,
     private val automaticCoordinator: ClientAutomaticControlUpdateCoordinator,
     private val displayResolver: AutomaticControlDisplayResolver,
     private val preferenceService: ClientAutoSortHandPreferenceService,
     private val hudPreviewRenderer: MahjongHudPreviewRenderer,
+    initialCategory: Category = Category.HUD,
 ) : MahjongScreen(Component.translatable(MinecraftClientConfigScreenKeys.TITLE)) {
     /** 伺服器權威狀態之外的畫面專用本局草稿。 */
     private val automaticDraft = ClientAutomaticControlDraftSession(automaticCoordinator.snapshot())
@@ -63,7 +65,7 @@ class MahjongClientConfigScreen(
     private var preferenceSyncFailed = false
 
     /** 目前顯示的設定分類。 */
-    private var category = Category.HUD
+    private var category = initialCategory
 
     /** 使用者尚未套用的完整設定草稿。 */
     private var draft = configStore.current
@@ -732,7 +734,7 @@ class MahjongClientConfigScreen(
      *
      * @property translationKey 分類名稱的翻譯鍵。
      */
-    private enum class Category(val translationKey: String) {
+    internal enum class Category(val translationKey: String) {
         /** HUD 顯示。 */
         HUD(MinecraftClientConfigScreenKeys.CATEGORY_HUD),
 

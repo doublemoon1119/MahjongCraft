@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.toSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap.MahjongCraftBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.ClientSessionLifecycleOwner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlStatusHudClicks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue.RuleCatalogueScreenCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue.RuleCatalogueScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.ClientAiCharacterPreviews
@@ -176,6 +177,7 @@ class MahjongCraftClientBootstrap(
         koin.get<TileLabelCommand>().register(events)
         koin.get<HandSortCommand>().register(events)
         koin.get<AutomaticControlCommand>().register(events)
+        koin.get<AutomaticControlStatusHudClicks>().register(events)
         koin.get<ClientConfigCommand>().register(events)
         koin.get<HistoryScreenController>().register(events)
         koin.get<HistoryScreenCommand>().register(events)
