@@ -118,6 +118,26 @@ class SichuanSettlementTest {
         assertEquals(emptyMap(), result.paymentReasonsByPlayerId)
     }
 
+    /** 關閉查花豬時，手上還有定缺花色的玩家即使牌型差一張就和，查大叫也算沒聽牌，付給聽牌的玩家。 */
+    @Test
+    fun `a hand holding its void suit is not ready even when the flower pig check is off`() {
+        val voidBamboo = ComponentSet.EMPTY.with(SichuanPlayerComponents.VOID_SUIT, Tile.Suit.Bamboo)
+        val ready = player(Wind.EAST, hand = hand(Tile.Suit.Character to listOf(1, 2, 3, 7, 8, 9), Tile.Suit.Dot to listOf(2, 3, 4, 4, 5, 5, 6)), components = voidBamboo)
+        val holder = player(
+            wind = Wind.SOUTH,
+            hand = hand(Tile.Suit.Character to listOf(1, 2, 3, 7, 8, 9), Tile.Suit.Dot to listOf(2, 3, 4, 5, 5), Tile.Suit.Bamboo to listOf(5, 6)),
+            components = voidBamboo,
+        )
+        val state = table(listOf(ready, holder), payments = emptyList())
+        val config = SichuanRuleConfig(flowerPigCheck = false, kanRefundWhenNotReady = false)
+
+        val result = module(config).declareExhaustiveDraw(state)!!
+
+        assertEquals(setOf(ready.id), result.tenpaiPlayerIds)
+        assertEquals(listOf(ready.id), result.revealedHands.map { it.playerId })
+        assertEquals(listOf(SettlementPaymentReason(SichuanSettlementIds.NOT_READY_CHECK, -1)), result.paymentReasonsByPlayerId[holder.id])
+    }
+
     /** 建立規則模組。 */
     private fun module(config: SichuanRuleConfig): SichuanRuleModule = SichuanRuleModule(SichuanRuleModuleIds.SICHUAN, config)
 

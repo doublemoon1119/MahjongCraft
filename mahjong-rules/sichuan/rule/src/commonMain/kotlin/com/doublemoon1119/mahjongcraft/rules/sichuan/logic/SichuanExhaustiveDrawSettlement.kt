@@ -18,7 +18,8 @@ import kotlin.uuid.Uuid
  * 牌牆摸完時，對還在牌局中的玩家結算：
  *
  * - 查花豬：手上還有定缺花色的牌的玩家是花豬，付給每位不是花豬的玩家封頂的分數。
- * - 查大叫：不是花豬也沒有聽牌的玩家，付給每位聽牌的玩家該玩家聽的牌中最大的番數。
+ * - 查大叫：不是花豬也沒有聽牌的玩家，付給每位聽牌的玩家該玩家聽的牌中最大的番數。手上或副露還有定缺花色的牌時不算聽牌，
+ *   關閉查花豬時也一樣。
  * - 退槓錢：花豬與沒聽牌的玩家把這局收到的槓錢退還付款者。已經呼叫轉移給別人的槓錢不退。
  *
  * 已經和牌離開的玩家不參與。每項都可以在規則設定中關閉。花豬標上花豬的狀態；每項實際收付的雙方都列出那一項與
@@ -38,7 +39,7 @@ internal class SichuanExhaustiveDrawSettlement(private val config: SichuanRuleCo
     fun settle(tableState: TableState): ExhaustiveDrawSettlementResult {
         val active = tableState.activePlayers
         val flowerPigIds = if (config.voidSuit && config.flowerPigCheck) active.filter(::isFlowerPig).map { it.id }.toSet() else emptySet()
-        val waitsByPlayerId = active.filter { it.id !in flowerPigIds }.associate { it.id to validator.waits(it.hand) }.filterValues { it.isNotEmpty() }
+        val waitsByPlayerId = active.filter { it.id !in flowerPigIds }.associate { it.id to waits(it) }.filterValues { it.isNotEmpty() }
         val bestFanByPlayerId = waitsByPlayerId.mapValues { (playerId, waits) ->
             val player = active.first { it.id == playerId }
             waits.maxOf { SichuanWinEvaluation(config).evaluateWait(tableState, player, IdentifiedTile(id = Uuid.NIL, tile = it)) }
@@ -83,6 +84,18 @@ internal class SichuanExhaustiveDrawSettlement(private val config: SichuanRuleCo
                 playerReasons.map { (reasonId, amount) -> SettlementPaymentReason(reasonId, amount.toInt()) }
             },
         )
+    }
+
+    /**
+     * 玩家目前等待的牌。啟用定缺時，手上或副露還有定缺花色的牌就沒有等待牌。
+     *
+     * @param player 玩家。
+     * @return 等待的牌。
+     */
+    private fun waits(player: MahjongPlayer): Set<Tile> {
+        val voidSuit = player.components[SichuanPlayerComponents.VOID_SUIT]
+        if (config.voidSuit && voidSuit != null && player.hand.allTiles.any { (it.tile as? Tile.Numeric)?.suit == voidSuit }) return emptySet()
+        return validator.waits(player.hand)
     }
 
     /**
