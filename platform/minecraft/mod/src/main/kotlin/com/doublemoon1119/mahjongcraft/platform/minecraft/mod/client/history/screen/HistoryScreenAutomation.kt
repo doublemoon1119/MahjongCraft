@@ -154,6 +154,21 @@ interface HistoryScreenAutomation {
     fun automationShowReplaySettlement(shown: Boolean): Boolean
 
     /**
+     * 回放結算卡片在目前這一步有幾頁。
+     *
+     * @return 頁數。不在回放畫面或還沒有結算時為 0。
+     */
+    fun automationReplaySettlementPageCount(): Int
+
+    /**
+     * 回放結算卡片翻到指定的頁。
+     *
+     * @param page 頁碼，從 0 起算。
+     * @return 在回放畫面而且有這一頁時為 true。
+     */
+    fun automationShowReplaySettlementPage(page: Int): Boolean
+
+    /**
      * 單局事件頁捲動到指定交易的卡片，讓卡片從可視區頂端開始。
      *
      * @param transactionIndex 交易索引。

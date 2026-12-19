@@ -23,10 +23,12 @@ import com.doublemoon1119.mahjongcraft.format.persistence.config.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.config.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.core.persistenceJson
 import com.doublemoon1119.mahjongcraft.format.persistence.game.HistoryWinDetailFieldPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.game.SettlementPaymentReasonPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.TableStatePersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.game.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRegistries
+import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.WinnerHand
 import com.doublemoon1119.mahjongcraft.logic.table.WinnerHandAudience
@@ -270,6 +272,9 @@ class HistoryRecordingPersistenceMapper(
             winDetails = fact.winDetails.map { it.toPersistenceDto(registries.componentViews) },
             responsiblePlayerIds = fact.responsiblePlayerIds.map(Uuid::toString),
             winningTileId = fact.winningTileId?.toString(),
+            paymentReasonsByPlayerId = fact.paymentReasonsByPlayerId.entries.associate { (playerId, reasons) ->
+                playerId.toString() to reasons.map { SettlementPaymentReasonPersistenceDto(it.reasonId, it.amount) }
+            },
         )
         is HistoryFact.MatchCompleted -> HistoryFactPersistenceDto.MatchCompleted(
             reasonId = fact.reasonId,
@@ -365,6 +370,9 @@ class HistoryRecordingPersistenceMapper(
             winDetails = dto.winDetails.map { it.toDomain(registries.componentViews) },
             responsiblePlayerIds = dto.responsiblePlayerIds.map(::parseCanonicalUuid),
             winningTileId = dto.winningTileId?.let(::parseCanonicalUuid),
+            paymentReasonsByPlayerId = dto.paymentReasonsByPlayerId.entries.associate { (playerId, reasons) ->
+                parseCanonicalUuid(playerId) to reasons.map { SettlementPaymentReason(it.reasonId, it.amount) }
+            },
         )
         is HistoryFactPersistenceDto.MatchCompleted -> HistoryFact.MatchCompleted(
             reasonId = dto.reasonId,

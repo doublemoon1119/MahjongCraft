@@ -756,8 +756,8 @@ class HistoryRoundEventPresentationTest {
 
         assertEquals(RiichiTranslationKeys.EXHAUSTIVE_DRAW_TENPAI, presenter.settlementStatusText(presented, ready)?.string)
         assertEquals("test.pig", presenter.settlementStatusText(presented, pig)?.string)
-        assertEquals(null, presenter.paymentReasonText(ready))
-        assertEquals("test.check −16${MinecraftMessageKeys.LIST_SEPARATOR}test.refund +4", presenter.paymentReasonText(pig)?.string)
+        assertEquals(emptyList(), presenter.paymentReasonLines(ready.paymentReasons))
+        assertEquals(listOf("• test.check −16", "• test.refund +4"), presenter.paymentReasonLines(pig.paymentReasons).map { it.string })
     }
 
     /** 本局結果名稱依序查詢規則登記的特殊結果、流局原因，都沒有登記時使用通用的「其他」。 */

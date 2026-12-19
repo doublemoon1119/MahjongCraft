@@ -85,6 +85,7 @@ class RuleDecisionWinPresentationStager(
                 winDetails = details,
                 responsiblePlayerIds = outcome.responsiblePlayerIds.toList(),
                 winningTileId = outcome.winningTileId,
+                paymentReasonsByPlayerId = settlement.paymentReasonsByPlayerId,
             ),
             extensionDataUnavailable = settlement.detailsUnavailable,
         )

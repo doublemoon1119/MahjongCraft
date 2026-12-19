@@ -33,6 +33,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryReplayM
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryTileSetAsideDisplayRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement.SettlementPaymentBreakdown
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundOutcomeDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistry
@@ -445,15 +446,19 @@ internal class HistoryRoundEventPresenter(
     }
 
     /**
-     * 玩家這次因各原因收付的分數，例如「查大叫 −16、退槓錢 +4」，依規則的結算順序以分隔字串接。
+     * 玩家這次因各原因收付的分數，每項一行，與結算面板的明細相同，例如「• 查大叫 −16」與「• 退槓錢 +4」。
      *
-     * @param row 玩家的結算列。
-     * @return 原因文字。沒有原因時為 null。
+     * - 依規則的結算順序排列。
+     * - 同一原因、同方向的多筆合成一行，原因名稱後標出筆數，例如整局合計時兩次和牌的收入。
+     *
+     * @param reasons 依結算順序排列的原因與金額。
+     * @return 每項一行。沒有原因時為空。
      */
-    fun paymentReasonText(row: HistoryOutcomeRowPresentation): Component? = indicatorTexts.resolveJoined(
-        entries = row.paymentReasons.map { it.reasonId to scoreChangeText(it.amount).string },
-    )?.let { (text, argb) ->
-        text.copy().withStyle { it.withColor(argb and 0xFFFFFF) }
+    fun paymentReasonLines(reasons: List<HistoryPaymentReasonDto>): List<Component> = SettlementPaymentBreakdown.mergedReasons(reasons.map { it.reasonId to it.amount }).map { merged ->
+        val (label, argb) = indicatorTexts.resolve(PublicPlayerIndicator(merged.reasonId))
+        val line = HistoryCardStyle.SEAT_LINE_BULLET.copy().append(label.copy().withStyle { it.withColor(argb and 0xFFFFFF) })
+        if (merged.count > 1) line.append(" ×${merged.count}")
+        line.append(" ").append(scoreChangeText(merged.amount))
     }
 
     /**

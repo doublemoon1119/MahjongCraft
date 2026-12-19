@@ -98,6 +98,7 @@ class DeclareTsumoUseCase(
                                 outcomeId = BuiltInRoundOutcomeIds.TSUMO,
                                 winDetails = winSettlementHistoryDetails(settled.settlement),
                                 winningTileId = winSettlementWinningTileId(settled.settlement),
+                                paymentReasonsByPlayerId = settled.settlement.paymentReasonsByPlayerId,
                             ),
                             extensionDataUnavailable = settled.settlement.detailsUnavailable,
                         ),

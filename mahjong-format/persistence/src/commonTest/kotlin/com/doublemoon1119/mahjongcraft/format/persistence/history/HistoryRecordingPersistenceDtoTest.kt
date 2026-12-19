@@ -33,6 +33,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentViewSet
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.RevealedHandSettlement
+import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
@@ -616,7 +617,13 @@ class HistoryRecordingPersistenceDtoTest {
                     sequence = 1L,
                     occurredAtEpochMillis = 1L,
                     actorPlayerId = winner,
-                    fact = HistoryFact.WinSettled("mahjongcraft:ron", listOf(details), listOf(Uuid.random()), winningTileId = Uuid.random()),
+                    fact = HistoryFact.WinSettled(
+                        outcomeId = "mahjongcraft:ron",
+                        winDetails = listOf(details),
+                        responsiblePlayerIds = listOf(Uuid.random()),
+                        winningTileId = Uuid.random(),
+                        paymentReasonsByPlayerId = mapOf(Uuid.random() to listOf(SettlementPaymentReason("mahjongcraft:honba", 300))),
+                    ),
                 ),
             ),
         )

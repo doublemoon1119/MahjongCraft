@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.game.OpeningDiceRollPe
 import com.doublemoon1119.mahjongcraft.format.persistence.game.RoundCompletionSummaryPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.RuleDecisionSubmissionPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.RuleDecisionTimingPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.game.SettlementPaymentReasonPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.TableStatePersistenceDto
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -194,6 +195,7 @@ sealed interface HistoryFactPersistenceDto {
      * @property winDetails 各贏家在結算時已確定的明細。
      * @property responsiblePlayerIds 放銃或其他責任玩家的 UUID 字串。
      * @property winningTileId 和牌張 UUID 字串。沒有和牌張時為 null。
+     * @property paymentReasonsByPlayerId 需要逐項說明的玩家因各原因收付的分數，鍵為玩家 UUID 字串，原因依結算順序排列。
      */
     @Serializable
     @SerialName(HistoryFactTypeKeys.WIN_SETTLED)
@@ -202,6 +204,7 @@ sealed interface HistoryFactPersistenceDto {
         val winDetails: List<HistoryWinDetailsPersistenceDto>,
         val responsiblePlayerIds: List<String>,
         val winningTileId: String?,
+        val paymentReasonsByPlayerId: Map<String, List<SettlementPaymentReasonPersistenceDto>>,
     ) : HistoryFactPersistenceDto
 
     /**

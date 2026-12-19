@@ -914,6 +914,12 @@ object MinecraftHistoryScreenKeys {
     /** 回放結算卡片的標題與重新顯示按鈕。 */
     const val REPLAY_SETTLEMENT = "mahjongcraft.history_screen.replay.settlement"
 
+    /** 回放結算卡片在沒有人胡牌的流局時的標題。 */
+    const val REPLAY_SETTLEMENT_EXHAUSTIVE_DRAW = "mahjongcraft.history_screen.replay.settlement.exhaustive_draw"
+
+    /** 回放結算卡片整局合計那一頁的標題。 */
+    const val REPLAY_SETTLEMENT_ROUND_END = "mahjongcraft.history_screen.replay.settlement.round_end"
+
     /** 收起回放結算卡片的按鈕。 */
     const val REPLAY_SETTLEMENT_HIDE = "mahjongcraft.history_screen.replay.settlement.hide"
 

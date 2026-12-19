@@ -309,6 +309,10 @@ class HistoryScreenController internal constructor(
         return true
     }
 
+    override fun automationReplaySettlementPageCount(): Int = (Minecraft.getInstance().screen as? HistoryReplayScreen)?.settlementPageCount() ?: 0
+
+    override fun automationShowReplaySettlementPage(page: Int): Boolean = (Minecraft.getInstance().screen as? HistoryReplayScreen)?.showSettlementPage(page) == true
+
     override fun automationScrollRoundEventsTo(transactionIndex: Int): Boolean = (Minecraft.getInstance().screen as? HistoryRoundEventsScreen)?.scrollToTransaction(transactionIndex) == true
 
     override fun automationClose() {

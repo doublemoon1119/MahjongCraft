@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.OpeningDiceRoll
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
+import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid
 
@@ -148,12 +149,15 @@ sealed interface HistoryFact {
      * @property winDetails 各贏家的已解析公開詳情。
      * @property responsiblePlayerIds 放銃或其他責任玩家 UUID。自摸時為空清單。
      * @property winningTileId 這次胡牌的和牌張，不論是否攤牌都記下。一炮多響的贏家共用同一張。沒有和牌張時為 null。
+     * @property paymentReasonsByPlayerId 需要逐項說明的玩家這次因各原因收付的分數，原因依結算順序排列，例如和牌、本場與供託。
+     *   只有和牌一項的玩家不列出。
      */
     data class WinSettled(
         val outcomeId: String,
         val winDetails: List<HistoryWinDetails>,
         val responsiblePlayerIds: List<Uuid> = emptyList(),
         val winningTileId: Uuid? = null,
+        val paymentReasonsByPlayerId: Map<Uuid, List<SettlementPaymentReason>> = emptyMap(),
     ) : HistoryFact
 
     /**

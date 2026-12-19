@@ -430,12 +430,7 @@ internal object HistoryReplayProjectionMapper {
             transitionDirective = transitionDirective(obj(value.getValue(ReplaySourceKeys.TRANSITION_DIRECTIVE)), context),
             winnerDetails = savedWinnerDetails ?: emptyList(),
             settlementStatusIdsBySeat = seatKeyed(value.getValue(ReplaySourceKeys.SETTLEMENT_STATUS_IDS_BY_PLAYER_ID), context) { namespacedId(it) },
-            paymentReasonsBySeat = seatKeyed(value.getValue(ReplaySourceKeys.PAYMENT_REASONS_BY_PLAYER_ID), context) { reasons ->
-                array(reasons).map { reason ->
-                    val fields = obj(reason)
-                    SettlementPaymentReason(namespacedId(fields.getValue(ReplaySourceKeys.REASON_ID)), integer(fields.getValue(ReplaySourceKeys.AMOUNT)))
-                }.also { require(it.isNotEmpty() && it.map(SettlementPaymentReason::reasonId).distinct().size == it.size) { "Replay payment reasons must be distinct" } }
-            },
+            paymentReasonsBySeat = paymentReasons(value, context),
         )
         val override = value.getValue(ReplaySourceKeys.NEXT_COMBO_COUNT_OVERRIDE).let { if (it is JsonNull) null else integer(it) }
         RoundCompletionSummary.requireConsistentClassification(
@@ -519,7 +514,22 @@ internal object HistoryReplayProjectionMapper {
             responsibleSeats = array(value[ReplaySourceKeys.RESPONSIBLE_PLAYER_IDS] ?: JsonArray(emptyList())).map { context.seat(integer(it)) },
             winnerDetails = details,
             winningTile = value[ReplaySourceKeys.WINNING_TILE]?.takeUnless { it == JsonNull }?.let { ref(it, context) },
+            paymentReasonsBySeat = paymentReasons(value, context),
         )
+    }
+
+    /**
+     * 讀取保存的各玩家收付原因。
+     *
+     * @param value 帶 [ReplaySourceKeys.PAYMENT_REASONS_BY_PLAYER_ID] 的已保存事實。
+     * @param context 座位驗證上下文。
+     * @return 依座位索引的收付原因。每位玩家的原因不重複。
+     */
+    private fun paymentReasons(value: JsonObject, context: HistoryReplayProjectionContext): Map<Int, List<SettlementPaymentReason>> = seatKeyed(value.getValue(ReplaySourceKeys.PAYMENT_REASONS_BY_PLAYER_ID), context) { reasons ->
+        array(reasons).map { reason ->
+            val fields = obj(reason)
+            SettlementPaymentReason(namespacedId(fields.getValue(ReplaySourceKeys.REASON_ID)), integer(fields.getValue(ReplaySourceKeys.AMOUNT)))
+        }.also { require(it.isNotEmpty() && it.map(SettlementPaymentReason::reasonId).distinct().size == it.size) { "Replay payment reasons must be distinct" } }
     }
 
     /**

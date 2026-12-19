@@ -67,6 +67,23 @@ internal object AutotestReplayStep : AutotestStep {
         measured(SCREENSHOT) { screenshot(name) }
     }
 
+    /**
+     * 打開回放的結算卡片，每一頁各截一張後收起。
+     *
+     * @param name 截圖名稱。第二頁起在後面接頁碼。
+     * @return 卡片打開、至少有一頁、每一頁都翻得到而且收得起來時為 true。
+     */
+    private suspend fun AutotestContext.shootSettlementCard(name: String): Boolean {
+        if (!check("The replay opens its settlement card", automation().automationShowReplaySettlement(shown = true), describe())) return false
+        val pages = automation().automationReplaySettlementPageCount()
+        if (!check("The replay settlement card has pages", pages > 0, describe())) return false
+        for (page in 0 until pages) {
+            if (!check("The replay settlement card turns to page ${page + 1}", automation().automationShowReplaySettlementPage(page), describe())) return false
+            shot(if (page == 0) name else "$name-page${page + 1}")
+        }
+        return check("The replay closes its settlement card", automation().automationShowReplaySettlement(shown = false), describe())
+    }
+
     /** 產生測試牌譜，依序瀏覽與回放各場對局。 */
     private suspend fun AutotestContext.runMeasured() {
         val context = this
@@ -213,11 +230,7 @@ internal object AutotestReplayStep : AutotestStep {
                 if (!check("The replay keeps the presented steps of ${target.name}", frames >= 2, "frames=$frames")) return false
             }
             shot("$name-${target.name.replace(' ', '-')}")
-            if (target === SETTLEMENT) {
-                if (!check("The replay opens its settlement card", automation().automationShowReplaySettlement(shown = true), describe())) return false
-                shot("$name-settlement-card")
-                if (!check("The replay closes its settlement card", automation().automationShowReplaySettlement(shown = false), describe())) return false
-            }
+            if (target.settlementCard && !shootSettlementCard("$name-${target.name.replace(' ', '-')}-card")) return false
         }
         if (checkDrags && !checkReplayDragsEndOnRebuild()) return false
         val visibility = automation().automationOpenReplayVisibility()
@@ -469,9 +482,15 @@ internal object AutotestReplayStep : AutotestStep {
      *
      * @property name 截圖與檢查使用的名稱。
      * @property framed 這一步的交易在對局中是否分成幾段呈現，回放要帶著這些段落依序播放，例如槓後補牌。
+     * @property settlementCard 是否打開結算卡片，每一頁各截一張。
      * @property matches 找出這一步的條件。
      */
-    private class ReplayTarget(val name: String, val framed: Boolean = false, val matches: (HistoryReplayFactDto) -> Boolean)
+    private class ReplayTarget(
+        val name: String,
+        val framed: Boolean = false,
+        val settlementCard: Boolean = false,
+        val matches: (HistoryReplayFactDto) -> Boolean,
+    )
 
     /** 碰、立直與一發自摸那一局要看的步驟。 */
     private val PON_RIICHI_TARGETS = listOf(
@@ -491,7 +510,12 @@ internal object AutotestReplayStep : AutotestStep {
     private val DRAW_TARGETS = listOf(ReplayTarget("exhaustive draw") { it.typeKey == ROUND_COMPLETED })
 
     /** 一局的結算。 */
-    private val SETTLEMENT = ReplayTarget("settlement") { it.typeKey == ROUND_COMPLETED }
+    private val SETTLEMENT = ReplayTarget("settlement", settlementCard = true) { it.typeKey == ROUND_COMPLETED }
+
+    /** 本局還會繼續的自摸，結算卡片只列分數。 */
+    private val CONTINUING_TSUMO = ReplayTarget("continuing tsumo", settlementCard = true) {
+        it is HistoryReplayFactDto.KnownAction && it.actionType == "tsumo"
+    }
 
     /** 自摸。 */
     private val TSUMO = ReplayTarget("tsumo") { it is HistoryReplayFactDto.KnownAction && it.actionType == "tsumo" }
@@ -580,7 +604,7 @@ internal object AutotestReplayStep : AutotestStep {
             element = RoundTour(
                 name = "sichuan",
                 round = 1,
-                targets = listOf(action("open kan", "kan", framed = true), TSUMO, action("closed kan", "kan", framed = true), SETTLEMENT),
+                targets = listOf(action("open kan", "kan", framed = true), CONTINUING_TSUMO, action("closed kan", "kan", framed = true), SETTLEMENT),
             ),
         ),
     )

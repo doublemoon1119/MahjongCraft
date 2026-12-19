@@ -114,6 +114,7 @@ internal class HistoryReplayScreen(
             eventPresenter = session.eventPresenter,
             actorText = { seat -> session.controller.state.value.replay?.state?.identity?.let { actorText(it, seat) } ?: Component.translatable(MinecraftHistoryScreenKeys.ROUND_SEAT, seat + 1) },
             participant = { seat -> session.controller.state.value.replay?.state?.identity?.let { participant(it, seat) } },
+            winReasonId = { replay -> replay.state?.let { session.ruleModule(it) }?.settlementPaymentReasonIds?.win },
         )
     }
 
@@ -519,6 +520,21 @@ internal class HistoryReplayScreen(
     fun setSettlementShown(shown: Boolean) {
         settlementCard.collapsed = !shown
     }
+
+    /**
+     * 結算卡片在目前這一步有幾頁。
+     *
+     * @return 頁數。不在回放或還沒有結算時為 0。
+     */
+    fun settlementPageCount(): Int = settlementCard.pageCount(session.controller.state.value.replay)
+
+    /**
+     * 結算卡片翻到指定的頁。
+     *
+     * @param page 頁碼，從 0 起算。
+     * @return 有這一頁時為 true。
+     */
+    fun showSettlementPage(page: Int): Boolean = session.controller.state.value.replay?.let { settlementCard.showPage(it, page) } == true
 
     /**
      * 自由視角時可以按住轉動場景的位置，讓自動測試以真實的滑鼠事件轉動場景。

@@ -1,0 +1,99 @@
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
+
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryPaymentReasonDto
+import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryReplaySettlementPages.Entry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryReplaySettlementPages.Page
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryReplaySettlementPages.Segment
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryReplaySettlementPages.TotalRow
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class HistoryReplaySettlementPagesTest {
+    private val win = RoundCompletionClassification.WIN.name
+    private val draw = RoundCompletionClassification.EXHAUSTIVE_DRAW.name
+    private val wallAfterWins = RoundCompletionClassification.WALL_EXHAUSTED_AFTER_WINS.name
+
+    /** 還沒有結算時沒有頁面。 */
+    @Test
+    fun `no settlement yet means no pages`() {
+        assertEquals(emptyList(), HistoryReplaySettlementPages.pages(listOf(Entry(5, win = true, roundEnd = win)), step = 5))
+    }
+
+    /** 本局之後還有人胡牌時，這次胡牌只列分數。 */
+    @Test
+    fun `a win before another win shows scores only`() {
+        val entries = listOf(Entry(3, win = true, roundEnd = null), Entry(8, win = true, roundEnd = win))
+
+        assertEquals(listOf(Page.Settlement(3, scoresOnly = true)), HistoryReplaySettlementPages.pages(entries, step = 4))
+    }
+
+    /** 本局之後摸完牌牆時，這次胡牌也只列分數。 */
+    @Test
+    fun `a win before the wall runs out shows scores only`() {
+        val entries = listOf(Entry(3, win = true, roundEnd = null), Entry(8, win = false, roundEnd = wallAfterWins))
+
+        assertEquals(listOf(Page.Settlement(3, scoresOnly = true)), HistoryReplaySettlementPages.pages(entries, step = 4))
+    }
+
+    /** 本局結束後依先後列出每次胡牌，最後一頁是整局合計。 */
+    @Test
+    fun `the round end pages through every win then the total`() {
+        val entries = listOf(Entry(3, win = true, roundEnd = null), Entry(8, win = true, roundEnd = null), Entry(9, win = false, roundEnd = win))
+
+        val expected = listOf(Page.Settlement(3), Page.Settlement(8), Page.RoundTotal(listOf(3, 8)))
+        assertEquals(expected, HistoryReplaySettlementPages.pages(entries, step = 10))
+    }
+
+    /** 只有一次胡牌時只有那一頁，沒有合計。 */
+    @Test
+    fun `a single win has one page`() {
+        val entries = listOf(Entry(3, win = true, roundEnd = null), Entry(4, win = false, roundEnd = win))
+
+        assertEquals(listOf(Page.Settlement(3)), HistoryReplaySettlementPages.pages(entries, step = 4))
+        assertEquals(listOf(Page.Settlement(3)), HistoryReplaySettlementPages.pages(entries, step = 5))
+    }
+
+    /** 胡牌後摸完牌牆時，合計包含流局那一筆。 */
+    @Test
+    fun `the wall running out after wins totals the draw too`() {
+        val entries = listOf(Entry(3, win = true, roundEnd = null), Entry(8, win = false, roundEnd = wallAfterWins))
+
+        assertEquals(listOf(Page.Settlement(3), Page.RoundTotal(listOf(3, 8))), HistoryReplaySettlementPages.pages(entries, step = 9))
+    }
+
+    /** 沒有人胡牌的流局只有流局那一頁。 */
+    @Test
+    fun `a draw without wins has one page`() {
+        assertEquals(listOf(Page.Settlement(8)), HistoryReplaySettlementPages.pages(listOf(Entry(8, win = false, roundEnd = draw)), step = 9))
+    }
+
+    /** 合計依先後接起收付，胡牌結算沒列出的玩家補上和牌，合計後只有和牌一項的玩家不列。 */
+    @Test
+    fun `the total joins payments in order`() {
+        val first = Segment(
+            scoreChanges = mapOf(0 to 8000, 1 to -8000, 2 to 0),
+            reasons = mapOf(1 to listOf(HistoryPaymentReasonDto("test:win", -8000))),
+            win = true,
+        )
+        val second = Segment(
+            scoreChanges = mapOf(0 to 0, 1 to -3900, 2 to 3900),
+            reasons = mapOf(1 to listOf(HistoryPaymentReasonDto("test:win", -3600), HistoryPaymentReasonDto("test:honba", -300))),
+            win = true,
+        )
+
+        val loserReasons = listOf(HistoryPaymentReasonDto("test:win", -8000), HistoryPaymentReasonDto("test:win", -3600), HistoryPaymentReasonDto("test:honba", -300))
+        val expected = mapOf(0 to TotalRow(8000, emptyList()), 1 to TotalRow(-11_900, loserReasons), 2 to TotalRow(3900, emptyList()))
+        assertEquals(expected, HistoryReplaySettlementPages.roundTotal(listOf(first, second), winReasonId = "test:win"))
+    }
+
+    /** 流局結算沒有逐項列出、分數又有變化的玩家，合計只列分數變化。 */
+    @Test
+    fun `an unexplained draw change drops the payment lines`() {
+        val won = Segment(scoreChanges = mapOf(0 to 1000, 1 to -1000), reasons = emptyMap(), win = true)
+        val drawn = Segment(scoreChanges = mapOf(0 to 0, 1 to 500), reasons = emptyMap(), win = false)
+
+        val expected = mapOf(0 to TotalRow(1000, emptyList()), 1 to TotalRow(-500, emptyList()))
+        assertEquals(expected, HistoryReplaySettlementPages.roundTotal(listOf(won, drawn), winReasonId = "test:win"))
+    }
+}
