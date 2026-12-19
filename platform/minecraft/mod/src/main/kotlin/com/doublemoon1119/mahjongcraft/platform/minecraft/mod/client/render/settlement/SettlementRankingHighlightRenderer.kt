@@ -13,6 +13,15 @@ internal object SettlementRankingHighlightRenderer {
     /** 掃光的半寬。 */
     private const val SWEEP_HALF_WIDTH = 18f
 
+    /** 目前顯示明細的那一行底色的最大透明度。 */
+    private const val FOCUS_ALPHA = 0.22f
+
+    /** 分隔線的透明度。 */
+    private const val DIVIDER_ALPHA = 0.35f
+
+    /** 分隔線厚度的一半。 */
+    private const val DIVIDER_HALF_THICKNESS = 0.5f
+
     /** 高亮 quad 的 Z 座標，位於面板底色之上、文字之下。 */
     private const val HIGHLIGHT_Z = 0.25f
 
@@ -25,7 +34,6 @@ internal object SettlementRankingHighlightRenderer {
      * @param effect 落定效果的透明度與掃光進度。
      * @param matrices 目前的模型矩陣。
      * @param consumers 提供高亮頂點緩衝。
-     * @param extraHeight 排名列在第一行文字之下多出的高度，例如另起一行的收付原因。
      */
     fun render(
         panelHalfWidth: Float,
@@ -34,12 +42,11 @@ internal object SettlementRankingHighlightRenderer {
         effect: SettlementRankingSettledEffect.State,
         matrices: PoseStack,
         consumers: MultiBufferSource,
-        extraHeight: Float = 0f,
     ) {
         if (!effect.active) return
         val left = -panelHalfWidth + 5f
         val right = panelHalfWidth - 5f
-        val bottom = y + 11f + extraHeight
+        val bottom = y + 11f
         renderQuad(left, right, y - 3f, bottom, alpha * effect.highlightAlpha, matrices, consumers)
         val sweepCenter = left + (right - left) * effect.sweepProgress
         renderQuad(
@@ -51,6 +58,32 @@ internal object SettlementRankingHighlightRenderer {
             matrices = matrices,
             consumers = consumers,
         )
+    }
+
+    /**
+     * 標示明細區目前顯示的那一行：淡淡的金色底色。
+     *
+     * @param panelHalfWidth 排名面板半寬。
+     * @param y 排名列頂部 Y 座標。
+     * @param alpha 底色透明度。
+     * @param matrices 目前的模型矩陣。
+     * @param consumers 提供底色頂點緩衝。
+     */
+    fun renderFocus(panelHalfWidth: Float, y: Float, alpha: Float, matrices: PoseStack, consumers: MultiBufferSource) {
+        renderQuad(-panelHalfWidth + 5f, panelHalfWidth - 5f, y - 3f, y + 11f, alpha * FOCUS_ALPHA, matrices, consumers)
+    }
+
+    /**
+     * 排名列與明細區之間的分隔線。
+     *
+     * @param panelHalfWidth 排名面板半寬。
+     * @param y 分隔線的 Y 座標。
+     * @param alpha 面板透明度。
+     * @param matrices 目前的模型矩陣。
+     * @param consumers 提供分隔線頂點緩衝。
+     */
+    fun renderDivider(panelHalfWidth: Float, y: Float, alpha: Float, matrices: PoseStack, consumers: MultiBufferSource) {
+        renderQuad(-panelHalfWidth + 8f, panelHalfWidth - 8f, y - DIVIDER_HALF_THICKNESS, y + DIVIDER_HALF_THICKNESS, alpha * DIVIDER_ALPHA, matrices, consumers)
     }
 
     /**

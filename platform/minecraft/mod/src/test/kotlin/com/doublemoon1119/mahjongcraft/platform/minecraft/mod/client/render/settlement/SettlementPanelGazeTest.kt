@@ -43,6 +43,26 @@ class SettlementPanelGazeTest {
         assertNull(SettlementPanelGaze.rowAt(null, 50f, rows))
     }
 
+    /** 準星在一段高度內、且在面板寬度內時才算落在範圍內，例如看著明細區。 */
+    @Test
+    fun `a point is within a band only inside the panel width`() {
+        assertEquals(true, SettlementPanelGaze.within(0f to 50f, 40f, 40f, 80f))
+        assertEquals(false, SettlementPanelGaze.within(0f to 90f, 40f, 40f, 80f))
+        assertEquals(false, SettlementPanelGaze.within(45f to 50f, 40f, 40f, 80f))
+        assertEquals(false, SettlementPanelGaze.within(null, 40f, 40f, 80f))
+    }
+
+    /** 換人時上一位在前半淡出、下一位在後半淡入，兩位不會同時看得到。 */
+    @Test
+    fun `players in the breakdown area never show at once`() {
+        (0..10).map { it / 10f }.forEach { progress ->
+            val leaving = SettlementPaymentBreakdown.areaAlpha(1f - progress)
+            val arriving = SettlementPaymentBreakdown.areaAlpha(progress)
+            assertEquals(0f, minOf(leaving, arriving))
+        }
+        assertEquals(0f, SettlementPaymentBreakdown.areaHeight(0))
+    }
+
     /** 面板最高的樣子會碰到桌面時，墊高超出的部分；碰不到時不墊高。 */
     @Test
     fun `the panel rises only by what would reach the table`() {

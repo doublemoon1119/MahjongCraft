@@ -683,8 +683,8 @@ class WinSettlementPresentationEntityRenderer(
     }
 
     /**
-     * 繪製最終排名與分數變化。每位玩家的收付在名稱下方逐筆條列，與流局面板畫法相同：一次只展開一位玩家，
-     * 依最後名次輪流，玩家看著哪一行就展開哪一行，見 [SettlementBreakdownFocus.update]。全部展開後會碰到桌面時，整個面板墊高。
+     * 繪製最終排名與分數變化。排名列下方的明細區一次條列一位玩家的收付，與流局面板畫法相同：依最後名次輪流，
+     * 玩家看著哪一行就顯示哪一行，見 [SettlementBreakdownFocus.update]。面板大小整段不變，會碰到桌面時整個面板墊高。
      *
      * @param entity 提供排名快照及時間軸的結算 entity。
      * @param local 排名階段開始後已經過的 tick。
@@ -702,7 +702,7 @@ class WinSettlementPresentationEntityRenderer(
         val nameLeftX = layout[SettlementRankingColumnId.NAME].left
         val scoreRightX = layout[SettlementRankingColumnId.SCORE].right
         val deltaRightX = layout[SettlementRankingColumnId.DELTA].right
-        // 收付條列在名稱下方，不佔用排名列的寬度；原因較長時面板跟著變寬。
+        // 收付條列在明細區，不佔用排名列的寬度；原因較長時面板跟著變寬。
         val linesById = entity.rankings.associate { it.playerId to SettlementPaymentBreakdown.lines(it.paymentReasons, indicatorTextResolver) }
         val breakdown = SettlementPaymentBreakdown.columns(
             font = textRenderer,
@@ -714,9 +714,10 @@ class WinSettlementPresentationEntityRenderer(
         )
         val panelHalfWidth = breakdown.panelHalfWidth
         val turnOrder = WinSettlementPresentationEntity.breakdownTurnOrder(entity.rankings)
-        val fullBottom = RANKING_FIRST_ROW_Y + entity.rankings.size * RANKING_ROW_HEIGHT +
-            SettlementPaymentBreakdown.height(turnOrder.maxOfOrNull { it.second } ?: 0, 1f) + RANKING_PANEL_BOTTOM_PADDING
-        val raise = SettlementPanelLift.raise(fullBottom, WinSettlementPresentationEntity.STAGE_HEIGHT_ABOVE_TABLE + PANEL_ORIGIN_HEIGHT, SCALE)
+        val rowsBottom = RANKING_FIRST_ROW_Y + entity.rankings.size * RANKING_ROW_HEIGHT
+        val areaTop = rowsBottom + SettlementPaymentBreakdown.AREA_GAP
+        val panelBottom = rowsBottom + SettlementPaymentBreakdown.areaHeight(turnOrder.maxOfOrNull { it.second } ?: 0) + RANKING_PANEL_BOTTOM_PADDING
+        val raise = SettlementPanelLift.raise(panelBottom, WinSettlementPresentationEntity.STAGE_HEIGHT_ABOVE_TABLE + PANEL_ORIGIN_HEIGHT, SCALE)
         matrices.pushPose()
         matrices.translate(0f, -raise, 0f)
         val progress = ((local - 35.0) / 48.0).coerceIn(0.0, 1.0)
@@ -725,39 +726,39 @@ class WinSettlementPresentationEntityRenderer(
         val snapshotsById = entity.rankings.associateBy { it.playerId }
         val focus = breakdownFocuses.getOrPut(entity) { SettlementBreakdownFocus() }
 
-        // 依各玩家目前的展開程度，算出每一行的上緣與高度。
-        fun rowBounds(levels: Map<String, Float>): Map<String, Pair<Float, Float>> {
-            val heightsById = rows.associate { row ->
-                val id = row.player.playerId.toString()
-                row.player.playerId to rankingRowHeight(snapshotsById.getValue(id), levels[id] ?: 0f)
-            }
-            // 排在上面的各列高度總和；換名次途中按交錯進度計入對方的高度，位置連續變化。
-            return rows.associate { row ->
-                val y = RANKING_FIRST_ROW_Y + rows.filter { it !== row }.sumOf { other ->
-                    heightsById.getValue(other.player.playerId) * (row.position - other.position).coerceIn(0.0, 1.0)
-                }.toFloat()
-                row.player.playerId.toString() to (y to heightsById.getValue(row.player.playerId))
-            }
+        // 換名次途中依交錯進度排列，位置連續變化。
+        val rowTopById = rows.associate { row ->
+            row.player.playerId.toString() to RANKING_FIRST_ROW_Y + RANKING_ROW_HEIGHT * rows.filter { it !== row }.sumOf { other ->
+                (row.position - other.position).coerceIn(0.0, 1.0)
+            }.toFloat()
         }
+        val gazePoint = gaze?.let { (x, y) -> x to y + raise }
         val gazed = SettlementPanelGaze.rowAt(
-            point = gaze?.let { (x, y) -> x to y + raise },
+            point = gazePoint,
             panelHalfWidth = panelHalfWidth,
-            rows = rowBounds(focus.levels(local)).map { (id, bounds) -> Triple(id, bounds.first - ROW_HIT_TOP_MARGIN, bounds.first + bounds.second - ROW_HIT_TOP_MARGIN) },
+            rows = rowTopById.map { (id, top) -> Triple(id, top - ROW_HIT_TOP_MARGIN, top + RANKING_ROW_HEIGHT - ROW_HIT_TOP_MARGIN) },
         )
-        val levels = focus.update(local, WinSettlementPresentationEntity.RANKING_SETTLED_SOUND_TICKS.toDouble(), turnOrder, gazed)
-        val boundsById = rowBounds(levels)
-        val panelBottom = RANKING_FIRST_ROW_Y + entity.rankings.sumOf { rankingRowHeight(it, levels[it.playerId] ?: 0f).toDouble() }.toFloat() + RANKING_PANEL_BOTTOM_PADDING
+        val levels = focus.update(
+            elapsed = local,
+            settledTick = WinSettlementPresentationEntity.RANKING_SETTLED_SOUND_TICKS.toDouble(),
+            turnOrder = turnOrder,
+            gazed = gazed,
+            holding = SettlementPanelGaze.within(gazePoint, panelHalfWidth, areaTop - SettlementPaymentBreakdown.AREA_GAP / 2f, panelBottom),
+        )
         renderPanel(panelHalfWidth, -55f, panelBottom, alpha, matrices, consumers)
+        if (turnOrder.any { it.second > 0 }) {
+            SettlementRankingHighlightRenderer.renderDivider(panelHalfWidth, areaTop - SettlementPaymentBreakdown.AREA_GAP / 2f, alpha, matrices, consumers)
+        }
         draw(Component.translatable(WinSettlementTextKeys.SCORE_RANKING), 0f, -42f, Align.CENTER, color(0xFFD45A, alpha), 1.25f, matrices, consumers)
         val ranks = ScoreRankingAnimation.liveRanks(rows)
         val settledRankings = entity.settledRankings()
         rows.sortedBy { it.player.previousRank }.forEachIndexed { index, row ->
             val reveal = ((local - WinSettlementPresentationEntity.RANKING_ROW_START_TICKS - index * WinSettlementPresentationEntity.RANKING_ROW_STAGGER_TICKS) / 6.0).coerceIn(0.0, 1.0).toFloat()
             if (reveal <= 0f) return@forEachIndexed
-            val y = boundsById.getValue(row.player.playerId.toString()).first
+            val y = rowTopById.getValue(row.player.playerId.toString())
             val rowAlpha = alpha * reveal
             val snapshot = snapshotsById.getValue(row.player.playerId.toString())
-            val expansion = levels[snapshot.playerId] ?: 0f
+            SettlementRankingHighlightRenderer.renderFocus(panelHalfWidth, y, rowAlpha * (levels[snapshot.playerId] ?: 0f), matrices, consumers)
             val settledEffect = SettlementRankingSettledEffect.resolve(
                 elapsed = local,
                 settledTick = WinSettlementPresentationEntity.RANKING_SETTLED_SOUND_TICKS.toDouble(),
@@ -770,7 +771,6 @@ class WinSettlementPresentationEntityRenderer(
                 effect = settledEffect,
                 matrices = matrices,
                 consumers = consumers,
-                extraHeight = rankingRowHeight(snapshot, expansion) - RANKING_ROW_HEIGHT,
             )
             matrices.pushPose()
             matrices.translate(0f, y, 0f)
@@ -793,13 +793,22 @@ class WinSettlementPresentationEntityRenderer(
             draw(Component.literal(fitPlayerName(playerName(row.player.playerId.toString()))), nameLeftX, 0f, Align.LEFT, color(0xFFFFFF, rowAlpha), 1f, matrices, consumers)
             draw(Component.literal(row.score.toString()), scoreRightX, 0f, Align.RIGHT, color(0xFFF3C4, rowAlpha), 1f, matrices, consumers)
             SettlementPaymentBreakdown.drawTotalDelta(textRenderer, row.delta, deltaRightX, rowAlpha, matrices, consumers)
+            matrices.popPose()
+        }
+        levels.forEach { (playerId, level) ->
+            val areaAlpha = alpha * SettlementPaymentBreakdown.areaAlpha(level)
+            if (areaAlpha <= MIN_VISIBLE_ALPHA) return@forEach
+            val snapshot = snapshotsById.getValue(playerId)
+            matrices.pushPose()
+            matrices.translate(0f, areaTop, 0f)
+            renderRankingPortrait(snapshot, faceLeftX, WorldPanelRenderer.iconTopCenteredOnText(0f, PresentationLayoutSolver.FACE_SIZE), areaAlpha, matrices, consumers)
+            draw(Component.literal(fitPlayerName(playerName(playerId))), nameLeftX, 0f, Align.LEFT, color(AREA_NAME_RGB, areaAlpha), 1f, matrices, consumers)
             SettlementPaymentBreakdown.drawLines(
                 font = textRenderer,
-                lines = linesById.getValue(snapshot.playerId),
+                lines = linesById.getValue(playerId),
                 nameLeftX = nameLeftX,
                 columns = breakdown,
-                expansion = expansion,
-                rowAlpha = rowAlpha,
+                alpha = areaAlpha,
                 matrices = matrices,
                 consumers = consumers,
             )
@@ -852,15 +861,6 @@ class WinSettlementPresentationEntityRenderer(
             matrices.popPose()
         }
     }
-
-    /**
-     * 玩家在排名面板目前佔用的高度：名稱那一行，加上展開中的每筆收付。
-     *
-     * @param snapshot 玩家排名快照。
-     * @param expansion 明細展開進度。
-     * @return 列高。
-     */
-    private fun rankingRowHeight(snapshot: WinSettlementRankingSnapshot, expansion: Float): Float = RANKING_ROW_HEIGHT + SettlementPaymentBreakdown.height(snapshot.paymentReasons.size, expansion)
 
     /**
      * 依排名文字的實際像素寬度量測欄位，包含分數與增減。
@@ -1019,6 +1019,9 @@ class WinSettlementPresentationEntityRenderer(
 
         /** 判斷視線落在哪一行時，每一行往上多算的範圍，涵蓋文字上方的留白。 */
         const val ROW_HIT_TOP_MARGIN = 4f
+
+        /** 明細區開頭玩家名稱的顏色。 */
+        const val AREA_NAME_RGB = 0xFFE08A
 
         /** 排名列名稱那一行佔用的高度。 */
         const val RANKING_ROW_HEIGHT = 16f

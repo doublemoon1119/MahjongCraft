@@ -17,14 +17,19 @@ import net.minecraft.network.chat.Component
  * 結算排名面板共用的分數變化與收付明細：和牌與流局面板畫法相同。
  *
  * - 總變化以放大的粗體繪製，與下方同色的明細分數區分主次。
- * - 名次落定的閃爍之後，每項收付原因在名稱下方展開條列一行：項目符號、調暗的原因名稱、點線引導，以及靠右對齊總變化欄的金額。
+ * - 排名列下方有固定高度的明細區，高度容納明細最多的玩家，整段播放面板大小不變。
+ * - 名次落定的閃爍之後，明細區一次顯示一位玩家：開頭是頭像與名稱，之後每項收付原因條列一行：項目符號、調暗的原因名稱、
+ *   點線引導，以及靠右對齊總變化欄的金額。顯示誰見 [SettlementBreakdownFocus]。
  * - 原因名稱太長時金額往右推，面板跟著變寬。
  */
 internal object SettlementPaymentBreakdown {
     /** 總變化放大的倍數。 */
     const val DELTA_SCALE = 1.25f
 
-    /** 第一行明細相對名稱那一行的位置。 */
+    /** 明細區上緣與最後一行排名的距離，分隔線畫在中間。 */
+    const val AREA_GAP = 10f
+
+    /** 第一行明細相對明細區開頭名稱的位置。 */
     const val FIRST_LINE_Y = 12f
 
     /** 每行明細的高度。 */
@@ -97,13 +102,20 @@ internal object SettlementPaymentBreakdown {
     }
 
     /**
-     * 明細目前佔用的高度。
+     * 明細區佔用的高度，含與排名列之間的距離。沒有人有明細時不留明細區。
      *
-     * @param lineCount 明細行數。
-     * @param expansion 展開程度，0 為收起、1 為全部展開，見 [SettlementBreakdownFocus]。
+     * @param maxLineCount 明細最多的玩家的行數。
      * @return 高度。
      */
-    fun height(lineCount: Int, expansion: Float): Float = lineCount * LINE_HEIGHT * expansion
+    fun areaHeight(maxLineCount: Int): Float = if (maxLineCount <= 0) 0f else AREA_GAP + FIRST_LINE_Y + maxLineCount * LINE_HEIGHT
+
+    /**
+     * 一位玩家的明細在明細區的不透明度。換人時上一位在前半淡出、下一位在後半淡入，兩位的文字不會疊在一起。
+     *
+     * @param level 這位玩家的顯示程度，見 [SettlementBreakdownFocus.levels]。
+     * @return 不透明度。
+     */
+    fun areaAlpha(level: Float): Float = (level * 2f - 1f).coerceIn(0f, 1f)
 
     /**
      * 以放大的粗體繪製總變化，放大時以文字垂直中心為準。
@@ -125,15 +137,14 @@ internal object SettlementPaymentBreakdown {
     }
 
     /**
-     * 在名稱下方逐行繪製明細。展開途中各行從名稱下方往下散開並淡入。
+     * 在明細區的名稱下方逐行繪製明細。
      *
      * @param font 字型。
      * @param lines 這位玩家的明細。
      * @param nameLeftX 名稱欄左界。
      * @param columns 明細的水平位置。
-     * @param expansion 展開程度，0 為收起、1 為全部展開，見 [SettlementBreakdownFocus]。
-     * @param rowAlpha 這一列的不透明度。
-     * @param matrices 目前的模型矩陣，原點在名稱那一行。
+     * @param alpha 不透明度。
+     * @param matrices 目前的模型矩陣，原點在明細區開頭的名稱。
      * @param consumers 文字頂點緩衝。
      */
     fun drawLines(
@@ -141,15 +152,13 @@ internal object SettlementPaymentBreakdown {
         lines: List<Line>,
         nameLeftX: Float,
         columns: Columns,
-        expansion: Float,
-        rowAlpha: Float,
+        alpha: Float,
         matrices: PoseStack,
         consumers: MultiBufferSource,
     ) {
-        if (expansion <= 0f) return
-        val alpha = rowAlpha * expansion * expansion
+        if (alpha <= 0f) return
         lines.forEachIndexed { index, line ->
-            val y = FIRST_LINE_Y - (1f - expansion) * LINE_HEIGHT + index * LINE_HEIGHT * expansion
+            val y = FIRST_LINE_Y + index * LINE_HEIGHT
             val color = WorldPanelRenderer.withAlpha(WorldPanelBreakdownStyle.dim(line.argb and 0xFFFFFF), alpha)
             drawLeft(font, BULLET, nameLeftX, y, color, matrices, consumers)
             drawLeft(font, line.label, columns.labelLeftX, y, color, matrices, consumers)

@@ -123,26 +123,31 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         }
         val informationPlayers = informationPlayers(entity.players)
         val informationLayout = measureInformationLayout(informationPlayers)
-        // 一次只展開一位玩家的明細；全部展開後最高的樣子會碰到桌面時，整個面板墊高。
-        val rankingFullBottom = FIRST_ROW_Y + entity.players.size * ROW_HEIGHT +
-            SettlementPaymentBreakdown.height(turnOrder.maxOfOrNull { it.second } ?: 0, 1f) + PANEL_BOTTOM_PADDING
-        val fullBottom = maxOf(informationLayout.panelBottom, rankingFullBottom)
-        val raise = SettlementPanelLift.raise(fullBottom, ExhaustiveDrawSettlementPresentationEntity.STAGE_HEIGHT_ABOVE_TABLE + PANEL_ORIGIN_HEIGHT, TEXT_SCALE)
-        val focus = breakdownFocuses.getOrPut(entity) { SettlementBreakdownFocus() }
-        val gaze = SettlementPanelGaze.pointOnPanel(entityRenderDispatcher.camera, entity.getPosition(tickDelta).add(0.0, PANEL_ORIGIN_HEIGHT, 0.0), TEXT_SCALE)
-        val currentLevels = focus.levels(elapsed)
-        val gazed = SettlementPanelGaze.rowAt(
-            point = gaze?.let { (x, y) -> x to y + raise },
-            panelHalfWidth = measureLayout(entity.reasonId, entity.players, currentLevels).panelHalfWidth,
-            rows = animatedRows.map { row ->
-                val top = FIRST_ROW_Y + rowTop(row, animatedRows, currentLevels) - ROW_HIT_TOP_MARGIN
-                Triple(row.player.playerId, top, top + rowHeight(row.player, currentLevels[row.player.playerId] ?: 0f))
-            },
-        )
-        val levels = focus.update(elapsed, settledTick, turnOrder, gazed)
-        val rankingLayout = measureLayout(entity.reasonId, entity.players, levels)
+        // 排名列下方的明細區一次顯示一位玩家；面板大小整段不變，會碰到桌面時整個面板墊高。
+        val maxLineCount = turnOrder.maxOfOrNull { it.second } ?: 0
+        val rankingLayout = measureLayout(entity.reasonId, entity.players, maxLineCount)
         val sharedPanelHalfWidth = maxOf(rankingLayout.panelHalfWidth, informationLayout.panelHalfWidth)
         val sharedPanelBottom = maxOf(rankingLayout.panelBottom, informationLayout.panelBottom)
+        val raise = SettlementPanelLift.raise(sharedPanelBottom, ExhaustiveDrawSettlementPresentationEntity.STAGE_HEIGHT_ABOVE_TABLE + PANEL_ORIGIN_HEIGHT, TEXT_SCALE)
+        val areaTop = FIRST_ROW_Y + entity.players.size * ROW_HEIGHT + SettlementPaymentBreakdown.AREA_GAP
+        val focus = breakdownFocuses.getOrPut(entity) { SettlementBreakdownFocus() }
+        val gaze = SettlementPanelGaze.pointOnPanel(entityRenderDispatcher.camera, entity.getPosition(tickDelta).add(0.0, PANEL_ORIGIN_HEIGHT, 0.0), TEXT_SCALE)
+        val gazePoint = gaze?.let { (x, y) -> x to y + raise }
+        val gazed = SettlementPanelGaze.rowAt(
+            point = gazePoint,
+            panelHalfWidth = sharedPanelHalfWidth,
+            rows = animatedRows.map { row ->
+                val top = FIRST_ROW_Y + rowTop(row, animatedRows) - ROW_HIT_TOP_MARGIN
+                Triple(row.player.playerId, top, top + ROW_HEIGHT)
+            },
+        )
+        val levels = focus.update(
+            elapsed = elapsed,
+            settledTick = settledTick,
+            turnOrder = turnOrder,
+            gazed = gazed,
+            holding = SettlementPanelGaze.within(gazePoint, sharedPanelHalfWidth, areaTop - SettlementPaymentBreakdown.AREA_GAP / 2f, rankingLayout.panelBottom),
+        )
 
         WorldPanelDeferral.draw(matrices, vertexConsumers) { panelMatrices, panelConsumers ->
             // 面板在世界畫完後才畫，期間其他實體可能已改過目前的桌子，畫之前重新指定。
@@ -175,7 +180,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
                 val player = row.player
                 val rowProgress = rowRevealProgress(elapsed, row.revealIndex, hasInformationPhase)
                 if (rowProgress <= 0f) return@forEach
-                val targetY = FIRST_ROW_Y + rowTop(row, animatedRows, levels)
+                val targetY = FIRST_ROW_Y + rowTop(row, animatedRows)
                 val settledEffect = SettlementRankingSettledEffect.resolve(
                     elapsed = elapsed,
                     settledTick = settledTick,
@@ -190,11 +195,19 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
                     delta = row.delta,
                     y = targetY - (1f - rowProgress) * ROW_REVEAL_OFFSET,
                     alpha = rankingAlpha * rowProgress,
-                    expansion = levels[player.playerId] ?: 0f,
+                    focusLevel = levels[player.playerId] ?: 0f,
                     settledEffect = settledEffect,
                     matrices = panelMatrices,
                     vertexConsumers = panelConsumers,
                 )
+            }
+            if (maxLineCount > 0) {
+                SettlementRankingHighlightRenderer.renderDivider(sharedPanelHalfWidth, areaTop - SettlementPaymentBreakdown.AREA_GAP / 2f, rankingAlpha, panelMatrices, panelConsumers)
+            }
+            levels.forEach { (playerId, level) ->
+                val areaAlpha = rankingAlpha * SettlementPaymentBreakdown.areaAlpha(level)
+                val player = entity.players.firstOrNull { it.playerId == playerId }
+                if (areaAlpha > 0f && player != null) drawBreakdownArea(player, rankingLayout, areaTop, areaAlpha, panelMatrices, panelConsumers)
             }
             panelMatrices.popPose()
         }
@@ -253,7 +266,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
      * @param delta 動畫期間顯示的分數變化。
      * @param y 此列目前的垂直位置。
      * @param alpha 此列透明度。
-     * @param expansion 收付明細的展開進度。
+     * @param focusLevel 這位玩家在明細區的顯示程度，用來標示這一行。
      * @param settledEffect 名次結算動畫狀態。
      * @param matrices 目前繪製矩陣。
      * @param vertexConsumers 頂點消費者。
@@ -267,11 +280,12 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         delta: Int,
         y: Float,
         alpha: Float,
-        expansion: Float,
+        focusLevel: Float,
         settledEffect: SettlementRankingSettledEffect.State,
         matrices: PoseStack,
         vertexConsumers: MultiBufferSource,
     ) {
+        SettlementRankingHighlightRenderer.renderFocus(layout.panelHalfWidth, y, alpha * focusLevel, matrices, vertexConsumers)
         SettlementRankingHighlightRenderer.render(
             panelHalfWidth = layout.panelHalfWidth,
             y = y,
@@ -279,7 +293,6 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             effect = settledEffect,
             matrices = matrices,
             consumers = vertexConsumers,
-            extraHeight = rowHeight(player, expansion) - ROW_HEIGHT,
         )
         matrices.pushPose()
         matrices.translate(0f, y, 0f)
@@ -304,13 +317,37 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         }
         drawText(Component.literal(score.toString()), layout.scoreRightX, 0f, Alignment.RIGHT, withAlpha(0xFFF3C4, alpha), matrices, vertexConsumers)
         SettlementPaymentBreakdown.drawTotalDelta(textRenderer, delta, layout.deltaRightX, alpha, matrices, vertexConsumers)
+        matrices.popPose()
+    }
+
+    /**
+     * 在明細區繪製一位玩家的收付：開頭是頭像與名稱，下方逐項條列。
+     *
+     * @param player 玩家結算資料。
+     * @param layout 排名面板欄位。
+     * @param top 明細區上緣。
+     * @param alpha 不透明度。
+     * @param matrices 目前繪製矩陣。
+     * @param vertexConsumers 頂點消費者。
+     */
+    private fun drawBreakdownArea(
+        player: ExhaustiveDrawSettlementPlayerSnapshot,
+        layout: TableLayout,
+        top: Float,
+        alpha: Float,
+        matrices: PoseStack,
+        vertexConsumers: MultiBufferSource,
+    ) {
+        matrices.pushPose()
+        matrices.translate(0f, top, 0f)
+        renderPortrait(player, layout.faceLeftX, WorldPanelRenderer.iconTopCenteredOnText(0f, FACE_SIZE), alpha, matrices, vertexConsumers)
+        drawText(Component.literal(fitPlayerName(resolvePlayerName(player))), layout.nameLeftX, 0f, Alignment.LEFT, withAlpha(AREA_NAME_RGB, alpha), matrices, vertexConsumers)
         SettlementPaymentBreakdown.drawLines(
             font = textRenderer,
             lines = SettlementPaymentBreakdown.lines(player.paymentReasons, indicatorTexts),
             nameLeftX = layout.nameLeftX,
             columns = layout.breakdown,
-            expansion = expansion,
-            rowAlpha = alpha,
+            alpha = alpha,
             matrices = matrices,
             consumers = vertexConsumers,
         )
@@ -503,24 +540,14 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
     }
 
     /**
-     * 玩家在排行榜目前佔用的高度：名稱那一行，加上展開中的每項收付原因。
-     *
-     * @param player 玩家結算資料。
-     * @param expansion 收付明細的展開進度。
-     * @return 列高。
-     */
-    private fun rowHeight(player: ExhaustiveDrawSettlementPlayerSnapshot, expansion: Float): Float = ROW_HEIGHT + SettlementPaymentBreakdown.height(player.paymentReasons.size, expansion)
-
-    /**
-     * 一列相對第一列的位置：排在它上面的各列高度總和。換名次途中，交錯的兩列按交錯的進度計入對方的高度，位置連續變化。
+     * 一列相對第一列的位置：排在它上面的列數乘以列高。換名次途中，交錯的兩列按交錯的進度計入，位置連續變化。
      *
      * @param row 要計算的列。
      * @param rows 同一畫面的所有列。
-     * @param levels 各玩家收付明細的展開程度，沒有列出的玩家完全收起。
      * @return 相對第一列頂端的距離。
      */
-    private fun rowTop(row: AnimatedRow, rows: List<AnimatedRow>, levels: Map<String, Float>): Float = rows.filter { it !== row }.sumOf { other ->
-        rowHeight(other.player, levels[other.player.playerId] ?: 0f) * (row.position - other.position).coerceIn(0.0, 1.0)
+    private fun rowTop(row: AnimatedRow, rows: List<AnimatedRow>): Float = ROW_HEIGHT * rows.filter { it !== row }.sumOf { other ->
+        (row.position - other.position).coerceIn(0.0, 1.0)
     }.toFloat()
 
     /**
@@ -584,14 +611,14 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
     }
 
     /**
-     * 依所有起訖數值及本地化狀態的實際像素寬度建立穩定欄位。動畫中途寬度不變，高度隨收付明細展開往下長。
+     * 依所有起訖數值及本地化狀態的實際像素寬度建立穩定欄位。整段播放寬度與高度都不變，高度含明細區。
      *
      * @param reasonId 流局原因的完整識別碼。
      * @param players 本局所有玩家的保存結算資料。
-     * @param levels 各玩家收付明細的展開程度，沒有列出的玩家完全收起。
+     * @param maxLineCount 明細最多的玩家的行數。
      * @return 排名面板欄位及尺寸。
      */
-    private fun measureLayout(reasonId: String, players: List<ExhaustiveDrawSettlementPlayerSnapshot>, levels: Map<String, Float>): TableLayout {
+    private fun measureLayout(reasonId: String, players: List<ExhaustiveDrawSettlementPlayerSnapshot>, maxLineCount: Int): TableLayout {
         val (scoreWidth, plainDeltaWidth) = SettlementRankingLayout.scoreColumnWidths(players.map { it.previousScore to it.currentScore }, textRenderer::width)
         val deltaWidth = SettlementPaymentBreakdown.deltaColumnWidth(plainDeltaWidth)
         val statusWidth = SettlementRankingLayout.contentColumnWidth(
@@ -609,7 +636,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             panelPadding = PANEL_PADDING,
         )
         val nameLeftX = columns[SettlementRankingColumnId.NAME].left
-        // 收付原因在名稱下方逐項條列，不佔用排名列的寬度。
+        // 收付原因在明細區逐項條列，不佔用排名列的寬度。
         val breakdown = SettlementPaymentBreakdown.columns(
             font = textRenderer,
             lines = players.flatMap { SettlementPaymentBreakdown.lines(it.paymentReasons, indicatorTexts) },
@@ -618,7 +645,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             panelHalfWidth = columns.panelHalfWidth,
             panelPadding = PANEL_PADDING,
         )
-        val panelBottom = FIRST_ROW_Y + (players.sumOf { rowHeight(it, levels[it.playerId] ?: 0f).toDouble() }.toFloat()).coerceAtLeast(ROW_HEIGHT) + PANEL_BOTTOM_PADDING
+        val panelBottom = FIRST_ROW_Y + (players.size * ROW_HEIGHT).coerceAtLeast(ROW_HEIGHT) + SettlementPaymentBreakdown.areaHeight(maxLineCount) + PANEL_BOTTOM_PADDING
         return TableLayout(
             panelHalfWidth = breakdown.panelHalfWidth,
             panelBottom = panelBottom,
@@ -744,6 +771,9 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
 
         /** 判斷視線落在哪一行時，每一行往上多算的範圍，涵蓋文字上方的留白。 */
         const val ROW_HIT_TOP_MARGIN = 4f
+
+        /** 明細區開頭玩家名稱的顏色。 */
+        const val AREA_NAME_RGB = 0xFFE08A
         const val ROW_HEIGHT = 16f
 
         const val PANEL_TOP = -61f

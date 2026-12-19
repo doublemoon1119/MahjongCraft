@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement
 
 /**
- * 結算排名面板上目前展開明細的玩家，以及換人時的平滑過渡。一次只完整展開一位玩家：新的玩家展開的同時，上一位收起。
+ * 結算排名面板的明細區目前顯示的玩家，以及換人時的平滑過渡：新的玩家出現的同時，上一位消失。
  *
  * 只在用戶端畫面板時使用，每個面板一份。
  *
@@ -30,19 +30,20 @@ class SettlementBreakdownFocus<K : Any> {
      * 依自動輪流與玩家的視線決定這一刻展開誰，並回傳每位玩家的展開程度。
      *
      * - 輪流開始前（名次落定的閃爍結束前）全部收起，也不看視線。
-     * - 之後玩家看著有明細的一行時展開那一行；沒有看著時照 [SettlementBreakdownTiming.autoTurn] 輪流。
+     * - 之後玩家看著有明細的一行時展開那一行；看著明細區時留在目前的玩家；都沒有看著時照 [SettlementBreakdownTiming.autoTurn] 輪流。
      * - 自動輪流換人的時間以輪次開始的時間為準，不看面板上一次畫出來的時間，畫面更新得慢時展開進度也正確。
      *
      * @param elapsed 面板時間軸上目前的 tick。
      * @param settledTick 同一時間軸上名次落定的 tick。
      * @param turnOrder 依輪流順序排列的玩家與明細行數。
      * @param gazed 玩家正看著的那一行。沒有時為 null。
+     * @param holding 玩家正看著明細區。
      * @return 有展開的玩家與展開程度（0 到 1）。
      */
-    fun update(elapsed: Double, settledTick: Double, turnOrder: List<Pair<K, Int>>, gazed: K?): Map<K, Float> {
+    fun update(elapsed: Double, settledTick: Double, turnOrder: List<Pair<K, Int>>, gazed: K?, holding: Boolean = false): Map<K, Float> {
         val lineCounts = turnOrder.map { it.second }
         val auto = SettlementBreakdownTiming.autoTurn(elapsed, settledTick, lineCounts)
-        val gazedTarget = gazed?.takeIf { auto != null && turnOrder.any { (candidate, lineCount) -> candidate == it && lineCount > 0 } }
+        val gazedTarget = (if (holding) current else gazed)?.takeIf { auto != null && turnOrder.any { (candidate, lineCount) -> candidate == it && lineCount > 0 } }
         val target = gazedTarget ?: auto?.let { turnOrder[it].first }
         if (target != current) {
             // 從自動輪流換到下一位時，換人時間是下一位輪次開始的時間；跟著視線或從視線回到自動輪流時是現在。

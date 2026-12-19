@@ -62,10 +62,20 @@ object SettlementPanelGaze {
      * @param rows 每一行的識別、上緣與下緣，以面板的文字座標表示。
      * @return 準星所在那一行。沒有看著任何一行時為 null。
      */
-    fun <K> rowAt(point: Pair<Float, Float>?, panelHalfWidth: Float, rows: List<Triple<K, Float, Float>>): K? {
-        val (x, y) = point ?: return null
-        if (x < -panelHalfWidth || x > panelHalfWidth) return null
-        return rows.firstOrNull { (_, top, bottom) -> y >= top && y < bottom }?.first
+    fun <K> rowAt(point: Pair<Float, Float>?, panelHalfWidth: Float, rows: List<Triple<K, Float, Float>>): K? = rows.firstOrNull { (_, top, bottom) -> within(point, panelHalfWidth, top, bottom) }?.first
+
+    /**
+     * 準星是否落在面板上的一段高度內，例如明細區。
+     *
+     * @param point 準星在面板上的位置，見 [pointOnPanel]。
+     * @param panelHalfWidth 面板寬度的一半。
+     * @param top 範圍上緣，以面板的文字座標表示。
+     * @param bottom 範圍下緣。
+     * @return 落在範圍內時為 true。
+     */
+    fun within(point: Pair<Float, Float>?, panelHalfWidth: Float, top: Float, bottom: Float): Boolean {
+        val (x, y) = point ?: return false
+        return x >= -panelHalfWidth && x <= panelHalfWidth && y >= top && y < bottom
     }
 
     /**

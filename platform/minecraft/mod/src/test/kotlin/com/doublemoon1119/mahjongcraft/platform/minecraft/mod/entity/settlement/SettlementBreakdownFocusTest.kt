@@ -56,6 +56,18 @@ class SettlementBreakdownFocusTest {
         assertEquals(1f, focus.update(start + 2 * done, settled, turnOrder, gazed = "b")["a"])
     }
 
+    /** 看著明細區時留在目前的玩家，輪到下一位的時間過了也不換；移開視線後回到自動輪流。 */
+    @Test
+    fun `looking at the breakdown keeps the current player`() {
+        val focus = SettlementBreakdownFocus<String>()
+        val next = start + SettlementBreakdownTiming.turnTicks(2)
+        focus.update(start, settled, turnOrder, gazed = null)
+
+        assertEquals(1f, focus.update(next + done, settled, turnOrder, gazed = null, holding = true)["a"])
+        focus.update(next + done, settled, turnOrder, gazed = null)
+        assertEquals(1f, focus.update(next + 2 * done, settled, turnOrder, gazed = null)["c"])
+    }
+
     /** 換回收起到一半的玩家時，從目前的展開程度繼續展開，不會先跳回收起。 */
     @Test
     fun `switching back resumes from the current level`() {
