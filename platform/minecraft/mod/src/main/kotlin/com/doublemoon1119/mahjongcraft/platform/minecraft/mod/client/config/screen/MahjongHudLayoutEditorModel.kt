@@ -111,7 +111,7 @@ internal data class HudPreviewScenario(
     )
 
     companion object {
-        /** 一般鳴牌：上家打出五條，可以碰或兩種吃。用語不依任何規則。 */
+        /** 吃、碰、槓：上家打出五條，手上有三張五條與三、四、六條各一張，可以碰、明槓或兩種吃。用語不依任何規則。 */
         val CALL: HudPreviewScenario = HudPreviewScenario(
             id = "mahjongcraft:call",
             translationKey = MinecraftClientConfigScreenKeys.HUD_LAYOUT_SCENARIO_CALL,
@@ -120,6 +120,7 @@ internal data class HudPreviewScenario(
                 fromLeftPlayer = true,
                 actions = listOf(
                     previewAction(BuiltInGameActionIds.PON, listOf("s5", "s5", "s5")),
+                    previewAction(BuiltInGameActionIds.KAN_OPEN, listOf("s5", "s5", "s5", "s5")),
                     previewAction(BuiltInGameActionIds.CHI, listOf("s4", "s5", "s6"), claimedTileIndex = 1),
                     previewAction(BuiltInGameActionIds.CHI, listOf("s3", "s4", "s5"), claimedTileIndex = 2),
                     previewAction(BuiltInGameActionIds.PASS, emptyList()),

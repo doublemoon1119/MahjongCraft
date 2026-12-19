@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.WaitingTileAvaila
 import com.doublemoon1119.mahjongcraft.format.protocol.model.SuitDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileDto
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.hud.HudPreviewScenarioRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlStatusHudRenderer
@@ -27,6 +28,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.discar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.drawDecisionPanel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.drawDecisionTimer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
+import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
 import com.mojang.blaze3d.systems.RenderSystem
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
@@ -42,14 +44,28 @@ import kotlin.time.Duration.Companion.seconds
  * @property decisionHud 操作面板、精簡提示與手牌分析的繪製。
  * @property automaticControlHud 自動操作狀態的繪製。
  * @property scenarioRegistry 規則與擴充登記的操作面板預覽情境。
+ * @property ruleNames 規則名稱，標在規則登記的預覽情境名稱後面。
  */
 class MahjongHudPreviewRenderer(
     private val decisionHud: PlayerDecisionHudController,
     private val automaticControlHud: AutomaticControlStatusHudRenderer,
     private val scenarioRegistry: HudPreviewScenarioRegistry,
+    private val ruleNames: RuleModuleDisplayNameRegistry,
 ) {
     /** 編輯器可切換的操作面板預覽情境，依切換順序排列。 */
     internal val scenarios: List<HudPreviewScenario> get() = HudPreviewScenario.all(scenarioRegistry)
+
+    /**
+     * 預覽情境在選單上的名稱。規則登記的情境在名稱後面標出規則，例如「立直（日本麻將）」。
+     *
+     * @param scenario 預覽情境。
+     * @return 情境名稱。
+     */
+    internal fun scenarioLabel(scenario: HudPreviewScenario): Component {
+        val name = Component.translatable(scenario.translationKey)
+        val ruleName = scenario.prompt.ruleModuleId?.let(ruleNames::find) ?: return name
+        return name.append(Component.translatable(MinecraftClientConfigScreenKeys.HUD_LAYOUT_SCENARIO_RULE, Component.translatable(ruleName)))
+    }
 
     /** 「如何開始」的宣告選牌範例。沒有規則登記宣告選牌情境時為 null。 */
     internal val declarationTileChoiceExample: PlayerDecisionPromptDto?

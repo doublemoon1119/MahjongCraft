@@ -210,8 +210,11 @@ object MinecraftClientConfigScreenKeys {
     /** Client 設定差異列格式。 */
     const val CONFIG_VALUE_CHANGE: String = "mahjongcraft.client_config.change.value"
 
-    /** 鳴牌預覽情境。 */
+    /** 吃、碰、槓預覽情境。 */
     const val HUD_LAYOUT_SCENARIO_CALL: String = "mahjongcraft.hud_layout.scenario.call"
+
+    /** 接在規則登記的預覽情境名稱後面，標出加入這個情境的規則。參數是規則名稱。 */
+    const val HUD_LAYOUT_SCENARIO_RULE: String = "mahjongcraft.hud_layout.scenario.rule"
 
     /** HUD 選擇器上方的標籤。 */
     const val HUD_LAYOUT_SELECTOR_HUD: String = "mahjongcraft.hud_layout.selector.hud"
