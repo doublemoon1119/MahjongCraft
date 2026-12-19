@@ -1,6 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.tan
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -22,6 +25,24 @@ class SettlementPanelGazeTest {
         val right = SettlementPanelGaze.pointOnPanel(DiceAnimationVector(2.0, 0.0, 10.0), look, up, left, SCALE)!!
         assertEquals(2f / SCALE, right.first, TOLERANCE)
         assertEquals(0f, right.second, TOLERANCE)
+    }
+
+    /** 面板直立時，往下看準星就沿著面板往下移，落點與俯角的正切成正比。 */
+    @Test
+    fun `looking down moves the crosshair down an upright panel`() {
+        val angle = 0.2
+        val lookingDown = DiceAnimationVector(0.0, -sin(angle), cos(angle))
+        val point = SettlementPanelGaze.pointOnPanel(
+            offset = DiceAnimationVector(0.0, 0.0, 10.0),
+            look = lookingDown,
+            up = up,
+            left = left,
+            scale = SCALE,
+            normal = DiceAnimationVector(0.0, 0.0, -1.0),
+        )!!
+
+        assertEquals(0f, point.first, TOLERANCE)
+        assertEquals((10.0 * tan(angle) / SCALE).toFloat(), point.second, 0.01f)
     }
 
     /** 面板在鏡頭後方或太遠時不算看著。 */

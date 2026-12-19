@@ -12,6 +12,7 @@ import net.minecraft.client.gui.Font
 import net.minecraft.client.renderer.LightTexture
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.network.chat.Component
+import kotlin.math.sign
 
 /**
  * 結算排名面板共用的分數變化與收付明細：和牌與流局面板畫法相同。
@@ -64,14 +65,38 @@ internal object SettlementPaymentBreakdown {
     /**
      * 把收付原因解析成要顯示的行。
      *
+     * - 同一原因、同方向（收入或支出）的多筆合成一行，金額相加，原因名稱後面標出筆數，例如整局合計時兩次和牌的收入。
+     * - 收入與支出不互相抵銷，分開列出。
+     * - 依各行第一筆出現的順序排列。
+     *
      * @param reasons 依結算順序排列的收付原因。
      * @param texts 原因識別碼的顯示文字。
-     * @return 每項原因一行。
+     * @return 合併後每項一行。
      */
-    fun lines(reasons: List<SettlementPaymentReasonSnapshot>, texts: PublicPlayerIndicatorTextResolver): List<Line> = reasons.map { reason ->
-        val (label, argb) = texts.resolve(PublicPlayerIndicator(reason.reasonId))
-        Line(label, argb, reason.amount)
+    fun lines(reasons: List<SettlementPaymentReasonSnapshot>, texts: PublicPlayerIndicatorTextResolver): List<Line> = mergedReasons(reasons.map { it.reasonId to it.amount }).map { merged ->
+        val (label, argb) = texts.resolve(PublicPlayerIndicator(merged.reasonId))
+        val shown = if (merged.count > 1) Component.empty().append(label).append(" ×${merged.count}") else label
+        Line(shown, argb, merged.amount)
     }
+
+    /**
+     * 合併後的一項收付。
+     *
+     * @property reasonId 原因識別碼。
+     * @property amount 合併後的金額。
+     * @property count 合併的筆數。
+     */
+    data class MergedReason(val reasonId: String, val amount: Int, val count: Int)
+
+    /**
+     * 同一原因、同方向的收付合成一項，依各項第一筆出現的順序排列。
+     *
+     * @param reasons 依結算順序排列的原因識別碼與金額。
+     * @return 合併後的收付。
+     */
+    fun mergedReasons(reasons: List<Pair<String, Int>>): List<MergedReason> = reasons
+        .groupBy { (reasonId, amount) -> reasonId to amount.sign }
+        .map { (key, group) -> MergedReason(key.first, group.sumOf { it.second }, group.size) }
 
     /**
      * 總變化欄的寬度：放大的粗體比一般文字寬。

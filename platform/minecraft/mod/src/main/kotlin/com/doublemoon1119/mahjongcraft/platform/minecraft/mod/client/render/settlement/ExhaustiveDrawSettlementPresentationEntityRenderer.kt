@@ -18,7 +18,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTileAppearanceResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.cameraFacingRotation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setColor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.ExhaustiveDrawSettlementPlayerSnapshot
@@ -154,7 +153,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             currentTableId = entity.managedTableId
             panelMatrices.pushPose()
             panelMatrices.translate(0.0, PANEL_ORIGIN_HEIGHT, 0.0)
-            panelMatrices.mulPose(entityRenderDispatcher.cameraFacingRotation())
+            panelMatrices.mulPose(SettlementPanelFacing.rotation(entityRenderDispatcher, entity.getPosition(tickDelta).add(0.0, PANEL_ORIGIN_HEIGHT, 0.0)))
             panelMatrices.scale(-TEXT_SCALE, -TEXT_SCALE, TEXT_SCALE)
             panelMatrices.translate(0f, -raise, 0f)
             renderPanel(sharedPanelHalfWidth, sharedPanelBottom, panelAlpha, panelMatrices, panelConsumers)
@@ -340,12 +339,12 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
     ) {
         matrices.pushPose()
         matrices.translate(0f, top, 0f)
-        renderPortrait(player, layout.faceLeftX, WorldPanelRenderer.iconTopCenteredOnText(0f, FACE_SIZE), alpha, matrices, vertexConsumers)
-        drawText(Component.literal(fitPlayerName(resolvePlayerName(player))), layout.nameLeftX, 0f, Alignment.LEFT, withAlpha(AREA_NAME_RGB, alpha), matrices, vertexConsumers)
+        renderPortrait(player, layout.areaFaceLeftX, WorldPanelRenderer.iconTopCenteredOnText(0f, FACE_SIZE), alpha, matrices, vertexConsumers)
+        drawText(Component.literal(fitPlayerName(resolvePlayerName(player))), layout.areaNameLeftX, 0f, Alignment.LEFT, withAlpha(AREA_NAME_RGB, alpha), matrices, vertexConsumers)
         SettlementPaymentBreakdown.drawLines(
             font = textRenderer,
             lines = SettlementPaymentBreakdown.lines(player.paymentReasons, indicatorTexts),
-            nameLeftX = layout.nameLeftX,
+            nameLeftX = layout.areaNameLeftX,
             columns = layout.breakdown,
             alpha = alpha,
             matrices = matrices,
@@ -636,11 +635,13 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             panelPadding = PANEL_PADDING,
         )
         val nameLeftX = columns[SettlementRankingColumnId.NAME].left
-        // 收付原因在明細區逐項條列，不佔用排名列的寬度。
+        // 收付原因在明細區逐項條列，不佔用排名列的寬度；明細區從名次欄的左界開始，不對齊排名列的頭像欄。
+        val areaFaceLeftX = columns[SettlementRankingColumnId.RANK].left
+        val areaNameLeftX = areaFaceLeftX + (nameLeftX - columns[SettlementRankingColumnId.FACE].left)
         val breakdown = SettlementPaymentBreakdown.columns(
             font = textRenderer,
             lines = players.flatMap { SettlementPaymentBreakdown.lines(it.paymentReasons, indicatorTexts) },
-            nameLeftX = nameLeftX,
+            nameLeftX = areaNameLeftX,
             deltaRightX = columns[SettlementRankingColumnId.DELTA].right,
             panelHalfWidth = columns.panelHalfWidth,
             panelPadding = PANEL_PADDING,
@@ -652,6 +653,8 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             rankRightX = columns[SettlementRankingColumnId.RANK].right,
             faceLeftX = columns[SettlementRankingColumnId.FACE].left,
             nameLeftX = nameLeftX,
+            areaFaceLeftX = areaFaceLeftX,
+            areaNameLeftX = areaNameLeftX,
             statusCenterX = columns[SettlementRankingColumnId.STATUS].centerX,
             scoreRightX = columns[SettlementRankingColumnId.SCORE].right,
             deltaRightX = columns[SettlementRankingColumnId.DELTA].right,
@@ -707,6 +710,8 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
      * @property rankRightX 名次欄右界。
      * @property faceLeftX 頭像欄左界。
      * @property nameLeftX 名稱欄左界。
+     * @property areaFaceLeftX 明細區頭像左界。
+     * @property areaNameLeftX 明細區名稱與項目符號左界。
      * @property statusCenterX 狀態欄中心。
      * @property scoreRightX 分數欄右界。
      * @property deltaRightX 分數變化欄右界。
@@ -718,6 +723,8 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         val rankRightX: Float,
         val faceLeftX: Float,
         val nameLeftX: Float,
+        val areaFaceLeftX: Float,
+        val areaNameLeftX: Float,
         val statusCenterX: Float,
         val scoreRightX: Float,
         val deltaRightX: Float,

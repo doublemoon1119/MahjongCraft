@@ -27,7 +27,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTileAppearanceResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.cameraFacingRotation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setColor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.SettlementBreakdownFocus
@@ -126,7 +125,7 @@ class WinSettlementPresentationEntityRenderer(
             currentTableId = entity.managedTableId
             panelMatrices.pushPose()
             panelMatrices.translate(0.0, PANEL_ORIGIN_HEIGHT, 0.0)
-            panelMatrices.mulPose(entityRenderDispatcher.cameraFacingRotation())
+            panelMatrices.mulPose(SettlementPanelFacing.rotation(entityRenderDispatcher, entity.getPosition(tickDelta).add(0.0, PANEL_ORIGIN_HEIGHT, 0.0)))
             panelMatrices.scale(-SCALE, -SCALE, SCALE)
             val rankingStart = entity.rankingStartTick().toDouble()
             when {
@@ -704,12 +703,14 @@ class WinSettlementPresentationEntityRenderer(
         val nameLeftX = layout[SettlementRankingColumnId.NAME].left
         val scoreRightX = layout[SettlementRankingColumnId.SCORE].right
         val deltaRightX = layout[SettlementRankingColumnId.DELTA].right
-        // 收付條列在明細區，不佔用排名列的寬度；原因較長時面板跟著變寬。
+        // 明細區從名次欄的左界開始，不對齊排名列的頭像欄；原因較長時面板跟著變寬。
+        val areaFaceLeftX = layout[SettlementRankingColumnId.RANK].left
+        val areaNameLeftX = areaFaceLeftX + (nameLeftX - faceLeftX)
         val linesById = entity.rankings.associate { it.playerId to SettlementPaymentBreakdown.lines(it.paymentReasons, indicatorTextResolver) }
         val breakdown = SettlementPaymentBreakdown.columns(
             font = textRenderer,
             lines = linesById.values.flatten(),
-            nameLeftX = nameLeftX,
+            nameLeftX = areaNameLeftX,
             deltaRightX = deltaRightX,
             panelHalfWidth = layout.panelHalfWidth,
             panelPadding = PANEL_PADDING,
@@ -803,12 +804,12 @@ class WinSettlementPresentationEntityRenderer(
             val snapshot = snapshotsById.getValue(playerId)
             matrices.pushPose()
             matrices.translate(0f, areaTop, 0f)
-            renderRankingPortrait(snapshot, faceLeftX, WorldPanelRenderer.iconTopCenteredOnText(0f, PresentationLayoutSolver.FACE_SIZE), areaAlpha, matrices, consumers)
-            draw(Component.literal(fitPlayerName(playerName(playerId))), nameLeftX, 0f, Align.LEFT, color(AREA_NAME_RGB, areaAlpha), 1f, matrices, consumers)
+            renderRankingPortrait(snapshot, areaFaceLeftX, WorldPanelRenderer.iconTopCenteredOnText(0f, PresentationLayoutSolver.FACE_SIZE), areaAlpha, matrices, consumers)
+            draw(Component.literal(fitPlayerName(playerName(playerId))), areaNameLeftX, 0f, Align.LEFT, color(AREA_NAME_RGB, areaAlpha), 1f, matrices, consumers)
             SettlementPaymentBreakdown.drawLines(
                 font = textRenderer,
                 lines = linesById.getValue(playerId),
-                nameLeftX = nameLeftX,
+                nameLeftX = areaNameLeftX,
                 columns = breakdown,
                 alpha = areaAlpha,
                 matrices = matrices,

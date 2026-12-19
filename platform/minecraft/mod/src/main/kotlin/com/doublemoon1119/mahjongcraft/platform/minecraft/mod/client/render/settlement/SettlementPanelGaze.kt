@@ -3,15 +3,26 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.set
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import net.minecraft.client.Camera
 import net.minecraft.world.phys.Vec3
+import kotlin.math.abs
+import kotlin.math.sqrt
 
 /**
- * 找出準星落在面朝鏡頭的結算面板上哪一點，用來決定玩家正看著排名的哪一行。
+ * 找出準星落在結算面板上哪一點，用來決定玩家正看著排名的哪一行。
  *
- * 面板永遠面朝鏡頭，所以面板平面與畫面平行；準星射線與面板平面的交點，就是面板原點在畫面上偏移的反向。
+ * 面板直立、水平轉向鏡頭的位置，見 [SettlementPanelFacing]；這裡求準星射線與面板平面的交點。
  */
 object SettlementPanelGaze {
     /** 超過這個距離的面板不看視線，避免遠處的人誤觸展開。 */
     private const val MAX_DISTANCE = 24.0
+
+    /** 準星方向與面板平面接近平行時不算看著，交點會在很遠的地方。 */
+    private const val MIN_FACING = 1.0e-3
+
+    /** 鏡頭與面板的水平距離小於這個值時，看不出面板朝向，不算看著。 */
+    private const val MIN_HORIZONTAL_DISTANCE = 1.0e-3
+
+    /** 世界的正上方。 */
+    private val WORLD_UP = DiceAnimationVector(0.0, 1.0, 0.0)
 
     /**
      * 準星在面板上的位置，以面板的文字座標表示：x 往右、y 往下，原點在面板原點。
@@ -23,12 +34,17 @@ object SettlementPanelGaze {
      */
     fun pointOnPanel(camera: Camera, panelOrigin: Vec3, scale: Float): Pair<Float, Float>? {
         val offset = panelOrigin.subtract(camera.position)
+        val horizontalLength = sqrt(offset.x * offset.x + offset.z * offset.z)
+        if (horizontalLength < MIN_HORIZONTAL_DISTANCE) return null
+        // 面板正面朝向鏡頭的水平方向；看著面板的人，左手邊是這個方向與正上方的外積。
+        val toCamera = DiceAnimationVector(-offset.x / horizontalLength, 0.0, -offset.z / horizontalLength)
         return pointOnPanel(
             offset = DiceAnimationVector(offset.x, offset.y, offset.z),
             look = camera.lookVector.let { DiceAnimationVector(it.x().toDouble(), it.y().toDouble(), it.z().toDouble()) },
-            up = camera.upVector.let { DiceAnimationVector(it.x().toDouble(), it.y().toDouble(), it.z().toDouble()) },
-            left = camera.leftVector.let { DiceAnimationVector(it.x().toDouble(), it.y().toDouble(), it.z().toDouble()) },
+            up = WORLD_UP,
+            left = DiceAnimationVector(-toCamera.z, 0.0, toCamera.x),
             scale = scale,
+            normal = toCamera,
         )
     }
 
@@ -40,10 +56,21 @@ object SettlementPanelGaze {
      * @param up 鏡頭正上方的單位向量。
      * @param left 鏡頭正左方的單位向量。
      * @param scale 面板一個文字座標單位的世界長度。
-     * @return 準星在面板上的位置。面板在鏡頭後方或太遠時為 null。
+     * @param normal 面板平面的法向量。預設與畫面平行。
+     * @return 準星在面板上的位置。面板在鏡頭後方、太遠，或準星與面板平行時為 null。
      */
-    fun pointOnPanel(offset: DiceAnimationVector, look: DiceAnimationVector, up: DiceAnimationVector, left: DiceAnimationVector, scale: Float): Pair<Float, Float>? {
-        val depth = offset.dot(look)
+    fun pointOnPanel(
+        offset: DiceAnimationVector,
+        look: DiceAnimationVector,
+        up: DiceAnimationVector,
+        left: DiceAnimationVector,
+        scale: Float,
+        normal: DiceAnimationVector = look,
+    ): Pair<Float, Float>? {
+        val facing = look.dot(normal)
+        if (abs(facing) < MIN_FACING) return null
+        // 準星射線走多遠碰到面板平面。
+        val depth = offset.dot(normal) / facing
         if (depth <= 0.0 || depth > MAX_DISTANCE) return null
         // 準星射線在面板深度的位置，減去面板原點，得到交點相對面板原點的位置。
         val hitX = look.x * depth - offset.x
