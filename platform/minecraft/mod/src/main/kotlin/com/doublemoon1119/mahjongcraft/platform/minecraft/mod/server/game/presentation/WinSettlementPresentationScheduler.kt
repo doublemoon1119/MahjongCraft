@@ -133,6 +133,8 @@ class WinSettlementPresentationScheduler(
                 rankings = rankings,
                 revealTiming = timing,
                 customSoundCues = soundCues,
+                firstWinnerPosition = request.firstWinnerPosition,
+                winnerTotal = request.winnerTotal,
             )
             moveTo(placement.x, placement.y + WinSettlementPresentationEntity.STAGE_HEIGHT_ABOVE_TABLE, placement.z, placement.yaw, 0f)
         }

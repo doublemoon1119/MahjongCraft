@@ -285,6 +285,15 @@ object BuiltInMinecraftMahjongExtension : MinecraftMahjongExtension {
             },
         )
         registry.register(
+            definition = WinSettlementPresentationFieldProviderDefinition(BuiltInWinSettlementFieldIds.WINNER_POSITION) { snapshot ->
+                if (snapshot.winnerCount > 1) {
+                    PresentationValue.TextValue("(%s/%s)", listOf(snapshot.winnerPosition.toString(), snapshot.winnerCount.toString()))
+                } else {
+                    null
+                }
+            },
+        )
+        registry.register(
             definition = WinSettlementPresentationFieldProviderDefinition(BuiltInWinSettlementFieldIds.WINNER_SUMMARY) { snapshot ->
                 if (snapshot.isTsumo) {
                     PresentationValue.TextValue("%s", listOf(snapshot.winnerDisplayName))

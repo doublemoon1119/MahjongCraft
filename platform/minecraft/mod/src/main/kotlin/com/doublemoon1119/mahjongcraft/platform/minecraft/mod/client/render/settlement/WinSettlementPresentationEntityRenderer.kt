@@ -254,6 +254,8 @@ class WinSettlementPresentationEntityRenderer(
             scoreRevealDelayTicks = WinSettlementPresentationEntity.scoreRevealDelayTicks(
                 layout = WinSettlementPresentationEntity.layoutOf(entity.templateKey),
             ).toInt(),
+            winnerPosition = entity.firstWinnerPosition + entity.winners.indexOf(this),
+            winnerCount = entity.winnerTotal,
         )
     }
 

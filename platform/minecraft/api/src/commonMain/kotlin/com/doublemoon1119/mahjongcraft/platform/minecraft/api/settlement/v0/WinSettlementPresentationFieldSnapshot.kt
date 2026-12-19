@@ -21,6 +21,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0
  * @property entryStaggerTicks 條目間隔。
  * @property scoreRevealTicks 分數揭曉時間。
  * @property scoreRevealDelayTicks 分數揭曉延遲。
+ * @property winnerPosition 這位贏家在同一次結算中的順序，從 1 開始。
+ * @property winnerCount 同一次結算依序列出的贏家人數，例如一炮多響，或本局結束時一起列出的每次和牌。
  */
 data class WinSettlementPresentationFieldSnapshot(
     val outcomeId: String,
@@ -41,6 +43,8 @@ data class WinSettlementPresentationFieldSnapshot(
     val entryStaggerTicks: Int = 8,
     val scoreRevealTicks: Int = 18,
     val scoreRevealDelayTicks: Int = 0,
+    val winnerPosition: Int = 1,
+    val winnerCount: Int = 1,
 ) {
     /**
      * 依完整 ID 取得強型別 extension 欄位。重複 ID 由建構端拒絕。
@@ -52,5 +56,6 @@ data class WinSettlementPresentationFieldSnapshot(
 
     init {
         require(extensionFields.map(ExtensionPresentationField::id).distinct().size == extensionFields.size)
+        require(winnerPosition in 1..winnerCount)
     }
 }

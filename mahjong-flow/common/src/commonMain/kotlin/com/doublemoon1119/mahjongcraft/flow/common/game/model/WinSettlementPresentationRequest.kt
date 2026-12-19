@@ -28,6 +28,9 @@ import kotlin.uuid.Uuid
  * - 解析失敗的贏家，詳情欄位以空清單代替。
  * - 解析成功的贏家保留自己的詳情，例如雙響時其中一家失敗，另一家的詳情照常顯示。
  * - 贏家、分數與名次不受影響。任一位失敗時，這筆交易不發出內建成就。
+ * @property firstWinnerPosition 這筆結算第一位贏家在依序列出的贏家中的順序，從 1 開始。
+ *   本局結束時一併列出多筆胡牌時，由 `RoundEndScoreTotal` 接續編號；單獨列出時為 1。
+ * @property winnerTotal 依序列出的贏家總數，例如本局結束時一併列出的每次和牌的贏家合計。單獨列出時為這筆的贏家數。
  */
 data class WinSettlementPresentationRequest(
     val outcomeId: String,
@@ -39,9 +42,12 @@ data class WinSettlementPresentationRequest(
     val includesScoreRanking: Boolean = true,
     val paymentReasonsByPlayerId: Map<Uuid, List<SettlementPaymentReason>> = emptyMap(),
     val detailsUnavailable: Boolean = false,
+    val firstWinnerPosition: Int = 1,
+    val winnerTotal: Int = winners.size,
 ) {
     init {
         require(winners.isNotEmpty())
+        require(firstWinnerPosition >= 1 && firstWinnerPosition + winners.size - 1 <= winnerTotal) { "Winner positions must fall within the winner total" }
         require(includesWinnerDetails || includesScoreRanking) { "A win settlement must show the winner details or the score ranking" }
         paymentReasonsByPlayerId.forEach { (playerId, reasons) ->
             val player = requireNotNull(ranking.players.firstOrNull { it.playerId == playerId }) { "Payment reasons must belong to ranked players" }

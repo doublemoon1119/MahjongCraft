@@ -37,7 +37,7 @@ class RoundEndScoreTotalTest {
 
         val (earlier, total) = RoundEndScoreTotal.ofWins(listOf(first), second, WIN)
 
-        assertEquals(listOf(first.copy(includesScoreRanking = false)), earlier)
+        assertEquals(listOf(first.copy(includesScoreRanking = false, winnerTotal = 2)), earlier)
         assertEquals(listOf(25, 25, 25, 25), total.ranking.players.map { it.previousScore })
         assertEquals(listOf(29, 13, 37, 21), total.ranking.players.map { it.currentScore })
         assertEquals(listOf(1, 2, 3, 4), total.ranking.players.map { it.previousRank })
@@ -77,6 +77,19 @@ class RoundEndScoreTotalTest {
 
         assertEquals(emptyList(), earlier)
         assertEquals(listOf(25, 25, 25, 25), total.ranking.players.map { it.previousScore })
+    }
+
+    /** 有列出詳情的贏家依序接續編號；沒有詳情的較早胡牌不佔編號。 */
+    @Test
+    fun `listed winners are numbered in order`() {
+        val hidden = win(before = listOf(25, 25, 25, 25), after = listOf(33, 17, 25, 25)).copy(includesWinnerDetails = false)
+        val first = win(before = listOf(33, 17, 25, 25), after = listOf(41, 9, 25, 25))
+        val second = win(before = listOf(41, 9, 25, 25), after = listOf(37, 5, 37, 21))
+
+        val (earlier, total) = RoundEndScoreTotal.ofWins(listOf(hidden, first), second, WIN)
+
+        assertEquals(listOf(1 to 2), earlier.map { it.firstWinnerPosition to it.winnerTotal })
+        assertEquals(2 to 2, total.firstWinnerPosition to total.winnerTotal)
     }
 
     /** 流局前有人胡牌時，流局排行從本局開始算；流局有變化卻沒有逐筆資料的玩家不列收付。 */

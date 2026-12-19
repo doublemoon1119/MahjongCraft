@@ -52,6 +52,12 @@ class WinSettlementPresentationEntity(
     /** 贏家詳情快照。精簡中途胡牌演出可為空。 */
     val winners: List<WinSettlementWinnerSnapshot> get() = decodeWinners(entityData[WINNERS])
 
+    /** 第一位贏家在依序列出的贏家中的順序，從 1 開始，見 `WinSettlementPresentationRequest.firstWinnerPosition`。 */
+    val firstWinnerPosition: Int get() = entityData[FIRST_WINNER_POSITION]
+
+    /** 依序列出的贏家總數，見 `WinSettlementPresentationRequest.winnerTotal`。 */
+    val winnerTotal: Int get() = entityData[WINNER_TOTAL]
+
     /** 結算前後的玩家分數與排行快照。 */
     val rankings: List<WinSettlementRankingSnapshot> get() = WinSettlementRankingCodec.decode(entityData[RANKINGS])
 
@@ -88,6 +94,8 @@ class WinSettlementPresentationEntity(
      * @param rankings 結算前後分數及排行。可為空。
      * @param revealTiming 贏家詳情揭示節奏。
      * @param customSoundCues 自訂音效 cue。空集合時使用內建 cue。
+     * @param firstWinnerPosition 第一位贏家在依序列出的贏家中的順序，從 1 開始。
+     * @param winnerTotal 依序列出的贏家總數。
      */
     fun configure(
         tableId: Uuid,
@@ -100,6 +108,8 @@ class WinSettlementPresentationEntity(
         rankings: List<WinSettlementRankingSnapshot>,
         revealTiming: WinSettlementRevealTimingSnapshot,
         customSoundCues: List<WinSettlementSoundCueSnapshot>,
+        firstWinnerPosition: Int,
+        winnerTotal: Int,
     ) {
         check(!level().isClientSide)
         require(winners.isNotEmpty() || rankings.isNotEmpty()) { "A settlement panel must show the winners or the score changes" }
@@ -114,6 +124,8 @@ class WinSettlementPresentationEntity(
         entityData.set(IS_TSUMO, isTsumo)
         entityData.set(WIN_ACTION_LABEL_KEY, winActionLabelKey)
         entityData.set(WINNERS, encodeWinners(winners))
+        entityData.set(FIRST_WINNER_POSITION, firstWinnerPosition)
+        entityData.set(WINNER_TOTAL, winnerTotal)
         entityData.set(RANKINGS, WinSettlementRankingCodec.encode(rankings))
         enqueueSettlementSounds(startGameTime)
     }
@@ -338,6 +350,8 @@ class WinSettlementPresentationEntity(
         data.define(IS_TSUMO, false)
         data.define(WIN_ACTION_LABEL_KEY, "")
         data.define(WINNERS, "")
+        data.define(FIRST_WINNER_POSITION, 1)
+        data.define(WINNER_TOTAL, 1)
         data.define(RANKINGS, "")
         data.define(REVEAL_TIMING, "")
         data.define(CUSTOM_SOUND_CUES, "")
@@ -358,6 +372,8 @@ class WinSettlementPresentationEntity(
         entityData.set(IS_TSUMO, nbt.getBoolean(NBT_KEY_IS_TSUMO))
         entityData.set(WIN_ACTION_LABEL_KEY, nbt.getString(NBT_KEY_WIN_ACTION_LABEL_KEY))
         entityData.set(WINNERS, nbt.getString(NBT_KEY_WINNERS))
+        entityData.set(FIRST_WINNER_POSITION, nbt.getInt(NBT_KEY_FIRST_WINNER_POSITION))
+        entityData.set(WINNER_TOTAL, nbt.getInt(NBT_KEY_WINNER_TOTAL))
         entityData.set(RANKINGS, nbt.getString(NBT_KEY_RANKINGS))
         entityData.set(REVEAL_TIMING, nbt.getString(NBT_KEY_REVEAL_TIMING))
         entityData.set(CUSTOM_SOUND_CUES, nbt.getString(NBT_KEY_CUSTOM_SOUND_CUES))
@@ -379,6 +395,8 @@ class WinSettlementPresentationEntity(
         nbt.putBoolean(NBT_KEY_IS_TSUMO, isTsumo)
         nbt.putString(NBT_KEY_WIN_ACTION_LABEL_KEY, winActionLabelKey)
         nbt.putString(NBT_KEY_WINNERS, entityData[WINNERS])
+        nbt.putInt(NBT_KEY_FIRST_WINNER_POSITION, firstWinnerPosition)
+        nbt.putInt(NBT_KEY_WINNER_TOTAL, winnerTotal)
         nbt.putString(NBT_KEY_RANKINGS, entityData[RANKINGS])
         nbt.putString(NBT_KEY_REVEAL_TIMING, entityData[REVEAL_TIMING])
         nbt.putString(NBT_KEY_CUSTOM_SOUND_CUES, entityData[CUSTOM_SOUND_CUES])
@@ -391,6 +409,12 @@ class WinSettlementPresentationEntity(
 
         /** 結算舞台結束時間的固定保存鍵。 */
         private const val NBT_KEY_END_GAME_TIME = "EndGameTime"
+
+        /** 第一位贏家順序的固定保存鍵。 */
+        private const val NBT_KEY_FIRST_WINNER_POSITION = "FirstWinnerPosition"
+
+        /** 贏家總數的固定保存鍵。 */
+        private const val NBT_KEY_WINNER_TOTAL = "WinnerTotal"
 
         /** 是否為自摸的固定保存鍵。 */
         private const val NBT_KEY_IS_TSUMO = "IsTsumo"
@@ -595,6 +619,12 @@ class WinSettlementPresentationEntity(
 
         /** 和牌動作名稱同步欄位。 */
         private val WIN_ACTION_LABEL_KEY = SynchedEntityData.defineId(WinSettlementPresentationEntity::class.java, EntityDataSerializers.STRING)
+
+        /** 第一位贏家順序同步欄位。 */
+        private val FIRST_WINNER_POSITION = SynchedEntityData.defineId(WinSettlementPresentationEntity::class.java, EntityDataSerializers.INT)
+
+        /** 贏家總數同步欄位。 */
+        private val WINNER_TOTAL = SynchedEntityData.defineId(WinSettlementPresentationEntity::class.java, EntityDataSerializers.INT)
 
         /** 追蹤贏家詳情快照編碼字串的資料欄位。 */
         private val WINNERS = SynchedEntityData.defineId(WinSettlementPresentationEntity::class.java, EntityDataSerializers.STRING)

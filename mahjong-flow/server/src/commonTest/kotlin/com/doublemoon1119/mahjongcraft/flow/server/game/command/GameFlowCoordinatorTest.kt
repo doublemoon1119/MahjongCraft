@@ -2776,7 +2776,7 @@ class GameFlowCoordinatorTest {
 
         val last = fixtures.presentationPublisher.getPublishedWinPresentations(gameId).last()
         assertFalse(last.roundContinues)
-        assertEquals(listOf(deferred.copy(includesScoreRanking = false)), last.earlierWinSettlements)
+        assertEquals(listOf(deferred.copy(includesScoreRanking = false, winnerTotal = 2)), last.earlierWinSettlements)
         assertTrue(last.settlement.includesWinnerDetails)
         assertEquals(deferred.ranking.players.map { it.previousScore }, last.settlement.ranking.players.map { it.previousScore })
         assertEquals(listOf(secondWinnerId), last.settlement.winners.map { it.playerId })

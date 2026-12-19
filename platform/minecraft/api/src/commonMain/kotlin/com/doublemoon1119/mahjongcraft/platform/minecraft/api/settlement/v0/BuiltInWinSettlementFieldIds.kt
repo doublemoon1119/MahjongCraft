@@ -6,6 +6,9 @@ object BuiltInWinSettlementFieldIds {
     /** 結果標題欄位。 */
     val OUTCOME_TITLE = PresentationFieldId(MahjongCraftMetadata.id("outcome_title"))
 
+    /** 同一次結算有多位贏家時，這位贏家的順序與總數，例如「(1/4)」。只有一位贏家時不存在。 */
+    val WINNER_POSITION = PresentationFieldId(MahjongCraftMetadata.id("winner_position"))
+
     /** 贏家摘要欄位。 */
     val WINNER_SUMMARY = PresentationFieldId(MahjongCraftMetadata.id("winner_summary"))
 

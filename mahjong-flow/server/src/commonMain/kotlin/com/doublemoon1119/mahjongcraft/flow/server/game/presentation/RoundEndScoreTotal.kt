@@ -16,6 +16,7 @@ import kotlin.uuid.Uuid
  *   - 某筆結算沒有逐筆資料、又不是胡牌結算的玩家，合計時不列收付，只列分數變化。
  *   - 合計後仍只有和牌一筆的玩家不列。
  * - 較早的胡牌只列贏家詳情；沒有贏家詳情可列的較早胡牌不再單獨顯示，分數照樣算進合計。
+ * - 有列出詳情的贏家依序接續編號，面板標題可以標出目前是第幾位、共幾位。
  */
 object RoundEndScoreTotal {
     /**
@@ -38,7 +39,9 @@ object RoundEndScoreTotal {
             ranking = ScoreRankingPresentation(final.ranking.players.map { it.fromRoundStart(earlier.first().ranking.players) }),
             paymentReasonsByPlayerId = reasons,
         )
-        return detailsOnly(earlier) to total
+        if (!total.includesWinnerDetails) return numbered(detailsOnly(earlier)) to total
+        val numbered = numbered(detailsOnly(earlier) + total)
+        return numbered.dropLast(1) to numbered.last()
     }
 
     /**
@@ -64,7 +67,7 @@ object RoundEndScoreTotal {
                     paymentReasons = reasons[player.ranking.playerId].orEmpty(),
                 )
             },
-            earlierWinSettlements = detailsOnly(earlier),
+            earlierWinSettlements = numbered(detailsOnly(earlier)),
         )
     }
 
@@ -92,6 +95,20 @@ object RoundEndScoreTotal {
         reasons = paymentReasonsByPlayerId,
         fallbackReasonId = winReasonId,
     )
+
+    /**
+     * 依序列出的胡牌接續編號贏家。
+     *
+     * @param shown 依序列出詳情的胡牌結算。
+     * @return 標上贏家順序與總數的結算。
+     */
+    private fun numbered(shown: List<WinSettlementPresentationRequest>): List<WinSettlementPresentationRequest> {
+        val total = shown.sumOf { it.winners.size }
+        var next = 1
+        return shown.map { request ->
+            request.copy(firstWinnerPosition = next, winnerTotal = total).also { next += request.winners.size }
+        }
+    }
 
     /**
      * 較早的胡牌只列贏家詳情；沒有贏家詳情可列的不再顯示。
