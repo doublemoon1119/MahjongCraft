@@ -303,6 +303,14 @@ class HistoryScreenController internal constructor(
         return Triple(x, y, state.scrollOffset)
     }
 
+    override fun automationShowReplaySettlement(shown: Boolean): Boolean {
+        val replay = Minecraft.getInstance().screen as? HistoryReplayScreen ?: return false
+        replay.setSettlementShown(shown)
+        return true
+    }
+
+    override fun automationScrollRoundEventsTo(transactionIndex: Int): Boolean = (Minecraft.getInstance().screen as? HistoryRoundEventsScreen)?.scrollToTransaction(transactionIndex) == true
+
     override fun automationClose() {
         active?.close()
     }

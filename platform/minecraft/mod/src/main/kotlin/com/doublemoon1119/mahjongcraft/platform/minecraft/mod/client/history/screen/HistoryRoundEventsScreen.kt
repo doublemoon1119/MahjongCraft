@@ -565,6 +565,22 @@ internal class HistoryRoundEventsScreen(
             (hint?.let { font.split(it, layout.contentWidth.coerceAtLeast(1)).size * HistoryCardStyle.LINE_HEIGHT + 4 } ?: 0)
         ).coerceAtLeast(layout.viewportHeight)
 
+    /**
+     * 捲動到指定交易的卡片，讓卡片從可視區頂端開始；內容不夠長時停在最底。
+     *
+     * @param transactionIndex 交易索引。
+     * @return 事件已讀完且目前頁面有這筆交易時為 true。
+     */
+    fun scrollToTransaction(transactionIndex: Int): Boolean {
+        val events = currentRound()?.takeIf { it.eventsStatus == HistoryBrowseStatus.Ready }?.events ?: return false
+        val cards = buildCards(events)
+        val position = cards.indexOfFirst { card -> card.rows.any { it is HistoryCardRow.Heading && it.index == transactionIndex } }
+        if (position < 0) return false
+        scroll = layout.clampScroll(cards.take(position).sumOf { it.height }.toDouble(), readyContentHeight())
+        session.controller.rememberRoundPosition(scroll)
+        return true
+    }
+
     /** 成功頁面高度，不使用載入或失敗時的殘留資料。 */
     private fun readyContentHeight(): Int {
         val events = currentRound()?.takeIf { it.eventsStatus == HistoryBrowseStatus.Ready }?.events ?: return layout.viewportHeight

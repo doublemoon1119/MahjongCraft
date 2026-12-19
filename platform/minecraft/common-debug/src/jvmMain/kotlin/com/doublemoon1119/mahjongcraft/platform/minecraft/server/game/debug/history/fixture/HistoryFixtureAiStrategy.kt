@@ -21,7 +21,7 @@ import kotlin.uuid.Uuid
  * 照 [HistoryFixtureScript] 做決定的 AI。
  *
  * - 腳本有寫的照做。
- * - 沒寫的時候：輪到自己就打出剛摸到的牌，回應一律放過。規則問要不要以花牌和牌時放棄，其餘規則選擇使用預設的回答。
+ * - 沒寫的時候：輪到自己就打出剛摸到的牌（規則不讓打時打出第一張可以打的牌），回應一律放過。規則問要不要以花牌和牌時放棄，其餘規則選擇使用預設的回答。
  * - 不使用任何亂數，同樣的對局一定做出同樣的決定。
  * - 腳本要求的動作此時不合法時，記下原因，改用預設的決定讓對局繼續。
  *
@@ -128,7 +128,8 @@ class HistoryFixtureAiStrategy(
     /**
      * 打出剛摸到的牌。
      *
-     * - 剛摸到的牌不能打，或沒有剛摸到的牌時，記下腳本少寫了這一步，改打第一張可以打的牌。
+     * - 規則不讓打剛摸到的牌時（例如川麻要先打完定缺的牌），打出手上第一張可以打的牌。
+     * - 沒有剛摸到的牌時，記下腳本少寫了這一步，同樣改打第一張可以打的牌。
      *
      * @param context 決策情境。
      * @param wind 這一家的自風。
@@ -137,7 +138,7 @@ class HistoryFixtureAiStrategy(
     private fun discardDrawn(context: AiDecisionContext, wind: Wind): GameCommand {
         val drawn = context.snapshot.players.first { it.id == context.selfId }.hand.lastDrawn
         if (drawn != null && discardable(context, drawn.id)) return GameCommand.Discard(drawn.id)
-        script.fail("$wind has no scripted discard and no drawn tile to discard")
+        if (drawn == null) script.fail("$wind has no scripted discard and no drawn tile to discard")
         return GameCommand.Discard(handTiles(context).first { discardable(context, it.id) }.id)
     }
 

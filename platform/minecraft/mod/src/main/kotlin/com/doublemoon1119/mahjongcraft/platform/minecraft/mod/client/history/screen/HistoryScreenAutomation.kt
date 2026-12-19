@@ -145,6 +145,22 @@ interface HistoryScreenAutomation {
      */
     fun automationRoundStateScrollbar(): Triple<Double, Double, Double>?
 
+    /**
+     * 打開或收起回放的結算卡片，與按下「結算」或收起按鈕相同。
+     *
+     * @param shown 是否打開。
+     * @return 在回放畫面而已切換時為 true。
+     */
+    fun automationShowReplaySettlement(shown: Boolean): Boolean
+
+    /**
+     * 單局事件頁捲動到指定交易的卡片，讓卡片從可視區頂端開始。
+     *
+     * @param transactionIndex 交易索引。
+     * @return 在單局事件頁、事件已讀完且目前頁面有這筆交易時為 true。
+     */
+    fun automationScrollRoundEventsTo(transactionIndex: Int): Boolean
+
     /** 結束牌譜瀏覽並關閉畫面。 */
     fun automationClose()
 }

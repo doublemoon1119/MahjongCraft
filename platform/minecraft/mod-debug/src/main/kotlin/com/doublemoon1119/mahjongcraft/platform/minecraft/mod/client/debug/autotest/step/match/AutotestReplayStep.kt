@@ -78,13 +78,11 @@ internal object AutotestReplayStep : AutotestStep {
         if (!context.openAllMatches(matchIds.values, target = ponRiichi)) return
         if (!context.browseMatch(ponRiichi)) return
         if (!context.replayRound(name = "pon-riichi-tsumo", round = 1, targets = PON_RIICHI_TARGETS, checkDrags = true)) return
-        if (!context.checkReplayDragsEndOnRebuild()) return
         automation().automationClose()
         val ronDraw = matchIds.getValue(HistoryFixtures.RIICHI_RON_THEN_EXHAUSTIVE_DRAW)
         if (!context.openAllMatches(matchIds.values, target = ronDraw)) return
         if (!context.openPage("summary of the ron fixture", HistoryScreenAutomationPage.SUMMARY) { it.automationOpenSummary(ronDraw) }) return
         if (!context.replayRound(name = "ron", round = 1, targets = RON_TARGETS)) return
-        if (!context.openPage("events after the replay", HistoryScreenAutomationPage.ROUND_EVENTS) { it.automationBackToRound() }) return
         if (!context.openPage("summary after the ron round", HistoryScreenAutomationPage.SUMMARY) { it.automationBackToSummary() }) return
         if (!context.replayRound(name = "exhaustive-draw", round = 2, targets = DRAW_TARGETS)) return
         automation().automationClose()
@@ -106,7 +104,6 @@ internal object AutotestReplayStep : AutotestStep {
         if (!openPage("summary of $matchId", HistoryScreenAutomationPage.SUMMARY) { it.automationOpenSummary(matchId) }) return false
         for (tour in rounds) {
             if (!replayRound(name = tour.name, round = tour.round, targets = tour.targets)) return false
-            if (!openPage("events after the ${tour.name} replay", HistoryScreenAutomationPage.ROUND_EVENTS) { it.automationBackToRound() }) return false
             if (!openPage("summary after the ${tour.name} round", HistoryScreenAutomationPage.SUMMARY) { it.automationBackToSummary() }) return false
         }
         return true
@@ -179,13 +176,13 @@ internal object AutotestReplayStep : AutotestStep {
     }
 
     /**
-     * 打開一局的事件、初始牌面與回放，在回放中跳到每個要看的步驟截圖，最後打開回放的顯示設定。
+     * 打開一局的事件、初始牌面與回放，在回放中跳到每個要看的步驟截圖，打開回放的顯示設定，最後回到事件頁，替每個動作收付分數的步驟截圖。
      *
      * @param name 截圖名稱前綴。
      * @param round 局序號。
      * @param targets 要看的步驟與找出它的條件。
-     * @param checkDrags 是否在單局桌況檢查改變視窗大小時結束捲軸拖曳。
-     * @return 全部步驟都找到並截圖時為 true。
+     * @param checkDrags 是否檢查單局桌況與回放進度條的拖曳，在改變視窗大小或重建版面時結束。
+     * @return 全部步驟都找到並截圖，結束時停在事件頁時為 true。
      */
     private suspend fun AutotestContext.replayRound(name: String, round: Int, targets: List<ReplayTarget>, checkDrags: Boolean = false): Boolean {
         if (!openPage("round $round events", HistoryScreenAutomationPage.ROUND_EVENTS) { it.automationOpenRound(round) }) return false
@@ -216,7 +213,13 @@ internal object AutotestReplayStep : AutotestStep {
                 if (!check("The replay keeps the presented steps of ${target.name}", frames >= 2, "frames=$frames")) return false
             }
             shot("$name-${target.name.replace(' ', '-')}")
+            if (target === SETTLEMENT) {
+                if (!check("The replay opens its settlement card", automation().automationShowReplaySettlement(shown = true), describe())) return false
+                shot("$name-settlement-card")
+                if (!check("The replay closes its settlement card", automation().automationShowReplaySettlement(shown = false), describe())) return false
+            }
         }
+        if (checkDrags && !checkReplayDragsEndOnRebuild()) return false
         val visibility = automation().automationOpenReplayVisibility()
         if (!check("The replay visibility settings open", visibility)) return false
         shot("$name-visibility")
@@ -226,7 +229,16 @@ internal object AutotestReplayStep : AutotestStep {
         // 遊戲面板預設隱藏；打開本局資訊與每一家的玩家資訊截一張，再恢復預設值。
         if (!check("The replay shows its game panels", automation().automationShowReplayPanels(shown = true))) return false
         shot("$name-panels")
-        return check("The replay restores its game panels", automation().automationShowReplayPanels(shown = false))
+        if (!check("The replay restores its game panels", automation().automationShowReplayPanels(shown = false))) return false
+        if (!openPage("round $round events after the replay", HistoryScreenAutomationPage.ROUND_EVENTS) { it.automationBackToRound() }) return false
+        // 動作當下收付的分數（例如立直棒）顯示在事件頁那一步的卡片裡；捲到那張卡片截圖。
+        val scored = transactions.indices.filter { index -> transactions[index].facts.any { it is HistoryReplayFactDto.ActionScored } }
+        for (index in scored) {
+            val scrolled = automation().automationScrollRoundEventsTo(index)
+            if (!check("The round $round events scroll to the scored step ${index + 1}", scrolled, describe())) return false
+            shot("$name-events-step-${index + 1}")
+        }
+        return true
     }
 
     /**
@@ -563,6 +575,13 @@ internal object AutotestReplayStep : AutotestStep {
         HistoryFixtures.TAIWAN_EIGHT_FLOWERS_AND_ROBBING to listOf(
             RoundTour(name = "eight-flowers", round = 1, targets = listOf(FLOWER_WIN)),
             RoundTour(name = "seven-rob-one", round = 2, targets = listOf(FLOWER_WIN)),
+        ),
+        HistoryFixtures.SICHUAN_KANS_CONTINUING_WIN_AND_CHECKS to listOf(
+            element = RoundTour(
+                name = "sichuan",
+                round = 1,
+                targets = listOf(action("open kan", "kan", framed = true), TSUMO, action("closed kan", "kan", framed = true), SETTLEMENT),
+            ),
         ),
     )
 

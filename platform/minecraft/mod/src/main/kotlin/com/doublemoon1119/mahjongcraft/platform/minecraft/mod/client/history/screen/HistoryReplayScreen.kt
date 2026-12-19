@@ -512,6 +512,15 @@ internal class HistoryReplayScreen(
     val sceneYawOffset: Float get() = tableScene.yawOffset
 
     /**
+     * 打開或收起結算卡片。
+     *
+     * @param shown 是否打開。
+     */
+    fun setSettlementShown(shown: Boolean) {
+        settlementCard.collapsed = !shown
+    }
+
+    /**
      * 自由視角時可以按住轉動場景的位置，讓自動測試以真實的滑鼠事件轉動場景。
      *
      * @return 場景中央的水平與垂直座標。不是自由視角，或中央被結算卡片蓋住時為 null。

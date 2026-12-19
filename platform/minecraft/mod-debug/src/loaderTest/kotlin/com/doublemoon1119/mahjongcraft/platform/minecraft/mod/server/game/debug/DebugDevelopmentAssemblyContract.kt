@@ -221,7 +221,7 @@ abstract class DebugDevelopmentAssemblyContract {
         assertEquals(setOf("start"), debugNode.getChild("room").childNames())
         assertEquals(setOf("melds", "tsumo", "ron", "multi_ron", "phase"), debugNode.getChild("showcase").childNames())
         val exhaustiveDrawSettlementNode = debugNode.getChild("exhaustive_draw_settlement")
-        assertEquals(setOf("riichi", "abortive"), exhaustiveDrawSettlementNode.childNames())
+        assertEquals(setOf("riichi", "sichuan", "abortive"), exhaustiveDrawSettlementNode.childNames())
         assertEquals(setOf("kyuushu", "options"), exhaustiveDrawSettlementNode.getChild("riichi").childNames())
         val winSettlementNode = debugNode.getChild("win_settlement")
         assertEquals(setOf("riichi", "taiwan"), winSettlementNode.childNames())

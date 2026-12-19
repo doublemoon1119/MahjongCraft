@@ -22,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInPaymentReasonIds
+import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toMahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ActiveTablePresentations
@@ -63,6 +64,8 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanExhaustiveDrawReason
@@ -398,6 +401,19 @@ class DebugPresentationCommand(
     )
 
     /**
+     * 預覽川麻的流局結算：依序為聽牌、花豬、沒聽牌與已和牌的玩家，各自列出查花豬、查大叫與退稅的收付。
+     *
+     * @param source 指令來源。
+     * @return 成功預覽時為成功碼。
+     */
+    private fun previewSichuanExhaustiveDraw(source: CommandSourceStack): Int = previewSettlement(
+        source = source,
+        reasonId = SichuanExhaustiveDrawReason.Normal.id,
+        tenpaiCount = 1,
+        seatResults = SICHUAN_PREVIEW_SEAT_RESULTS,
+    )
+
+    /**
      * 使用正式持久化舞台預覽流局排行榜。分數與牌面是示意資料，不執行規則結算。
      *
      * @param source 指令發起來源。
@@ -407,6 +423,7 @@ class DebugPresentationCommand(
      * @param scoreDelta 末位玩家取得、其餘玩家分攤的示意分數變動。
      * @param playerCount 預覽玩家數。
      * @param meldCount 第一位玩家的示意副露組數。
+     * @param seatResults 依座位指定的狀態、分數變動與收付原因，取代 [scoreDelta] 與預設的狀態；為 null 時不指定。
      * @return 指令執行狀態碼。
      */
     private fun previewSettlement(
@@ -417,9 +434,11 @@ class DebugPresentationCommand(
         scoreDelta: Int = 0,
         playerCount: Int = 4,
         meldCount: Int = 0,
+        seatResults: List<PreviewSeatResult>? = null,
     ): Int {
         if (':' !in reasonId) return COMMAND_FAILURE
         if (playerCount !in 2..4 || tenpaiCount !in 0..playerCount) return COMMAND_FAILURE
+        if (seatResults != null && seatResults.size != playerCount) return COMMAND_FAILURE
         if (meldCount !in 0..RiichiExhaustiveDrawPreviewOptions.MAX_MELDS) return COMMAND_FAILURE
         val player = source.player ?: return COMMAND_FAILURE
         val layout = layoutFactory.create(
@@ -429,9 +448,15 @@ class DebugPresentationCommand(
             tableFacing = player.direction.toMahjongTableFacing(),
             seatLayout = MahjongTableSeatLayout.forPlayerCount(playerCount),
         )
-        val previousScores = if (scoreDelta == 0) List(playerCount) { 25_000 } else List(playerCount) { index -> RiichiExhaustiveDrawPreviewOptions.HIGHEST_PREVIOUS_SCORE - index * 2_000 }
+        val previousScores = when {
+            seatResults != null -> seatResults.map(PreviewSeatResult::previousScore)
+            scoreDelta == 0 -> List(playerCount) { 25_000 }
+            else -> List(playerCount) { index -> RiichiExhaustiveDrawPreviewOptions.HIGHEST_PREVIOUS_SCORE - index * 2_000 }
+        }
         val currentScores = previousScores.toMutableList()
-        if (scoreDelta != 0) {
+        if (seatResults != null) {
+            seatResults.forEachIndexed { seat, result -> currentScores[seat] += result.paymentReasons.sumOf { it.amount } }
+        } else if (scoreDelta != 0) {
             val lastPlaceSeat = previousScores.lastIndex
             currentScores[lastPlaceSeat] += scoreDelta
             val payingSeats = previousScores.indices.filterNot { it == lastPlaceSeat }
@@ -545,11 +570,13 @@ class DebugPresentationCommand(
                 revealedHandTileIds = if (handDisclosure == ExhaustiveDrawHandDisclosure.CONCEALED) emptyList() else handTiles.map { it.first.uuid.toKotlinUuid() },
                 waitingTiles = emptyList(),
                 statusId = when {
+                    seatResults != null -> seatResults[seat].statusId
                     proof && seat == 0 -> BuiltInExhaustiveDrawSettlementStatusIds.DRAW_DECLARATION
                     seat < tenpaiCount -> BuiltInExhaustiveDrawSettlementStatusIds.TENPAI
                     reasonId.endsWith(":normal") -> BuiltInExhaustiveDrawSettlementStatusIds.NOTEN
                     else -> null
                 },
+                paymentReasons = seatResults?.get(seat)?.paymentReasons.orEmpty(),
             )
         }
         val previewTableId = Uuid.random()
@@ -1178,13 +1205,14 @@ class DebugPresentationCommand(
             )
 
         /**
-         * 建立 `exhaustive_draw_settlement`：`riichi` 底下日麻的一般、副露、九種九牌與分數變動預覽，以及不分規則、依流局原因 ID
-         * 預覽的中止流局。
+         * 建立 `exhaustive_draw_settlement`：`riichi` 底下日麻的一般、副露、九種九牌與分數變動預覽，`sichuan` 的川麻流局查叫，
+         * 以及不分規則、依流局原因 ID 預覽的中止流局。
          *
          * @return 已包含引數與執行處理的子指令節點，供上層指令註冊。
          */
         fun buildExhaustiveDrawSettlementCommand(): LiteralArgumentBuilder<CommandSourceStack> = literal(EXHAUSTIVE_DRAW_SETTLEMENT_SUBCOMMAND)
             .then(buildRiichiExhaustiveDrawSettlementCommand())
+            .then(literal(SICHUAN_ARGUMENT).executesIn { context -> previewSichuanExhaustiveDraw(context.source) })
             .then(
                 literal(ABORTIVE_ARGUMENT).then(
                     argument(REASON_ARGUMENT, ResourceLocationArgument.id())
@@ -1488,6 +1516,9 @@ class DebugPresentationCommand(
         /** 日本麻將預覽分類 literal。 */
         const val RIICHI_ARGUMENT: String = "riichi"
 
+        /** 四川麻將預覽分類 literal。 */
+        const val SICHUAN_ARGUMENT: String = "sichuan"
+
         /** 台灣麻將一般胡牌預覽的立牌張數。 */
         const val TAIWAN_PREVIEW_HAND_SIZE: Int = 16
 
@@ -1574,3 +1605,47 @@ internal fun buildShowcaseCueSuggestions(
         .map { candidate -> completedPrefix + candidate }
         .toList()
 }
+
+/**
+ * 流局結算預覽中一位玩家的指定結果。
+ *
+ * @property previousScore 結算前的分數。
+ * @property statusId 狀態識別碼。沒有狀態時為 null。
+ * @property paymentReasons 依序列出的收付原因與金額，合計就是這位玩家的分數變動。
+ */
+private data class PreviewSeatResult(val previousScore: Int, val statusId: String?, val paymentReasons: List<SettlementPaymentReason>)
+
+/** 川麻流局結算預覽的示意結果：依序為聽牌、花豬、沒聽牌與已和牌的玩家。 */
+private val SICHUAN_PREVIEW_SEAT_RESULTS: List<PreviewSeatResult> = listOf(
+    PreviewSeatResult(
+        previousScore = 6,
+        statusId = BuiltInExhaustiveDrawSettlementStatusIds.TENPAI,
+        paymentReasons = listOf(
+            SettlementPaymentReason(SichuanSettlementIds.FLOWER_PIG_CHECK, 8),
+            SettlementPaymentReason(SichuanSettlementIds.NOT_READY_CHECK, 1),
+            SettlementPaymentReason(SichuanSettlementIds.KAN_REFUND, 2),
+        ),
+    ),
+    PreviewSeatResult(
+        previousScore = 4,
+        statusId = SichuanSettlementIds.FLOWER_PIG,
+        paymentReasons = listOf(
+            SettlementPaymentReason(SichuanSettlementIds.FLOWER_PIG_CHECK, -16),
+            SettlementPaymentReason(SichuanSettlementIds.KAN_REFUND, 2),
+        ),
+    ),
+    PreviewSeatResult(
+        previousScore = 2,
+        statusId = BuiltInExhaustiveDrawSettlementStatusIds.NOTEN,
+        paymentReasons = listOf(
+            SettlementPaymentReason(SichuanSettlementIds.FLOWER_PIG_CHECK, 8),
+            SettlementPaymentReason(SichuanSettlementIds.NOT_READY_CHECK, -1),
+            SettlementPaymentReason(SichuanSettlementIds.KAN_REFUND, -6),
+        ),
+    ),
+    PreviewSeatResult(
+        previousScore = 12,
+        statusId = null,
+        paymentReasons = listOf(element = SettlementPaymentReason(SichuanSettlementIds.KAN_REFUND, 2)),
+    ),
+)
