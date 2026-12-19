@@ -873,6 +873,7 @@
   "mahjongcraft.message.rule_not_open": "このサーバーではこのルールを使えません",
   "mahjongcraft.message.rule_unavailable": "このルールは現在使用できません",
   "mahjongcraft.message.seated_participant_unavailable": "指定の席にいない役がいるか、確認できません　開始前に座席を確認してください",
+  "mahjongcraft.message.settlement_inspect_hint": "しゃがんでプレイヤーを見ると明細を表示",
   "mahjongcraft.message.show_game_config": "この麻雀ゲームのルール：%s",
   "mahjongcraft.message.start_blocked_distant_players": "開始できません：%s がテーブルから離れすぎています",
   "mahjongcraft.message.start_blocked_offline_players": "開始できません：%s がオフラインです",

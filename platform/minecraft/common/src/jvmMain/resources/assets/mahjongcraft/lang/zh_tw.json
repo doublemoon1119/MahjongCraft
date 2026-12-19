@@ -873,6 +873,7 @@
   "mahjongcraft.message.rule_not_open": "這個伺服器沒有開放此規則",
   "mahjongcraft.message.rule_unavailable": "這個規則目前無法使用",
   "mahjongcraft.message.seated_participant_unavailable": "有角色未在指定席位上，或暫時無法確認；請確認後再開始",
+  "mahjongcraft.message.settlement_inspect_hint": "蹲下看向玩家可查看明細",
   "mahjongcraft.message.show_game_config": "所在麻將遊戲的 %s",
   "mahjongcraft.message.start_blocked_distant_players": "無法開始遊戲：%s 距離桌子太遠",
   "mahjongcraft.message.start_blocked_offline_players": "無法開始遊戲：%s 目前離線",

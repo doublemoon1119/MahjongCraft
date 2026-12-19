@@ -873,6 +873,7 @@
   "mahjongcraft.message.rule_not_open": "This server doesn't offer this rule",
   "mahjongcraft.message.rule_unavailable": "This rule can't be used right now",
   "mahjongcraft.message.seated_participant_unavailable": "A seated actor is missing or cannot be verified. Check the seats before starting.",
+  "mahjongcraft.message.settlement_inspect_hint": "Sneak and look at a player for details",
   "mahjongcraft.message.show_game_config": "Current mahjong game rules: %s",
   "mahjongcraft.message.start_blocked_distant_players": "Cannot start: too far from the table: %s",
   "mahjongcraft.message.start_blocked_offline_players": "Cannot start: offline: %s",

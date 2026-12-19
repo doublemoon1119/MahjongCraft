@@ -138,8 +138,11 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         val raise = SettlementPanelLift.raise(sharedPanelBottom, ExhaustiveDrawSettlementPresentationEntity.STAGE_HEIGHT_ABOVE_TABLE + PANEL_ORIGIN_HEIGHT, TEXT_SCALE)
         val areaTop = FIRST_ROW_Y + entity.players.size * ROW_HEIGHT + SettlementPaymentBreakdown.AREA_GAP
         val focus = breakdownFocuses.getOrPut(entity) { SettlementBreakdownFocus() }
-        val gaze = if (!SettlementPanelGaze.inspecting()) null else SettlementPanelGaze.pointOnPanel(entityRenderDispatcher.camera, entity.getPosition(tickDelta).add(0.0, PANEL_ORIGIN_HEIGHT, 0.0), TEXT_SCALE)
-        val gazePoint = gaze?.let { (x, y) -> x to y + raise }
+        val lookPoint = SettlementPanelGaze.pointOnPanel(entityRenderDispatcher.camera, entity.getPosition(tickDelta).add(0.0, PANEL_ORIGIN_HEIGHT, 0.0), TEXT_SCALE)
+            ?.let { (x, y) -> x to y + raise }
+        val inspecting = SettlementPanelGaze.inspecting()
+        val gazePoint = lookPoint.takeIf { inspecting }
+        val hintVisible = maxLineCount > 0 && !inspecting && SettlementPanelGaze.within(lookPoint, sharedPanelHalfWidth, PANEL_TOP, sharedPanelBottom)
         val gazed = SettlementPanelGaze.rowAt(
             point = gazePoint,
             panelHalfWidth = sharedPanelHalfWidth,
@@ -225,6 +228,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
                 if (areaAlpha > 0f && player != null) drawBreakdownArea(player, rankingLayout, areaTop, areaAlpha, panelMatrices, panelConsumers)
             }
             focus.indicator?.let { SettlementRankingHighlightRenderer.renderIndicator(it, rankingLayout.deltaRightX, areaTop, rankingAlpha, panelMatrices, panelConsumers) }
+            if (hintVisible) SettlementInspectHint.render(textRenderer, sharedPanelHalfWidth, sharedPanelBottom, rankingAlpha, panelMatrices, panelConsumers)
             panelMatrices.popPose()
         }
     }
@@ -663,7 +667,8 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             panelHalfWidth = columns.panelHalfWidth,
             panelPadding = PANEL_PADDING,
         )
-        val panelBottom = FIRST_ROW_Y + (players.size * ROW_HEIGHT).coerceAtLeast(ROW_HEIGHT) + SettlementPaymentBreakdown.areaHeight(maxLineCount) + PANEL_BOTTOM_PADDING
+        val hintHeight = if (maxLineCount > 0) SettlementInspectHint.bandHeight() else 0f
+        val panelBottom = FIRST_ROW_Y + (players.size * ROW_HEIGHT).coerceAtLeast(ROW_HEIGHT) + SettlementPaymentBreakdown.areaHeight(maxLineCount) + hintHeight + PANEL_BOTTOM_PADDING
         return TableLayout(
             panelHalfWidth = breakdown.panelHalfWidth,
             panelBottom = panelBottom,

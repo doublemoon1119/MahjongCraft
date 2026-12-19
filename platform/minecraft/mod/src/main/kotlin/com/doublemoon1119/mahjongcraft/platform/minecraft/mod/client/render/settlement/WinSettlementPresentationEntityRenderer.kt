@@ -121,7 +121,7 @@ class WinSettlementPresentationEntityRenderer(
         super.render(entity, yaw, tickDelta, matrices, vertexConsumers, light)
         val elapsed = entity.elapsedTicks(tickDelta)
         if (elapsed < 0.0 || elapsed > entity.endGameTime - entity.startGameTime) return
-        val gaze = if (!SettlementPanelGaze.inspecting()) null else SettlementPanelGaze.pointOnPanel(entityRenderDispatcher.camera, entity.getPosition(tickDelta).add(0.0, PANEL_ORIGIN_HEIGHT, 0.0), SCALE)
+        val gaze = SettlementPanelGaze.pointOnPanel(entityRenderDispatcher.camera, entity.getPosition(tickDelta).add(0.0, PANEL_ORIGIN_HEIGHT, 0.0), SCALE)
         WorldPanelDeferral.draw(matrices, vertexConsumers) { panelMatrices, panelConsumers ->
             // 面板在世界畫完後才畫，期間其他實體可能已改過目前的桌子，畫之前重新指定。
             currentTableId = entity.managedTableId
@@ -730,7 +730,8 @@ class WinSettlementPresentationEntityRenderer(
      *
      * @param entity 提供排名快照及時間軸的結算 entity。
      * @param local 排名階段開始後已經過的 tick。
-     * @param gaze 準星在面板上的位置，見 [SettlementPanelGaze.pointOnPanel]。沒有看著面板時為 null。
+     * @param gaze 準星在面板上的位置，見 [SettlementPanelGaze.pointOnPanel]。沒有看著面板時為 null。蹲下時才用來停住或挑選明細，
+     *   沒蹲下時只用來決定是否顯示 [SettlementInspectHint]。
      * @param matrices 目前的模型矩陣。
      * @param consumers 提供面板、頭像與文字頂點緩衝。
      */
@@ -760,7 +761,9 @@ class WinSettlementPresentationEntityRenderer(
         val turnOrder = WinSettlementPresentationEntity.breakdownTurnOrder(entity.rankings)
         val rowsBottom = RANKING_FIRST_ROW_Y + entity.rankings.size * RANKING_ROW_HEIGHT
         val areaTop = rowsBottom + SettlementPaymentBreakdown.AREA_GAP
-        val panelBottom = rowsBottom + SettlementPaymentBreakdown.areaHeight(turnOrder.maxOfOrNull { it.second } ?: 0) + RANKING_PANEL_BOTTOM_PADDING
+        val maxLineCount = turnOrder.maxOfOrNull { it.second } ?: 0
+        val hintHeight = if (maxLineCount > 0) SettlementInspectHint.bandHeight() else 0f
+        val panelBottom = rowsBottom + SettlementPaymentBreakdown.areaHeight(maxLineCount) + hintHeight + RANKING_PANEL_BOTTOM_PADDING
         val raise = SettlementPanelLift.raise(panelBottom, WinSettlementPresentationEntity.STAGE_HEIGHT_ABOVE_TABLE + PANEL_ORIGIN_HEIGHT, SCALE)
         matrices.pushPose()
         matrices.translate(0f, -raise, 0f)
@@ -776,7 +779,9 @@ class WinSettlementPresentationEntityRenderer(
                 (row.position - other.position).coerceIn(0.0, 1.0)
             }.toFloat()
         }
-        val gazePoint = gaze?.let { (x, y) -> x to y + raise }
+        val lookPoint = gaze?.let { (x, y) -> x to y + raise }
+        val inspecting = SettlementPanelGaze.inspecting()
+        val gazePoint = lookPoint.takeIf { inspecting }
         val gazed = SettlementPanelGaze.rowAt(
             point = gazePoint,
             panelHalfWidth = panelHalfWidth,
@@ -789,7 +794,7 @@ class WinSettlementPresentationEntityRenderer(
             gazed = gazed,
             holding = SettlementPanelGaze.within(gazePoint, panelHalfWidth, areaTop - SettlementPaymentBreakdown.AREA_GAP / 2f, panelBottom),
         )
-        renderPanel(panelHalfWidth, -55f, panelBottom, alpha, matrices, consumers)
+        renderPanel(panelHalfWidth, RANKING_PANEL_TOP, panelBottom, alpha, matrices, consumers)
         if (turnOrder.any { it.second > 0 }) {
             val lastRowRevealedTick = WinSettlementPresentationEntity.RANKING_ROW_START_TICKS +
                 (entity.rankings.size - 1) * WinSettlementPresentationEntity.RANKING_ROW_STAGGER_TICKS + RANKING_ROW_REVEAL_TICKS
@@ -868,6 +873,9 @@ class WinSettlementPresentationEntityRenderer(
             matrices.popPose()
         }
         focus.indicator?.let { SettlementRankingHighlightRenderer.renderIndicator(it, deltaRightX, areaTop, alpha, matrices, consumers) }
+        if (maxLineCount > 0 && !inspecting && SettlementPanelGaze.within(lookPoint, panelHalfWidth, RANKING_PANEL_TOP, panelBottom)) {
+            SettlementInspectHint.render(textRenderer, panelHalfWidth, panelBottom, alpha, matrices, consumers)
+        }
         matrices.popPose()
     }
 
@@ -1070,6 +1078,9 @@ class WinSettlementPresentationEntityRenderer(
 
         /** 排名面板最後一行下方的留白。 */
         const val RANKING_PANEL_BOTTOM_PADDING = 8f
+
+        /** 排行面板的上界。 */
+        const val RANKING_PANEL_TOP = -55f
 
         /** 判斷視線落在哪一行時，每一行往上多算的範圍，涵蓋文字上方的留白。 */
         const val ROW_HIT_TOP_MARGIN = 4f
