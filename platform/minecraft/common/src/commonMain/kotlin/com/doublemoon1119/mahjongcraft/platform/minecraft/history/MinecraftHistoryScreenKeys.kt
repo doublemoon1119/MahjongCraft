@@ -575,6 +575,9 @@ object MinecraftHistoryScreenKeys {
     /** 單局完成事件格式。 */
     const val ROUND_COMPLETION = "mahjongcraft.history_screen.round.completion"
 
+    /** 單局完成事件只列原因、不另列結算分類的格式，用於原因已說明分類的結束方式。 */
+    const val ROUND_COMPLETION_REASON_ONLY = "mahjongcraft.history_screen.round.completion_reason_only"
+
     /** 和牌結算事件格式。 */
     const val ROUND_WIN_SETTLEMENT = "mahjongcraft.history_screen.round.win_settlement"
 
@@ -619,6 +622,9 @@ object MinecraftHistoryScreenKeys {
 
     /** 流局。 */
     const val ROUND_CLASSIFICATION_EXHAUSTIVE_DRAW = "mahjongcraft.history_screen.round.classification.exhaustive_draw"
+
+    /** 胡牌後摸完牌牆。 */
+    const val ROUND_CLASSIFICATION_WALL_EXHAUSTED_AFTER_WINS = "mahjongcraft.history_screen.round.classification.wall_exhausted_after_wins"
 
     /** 途中流局。 */
     const val ROUND_CLASSIFICATION_ABORTIVE_DRAW = "mahjongcraft.history_screen.round.classification.abortive_draw"

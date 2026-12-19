@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.history
 
+import com.doublemoon1119.mahjongcraft.format.persistence.game.HistoryWinDetailFieldPersistenceDto
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

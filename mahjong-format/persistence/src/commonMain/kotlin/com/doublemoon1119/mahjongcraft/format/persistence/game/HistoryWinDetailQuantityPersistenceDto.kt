@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.format.persistence.history
+package com.doublemoon1119.mahjongcraft.format.persistence.game
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

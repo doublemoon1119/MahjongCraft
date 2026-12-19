@@ -107,7 +107,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             panelMatrices.mulPose(entityRenderDispatcher.cameraFacingRotation())
             panelMatrices.scale(-TEXT_SCALE, -TEXT_SCALE, TEXT_SCALE)
             renderPanel(sharedPanelHalfWidth, sharedPanelBottom, panelAlpha, panelMatrices, panelConsumers)
-            renderTitle(entity.reasonId, panelAlpha, panelMatrices, panelConsumers)
+            renderTitle(entity, panelAlpha, panelMatrices, panelConsumers)
             informationPlayers.forEachIndexed { index, player ->
                 val rowProgress = informationRowRevealProgress(elapsed, index)
                 val rowAlpha = informationAlpha * rowProgress
@@ -191,18 +191,19 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
     }
 
     /**
-     * 繪製流局原因標題。
+     * 繪製標題：流局原因，有人胡牌後才摸完牌牆時為本局結束。
      *
-     * @param reasonId 流局原因識別碼。
+     * @param entity 流局結算舞台。
      * @param alpha 文字透明度。
      * @param matrices 目前繪製矩陣。
      * @param vertexConsumers 頂點消費者。
      */
-    private fun renderTitle(reasonId: String, alpha: Float, matrices: PoseStack, vertexConsumers: MultiBufferSource) {
+    private fun renderTitle(entity: ExhaustiveDrawSettlementPresentationEntity, alpha: Float, matrices: PoseStack, vertexConsumers: MultiBufferSource) {
         matrices.pushPose()
         matrices.translate(0f, TITLE_Y, 0f)
         matrices.scale(TITLE_SCALE, TITLE_SCALE, 1f)
-        drawText(reasonText(reasonId).copy().withStyle(ChatFormatting.GOLD), 0f, 0f, Alignment.CENTER, withAlpha(0xFFD37A, alpha), matrices, vertexConsumers)
+        val title = if (entity.afterWins) Component.translatable(MinecraftMessageKeys.ROUND_ENDED_TITLE) else reasonText(entity.reasonId)
+        drawText(title.copy().withStyle(ChatFormatting.GOLD), 0f, 0f, Alignment.CENTER, withAlpha(0xFFD37A, alpha), matrices, vertexConsumers)
         matrices.popPose()
     }
 

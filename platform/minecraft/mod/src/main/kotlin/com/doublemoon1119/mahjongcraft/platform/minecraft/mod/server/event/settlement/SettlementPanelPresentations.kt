@@ -39,6 +39,7 @@ import kotlin.uuid.Uuid
  * @property visibilityPolicy 以公共讀取者裁切攤牌的牌面。
  * @property tileAssetRegistry 牌面資產與材質註冊表。
  * @property exhaustiveDrawSettlementScheduler 流局結算呈現排程器。
+ * @property winPresentations 在流局結算之前依序擺出本局留到本局結束才列出的胡牌結算面板。
  * @property matchSettlementScheduler 整場排名結算呈現排程器。
  * @property serverHolder 目前運行中的 server，只供加入佇列之前判斷伺服器是否運行。
  * @property tableEndListeners 對局結束時通知，清掉只屬於這桌的暫存設定。
@@ -55,6 +56,7 @@ class SettlementPanelPresentations(
     private val visibilityPolicy: GameVisibilityPolicy,
     private val tileAssetRegistry: MinecraftTileAssetRegistry,
     private val exhaustiveDrawSettlementScheduler: ExhaustiveDrawSettlementPresentationScheduler,
+    private val winPresentations: WinPresentationSequence,
     private val matchSettlementScheduler: MatchSettlementPresentationScheduler,
     private val serverHolder: ServerHolder,
     private val tableEndListeners: TableEndListeners,
@@ -98,6 +100,8 @@ class SettlementPanelPresentations(
 
     /**
      * 擺出流局結算的舞台。表演已失效或桌子無法解析時不擺；擺不下時記錄警告。擺好之後先呼叫 [staged]，再延長演出時間。
+     * 本局留到本局結束才列出的胡牌結算（[ExhaustiveDrawSettlementPresentationRequest.earlierWinSettlements]）依胡牌先後
+     * 排在流局結算之前，一個結束才接下一個；還在播的中途胡牌演出結束後才開始。
      *
      * @param world 伺服器。
      * @param presentationKey 表演識別碼。場地已不是這一場時為 null。
@@ -119,6 +123,19 @@ class SettlementPanelPresentations(
         if (!activeTablePresentations.confirm(gameId, presentationKey, operation) || presentationKey == null) return
         val resolved = tableContexts.resolve(world.server, gameId, operation) ?: return
         val tableState = game.tableState
+        val winProgress = WinPresentationProgress()
+        val drawStart = winPresentations.settleInOrder(
+            gameId = gameId,
+            matchId = matchId,
+            resolved = resolved,
+            state = tableState,
+            requests = request.earlierWinSettlements,
+            // 中途胡牌的分數面板可能還在播，本局結束的面板接在它後面。
+            earliestStartGameTime = maxOf(resolved.world.gameTime, resolved.tableState.continuingWinPresentationBusyUntilGameTime),
+            presentationKey = presentationKey,
+            progress = winProgress,
+        )
+        winProgress.latestEndGameTime?.let(resolved.tableState::extendPresentationUntil)
         val stageInputs = exhaustiveDrawSettlementStageInputs(
             request = request,
             tableState = tableState,
@@ -145,6 +162,7 @@ class SettlementPanelPresentations(
             waitingTileAssetsBySeat = stageInputs.waitingTileAssetsBySeat,
             revealedTileAssetsById = stageInputs.revealedTileAssetsById,
             handShiftsBySeat = stageInputs.handShiftsBySeat,
+            earliestStartGameTime = drawStart,
         )
         if (endGameTime == null) {
             logger.warn("Skipped the exhaustive draw settlement display for game {} because the display could not be placed", gameId)

@@ -48,7 +48,7 @@ internal suspend fun AutotestContext.winSettlementScreenshots(name: String, tabl
     }
     val ranked = holdWorldWhen("$name ranking") { server ->
         winSettlement(server, tableId)?.let { entity ->
-            val settled = entity.rankingStartTick() + WinSettlementPresentationEntity.RANKING_SETTLED_SOUND_TICKS + AFTER_RANKING_SETTLED_TICKS
+            val settled = entity.rankingSettledTick() + AFTER_RANKING_SETTLED_TICKS / entity.rankingSpeed
             server.overworld().gameTime >= entity.startGameTime + settled
         } == true
     }

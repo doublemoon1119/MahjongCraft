@@ -82,6 +82,7 @@ class ExhaustiveDrawSettlementPresentationServiceTest {
         aiPlayerIds = emptySet(),
         reasonId = RiichiExhaustiveDrawReason.Normal.id,
         tenpaiPlayerIds = tenpaiPlayerIds,
+        earlierWinSettlements = emptyList(),
         revealedHands = revealedHands,
     )
 

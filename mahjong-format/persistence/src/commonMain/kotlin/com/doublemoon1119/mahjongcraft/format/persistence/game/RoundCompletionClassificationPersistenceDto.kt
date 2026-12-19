@@ -11,6 +11,9 @@ enum class RoundCompletionClassificationPersistenceDto {
     /** 一般荒牌流局。 */
     EXHAUSTIVE_DRAW,
 
+    /** 本局有人胡牌後繼續打，之後才摸完牌牆。 */
+    WALL_EXHAUSTED_AFTER_WINS,
+
     /** 途中流局。 */
     ABORTIVE_DRAW,
 

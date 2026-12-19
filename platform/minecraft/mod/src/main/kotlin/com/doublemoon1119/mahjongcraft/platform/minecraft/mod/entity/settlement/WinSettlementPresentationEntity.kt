@@ -136,6 +136,27 @@ class WinSettlementPresentationEntity(
     fun rankingStartTick(): Long = winners.sumOf(::winnerDurationTicks)
 
     /**
+     * 排行榜段落的播放倍速：沒有贏家段的精簡面板（例如中途胡牌只列分數變化）以 [BRIEF_RANKING_SPEED] 倍速播放，其餘為 1。
+     * 排行榜段落內的時間都以這個倍速換算，見 [rankingLocalTicks]。
+     */
+    val rankingSpeed: Long get() = rankingSpeed(winners.isEmpty())
+
+    /**
+     * 把排行榜開始後實際經過的 tick 換算成排行榜時間軸上的 tick，排行榜各段常數都以後者為準。
+     *
+     * @param elapsedSinceRankingStart 排行榜開始後實際經過的 tick。
+     * @return 排行榜時間軸上的 tick。
+     */
+    fun rankingLocalTicks(elapsedSinceRankingStart: Double): Double = elapsedSinceRankingStart * rankingSpeed
+
+    /**
+     * 排行落定的相對 tick（從舞台開始起算）。
+     *
+     * @return 排行落定的相對 tick。
+     */
+    fun rankingSettledTick(): Long = rankingStartTick() + RANKING_SETTLED_SOUND_TICKS / rankingSpeed
+
+    /**
      * 依目前揭示節奏與模板版面計算贏家段長度。
      *
      * @param winner 贏家快照。
@@ -216,7 +237,7 @@ class WinSettlementPresentationEntity(
         rankings.indices.forEach { rowIndex ->
             add(
                 element = WinSettlementSoundCueSnapshot(
-                    eventTick = rankingStart + RANKING_ROW_START_TICKS + rowIndex * RANKING_ROW_STAGGER_TICKS,
+                    eventTick = rankingStart + (RANKING_ROW_START_TICKS + rowIndex * RANKING_ROW_STAGGER_TICKS) / rankingSpeed,
                     soundId = DETAIL_SOUND_ID,
                     volume = SettlementPresentationSoundSpec.ROW_VOLUME,
                     pitch = SettlementPresentationSoundSpec.ROW_BASE_PITCH +
@@ -227,7 +248,7 @@ class WinSettlementPresentationEntity(
         if (rankings.any { it.previousRank != it.currentRank }) {
             add(
                 element = WinSettlementSoundCueSnapshot(
-                    eventTick = rankingStart + RANKING_SETTLED_SOUND_TICKS,
+                    eventTick = rankingSettledTick(),
                     soundId = RANKING_SETTLED_SOUND_ID,
                     volume = SettlementPresentationSoundSpec.RANKING_SETTLED_VOLUME,
                     pitch = SettlementPresentationSoundSpec.RANKING_SETTLED_PITCH,
@@ -383,6 +404,9 @@ class WinSettlementPresentationEntity(
         /** 舞台結束前的淡出 tick 數。 */
         const val FADE_OUT_TICKS = 18L
 
+        /** 沒有贏家段的精簡面板播放排行榜段落的倍速。 */
+        const val BRIEF_RANKING_SPEED = 2L
+
         /** 第一列排行揭示相對排行榜開始的延遲 tick 數。 */
         const val RANKING_ROW_START_TICKS = 14L
 
@@ -452,7 +476,16 @@ class WinSettlementPresentationEntity(
             winners: List<WinSettlementWinnerSnapshot>,
             timing: WinSettlementRevealTimingSnapshot,
             scoreRevealDelayTicks: Long,
-        ): Long = winners.sumOf { winnerDurationTicks(it, timing, scoreRevealDelayTicks) } + RANKING_TICKS + FADE_OUT_TICKS
+        ): Long = winners.sumOf { winnerDurationTicks(it, timing, scoreRevealDelayTicks) } +
+            (RANKING_TICKS + FADE_OUT_TICKS) / rankingSpeed(winners.isEmpty())
+
+        /**
+         * 排行榜段落的播放倍速。
+         *
+         * @param brief 是否為沒有贏家段的精簡面板。
+         * @return 精簡面板為 [BRIEF_RANKING_SPEED]，其餘為 1。
+         */
+        fun rankingSpeed(brief: Boolean): Long = if (brief) BRIEF_RANKING_SPEED else 1L
 
         /**
          * 計算分數在逐條揭示結束後的延遲。找不到模板時視為 0，逐條揭示一結束就出現。

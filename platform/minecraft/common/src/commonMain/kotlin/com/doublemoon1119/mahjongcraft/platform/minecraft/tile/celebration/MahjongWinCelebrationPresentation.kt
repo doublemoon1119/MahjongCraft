@@ -34,8 +34,9 @@ import kotlin.uuid.Uuid
  * @property isTsumo 是否自摸。
  *   - `true`：[winningTileId] 先單獨倒下，再等其餘立牌一起倒下。
  *   - `false`（榮和／搶槓）：[winningTileId] 已經面朝上，省略單獨倒下，直接理牌、等待，再讓立牌一起倒下。
- * @property revealsHand 是否理牌並倒下贏家手牌。為 false 時手牌與 [winningTileId] 都留在原處不動，例如湊齊花牌成立、
- * 與手牌組成無關的和牌。
+ * @property revealsHand 是否理牌並倒下贏家手牌。為 false 時手牌留在原處不動：
+ *   - 自摸且胡牌張在手牌裡時，胡牌張在摸牌位原地單獨倒下（見 [laysDownWinningTileAlone]），例如胡牌後本局繼續、不攤開手牌的規則；
+ *   - 其他情況胡牌張也不動，例如湊齊花牌成立、與手牌組成無關的和牌。
  * @property flippedClosedKanTileIds 在手牌倒下的同時翻成牌面朝上的暗槓牌，留在副露區原位。規則不公開暗槓且攤牌時是贏家所有暗槓的牌，
  * 否則為空。
  * @property earliestStartGameTime 整條演出最早可以開始的絕對 game time，實際起點為 `max(現在, 這個值)`。
@@ -57,4 +58,8 @@ data class MahjongWinCelebrationPresentation(
     val revealsHand: Boolean,
     val flippedClosedKanTileIds: List<Uuid>,
     val earliestStartGameTime: Long = 0L,
-)
+) {
+    /** 不攤開手牌時，自摸的胡牌張是否在摸牌位原地單獨倒下。胡牌張不在手牌裡時不動。 */
+    val laysDownWinningTileAlone: Boolean
+        get() = !revealsHand && isTsumo && winningTileId in organizedStandingTileIds
+}

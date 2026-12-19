@@ -16,6 +16,8 @@ import kotlin.time.Duration
  * @property isMatchOver 整場對局是否已結束，見 [Game.isMatchOver]。
  * @property pendingTransition 呈現結束後尚待完成的權威流程，見 [Game.pendingTransition]。
  * @property roundCompletion 最近一次本局結算的權威摘要。
+ * @property deferredWinSettlements 本局的胡牌留到本局結束才列出的完整結算，見 [Game.deferredWinSettlements]。
+ * @property concludedWinSettlement 以和牌結束本局、尚待判定本局要不要繼續的結算，見 [Game.concludedWinSettlement]。沒有時為 null。
  * @property matchEndReasonId 整場終局的完整 namespaced 原因。尚未終局時為 null。
  * @property matchResult 終局提交時固定的結果，見 [Game.matchResult]。尚未終局時為 null。
  * @property pendingRuleDecision 尚未完成的規則選擇流程。沒有時為 null。
@@ -44,6 +46,8 @@ data class GameRuntimeStatePersistenceDto(
     val isMatchOver: Boolean,
     val pendingTransition: PendingGameTransitionPersistenceDto?,
     val roundCompletion: RoundCompletionSummaryPersistenceDto?,
+    val deferredWinSettlements: List<DeferredWinSettlementPersistenceDto>,
+    val concludedWinSettlement: DeferredWinSettlementPersistenceDto?,
     val matchEndReasonId: String?,
     val matchResult: MatchResultPersistenceDto?,
     val pendingRuleDecision: PendingRuleDecisionPersistenceDto?,

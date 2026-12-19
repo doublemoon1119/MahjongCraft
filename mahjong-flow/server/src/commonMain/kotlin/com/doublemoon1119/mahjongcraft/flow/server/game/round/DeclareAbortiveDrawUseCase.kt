@@ -185,6 +185,7 @@ class DeclareAbortiveDrawUseCase(
             reasonId = declared.reason.id,
             tenpaiPlayerIds = null,
             revealedHands = adopted.tableState.revealedHandSettlements,
+            earlierWinSettlements = adopted.deferredWinSettlements,
         )
     }
 

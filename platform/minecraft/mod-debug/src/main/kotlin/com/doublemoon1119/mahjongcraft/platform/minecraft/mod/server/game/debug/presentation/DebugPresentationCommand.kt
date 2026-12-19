@@ -564,11 +564,12 @@ class DebugPresentationCommand(
             tableFacing = layout.tableFacing,
             tileLayout = layout.tileLayout,
             placement = layout.showcaseStagePlacement(),
-            request = ExhaustiveDrawSettlementPresentationRequest(reasonId, players),
+            request = ExhaustiveDrawSettlementPresentationRequest(reasonId = reasonId, players = players, afterWins = false, earlierWinSettlements = emptyList()),
             waitingTileAssetsBySeat = players.filter { it.handDisclosure == ExhaustiveDrawHandDisclosure.TENPAI }
                 .associate { it.ranking.seatIndex to DEFAULT_WAITING_TILE_ASSETS },
             revealedTileAssetsById = revealedAssetsById,
             handShiftsBySeat = handShifts,
+            earliestStartGameTime = player.serverLevel().gameTime,
         )
         releasePreviewAt(player.serverLevel(), previewTableId, end)
         if (end == null) return COMMAND_FAILURE

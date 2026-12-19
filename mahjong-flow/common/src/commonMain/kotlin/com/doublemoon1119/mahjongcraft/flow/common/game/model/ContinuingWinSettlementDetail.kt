@@ -11,4 +11,7 @@ enum class ContinuingWinSettlementDetail {
 
     /** 只提供分數變動。贏家的牌已經公開在桌上，詳情不再另外提供。 */
     SCORE_CHANGES_ONLY,
+
+    /** 當下只提供分數變動。贏家的完整詳情在本局結束時，與本局其他胡牌的詳情依胡牌先後一起提供。 */
+    DETAILS_AT_ROUND_END,
 }

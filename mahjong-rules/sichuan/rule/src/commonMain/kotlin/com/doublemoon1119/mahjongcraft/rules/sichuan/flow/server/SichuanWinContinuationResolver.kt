@@ -23,8 +23,10 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleMod
  * 繼續時由最後一位和牌者的下一位仍在牌局中的玩家摸牌。一炮多響時依點炮者的順序取最後一位和牌者。
  * 贏家的手牌：
  *
- * - 血戰到底：和牌時倒牌給所有人看，演出之後蓋起來，仍對所有人公開，結算列出贏家的牌。
- * - 血流成河：和牌時不倒牌，手牌照常立著、只有自己看得到，結算只列出分數變化。
+ * - 血戰到底：和牌時倒牌給所有人看，演出之後蓋起來，仍對所有人公開。
+ * - 血流成河：和牌時不倒牌，手牌照常立著、只有自己看得到。
+ *
+ * 兩種玩法在和牌當下都只列出分數變化，每次和牌的詳情在本局結束時依和牌先後一起列出。
  */
 object SichuanWinContinuationResolver : WinRoundContinuationResolver {
     override val id: String = MahjongCraftMetadata.id("sichuan/after_win")
@@ -48,7 +50,7 @@ object SichuanWinContinuationResolver : WinRoundContinuationResolver {
         return WinRoundDirective.ContinueRound(
             newlyFinishedPlayerIds = newlyFinished,
             nextPlayerId = nextPlayerId,
-            settlementDetail = if (bloodFlow) ContinuingWinSettlementDetail.SCORE_CHANGES_ONLY else ContinuingWinSettlementDetail.WINNER_DETAILS,
+            settlementDetail = ContinuingWinSettlementDetail.DETAILS_AT_ROUND_END,
             revealsWinnerHands = !bloodFlow,
             winnerHand = if (bloodFlow) {
                 WinnerHand(WinnerHandPose.STANDING, WinnerHandAudience.OWNER)

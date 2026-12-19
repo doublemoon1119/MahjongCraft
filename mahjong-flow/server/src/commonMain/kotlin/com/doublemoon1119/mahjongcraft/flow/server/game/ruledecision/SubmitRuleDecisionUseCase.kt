@@ -136,7 +136,8 @@ class SubmitRuleDecisionUseCase(
             } else {
                 null
             }
-            updated to RuleDecisionSubmissionUpdate(
+            val concluded = winSettlement?.let { updated.copy(concludedWinSettlement = it) } ?: updated
+            concluded to RuleDecisionSubmissionUpdate(
                 outcome = Outcome.Success(Unit),
                 historyDrafts = listOf(
                     element = HistoryEventDraft(

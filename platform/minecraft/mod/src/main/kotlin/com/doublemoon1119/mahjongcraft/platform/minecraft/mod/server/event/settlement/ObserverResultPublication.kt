@@ -143,7 +143,7 @@ class ObserverResultPublication(
         result = RoundResult(
             ruleModuleId = moduleRegistry.getModule(game.tableState.config).id,
             outcomeId = request.reasonId,
-            kind = RoundResultKind.DRAW,
+            kind = if (request.afterWins) RoundResultKind.WALL_EXHAUSTED_AFTER_WINS else RoundResultKind.DRAW,
             roundContinues = false,
             ranking = request.scoreRanking,
         ),

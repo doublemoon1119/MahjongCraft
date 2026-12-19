@@ -1,7 +1,6 @@
-package com.doublemoon1119.mahjongcraft.format.persistence.history
+package com.doublemoon1119.mahjongcraft.format.persistence.game
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryDetailValueTypeKeys
-import com.doublemoon1119.mahjongcraft.format.persistence.game.TileFaceViewPersistenceDto
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

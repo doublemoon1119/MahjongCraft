@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequ
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.toPresentation
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
+import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInPlayerComponents
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
@@ -287,6 +288,7 @@ class WinPresentationSequence(
      * @param earliestStartGameTime 面板最早可開始的絕對世界遊戲時間。
      * @param presentationKey 加入佇列時擷取的表演識別碼，面板以它生成。
      * @param progress 記錄已安裝的部分。
+     * @return 面板結束的絕對世界遊戲時間。未能生成時為 null。
      */
     internal fun settle(
         gameId: Uuid,
@@ -297,7 +299,7 @@ class WinPresentationSequence(
         earliestStartGameTime: Long,
         presentationKey: Uuid,
         progress: WinPresentationProgress,
-    ) {
+    ): Long? {
         val tileIds = buildSet {
             request.winners.forEach { winner ->
                 addAll(winner.standingTileIds)
@@ -306,7 +308,7 @@ class WinPresentationSequence(
             }
         }
         val assets = tileAssetKeysById(visibilityPolicy.publicTileFaces(state, tileIds), tileAssetRegistry)
-        winSettlementScheduler.schedule(
+        return winSettlementScheduler.schedule(
             world = resolved.world,
             tableId = gameId,
             matchId = matchId,
@@ -318,6 +320,32 @@ class WinPresentationSequence(
             tileAssetsById = assets,
             onSpawned = progress::recordEnd,
         )
+    }
+
+    /**
+     * 依序排定多個和牌結算面板，每個面板在前一個結束後開始，見 [settle]。未能生成的面板不佔時間。
+     *
+     * @param gameId 桌子識別碼。
+     * @param matchId 請求所屬的場次。
+     * @param resolved 已解析的桌子與世界。
+     * @param state 用來查詢牌面資產的桌況。
+     * @param requests 依呈現順序排列的結算。
+     * @param earliestStartGameTime 第一個面板最早可開始的絕對世界遊戲時間。
+     * @param presentationKey 加入佇列時擷取的表演識別碼，面板以它生成。
+     * @param progress 記錄已安裝的部分。
+     * @return 最後一個生成的面板結束的絕對世界遊戲時間。都未能生成時為 [earliestStartGameTime]。
+     */
+    internal fun settleInOrder(
+        gameId: Uuid,
+        matchId: Uuid,
+        resolved: ResolvedTableContext,
+        state: TableState,
+        requests: List<WinSettlementPresentationRequest>,
+        earliestStartGameTime: Long,
+        presentationKey: Uuid,
+        progress: WinPresentationProgress,
+    ): Long = requests.fold(earliestStartGameTime) { start, request ->
+        settle(gameId, matchId, resolved, state, request, start, presentationKey, progress) ?: start
     }
 
     /**
@@ -353,8 +381,10 @@ class WinPresentationSequence(
     ): Map<Uuid, ArrangedTile> {
         val winners = request.winnerPlayerIds.mapNotNull { winnerId -> state.players.firstOrNull { it.id == winnerId } }
         val winnerHands = winners.map { it.hand }
+        // 不攤開手牌時自摸的胡牌張已在演出中單獨倒下，收尾不把它轉回立牌的姿態，之後照桌況移動。
+        val laidDownWinningTileId = request.celebration.winningTileId.takeIf { !request.celebration.revealsWinnerHands && request.celebration.isTsumo }
         val plan = WinPresentationCleanupPlan.of(
-            winnerHandPoses = winners.map { winner -> winner.hand to winnerHandPose(winner) },
+            winnerHandPoses = winners.map { winner -> winner.hand.withoutStandingTile(laidDownWinningTileId) to winnerHandPose(winner) },
             showcaseHiddenTileIds = progress.hiddenTiles.keys,
             flippedClosedKanTileIds = if (request.celebration.revealsWinnerHands) {
                 winnerHands.flatMapTo(mutableSetOf()) { hand ->
@@ -399,6 +429,18 @@ class WinPresentationSequence(
             }
         }
         return arranged.filterKeys { it in heldTileIds }
+    }
+
+    /**
+     * 拿掉一張立牌後的手牌，只用來規劃收尾。
+     *
+     * @param tileId 要拿掉的牌。null 時原樣回傳。
+     * @return 不含這張立牌的手牌。
+     */
+    private fun Hand.withoutStandingTile(tileId: Uuid?): Hand = if (tileId == null) {
+        this
+    } else {
+        copy(tiles = tiles.filterNot { it.id == tileId }, lastDrawn = lastDrawn?.takeUnless { it.id == tileId })
     }
 
     /**

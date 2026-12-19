@@ -39,6 +39,9 @@ class ExhaustiveDrawSettlementPresentationEntity(
     /** 完整 namespaced 流局原因 ID。 */
     val reasonId: String get() = entityData[REASON_ID]
 
+    /** 本局有人胡牌後繼續打、之後才摸完牌牆。這時標題是本局結束，不是流局原因。 */
+    val afterWins: Boolean get() = entityData[AFTER_WINS]
+
     /** 全部座位的排行關鍵影格。 */
     val players: List<ExhaustiveDrawSettlementPlayerSnapshot>
         get() = decodePlayers(entityData[PLAYERS])
@@ -57,12 +60,14 @@ class ExhaustiveDrawSettlementPresentationEntity(
      * @param startGameTime 舞台開始的絕對遊戲時間。
      * @param reasonId 流局原因的完整 namespaced ID。
      * @param players 全部座位的結算關鍵影格。
+     * @param afterWins 本局有人胡牌後繼續打、之後才摸完牌牆時為 true。
      */
     fun configure(
         tableId: Uuid,
         startGameTime: Long,
         reasonId: String,
         players: List<ExhaustiveDrawSettlementPlayerSnapshot>,
+        afterWins: Boolean,
     ) {
         check(!level().isClientSide) { "Round settlement stage must be configured by the server" }
         require(players.isNotEmpty()) { "Round settlement must contain at least one player" }
@@ -71,6 +76,7 @@ class ExhaustiveDrawSettlementPresentationEntity(
         entityData.set(START_GAME_TIME, startGameTime)
         entityData.set(END_GAME_TIME, startGameTime + durationTicks(players))
         entityData.set(REASON_ID, reasonId)
+        entityData.set(AFTER_WINS, afterWins)
         entityData.set(PLAYERS, encodePlayers(players))
         enqueueSettlementSounds(startGameTime)
     }
@@ -175,6 +181,7 @@ class ExhaustiveDrawSettlementPresentationEntity(
         data.define(START_GAME_TIME, 0L)
         data.define(END_GAME_TIME, 0L)
         data.define(REASON_ID, "")
+        data.define(AFTER_WINS, false)
         data.define(PLAYERS, "")
     }
 
@@ -184,6 +191,7 @@ class ExhaustiveDrawSettlementPresentationEntity(
         entityData.set(START_GAME_TIME, nbt.getLong(NBT_START_GAME_TIME))
         entityData.set(END_GAME_TIME, nbt.getLong(NBT_END_GAME_TIME))
         entityData.set(REASON_ID, nbt.getString(NBT_REASON_ID))
+        entityData.set(AFTER_WINS, nbt.getBoolean(NBT_AFTER_WINS))
         entityData.set(PLAYERS, nbt.getString(NBT_PLAYERS))
         readAnimationQueueFromNbt(nbt)
     }
@@ -194,6 +202,7 @@ class ExhaustiveDrawSettlementPresentationEntity(
         nbt.putLong(NBT_START_GAME_TIME, startGameTime)
         nbt.putLong(NBT_END_GAME_TIME, endGameTime)
         nbt.putString(NBT_REASON_ID, reasonId)
+        nbt.putBoolean(NBT_AFTER_WINS, afterWins)
         nbt.putString(NBT_PLAYERS, entityData[PLAYERS])
         writeAnimationQueueToNbt(nbt)
     }
@@ -217,6 +226,7 @@ class ExhaustiveDrawSettlementPresentationEntity(
         private const val NBT_START_GAME_TIME = "StartGameTime"
         private const val NBT_END_GAME_TIME = "EndGameTime"
         private const val NBT_REASON_ID = "ReasonId"
+        private const val NBT_AFTER_WINS = "AfterWins"
         private const val NBT_PLAYERS = "Players"
         private const val DETAIL_SOUND_ID = "minecraft:entity.experience_orb.pickup"
         private const val RANKING_SETTLED_SOUND_ID = "minecraft:entity.player.levelup"
@@ -281,6 +291,10 @@ class ExhaustiveDrawSettlementPresentationEntity(
         private val REASON_ID: EntityDataAccessor<String> = SynchedEntityData.defineId(
             ExhaustiveDrawSettlementPresentationEntity::class.java,
             EntityDataSerializers.STRING,
+        )
+        private val AFTER_WINS: EntityDataAccessor<Boolean> = SynchedEntityData.defineId(
+            ExhaustiveDrawSettlementPresentationEntity::class.java,
+            EntityDataSerializers.BOOLEAN,
         )
         private val PLAYERS: EntityDataAccessor<String> = SynchedEntityData.defineId(
             ExhaustiveDrawSettlementPresentationEntity::class.java,

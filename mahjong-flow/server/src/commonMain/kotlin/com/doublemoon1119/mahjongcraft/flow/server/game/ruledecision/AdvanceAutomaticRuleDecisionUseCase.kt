@@ -100,10 +100,12 @@ class AdvanceAutomaticRuleDecisionUseCase(
                 current = updated.tableState,
                 steps = presentationSteps,
             )
-            updated to AutomaticRuleDecisionUpdate(
+            val win = wins.singleOrNull()
+            val concluded = win?.let { (_, settlement) -> updated.copy(concludedWinSettlement = settlement) } ?: updated
+            concluded to AutomaticRuleDecisionUpdate(
                 historyDrafts = drafts + listOfNotNull(presentationUpdate.historyDraft()),
                 presentationUpdate = presentationUpdate,
-                win = wins.singleOrNull(),
+                win = win,
             )
         }
         if (update.changed) {

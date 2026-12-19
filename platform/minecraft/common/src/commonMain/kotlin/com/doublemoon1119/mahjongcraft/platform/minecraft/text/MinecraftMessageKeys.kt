@@ -249,6 +249,12 @@ object MinecraftMessageKeys {
     /** 強制結束本局的結果名稱，用於結算標題與結算通知，不帶參數。 */
     const val ROUND_OUTCOME_FORCED_END = "mahjongcraft.message.round_outcome_forced_end"
 
+    /** 本局有人胡牌後繼續打、之後才摸完牌牆的結果名稱，用於結算通知與牌譜，不帶參數。 */
+    const val ROUND_OUTCOME_WALL_EXHAUSTED = "mahjongcraft.message.round_outcome_wall_exhausted"
+
+    /** 本局有人胡牌後才摸完牌牆時，結算面板的標題，不帶參數。 */
+    const val ROUND_ENDED_TITLE = "mahjongcraft.message.round_ended_title"
+
     /** round-result 訊息末尾可 hover 顯示完整結算內容的標籤。 */
     const val ROUND_RESULT_DETAILS_LABEL = "mahjongcraft.message.round_result_details_label"
 
@@ -610,6 +616,8 @@ object MinecraftMessageKeys {
         GAME_ACTION_EXHAUSTIVE_DRAW,
         BuiltInExhaustiveDrawReasonTranslationKeys.NORMAL,
         ROUND_OUTCOME_FORCED_END,
+        ROUND_OUTCOME_WALL_EXHAUSTED,
+        ROUND_ENDED_TITLE,
         ROUND_RESULT_DETAILS_LABEL,
         ROUND_RESULT_BROADCAST,
         CONTINUING_WIN_RESULT_BROADCAST,

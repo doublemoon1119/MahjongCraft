@@ -44,7 +44,7 @@ fun MeldPersistenceDto.toDomain(componentRegistry: ComponentPersistenceConverter
 )
 
 /** 將副露種類轉成存檔 DTO。 */
-private fun MeldType.toPersistenceDto(): MeldTypePersistenceDto = when (this) {
+internal fun MeldType.toPersistenceDto(): MeldTypePersistenceDto = when (this) {
     MeldType.Chi -> MeldTypePersistenceDto.Chi
     MeldType.Pon -> MeldTypePersistenceDto.Pon
     MeldType.OpenKan -> MeldTypePersistenceDto.OpenKan
@@ -54,7 +54,7 @@ private fun MeldType.toPersistenceDto(): MeldTypePersistenceDto = when (this) {
 }
 
 /** 將已保存的副露種類還原成領域值。 */
-private fun MeldTypePersistenceDto.toDomain(): MeldType = when (this) {
+internal fun MeldTypePersistenceDto.toDomain(): MeldType = when (this) {
     MeldTypePersistenceDto.Chi -> MeldType.Chi
     MeldTypePersistenceDto.Pon -> MeldType.Pon
     MeldTypePersistenceDto.OpenKan -> MeldType.OpenKan

@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.InterruptedDecisionBase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchResultPlayer
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.MeldPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
@@ -16,6 +17,14 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundPlayerActivit
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionWinOutcome
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPlayer
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPresentation
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailEntry
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailField
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailValue
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuantity
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementWinnerPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.format.persistence.core.PersistenceEnvelopeDto
@@ -23,6 +32,8 @@ import com.doublemoon1119.mahjongcraft.format.persistence.core.persistenceJson
 import com.doublemoon1119.mahjongcraft.format.persistence.game.InterruptedDecisionBasePersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.PendingGameTransitionPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceDto
+import com.doublemoon1119.mahjongcraft.logic.base.MeldType
+import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
@@ -223,6 +234,7 @@ class AuthoritativeStatePersistenceDtoTest {
             exhaustiveDrawReasonRegistry = exhaustiveDrawReasonRegistry,
             extensionGameActionRegistry = extensionGameActionRegistry,
             componentRegistry = bundledPersistenceRegistries().components,
+            componentViewRegistry = bundledPersistenceRegistries().componentViews,
         ).getValue(game.id)
 
         assertEquals(setOf(playerId), restored.forcedAutoPlayPlayerIds)
@@ -252,6 +264,7 @@ class AuthoritativeStatePersistenceDtoTest {
             exhaustiveDrawReasonRegistry = exhaustiveDrawReasonRegistry,
             extensionGameActionRegistry = extensionGameActionRegistry,
             componentRegistry = bundledPersistenceRegistries().components,
+            componentViewRegistry = bundledPersistenceRegistries().componentViews,
         ).getValue(game.id)
 
         assertEquals(mapOf(playerId to "example:strategy"), restored.aiPlayerStrategyKeys)
@@ -276,6 +289,7 @@ class AuthoritativeStatePersistenceDtoTest {
             exhaustiveDrawReasonRegistry = exhaustiveDrawReasonRegistry,
             extensionGameActionRegistry = extensionGameActionRegistry,
             componentRegistry = bundledPersistenceRegistries().components,
+            componentViewRegistry = bundledPersistenceRegistries().componentViews,
         ).getValue(game.id)
 
         assertEquals(seed, restored.matchSeed)
@@ -295,6 +309,73 @@ class AuthoritativeStatePersistenceDtoTest {
         val ended = game.copy(isMatchOver = true, matchResult = result)
 
         assertEquals(result, restore(ended).matchResult)
+    }
+
+    /** 驗證留到本局結束才列出的胡牌結算，以及尚待判定本局要不要繼續的結算，會隨權威遊戲保存及恢復，順序與每個欄位都不變。 */
+    @Test
+    fun `deferred win settlements round-trip`() {
+        val table = createGame()
+        val player = table.players.single()
+        val tileIds = List(4) { Uuid.random() }
+        val settlement = WinSettlementPresentationRequest(
+            outcomeId = "test:outcome",
+            ruleModuleId = "test:rule",
+            isTsumo = false,
+            winners = listOf(
+                element = WinSettlementWinnerPresentation(
+                    playerId = player.id,
+                    seatIndex = 0,
+                    responsiblePlayerId = Uuid.random(),
+                    totalScore = 8,
+                    standingTileIds = tileIds.take(1),
+                    melds = listOf(
+                        element = MeldPresentation(
+                            type = MeldType.ClosedKan,
+                            tileIds = tileIds.drop(1),
+                            calledTileId = tileIds[1],
+                            sourceDirection = RelativeDirection.Across,
+                            allTilesFaceDown = false,
+                            faceDownTileIds = setOf(tileIds[2]),
+                        ),
+                    ),
+                    winningTileId = tileIds.first(),
+                    detailFields = listOf(
+                        element = WinSettlementDetailField(
+                            id = "test:entries",
+                            value = WinSettlementDetailValue.Entries(
+                                entries = listOf(
+                                    element = WinSettlementDetailEntry(
+                                        id = "test:entry",
+                                        quantity = WinSettlementQuantity(unitId = "test:fan", amount = 2),
+                                        appliesToSomePayersOnly = true,
+                                    ),
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+            ranking = ScoreRankingPresentation(
+                players = listOf(
+                    element = ScoreRankingPlayer(
+                        playerId = player.id,
+                        seatIndex = 0,
+                        isAi = true,
+                        previousScore = 100,
+                        currentScore = 108,
+                        previousRank = 1,
+                        currentRank = 1,
+                    ),
+                ),
+            ),
+            paymentReasonIdsByPlayerId = mapOf(player.id to "test:reason"),
+        )
+        val brief = settlement.copy(outcomeId = "test:brief", includesWinnerDetails = false, detailsUnavailable = true)
+        val game = Game(tableState = table, flowConfig = GameFlowConfig(), deferredWinSettlements = listOf(settlement, brief), concludedWinSettlement = settlement)
+
+        val restored = restore(game)
+        assertEquals(listOf(settlement, brief), restored.deferredWinSettlements)
+        assertEquals(settlement, restored.concludedWinSettlement)
     }
 
     /** 驗證本局自動操作控制會隨權威遊戲保存及恢復。 */
@@ -322,6 +403,7 @@ class AuthoritativeStatePersistenceDtoTest {
             exhaustiveDrawReasonRegistry = exhaustiveDrawReasonRegistry,
             extensionGameActionRegistry = extensionGameActionRegistry,
             componentRegistry = bundledPersistenceRegistries().components,
+            componentViewRegistry = bundledPersistenceRegistries().componentViews,
         ).getValue(game.id)
 
         assertEquals(
@@ -357,6 +439,7 @@ class AuthoritativeStatePersistenceDtoTest {
             exhaustiveDrawReasonRegistry = exhaustiveDrawReasonRegistry,
             extensionGameActionRegistry = extensionGameActionRegistry,
             componentRegistry = bundledPersistenceRegistries().components,
+            componentViewRegistry = bundledPersistenceRegistries().componentViews,
         ).getValue(game.id)
 
         assertEquals(game.roundActivity, restored.roundActivity)
@@ -684,6 +767,7 @@ class AuthoritativeStatePersistenceDtoTest {
                     exhaustiveDrawReasonRegistry = exhaustiveDrawReasonRegistry,
                     extensionGameActionRegistry = extensionGameActionRegistry,
                     componentRegistry = bundledPersistenceRegistries().components,
+                    componentViewRegistry = bundledPersistenceRegistries().componentViews,
                 )
             }
         }
@@ -707,6 +791,7 @@ class AuthoritativeStatePersistenceDtoTest {
         exhaustiveDrawReasonRegistry = exhaustiveDrawReasonRegistry,
         extensionGameActionRegistry = extensionGameActionRegistry,
         componentRegistry = bundledPersistenceRegistries().components,
+        componentViewRegistry = bundledPersistenceRegistries().componentViews,
     ).getValue(game.id)
 
     /** 驗證暫停保存的決策與尚未使用的基本思考時間經過編碼後完整還原，自己回合與回應機會兩種決策都是。 */
@@ -732,6 +817,7 @@ class AuthoritativeStatePersistenceDtoTest {
                     exhaustiveDrawReasonRegistry = exhaustiveDrawReasonRegistry,
                     extensionGameActionRegistry = extensionGameActionRegistry,
                     componentRegistry = bundledPersistenceRegistries().components,
+                    componentViewRegistry = bundledPersistenceRegistries().componentViews,
                 ).getValue(game.id)
 
             assertEquals(mapOf(playerId to saved), restored.interruptedBaseByPlayerId, "decision: $decision")
@@ -871,5 +957,6 @@ class AuthoritativeStatePersistenceDtoTest {
         exhaustiveDrawReasonRegistry = exhaustiveDrawReasonRegistry,
         extensionGameActionRegistry = extensionGameActionRegistry,
         componentRegistry = bundledPersistenceRegistries().components,
+        componentViewRegistry = bundledPersistenceRegistries().componentViews,
     ).mapValues { it.value.tableState }
 }

@@ -384,6 +384,7 @@ class GameEventProjector(
     private fun completionKind(classification: RoundCompletionClassification): RoundCompletionKind = when (classification) {
         RoundCompletionClassification.WIN -> RoundCompletionKind.WIN
         RoundCompletionClassification.EXHAUSTIVE_DRAW -> RoundCompletionKind.EXHAUSTIVE_DRAW
+        RoundCompletionClassification.WALL_EXHAUSTED_AFTER_WINS -> RoundCompletionKind.WALL_EXHAUSTED_AFTER_WINS
         RoundCompletionClassification.ABORTIVE_DRAW -> RoundCompletionKind.ABORTIVE_DRAW
         RoundCompletionClassification.EXTENSION, RoundCompletionClassification.FORCED_END -> RoundCompletionKind.SPECIAL
     }
@@ -447,8 +448,12 @@ class GameEventProjector(
 
     /** [DRAW_CLASSIFICATIONS] 所在的伴生物件。 */
     private companion object {
-        /** 屬於流局的本局結算分類。 */
-        val DRAW_CLASSIFICATIONS = setOf(RoundCompletionClassification.EXHAUSTIVE_DRAW, RoundCompletionClassification.ABORTIVE_DRAW)
+        /** 以流局結算處理的本局結算分類，包含胡牌後摸完牌牆。 */
+        val DRAW_CLASSIFICATIONS = setOf(
+            RoundCompletionClassification.EXHAUSTIVE_DRAW,
+            RoundCompletionClassification.WALL_EXHAUSTED_AFTER_WINS,
+            RoundCompletionClassification.ABORTIVE_DRAW,
+        )
     }
 
     /**

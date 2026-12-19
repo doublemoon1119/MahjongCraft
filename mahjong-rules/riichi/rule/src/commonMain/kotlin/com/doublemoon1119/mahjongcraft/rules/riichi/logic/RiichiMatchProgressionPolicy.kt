@@ -59,6 +59,7 @@ class RiichiMatchProgressionPolicy(
             val dealerQualifiedForTopFinish = when (context.completion.classification) {
                 RoundCompletionClassification.WIN,
                 RoundCompletionClassification.EXHAUSTIVE_DRAW,
+                RoundCompletionClassification.WALL_EXHAUSTED_AFTER_WINS,
                 -> state.dealerPlayerId in context.completion.beneficiaryPlayerIds
 
                 RoundCompletionClassification.ABORTIVE_DRAW,
@@ -113,6 +114,7 @@ class RiichiMatchProgressionPolicy(
     /** 流局與強制結束本局後即使過莊，本場數仍繼續累加。和牌與等同和牌的結果在過莊時歸零。 */
     private fun RoundCompletionClassification.continuesCombo(): Boolean = when (this) {
         RoundCompletionClassification.EXHAUSTIVE_DRAW,
+        RoundCompletionClassification.WALL_EXHAUSTED_AFTER_WINS,
         RoundCompletionClassification.ABORTIVE_DRAW,
         RoundCompletionClassification.FORCED_END,
         -> true

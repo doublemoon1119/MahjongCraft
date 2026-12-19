@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.presentation
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPreparation
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.RevealedHandSettlement
@@ -31,6 +32,7 @@ class ExhaustiveDrawSettlementPresentationService(
      * @param reasonId 結束本局的原因 ID，例如規則的流局原因 ID 或強制結束本局的結果 ID。
      * @param tenpaiPlayerIds 一般荒牌流局的聽牌玩家。途中流局，或有玩家收下供託而不顯示聽牌狀態時為 null。
      * @param revealedHands 規則判定可公開的手牌結算資料。
+     * @param earlierWinSettlements 本局的胡牌留到本局結束才列出的完整結算，依胡牌先後排列。
      */
     fun publish(
         gameId: Uuid,
@@ -42,6 +44,7 @@ class ExhaustiveDrawSettlementPresentationService(
         reasonId: String,
         tenpaiPlayerIds: Set<Uuid>?,
         revealedHands: List<RevealedHandSettlement>,
+        earlierWinSettlements: List<WinSettlementPresentationRequest>,
     ) {
         val committedAiPlayerIds = aiPlayerIds.toSet()
         val committedTenpaiPlayerIds = tenpaiPlayerIds?.toSet()
@@ -60,6 +63,7 @@ class ExhaustiveDrawSettlementPresentationService(
                     reasonId = reasonId,
                     tenpaiPlayerIds = committedTenpaiPlayerIds,
                     revealedHands = committedRevealedHands,
+                    earlierWinSettlements = earlierWinSettlements.toList(),
                 )
             },
         )

@@ -136,6 +136,7 @@ class RespondToRobbingUseCase(
                 }
             },
             afterReleased = presentationPublisher.publishAdoptedSteps(gameId, presented),
+            concludedWinSettlement = { it.settlement },
         ) { state, basis ->
             val pending = state?.pendingRobbingReaction
             when {

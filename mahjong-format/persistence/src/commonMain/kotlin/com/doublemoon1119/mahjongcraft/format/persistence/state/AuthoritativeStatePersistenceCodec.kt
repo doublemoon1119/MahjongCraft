@@ -75,6 +75,7 @@ class AuthoritativeStatePersistenceCodec(
                 exhaustiveDrawReasonRegistry = registries.exhaustiveDrawReasons,
                 extensionGameActionRegistry = registries.extensionGameActions,
                 componentRegistry = registries.components,
+                componentViewRegistry = registries.componentViews,
             ).also { games ->
                 games.values.forEach { game ->
                     componentValidator.validate(game.tableState)

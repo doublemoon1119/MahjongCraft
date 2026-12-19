@@ -121,7 +121,14 @@ class EntityMahjongPlayerAreaPresenter(
             val startGameTime = maxOf(world.gameTime, presentation.earliestStartGameTime)
             val winningTile = claimTile(presentation.winningTileId)
             val result = if (winningTile == null) MahjongPlayerAreaPresentationResult.SPAWN_FAILED else MahjongPlayerAreaPresentationResult.PRESENTED
-            return MahjongWinCelebrationResult(result, winningTile?.let { startGameTime })
+            // 自摸的胡牌張在摸牌位上原地倒下再接特效，其餘手牌照樣立著。
+            val laysDownWinningTile = presentation.laysDownWinningTileAlone
+            if (laysDownWinningTile && winningTile != null) {
+                recorder.recordTiles(tileIds = listOf(presentation.winningTileId), endGameTime = startGameTime + MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS)
+                TileAnimationSteps.scheduleLaydown(winningTile, startGameTime, playGroupSound = true)
+            }
+            val endGameTime = if (laysDownWinningTile) startGameTime + MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS else startGameTime
+            return MahjongWinCelebrationResult(result, winningTile?.let { endGameTime })
         }
 
         val standingHandTileIds = if (presentation.isTsumo) {

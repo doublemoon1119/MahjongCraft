@@ -31,6 +31,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionContext
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiExhaustiveDrawReason
@@ -208,6 +209,109 @@ class ConcludeRoundUseCaseTest {
             expected = listOf(HistoryFact.WinContinuationResolved::class, HistoryFact.RuleDecisionStarted::class),
             actual = repository.historyDrafts.map { it.fact::class },
         )
+    }
+
+    /** 規則把詳情留到本局結束時，同一筆寫入把這次保存的結算接在已保存的結算之後；其他詳情範圍不保存。兩種情況都清除這次的結算。 */
+    @Test
+    fun `a continuing win keeps its settlement for the round end only when the rule asks for it`() = runTest {
+        val earlier = testWinSettlement(baseTable, ruleModuleId, outcomeId = "test:earlier")
+        val current = testWinSettlement(baseTable, ruleModuleId, outcomeId = "test:current")
+        ContinuingWinSettlementDetail.entries.forEach { detail ->
+            val repository = FakeGameRepository()
+            val game = concludedWinGame().copy(deferredWinSettlements = listOf(earlier), concludedWinSettlement = current)
+            val (winner, next) = game.tableState.players
+            repository.setGame(game)
+            val directive = WinRoundDirective.ContinueRound(newlyFinishedPlayerIds = setOf(winner.id), nextPlayerId = next.id, settlementDetail = detail)
+
+            assertIs<Result.Continued>(
+                value = ConcludeRoundUseCase(
+                    gameRepository = repository,
+                    moduleRegistry = moduleRegistry,
+                    resolution = resolvers(directive),
+                    ruleDecisionResolverRegistry = RuleDecisionResolverRegistry(),
+                    abortGameHandler = { _, _, _ -> true },
+                )(
+                    round = game,
+                    transition = assertIs<PendingGameTransition.ConcludeRound>(game.pendingTransition),
+                    loadGeneration = repository.loadGeneration(),
+                ),
+                message = detail.name,
+            )
+
+            val keeps = detail == ContinuingWinSettlementDetail.DETAILS_AT_ROUND_END
+            val shown = current.shownAs(revealsWinnerHands = directive.revealsWinnerHands, includesWinnerDetails = true)
+            val continued = repository.peekGame(testGameId)!!
+            assertEquals(if (keeps) listOf(earlier, shown) else listOf(earlier), continued.deferredWinSettlements, detail.name)
+            assertNull(continued.concludedWinSettlement, detail.name)
+        }
+    }
+
+    /** 下一位已摸不到牌時，不論規則要求的詳情範圍，這次的結算都留到本局結束。 */
+    @Test
+    fun `a continuing win on the last tile keeps its settlement for the round end`() = runTest {
+        val current = testWinSettlement(baseTable, ruleModuleId, outcomeId = "test:current")
+        ContinuingWinSettlementDetail.entries.forEach { detail ->
+            val repository = FakeGameRepository()
+            val concluded = concludedWinGame()
+            val game = concluded.copy(
+                tableState = concluded.tableState.copy(tileWall = TileWall(emptyList()), physicalWallLayout = null),
+                concludedWinSettlement = current,
+            )
+            val (winner, next) = game.tableState.players
+            repository.setGame(game)
+            val directive = WinRoundDirective.ContinueRound(newlyFinishedPlayerIds = setOf(winner.id), nextPlayerId = next.id, settlementDetail = detail)
+
+            val result = assertIs<Result.Continued>(
+                value = ConcludeRoundUseCase(
+                    gameRepository = repository,
+                    moduleRegistry = moduleRegistry,
+                    resolution = resolvers(directive),
+                    ruleDecisionResolverRegistry = RuleDecisionResolverRegistry(),
+                    abortGameHandler = { _, _, _ -> true },
+                )(
+                    round = game,
+                    transition = assertIs<PendingGameTransition.ConcludeRound>(game.pendingTransition),
+                    loadGeneration = repository.loadGeneration(),
+                ),
+                message = detail.name,
+            )
+
+            assertTrue(result.wallExhausted, detail.name)
+            val shown = current.shownAs(
+                revealsWinnerHands = directive.revealsWinnerHands,
+                includesWinnerDetails = detail != ContinuingWinSettlementDetail.SCORE_CHANGES_ONLY,
+            )
+            assertEquals(listOf(shown), repository.peekGame(testGameId)!!.deferredWinSettlements, detail.name)
+        }
+    }
+
+    /** 本局結束時不加入保存的結算，留給本局結束的結算呈現取用；這次的結算清除。 */
+    @Test
+    fun `an ending win keeps the saved settlements for the round end presentation`() = runTest {
+        val repository = FakeGameRepository()
+        val earlier = testWinSettlement(baseTable, ruleModuleId, outcomeId = "test:earlier")
+        val game = concludedWinGame().copy(
+            deferredWinSettlements = listOf(earlier),
+            concludedWinSettlement = testWinSettlement(baseTable, ruleModuleId, outcomeId = "test:current"),
+        )
+        repository.setGame(game)
+
+        val result = assertIs<Result.Ended>(
+            value = ConcludeRoundUseCase(
+                gameRepository = repository,
+                moduleRegistry = moduleRegistry,
+                resolution = resolvers(WinRoundDirective.EndRound),
+                ruleDecisionResolverRegistry = RuleDecisionResolverRegistry(),
+                abortGameHandler = { _, _, _ -> true },
+            )(
+                round = game,
+                transition = assertIs<PendingGameTransition.ConcludeRound>(game.pendingTransition),
+                loadGeneration = repository.loadGeneration(),
+            ),
+        )
+
+        assertEquals(listOf(earlier), result.game.deferredWinSettlements)
+        assertNull(result.game.concludedWinSettlement)
     }
 
     /** 已不是讀到的同一次待完成流程時不改變對局，也不呼叫規則。 */

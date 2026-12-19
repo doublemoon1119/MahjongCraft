@@ -51,6 +51,7 @@ class ExhaustiveDrawSettlementPresentationScheduler(
      * @param waitingTileAssetsBySeat 各座位聽牌等待牌的素材 key。
      * @param revealedTileAssetsById 可公開牌張識別碼到素材 key 的對應。
      * @param handShiftsBySeat 各座位立牌整排往玩家左手邊平移的距離（負值往右手邊）。
+     * @param earliestStartGameTime 舞台最早可開始的絕對 game time，例如等前面的胡牌結算面板結束。
      * @return 舞台固定結束的絕對 game time。未能生成時為 null。
      */
     fun schedule(
@@ -67,8 +68,9 @@ class ExhaustiveDrawSettlementPresentationScheduler(
         waitingTileAssetsBySeat: Map<Int, List<String>>,
         revealedTileAssetsById: Map<Uuid, String>,
         handShiftsBySeat: Map<Int, Double>,
+        earliestStartGameTime: Long,
     ): Long? {
-        val startGameTime = world.gameTime
+        val startGameTime = maxOf(world.gameTime, earliestStartGameTime)
         val playerSnapshots = request.players.map { player ->
             val ranking = player.ranking
             ExhaustiveDrawSettlementPlayerSnapshot(
@@ -93,6 +95,7 @@ class ExhaustiveDrawSettlementPresentationScheduler(
                 startGameTime = startGameTime,
                 reasonId = request.reasonId,
                 players = playerSnapshots,
+                afterWins = request.afterWins,
             )
             moveTo(placement.x, placement.y + STAGE_HEIGHT_OFFSET, placement.z, placement.yaw, 0f)
         }

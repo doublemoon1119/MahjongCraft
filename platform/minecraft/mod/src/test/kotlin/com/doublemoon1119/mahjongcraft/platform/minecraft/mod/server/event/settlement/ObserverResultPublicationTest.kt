@@ -251,6 +251,8 @@ class ObserverResultPublicationTest {
      */
     private fun drawRequest() = ExhaustiveDrawSettlementPresentationRequest(
         reasonId = "mahjongcraft:exhaustive_draw",
+        afterWins = false,
+        earlierWinSettlements = emptyList(),
         players = listOf(
             element = ExhaustiveDrawSettlementPlayerPresentation(
                 ranking = ScoreRankingPlayer(

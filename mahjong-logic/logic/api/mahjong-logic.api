@@ -1777,6 +1777,11 @@ public final class com/doublemoon1119/mahjongcraft/logic/table/BuiltInPlayerComp
 	public final fun getWINNER_HAND ()Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentType;
 }
 
+public final class com/doublemoon1119/mahjongcraft/logic/table/ContinuingWinsKt {
+	public static final fun getHasContinuingWins (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;)Z
+	public static final fun getWallExhaustionClassification (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;)Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;
+}
+
 public final class com/doublemoon1119/mahjongcraft/logic/table/DealerAndComboForcedRoundEndDeclaration : com/doublemoon1119/mahjongcraft/logic/table/ForcedRoundEndDeclaration {
 	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/logic/table/DealerAndComboForcedRoundEndDeclaration;
 	public fun equals (Ljava/lang/Object;)Z
@@ -2409,6 +2414,7 @@ public final class com/doublemoon1119/mahjongcraft/logic/table/RoundCompletionCl
 	public static final field EXHAUSTIVE_DRAW Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;
 	public static final field EXTENSION Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;
 	public static final field FORCED_END Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;
+	public static final field WALL_EXHAUSTED_AFTER_WINS Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;
 	public static final field WIN Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;

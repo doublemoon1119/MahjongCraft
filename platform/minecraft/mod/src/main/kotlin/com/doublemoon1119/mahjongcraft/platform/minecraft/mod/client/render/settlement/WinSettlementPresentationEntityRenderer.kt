@@ -127,7 +127,7 @@ class WinSettlementPresentationEntityRenderer(
             if (elapsed < rankingStart) {
                 renderWinnerPhase(entity, elapsed, panelMatrices, panelConsumers, appearance)
             } else {
-                renderRankingPhase(entity, elapsed - rankingStart, panelMatrices, panelConsumers)
+                renderRankingPhase(entity, entity.rankingLocalTicks(elapsed - rankingStart), panelMatrices, panelConsumers)
             }
             panelMatrices.popPose()
         }
@@ -681,7 +681,7 @@ class WinSettlementPresentationEntityRenderer(
      * 繪製最終排名、分數變化與付款原因欄位。
      *
      * @param entity 提供排名快照及時間軸的結算 entity。
-     * @param local 排名階段已經過的 tick。
+     * @param local 排名階段時間軸上已經過的 tick，已依 [WinSettlementPresentationEntity.rankingSpeed] 換算。
      * @param matrices 目前的模型矩陣。
      * @param consumers 提供面板、頭像與文字頂點緩衝。
      */

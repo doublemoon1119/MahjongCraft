@@ -141,6 +141,7 @@ class RespondToDiscardUseCase(
                 }
             },
             afterReleased = presentationPublisher.publishAdoptedSteps(gameId, presented),
+            concludedWinSettlement = { it.settlement },
         ) { state, basis ->
             val pendingReaction = state?.pendingReaction
             when {

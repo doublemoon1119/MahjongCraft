@@ -42,6 +42,7 @@ class ExhaustiveDrawSettlementPresentationRequestFactoryTest {
             aiPlayerIds = emptySet(),
             reasonId = RiichiExhaustiveDrawReason.Normal.id,
             tenpaiPlayerIds = setOf(tenpaiPlayer.id),
+            earlierWinSettlements = emptyList(),
             revealedHands = listOf(RevealedHandSettlement(tenpaiPlayer.id, setOf(Tile.Numeric(Tile.Suit.Character, 1)))),
         )
 
@@ -63,6 +64,7 @@ class ExhaustiveDrawSettlementPresentationRequestFactoryTest {
             aiPlayerIds = setOf(aiPlayer.id),
             reasonId = RiichiExhaustiveDrawReason.Normal.id,
             tenpaiPlayerIds = emptySet(),
+            earlierWinSettlements = emptyList(),
             revealedHands = emptyList(),
         )
 
@@ -82,6 +84,7 @@ class ExhaustiveDrawSettlementPresentationRequestFactoryTest {
             aiPlayerIds = emptySet(),
             reasonId = RiichiExhaustiveDrawReason.KyuushuKyuuhai.id,
             tenpaiPlayerIds = null,
+            earlierWinSettlements = emptyList(),
             revealedHands = listOf(RevealedHandSettlement(declarer.id, emptySet())),
         )
 
@@ -103,6 +106,7 @@ class ExhaustiveDrawSettlementPresentationRequestFactoryTest {
                 aiPlayerIds = emptySet(),
                 reasonId = RiichiExhaustiveDrawReason.SuufonRenda.id,
                 tenpaiPlayerIds = null,
+                earlierWinSettlements = emptyList(),
                 revealedHands = emptyList(),
             )
 
@@ -137,6 +141,7 @@ class ExhaustiveDrawSettlementPresentationRequestFactoryTest {
             aiPlayerIds = emptySet(),
             reasonId = RiichiExhaustiveDrawReason.SuufonRenda.id,
             tenpaiPlayerIds = null,
+            earlierWinSettlements = emptyList(),
             revealedHands = emptyList(),
         )
 
@@ -162,6 +167,7 @@ class ExhaustiveDrawSettlementPresentationRequestFactoryTest {
             aiPlayerIds = emptySet(),
             reasonId = RiichiExhaustiveDrawReason.Normal.id,
             tenpaiPlayerIds = setOf(player.id),
+            earlierWinSettlements = emptyList(),
             revealedHands = listOf(RevealedHandSettlement(player.id, emptySet())),
         )
 
@@ -191,6 +197,7 @@ class ExhaustiveDrawSettlementPresentationRequestFactoryTest {
             aiPlayerIds = emptySet(),
             reasonId = RiichiExhaustiveDrawReason.Normal.id,
             tenpaiPlayerIds = setOf(player.id),
+            earlierWinSettlements = emptyList(),
             revealedHands = listOf(RevealedHandSettlement(player.id, emptySet())),
         )
 
@@ -221,6 +228,7 @@ class ExhaustiveDrawSettlementPresentationRequestFactoryTest {
             aiPlayerIds = emptySet(),
             reasonId = RiichiExhaustiveDrawReason.Normal.id,
             tenpaiPlayerIds = emptySet(),
+            earlierWinSettlements = emptyList(),
             revealedHands = emptyList(),
         )
 
@@ -242,6 +250,7 @@ class ExhaustiveDrawSettlementPresentationRequestFactoryTest {
             aiPlayerIds = emptySet(),
             reasonId = RiichiExhaustiveDrawReason.Normal.id,
             tenpaiPlayerIds = setOf(player.id),
+            earlierWinSettlements = emptyList(),
             revealedHands = listOf(
                 element = RevealedHandSettlement(
                     playerId = player.id,
@@ -278,6 +287,7 @@ class ExhaustiveDrawSettlementPresentationRequestFactoryTest {
             aiPlayerIds = emptySet(),
             reasonId = RiichiExhaustiveDrawReason.Normal.id,
             tenpaiPlayerIds = setOf(base.players.first().id),
+            earlierWinSettlements = emptyList(),
             revealedHands = emptyList(),
         )
 
@@ -309,6 +319,7 @@ class ExhaustiveDrawSettlementPresentationRequestFactoryTest {
             aiPlayerIds = emptySet(),
             reasonId = RiichiExhaustiveDrawReason.Normal.id,
             tenpaiPlayerIds = setOf(finished.id),
+            earlierWinSettlements = emptyList(),
             revealedHands = listOf(
                 element = RevealedHandSettlement(
                     playerId = finished.id,

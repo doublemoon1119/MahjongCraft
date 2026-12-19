@@ -34,6 +34,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveD
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundOutcomeDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.detailTextFormatter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.RuleWordingRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.minecraftAbortReasonTranslationKey
 import net.minecraft.ChatFormatting
@@ -275,14 +276,14 @@ internal class HistoryRoundEventPresenter(
                     HistoryFactTypeKeys.MATCH_COMPLETED -> Component.translatable(MinecraftHistoryScreenKeys.ROUND_MATCH_COMPLETION, outcome?.let { outcomeText(it.reasonId, ruleId) } ?: Component.translatable(MinecraftHistoryScreenKeys.ROUND_OUTCOME_OTHER))
                     HistoryFactTypeKeys.MATCH_ABORTED -> Component.translatable(MinecraftHistoryScreenKeys.ROUND_MATCH_ABORTED, outcome?.let { outcomeText(it.reasonId, ruleId) } ?: Component.translatable(MinecraftHistoryScreenKeys.ROUND_OUTCOME_OTHER))
                     HistoryFactTypeKeys.WIN_SETTLED -> Component.translatable(MinecraftHistoryScreenKeys.ROUND_WIN_SETTLEMENT, outcome?.let { outcomeText(it.reasonId, ruleId) } ?: Component.translatable(MinecraftHistoryScreenKeys.ROUND_OUTCOME_OTHER))
-                    else -> Component.translatable(MinecraftHistoryScreenKeys.ROUND_COMPLETION, outcome?.let { outcomeText(it.reasonId, ruleId) } ?: Component.translatable(MinecraftHistoryScreenKeys.ROUND_OUTCOME_OTHER), outcome?.classification?.let(::classificationText) ?: "—")
+                    else -> completionText(outcome, ruleId)
                 },
                 actorSeat = null,
                 directTiles = emptyList(),
                 revealedTiles = emptyList(),
                 outcome = outcome
                     ?.takeUnless { typeKey == HistoryFactTypeKeys.MATCH_ABORTED }
-                    ?.let { result -> result.toPresentation(identitySeats, outcomeText(result.reasonId, ruleId)) },
+                    ?.let { result -> result.toPresentation(identitySeats, completionOutcomeText(result, ruleId)) },
             )
             is HistoryReplayFactDto.RuleEffect -> HistoryFactPresentation(
                 source = this,
@@ -382,6 +383,7 @@ internal class HistoryRoundEventPresenter(
         when (classification) {
             RoundCompletionClassification.WIN.name -> MinecraftHistoryScreenKeys.ROUND_CLASSIFICATION_WIN
             RoundCompletionClassification.EXHAUSTIVE_DRAW.name -> MinecraftHistoryScreenKeys.ROUND_CLASSIFICATION_EXHAUSTIVE_DRAW
+            RoundCompletionClassification.WALL_EXHAUSTED_AFTER_WINS.name -> MinecraftHistoryScreenKeys.ROUND_CLASSIFICATION_WALL_EXHAUSTED_AFTER_WINS
             RoundCompletionClassification.ABORTIVE_DRAW.name -> MinecraftHistoryScreenKeys.ROUND_CLASSIFICATION_ABORTIVE_DRAW
             RoundCompletionClassification.EXTENSION.name -> MinecraftHistoryScreenKeys.ROUND_CLASSIFICATION_EXTENSION
             RoundCompletionClassification.FORCED_END.name -> MinecraftHistoryScreenKeys.ROUND_CLASSIFICATION_FORCED_END
@@ -413,7 +415,7 @@ internal class HistoryRoundEventPresenter(
      */
     fun settlementStatusText(outcome: HistoryOutcomePresentation, row: HistoryOutcomeRowPresentation): Component? {
         val labels = outcome.reasonId
-            .takeIf { outcome.classification == RoundCompletionClassification.EXHAUSTIVE_DRAW.name }
+            .takeIf { outcome.classification in WALL_EXHAUSTION_CLASSIFICATIONS }
             ?.let(exhaustiveDrawReasons::findSettlementStatusLabels)
         return when {
             labels != null -> Component.translatable(
@@ -523,6 +525,41 @@ internal class HistoryRoundEventPresenter(
         val translationKey = actionVocabulary.find(ruleId, actionId)?.labelKey
             ?: exhaustiveDrawReasons.find(actionId)
         return Component.translatable(translationKey ?: MinecraftHistoryScreenKeys.ROUND_ACTION_OTHER)
+    }
+
+    /**
+     * 單局完成事件的文字。有人胡過後牌牆摸完只列原因，分類由結果卡片列出；其他結束方式同時列出原因與分類。
+     *
+     * @param outcome 單局結果。沒有時為 null。
+     * @param ruleId 對局採用的規則 ID。
+     * @return 事件文字。
+     */
+    private fun completionText(outcome: HistoryRoundOutcomeDto?, ruleId: String?): Component = when {
+        outcome == null -> Component.translatable(
+            MinecraftHistoryScreenKeys.ROUND_COMPLETION,
+            Component.translatable(MinecraftHistoryScreenKeys.ROUND_OUTCOME_OTHER),
+            "—",
+        )
+        outcome.classification == RoundCompletionClassification.WALL_EXHAUSTED_AFTER_WINS.name ->
+            Component.translatable(MinecraftHistoryScreenKeys.ROUND_COMPLETION_REASON_ONLY, completionOutcomeText(outcome, ruleId))
+        else -> Component.translatable(
+            MinecraftHistoryScreenKeys.ROUND_COMPLETION,
+            completionOutcomeText(outcome, ruleId),
+            outcome.classification?.let(::classificationText) ?: "—",
+        )
+    }
+
+    /**
+     * 局完成的結果文字：胡牌後摸完牌牆時固定為「牌牆摸完」，其餘依結算原因，見 [outcomeText]。
+     *
+     * @param outcome 保存的結算結果。
+     * @param ruleId 對局規則模組 ID。
+     * @return 結果顯示文字。
+     */
+    private fun completionOutcomeText(outcome: HistoryRoundOutcomeDto, ruleId: String?): Component = if (outcome.classification == RoundCompletionClassification.WALL_EXHAUSTED_AFTER_WINS.name) {
+        Component.translatable(MinecraftMessageKeys.ROUND_OUTCOME_WALL_EXHAUSTED)
+    } else {
+        outcomeText(outcome.reasonId, ruleId)
     }
 
     /**
@@ -732,4 +769,10 @@ private fun HistoryRoundOutcomeDto.toPresentation(identitySeats: List<Int>, reas
         )
     },
     hasEarlierWinSettlement = hasEarlierWinSettlement,
+)
+
+/** 牌牆摸完時結束本局的保存分類名稱，兩者的玩家結算身分都照流局原因的用語顯示。 */
+private val WALL_EXHAUSTION_CLASSIFICATIONS = setOf(
+    RoundCompletionClassification.EXHAUSTIVE_DRAW.name,
+    RoundCompletionClassification.WALL_EXHAUSTED_AFTER_WINS.name,
 )

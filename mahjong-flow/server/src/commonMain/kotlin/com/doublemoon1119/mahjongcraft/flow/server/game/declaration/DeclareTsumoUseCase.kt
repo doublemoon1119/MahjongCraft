@@ -25,6 +25,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinPresenta
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinSettlementDetailResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinSettlementPresentationRequestFactory
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.updateTableStateWithBasis
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.WallRevealDecisionApplier
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.publishAdoptedSteps
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
@@ -78,7 +79,7 @@ class DeclareTsumoUseCase(
         // 1. 以原子方式讀取桌況、驗證業務規則並寫回
         // AI 名單整場對局不變，先取出供結算呈現使用。
         val aiPlayerIds = gameRepository.getGame(gameId)?.aiPlayerIds.orEmpty()
-        val (outcome, credential) = gameRepository.updateConcluding(
+        val (outcome, credential) = gameRepository.updateTableStateWithBasis(
             gameId = gameId,
             history = { before, after, result ->
                 if (result is Outcome.Success && before != null && after != null) {
@@ -109,7 +110,8 @@ class DeclareTsumoUseCase(
             afterReleased = presentationPublisher.publishAdoptedSteps(gameId) { value ->
                 listOf(TableStep(value.tableState, listOf(TableStepEvent.ActionDeclared(playerId, GameAction.Tsumo))))
             },
-        ) { state ->
+            concludedWinSettlement = { it.settlement },
+        ) { state, _ ->
             when {
                 state == null -> state to Outcome.Error(GameError.GameNotFound(gameId))
                 state.players.none { it.id == playerId } ->
@@ -120,7 +122,7 @@ class DeclareTsumoUseCase(
                     state to Outcome.Error(GameError.IllegalAction(playerId, gameId, GameAction.Tsumo))
                 else -> {
                     val winningTile = state.currentPlayer.hand.lastDrawn
-                        ?: return@updateConcluding state to Outcome.Error(GameError.IllegalAction(playerId, gameId, GameAction.Tsumo))
+                        ?: return@updateTableStateWithBasis state to Outcome.Error(GameError.IllegalAction(playerId, gameId, GameAction.Tsumo))
 
                     val module = moduleRegistry.getModule(state.config)
 
@@ -128,7 +130,7 @@ class DeclareTsumoUseCase(
                         context = LegalActionContext.ownTurn(state, playerId),
                     )
                     if (legalActions.none { it is GameAction.Tsumo }) {
-                        return@updateConcluding state to Outcome.Error(GameError.IllegalAction(playerId, gameId, GameAction.Tsumo))
+                        return@updateTableStateWithBasis state to Outcome.Error(GameError.IllegalAction(playerId, gameId, GameAction.Tsumo))
                     }
 
                     val revealResult = WallRevealDecisionApplier.apply(
@@ -140,7 +142,7 @@ class DeclareTsumoUseCase(
                         componentRegistry = componentRegistry,
                     )
                     if (revealResult is WallRevealDecisionApplier.Result.Rejected) {
-                        return@updateConcluding state to Outcome.Error(
+                        return@updateTableStateWithBasis state to Outcome.Error(
                             error = GameError.UnsupportedAction(gameId, playerId, revealResult.reasonId),
                         )
                     }

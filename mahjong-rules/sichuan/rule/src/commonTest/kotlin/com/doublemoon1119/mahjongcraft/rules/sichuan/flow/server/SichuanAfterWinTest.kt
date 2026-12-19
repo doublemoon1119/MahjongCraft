@@ -44,7 +44,7 @@ class SichuanAfterWinTest {
 
         val directive = resolve(SichuanAfterWin.BLOOD_BATTLE, state, winners = setOf(winner), discarderId = state.players[0].id)
 
-        assertEquals(WinRoundDirective.ContinueRound(setOf(winner), state.players[2].id, ContinuingWinSettlementDetail.WINNER_DETAILS, revealsWinnerHands = true, winnerHand = WinnerHand(WinnerHandPose.CONCEALED, WinnerHandAudience.EVERYONE)), directive)
+        assertEquals(WinRoundDirective.ContinueRound(setOf(winner), state.players[2].id, ContinuingWinSettlementDetail.DETAILS_AT_ROUND_END, revealsWinnerHands = true, winnerHand = WinnerHand(WinnerHandPose.CONCEALED, WinnerHandAudience.EVERYONE)), directive)
     }
 
     /** 血戰到底自摸：自摸的和牌者是目前玩家，離開後由他的下一位繼續。 */
@@ -55,7 +55,7 @@ class SichuanAfterWinTest {
 
         val directive = resolve(SichuanAfterWin.BLOOD_BATTLE, state, winners = setOf(winner), discarderId = null)
 
-        assertEquals(WinRoundDirective.ContinueRound(setOf(winner), state.players[3].id, ContinuingWinSettlementDetail.WINNER_DETAILS), directive)
+        assertEquals(WinRoundDirective.ContinueRound(setOf(winner), state.players[3].id, ContinuingWinSettlementDetail.DETAILS_AT_ROUND_END), directive)
     }
 
     /** 血戰到底只剩一人時本局結束。 */
@@ -81,7 +81,7 @@ class SichuanAfterWinTest {
             expected = WinRoundDirective.ContinueRound(
                 newlyFinishedPlayerIds = emptySet(),
                 nextPlayerId = state.players[3].id,
-                settlementDetail = ContinuingWinSettlementDetail.SCORE_CHANGES_ONLY,
+                settlementDetail = ContinuingWinSettlementDetail.DETAILS_AT_ROUND_END,
                 revealsWinnerHands = false,
                 winnerHand = WinnerHand(WinnerHandPose.STANDING, WinnerHandAudience.OWNER),
             ),
@@ -128,7 +128,7 @@ class SichuanAfterWinTest {
         assertEquals(discarder.id, after.components[SichuanTableComponents.NEXT_DEALER])
     }
 
-    /** 記下的莊家換莊；沒有人和牌就流局時連莊；一人和牌即結束時由和牌者坐莊。 */
+    /** 記下的莊家換莊，包含和牌後才摸完牌牆；沒有人和牌就流局時連莊；一人和牌即結束時由和牌者坐莊。 */
     @Test
     fun `round transition follows the recorded dealer`() {
         val module = SichuanRuleModule(SichuanRuleModuleIds.SICHUAN, SichuanRuleConfig())
@@ -138,6 +138,8 @@ class SichuanAfterWinTest {
         assertEquals(RoundTransitionDirective.PassTo(state.players[2].id), module.resolveRoundTransition(transition(recorded, RoundCompletionClassification.WIN, setOf(state.players[3].id))))
         assertEquals(RoundTransitionDirective.PassTo(state.players[1].id), module.resolveRoundTransition(transition(state, RoundCompletionClassification.WIN, setOf(state.players[1].id))))
         assertEquals(RoundTransitionDirective.RepeatDealer, module.resolveRoundTransition(transition(state, RoundCompletionClassification.EXHAUSTIVE_DRAW, emptySet())))
+        val afterWins = transition(recorded, RoundCompletionClassification.WALL_EXHAUSTED_AFTER_WINS, emptySet())
+        assertEquals(RoundTransitionDirective.PassTo(state.players[2].id), module.resolveRoundTransition(afterWins))
     }
 
     /**

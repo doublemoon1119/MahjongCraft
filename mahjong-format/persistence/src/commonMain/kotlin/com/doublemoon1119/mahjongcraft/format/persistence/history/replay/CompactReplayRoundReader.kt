@@ -347,7 +347,8 @@ class CompactReplayRoundReader(
         }
         val scoreBaseline = when {
             typeKey != HistoryFactTypeKeys.ROUND_COMPLETED -> null
-            outcome.classification == RoundCompletionClassification.EXHAUSTIVE_DRAW -> exhaustiveDrawSettlement
+            outcome.classification == RoundCompletionClassification.EXHAUSTIVE_DRAW ||
+                outcome.classification == RoundCompletionClassification.WALL_EXHAUSTED_AFTER_WINS -> exhaustiveDrawSettlement
             // 局完成摘要記在換局交易。換局交易的分數變化（例如終局時分配桌上的供託）不屬於這一局，以摘要的結算分數為準。
             else -> ScoreSnapshot(before = beforeScores, after = outcome.scoresBySeat)
         }

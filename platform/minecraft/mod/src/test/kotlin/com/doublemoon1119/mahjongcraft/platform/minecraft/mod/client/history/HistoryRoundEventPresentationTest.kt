@@ -61,6 +61,7 @@ class HistoryRoundEventPresentationTest {
             MinecraftHistoryScreenKeys.ROUND_ACTION_SCORED_POT_WITHDRAWAL to 2,
             MinecraftHistoryScreenKeys.ROUND_SCORE to 2,
             MinecraftHistoryScreenKeys.ROUND_COMPLETION to 2,
+            MinecraftHistoryScreenKeys.ROUND_COMPLETION_REASON_ONLY to 1,
             MinecraftHistoryScreenKeys.RULE_DECISION to 2,
             MinecraftHistoryScreenKeys.ROUND_MATCH_COMPLETION to 1,
             MinecraftHistoryScreenKeys.ROUND_MATCH_ABORTED to 1,
@@ -281,6 +282,33 @@ class HistoryRoundEventPresentationTest {
             assertEquals(MinecraftHistoryScreenKeys.ROUND_MATCH_COMPLETION, (fact.text.contents as TranslatableContents).key)
             assertEquals(key, checkNotNull(fact.outcome).reasonText.string)
             assertTrue(reason in fact.identifiers)
+        }
+    }
+
+    /** 有人胡過後牌牆摸完只列原因，分類留在結果卡片，其他結束方式同時列出原因與分類。 */
+    @Test
+    fun `wall exhaustion after wins lists only its reason`() {
+        val cases = mapOf(
+            RoundCompletionClassification.WALL_EXHAUSTED_AFTER_WINS to MinecraftHistoryScreenKeys.ROUND_COMPLETION_REASON_ONLY,
+            RoundCompletionClassification.EXHAUSTIVE_DRAW to MinecraftHistoryScreenKeys.ROUND_COMPLETION,
+        )
+        cases.forEach { (classification, key) ->
+            val outcome = HistoryRoundOutcomeDto(
+                reasonId = "example:draw",
+                beneficiarySeats = emptyList(),
+                scoresBySeat = emptyMap(),
+                classification = classification.name,
+                responsibleSeats = emptyList(),
+                transitionDirective = null,
+                nextDealerSeat = null,
+                scoreChangesBySeat = emptyMap(),
+                winnerDetails = emptyList(),
+                hasEarlierWinSettlement = false,
+                winningTile = null,
+            )
+            val fact = presenter().present(events(HistoryReplayFactDto.Completion(HistoryFactTypeKeys.ROUND_COMPLETED, outcome)), null).transactions.single().facts.single()
+
+            assertEquals(key, (fact.text.contents as TranslatableContents).key, classification.name)
         }
     }
 

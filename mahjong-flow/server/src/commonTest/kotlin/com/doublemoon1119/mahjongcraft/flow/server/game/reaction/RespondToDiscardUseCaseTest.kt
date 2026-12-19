@@ -936,6 +936,7 @@ class RespondToDiscardUseCaseTest {
         val newDiscarder = newState.players.first { it.id == discarderId }
         assertEquals(TurnPhase.RoundOver(RoundConclusion.Win(setOf(responderId))), newState.turnPhase)
         assertEquals(-32000, newDiscarder.score, "The sole discarder should pay the full amount.")
+        assertEquals(assertNotNull(captured).settlement, fixtures.gameRepo.getGame(gameId)?.concludedWinSettlement, "The ron write keeps its settlement.")
         assertTrue(
             actual = newState.players.none { player -> player.actionHistory.any { it is GameAction.ExhaustiveDraw } },
             message = "A resolved Ron must take priority over the post-action abortive draw resolver.",

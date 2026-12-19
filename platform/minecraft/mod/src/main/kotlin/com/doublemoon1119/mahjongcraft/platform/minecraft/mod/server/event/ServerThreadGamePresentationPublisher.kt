@@ -924,7 +924,9 @@ class ServerThreadGamePresentationPublisher(
     }
 
     /**
-     * 一次排定慶祝演出與結算面板，第一段的結束時間直接當成第二段的起點。
+     * 一次排定慶祝演出與結算面板，第一段的結束時間直接當成第二段的起點。本局較早留到本局結束才列出的胡牌結算
+     * （[WinPresentationRequest.earlierWinSettlements]）依胡牌先後排在這次的結算面板之前，一個結束才接下一個。
+     * 結算留到本局結束時（[WinPresentationRequest.settlementAtRoundEnd]）只排定慶祝演出。
      *
      * - 局結算揭曉用原始請求的結算部分。展示調整（[WinPresentationSequence.adjusted]）在消費時、確認表演仍有效且找到桌子之後才套用，
      *   丟錯時改用原始請求；之後的阻擋判定、兩條時間軸的切分與收尾都依據調整後的同一份請求。
@@ -954,7 +956,16 @@ class ServerThreadGamePresentationPublisher(
                 effectiveRequest = winPresentations.adjusted(gameId, request)
                 pausesContinuingRound = winPresentations.pausesContinuingRound(effectiveRequest.celebration)
                 val celebration = winPresentations.celebrate(gameId, matchId, resolved, state, effectiveRequest.celebration, startAt, presentationKey, progress)
-                winPresentations.settle(gameId, matchId, resolved, state, effectiveRequest.settlement, celebration ?: startAt, presentationKey, progress)
+                winPresentations.settleInOrder(
+                    gameId = gameId,
+                    matchId = matchId,
+                    resolved = resolved,
+                    state = state,
+                    requests = if (effectiveRequest.settlementAtRoundEnd) emptyList() else effectiveRequest.earlierWinSettlements + effectiveRequest.settlement,
+                    earliestStartGameTime = celebration ?: startAt,
+                    presentationKey = presentationKey,
+                    progress = progress,
+                )
                 completedNormally = true
             } finally {
                 try {

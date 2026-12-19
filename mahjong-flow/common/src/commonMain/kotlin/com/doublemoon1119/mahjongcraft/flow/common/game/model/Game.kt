@@ -29,6 +29,10 @@ import kotlin.uuid.Uuid
  *   - `AiTurnDriver`／`ForcedAutoPlayDriver` 都會檢查這個欄位並提前跳過，避免重複摸牌或重複觸發流局結算。
  * @property pendingTransition 呈現結束後尚待完成的權威流程。`null` 代表沒有待收斂的流程。
  * @property roundCompletion 最近一次本局結算的權威摘要。進入下一局後清除。
+ * @property deferredWinSettlements 本局的胡牌留到本局結束才列出的完整結算，依胡牌先後排列，見
+ *   [ContinuingWinSettlementDetail.DETAILS_AT_ROUND_END]。判定本局繼續的那筆寫入加入，本局結束的結算呈現取用，進入下一局後清除。
+ * @property concludedWinSettlement 以和牌結束本局的那一筆寫入建立的完整結算，等判定本局要不要繼續的寫入取用後清除。
+ *   跟著權威狀態保存，判定前伺服器中斷時，恢復後的判定照樣能把它留到本局結束列出。沒有時為 null。
  * @property matchEndReasonId 整場終局的完整 namespaced 原因。尚未終局時為 null。
  * @property matchResult 終局提交時固定的結果，回房時交接到房間。尚未終局時為 null。
  * @property pendingRuleDecision 尚待完成的規則選擇視窗。開著時一般摸打、自動操作與換局都暫停。沒有視窗時為 null。
@@ -76,6 +80,8 @@ data class Game(
     val isMatchOver: Boolean = false,
     val pendingTransition: PendingGameTransition? = null,
     val roundCompletion: RoundCompletionSummary? = null,
+    val deferredWinSettlements: List<WinSettlementPresentationRequest> = emptyList(),
+    val concludedWinSettlement: WinSettlementPresentationRequest? = null,
     val matchEndReasonId: String? = null,
     val matchResult: MatchResult? = null,
     val pendingRuleDecision: PendingRuleDecision? = null,

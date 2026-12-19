@@ -215,7 +215,7 @@ class SettlementStageInputsTest {
      * @param players 要放入請求的玩家呈現資料。
      * @return 一般荒牌流局原因的結算請求。
      */
-    private fun requestOf(vararg players: ExhaustiveDrawSettlementPlayerPresentation) = ExhaustiveDrawSettlementPresentationRequest(reasonId = "mahjongcraft:exhaustive_draw", players = players.toList())
+    private fun requestOf(vararg players: ExhaustiveDrawSettlementPlayerPresentation) = ExhaustiveDrawSettlementPresentationRequest(reasonId = "mahjongcraft:exhaustive_draw", players = players.toList(), afterWins = false, earlierWinSettlements = emptyList())
 
     /**
      * 建立測試用的玩家結算資料。

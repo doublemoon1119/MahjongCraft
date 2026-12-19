@@ -237,6 +237,8 @@ class AdvanceRoundUseCase(
                                     isMatchOver = true,
                                     pendingTransition = PendingGameTransition.ReturnToRoom,
                                     roundCompletion = null,
+                                    deferredWinSettlements = emptyList(),
+                                    concludedWinSettlement = null,
                                     matchEndReasonId = decision.reasonId,
                                     matchResult = MatchResult(
                                         matchId = game.matchId,
@@ -307,6 +309,8 @@ class AdvanceRoundUseCase(
                                     inactiveRoundStreak = inactiveRoundStreak,
                                     pendingTransition = null,
                                     roundCompletion = null,
+                                    deferredWinSettlements = emptyList(),
+                                    concludedWinSettlement = null,
                                     matchEndReasonId = null,
                                 )
                                 // 規則違反契約時例外離開交易，不寫入新局。

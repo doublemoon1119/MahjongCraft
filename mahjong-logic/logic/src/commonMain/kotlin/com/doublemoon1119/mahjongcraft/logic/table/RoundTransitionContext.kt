@@ -34,6 +34,7 @@ data class RoundTransitionContext(
             "Round transition responsible players must belong to the table"
         }
         val isDraw = classification == RoundCompletionClassification.EXHAUSTIVE_DRAW ||
+            classification == RoundCompletionClassification.WALL_EXHAUSTED_AFTER_WINS ||
             classification == RoundCompletionClassification.ABORTIVE_DRAW
         require(isDraw == (exhaustiveDrawReason != null)) {
             "Exhaustive draw reason must match the round classification"

@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
+import com.doublemoon1119.mahjongcraft.logic.table.wallExhaustionClassification
 import kotlin.uuid.Uuid
 
 /**
@@ -28,7 +29,7 @@ fun roundRanksByPlayer(state: TableState, module: MahjongRuleModule<*>): Map<Uui
  * @return 流局的純結果資料。
  */
 fun TableState.concludedDrawOutcome(): RecordedDrawOutcome? = when (val conclusion = (turnPhase as? TurnPhase.RoundOver)?.conclusion) {
-    is RoundConclusion.ExhaustiveDraw -> RecordedDrawOutcome(conclusion.reason, RoundCompletionClassification.EXHAUSTIVE_DRAW, conclusion.tenpaiPlayerIds)
+    is RoundConclusion.ExhaustiveDraw -> RecordedDrawOutcome(conclusion.reason, wallExhaustionClassification, conclusion.tenpaiPlayerIds)
     is RoundConclusion.AbortiveDraw -> RecordedDrawOutcome(conclusion.reason, RoundCompletionClassification.ABORTIVE_DRAW, emptySet())
     is RoundConclusion.Win, RoundConclusion.ForcedEnd, null -> null
 }
