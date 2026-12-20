@@ -1,0 +1,48 @@
+![MahjongCraft](https://raw.githubusercontent.com/doublemoon1119/MahjongCraft/main/docs/assets/branding/banner.jpg)
+
+## Features
+
+- Riichi mahjong for four or three players, Taiwanese 16-tile mahjong and Sichuan mahjong, and
+  other mods can add more
+- AI players for any empty seat
+- Tiles, walls and calls laid out on a real table, with stools to sit on
+- Match history with step-by-step replays
+- An in-game handbook that explains the basics and each rule
+
+## Getting started
+
+1. Craft and place a mahjong table (3 × 2 × 3 blocks).
+2. Right-click it, press **Join**, and press **Add AI** or let friends join.
+3. Choose the rules, press **Ready**, and the host presses **Start**.
+
+## Requirements
+
+Install on both the server and the clients. This version is a full rewrite, so worlds from 0.3.x
+are not carried over.
+
+### Fabric
+
+<p>
+<a href="https://fabricmc.net/"><img src="https://cdn.jsdelivr.net/npm/@intergrav/devins-badges@3/assets/cozy/supported/fabric_vector.svg" alt="Available for Fabric" height="40"></a>&nbsp;&nbsp;
+<a href="https://github.com/FabricMC/fabric-api"><img src="https://cdn.jsdelivr.net/npm/@intergrav/devins-badges@3/assets/cozy/requires/fabric-api_vector.svg" alt="Requires Fabric API" height="40"></a>&nbsp;&nbsp;
+<a href="https://github.com/FabricMC/fabric-language-kotlin"><img src="https://cdn.jsdelivr.net/npm/@intergrav/devins-badges@3/assets/cozy/requires/fabric-language-kotlin_vector.svg" alt="Requires Fabric Language Kotlin" height="40"></a>
+</p>
+
+Requires [Fabric API](https://github.com/FabricMC/fabric-api) and [Fabric Language Kotlin](https://github.com/FabricMC/fabric-language-kotlin).
+
+### Forge and NeoForge
+
+<p>
+<a href="https://files.minecraftforge.net/"><img src="https://cdn.jsdelivr.net/npm/@intergrav/devins-badges@3/assets/cozy/supported/forge_vector.svg" alt="Available for Forge" height="40"></a>&nbsp;&nbsp;
+<a href="https://neoforged.net/"><img src="https://cdn.jsdelivr.net/npm/@intergrav/devins-badges@3/assets/cozy/supported/neoforge_vector.svg" alt="Available for NeoForge" height="40"></a>
+</p>
+
+Requires [Kotlin for Forge](https://github.com/thedarkcolour/KotlinForForge).
+
+## Links
+
+[Source code](https://github.com/doublemoon1119/MahjongCraft) ·
+[Discussions](https://github.com/doublemoon1119/MahjongCraft/discussions) ·
+[Issues](https://github.com/doublemoon1119/MahjongCraft/issues)
+
+我是臺灣人，也歡迎用中文發問或回報問題。

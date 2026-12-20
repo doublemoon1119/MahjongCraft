@@ -30,6 +30,12 @@ Requires [Fabric API](https://github.com/FabricMC/fabric-api) and
 
 Requires [Kotlin for Forge](https://github.com/thedarkcolour/KotlinForForge).
 
+## Project Page
+
+[mod-page.md](mod-page.md) holds the description shown on the Modrinth and CurseForge project pages. Both
+platforms are updated by pasting it by hand. A change that players would notice, such as a new rule or a
+changed requirement, updates the page in the same commit.
+
 ## Layers
 
 | Layer | Responsibility |
