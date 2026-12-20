@@ -128,9 +128,9 @@ class CompactReplayStepFramesTest {
         assertTrue(runCatching { CompactReplayCodec.decodeCompact(broken) }.isFailure)
     }
 
-    /** 段落整理手牌的座位超出玩家數時，封存前的完整讀取與查詢時的段落讀取都拒絕。 */
+    /** 段落整理手牌的座位超出玩家數時，結構解碼、封存前的完整讀取與查詢時的段落讀取都拒絕。 */
     @Test
-    fun `a step frame with a seat out of range is rejected by both readers`() = runTest {
+    fun `a step frame with a seat out of range is rejected by every reader`() = runTest {
         val fixture = fixture()
         val sortedSeats = "\"${ReplayFormatKeys.FRAME_SORTED_SEATS}\":[0]"
         val broken = fixture.encode(includeStepFrames = true).tampered { content ->
@@ -141,6 +141,32 @@ class CompactReplayStepFramesTest {
         assertTrue(runCatching { CompactReplayCodec.decodeCompact(broken) }.isFailure)
         val reader = CompactReplayRoundReader(bundledPersistenceRegistries().componentViews)
         assertEquals(ReplayReadResult.Failure(ReplayReadError.INVALID_DOCUMENT), reader.readFrames(broken, fixture.matchId, 1, STEP_TRANSACTION))
+        assertEquals(ReplayReadResult.Failure(ReplayReadError.INVALID_DOCUMENT), reader.readAll(broken, fixture.matchId))
+    }
+
+    /** 完整讀取走過每個位置與段落，正常的牌譜整份讀得回來。 */
+    @Test
+    fun `a whole replay with step frames reads back`() = runTest {
+        val fixture = fixture()
+        val reader = CompactReplayRoundReader(bundledPersistenceRegistries().componentViews)
+
+        assertIs<ReplayReadResult.Success<Unit>>(reader.readAll(fixture.encode(includeStepFrames = true), fixture.matchId))
+    }
+
+    /** 手牌參照到不存在的牌時，結構解碼看不出來，完整讀取會拒絕。 */
+    @Test
+    fun `a tile reference out of range is found only by the whole read`() = runTest {
+        val fixture = fixture()
+        val hand = "\"${ReplaySourceKeys.HAND}\":{\"${ReplaySourceKeys.HAND_TILES}\":["
+        val broken = fixture.encode(includeStepFrames = true).tampered { content ->
+            // 改最後一位玩家開局手牌的第一張：這一家之後沒有變化，交易的 patch 不受影響。
+            val start = content.lastIndexOf(hand).also { assertTrue(it >= 0, "The fixture lost its hand tiles") } + hand.length
+            content.substring(0, start) + "9999" + content.substring(content.indexOfAny(charArrayOf(',', ']'), start))
+        }
+
+        CompactReplayCodec.decodeCompact(broken)
+        val reader = CompactReplayRoundReader(bundledPersistenceRegistries().componentViews)
+        assertEquals(ReplayReadResult.Failure(ReplayReadError.INVALID_DOCUMENT), reader.readAll(broken, fixture.matchId))
     }
 
     /**

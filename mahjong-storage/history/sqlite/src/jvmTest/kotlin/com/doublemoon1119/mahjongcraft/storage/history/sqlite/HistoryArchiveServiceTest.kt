@@ -32,6 +32,7 @@ import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
@@ -53,7 +54,7 @@ import kotlin.uuid.Uuid
 class HistoryArchiveServiceTest {
     /** 封存擷取指定場次的資料，即使外部描述來源之後消失仍可讀取。 */
     @Test
-    fun `archive stores the exact match appearance before its source is released`() {
+    fun `archive stores the exact match appearance before its source is released`() = runTest {
         val captured = mutableMapOf<Pair<Uuid, Uuid>, String>()
         val fixture = ArchiveFixture("mahjongcraft-history-role-", appearanceFor = { match, player -> captured[match to player] })
         val events = fixture.matchEvents()
@@ -72,7 +73,7 @@ class HistoryArchiveServiceTest {
 
     /** 中途終止事實與終端證據保留為部分紀錄，不封存或刪除待寫事件。 */
     @Test
-    fun `aborted history remains partial and never archives as a completed replay`() {
+    fun `aborted history remains partial and never archives as a completed replay`() = runTest {
         val fixture = ArchiveFixture("mahjongcraft-history-aborted-")
         val opening = fixture.matchEvents().take(2)
         val aborted = opening.last().copy(
@@ -97,7 +98,7 @@ class HistoryArchiveServiceTest {
 
     /** 相同規則局號的重複莊局必須以實際出現順序建立唯一 SQL round 索引。 */
     @Test
-    fun `archive assigns distinct round indexes to repeated round numbers`() {
+    fun `archive assigns distinct round indexes to repeated round numbers`() = runTest {
         val tableId = Uuid.random()
         val matchId = Uuid.random()
         val table = FakeRiichiTableStateFactory.create(
@@ -234,7 +235,7 @@ class HistoryArchiveServiceTest {
 
     /** 終局事件仍留在 Game 時不能提前封存。返回房間後可以原子封存。 */
     @Test
-    fun `archive waits for return to room and removes pending only after replay is saved`() {
+    fun `archive waits for return to room and removes pending only after replay is saved`() = runTest {
         val tableId = Uuid.random()
         val matchId = Uuid.random()
         val players = listOf(
@@ -479,7 +480,7 @@ class HistoryArchiveServiceTest {
 
     /** 連線期間只封存已有終局紀錄的場次。開啟資料庫時的完整掃描則找出所有可封存的場次。 */
     @Test
-    fun `incremental archiving reads only ended matches`() {
+    fun `incremental archiving reads only ended matches`() = runTest {
         val fixture = ArchiveFixture("mahjongcraft-history-ended-")
         val events = fixture.matchEvents()
         fixture.database.appendPendingBatch(events.map(fixture::record))
@@ -495,7 +496,7 @@ class HistoryArchiveServiceTest {
 
     /** 開啟資料庫時的完整掃描不需要終局紀錄。 */
     @Test
-    fun `a full scan archives without a terminal record`() {
+    fun `a full scan archives without a terminal record`() = runTest {
         val fixture = ArchiveFixture("mahjongcraft-history-full-scan-")
         fixture.database.appendPendingBatch(fixture.matchEvents().map(fixture::record))
 

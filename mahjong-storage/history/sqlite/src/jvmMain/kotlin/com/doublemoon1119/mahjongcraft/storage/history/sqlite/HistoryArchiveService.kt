@@ -10,14 +10,17 @@ import com.doublemoon1119.mahjongcraft.format.persistence.core.persistenceJson
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryOutboxEventPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceMapper
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayCodec
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayRoundReader
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.DecodedReplayTransaction
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadLimits
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadResult
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayRoundVisitor
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRegistries
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.uuid.Uuid
 
 /**
@@ -243,7 +246,7 @@ internal class HistoryArchiveService(
      * @param onArchived 接收每一場完成的封存。
      * @return 封存的場數。
      */
-    fun archiveReady(
+    suspend fun archiveReady(
         database: SqliteHistoryStore,
         snapshot: AuthoritativeStateSnapshot,
         scanAllPending: Boolean,
@@ -279,17 +282,35 @@ internal class HistoryArchiveService(
                 }
                 val replay = encodeReplay(events)
                 CompactReplayCodec.decodeCompact(replay)
+                requireReadable(replay, events.first().matchId)
                 val archive = buildArchive(events, replay)
                 if (database.archive(archive)) {
                     completed++
                     onArchived(archive)
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 lastArchiveError = error.message ?: "History archive validation failed"
                 logger.error("History match {} could not be archived; original events were retained", matchId, error)
             }
         }
         return completed
+    }
+
+    /**
+     * 用查詢時的讀取方式重建整份牌譜，確認所有牌與座位參照都讀得回來。
+     *
+     * 封存前就找出編碼錯誤，不讓錯誤的參照留到有人查詢時才發現；讀不回來的場次保留原始事件。
+     * 一次讀完整份會累積每個位置的重建工作，所以不套用 [replayReadLimits] 的工作量上限，其餘上限照常檢查。
+     *
+     * @param replay 準備封存的 Replay 文件。
+     * @param matchId 對局 ID。
+     * @throws IllegalStateException 讀不回來時。
+     */
+    private suspend fun requireReadable(replay: JsonObject, matchId: Uuid) {
+        val result = CompactReplayRoundReader(registries.componentViews, replayReadLimits.copy(maxWorkUnits = Long.MAX_VALUE)).readAll(replay, matchId)
+        check(result is ReplayReadResult.Success) { "Replay cannot be read back: ${(result as ReplayReadResult.Failure).error}" }
     }
 
     /**

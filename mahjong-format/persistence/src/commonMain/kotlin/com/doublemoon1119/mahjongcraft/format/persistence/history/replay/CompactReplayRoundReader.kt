@@ -42,6 +42,29 @@ class CompactReplayRoundReader(
     private val limits: ReplayReadLimits = ReplayReadLimits(),
 ) {
     /**
+     * 依查詢的方式重建整份牌譜：每一局的每個位置、每筆交易的事實與中間段落，確認所有牌與座位參照都讀得回來。
+     *
+     * 用於封存前的檢查。整份文件共用建立時 limits 的一份工作預算，所以讀完整份通常需要比單次查詢更大的工作量上限。
+     *
+     * @param document 已解析的 Replay 文件。
+     * @param expectedMatchId 欲讀取的對局識別碼。
+     * @return 整份都讀得回來時為成功，否則為第一個錯誤。
+     */
+    suspend fun readAll(document: JsonObject, expectedMatchId: Uuid): ReplayReadResult<Unit> = read { budget ->
+        CompactReplayReadDocument.open(document, expectedMatchId, budget).rounds.forEach { round ->
+            collectStates(
+                document = document,
+                expectedMatchId = expectedMatchId,
+                roundNumber = round.number,
+                start = HistoryRoundPosition.Initial,
+                count = round.transactions.size + 1,
+                includeStepFrames = true,
+                budget = budget,
+            )
+        }
+    }
+
+    /**
      * 讀取指定局的一段交易。僅保留要求的交易，不還原其他局的桌況。
      *
      * @param document 已解析的 Replay 文件。
