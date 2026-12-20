@@ -3,9 +3,11 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.automation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.server.game.action.ExtensionGameActionCommandFactoryRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.action.GameActionCommandMapper
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.AutomaticDecisionEvaluator
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionAuthorityResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.PlayerActionContextResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
@@ -171,6 +173,25 @@ class AutomaticDecisionDriverTest {
         val (state, winner) = lockedSichuanWinner(drawn)
 
         assertEquals(winner.id to GameCommand.Discard(drawn.id), createDriver(state = state, enabledControlIds = emptyMap()).resolveNextAction())
+    }
+
+    /** 規則強制的自動摸切能立即完成這一手時不開思考計時；同一手牌可以自由換牌時照常計時。 */
+    @Test
+    fun `test a rule forced auto tsumogiri starts no decision timer`() {
+        val drawn = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 5))
+        val (state, winner) = lockedSichuanWinner(drawn)
+        val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
+        val contextResolver = PlayerActionContextResolver()
+        val resolver = GameDecisionAuthorityResolver(
+            actionContextResolver = contextResolver,
+            automaticDecisionEvaluator = AutomaticDecisionEvaluator(moduleRegistry, GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry), contextResolver),
+        )
+        val locked = Game(tableState = state, flowConfig = GameFlowConfig())
+        val free = locked.copy(tableState = state.copy(config = SichuanRuleConfig(afterWin = SichuanAfterWin.BLOOD_FLOW, freeDiscardAfterWin = true)))
+
+        assertEquals(emptyMap(), resolver.resolve(locked))
+        assertEquals(PlayerDecisionPhase.OWN_TURN, resolver.currentDecision(locked, winner.id)?.phase)
+        assertEquals(setOf(winner.id), resolver.resolve(free).keys)
     }
 
     /** 剛摸到的牌可以宣告暗槓時，自動摸切必須讓玩家自己決定。 */
