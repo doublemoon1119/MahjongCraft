@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
 import kotlinx.coroutines.test.runTest
 import java.nio.file.Files
+import java.nio.file.Path
 import java.sql.DriverManager
 import java.sql.SQLException
 import java.util.concurrent.CountDownLatch
@@ -233,6 +234,80 @@ class SqliteHistoryStoreTest {
         }
         assertFailsWith<IllegalStateException> {
             database.archive(record = archiveRecord(matchId = matchId, replayPayload = "{\"same\":1}"))
+        }
+    }
+
+    /**
+     * 存放版本不是這個版本的程式讀得懂的 Replay（較新、0 或負數）：
+     *
+     * - 讀取時回報不支援，不載入內容，即使內容本身是有效的目前格式；
+     * - 大小上限比內容還小時仍回報不支援，而不是過大；
+     * - 同場再次封存視為衝突，不覆寫既有資料列；
+     * - 資料列的版本、時間與存放位元組都不變。
+     */
+    @Test
+    fun `test replay with an unknown storage version is kept and reported`() {
+        val replay = "{\"payload\":true}"
+        listOf(HistoryReplayPayloadCodec.FORMAT_VERSION + 1, 0, -1).forEach { version ->
+            val path = createTempDirectory("mahjongcraft-history-").resolve("history.sqlite")
+            val database = SqliteHistoryStore.open(path)
+            val matchId = Uuid.random().toString()
+            DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
+                connection.prepareStatement(
+                    "INSERT INTO history_replay(match_id, format_version, created_at_epoch_millis, payload) VALUES (?, ?, 7, ?)",
+                ).use { statement ->
+                    statement.setString(1, matchId)
+                    statement.setInt(2, version)
+                    statement.setBytes(3, HistoryReplayPayloadCodec.compress(replay))
+                    statement.executeUpdate()
+                }
+            }
+            val before = rawReplayRow(path, matchId)
+
+            assertEquals(HistoryReplayPayloadRead.Unsupported(version), database.readReplayPayload(matchId, 64), "version $version")
+            assertEquals(HistoryReplayPayloadRead.Unsupported(version), database.readReplayPayload(matchId, 1), "version $version")
+            val conflict = assertFailsWith<IllegalStateException>("version $version") {
+                database.archive(record = archiveRecord(matchId = matchId, replayPayload = replay))
+            }
+            assertEquals("History replay identity conflicts with existing content", conflict.message)
+            assertEquals(before, rawReplayRow(path, matchId), "version $version")
+            database.close()
+        }
+    }
+
+    /**
+     * 直接讀出一筆 Replay 資料列的版本、封存時間與存放位元組。
+     *
+     * @param path 歷史資料庫檔案位置。
+     * @param matchId 對局 ID。
+     * @return 版本、封存時間與存放位元組（以十六進位字串比較）。
+     */
+    private fun rawReplayRow(path: Path, matchId: String): Triple<Int, Long, String> = DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
+        connection.prepareStatement("SELECT format_version, created_at_epoch_millis, hex(payload) FROM history_replay WHERE match_id = ?").use { statement ->
+            statement.setString(1, matchId)
+            statement.executeQuery().use { rows ->
+                check(rows.next()) { "History replay row is missing" }
+                Triple(rows.getInt(1), rows.getLong(2), rows.getString(3))
+            }
+        }
+    }
+
+    /** 新封存的 Replay 記錄目前的存放版本。 */
+    @Test
+    fun `test archived replay records the current storage version`() {
+        val path = createTempDirectory("mahjongcraft-history-").resolve("history.sqlite")
+        val database = SqliteHistoryStore.open(path)
+        val matchId = Uuid.random().toString()
+        database.archive(record = archiveRecord(matchId = matchId, replayPayload = "{\"payload\":true}"))
+
+        DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
+            connection.prepareStatement("SELECT format_version FROM history_replay WHERE match_id = ?").use { statement ->
+                statement.setString(1, matchId)
+                statement.executeQuery().use { rows ->
+                    assertTrue(rows.next())
+                    assertEquals(HistoryReplayPayloadCodec.FORMAT_VERSION, rows.getInt(1))
+                }
+            }
         }
     }
 

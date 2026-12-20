@@ -3,9 +3,26 @@ package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 /**
  * `history_replay.payload` 的存放編碼：Replay JSON 的 UTF-8 位元組以 gzip（預設壓縮等級）壓縮後存成 BLOB。
  *
- * 解壓時累計輸出大小，超過上限立即停止。不採信 gzip 尾端記錄的原始長度，也不依該長度預先配置緩衝區。
+ * - 寫入時在 `history_replay.format_version` 記錄 [FORMAT_VERSION]；讀取時以該欄的版本選擇還原方式。
+ * - 解壓時累計輸出大小，超過上限立即停止。不採信 gzip 尾端記錄的原始長度，也不依該長度預先配置緩衝區。
  */
 object HistoryReplayPayloadCodec {
+    /** 目前寫入的存放版本：gzip 壓縮的 UTF-8 JSON。 */
+    const val FORMAT_VERSION: Int = 1
+
+    /**
+     * 依存放版本在解壓後大小上限內還原 Replay JSON。
+     *
+     * @param formatVersion 資料列記錄的存放版本。
+     * @param stored 資料庫中的存放位元組。
+     * @param maximumBytes 解壓後 UTF-8 位元組上限。
+     * @return 還原結果；這個版本的程式不認得的存放版本為 [HistoryReplayPayloadRead.Unsupported]，不嘗試還原。
+     */
+    fun decode(formatVersion: Int, stored: ByteArray, maximumBytes: Int): HistoryReplayPayloadRead = when (formatVersion) {
+        FORMAT_VERSION -> decompress(stored, maximumBytes)
+        else -> HistoryReplayPayloadRead.Unsupported(formatVersion)
+    }
+
     /**
      * 把 Replay JSON 壓縮成存放格式。
      *

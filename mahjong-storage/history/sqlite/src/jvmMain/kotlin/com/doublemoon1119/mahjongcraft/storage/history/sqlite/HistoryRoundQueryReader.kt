@@ -51,6 +51,7 @@ internal suspend fun <T> readAuthorizedHistoryRound(
         HistoryReplayPayloadRead.Missing -> return historyRoundFailure(HistoryQueryErrorCode.NOT_AVAILABLE)
         HistoryReplayPayloadRead.TooLarge -> return historyRoundFailure(HistoryQueryErrorCode.CONTENT_TOO_LARGE)
         is HistoryReplayPayloadRead.Unreadable -> return historyRoundFailure(HistoryQueryErrorCode.NOT_AVAILABLE)
+        is HistoryReplayPayloadRead.Unsupported -> return historyRoundFailure(HistoryQueryErrorCode.NOT_AVAILABLE)
         is HistoryReplayPayloadRead.Found -> result.payload
     }
     val document = when (val parsed = parse(payload)) {

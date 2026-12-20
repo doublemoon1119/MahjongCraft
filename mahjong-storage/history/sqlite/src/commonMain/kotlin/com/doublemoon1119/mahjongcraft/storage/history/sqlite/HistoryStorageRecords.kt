@@ -92,6 +92,13 @@ sealed interface HistoryReplayPayloadRead {
     data class Unreadable(val cause: Exception) : HistoryReplayPayloadRead
 
     /**
+     * 存放版本不是這個版本的程式讀得懂的版本，例如較新的 MahjongCraft 寫出的牌譜。資料列保留不動。
+     *
+     * @property formatVersion 資料列記錄的存放版本。
+     */
+    data class Unsupported(val formatVersion: Int) : HistoryReplayPayloadRead
+
+    /**
      * 已解壓且尚未解析的 Replay JSON。
      *
      * @property payload 通過大小限制的 Replay JSON 文字。

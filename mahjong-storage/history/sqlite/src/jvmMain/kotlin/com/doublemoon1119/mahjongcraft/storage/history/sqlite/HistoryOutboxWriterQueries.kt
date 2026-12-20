@@ -113,6 +113,7 @@ suspend fun HistoryOutboxWriter.replayDocument(
         HistoryReplayPayloadRead.Missing -> HistoryReplayDocumentRead.Missing
         HistoryReplayPayloadRead.TooLarge -> HistoryReplayDocumentRead.TooLarge
         is HistoryReplayPayloadRead.Unreadable -> HistoryReplayDocumentRead.Unreadable
+        is HistoryReplayPayloadRead.Unsupported -> HistoryReplayDocumentRead.Unsupported(read.formatVersion)
         is HistoryReplayPayloadRead.Found -> when (val parsed = parseBoundedReplayJson(read.payload, ReplayJsonParseLimits(maximumUtf8Bytes = maximumBytes))) {
             is ReplayReadResult.Success -> HistoryReplayDocumentRead.Found(parsed.value)
             else -> HistoryReplayDocumentRead.Unparseable
@@ -137,6 +138,8 @@ suspend fun HistoryOutboxWriter.readRuleSettings(
         HistoryReplayPayloadRead.Missing -> throw IllegalStateException("History replay is not available")
         HistoryReplayPayloadRead.TooLarge -> throw IllegalStateException("History replay exceeds the query size limit")
         is HistoryReplayPayloadRead.Unreadable -> throw IllegalStateException("History replay cannot be restored")
+        is HistoryReplayPayloadRead.Unsupported ->
+            throw IllegalStateException("History replay uses storage version ${read.formatVersion}, which this MahjongCraft cannot read")
         is HistoryReplayPayloadRead.Found -> {
             val parsed = parseBoundedReplayJson(read.payload, ReplayJsonParseLimits(maximumUtf8Bytes = maximumBytes))
             val document = (parsed as? ReplayReadResult.Success)?.value

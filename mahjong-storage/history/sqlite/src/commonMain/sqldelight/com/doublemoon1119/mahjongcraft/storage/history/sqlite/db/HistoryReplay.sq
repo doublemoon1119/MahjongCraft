@@ -10,8 +10,8 @@ CREATE TABLE history_replay (
 insert:
 INSERT INTO history_replay (match_id, format_version, created_at_epoch_millis, payload) VALUES (?, ?, ?, ?);
 
-storedBytes:
-SELECT length(CAST(payload AS BLOB)) AS stored_bytes FROM history_replay WHERE match_id = ?;
+storedSize:
+SELECT format_version, length(CAST(payload AS BLOB)) AS stored_bytes FROM history_replay WHERE match_id = ?;
 
 storedBytesByMatchIn:
 SELECT match_id, length(CAST(payload AS BLOB)) AS stored_bytes FROM history_replay WHERE match_id IN ?;
@@ -20,7 +20,7 @@ storedBytesIn:
 SELECT COALESCE(SUM(length(CAST(payload AS BLOB))), 0) FROM history_replay WHERE match_id IN ?;
 
 payloadForMatch:
-SELECT payload FROM history_replay WHERE match_id = ?;
+SELECT format_version, payload FROM history_replay WHERE match_id = ?;
 
 matchIds:
 SELECT match_id FROM history_replay;

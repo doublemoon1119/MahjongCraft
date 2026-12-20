@@ -26,6 +26,7 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFact
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import java.nio.file.Path
 import java.sql.DriverManager
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
@@ -89,6 +90,21 @@ class HistoryRoundQueryIntegrationTest {
             assertIs<HistoryQueryResult.Success<*>>(
                 value = assertIs<HistoryManagementResult.Success<*>>(writer.confirmRoundPublication(access, matchId, HistoryQueryScope.OWN, session)).value,
             )
+            // 同一場只改存放版本：每個讀取入口都回報讀不到，資料列保留。
+            setReplayVersion(path, matchId, HistoryReplayPayloadCodec.FORMAT_VERSION + 1)
+            val unsupportedEvents = assertIs<HistoryManagementResult.Success<*>>(writer.queryRoundEvents(access, matchId, HistoryQueryScope.OWN, 1, 0, 20, session))
+            assertEquals(HistoryQueryErrorCode.NOT_AVAILABLE, assertIs<HistoryQueryResult.Failure>(unsupportedEvents.value).error.code)
+            val unsupportedState = assertIs<HistoryManagementResult.Success<*>>(
+                value = writer.queryRoundStates(access, matchId, HistoryQueryScope.OWN, 1, HistoryRoundPosition.Initial, 1, session),
+            )
+            assertEquals(HistoryQueryErrorCode.NOT_AVAILABLE, assertIs<HistoryQueryResult.Failure>(unsupportedState.value).error.code)
+            assertEquals(
+                expected = HistoryReplayDocumentRead.Unsupported(HistoryReplayPayloadCodec.FORMAT_VERSION + 1),
+                actual = assertIs<HistoryManagementResult.Success<*>>(writer.replayDocument(matchId, Int.MAX_VALUE, checkNotNull(session))).value,
+            )
+            assertIs<HistoryManagementResult.Failed>(writer.readRuleSettings(matchId, Int.MAX_VALUE, session))
+            assertEquals(payload, readStoredReplay(path, matchId.toString()))
+            setReplayVersion(path, matchId, HistoryReplayPayloadCodec.FORMAT_VERSION)
             // 讀取完成後出現清理收據，最後公開確認必須拒絕先前已讀入的內容。
             DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
                 connection.prepareStatement("INSERT INTO history_tombstone(match_id, pruned_at_epoch_millis, reason) VALUES (?, 3, 'test')").use {
@@ -102,6 +118,23 @@ class HistoryRoundQueryIntegrationTest {
             assertIs<HistoryManagementResult.SessionChanged>(writer.queryRoundStates(access, matchId, HistoryQueryScope.OWN, 1, HistoryRoundPosition.Initial, 1, session))
         } finally {
             writer.detach()
+        }
+    }
+
+    /**
+     * 直接改寫一場 Replay 資料列記錄的存放版本。
+     *
+     * @param path 歷史資料庫檔案位置。
+     * @param matchId 對局 ID。
+     * @param version 新的存放版本。
+     */
+    private fun setReplayVersion(path: Path, matchId: Uuid, version: Int) {
+        DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
+            connection.prepareStatement("UPDATE history_replay SET format_version = ? WHERE match_id = ?").use {
+                it.setInt(1, version)
+                it.setString(2, matchId.toString())
+                check(it.executeUpdate() == 1) { "The replay row is missing" }
+            }
         }
     }
 

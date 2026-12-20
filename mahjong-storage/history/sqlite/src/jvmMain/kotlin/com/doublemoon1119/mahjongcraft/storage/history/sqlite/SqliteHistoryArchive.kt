@@ -46,28 +46,35 @@ internal fun SqliteHistoryStore.readReplayIds(): Set<String> = leasedTransaction
  * 讀取並解壓單場 Replay。先在資料庫端檢查存放大小，不把超大內容載入 Kotlin 記憶體，解壓在交易結束後進行。
  *
  * - 上限指解壓後的 UTF-8 位元組數。gzip 存放大小不會明顯大於原文，存放大小超過同一上限時直接視為過大。
+ * - 先看 `format_version` 欄：這個版本的程式不認得的存放版本（例如較新的 MahjongCraft 寫出的牌譜）不載入內容，
+ *   回報 [HistoryReplayPayloadRead.Unsupported] 並記錄警告。
  * - 無法還原的內容（例如以未壓縮文字存下的牌譜）只讓該場 Replay 無法讀取並記錄警告。
- *   資料列不刪除，其他場次不受影響，也不會自動轉換。
+ * - 以上兩種情況的資料列都不刪除、不轉換，其他場次不受影響。
  *
  * @param matchId 欲讀取的對局識別碼。
  * @param maximumBytes 允許載入與解析的解壓後 UTF-8 位元組上限。
- * @return 缺少、超過大小限制、無法還原，或受限的 Replay JSON。
+ * @return 缺少、存放版本不支援、超過大小限制、無法還原，或受限的 Replay JSON。
  */
 internal fun SqliteHistoryStore.readReplayPayload(matchId: String, maximumBytes: Int): HistoryReplayPayloadRead {
     require(matchId.isNotBlank()) { "History match ID must not be blank" }
     require(maximumBytes > 0) { "History replay size limit must be positive" }
     var stored = ByteArray(0)
+    var formatVersion = HistoryReplayPayloadCodec.FORMAT_VERSION
     val rejected = leasedTransaction {
         val queries = historyDatabase.historyReplayQueries
-        val storedBytes = queries.storedBytes(matchId).executeAsOneOrNull() ?: return@leasedTransaction HistoryReplayPayloadRead.Missing
-        if (storedBytes > maximumBytes.toLong()) return@leasedTransaction HistoryReplayPayloadRead.TooLarge
-        stored = queries.payloadForMatch(matchId).executeAsOne()
+        val size = queries.storedSize(matchId).executeAsOneOrNull() ?: return@leasedTransaction HistoryReplayPayloadRead.Missing
+        formatVersion = size.format_version.toStoredInt()
+        if (formatVersion != HistoryReplayPayloadCodec.FORMAT_VERSION) return@leasedTransaction HistoryReplayPayloadRead.Unsupported(formatVersion)
+        if (size.stored_bytes > maximumBytes.toLong()) return@leasedTransaction HistoryReplayPayloadRead.TooLarge
+        stored = queries.payloadForMatch(matchId).executeAsOne().payload
         null
     }
-    if (rejected != null) return rejected
-    val read = HistoryReplayPayloadCodec.decompress(stored, maximumBytes)
-    if (read is HistoryReplayPayloadRead.Unreadable) {
-        logger.warn("History replay payload for match {} cannot be restored", matchId, read.cause)
+    val read = rejected ?: HistoryReplayPayloadCodec.decode(formatVersion, stored, maximumBytes)
+    when (read) {
+        is HistoryReplayPayloadRead.Unreadable -> logger.warn("History replay payload for match {} cannot be restored", matchId, read.cause)
+        is HistoryReplayPayloadRead.Unsupported ->
+            logger.warn("History replay for match {} uses storage version {}, which this MahjongCraft cannot read; the row is kept", matchId, read.formatVersion)
+        else -> Unit
     }
     return read
 }
@@ -119,7 +126,8 @@ internal fun SqliteHistoryStore.readGenerationReceipt(matchIds: Set<String>): Hi
  *
  * - Replay 以 [HistoryReplayPayloadCodec] 壓縮後存放，壓縮在交易開始前完成。
  * - 同場已有 Replay 時比對解壓後的文字，不比對壓縮後的位元組。
- * - 既有內容無法還原，或解壓後超過 [HISTORY_REPLAY_QUERY_BYTES] 時，視為內容衝突。
+ * - 既有內容無法還原、存放版本不是這個版本的程式讀得懂的版本，或解壓後超過 [HISTORY_REPLAY_QUERY_BYTES] 時，視為內容
+ *   衝突，不覆寫既有內容。
  *
  * @param record 已驗證完整的封存資料。
  * @return 新封存成功時為 `true`。已清理或相同 Replay 已存在時為 `false`。
@@ -142,9 +150,15 @@ private fun SqliteHistoryStore.archiveInTransaction(record: HistoryArchiveRecord
     check(!database.historyRecordingStopQueries.existsForMatch(record.matchId).executeAsOne()) {
         "History replay cannot be archived after recording stopped"
     }
-    val existing = database.historyReplayQueries.payloadForMatch(record.matchId).executeAsOneOrNull()
+    val existing = database.historyReplayQueries.storedSize(record.matchId).executeAsOneOrNull()
     if (existing != null) {
-        val restored = HistoryReplayPayloadCodec.decompress(existing, HISTORY_REPLAY_QUERY_BYTES)
+        val supported = existing.format_version.toStoredInt() == HistoryReplayPayloadCodec.FORMAT_VERSION
+        val restored = if (supported) {
+            val stored = database.historyReplayQueries.payloadForMatch(record.matchId).executeAsOne()
+            HistoryReplayPayloadCodec.decode(stored.format_version.toStoredInt(), stored.payload, HISTORY_REPLAY_QUERY_BYTES)
+        } else {
+            null
+        }
         check(restored == HistoryReplayPayloadRead.Found(record.replayPayload)) { "History replay identity conflicts with existing content" }
         return false
     }
@@ -153,7 +167,7 @@ private fun SqliteHistoryStore.archiveInTransaction(record: HistoryArchiveRecord
     }
     database.historyReplayQueries.insert(
         match_id = record.matchId,
-        format_version = 1L,
+        format_version = HistoryReplayPayloadCodec.FORMAT_VERSION.toLong(),
         created_at_epoch_millis = record.endedAtEpochMillis,
         payload = compressedReplay,
     )

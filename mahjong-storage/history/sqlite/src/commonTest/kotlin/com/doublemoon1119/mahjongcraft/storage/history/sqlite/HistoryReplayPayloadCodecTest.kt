@@ -20,6 +20,19 @@ class HistoryReplayPayloadCodecTest {
         }
     }
 
+    /** 依存放版本還原：目前版本照常解壓，其他版本（較新、零或負數）回報不支援，不嘗試解壓。 */
+    @Test
+    fun `decode selects the restore by storage version`() {
+        val json = "{\"payload\":true}"
+        val stored = HistoryReplayPayloadCodec.compress(json)
+        val current = HistoryReplayPayloadCodec.FORMAT_VERSION
+
+        assertEquals(HistoryReplayPayloadRead.Found(json), HistoryReplayPayloadCodec.decode(current, stored, LIMIT))
+        listOf(current + 1, 0, -1).forEach { version ->
+            assertEquals(HistoryReplayPayloadRead.Unsupported(version), HistoryReplayPayloadCodec.decode(version, stored, LIMIT))
+        }
+    }
+
     /** 解壓後剛好等於上限可讀，少一個位元組的上限即回報過大。 */
     @Test
     fun `limit applies to restored utf8 bytes`() {
