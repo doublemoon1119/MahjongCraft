@@ -1,0 +1,5 @@
+-- 停止記錄的對局與原因。
+CREATE TABLE history_recording_stop (
+    match_id TEXT NOT NULL PRIMARY KEY,
+    reason TEXT NOT NULL
+);

@@ -1,0 +1,15 @@
+-- 每個座位的最終分數與名次。
+CREATE TABLE history_participant_result (
+    match_id TEXT NOT NULL,
+    seat_index INTEGER NOT NULL,
+    final_score INTEGER,
+    final_rank INTEGER,
+    CONSTRAINT pk_history_participant_result PRIMARY KEY (match_id, seat_index),
+    CONSTRAINT chk_history_participant_result_signed_integer_seat_index CHECK (seat_index BETWEEN -2147483648 AND 2147483647),
+    CONSTRAINT chk_history_participant_result_signed_integer_final_score CHECK (final_score BETWEEN -2147483648 AND 2147483647),
+    CONSTRAINT chk_history_participant_result_signed_integer_final_rank CHECK (final_rank BETWEEN -2147483648 AND 2147483647)
+);
+
+CREATE INDEX history_participant_result_match_id_final_rank ON history_participant_result (match_id, final_rank);
+
+CREATE INDEX history_participant_result_match_id_final_score ON history_participant_result (match_id, final_score);

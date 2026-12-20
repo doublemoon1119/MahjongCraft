@@ -197,7 +197,7 @@ class HistoryDatabaseFormatSampleTest {
     private fun frameCount(replay: String): Int = decode(replay).sumOf { round -> round.sumOf { it.frames.size } }
 
     /**
-     * 列出資料庫每張表的每一列，依寫入順序排列，給審查與比對使用。
+     * 列出資料庫每張表的建立語句與每一列，依寫入順序排列，給審查與比對使用；結構改變時範例資料庫也會重新產生。
      *
      * - gzip 資料只標示為 gzip：壓縮結果與重播字典的參照長度都隨 ID 不同，內容另由重播範例檢查。
      * - 文字中的換行與定位字元轉成跳脫寫法，每列保持一行。
@@ -208,12 +208,13 @@ class HistoryDatabaseFormatSampleTest {
     private fun describe(database: Path): String = buildString {
         DriverManager.getConnection("jdbc:sqlite:${database.toAbsolutePath()}").use { connection ->
             val tables = connection.createStatement().use { statement ->
-                statement.executeQuery("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").use { rows ->
-                    generateSequence { if (rows.next()) rows.getString(1) else null }.toList()
+                statement.executeQuery("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").use { rows ->
+                    generateSequence { if (rows.next()) rows.getString(1) to rows.getString(2) else null }.toList()
                 }
             }
-            tables.forEach { table ->
+            tables.forEach { (table, schema) ->
                 appendLine("## $table")
+                appendLine(schema)
                 connection.createStatement().use { statement ->
                     statement.executeQuery("SELECT * FROM $table ORDER BY rowid").use { rows ->
                         val columns = (1..rows.metaData.columnCount).map(rows.metaData::getColumnName)

@@ -1,0 +1,14 @@
+-- 尚未封存成牌譜的歷史事件。
+CREATE TABLE history_pending_event (
+    match_id TEXT NOT NULL,
+    "sequence" INTEGER NOT NULL,
+    round_number INTEGER NOT NULL,
+    occurred_at_epoch_millis INTEGER NOT NULL,
+    payload_version INTEGER NOT NULL,
+    payload TEXT NOT NULL,
+    CONSTRAINT pk_history_pending_event PRIMARY KEY (match_id, "sequence"),
+    CONSTRAINT chk_history_pending_event_signed_integer_round_number CHECK (round_number BETWEEN -2147483648 AND 2147483647),
+    CONSTRAINT chk_history_pending_event_signed_integer_payload_version CHECK (payload_version BETWEEN -2147483648 AND 2147483647)
+);
+
+CREATE INDEX history_pending_event_match_id_round_number ON history_pending_event (match_id, round_number);

@@ -1,0 +1,12 @@
+-- 對局的每個座位與坐在上面的玩家。
+CREATE TABLE history_participant (
+    match_id TEXT NOT NULL,
+    seat_index INTEGER NOT NULL,
+    player_id TEXT NOT NULL,
+    ai_strategy_id TEXT,
+    character_appearance TEXT,
+    CONSTRAINT pk_history_participant PRIMARY KEY (match_id, seat_index),
+    CONSTRAINT chk_history_participant_signed_integer_seat_index CHECK (seat_index BETWEEN -2147483648 AND 2147483647)
+);
+
+CREATE INDEX history_participant_player_id_match_id ON history_participant (player_id, match_id);

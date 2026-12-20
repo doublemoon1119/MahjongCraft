@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryDiskUs
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetentionCandidate
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStore
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStoredMatchState
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.db.HistoryDatabase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
@@ -18,7 +19,6 @@ import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
-import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.select
@@ -352,7 +352,7 @@ class SqliteHistoryStore private constructor(
         private fun validateOrCreateSchema(database: Database, existed: Boolean) {
             transaction(database) {
                 if (!existed) {
-                    SchemaUtils.create(*historySchemaV1Tables)
+                    HistoryDatabase.Schema.create(ExposedTransactionDriver).value
                     HistorySchemaVersionTable.insert {
                         it[id] = 1
                         it[version] = SCHEMA_VERSION

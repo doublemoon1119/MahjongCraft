@@ -1,0 +1,14 @@
+-- 每場對局的基本資料。
+CREATE TABLE history_match (
+    match_id TEXT NOT NULL PRIMARY KEY,
+    table_id TEXT NOT NULL,
+    rule_id TEXT NOT NULL,
+    dimension_id TEXT,
+    status TEXT NOT NULL,
+    started_at_epoch_millis INTEGER NOT NULL,
+    ended_at_epoch_millis INTEGER
+);
+
+CREATE INDEX history_match_started_at_epoch_millis ON history_match (started_at_epoch_millis);
+
+CREATE INDEX history_match_status_ended_at_epoch_millis ON history_match (status, ended_at_epoch_millis);

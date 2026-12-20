@@ -1,0 +1,8 @@
+-- 已結束的對局與牌桌，completed 為 1 表示正常結束、0 表示中斷。
+CREATE TABLE history_terminal (
+    match_id TEXT NOT NULL,
+    table_id TEXT NOT NULL,
+    ended_at_epoch_millis INTEGER NOT NULL,
+    completed INTEGER NOT NULL,
+    CONSTRAINT pk_history_terminal PRIMARY KEY (match_id, table_id)
+);

@@ -5,6 +5,7 @@ import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import java.nio.file.Files
 import java.sql.DriverManager
+import java.sql.SQLException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -260,6 +261,48 @@ class SqliteHistoryStoreTest {
                 statement.executeQuery("SELECT version FROM history_schema_version").use { rows ->
                     assertTrue(rows.next())
                     assertEquals(2, rows.getInt(1))
+                }
+            }
+        }
+    }
+
+    /** 版本表只接受編號 1 這一列：省略編號時自動成為 1，其他編號與第二列都被資料庫拒絕。 */
+    @Test
+    fun `test schema version table holds only row one`() {
+        val path = createTempDirectory("mahjongcraft-history-").resolve("history.sqlite")
+        SqliteHistoryStore.open(path)
+        DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
+            connection.createStatement().use { statement ->
+                statement.executeUpdate("DELETE FROM history_schema_version")
+                statement.executeUpdate("INSERT INTO history_schema_version (version) VALUES (${SqliteHistoryStore.SCHEMA_VERSION})")
+                statement.executeQuery("SELECT id FROM history_schema_version").use { rows ->
+                    assertTrue(rows.next())
+                    assertEquals(1, rows.getInt(1))
+                }
+                assertFailsWith<SQLException> { statement.executeUpdate("INSERT INTO history_schema_version (id, version) VALUES (2, 1)") }
+                assertFailsWith<SQLException> { statement.executeUpdate("UPDATE history_schema_version SET id = 0") }
+                assertFailsWith<SQLException> { statement.executeUpdate("INSERT INTO history_schema_version (version) VALUES (1)") }
+            }
+        }
+
+        SqliteHistoryStore.open(path)
+    }
+
+    /** 版本表沒有任何一列時視為損壞，不重新寫入版本。 */
+    @Test
+    fun `test missing schema version row is refused`() {
+        val path = createTempDirectory("mahjongcraft-history-").resolve("history.sqlite")
+        SqliteHistoryStore.open(path)
+        DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
+            connection.createStatement().use { it.executeUpdate("DELETE FROM history_schema_version") }
+        }
+
+        assertFailsWith<IllegalStateException> { SqliteHistoryStore.open(path) }
+        DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
+            connection.createStatement().use { statement ->
+                statement.executeQuery("SELECT COUNT(*) FROM history_schema_version").use { rows ->
+                    assertTrue(rows.next())
+                    assertEquals(0, rows.getInt(1))
                 }
             }
         }
