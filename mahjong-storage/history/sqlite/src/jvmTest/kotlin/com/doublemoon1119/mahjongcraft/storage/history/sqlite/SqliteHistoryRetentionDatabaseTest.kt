@@ -2,7 +2,6 @@ package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
 import java.nio.file.AccessDeniedException
 import java.nio.file.Files
-import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.sql.Connection
 import java.sql.DriverManager
@@ -97,7 +96,7 @@ class SqliteHistoryRetentionDatabaseTest {
                     other.close()
                     closedOther = true
                 }
-                Files.size(file)
+                Files.size(Path.of(file.toString()))
             }
         } finally {
             other.close()
@@ -129,8 +128,7 @@ class SqliteHistoryRetentionDatabaseTest {
         val database = SqliteHistoryStore.open(path)
 
         val usage = database.measureDiskUsage { file ->
-            if (file.fileName.toString().endsWith("-wal")) throw NoSuchFileException(file.toString())
-            Files.size(file)
+            if (file.name.endsWith("-wal")) null else Files.size(Path.of(file.toString()))
         }
 
         assertEquals(0L, usage.walBytes)
@@ -145,8 +143,8 @@ class SqliteHistoryRetentionDatabaseTest {
 
         val failure = assertFailsWith<IllegalStateException> {
             database.measureDiskUsage { file ->
-                if (file.fileName.toString().endsWith("-shm")) throw AccessDeniedException(file.toString())
-                Files.size(file)
+                if (file.name.endsWith("-shm")) throw AccessDeniedException(file.toString())
+                Files.size(Path.of(file.toString()))
             }
         }
 
@@ -154,7 +152,7 @@ class SqliteHistoryRetentionDatabaseTest {
         assertIs<AccessDeniedException>(failure.cause)
     }
 
-    /** 主檔大小讀不到時回報錯誤，即使是找不到檔案也不當成零。 */
+    /** 主檔不存在時回報錯誤，不當成零。 */
     @Test
     fun `test a missing main file size fails`() {
         val path = createTempDirectory("mahjongcraft-retention-").resolve("history.sqlite")
@@ -162,13 +160,11 @@ class SqliteHistoryRetentionDatabaseTest {
 
         val failure = assertFailsWith<IllegalStateException> {
             database.measureDiskUsage { file ->
-                if (file == database.path) throw NoSuchFileException(file.toString())
-                Files.size(file)
+                if (file.toString() == database.path.toString()) null else Files.size(Path.of(file.toString()))
             }
         }
 
-        assertTrue(failure.message.orEmpty().contains(database.path.toString()))
-        assertIs<NoSuchFileException>(failure.cause)
+        assertEquals("History database size is unavailable because the file is missing: ${database.path}", failure.message)
     }
 
     /** 主檔已被移除時量測失敗，量測連線不會建立新的空資料庫。 */

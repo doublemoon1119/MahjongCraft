@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.storage.history.sqlite.db.HistoryDatabase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.io.files.SystemFileSystem
 import org.sqlite.SQLiteConfig
 import org.sqlite.SQLiteDataSource
 import org.sqlite.SQLiteOpenMode
@@ -244,7 +245,7 @@ class SqliteHistoryStore private constructor(
      *   原因保留讀取時的原始例外。
      * @throws SQLException 量測連線無法開啟或讀取資料庫時拋出，例如主檔已被移除。
      */
-    override fun measureDiskUsage(): HistoryDiskUsage = measureDiskUsage(Files::size)
+    override fun measureDiskUsage(): HistoryDiskUsage = measureDiskUsage { file -> SystemFileSystem.metadataOrNull(file)?.size }
 
     /**
      * 先截斷 WAL，再以有界 incremental vacuum 回收一批空頁，最後再截斷一次 WAL 讓主檔縮小。

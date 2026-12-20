@@ -2,19 +2,18 @@ package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryDiskRecovery
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryDiskUsage
-import java.io.IOException
-import java.nio.file.NoSuchFileException
-import java.nio.file.Path
+import kotlinx.io.IOException
+import kotlinx.io.files.Path
 import java.sql.SQLException
 import java.sql.Statement
 
 /**
  * 以指定的讀取方式量測三個檔案的大小，其餘行為同 [measureDiskUsage]。
  *
- * @param readSize 讀取檔案位元組數的方式。
+ * @param readSize 讀取檔案位元組數的方式；檔案不存在時回傳 null，其他讀取失敗時拋出 [IOException]。
  * @return 三個檔案的大小摘要。
  */
-internal fun SqliteHistoryStore.measureDiskUsage(readSize: (Path) -> Long): HistoryDiskUsage = withLease {
+internal fun SqliteHistoryStore.measureDiskUsage(readSize: (Path) -> Long?): HistoryDiskUsage = withLease {
     measurementDataSource.connection.use { connection ->
         connection.createStatement().use { statement ->
             statement.executeQuery("PRAGMA main.schema_version").use { result ->
@@ -22,9 +21,9 @@ internal fun SqliteHistoryStore.measureDiskUsage(readSize: (Path) -> Long): Hist
             }
         }
         HistoryDiskUsage(
-            dbBytes = fileSize(path, readSize),
-            walBytes = sidecarSize(Path.of("$path-wal"), readSize),
-            shmBytes = sidecarSize(Path.of("$path-shm"), readSize),
+            dbBytes = fileSize(Path(path.toString()), readSize),
+            walBytes = sidecarSize(Path("$path-wal"), readSize),
+            shmBytes = sidecarSize(Path("$path-shm"), readSize),
         )
     }
 }
@@ -101,18 +100,18 @@ private fun SqliteHistoryStore.freePageCount(statement: Statement): Long = state
 internal fun SqliteHistoryStore.isTombstoned(matchId: String): Boolean = historyDatabase.historyTombstoneQueries.isTombstoned(matchId).executeAsOne()
 
 /**
- * 讀取檔案大小。主資料庫大小未知時不得回報零。
+ * 讀取主資料庫檔案的大小。大小未知時不得回報零。
  *
  * @param file 要量測的檔案。
  * @param readSize 讀取檔案位元組數的方式。
  * @return 檔案位元組數。
- * @throws IllegalStateException 無法量測時拋出，保留原因與路徑。
+ * @throws IllegalStateException 檔案不存在或讀不到大小時拋出，訊息含路徑，讀取失敗時保留原因。
  */
-private fun SqliteHistoryStore.fileSize(file: Path, readSize: (Path) -> Long): Long = try {
+private fun fileSize(file: Path, readSize: (Path) -> Long?): Long = try {
     readSize(file)
 } catch (failure: IOException) {
     throw IllegalStateException("History database size is unavailable: $file", failure)
-}
+} ?: throw IllegalStateException("History database size is unavailable because the file is missing: $file")
 
 /**
  * 讀取 SQLite sidecar 的大小。
@@ -124,10 +123,8 @@ private fun SqliteHistoryStore.fileSize(file: Path, readSize: (Path) -> Long): L
  * @param readSize 讀取檔案位元組數的方式。
  * @return sidecar 位元組數。
  */
-private fun SqliteHistoryStore.sidecarSize(file: Path, readSize: (Path) -> Long): Long = try {
-    readSize(file)
-} catch (_: NoSuchFileException) {
-    0L
+private fun sidecarSize(file: Path, readSize: (Path) -> Long?): Long = try {
+    readSize(file) ?: 0L
 } catch (failure: IOException) {
     throw IllegalStateException("History database size is unavailable: $file", failure)
 }

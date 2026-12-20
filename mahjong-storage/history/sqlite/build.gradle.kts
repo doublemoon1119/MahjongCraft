@@ -44,6 +44,7 @@ kotlin {
 
         jvmMain.dependencies {
             implementation(libs.sqldelight.jdbc.driver)
+            implementation(libs.kotlinx.io)
             implementation(libs.sqlite.jdbc)
             compileOnly(libs.slf4j.api)
         }

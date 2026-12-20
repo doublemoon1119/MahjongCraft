@@ -100,6 +100,8 @@ jvm-koin-core = { group = "io.insert-koin", name = "koin-core-jvm", version.ref 
 jvm-ktoml-core = { group = "com.akuleshov7", name = "ktoml-core-jvm", version.ref = "ktoml" }
 jvm-kotlinx-datetime = { group = "org.jetbrains.kotlinx", name = "kotlinx-datetime-jvm", version.ref = "kotlinx-datetime" }
 jvm-sqldelight-runtime = { group = "app.cash.sqldelight", name = "runtime-jvm", version.ref = "sqldelight" }
+jvm-kotlinx-io-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-io-core-jvm", version.ref = "kotlinx-io" }
+jvm-kotlinx-io-bytestring = { group = "org.jetbrains.kotlinx", name = "kotlinx-io-bytestring-jvm", version.ref = "kotlinx-io" }
 
 [plugins]
 
