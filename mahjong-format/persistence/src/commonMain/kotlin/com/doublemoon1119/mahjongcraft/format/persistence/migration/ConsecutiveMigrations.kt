@@ -63,17 +63,29 @@ class ConsecutiveMigrations<T>(
 }
 
 /**
- * 升級一份在 [versionKey] 記錄自身版本的 JSON 物件，升級後把版本欄位改成目前版本。
+ * 從 JSON 物件讀出記錄版本的欄位。欄位必須是不加引號的整數。
  *
- * 版本欄位不存在或不是整數時原樣回傳，讓之後的解碼回報格式錯誤。
+ * @param document 保存資料的 JSON 物件。
+ * @param versionKey 記錄版本的欄位名稱。
+ * @return 資料記錄的版本。
+ * @throws MalformedPersistenceSchemaVersionException 欄位不存在，或不是不加引號的整數時。
+ */
+fun ConsecutiveMigrations<*>.readJsonVersion(document: JsonObject, versionKey: String): Int {
+    val field = document[versionKey]
+    return (field as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull
+        ?: throw MalformedPersistenceSchemaVersionException(formatName, versionKey, field?.toString())
+}
+
+/**
+ * 升級一份在 [versionKey] 記錄自身版本的 JSON 物件，升級後把版本欄位改成目前版本。
  *
  * @param document 要升級的 JSON 物件。
  * @param versionKey 記錄版本的欄位名稱。
- * @return 目前版本的 JSON 物件。
- * @throws PersistenceVersionException 見 [ConsecutiveMigrations.preflight]。
+ * @return 目前版本的 JSON 物件。版本已是目前版本時原樣回傳。
+ * @throws PersistenceVersionException 版本欄位不存在或不是整數，以及 [ConsecutiveMigrations.preflight] 列出的情況。
  */
 fun ConsecutiveMigrations<JsonObject>.migrateJson(document: JsonObject, versionKey: String): JsonObject {
-    val version = (document[versionKey] as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull ?: return document
+    val version = readJsonVersion(document, versionKey)
     if (version == currentVersion) return document
     val migrated = migrate(version, document)
     return JsonObject(migrated + (versionKey to JsonPrimitive(currentVersion)))

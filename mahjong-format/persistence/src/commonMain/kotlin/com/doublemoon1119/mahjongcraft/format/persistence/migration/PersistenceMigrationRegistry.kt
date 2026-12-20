@@ -4,8 +4,6 @@ import com.doublemoon1119.mahjongcraft.format.persistence.core.PersistenceEnvelo
 import com.doublemoon1119.mahjongcraft.format.persistence.core.PersistenceSchema
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.intOrNull
 
 /**
  * 權威存檔的升級鏈：依 schema version 逐版升級封套中的權威狀態。
@@ -32,14 +30,13 @@ class PersistenceMigrationRegistry(
     /**
      * 在解碼封套之前，直接從 JSON 讀出 schema version 並檢查能否升級。
      *
-     * 封套格式日後改變時，仍可先讀到版本、拒絕較新的資料。讀不到整數版本時不檢查，由之後的封套解碼回報格式錯誤。
+     * 封套格式日後改變時，仍可先讀到版本、拒絕較新的資料。
      *
      * @param document 整份存檔 JSON。
-     * @throws PersistenceVersionException 版本無效、較新或升級鏈不完整時。
+     * @throws PersistenceVersionException 版本欄位不存在或不是整數、版本無效、較新或升級鏈不完整時。
      */
     fun preflight(document: JsonElement) {
-        val version = ((document as? JsonObject)?.get(SCHEMA_VERSION_KEY) as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull ?: return
-        chain.preflight(version)
+        chain.preflight(chain.readJsonVersion(document as? JsonObject ?: JsonObject(emptyMap()), SCHEMA_VERSION_KEY))
     }
 
     /**

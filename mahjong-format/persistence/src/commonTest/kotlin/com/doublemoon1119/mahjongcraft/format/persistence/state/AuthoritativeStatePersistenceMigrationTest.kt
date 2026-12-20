@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.migration.ConsecutiveM
 import com.doublemoon1119.mahjongcraft.format.persistence.migration.MissingPersistenceMigrationException
 import com.doublemoon1119.mahjongcraft.format.persistence.migration.PersistenceMigration
 import com.doublemoon1119.mahjongcraft.format.persistence.migration.PersistenceMigrationRegistry
+import com.doublemoon1119.mahjongcraft.format.persistence.migration.PersistenceVersionException
 import com.doublemoon1119.mahjongcraft.format.persistence.migration.UnsupportedPersistenceSchemaVersionException
 import com.doublemoon1119.mahjongcraft.format.persistence.migration.buildBuiltInHistoryRecordingMigrations
 import com.doublemoon1119.mahjongcraft.format.persistence.migration.buildBuiltInPersistenceMigrationRegistry
@@ -15,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistrie
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.failOnSkippedHistoryEvent
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -70,7 +72,7 @@ class AuthoritativeStatePersistenceMigrationTest {
     fun `an older history recording runs its step before it is decoded`() {
         val codec = codec(
             historyRecordingMigrations = ConsecutiveMigrations(
-                formatName = "history recording",
+                formatName = HISTORY_FORMAT,
                 currentVersion = 2,
                 steps = mapOf(1 to { recording: JsonObject -> recording.renamed(from = OLD_EVENTS_KEY, to = EVENTS_KEY) }),
             ),
@@ -93,6 +95,104 @@ class AuthoritativeStatePersistenceMigrationTest {
         val failure = assertFailsWith<UnsupportedPersistenceSchemaVersionException> { currentCodec.decode(saved) }
 
         assertEquals("history recording", failure.formatName)
+    }
+
+    /** 封套與歷史記錄快照都是舊版時，依版本逐步升級，封套的步驟全部先於歷史記錄的步驟。 */
+    @Test
+    fun `older envelope and history recording run every step in order`() {
+        val trace = mutableListOf<String>()
+        val codec = codec(
+            migrationRegistry = PersistenceMigrationRegistry(
+                currentVersion = 3,
+                migrations = mapOf(
+                    1 to PersistenceMigration { state -> state.renamed(from = OLDEST_RECORDING_KEY, to = OLD_RECORDING_KEY).also { trace += "state 1" } },
+                    2 to PersistenceMigration { state -> state.renamed(from = OLD_RECORDING_KEY, to = RECORDING_KEY).also { trace += "state 2" } },
+                ),
+            ),
+            historyRecordingMigrations = ConsecutiveMigrations(
+                formatName = HISTORY_FORMAT,
+                currentVersion = 3,
+                steps = mapOf(
+                    1 to { recording: JsonObject -> recording.renamed(from = OLDEST_EVENTS_KEY, to = OLD_EVENTS_KEY).also { trace += "history 1" } },
+                    2 to { recording: JsonObject -> recording.renamed(from = OLD_EVENTS_KEY, to = EVENTS_KEY).also { trace += "history 2" } },
+                ),
+            ),
+        )
+        val saved = currentCodec.encode(emptyList(), emptyList(), RECORDING).editState { state ->
+            val recording = state.getValue(RECORDING_KEY).jsonObject.renamed(from = EVENTS_KEY, to = OLDEST_EVENTS_KEY)
+            JsonObject(state + (RECORDING_KEY to recording)).renamed(from = RECORDING_KEY, to = OLDEST_RECORDING_KEY)
+        }
+
+        assertEquals(RECORDING, codec.decode(saved).historyRecordingState)
+        assertEquals(listOf("state 1", "state 2", "history 1", "history 2"), trace)
+    }
+
+    /** 已是目前版本的存檔不執行任何一步。 */
+    @Test
+    fun `a current state runs no step`() {
+        val codec = codec(
+            migrationRegistry = PersistenceMigrationRegistry(currentVersion = 2, migrations = mapOf(1 to PersistenceMigration { fail() })),
+            historyRecordingMigrations = ConsecutiveMigrations(formatName = HISTORY_FORMAT, currentVersion = 2, steps = mapOf(1 to { _: JsonObject -> fail() })),
+        )
+        val saved = currentCodec.encode(emptyList(), emptyList(), RECORDING).withVersions(state = JsonPrimitive(2), history = JsonPrimitive(2))
+
+        assertEquals(RECORDING, codec.decode(saved).historyRecordingState)
+    }
+
+    /** 第一步存在、後面缺一步時，連第一步也不執行，錯誤指出缺的那一步；封套的缺口在解碼封套之前就被發現。 */
+    @Test
+    fun `a gap after a valid first step runs no step`() {
+        val stateGap = codec(
+            migrationRegistry = PersistenceMigrationRegistry(currentVersion = 3, migrations = mapOf(1 to PersistenceMigration { fail() })),
+        )
+        val historyGap = codec(
+            historyRecordingMigrations = ConsecutiveMigrations(formatName = HISTORY_FORMAT, currentVersion = 3, steps = mapOf(1 to { _: JsonObject -> fail() })),
+        )
+        val saved = currentCodec.encode(emptyList(), emptyList(), RECORDING)
+        val undecodableEnvelope = """{"schemaVersion":1,"renamedState":[]}"""
+
+        val stateFailure = assertFailsWith<MissingPersistenceMigrationException> { stateGap.decode(undecodableEnvelope) }
+        val historyFailure = assertFailsWith<MissingPersistenceMigrationException> { historyGap.decode(saved) }
+
+        assertEquals(listOf(STATE_FORMAT, 2, 3), listOf(stateFailure.formatName, stateFailure.sourceVersion, stateFailure.targetVersion))
+        assertEquals(listOf(HISTORY_FORMAT, 2, 3), listOf(historyFailure.formatName, historyFailure.sourceVersion, historyFailure.targetVersion))
+    }
+
+    /** 版本欄位不存在、加了引號、不是正整數或不是數字時，在任何一步之前拒絕，錯誤指出是哪一種資料。 */
+    @Test
+    fun `malformed versions are refused before any step`() {
+        val codec = codec(
+            migrationRegistry = PersistenceMigrationRegistry(currentVersion = 2, migrations = mapOf(1 to PersistenceMigration { fail() })),
+            historyRecordingMigrations = ConsecutiveMigrations(formatName = HISTORY_FORMAT, currentVersion = 2, steps = mapOf(1 to { _: JsonObject -> fail() })),
+        )
+        val saved = currentCodec.encode(emptyList(), emptyList(), RECORDING)
+        val valid = JsonPrimitive(2)
+
+        MALFORMED_VERSIONS.forEach { (description, version) ->
+            val stateFailure = assertFailsWith<PersistenceVersionException>(description) { codec.decode(saved.withVersions(state = version, history = valid)) }
+            val historyFailure = assertFailsWith<PersistenceVersionException>(description) { codec.decode(saved.withVersions(state = valid, history = version)) }
+
+            assertEquals(STATE_FORMAT, stateFailure.formatName, description)
+            assertEquals(HISTORY_FORMAT, historyFailure.formatName, description)
+        }
+    }
+
+    /** 後面的步驟失敗時，讀取以那個錯誤結束，不回傳只升級一半的狀態。 */
+    @Test
+    fun `a failing later step stops the load with its cause`() {
+        val trace = mutableListOf<String>()
+        val codec = codec(
+            migrationRegistry = PersistenceMigrationRegistry(
+                currentVersion = 3,
+                migrations = mapOf(
+                    1 to PersistenceMigration { state -> state.also { trace += "state 1" } },
+                    2 to PersistenceMigration { throw StepFailure() },
+                ),
+            ),
+        )
+
+        assertFailsWith<StepFailure> { codec.decode(currentCodec.encode(emptyList(), emptyList(), RECORDING)) }
+        assertEquals(listOf("state 1"), trace)
     }
 
     /** 用目前內建升級鏈寫出存檔的 codec。 */
@@ -128,6 +228,32 @@ class AuthoritativeStatePersistenceMigrationTest {
     }
 
     /**
+     * 改寫存檔的封套版本與歷史記錄快照版本。
+     *
+     * @param state 封套的 schema version 欄位值；null 時移除欄位。
+     * @param history 歷史記錄快照的版本欄位值；null 時移除欄位。
+     * @return 改寫後的存檔文字。
+     */
+    private fun String.withVersions(state: JsonElement?, history: JsonElement?): String {
+        val document = Json.parseToJsonElement(this).jsonObject
+        val recording = document.getValue("state").jsonObject.getValue(RECORDING_KEY).jsonObject
+        val editedRecording = if (history == null) recording - HISTORY_VERSION_KEY else recording + (HISTORY_VERSION_KEY to history)
+        val editedState = JsonObject(document.getValue("state").jsonObject + (RECORDING_KEY to JsonObject(editedRecording)))
+        val envelope = document + ("state" to editedState)
+        return JsonObject(if (state == null) envelope - STATE_VERSION_KEY else envelope + (STATE_VERSION_KEY to state)).toString()
+    }
+
+    /**
+     * 不該被執行的步驟。
+     *
+     * @return 不會回傳。
+     */
+    private fun fail(): Nothing = throw AssertionError("No step may run")
+
+    /** 測試中升級步驟丟出的錯誤。 */
+    private class StepFailure : RuntimeException("step failed")
+
+    /**
      * 把欄位改名，保留其他欄位。
      *
      * @param from 原本的欄位名稱。
@@ -152,6 +278,36 @@ class AuthoritativeStatePersistenceMigrationTest {
 
         /** 假的舊版中待寫事件的欄位名稱。 */
         const val OLD_EVENTS_KEY = "pending"
+
+        /** 假的更舊版本中歷史記錄快照的欄位名稱。 */
+        const val OLDEST_RECORDING_KEY = "recordingV1"
+
+        /** 假的更舊版本中待寫事件的欄位名稱。 */
+        const val OLDEST_EVENTS_KEY = "pendingV1"
+
+        /** 封套記錄版本的欄位名稱。 */
+        const val STATE_VERSION_KEY = "schemaVersion"
+
+        /** 歷史記錄快照記錄版本的欄位名稱。 */
+        const val HISTORY_VERSION_KEY = "formatVersion"
+
+        /** 權威狀態在錯誤中的格式名稱。 */
+        const val STATE_FORMAT = "authoritative state"
+
+        /** 歷史記錄快照在錯誤中的格式名稱。 */
+        const val HISTORY_FORMAT = "history recording"
+
+        /** 讀不出有效版本的欄位內容；null 代表欄位不存在。 */
+        val MALFORMED_VERSIONS: List<Pair<String, JsonElement?>> = listOf(
+            "missing" to null,
+            "quoted" to JsonPrimitive("1"),
+            "zero" to JsonPrimitive(0),
+            "negative" to JsonPrimitive(-1),
+            "fraction" to JsonPrimitive(1.5),
+            "beyond Int" to JsonPrimitive(Long.MAX_VALUE),
+            "null" to JsonNull,
+            "object" to JsonObject(emptyMap()),
+        )
 
         /** 測試的對局 ID。 */
         val MATCH_ID: Uuid = Uuid.parse("00000000-0000-0000-0000-000000000001")

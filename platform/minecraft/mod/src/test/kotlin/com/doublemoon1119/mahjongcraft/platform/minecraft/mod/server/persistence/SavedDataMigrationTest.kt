@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.format.persistence.migration.ConsecutiveMigrations
+import com.doublemoon1119.mahjongcraft.format.persistence.migration.MalformedPersistenceSchemaVersionException
 import com.doublemoon1119.mahjongcraft.format.persistence.migration.UnsupportedPersistenceSchemaVersionException
 import com.doublemoon1119.mahjongcraft.format.persistence.state.AuthoritativeStatePersistenceCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadataCodec
@@ -22,6 +23,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.uuid.Uuid
@@ -139,6 +141,154 @@ class SavedDataMigrationTest {
         assertEquals(emptyMap(), MahjongPlayerIdentitySavedData.fromNbt(saved, migrations).snapshot())
     }
 
+    /** 外層 NBT 從第 1 版經過兩步升級，每一步只執行一次；傳入的 NBT 不被改動。 */
+    @Test
+    fun `an older wrapper runs every step once without touching its input`() {
+        val trace = mutableListOf<Int>()
+        val saved = savedWith(room).apply {
+            putInt(MahjongAuthoritativeSavedData.NBT_KEY_VERSION, 1)
+            rename(from = MahjongAuthoritativeSavedData.NBT_KEY_STATE, to = OLDEST_STATE_KEY)
+        }
+        val before = saved.copy()
+        val migrations = ConsecutiveMigrations<CompoundTag>(
+            formatName = "authoritative saved data",
+            currentVersion = 3,
+            steps = mapOf(
+                1 to { nbt -> nbt.apply { rename(from = OLDEST_STATE_KEY, to = OLD_STATE_KEY) }.also { trace += 1 } },
+                2 to { nbt -> nbt.apply { rename(from = OLD_STATE_KEY, to = MahjongAuthoritativeSavedData.NBT_KEY_STATE) }.also { trace += 2 } },
+            ),
+        )
+
+        val restored = MahjongAuthoritativeSavedData.fromNbt(saved, codec, testCharacterRegistry(), migrations, AiCharacterMetadataCodec())
+
+        assertEquals(snapshot(room), restored.snapshot)
+        assertEquals(listOf(1, 2), trace)
+        assertEquals(before, saved)
+    }
+
+    /** 外層 NBT 後面的升級步驟失敗時，讀取以那個錯誤結束，傳入的 NBT 不被改動。 */
+    @Test
+    fun `a failing wrapper step stops the load and leaves its input`() {
+        val saved = savedWith(room).apply { putInt(MahjongAuthoritativeSavedData.NBT_KEY_VERSION, 1) }
+        val before = saved.copy()
+        val migrations = ConsecutiveMigrations<CompoundTag>(
+            formatName = "authoritative saved data",
+            currentVersion = 3,
+            steps = mapOf(
+                1 to { nbt -> nbt.apply { remove(MahjongAuthoritativeSavedData.NBT_KEY_STATE) } },
+                2 to { _ -> throw StepFailure() },
+            ),
+        )
+
+        assertFailsWith<StepFailure> { MahjongAuthoritativeSavedData.fromNbt(saved, codec, testCharacterRegistry(), migrations, AiCharacterMetadataCodec()) }
+        assertEquals(before, saved)
+    }
+
+    /** 外層版本不是整數標籤時不當成任何版本讀取。 */
+    @Test
+    fun `a wrapper whose version is not an int tag is refused`() {
+        val saved = savedWith(room).apply { putShort(MahjongAuthoritativeSavedData.NBT_KEY_VERSION, MahjongAuthoritativeSavedData.FORMAT_VERSION.toShort()) }
+
+        assertFailsWith<IllegalArgumentException> { MahjongAuthoritativeSavedData.fromNbt(saved, codec, testCharacterRegistry()) }
+    }
+
+    /** 角色區段的版本加了引號時只隔離角色資料：牌局照常載入，角色區段原樣寫回。 */
+    @Test
+    fun `a character section with a quoted version keeps the match and its raw bytes`() {
+        val saved = savedWith(room).apply {
+            editCharacters { characters -> JsonObject(characters + ("formatVersion" to JsonPrimitive(AiCharacterMetadataCodec.FORMAT_VERSION.toString()))) }
+        }
+        val original = saved.getByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS)
+
+        val restored = MahjongAuthoritativeSavedData.fromNbt(saved, codec, testCharacterRegistry())
+
+        val failure = assertIs<MalformedPersistenceSchemaVersionException>(restored.characterDataFailure)
+        assertEquals("AI character metadata", failure.formatName)
+        assertEquals(snapshot(room), restored.snapshot)
+        assertContentEquals(original, restored.writeData(CompoundTag()).getByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS))
+    }
+
+    /** 角色區段第一步成功、第二步失敗時只隔離角色資料：失敗原因保留，牌局照常載入，角色區段原樣寫回。 */
+    @Test
+    fun `a failing later character step keeps the match and its raw bytes`() {
+        val saved = savedWith(room).apply {
+            editCharacters { characters -> JsonObject(characters + ("formatVersion" to JsonPrimitive(1))) }
+        }
+        val original = saved.getByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS)
+        val trace = mutableListOf<Int>()
+        val characterCodec = AiCharacterMetadataCodec(
+            migrations = ConsecutiveMigrations(
+                formatName = "AI character metadata",
+                currentVersion = 3,
+                steps = mapOf(
+                    1 to { characters: JsonObject -> JsonObject(characters - "selections").also { trace += 1 } },
+                    2 to { _: JsonObject -> throw StepFailure() },
+                ),
+            ),
+        )
+
+        val restored = MahjongAuthoritativeSavedData.fromNbt(saved, codec, testCharacterRegistry(), MahjongAuthoritativeSavedData.builtInMigrations(), characterCodec)
+
+        assertIs<StepFailure>(restored.characterDataFailure)
+        assertEquals(listOf(1), trace)
+        assertEquals(snapshot(room), restored.snapshot)
+        assertContentEquals(original, restored.writeData(CompoundTag()).getByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS))
+    }
+
+    /** 身分索引從第 1 版經過兩步升級，每一步只執行一次；已是目前版本時不執行任何一步。傳入的 NBT 都不被改動。 */
+    @Test
+    fun `an identity index runs every missing step once without touching its input`() {
+        val playerId = UUID.fromString("00000000-0000-0000-0000-000000000003")
+        val current = MahjongPlayerIdentitySavedData.create().apply { remember(playerId, "Steve") }.writeData(CompoundTag()).apply {
+            putInt(IDENTITY_VERSION_KEY, 3)
+        }
+        val oldest = current.copy().apply {
+            putInt(IDENTITY_VERSION_KEY, 1)
+            rename(from = IDENTITY_ENTRIES_KEY, to = OLDEST_IDENTITY_ENTRIES_KEY)
+        }
+        val before = oldest.copy()
+        val trace = mutableListOf<Int>()
+        val migrations = ConsecutiveMigrations<CompoundTag>(
+            formatName = "player identity index",
+            currentVersion = 3,
+            steps = mapOf(
+                1 to { nbt -> nbt.apply { rename(from = OLDEST_IDENTITY_ENTRIES_KEY, to = OLD_IDENTITY_ENTRIES_KEY) }.also { trace += 1 } },
+                2 to { nbt -> nbt.apply { rename(from = OLD_IDENTITY_ENTRIES_KEY, to = IDENTITY_ENTRIES_KEY) }.also { trace += 2 } },
+            ),
+        )
+
+        assertEquals(mapOf(playerId to "Steve"), MahjongPlayerIdentitySavedData.fromNbt(oldest, migrations).snapshot())
+        assertEquals(listOf(1, 2), trace)
+        assertEquals(before, oldest)
+        assertEquals(mapOf(playerId to "Steve"), MahjongPlayerIdentitySavedData.fromNbt(current, migrations).snapshot())
+        assertEquals(listOf(1, 2), trace)
+    }
+
+    /** 身分索引的升級步驟改了內容後失敗時，當成空索引，傳入的 NBT 不被改動。 */
+    @Test
+    fun `a failing identity step leaves an empty index and its input`() {
+        val saved = MahjongPlayerIdentitySavedData.create().apply { remember(UUID.randomUUID(), "Steve") }.writeData(CompoundTag()).apply {
+            putInt(IDENTITY_VERSION_KEY, 1)
+        }
+        val before = saved.copy()
+        val migrations = ConsecutiveMigrations<CompoundTag>(
+            formatName = "player identity index",
+            currentVersion = 2,
+            steps = mapOf(
+                pair = 1 to { nbt ->
+                    nbt.getList(IDENTITY_ENTRIES_KEY, Tag.TAG_COMPOUND.toInt()).getCompound(0).putString("Name", "Alex")
+                    throw StepFailure()
+                },
+            ),
+        )
+
+        val restored = MahjongPlayerIdentitySavedData.fromNbt(saved, migrations)
+
+        assertEquals(emptyMap(), restored.snapshot())
+        assertFalse(restored.isDirty)
+        assertEquals(before, saved)
+    }
+
     /** 權威牌局 codec。 */
     private val codec = AuthoritativeStatePersistenceCodec(
         registries = bundledPersistenceRegistries(),
@@ -189,10 +339,19 @@ class SavedDataMigrationTest {
         putByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS, edit(characters).toString().encodeToByteArray())
     }
 
+    /** 測試中升級步驟丟出的錯誤。 */
+    private class StepFailure : RuntimeException("step failed")
+
     /** 測試用的欄位名稱與 ID。 */
     private companion object {
         /** 假的舊版中牌局區段的欄位名稱。 */
         const val OLD_STATE_KEY = "match_state"
+
+        /** 假的更舊版本中牌局區段的欄位名稱。 */
+        const val OLDEST_STATE_KEY = "state_v1"
+
+        /** 假的更舊版本中身分索引項目的欄位名稱。 */
+        const val OLDEST_IDENTITY_ENTRIES_KEY = "NamesV1"
 
         /** 假的舊版中角色選擇的欄位名稱。 */
         const val OLD_SELECTIONS_KEY = "picks"

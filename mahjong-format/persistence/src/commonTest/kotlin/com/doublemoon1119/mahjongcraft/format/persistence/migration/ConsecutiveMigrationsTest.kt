@@ -7,7 +7,6 @@ import kotlinx.serialization.json.put
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertSame
 
 /** 升級鏈的版本檢查與逐步執行。 */
 class ConsecutiveMigrationsTest {
@@ -107,15 +106,21 @@ class ConsecutiveMigrationsTest {
         )
     }
 
-    /** 讀不到整數版本的 JSON 原樣回傳，交給之後的解碼回報格式錯誤。 */
+    /** 版本欄位不存在或不是不加引號的整數時拒絕，不執行任何一步，錯誤記下欄位原本的內容。 */
     @Test
-    fun `JSON without a readable version is returned unchanged`() {
-        val chain = ConsecutiveMigrations<JsonObject>(formatName = "test", currentVersion = 2)
+    fun `JSON without an integer version is refused`() {
+        val chain = ConsecutiveMigrations<JsonObject>(formatName = "test", currentVersion = 2, steps = mapOf(1 to { _ -> fail() }))
         val missing = buildJsonObject { put("other", 1) }
-        val text = buildJsonObject { put("version", JsonPrimitive("1")) }
+        val quoted = buildJsonObject { put("version", JsonPrimitive("1")) }
+        val fraction = buildJsonObject { put("version", 1.5) }
 
-        assertSame(missing, chain.migrateJson(missing, versionKey = "version"))
-        assertSame(text, chain.migrateJson(text, versionKey = "version"))
+        val missingFailure = assertFailsWith<MalformedPersistenceSchemaVersionException> { chain.migrateJson(missing, versionKey = "version") }
+        val quotedFailure = assertFailsWith<MalformedPersistenceSchemaVersionException> { chain.migrateJson(quoted, versionKey = "version") }
+        val fractionFailure = assertFailsWith<MalformedPersistenceSchemaVersionException> { chain.migrateJson(fraction, versionKey = "version") }
+
+        assertEquals(listOf("test", "version", null), listOf(missingFailure.formatName, missingFailure.versionKey, missingFailure.rawValue))
+        assertEquals("\"1\"", quotedFailure.rawValue)
+        assertEquals("1.5", fractionFailure.rawValue)
     }
 
     /**

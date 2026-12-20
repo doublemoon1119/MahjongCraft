@@ -92,7 +92,8 @@ class MahjongPlayerIdentitySavedData private constructor(
         fun fromNbt(nbt: CompoundTag): MahjongPlayerIdentitySavedData = fromNbt(nbt, builtInMigrations())
 
         /**
-         * 以指定的升級鏈載入身分索引。舊版先升級到目前版本；較新或無法升級的版本回傳空索引。
+         * 以指定的升級鏈載入身分索引。舊版先升級到目前版本；較新、無法升級或升級步驟失敗時回傳空索引。
+         * 升級在複本上進行，傳入的 NBT 不會被改動。
          *
          * @param saved Minecraft 讀出的身分索引 NBT。
          * @param migrations 身分索引的升級鏈。
@@ -107,6 +108,9 @@ class MahjongPlayerIdentitySavedData private constructor(
                 migrations.migrateNbt(saved, NBT_KEY_VERSION)
             } catch (unsupported: PersistenceVersionException) {
                 logger.error("Ignoring player identity index: {}", unsupported.message)
+                return create()
+            } catch (failed: Exception) {
+                logger.error("Ignoring player identity index because upgrading it failed", failed)
                 return create()
             }
             if (!nbt.contains(NBT_KEY_ENTRIES, Tag.TAG_LIST.toInt())) {
