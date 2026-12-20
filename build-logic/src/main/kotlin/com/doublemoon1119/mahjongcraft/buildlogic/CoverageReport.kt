@@ -9,7 +9,7 @@ import org.gradle.kotlin.dsl.configure
 internal const val COVERAGE_PROPERTY: String = "mahjongcraftCoverage"
 
 /** Kover 的 plugin ID。 */
-private const val KOVER_PLUGIN_ID: String = "org.jetbrains.kotlinx.kover"
+internal const val KOVER_PLUGIN_ID: String = "org.jetbrains.kotlinx.kover"
 
 /** 根專案列出要合併的模組所用的 Kover 設定名稱。 */
 private const val KOVER_CONFIGURATION: String = "kover"
@@ -55,7 +55,7 @@ fun Project.registerCoverageAggregate() {
  * @return 開啟時為 true。
  * @throws GradleException [COVERAGE_PROPERTY] 不是 `true` 或 `false`。
  */
-private fun Project.coverageEnabled(): Boolean = coverageEnabled(providers.gradleProperty(COVERAGE_PROPERTY).orNull)
+internal fun Project.coverageEnabled(): Boolean = coverageEnabled(providers.gradleProperty(COVERAGE_PROPERTY).orNull)
 
 /**
  * 解析是否開啟覆蓋率量測。

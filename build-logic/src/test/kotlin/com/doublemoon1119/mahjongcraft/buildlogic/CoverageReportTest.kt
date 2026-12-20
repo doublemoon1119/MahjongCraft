@@ -5,6 +5,7 @@ import org.gradle.testkit.runner.GradleRunner
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -15,6 +16,7 @@ import kotlin.test.assertTrue
  * - 沒有開關時不套用 Kover，平常的建置不出現 Kover 的任務。
  * - 開啟時根專案合併各 Kotlin 模組，測試輔助模組除外。
  * - 合併報告不列入 debug 套件的類別。
+ * - 量測的執行任務跑過的程式併入合併報告；沒有執行時報告照常產生。
  */
 class CoverageReportTest {
     /** 沒有指定或指定為 false 時不量測，指定為 true 時量測。 */
@@ -65,6 +67,105 @@ class CoverageReportTest {
 
         assertTrue(report.contains("com/doublemoon1119/mahjongcraft/app/Released"), report)
         assertFalse(report.contains("DebugTool"), report)
+    }
+
+    /**
+     * 量測的執行任務跑過的發布程式併入合併報告，debug 程式不列入。同一份設定下沒有執行那個任務時，報告照常產生；之後只產生
+     * 報告時，不算進先前執行留下的紀錄。每次都以 configuration cache 執行。
+     */
+    @Test
+    fun `a measured run joins the merged report`() = withFixture { root ->
+        val sources = root.resolve("app/src/main/kotlin/com/doublemoon1119/mahjongcraft/app")
+        sources.resolve("debug").mkdirs()
+        sources.resolve("Released.kt").writeText(
+            "package com.doublemoon1119.mahjongcraft.app\n\nclass Released {\n    fun touch() = 1\n}\n",
+        )
+        sources.resolve("debug/DebugTool.kt").writeText("package com.doublemoon1119.mahjongcraft.app.debug\n\nclass DebugTool\n")
+        sources.resolve("Main.kt").writeText(
+            "package com.doublemoon1119.mahjongcraft.app\n\nfun main() {\n    Released().touch()\n    com.doublemoon1119.mahjongcraft.app.debug.DebugTool()\n}\n",
+        )
+        writeAppBuild(
+            root = root,
+            run = """
+            tasks.register<JavaExec>("runApp") {
+                classpath = sourceSets["main"].runtimeClasspath
+                mainClass.set("com.doublemoon1119.mahjongcraft.app.MainKt")
+            }
+            """,
+        )
+        val report = root.resolve("build/reports/kover/report.xml")
+
+        runner(root, ":koverXmlReport", "-P$COVERAGE_PROPERTY=true", "--configuration-cache").build()
+        assertEquals(0, coveredLines(report.readText(), "com/doublemoon1119/mahjongcraft/app/Released"))
+
+        runner(root, ":app:runApp", ":koverXmlReport", "-P$COVERAGE_PROPERTY=true", "--configuration-cache").build()
+        val measured = report.readText()
+        assertTrue(coveredLines(measured, "com/doublemoon1119/mahjongcraft/app/Released") > 0, measured)
+        assertFalse(measured.contains("DebugTool"), measured)
+
+        runner(root, ":koverXmlReport", "-P$COVERAGE_PROPERTY=true", "--configuration-cache").build()
+        val reportOnly = report.readText()
+        assertEquals(0, coveredLines(reportOnly, "com/doublemoon1119/mahjongcraft/app/Released"), reportOnly)
+    }
+
+    /** 沒有開關時，執行任務不帶量測 agent。 */
+    @Test
+    fun `runs carry no agent without the switch`() = withFixture { root ->
+        writeAppBuild(
+            root = root,
+            run = """
+            tasks.register<JavaExec>("runApp") {
+                mainClass.set("Unused")
+            }
+            """,
+            after = """
+            tasks.register("printRunArguments") {
+                val run = tasks.named<JavaExec>("runApp")
+                doLast { println("run arguments: " + run.get().allJvmArgs.filter { it.startsWith("-javaagent") }) }
+            }
+            """,
+        )
+
+        val output = runner(root, ":app:printRunArguments").build().output
+
+        assertTrue(output.contains("run arguments: []"), output)
+    }
+
+    /**
+     * 改寫 `:app` 的建置檔：套用 Kotlin JVM convention、登記執行任務並量測它。
+     *
+     * @param root fixture 根目錄。
+     * @param run 登記執行任務 `runApp` 的內容。
+     * @param after 量測之後再加入的內容。
+     */
+    private fun writeAppBuild(root: File, run: String, after: String = "") {
+        root.resolve("app/build.gradle.kts").writeText(
+            text = listOf(
+                "import com.doublemoon1119.mahjongcraft.buildlogic.measureRunCoverage",
+                "",
+                "plugins {",
+                "    id(\"mahjongcraft.kotlin-jvm\")",
+                "}",
+                run.trimIndent(),
+                "measureRunCoverage(\"runApp\")",
+                after.trimIndent(),
+            ).joinToString(separator = "\n", postfix = "\n"),
+        )
+    }
+
+    /**
+     * 讀出 Kover XML 報告中一個類別涵蓋到的行數。
+     *
+     * @param report XML 報告內容。
+     * @param className 以斜線分隔的類別名稱。
+     * @return 涵蓋到的行數。報告沒有這個類別時拋出。
+     */
+    private fun coveredLines(report: String, className: String): Int {
+        val start = report.indexOf("<class name=\"$className\"")
+        check(start >= 0) { "Class $className is not in the report" }
+        val block = report.substring(start, report.indexOf("</class>", start))
+        val counter = Regex("""<counter type="LINE" missed="\d+" covered="(\d+)"/>""").findAll(block).last()
+        return counter.groupValues[1].toInt()
     }
 
     /** 開關的值不是 true 或 false 時建置失敗。 */

@@ -141,8 +141,21 @@
 
   The reports are written to `build/reports/kover/html/index.html` and `build/reports/kover/report.xml`. Use the
   root task paths: a bare `koverHtmlReport` also writes a report for every module.
-- Coverage is measured on the JVM, the only target of the core modules. Debug and example modules are included;
-  the HTML report lists them under their own packages.
+- Coverage is measured on the JVM; tests run on other platforms, such as wasmJs, are not measured.
+- The root report leaves out debug code: every class in a package with a `debug` segment, which is where the
+  debug modules keep their code. Their tests still run with coverage, so released code they reach still counts.
+  Example code stays in the report under `com.doublemoon1119.mahjongcraft.example`.
+- In-game runs are measured too when they run in the same Gradle invocation as the root report. With the switch,
+  every in-game run task carries the same agent, writes its record to `build/kover/runs/<task>.ic` when the game
+  exits, and the root report merges it with the unit tests. A report built without the run leaves out the record
+  an earlier run left behind. For example, on one target:
+
+  ```shell
+  ./gradlew autotestClient :koverHtmlReport --stacktrace "-PmahjongcraftCoverage=true" "-PmahjongcraftTarget=<target>" "-PmahjongcraftAutotest=true" "-PmahjongcraftAutotestAccelerate=true"
+  ```
+
+  This shows released code that not even the in-game tests reach. Mixin classes always show as not covered: their
+  code runs inside the Minecraft classes they change. Without the switch, and in CI, in-game runs carry no agent.
 - When targets of two Minecraft versions are built together, a class compiled from the shared source by both
   version modules appears once, covered if either version's tests ran it. Build one target to see a single
   version.
