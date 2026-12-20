@@ -50,8 +50,8 @@ class ExamplePairingMultiChoiceSubmissionTest {
         }
         val submitted = draft.copy(ruleConfig = table.networkRoundTrip(draft.ruleConfig))
         val accepted = assertIs<RoomConfigSubmission.Result.Accepted>(RoomConfigSubmission.review(submitted, current, presentations, modules))
-        assertIs<Outcome.Success<Unit>>(table.updateConfig(accepted.config))
-        val updated = assertNotNull(table.roomConfig())
+        val updated = assertIs<Outcome.Success<GameConfig>>(table.updateConfig(accepted.config)).value
+        assertEquals(updated, table.roomConfig())
         assertEquals(selectedIds, (field.read(updated) as GameConfigPresentationValue.MultiChoiceValue).optionIds)
 
         table.saveAndReload()

@@ -100,9 +100,9 @@ class ExtensionTestTable private constructor(
      * 房主更新房間設定，走正式的房間用例。
      *
      * @param config 新的設定。
-     * @return 成功或房間拒絕的原因，例如設定不適合目前的玩家人數。
+     * @return 房間實際套用的設定，或房間拒絕的原因，例如設定不適合目前的玩家人數。
      */
-    suspend fun updateConfig(config: GameConfig): Outcome<Unit, ApplicationError> = session.updateConfig(venueId, hostId, config).withoutValue()
+    suspend fun updateConfig(config: GameConfig): Outcome<GameConfig, ApplicationError> = session.updateConfig(venueId, hostId, config)
 
     /**
      * 房主開局，走正式的開局用例。場次識別碼依建立順序固定，種子固定為建立時的種子。

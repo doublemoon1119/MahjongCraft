@@ -47,7 +47,7 @@ class ExamplePairingPublicApiIntegrationTest {
             val before = table.roomConfig()
             val update = table.updateConfig(GameConfig(ExamplePairingRuleConfig(wallTileValues = selectedValues)))
             if (accepted) {
-                assertIs<Outcome.Success<Unit>>(update)
+                assertEquals(table.roomConfig(), assertIs<Outcome.Success<GameConfig>>(update).value)
                 assertIs<Outcome.Success<Unit>>(table.start(seatOrder = table.playerIds()))
                 val state = assertNotNull(table.game()).tableState
                 assertEquals(playerCount, state.players.size)

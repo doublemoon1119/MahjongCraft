@@ -8,7 +8,10 @@ import com.doublemoon1119.mahjongcraft.logic.judgment.HandValueContextCalculator
 import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionValidator
 import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenCalculator
 import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenResult
+import com.doublemoon1119.mahjongcraft.logic.module.AutomaticControlPolicy
+import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.logic.module.ExhaustiveDrawSettlementResult
+import com.doublemoon1119.mahjongcraft.logic.module.LegalActionAutomaticControlPolicy
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.PointPotCollection
 import com.doublemoon1119.mahjongcraft.logic.module.WinResolutionResult
@@ -24,6 +27,7 @@ import kotlin.uuid.Uuid
  *
  * - 自摸時其他每位玩家各付 [MinimalTestRuleConfig.paymentPerPlayer]。
  * - 牌山摸完時流局，不移動分數。
+ * - 開啟 [MinimalTestRuleConfig.forcesDrawnTileDiscard] 時，每位玩家都被強制自動摸切；能自摸時仍可自摸。
  *
  * @property id 規則模組識別碼。
  * @property config 規則設定。
@@ -37,6 +41,12 @@ internal class MinimalTestRuleModule(
     override fun createWallFactory(playerCount: Int): TileWallFactory = MinimalTestWallFactory
 
     override fun createDiscardPile(): DiscardPile<*> = MinimalTestDiscardPile()
+
+    override fun getSupportedAutomaticControlIds(): Set<String> = setOf(BuiltInAutomaticControlIds.AUTO_TSUMOGIRI)
+
+    override fun createAutomaticControlPolicy(): AutomaticControlPolicy = LegalActionAutomaticControlPolicy
+
+    override fun forcedAutomaticControlIds(tableState: TableState, player: MahjongPlayer): Set<String> = if (config.forcesDrawnTileDiscard) setOf(BuiltInAutomaticControlIds.AUTO_TSUMOGIRI) else emptySet()
 
     override fun createShantenCalculator(): ShantenCalculator = MinimalTestShantenCalculator
 

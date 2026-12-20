@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.abort.GameAbortEffects
 import com.doublemoon1119.mahjongcraft.flow.server.game.action.GameActionCommandMapper
 import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AiDecisionExecutor
 import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AiTurnDriver
+import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AutomaticDecisionDriver
 import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AutomaticGameCommandResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.automation.ForcedAutoPlayDriver
 import com.doublemoon1119.mahjongcraft.flow.server.game.automation.RuleDecisionAiDriver
@@ -27,6 +28,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.command.GameDecisionTime
 import com.doublemoon1119.mahjongcraft.flow.server.game.command.GameFlowCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.game.command.HumanCommandObserver
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaims
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.AutomaticDecisionEvaluator
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.EndContinuationPresentationWaitUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionAuthorityResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionAvailabilityService
@@ -198,7 +200,14 @@ class HeadlessFlowSession(
                 ids = ids,
             ),
         )
-        decisionTimers = GameDecisionTimerManager(gameRepository, GameDecisionAuthorityResolver(), PlayerDecisionTimerFactory(clock), clock)
+        // 規則強制的自動操作（例如和牌後鎖牌只能摸切）也要停掉決策計時，並由自動推進代為執行，與正式伺服器相同。
+        val automaticDecisions = AutomaticDecisionEvaluator(moduleRegistry, visibilityPolicy, actionContexts)
+        decisionTimers = GameDecisionTimerManager(
+            gameRepository = gameRepository,
+            authorityResolver = GameDecisionAuthorityResolver(actionContexts, automaticDecisions),
+            timerFactory = PlayerDecisionTimerFactory(clock),
+            clock = clock,
+        )
         decisionAvailability = GameDecisionAvailabilityService(busy, decisionTimers, NoOpVenueSynchronizer())
         decisionTimeouts = GameDecisionTimeoutService(
             timerManager = decisionTimers,
@@ -303,7 +312,7 @@ class HeadlessFlowSession(
             forcedAutoPlayDriver = ForcedAutoPlayDriver(
                 commandResolver = AutomaticGameCommandResolver(moduleRegistry),
             ),
-            automaticDecisionDriver = null,
+            automaticDecisionDriver = AutomaticDecisionDriver(automaticDecisions, commandMapper, actionContexts),
             decisionAvailabilityService = decisionAvailability,
             presentationBusyGate = busy,
             abortGameUseCase = abortGame,

@@ -15,6 +15,7 @@ import kotlinx.serialization.Serializable
  * @property roundCount 整場的局數。
  * @property paymentPerPlayer 自摸時每位其他玩家支付的點數。
  * @property initialScore 每位玩家的起始分數。
+ * @property forcesDrawnTileDiscard 規則是否替每位玩家強制打開自動摸切。
  */
 @Serializable
 @SerialName(MinimalTestRuleIds.RULE_CONFIG)
@@ -22,6 +23,7 @@ internal data class MinimalTestRuleConfigDto(
     val roundCount: Int,
     val paymentPerPlayer: Int,
     val initialScore: Int,
+    val forcesDrawnTileDiscard: Boolean,
 ) : MahjongRuleConfigDto
 
 /**
@@ -58,8 +60,8 @@ internal fun registerMinimalTestNetworkDtos(registries: NetworkDtoRegistrars) {
             domainClass = MinimalTestRuleConfig::class,
             dtoClass = MinimalTestRuleConfigDto::class,
             serializer = MinimalTestRuleConfigDto.serializer(),
-            toDto = { MinimalTestRuleConfigDto(roundCount = it.roundCount, paymentPerPlayer = it.paymentPerPlayer, initialScore = it.initialScore) },
-            toDomain = { MinimalTestRuleConfig(roundCount = it.roundCount, paymentPerPlayer = it.paymentPerPlayer, initialScore = it.initialScore) },
+            toDto = { MinimalTestRuleConfigDto(roundCount = it.roundCount, paymentPerPlayer = it.paymentPerPlayer, initialScore = it.initialScore, forcesDrawnTileDiscard = it.forcesDrawnTileDiscard) },
+            toDomain = { MinimalTestRuleConfig(roundCount = it.roundCount, paymentPerPlayer = it.paymentPerPlayer, initialScore = it.initialScore, forcesDrawnTileDiscard = it.forcesDrawnTileDiscard) },
         ),
     )
     registries.scoreConfig.register(
