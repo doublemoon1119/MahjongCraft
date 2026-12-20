@@ -7,6 +7,7 @@ import java.io.File
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.file.FileCollection
+import org.gradle.api.file.FileTree
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.create
 import org.gradle.kotlin.dsl.getByType
@@ -47,6 +48,21 @@ class PublicApiAbiPlugin : Plugin<Project> {
 }
 
 /**
+ * 一個模組的 JVM ABI 傾印檔。公開 API 的引用檢查與使用檢查讀取 class 檔，都只對照 JVM 的傾印，經由這裡取得。
+ *
+ * @param moduleDirectory 模組目錄。
+ * @return 模組 [ABI_DUMP_DIRECTORY] 中的 JVM 傾印，不含 klib 傾印。
+ */
+private fun Project.jvmAbiDumps(moduleDirectory: File): FileTree =
+    fileTree(moduleDirectory.resolve(ABI_DUMP_DIRECTORY)) { include(JVM_ABI_DUMP_PATTERN).exclude(KLIB_ABI_DUMP_PATTERN) }
+
+/** JVM 的 ABI 傾印檔名。 */
+private const val JVM_ABI_DUMP_PATTERN: String = "*.api"
+
+/** 多平台 klib 的 ABI 傾印檔名；同樣以 `.api` 結尾，但格式不同，不列入。 */
+private const val KLIB_ABI_DUMP_PATTERN: String = "*.klib.api"
+
+/**
  * 註冊公開 API 引用檢查並接到 `check`。
  *
  * @param mainClasses 取得主要程式 class 檔目錄；在任務設定時才呼叫，build script 宣告的 Kotlin target 已經建立。
@@ -55,8 +71,8 @@ private fun Project.registerPublicApiReferenceCheck(mainClasses: () -> FileColle
     val verify = tasks.register("verifyPublicApiReferences", VerifyPublicApiReferencesTask::class.java) {
         group = "verification"
         description = "Verifies that protected public API signatures reference only protected types."
-        ownAbiDumps.from(fileTree(layout.projectDirectory.dir(ABI_DUMP_DIRECTORY)) { include("*.api") })
-        allAbiDumps.from(provider { abiDumpModuleDirectories().map { dir -> fileTree(dir.resolve(ABI_DUMP_DIRECTORY)) { include("*.api") } } })
+        ownAbiDumps.from(jvmAbiDumps(projectDir))
+        allAbiDumps.from(provider { abiDumpModuleDirectories().map(::jvmAbiDumps) })
         classesDirectories.from(provider { mainClasses() })
         referencePackagePrefix.set(PUBLIC_API_REFERENCE_PREFIX)
     }
@@ -77,7 +93,7 @@ internal fun Project.registerExtensionSidePublicApiUsageCheck(mainClasses: () ->
     val verify = tasks.register("verifyPublicApiUsage", VerifyPublicApiUsageTask::class.java) {
         group = "verification"
         description = "Verifies that extension-side code uses only MahjongCraft types protected as public API."
-        allAbiDumps.from(provider { abiDumpModuleDirectories().map { dir -> fileTree(dir.resolve(ABI_DUMP_DIRECTORY)) { include("*.api") } } })
+        allAbiDumps.from(provider { abiDumpModuleDirectories().map(::jvmAbiDumps) })
         classesDirectories.from(provider { mainClasses() })
         referencePackagePrefix.set(PUBLIC_API_REFERENCE_PREFIX)
         this.allowedPackagePrefixes.set(allowedPackagePrefixes)

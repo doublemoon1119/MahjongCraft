@@ -9,6 +9,7 @@ import org.gradle.api.tasks.testing.junitplatform.JUnitPlatformOptions
 import org.gradle.kotlin.dsl.create
 import org.gradle.kotlin.dsl.register
 import org.gradle.kotlin.dsl.withType
+import org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest
 
 /**
  * 比對與更新已提交的格式檔：存檔與網路格式的結構檔與標準範例。
@@ -33,6 +34,13 @@ class FormatContractsPlugin : Plugin<Project> {
         tasks.withType<Test>().configureEach {
             // 路徑本身不影響測試結果，因此在執行前才設定，不列為任務輸入；資料夾內容另外登記為輸入。
             doFirst { (this as Test).environment(DIRECTORY_VARIABLE, directory.get().asFile.absolutePath) }
+            inputs.files(formatContractFiles(formatContracts))
+                .withPropertyName("formatContracts")
+                .withPathSensitivity(PathSensitivity.RELATIVE)
+        }
+        // wasmJs 檢查目標的測試在 Node 上執行，同樣比對格式檔；更新格式檔只由 JVM 測試負責。
+        tasks.withType<KotlinJsTest>().configureEach {
+            doFirst { (this as KotlinJsTest).environment(DIRECTORY_VARIABLE, directory.get().asFile.absolutePath) }
             inputs.files(formatContractFiles(formatContracts))
                 .withPropertyName("formatContracts")
                 .withPathSensitivity(PathSensitivity.RELATIVE)

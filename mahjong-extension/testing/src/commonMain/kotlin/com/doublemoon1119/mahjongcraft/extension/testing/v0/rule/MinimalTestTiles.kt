@@ -15,7 +15,7 @@ private const val COPIES_PER_TILE = 4
 
 /** 依萬子點數排序；牌山之外的牌排在最後。 */
 internal object MinimalTestTileOrder : TileOrder {
-    override fun compare(first: Tile, second: Tile): Int = weight(first).compareTo(weight(second))
+    override fun compare(a: Tile, b: Tile): Int = weight(a).compareTo(weight(b))
 
     /** 牌面的排序權重。 */
     private fun weight(tile: Tile): Int = (tile as? Tile.Numeric)?.value ?: Int.MAX_VALUE

@@ -30,6 +30,8 @@ kotlinx-serialization = "1.11.0"
 # tomlDateTimeTypes。
 kotlinx-datetime = "0.8.0-0.6.x-compat"
 kotlinx-io = "0.9.3"
+# 只用在 wasmJs 檢查目標：WebCrypto 沒有同步的 HMAC。
+kotlincrypto-hmac-sha2 = "0.8.0"
 ktoml = "0.7.1"
 exposed = "1.6.2"
 sqlite-jdbc = "3.55.0.0"
@@ -78,6 +80,7 @@ kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 ktoml-core = { group = "com.akuleshov7", name = "ktoml-core", version.ref = "ktoml" }
 kotlinx-datetime = { group = "org.jetbrains.kotlinx", name = "kotlinx-datetime", version.ref = "kotlinx-datetime" }
 kotlinx-io = { group = "org.jetbrains.kotlinx", name = "kotlinx-io-core", version.ref = "kotlinx-io" }
+kotlincrypto-hmac-sha2 = { group = "org.kotlincrypto.macs", name = "hmac-sha2", version.ref = "kotlincrypto-hmac-sha2" }
 exposed-core = { group = "org.jetbrains.exposed", name = "exposed-core", version.ref = "exposed" }
 exposed-jdbc = { group = "org.jetbrains.exposed", name = "exposed-jdbc", version.ref = "exposed" }
 sqlite-jdbc = { group = "org.xerial", name = "sqlite-jdbc", version.ref = "sqlite-jdbc" }
@@ -101,6 +104,7 @@ mahjongcraft-base = { id = "mahjongcraft.base" }
 mahjongcraft-public-api-abi = { id = "mahjongcraft.public-api-abi" }
 mahjongcraft-format-contracts = { id = "mahjongcraft.format-contracts" }
 mahjongcraft-kotlin-multiplatform = { id = "mahjongcraft.kotlin-multiplatform" }
+mahjongcraft-wasm-check = { id = "mahjongcraft.wasm-check" }
 mahjongcraft-minecraft-mod = { id = "mahjongcraft.minecraft-mod" }
 mahjongcraft-minecraft-loader = { id = "mahjongcraft.minecraft-loader" }
 mahjongcraft-target-management = { id = "mahjongcraft.target-management" }

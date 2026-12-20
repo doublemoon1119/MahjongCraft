@@ -88,7 +88,7 @@ internal object RiichiClosedKanStructure {
      */
     private inline fun withGroup(counts: MutableMap<Tile, Int>, tiles: List<Tile>, search: () -> Int): Int {
         val required = tiles.groupingBy { it }.eachCount()
-        if (required.any { (tile, amount) -> counts.getOrDefault(tile, 0) < amount }) return 0
+        if (required.any { (tile, amount) -> (counts[tile] ?: 0) < amount }) return 0
         required.forEach { (tile, amount) -> counts[tile] = counts.getValue(tile) - amount }
         return try {
             search()

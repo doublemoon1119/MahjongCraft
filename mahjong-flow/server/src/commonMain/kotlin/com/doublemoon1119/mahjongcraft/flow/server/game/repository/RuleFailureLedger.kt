@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.repository
 
+import com.doublemoon1119.mahjongcraft.flow.common.concurrent.internal.synchronizedOn
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VersionedGame
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -82,7 +83,7 @@ internal class RuleFailureLedger private constructor(private val parent: RuleFai
      * @param failure 失敗。
      * @return 歸屬。沒有紀錄時為 null。
      */
-    private fun attributionOf(failure: Throwable): Attribution? = synchronized(this) { entries.firstOrNull { it.first === failure }?.second }
+    private fun attributionOf(failure: Throwable): Attribution? = synchronizedOn(this) { entries.firstOrNull { it.first === failure }?.second }
 
     /**
      * 寫入一個失敗的歸屬。
@@ -91,7 +92,7 @@ internal class RuleFailureLedger private constructor(private val parent: RuleFai
      * @param attribution 歸屬。
      * @param overwrite 已有紀錄時是否覆寫。
      */
-    private fun put(failure: Throwable, attribution: Attribution, overwrite: Boolean) = synchronized(this) {
+    private fun put(failure: Throwable, attribution: Attribution, overwrite: Boolean) = synchronizedOn(this) {
         val index = entries.indexOfFirst { it.first === failure }
         when {
             index < 0 -> entries += failure to attribution

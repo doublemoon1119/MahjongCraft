@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -43,7 +44,7 @@ class MahjongPlayerTest {
         assertEquals(0, player.score, "Initial score should be 0 by default.")
 
         // 驗證牌河是否已正確持有（透過工廠注入）
-        assert(player.discardPile is FakeDiscardPile)
+        assertIs<FakeDiscardPile>(player.discardPile)
     }
 
     /**

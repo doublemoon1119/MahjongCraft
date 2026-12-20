@@ -14,7 +14,7 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
  * 4. 尚未由台灣規則定義排序的擴充牌暫列於既有花牌之後。
  */
 object TaiwanTileOrder : TileOrder {
-    override fun compare(t1: Tile, t2: Tile): Int = getWeight(t1).compareTo(getWeight(t2))
+    override fun compare(a: Tile, b: Tile): Int = getWeight(a).compareTo(getWeight(b))
 
     /**
      * 取得牌的排序權重。

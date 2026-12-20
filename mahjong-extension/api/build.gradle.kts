@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.mahjongcraft.kotlin.multiplatform)
+    alias(libs.plugins.mahjongcraft.wasm.check)
     alias(libs.plugins.mahjongcraft.public.api.abi)
 }
 

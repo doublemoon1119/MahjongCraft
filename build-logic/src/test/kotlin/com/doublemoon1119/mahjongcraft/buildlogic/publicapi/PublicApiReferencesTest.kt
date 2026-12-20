@@ -51,6 +51,20 @@ class PublicApiReferencesTest {
         assertTrue(second.output.contains("Configuration cache entry reused"), second.output)
     }
 
+    /** 多平台模組旁的 klib 傾印（同樣以 `.api` 結尾）不當成 JVM 傾印讀取，檢查照常通過。 */
+    @Test
+    fun `klib dumps next to the jvm dumps are ignored`() = withFixture { root ->
+        writeFixture(root, appApi = "fun self(): AppApi = this")
+
+        runner(root, "updateKotlinAbi").build()
+        root.resolve("app/api/app.klib.api").writeText(
+            "// Library unique name: <app>\nfinal class com.doublemoon1119.mahjongcraft.fixture.app.api/Missing // com.doublemoon1119.mahjongcraft.fixture.app.api/Missing|null[0]\n",
+        )
+        val result = runner(root, ":app:verifyPublicApiReferences").build()
+
+        assertEquals(TaskOutcome.SUCCESS, result.task(":app:verifyPublicApiReferences")?.outcome, result.output)
+    }
+
     /** 只出現在泛型參數裡的不受保護型別也會被找出。 */
     @Test
     fun `unprotected type inside a type argument fails`() = withFixture { root ->

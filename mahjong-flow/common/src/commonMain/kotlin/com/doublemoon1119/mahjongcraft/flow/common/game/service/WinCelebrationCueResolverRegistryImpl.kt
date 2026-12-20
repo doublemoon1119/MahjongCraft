@@ -33,7 +33,8 @@ class WinCelebrationCueResolverRegistryImpl(
     override fun register(definition: WinCelebrationCueResolverDefinition) {
         check(!frozen) { "Win celebration cue resolver registry is frozen" }
         NamespacedId.requireValid(definition.ruleModuleId) { "Rule module ID must be namespaced: ${definition.ruleModuleId}" }
-        require(resolvers.putIfAbsent(definition.ruleModuleId, definition.resolver) == null) { "Duplicate win celebration cue resolver: ${definition.ruleModuleId}" }
+        require(definition.ruleModuleId !in resolvers) { "Duplicate win celebration cue resolver: ${definition.ruleModuleId}" }
+        resolvers[definition.ruleModuleId] = definition.resolver
     }
 
     override fun freeze() {

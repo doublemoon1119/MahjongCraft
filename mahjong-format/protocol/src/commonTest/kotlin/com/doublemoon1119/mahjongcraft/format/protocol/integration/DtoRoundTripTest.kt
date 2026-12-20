@@ -89,9 +89,8 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledNetworkDtos
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeMeldFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
+import kotlinx.serialization.PolymorphicSerializer
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.jsonObject
@@ -526,8 +525,9 @@ class DtoRoundTripTest {
 
         // ThirdPartyRuleConfig.scoreConfig/gameLength 預設為匿名物件（沒有 equals()），改比對
         // 來回前後的 DTO，不比對還原後的領域物件。
-        val encoded = thirdPartyJson.encodeToString<MahjongRuleConfigDto>(configDto)
-        val decodedDto = thirdPartyJson.decodeFromString<MahjongRuleConfigDto>(encoded)
+        val configSerializer = PolymorphicSerializer(MahjongRuleConfigDto::class)
+        val encoded = thirdPartyJson.encodeToString(configSerializer, configDto)
+        val decodedDto = thirdPartyJson.decodeFromString(configSerializer, encoded)
         assertEquals(configDto, decodedDto)
     }
 

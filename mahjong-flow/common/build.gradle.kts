@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.mahjongcraft.kotlin.multiplatform)
+    alias(libs.plugins.mahjongcraft.wasm.check)
     alias(libs.plugins.mahjongcraft.public.api.abi)
 }
 
@@ -30,6 +31,13 @@ kotlin {
         commonMain.dependencies {
             implementation(libs.kotlinx.coroutines)
             implementation(project(":mahjong-logic:mahjong-logic"))
+        }
+
+        // wasmJs 目標只在 core target 存在，見 mahjongcraft.wasm-check。
+        matching { it.name == "wasmJsMain" }.configureEach {
+            dependencies {
+                implementation(libs.kotlincrypto.hmac.sha2)
+            }
         }
 
         commonTest.dependencies {

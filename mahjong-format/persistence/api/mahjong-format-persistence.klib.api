@@ -1,0 +1,497 @@
+// Klib ABI Dump
+// Targets: [wasmJs]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <com.doublemoon1119.mahjongcraft:mahjong-format-persistence>
+final enum class com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/RonResolutionPersistenceDto : kotlin/Enum<com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/RonResolutionPersistenceDto> { // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/RonResolutionPersistenceDto|null[0]
+    enum entry ABORTIVE_DRAW // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/RonResolutionPersistenceDto.ABORTIVE_DRAW|null[0]
+    enum entry ALL_WINNERS // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/RonResolutionPersistenceDto.ALL_WINNERS|null[0]
+    enum entry NEAREST_WINNER // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/RonResolutionPersistenceDto.NEAREST_WINNER|null[0]
+
+    final val entries // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/RonResolutionPersistenceDto.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/RonResolutionPersistenceDto> // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/RonResolutionPersistenceDto.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/RonResolutionPersistenceDto // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/RonResolutionPersistenceDto.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/RonResolutionPersistenceDto> // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/RonResolutionPersistenceDto.values|values#static(){}[0]
+
+    final object Companion : kotlinx.serialization.internal/SerializerFactory { // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/RonResolutionPersistenceDto.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/RonResolutionPersistenceDto> // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/RonResolutionPersistenceDto.Companion.serializer|serializer(){}[0]
+        final fun serializer(kotlin/Array<out kotlinx.serialization/KSerializer<*>>...): kotlinx.serialization/KSerializer<*> // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/RonResolutionPersistenceDto.Companion.serializer|serializer(kotlin.Array<out|kotlinx.serialization.KSerializer<*>>...){}[0]
+    }
+}
+
+final enum class com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/HonorPersistenceValue : kotlin/Enum<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/HonorPersistenceValue> { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/HonorPersistenceValue|null[0]
+    enum entry EAST // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/HonorPersistenceValue.EAST|null[0]
+    enum entry GREEN // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/HonorPersistenceValue.GREEN|null[0]
+    enum entry NORTH // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/HonorPersistenceValue.NORTH|null[0]
+    enum entry RED // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/HonorPersistenceValue.RED|null[0]
+    enum entry SOUTH // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/HonorPersistenceValue.SOUTH|null[0]
+    enum entry WEST // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/HonorPersistenceValue.WEST|null[0]
+    enum entry WHITE // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/HonorPersistenceValue.WHITE|null[0]
+
+    final val entries // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/HonorPersistenceValue.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/HonorPersistenceValue> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/HonorPersistenceValue.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/HonorPersistenceValue // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/HonorPersistenceValue.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/HonorPersistenceValue> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/HonorPersistenceValue.values|values#static(){}[0]
+
+    final object Companion : kotlinx.serialization.internal/SerializerFactory { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/HonorPersistenceValue.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/HonorPersistenceValue> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/HonorPersistenceValue.Companion.serializer|serializer(){}[0]
+        final fun serializer(kotlin/Array<out kotlinx.serialization/KSerializer<*>>...): kotlinx.serialization/KSerializer<*> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/HonorPersistenceValue.Companion.serializer|serializer(kotlin.Array<out|kotlinx.serialization.KSerializer<*>>...){}[0]
+    }
+}
+
+final enum class com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/RelativeDirectionPersistenceDto : kotlin/Enum<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/RelativeDirectionPersistenceDto> { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/RelativeDirectionPersistenceDto|null[0]
+    enum entry ACROSS // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/RelativeDirectionPersistenceDto.ACROSS|null[0]
+    enum entry LEFT // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/RelativeDirectionPersistenceDto.LEFT|null[0]
+    enum entry RIGHT // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/RelativeDirectionPersistenceDto.RIGHT|null[0]
+    enum entry SELF // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/RelativeDirectionPersistenceDto.SELF|null[0]
+
+    final val entries // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/RelativeDirectionPersistenceDto.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/RelativeDirectionPersistenceDto> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/RelativeDirectionPersistenceDto.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/RelativeDirectionPersistenceDto // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/RelativeDirectionPersistenceDto.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/RelativeDirectionPersistenceDto> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/RelativeDirectionPersistenceDto.values|values#static(){}[0]
+
+    final object Companion : kotlinx.serialization.internal/SerializerFactory { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/RelativeDirectionPersistenceDto.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/RelativeDirectionPersistenceDto> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/RelativeDirectionPersistenceDto.Companion.serializer|serializer(){}[0]
+        final fun serializer(kotlin/Array<out kotlinx.serialization/KSerializer<*>>...): kotlinx.serialization/KSerializer<*> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/RelativeDirectionPersistenceDto.Companion.serializer|serializer(kotlin.Array<out|kotlinx.serialization.KSerializer<*>>...){}[0]
+    }
+}
+
+final enum class com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/SuitPersistenceDto : kotlin/Enum<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/SuitPersistenceDto> { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/SuitPersistenceDto|null[0]
+    enum entry BAMBOO // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/SuitPersistenceDto.BAMBOO|null[0]
+    enum entry CHARACTER // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/SuitPersistenceDto.CHARACTER|null[0]
+    enum entry DOT // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/SuitPersistenceDto.DOT|null[0]
+
+    final val entries // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/SuitPersistenceDto.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/SuitPersistenceDto> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/SuitPersistenceDto.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/SuitPersistenceDto // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/SuitPersistenceDto.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/SuitPersistenceDto> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/SuitPersistenceDto.values|values#static(){}[0]
+
+    final object Companion : kotlinx.serialization.internal/SerializerFactory { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/SuitPersistenceDto.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/SuitPersistenceDto> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/SuitPersistenceDto.Companion.serializer|serializer(){}[0]
+        final fun serializer(kotlin/Array<out kotlinx.serialization/KSerializer<*>>...): kotlinx.serialization/KSerializer<*> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/SuitPersistenceDto.Companion.serializer|serializer(kotlin.Array<out|kotlinx.serialization.KSerializer<*>>...){}[0]
+    }
+}
+
+abstract interface <#A: kotlin/Any> com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoConverter { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoConverter|null[0]
+    abstract fun decode(com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto): #A // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoConverter.decode|decode(com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.TypedPersistenceDto){}[0]
+    abstract fun encode(#A): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoConverter.encode|encode(1:0){}[0]
+}
+
+abstract interface <#A: kotlin/Any> com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/PersistenceDtoRegistrar { // com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/PersistenceDtoRegistrar|null[0]
+    abstract val registrationKeys // com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/PersistenceDtoRegistrar.registrationKeys|{}registrationKeys[0]
+        abstract fun <get-registrationKeys>(): kotlin.collections/Set<kotlin/String> // com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/PersistenceDtoRegistrar.registrationKeys.<get-registrationKeys>|<get-registrationKeys>(){}[0]
+
+    abstract fun <#A1: #A, #B1: kotlin/Any> register(com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition<#A1, #B1>) // com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/PersistenceDtoRegistrar.register|register(com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.PersistenceDtoDefinition<0:0,0:1>){0§<1:0>;1§<kotlin.Any>}[0]
+}
+
+abstract interface com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentPersistenceConverter { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentPersistenceConverter|null[0]
+    abstract fun decode(kotlin.collections/List<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto>): com.doublemoon1119.mahjongcraft.logic.component/ComponentSet // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentPersistenceConverter.decode|decode(kotlin.collections.List<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.TypedPersistenceDto>){}[0]
+    abstract fun encode(com.doublemoon1119.mahjongcraft.logic.component/ComponentSet): kotlin.collections/List<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentPersistenceConverter.encode|encode(com.doublemoon1119.mahjongcraft.logic.component.ComponentSet){}[0]
+}
+
+abstract interface com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentViewPersistenceConverter { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentViewPersistenceConverter|null[0]
+    abstract fun decode(kotlin.collections/List<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto>): com.doublemoon1119.mahjongcraft.logic.component/ComponentViewSet // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentViewPersistenceConverter.decode|decode(kotlin.collections.List<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.TypedPersistenceDto>){}[0]
+    abstract fun encode(com.doublemoon1119.mahjongcraft.logic.component/ComponentViewSet): kotlin.collections/List<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentViewPersistenceConverter.encode|encode(com.doublemoon1119.mahjongcraft.logic.component.ComponentViewSet){}[0]
+}
+
+abstract interface com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceConverter { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceConverter|null[0]
+    abstract val componentViews // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceConverter.componentViews|{}componentViews[0]
+        abstract fun <get-componentViews>(): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentViewPersistenceConverter // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceConverter.componentViews.<get-componentViews>|<get-componentViews>(){}[0]
+    abstract val components // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceConverter.components|{}components[0]
+        abstract fun <get-components>(): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentPersistenceConverter // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceConverter.components.<get-components>|<get-components>(){}[0]
+    abstract val discardPiles // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceConverter.discardPiles|{}discardPiles[0]
+        abstract fun <get-discardPiles>(): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoConverter<com.doublemoon1119.mahjongcraft.logic.table/DiscardPile<*>> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceConverter.discardPiles.<get-discardPiles>|<get-discardPiles>(){}[0]
+    abstract val exhaustiveDrawReasons // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceConverter.exhaustiveDrawReasons|{}exhaustiveDrawReasons[0]
+        abstract fun <get-exhaustiveDrawReasons>(): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoConverter<com.doublemoon1119.mahjongcraft.logic.base/ExhaustiveDrawReason> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceConverter.exhaustiveDrawReasons.<get-exhaustiveDrawReasons>|<get-exhaustiveDrawReasons>(){}[0]
+    abstract val extensionGameActions // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceConverter.extensionGameActions|{}extensionGameActions[0]
+        abstract fun <get-extensionGameActions>(): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoConverter<com.doublemoon1119.mahjongcraft.logic.base/ExtensionGameAction> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceConverter.extensionGameActions.<get-extensionGameActions>|<get-extensionGameActions>(){}[0]
+    abstract val ruleConfigs // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceConverter.ruleConfigs|{}ruleConfigs[0]
+        abstract fun <get-ruleConfigs>(): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoConverter<com.doublemoon1119.mahjongcraft.logic.config/MahjongRuleConfig> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceConverter.ruleConfigs.<get-ruleConfigs>|<get-ruleConfigs>(){}[0]
+}
+
+abstract interface com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/ComponentPersistenceRegistrar { // com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/ComponentPersistenceRegistrar|null[0]
+    abstract val registrationKeys // com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/ComponentPersistenceRegistrar.registrationKeys|{}registrationKeys[0]
+        abstract fun <get-registrationKeys>(): kotlin.collections/Set<kotlin/String> // com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/ComponentPersistenceRegistrar.registrationKeys.<get-registrationKeys>|<get-registrationKeys>(){}[0]
+
+    abstract fun <#A1: kotlin/Any, #B1: kotlin/Any> register(com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentPersistenceDefinition<#A1, #B1>) // com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/ComponentPersistenceRegistrar.register|register(com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.ComponentPersistenceDefinition<0:0,0:1>){0§<kotlin.Any>;1§<kotlin.Any>}[0]
+}
+
+abstract interface com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/ComponentViewPersistenceRegistrar { // com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/ComponentViewPersistenceRegistrar|null[0]
+    abstract val registrationKeys // com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/ComponentViewPersistenceRegistrar.registrationKeys|{}registrationKeys[0]
+        abstract fun <get-registrationKeys>(): kotlin.collections/Set<kotlin/String> // com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/ComponentViewPersistenceRegistrar.registrationKeys.<get-registrationKeys>|<get-registrationKeys>(){}[0]
+
+    abstract fun <#A1: kotlin/Any, #B1: kotlin/Any> register(com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentViewPersistenceDefinition<#A1, #B1>) // com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/ComponentViewPersistenceRegistrar.register|register(com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.ComponentViewPersistenceDefinition<0:0,0:1>){0§<kotlin.Any>;1§<kotlin.Any>}[0]
+}
+
+abstract interface com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/PersistenceRegistrars { // com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/PersistenceRegistrars|null[0]
+    abstract val componentViews // com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/PersistenceRegistrars.componentViews|{}componentViews[0]
+        abstract fun <get-componentViews>(): com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/ComponentViewPersistenceRegistrar // com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/PersistenceRegistrars.componentViews.<get-componentViews>|<get-componentViews>(){}[0]
+    abstract val components // com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/PersistenceRegistrars.components|{}components[0]
+        abstract fun <get-components>(): com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/ComponentPersistenceRegistrar // com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/PersistenceRegistrars.components.<get-components>|<get-components>(){}[0]
+    abstract val discardPiles // com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/PersistenceRegistrars.discardPiles|{}discardPiles[0]
+        abstract fun <get-discardPiles>(): com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/PersistenceDtoRegistrar<com.doublemoon1119.mahjongcraft.logic.table/DiscardPile<*>> // com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/PersistenceRegistrars.discardPiles.<get-discardPiles>|<get-discardPiles>(){}[0]
+    abstract val exhaustiveDrawReasons // com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/PersistenceRegistrars.exhaustiveDrawReasons|{}exhaustiveDrawReasons[0]
+        abstract fun <get-exhaustiveDrawReasons>(): com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/PersistenceDtoRegistrar<com.doublemoon1119.mahjongcraft.logic.base/ExhaustiveDrawReason> // com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/PersistenceRegistrars.exhaustiveDrawReasons.<get-exhaustiveDrawReasons>|<get-exhaustiveDrawReasons>(){}[0]
+    abstract val extensionGameActions // com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/PersistenceRegistrars.extensionGameActions|{}extensionGameActions[0]
+        abstract fun <get-extensionGameActions>(): com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/PersistenceDtoRegistrar<com.doublemoon1119.mahjongcraft.logic.base/ExtensionGameAction> // com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/PersistenceRegistrars.extensionGameActions.<get-extensionGameActions>|<get-extensionGameActions>(){}[0]
+    abstract val ruleConfigs // com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/PersistenceRegistrars.ruleConfigs|{}ruleConfigs[0]
+        abstract fun <get-ruleConfigs>(): com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/PersistenceDtoRegistrar<com.doublemoon1119.mahjongcraft.logic.config/MahjongRuleConfig> // com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/PersistenceRegistrars.ruleConfigs.<get-ruleConfigs>|<get-ruleConfigs>(){}[0]
+}
+
+sealed interface com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto|null[0]
+    final class Extension : com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Extension|null[0]
+        constructor <init>(kotlin/String) // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Extension.<init>|<init>(kotlin.String){}[0]
+
+        final val typeId // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Extension.typeId|{}typeId[0]
+            final fun <get-typeId>(): kotlin/String // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Extension.typeId.<get-typeId>|<get-typeId>(){}[0]
+
+        final fun component1(): kotlin/String // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Extension.component1|component1(){}[0]
+        final fun copy(kotlin/String = ...): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Extension // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Extension.copy|copy(kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Extension.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Extension.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Extension.toString|toString(){}[0]
+
+        final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Extension> { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Extension.$serializer|null[0]
+            final val descriptor // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Extension.$serializer.descriptor|{}descriptor[0]
+                final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Extension.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+            final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Extension.$serializer.childSerializers|childSerializers(){}[0]
+            final fun deserialize(kotlinx.serialization.encoding/Decoder): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Extension // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Extension.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+            final fun serialize(kotlinx.serialization.encoding/Encoder, com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Extension) // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Extension.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.TilePersistenceDto.Extension){}[0]
+        }
+
+        final object Companion { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Extension.Companion|null[0]
+            final fun serializer(): kotlinx.serialization/KSerializer<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Extension> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Extension.Companion.serializer|serializer(){}[0]
+        }
+    }
+
+    final class Honor : com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Honor|null[0]
+        constructor <init>(com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/HonorPersistenceValue) // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Honor.<init>|<init>(com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.HonorPersistenceValue){}[0]
+
+        final val value // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Honor.value|{}value[0]
+            final fun <get-value>(): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/HonorPersistenceValue // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Honor.value.<get-value>|<get-value>(){}[0]
+
+        final fun component1(): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/HonorPersistenceValue // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Honor.component1|component1(){}[0]
+        final fun copy(com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/HonorPersistenceValue = ...): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Honor // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Honor.copy|copy(com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.HonorPersistenceValue){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Honor.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Honor.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Honor.toString|toString(){}[0]
+
+        final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Honor> { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Honor.$serializer|null[0]
+            final val descriptor // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Honor.$serializer.descriptor|{}descriptor[0]
+                final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Honor.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+            final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Honor.$serializer.childSerializers|childSerializers(){}[0]
+            final fun deserialize(kotlinx.serialization.encoding/Decoder): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Honor // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Honor.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+            final fun serialize(kotlinx.serialization.encoding/Encoder, com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Honor) // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Honor.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.TilePersistenceDto.Honor){}[0]
+        }
+
+        final object Companion { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Honor.Companion|null[0]
+            final val $childSerializers // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Honor.Companion.$childSerializers|{}$childSerializers[0]
+
+            final fun serializer(): kotlinx.serialization/KSerializer<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Honor> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Honor.Companion.serializer|serializer(){}[0]
+        }
+    }
+
+    final class Numeric : com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Numeric|null[0]
+        constructor <init>(com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/SuitPersistenceDto, kotlin/Int) // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Numeric.<init>|<init>(com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.SuitPersistenceDto;kotlin.Int){}[0]
+
+        final val suit // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Numeric.suit|{}suit[0]
+            final fun <get-suit>(): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/SuitPersistenceDto // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Numeric.suit.<get-suit>|<get-suit>(){}[0]
+        final val value // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Numeric.value|{}value[0]
+            final fun <get-value>(): kotlin/Int // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Numeric.value.<get-value>|<get-value>(){}[0]
+
+        final fun component1(): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/SuitPersistenceDto // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Numeric.component1|component1(){}[0]
+        final fun component2(): kotlin/Int // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Numeric.component2|component2(){}[0]
+        final fun copy(com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/SuitPersistenceDto = ..., kotlin/Int = ...): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Numeric // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Numeric.copy|copy(com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.SuitPersistenceDto;kotlin.Int){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Numeric.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Numeric.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Numeric.toString|toString(){}[0]
+
+        final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Numeric> { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Numeric.$serializer|null[0]
+            final val descriptor // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Numeric.$serializer.descriptor|{}descriptor[0]
+                final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Numeric.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+            final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Numeric.$serializer.childSerializers|childSerializers(){}[0]
+            final fun deserialize(kotlinx.serialization.encoding/Decoder): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Numeric // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Numeric.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+            final fun serialize(kotlinx.serialization.encoding/Encoder, com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Numeric) // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Numeric.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.TilePersistenceDto.Numeric){}[0]
+        }
+
+        final object Companion { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Numeric.Companion|null[0]
+            final val $childSerializers // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Numeric.Companion.$childSerializers|{}$childSerializers[0]
+
+            final fun serializer(): kotlinx.serialization/KSerializer<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Numeric> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Numeric.Companion.serializer|serializer(){}[0]
+        }
+    }
+
+    final object Companion : kotlinx.serialization.internal/SerializerFactory { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Companion.serializer|serializer(){}[0]
+        final fun serializer(kotlin/Array<out kotlinx.serialization/KSerializer<*>>...): kotlinx.serialization/KSerializer<*> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto.Companion.serializer|serializer(kotlin.Array<out|kotlinx.serialization.KSerializer<*>>...){}[0]
+    }
+}
+
+final class <#A: kotlin/Any, #B: kotlin/Any> com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentPersistenceDefinition { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentPersistenceDefinition|null[0]
+    constructor <init>(com.doublemoon1119.mahjongcraft.logic.component/ComponentType<#A>, kotlinx.serialization/KSerializer<#B>, kotlin/Function1<#A, #B>, kotlin/Function1<#B, #A>, com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoVersioning = ...) // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentPersistenceDefinition.<init>|<init>(com.doublemoon1119.mahjongcraft.logic.component.ComponentType<1:0>;kotlinx.serialization.KSerializer<1:1>;kotlin.Function1<1:0,1:1>;kotlin.Function1<1:1,1:0>;com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.PersistenceDtoVersioning){}[0]
+
+    final val component // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentPersistenceDefinition.component|{}component[0]
+        final fun <get-component>(): com.doublemoon1119.mahjongcraft.logic.component/ComponentType<#A> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentPersistenceDefinition.component.<get-component>|<get-component>(){}[0]
+    final val serializer // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentPersistenceDefinition.serializer|{}serializer[0]
+        final fun <get-serializer>(): kotlinx.serialization/KSerializer<#B> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentPersistenceDefinition.serializer.<get-serializer>|<get-serializer>(){}[0]
+    final val toDomain // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentPersistenceDefinition.toDomain|{}toDomain[0]
+        final fun <get-toDomain>(): kotlin/Function1<#B, #A> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentPersistenceDefinition.toDomain.<get-toDomain>|<get-toDomain>(){}[0]
+    final val toDto // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentPersistenceDefinition.toDto|{}toDto[0]
+        final fun <get-toDto>(): kotlin/Function1<#A, #B> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentPersistenceDefinition.toDto.<get-toDto>|<get-toDto>(){}[0]
+    final val versioning // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentPersistenceDefinition.versioning|{}versioning[0]
+        final fun <get-versioning>(): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoVersioning // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentPersistenceDefinition.versioning.<get-versioning>|<get-versioning>(){}[0]
+}
+
+final class <#A: kotlin/Any, #B: kotlin/Any> com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentViewPersistenceDefinition { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentViewPersistenceDefinition|null[0]
+    constructor <init>(com.doublemoon1119.mahjongcraft.logic.component/ComponentViewType<#A>, kotlinx.serialization/KSerializer<#B>, kotlin/Function1<#A, #B>, kotlin/Function1<#B, #A>, com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoVersioning = ...) // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentViewPersistenceDefinition.<init>|<init>(com.doublemoon1119.mahjongcraft.logic.component.ComponentViewType<1:0>;kotlinx.serialization.KSerializer<1:1>;kotlin.Function1<1:0,1:1>;kotlin.Function1<1:1,1:0>;com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.PersistenceDtoVersioning){}[0]
+
+    final val serializer // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentViewPersistenceDefinition.serializer|{}serializer[0]
+        final fun <get-serializer>(): kotlinx.serialization/KSerializer<#B> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentViewPersistenceDefinition.serializer.<get-serializer>|<get-serializer>(){}[0]
+    final val toDomain // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentViewPersistenceDefinition.toDomain|{}toDomain[0]
+        final fun <get-toDomain>(): kotlin/Function1<#B, #A> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentViewPersistenceDefinition.toDomain.<get-toDomain>|<get-toDomain>(){}[0]
+    final val toDto // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentViewPersistenceDefinition.toDto|{}toDto[0]
+        final fun <get-toDto>(): kotlin/Function1<#A, #B> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentViewPersistenceDefinition.toDto.<get-toDto>|<get-toDto>(){}[0]
+    final val versioning // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentViewPersistenceDefinition.versioning|{}versioning[0]
+        final fun <get-versioning>(): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoVersioning // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentViewPersistenceDefinition.versioning.<get-versioning>|<get-versioning>(){}[0]
+    final val viewType // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentViewPersistenceDefinition.viewType|{}viewType[0]
+        final fun <get-viewType>(): com.doublemoon1119.mahjongcraft.logic.component/ComponentViewType<#A> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentViewPersistenceDefinition.viewType.<get-viewType>|<get-viewType>(){}[0]
+}
+
+final class <#A: kotlin/Any, #B: kotlin/Any> com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition|null[0]
+    constructor <init>(kotlin/String, kotlin.reflect/KClass<#A>, kotlinx.serialization/KSerializer<#B>, kotlin/Function1<#A, #B>, kotlin/Function1<#B, #A>, kotlin/Boolean = ..., com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoVersioning = ...) // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition.<init>|<init>(kotlin.String;kotlin.reflect.KClass<1:0>;kotlinx.serialization.KSerializer<1:1>;kotlin.Function1<1:0,1:1>;kotlin.Function1<1:1,1:0>;kotlin.Boolean;com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.PersistenceDtoVersioning){}[0]
+    constructor <init>(kotlin/String, kotlin.reflect/KClass<#A>, kotlinx.serialization/KSerializer<#B>, kotlin/Function2<#A, com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceConverter, #B>, kotlin/Function2<#B, com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceConverter, #A>, kotlin/Boolean = ..., com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoVersioning = ...) // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition.<init>|<init>(kotlin.String;kotlin.reflect.KClass<1:0>;kotlinx.serialization.KSerializer<1:1>;kotlin.Function2<1:0,com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.PersistenceConverter,1:1>;kotlin.Function2<1:1,com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.PersistenceConverter,1:0>;kotlin.Boolean;com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.PersistenceDtoVersioning){}[0]
+
+    final val compactInReplay // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition.compactInReplay|{}compactInReplay[0]
+        final fun <get-compactInReplay>(): kotlin/Boolean // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition.compactInReplay.<get-compactInReplay>|<get-compactInReplay>(){}[0]
+    final val domainClass // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition.domainClass|{}domainClass[0]
+        final fun <get-domainClass>(): kotlin.reflect/KClass<#A> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition.domainClass.<get-domainClass>|<get-domainClass>(){}[0]
+    final val serializer // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition.serializer|{}serializer[0]
+        final fun <get-serializer>(): kotlinx.serialization/KSerializer<#B> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition.serializer.<get-serializer>|<get-serializer>(){}[0]
+    final val toDomain // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition.toDomain|{}toDomain[0]
+        final fun <get-toDomain>(): kotlin/Function2<#B, com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceConverter, #A> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition.toDomain.<get-toDomain>|<get-toDomain>(){}[0]
+    final val toDto // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition.toDto|{}toDto[0]
+        final fun <get-toDto>(): kotlin/Function2<#A, com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceConverter, #B> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition.toDto.<get-toDto>|<get-toDto>(){}[0]
+    final val typeKey // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition.typeKey|{}typeKey[0]
+        final fun <get-typeKey>(): kotlin/String // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition.typeKey.<get-typeKey>|<get-typeKey>(){}[0]
+    final val versioning // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition.versioning|{}versioning[0]
+        final fun <get-versioning>(): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoVersioning // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition.versioning.<get-versioning>|<get-versioning>(){}[0]
+
+    final fun component1(): kotlin/String // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition.component1|component1(){}[0]
+    final fun component2(): kotlin.reflect/KClass<#A> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition.component2|component2(){}[0]
+    final fun component3(): kotlinx.serialization/KSerializer<#B> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition.component3|component3(){}[0]
+    final fun component4(): kotlin/Function2<#A, com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceConverter, #B> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition.component4|component4(){}[0]
+    final fun component5(): kotlin/Function2<#B, com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceConverter, #A> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition.component5|component5(){}[0]
+    final fun component6(): kotlin/Boolean // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition.component6|component6(){}[0]
+    final fun component7(): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoVersioning // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition.component7|component7(){}[0]
+    final fun copy(kotlin/String = ..., kotlin.reflect/KClass<#A> = ..., kotlinx.serialization/KSerializer<#B> = ..., kotlin/Function2<#A, com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceConverter, #B> = ..., kotlin/Function2<#B, com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceConverter, #A> = ..., kotlin/Boolean = ..., com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoVersioning = ...): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition<#A, #B> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition.copy|copy(kotlin.String;kotlin.reflect.KClass<1:0>;kotlinx.serialization.KSerializer<1:1>;kotlin.Function2<1:0,com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.PersistenceConverter,1:1>;kotlin.Function2<1:1,com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.PersistenceConverter,1:0>;kotlin.Boolean;com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.PersistenceDtoVersioning){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoDefinition.toString|toString(){}[0]
+}
+
+final class com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/MultiRonPolicyPersistenceDto { // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/MultiRonPolicyPersistenceDto|null[0]
+    constructor <init>(com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/RonResolutionPersistenceDto, com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/RonResolutionPersistenceDto) // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/MultiRonPolicyPersistenceDto.<init>|<init>(com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0.RonResolutionPersistenceDto;com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0.RonResolutionPersistenceDto){}[0]
+
+    final val doubleRonResolution // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/MultiRonPolicyPersistenceDto.doubleRonResolution|{}doubleRonResolution[0]
+        final fun <get-doubleRonResolution>(): com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/RonResolutionPersistenceDto // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/MultiRonPolicyPersistenceDto.doubleRonResolution.<get-doubleRonResolution>|<get-doubleRonResolution>(){}[0]
+    final val tripleRonResolution // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/MultiRonPolicyPersistenceDto.tripleRonResolution|{}tripleRonResolution[0]
+        final fun <get-tripleRonResolution>(): com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/RonResolutionPersistenceDto // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/MultiRonPolicyPersistenceDto.tripleRonResolution.<get-tripleRonResolution>|<get-tripleRonResolution>(){}[0]
+
+    final fun component1(): com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/RonResolutionPersistenceDto // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/MultiRonPolicyPersistenceDto.component1|component1(){}[0]
+    final fun component2(): com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/RonResolutionPersistenceDto // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/MultiRonPolicyPersistenceDto.component2|component2(){}[0]
+    final fun copy(com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/RonResolutionPersistenceDto = ..., com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/RonResolutionPersistenceDto = ...): com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/MultiRonPolicyPersistenceDto // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/MultiRonPolicyPersistenceDto.copy|copy(com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0.RonResolutionPersistenceDto;com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0.RonResolutionPersistenceDto){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/MultiRonPolicyPersistenceDto.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/MultiRonPolicyPersistenceDto.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/MultiRonPolicyPersistenceDto.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/MultiRonPolicyPersistenceDto> { // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/MultiRonPolicyPersistenceDto.$serializer|null[0]
+        final val descriptor // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/MultiRonPolicyPersistenceDto.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/MultiRonPolicyPersistenceDto.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/MultiRonPolicyPersistenceDto.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/MultiRonPolicyPersistenceDto // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/MultiRonPolicyPersistenceDto.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/MultiRonPolicyPersistenceDto) // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/MultiRonPolicyPersistenceDto.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0.MultiRonPolicyPersistenceDto){}[0]
+    }
+
+    final object Companion { // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/MultiRonPolicyPersistenceDto.Companion|null[0]
+        final val $childSerializers // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/MultiRonPolicyPersistenceDto.Companion.$childSerializers|{}$childSerializers[0]
+
+        final fun serializer(): kotlinx.serialization/KSerializer<com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/MultiRonPolicyPersistenceDto> // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/MultiRonPolicyPersistenceDto.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto|null[0]
+    constructor <init>(com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto, kotlin/Boolean, kotlin.collections/List<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto>) // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto.<init>|<init>(com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.IdentifiedTilePersistenceDto;kotlin.Boolean;kotlin.collections.List<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.TypedPersistenceDto>){}[0]
+
+    final val components // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto.components|{}components[0]
+        final fun <get-components>(): kotlin.collections/List<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto.components.<get-components>|<get-components>(){}[0]
+    final val isTaken // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto.isTaken|{}isTaken[0]
+        final fun <get-isTaken>(): kotlin/Boolean // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto.isTaken.<get-isTaken>|<get-isTaken>(){}[0]
+    final val tile // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto.tile|{}tile[0]
+        final fun <get-tile>(): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto.tile.<get-tile>|<get-tile>(){}[0]
+
+    final fun component1(): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto.component1|component1(){}[0]
+    final fun component2(): kotlin/Boolean // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto.component2|component2(){}[0]
+    final fun component3(): kotlin.collections/List<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto.component3|component3(){}[0]
+    final fun copy(com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto = ..., kotlin/Boolean = ..., kotlin.collections/List<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto> = ...): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto.copy|copy(com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.IdentifiedTilePersistenceDto;kotlin.Boolean;kotlin.collections.List<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.TypedPersistenceDto>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto> { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto.$serializer|null[0]
+        final val descriptor // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto) // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.DiscardEntryPersistenceDto){}[0]
+    }
+
+    final object Companion { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto.Companion|null[0]
+        final val $childSerializers // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto.Companion.$childSerializers|{}$childSerializers[0]
+
+        final fun serializer(): kotlinx.serialization/KSerializer<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto|null[0]
+    constructor <init>(kotlin/String, com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto, kotlin.collections/List<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto>) // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto.<init>|<init>(kotlin.String;com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.TilePersistenceDto;kotlin.collections.List<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.TypedPersistenceDto>){}[0]
+
+    final val components // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto.components|{}components[0]
+        final fun <get-components>(): kotlin.collections/List<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto.components.<get-components>|<get-components>(){}[0]
+    final val id // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto.id|{}id[0]
+        final fun <get-id>(): kotlin/String // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto.id.<get-id>|<get-id>(){}[0]
+    final val tile // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto.tile|{}tile[0]
+        final fun <get-tile>(): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto.tile.<get-tile>|<get-tile>(){}[0]
+
+    final fun component1(): kotlin/String // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto.component1|component1(){}[0]
+    final fun component2(): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto.component2|component2(){}[0]
+    final fun component3(): kotlin.collections/List<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto.component3|component3(){}[0]
+    final fun copy(kotlin/String = ..., com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto = ..., kotlin.collections/List<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto> = ...): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto.copy|copy(kotlin.String;com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.TilePersistenceDto;kotlin.collections.List<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.TypedPersistenceDto>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto> { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto.$serializer|null[0]
+        final val descriptor // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto) // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.IdentifiedTilePersistenceDto){}[0]
+    }
+
+    final object Companion { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto.Companion|null[0]
+        final val $childSerializers // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto.Companion.$childSerializers|{}$childSerializers[0]
+
+        final fun serializer(): kotlinx.serialization/KSerializer<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoVersioning { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoVersioning|null[0]
+    final val currentVersion // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoVersioning.currentVersion|{}currentVersion[0]
+        final fun <get-currentVersion>(): kotlin/Int // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoVersioning.currentVersion.<get-currentVersion>|<get-currentVersion>(){}[0]
+
+    final class Builder { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoVersioning.Builder|null[0]
+        final fun step(kotlin/Int, kotlin/Function1<kotlinx.serialization.json/JsonObject, kotlinx.serialization.json/JsonObject>) // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoVersioning.Builder.step|step(kotlin.Int;kotlin.Function1<kotlinx.serialization.json.JsonObject,kotlinx.serialization.json.JsonObject>){}[0]
+    }
+
+    final object Companion { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoVersioning.Companion|null[0]
+        final val INITIAL // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoVersioning.Companion.INITIAL|{}INITIAL[0]
+            final fun <get-INITIAL>(): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoVersioning // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoVersioning.Companion.INITIAL.<get-INITIAL>|<get-INITIAL>(){}[0]
+
+        final fun of(kotlin/Int, kotlin/Function1<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoVersioning.Builder, kotlin/Unit>): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoVersioning // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/PersistenceDtoVersioning.Companion.of|of(kotlin.Int;kotlin.Function1<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.PersistenceDtoVersioning.Builder,kotlin.Unit>){}[0]
+    }
+}
+
+final class com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto|null[0]
+    constructor <init>(kotlin/String, kotlinx.serialization.json/JsonObject, kotlin/Int = ...) // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto.<init>|<init>(kotlin.String;kotlinx.serialization.json.JsonObject;kotlin.Int){}[0]
+
+    final val payload // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto.payload|{}payload[0]
+        final fun <get-payload>(): kotlinx.serialization.json/JsonObject // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto.payload.<get-payload>|<get-payload>(){}[0]
+    final val typeKey // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto.typeKey|{}typeKey[0]
+        final fun <get-typeKey>(): kotlin/String // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto.typeKey.<get-typeKey>|<get-typeKey>(){}[0]
+    final val typeVersion // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto.typeVersion|{}typeVersion[0]
+        final fun <get-typeVersion>(): kotlin/Int // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto.typeVersion.<get-typeVersion>|<get-typeVersion>(){}[0]
+
+    final fun component1(): kotlin/String // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto.component1|component1(){}[0]
+    final fun component2(): kotlinx.serialization.json/JsonObject // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto.component2|component2(){}[0]
+    final fun component3(): kotlin/Int // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto.component3|component3(){}[0]
+    final fun copy(kotlin/String = ..., kotlinx.serialization.json/JsonObject = ..., kotlin/Int = ...): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto.copy|copy(kotlin.String;kotlinx.serialization.json.JsonObject;kotlin.Int){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto> { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto.$serializer|null[0]
+        final val descriptor // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto) // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.TypedPersistenceDto){}[0]
+    }
+
+    final object Companion { // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto.Companion|null[0]
+        final const val FIRST_TYPE_VERSION // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto.Companion.FIRST_TYPE_VERSION|{}FIRST_TYPE_VERSION[0]
+            final fun <get-FIRST_TYPE_VERSION>(): kotlin/Int // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto.Companion.FIRST_TYPE_VERSION.<get-FIRST_TYPE_VERSION>|<get-FIRST_TYPE_VERSION>(){}[0]
+
+        final fun serializer(): kotlinx.serialization/KSerializer<com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto> // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TypedPersistenceDto.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentIntPersistenceDto { // com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentIntPersistenceDto|null[0]
+    constructor <init>(kotlin/Int) // com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentIntPersistenceDto.<init>|<init>(kotlin.Int){}[0]
+
+    final val value // com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentIntPersistenceDto.value|{}value[0]
+        final fun <get-value>(): kotlin/Int // com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentIntPersistenceDto.value.<get-value>|<get-value>(){}[0]
+
+    final fun component1(): kotlin/Int // com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentIntPersistenceDto.component1|component1(){}[0]
+    final fun copy(kotlin/Int = ...): com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentIntPersistenceDto // com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentIntPersistenceDto.copy|copy(kotlin.Int){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentIntPersistenceDto.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentIntPersistenceDto.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentIntPersistenceDto.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentIntPersistenceDto> { // com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentIntPersistenceDto.$serializer|null[0]
+        final val descriptor // com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentIntPersistenceDto.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentIntPersistenceDto.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentIntPersistenceDto.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentIntPersistenceDto // com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentIntPersistenceDto.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentIntPersistenceDto) // com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentIntPersistenceDto.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.doublemoon1119.mahjongcraft.format.persistence.component.ComponentIntPersistenceDto){}[0]
+    }
+
+    final object Companion { // com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentIntPersistenceDto.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentIntPersistenceDto> // com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentIntPersistenceDto.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final object com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentUnitPersistenceDto : kotlinx.serialization.internal/SerializerFactory { // com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentUnitPersistenceDto|null[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentUnitPersistenceDto.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentUnitPersistenceDto.hashCode|hashCode(){}[0]
+    final fun serializer(): kotlinx.serialization/KSerializer<com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentUnitPersistenceDto> // com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentUnitPersistenceDto.serializer|serializer(){}[0]
+    final fun serializer(kotlin/Array<out kotlinx.serialization/KSerializer<*>>...): kotlinx.serialization/KSerializer<*> // com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentUnitPersistenceDto.serializer|serializer(kotlin.Array<out|kotlinx.serialization.KSerializer<*>>...){}[0]
+    final fun toString(): kotlin/String // com.doublemoon1119.mahjongcraft.format.persistence.component/ComponentUnitPersistenceDto.toString|toString(){}[0]
+}
+
+final fun (com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/MultiRonPolicyPersistenceDto).com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/toDomain(): com.doublemoon1119.mahjongcraft.logic.config/MultiRonPolicy // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/toDomain|toDomain@com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0.MultiRonPolicyPersistenceDto(){}[0]
+final fun (com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto).com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/toDomain(com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentPersistenceConverter): com.doublemoon1119.mahjongcraft.logic.table/DiscardPile.DiscardEntry // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/toDomain|toDomain@com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.DiscardEntryPersistenceDto(com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.ComponentPersistenceConverter){}[0]
+final fun (com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto).com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/toDomain(com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentPersistenceConverter): com.doublemoon1119.mahjongcraft.logic.base/IdentifiedTile // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/toDomain|toDomain@com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.IdentifiedTilePersistenceDto(com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.ComponentPersistenceConverter){}[0]
+final fun (com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/RelativeDirectionPersistenceDto).com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/toDomain(): com.doublemoon1119.mahjongcraft.logic.base/RelativeDirection // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/toDomain|toDomain@com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.RelativeDirectionPersistenceDto(){}[0]
+final fun (com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto).com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/toDomain(): com.doublemoon1119.mahjongcraft.logic.base/Tile // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/toDomain|toDomain@com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.TilePersistenceDto(){}[0]
+final fun (com.doublemoon1119.mahjongcraft.logic.base/IdentifiedTile).com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/toPersistenceDto(com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentPersistenceConverter): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/IdentifiedTilePersistenceDto // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/toPersistenceDto|toPersistenceDto@com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile(com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.ComponentPersistenceConverter){}[0]
+final fun (com.doublemoon1119.mahjongcraft.logic.base/RelativeDirection).com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/toPersistenceDto(): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/RelativeDirectionPersistenceDto // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/toPersistenceDto|toPersistenceDto@com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection(){}[0]
+final fun (com.doublemoon1119.mahjongcraft.logic.base/Tile).com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/toPersistenceDto(): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/TilePersistenceDto // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/toPersistenceDto|toPersistenceDto@com.doublemoon1119.mahjongcraft.logic.base.Tile(){}[0]
+final fun (com.doublemoon1119.mahjongcraft.logic.config/MultiRonPolicy).com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/toPersistenceDto(): com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/MultiRonPolicyPersistenceDto // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/toPersistenceDto|toPersistenceDto@com.doublemoon1119.mahjongcraft.logic.config.MultiRonPolicy(){}[0]
+final fun (com.doublemoon1119.mahjongcraft.logic.table/DiscardPile.DiscardEntry).com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/toPersistenceDto(com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/ComponentPersistenceConverter): com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/DiscardEntryPersistenceDto // com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0/toPersistenceDto|toPersistenceDto@com.doublemoon1119.mahjongcraft.logic.table.DiscardPile.DiscardEntry(com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.ComponentPersistenceConverter){}[0]
+final fun com.doublemoon1119.mahjongcraft.format.persistence.component/registerBuiltInComponentPersistence(com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/ComponentPersistenceRegistrar) // com.doublemoon1119.mahjongcraft.format.persistence.component/registerBuiltInComponentPersistence|registerBuiltInComponentPersistence(com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0.ComponentPersistenceRegistrar){}[0]
+final fun com.doublemoon1119.mahjongcraft.format.persistence.component/registerBuiltInComponentViewPersistence(com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/ComponentViewPersistenceRegistrar) // com.doublemoon1119.mahjongcraft.format.persistence.component/registerBuiltInComponentViewPersistence|registerBuiltInComponentViewPersistence(com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0.ComponentViewPersistenceRegistrar){}[0]

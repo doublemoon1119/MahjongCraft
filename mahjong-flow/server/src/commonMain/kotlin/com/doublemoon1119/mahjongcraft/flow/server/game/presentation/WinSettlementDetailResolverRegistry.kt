@@ -50,7 +50,8 @@ class WinSettlementDetailResolverRegistry(
     override fun register(definition: WinSettlementDetailResolverDefinition) {
         check(!isFrozen) { "Win settlement detail resolver registry is frozen" }
         NamespacedId.requireValid(definition.ruleModuleId) { "Rule module ID must be namespaced: ${definition.ruleModuleId}" }
-        require(resolvers.putIfAbsent(definition.ruleModuleId, definition.resolver) == null) { "Duplicate win settlement detail resolver: ${definition.ruleModuleId}" }
+        require(definition.ruleModuleId !in resolvers) { "Duplicate win settlement detail resolver: ${definition.ruleModuleId}" }
+        resolvers[definition.ruleModuleId] = definition.resolver
     }
 
     /**

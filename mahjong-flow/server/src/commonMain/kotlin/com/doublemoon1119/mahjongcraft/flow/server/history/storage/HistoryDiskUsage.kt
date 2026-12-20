@@ -13,5 +13,19 @@ data class HistoryDiskUsage(
     val shmBytes: Long,
 ) {
     /** 三個檔案大小的安全總和。 */
-    val totalBytes: Long get() = Math.addExact(Math.addExact(dbBytes, walBytes), shmBytes)
+    val totalBytes: Long get() = addExact(addExact(dbBytes, walBytes), shmBytes)
+}
+
+/**
+ * 相加兩個大小，溢位時丟出例外而不是繞回負數。
+ *
+ * @param first 第一個大小。
+ * @param second 第二個大小。
+ * @return 總和。
+ * @throws ArithmeticException 溢位時。
+ */
+private fun addExact(first: Long, second: Long): Long {
+    val sum = first + second
+    if ((first xor sum) and (second xor sum) < 0) throw ArithmeticException("Disk usage overflows a Long")
+    return sum
 }

@@ -17,7 +17,7 @@ object RiichiTileOrder : TileOrder {
     override val valueOrder: Comparator<TileValue> = compareBy<TileValue> { getWeight(it.tile) }
         .thenBy { it.components[RiichiTileComponents.RED_DORA] != null }
 
-    override fun compare(t1: Tile, t2: Tile): Int = getWeight(t1).compareTo(getWeight(t2))
+    override fun compare(a: Tile, b: Tile): Int = getWeight(a).compareTo(getWeight(b))
 
     /**
      * 計算基本牌面的排序權重。赤寶牌的先後由 [valueOrder] 依特性決定。

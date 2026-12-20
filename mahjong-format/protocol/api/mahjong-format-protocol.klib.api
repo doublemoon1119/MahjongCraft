@@ -1,0 +1,227 @@
+// Klib ABI Dump
+// Targets: [wasmJs]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <com.doublemoon1119.mahjongcraft:mahjong-format-protocol>
+final enum class com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto : kotlin/Enum<com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto> { // com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto|null[0]
+    enum entry ABORTIVE_DRAW // com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto.ABORTIVE_DRAW|null[0]
+    enum entry ALL_WINNERS // com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto.ALL_WINNERS|null[0]
+    enum entry NEAREST_WINNER // com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto.NEAREST_WINNER|null[0]
+
+    final val entries // com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto> // com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto // com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto> // com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto.values|values#static(){}[0]
+
+    final object Companion : kotlinx.serialization.internal/SerializerFactory { // com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto> // com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto.Companion.serializer|serializer(){}[0]
+        final fun serializer(kotlin/Array<out kotlinx.serialization/KSerializer<*>>...): kotlinx.serialization/KSerializer<*> // com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto.Companion.serializer|serializer(kotlin.Array<out|kotlinx.serialization.KSerializer<*>>...){}[0]
+    }
+}
+
+abstract interface <#A: kotlin/Any, #B: kotlin/Any> com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoConverter { // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoConverter|null[0]
+    abstract fun toDomain(#B): #A // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoConverter.toDomain|toDomain(1:1){}[0]
+    abstract fun toDto(#A): #B // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoConverter.toDto|toDto(1:0){}[0]
+}
+
+abstract interface <#A: kotlin/Any, #B: kotlin/Any> com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/DtoRegistrar { // com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/DtoRegistrar|null[0]
+    abstract val registrationKeys // com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/DtoRegistrar.registrationKeys|{}registrationKeys[0]
+        abstract fun <get-registrationKeys>(): kotlin.collections/Set<kotlin/String> // com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/DtoRegistrar.registrationKeys.<get-registrationKeys>|<get-registrationKeys>(){}[0]
+
+    abstract fun <#A1: #A, #B1: #B> register(com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoDefinition<#A1, #B1>) // com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/DtoRegistrar.register|register(com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.DtoDefinition<0:0,0:1>){0§<1:0>;1§<1:1>}[0]
+}
+
+abstract interface com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter { // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter|null[0]
+    abstract val componentViews // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter.componentViews|{}componentViews[0]
+        abstract fun <get-componentViews>(): com.doublemoon1119.mahjongcraft.format.protocol.component/ComponentViewNetworkConverter // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter.componentViews.<get-componentViews>|<get-componentViews>(){}[0]
+    abstract val exhaustiveDrawReason // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter.exhaustiveDrawReason|{}exhaustiveDrawReason[0]
+        abstract fun <get-exhaustiveDrawReason>(): com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoConverter<com.doublemoon1119.mahjongcraft.logic.base/ExhaustiveDrawReason, com.doublemoon1119.mahjongcraft.format.protocol.rule/ExhaustiveDrawReasonDto> // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter.exhaustiveDrawReason.<get-exhaustiveDrawReason>|<get-exhaustiveDrawReason>(){}[0]
+    abstract val extensionGameAction // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter.extensionGameAction|{}extensionGameAction[0]
+        abstract fun <get-extensionGameAction>(): com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoConverter<com.doublemoon1119.mahjongcraft.logic.base/ExtensionGameAction, com.doublemoon1119.mahjongcraft.format.protocol.rule/ExtensionGameActionDto> // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter.extensionGameAction.<get-extensionGameAction>|<get-extensionGameAction>(){}[0]
+    abstract val extensionGameCommand // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter.extensionGameCommand|{}extensionGameCommand[0]
+        abstract fun <get-extensionGameCommand>(): com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoConverter<com.doublemoon1119.mahjongcraft.flow.common.game.model/ExtensionGameCommand, com.doublemoon1119.mahjongcraft.format.protocol.rule/ExtensionGameCommandDto> // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter.extensionGameCommand.<get-extensionGameCommand>|<get-extensionGameCommand>(){}[0]
+    abstract val gameLength // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter.gameLength|{}gameLength[0]
+        abstract fun <get-gameLength>(): com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoConverter<com.doublemoon1119.mahjongcraft.logic.config/GameLength, com.doublemoon1119.mahjongcraft.format.protocol.rule/GameLengthDto> // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter.gameLength.<get-gameLength>|<get-gameLength>(){}[0]
+    abstract val ruleConfig // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter.ruleConfig|{}ruleConfig[0]
+        abstract fun <get-ruleConfig>(): com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoConverter<com.doublemoon1119.mahjongcraft.logic.config/MahjongRuleConfig, com.doublemoon1119.mahjongcraft.format.protocol.rule/MahjongRuleConfigDto> // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter.ruleConfig.<get-ruleConfig>|<get-ruleConfig>(){}[0]
+    abstract val scoreConfig // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter.scoreConfig|{}scoreConfig[0]
+        abstract fun <get-scoreConfig>(): com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoConverter<com.doublemoon1119.mahjongcraft.logic.config/ScoreConfig, com.doublemoon1119.mahjongcraft.format.protocol.rule/ScoreConfigDto> // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter.scoreConfig.<get-scoreConfig>|<get-scoreConfig>(){}[0]
+}
+
+abstract interface com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/ComponentViewNetworkRegistrar { // com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/ComponentViewNetworkRegistrar|null[0]
+    abstract val registrationKeys // com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/ComponentViewNetworkRegistrar.registrationKeys|{}registrationKeys[0]
+        abstract fun <get-registrationKeys>(): kotlin.collections/Set<kotlin/String> // com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/ComponentViewNetworkRegistrar.registrationKeys.<get-registrationKeys>|<get-registrationKeys>(){}[0]
+
+    abstract fun <#A1: kotlin/Any, #B1: com.doublemoon1119.mahjongcraft.format.protocol.component/ComponentViewDto> register(com.doublemoon1119.mahjongcraft.format.protocol.component/ComponentViewNetworkDefinition<#A1, #B1>) // com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/ComponentViewNetworkRegistrar.register|register(com.doublemoon1119.mahjongcraft.format.protocol.component.ComponentViewNetworkDefinition<0:0,0:1>){0§<kotlin.Any>;1§<com.doublemoon1119.mahjongcraft.format.protocol.component.ComponentViewDto>}[0]
+}
+
+abstract interface com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/NetworkDtoRegistrars { // com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/NetworkDtoRegistrars|null[0]
+    abstract val componentViews // com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/NetworkDtoRegistrars.componentViews|{}componentViews[0]
+        abstract fun <get-componentViews>(): com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/ComponentViewNetworkRegistrar // com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/NetworkDtoRegistrars.componentViews.<get-componentViews>|<get-componentViews>(){}[0]
+    abstract val exhaustiveDrawReason // com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/NetworkDtoRegistrars.exhaustiveDrawReason|{}exhaustiveDrawReason[0]
+        abstract fun <get-exhaustiveDrawReason>(): com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/DtoRegistrar<com.doublemoon1119.mahjongcraft.logic.base/ExhaustiveDrawReason, com.doublemoon1119.mahjongcraft.format.protocol.rule/ExhaustiveDrawReasonDto> // com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/NetworkDtoRegistrars.exhaustiveDrawReason.<get-exhaustiveDrawReason>|<get-exhaustiveDrawReason>(){}[0]
+    abstract val extensionGameAction // com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/NetworkDtoRegistrars.extensionGameAction|{}extensionGameAction[0]
+        abstract fun <get-extensionGameAction>(): com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/DtoRegistrar<com.doublemoon1119.mahjongcraft.logic.base/ExtensionGameAction, com.doublemoon1119.mahjongcraft.format.protocol.rule/ExtensionGameActionDto> // com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/NetworkDtoRegistrars.extensionGameAction.<get-extensionGameAction>|<get-extensionGameAction>(){}[0]
+    abstract val extensionGameCommand // com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/NetworkDtoRegistrars.extensionGameCommand|{}extensionGameCommand[0]
+        abstract fun <get-extensionGameCommand>(): com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/DtoRegistrar<com.doublemoon1119.mahjongcraft.flow.common.game.model/ExtensionGameCommand, com.doublemoon1119.mahjongcraft.format.protocol.rule/ExtensionGameCommandDto> // com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/NetworkDtoRegistrars.extensionGameCommand.<get-extensionGameCommand>|<get-extensionGameCommand>(){}[0]
+    abstract val gameLength // com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/NetworkDtoRegistrars.gameLength|{}gameLength[0]
+        abstract fun <get-gameLength>(): com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/DtoRegistrar<com.doublemoon1119.mahjongcraft.logic.config/GameLength, com.doublemoon1119.mahjongcraft.format.protocol.rule/GameLengthDto> // com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/NetworkDtoRegistrars.gameLength.<get-gameLength>|<get-gameLength>(){}[0]
+    abstract val ruleConfig // com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/NetworkDtoRegistrars.ruleConfig|{}ruleConfig[0]
+        abstract fun <get-ruleConfig>(): com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/DtoRegistrar<com.doublemoon1119.mahjongcraft.logic.config/MahjongRuleConfig, com.doublemoon1119.mahjongcraft.format.protocol.rule/MahjongRuleConfigDto> // com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/NetworkDtoRegistrars.ruleConfig.<get-ruleConfig>|<get-ruleConfig>(){}[0]
+    abstract val scoreConfig // com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/NetworkDtoRegistrars.scoreConfig|{}scoreConfig[0]
+        abstract fun <get-scoreConfig>(): com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/DtoRegistrar<com.doublemoon1119.mahjongcraft.logic.config/ScoreConfig, com.doublemoon1119.mahjongcraft.format.protocol.rule/ScoreConfigDto> // com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/NetworkDtoRegistrars.scoreConfig.<get-scoreConfig>|<get-scoreConfig>(){}[0]
+}
+
+abstract interface com.doublemoon1119.mahjongcraft.format.protocol.component/ComponentViewDto // com.doublemoon1119.mahjongcraft.format.protocol.component/ComponentViewDto|null[0]
+
+abstract interface com.doublemoon1119.mahjongcraft.format.protocol.component/ComponentViewNetworkConverter { // com.doublemoon1119.mahjongcraft.format.protocol.component/ComponentViewNetworkConverter|null[0]
+    abstract fun decode(kotlin.collections/List<com.doublemoon1119.mahjongcraft.format.protocol.component/ComponentViewDto>): com.doublemoon1119.mahjongcraft.logic.component/ComponentViewSet // com.doublemoon1119.mahjongcraft.format.protocol.component/ComponentViewNetworkConverter.decode|decode(kotlin.collections.List<com.doublemoon1119.mahjongcraft.format.protocol.component.ComponentViewDto>){}[0]
+    abstract fun encode(com.doublemoon1119.mahjongcraft.logic.component/ComponentViewSet): kotlin.collections/List<com.doublemoon1119.mahjongcraft.format.protocol.component/ComponentViewDto> // com.doublemoon1119.mahjongcraft.format.protocol.component/ComponentViewNetworkConverter.encode|encode(com.doublemoon1119.mahjongcraft.logic.component.ComponentViewSet){}[0]
+}
+
+abstract interface com.doublemoon1119.mahjongcraft.format.protocol.rule/ExhaustiveDrawReasonDto // com.doublemoon1119.mahjongcraft.format.protocol.rule/ExhaustiveDrawReasonDto|null[0]
+
+abstract interface com.doublemoon1119.mahjongcraft.format.protocol.rule/ExtensionGameActionDto // com.doublemoon1119.mahjongcraft.format.protocol.rule/ExtensionGameActionDto|null[0]
+
+abstract interface com.doublemoon1119.mahjongcraft.format.protocol.rule/ExtensionGameCommandDto // com.doublemoon1119.mahjongcraft.format.protocol.rule/ExtensionGameCommandDto|null[0]
+
+abstract interface com.doublemoon1119.mahjongcraft.format.protocol.rule/GameLengthDto // com.doublemoon1119.mahjongcraft.format.protocol.rule/GameLengthDto|null[0]
+
+abstract interface com.doublemoon1119.mahjongcraft.format.protocol.rule/MahjongRuleConfigDto // com.doublemoon1119.mahjongcraft.format.protocol.rule/MahjongRuleConfigDto|null[0]
+
+abstract interface com.doublemoon1119.mahjongcraft.format.protocol.rule/ScoreConfigDto // com.doublemoon1119.mahjongcraft.format.protocol.rule/ScoreConfigDto|null[0]
+
+sealed interface com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto { // com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto|null[0]
+    final object Across : com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto, kotlinx.serialization.internal/SerializerFactory { // com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Across|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Across.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Across.hashCode|hashCode(){}[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Across> // com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Across.serializer|serializer(){}[0]
+        final fun serializer(kotlin/Array<out kotlinx.serialization/KSerializer<*>>...): kotlinx.serialization/KSerializer<*> // com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Across.serializer|serializer(kotlin.Array<out|kotlinx.serialization.KSerializer<*>>...){}[0]
+        final fun toString(): kotlin/String // com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Across.toString|toString(){}[0]
+    }
+
+    final object Companion : kotlinx.serialization.internal/SerializerFactory { // com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto> // com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Companion.serializer|serializer(){}[0]
+        final fun serializer(kotlin/Array<out kotlinx.serialization/KSerializer<*>>...): kotlinx.serialization/KSerializer<*> // com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Companion.serializer|serializer(kotlin.Array<out|kotlinx.serialization.KSerializer<*>>...){}[0]
+    }
+
+    final object Left : com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto, kotlinx.serialization.internal/SerializerFactory { // com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Left|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Left.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Left.hashCode|hashCode(){}[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Left> // com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Left.serializer|serializer(){}[0]
+        final fun serializer(kotlin/Array<out kotlinx.serialization/KSerializer<*>>...): kotlinx.serialization/KSerializer<*> // com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Left.serializer|serializer(kotlin.Array<out|kotlinx.serialization.KSerializer<*>>...){}[0]
+        final fun toString(): kotlin/String // com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Left.toString|toString(){}[0]
+    }
+
+    final object Right : com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto, kotlinx.serialization.internal/SerializerFactory { // com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Right|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Right.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Right.hashCode|hashCode(){}[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Right> // com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Right.serializer|serializer(){}[0]
+        final fun serializer(kotlin/Array<out kotlinx.serialization/KSerializer<*>>...): kotlinx.serialization/KSerializer<*> // com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Right.serializer|serializer(kotlin.Array<out|kotlinx.serialization.KSerializer<*>>...){}[0]
+        final fun toString(): kotlin/String // com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Right.toString|toString(){}[0]
+    }
+
+    final object Self : com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto, kotlinx.serialization.internal/SerializerFactory { // com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Self|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Self.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Self.hashCode|hashCode(){}[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Self> // com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Self.serializer|serializer(){}[0]
+        final fun serializer(kotlin/Array<out kotlinx.serialization/KSerializer<*>>...): kotlinx.serialization/KSerializer<*> // com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Self.serializer|serializer(kotlin.Array<out|kotlinx.serialization.KSerializer<*>>...){}[0]
+        final fun toString(): kotlin/String // com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto.Self.toString|toString(){}[0]
+    }
+}
+
+final class <#A: kotlin/Any, #B: com.doublemoon1119.mahjongcraft.format.protocol.component/ComponentViewDto> com.doublemoon1119.mahjongcraft.format.protocol.component/ComponentViewNetworkDefinition { // com.doublemoon1119.mahjongcraft.format.protocol.component/ComponentViewNetworkDefinition|null[0]
+    constructor <init>(com.doublemoon1119.mahjongcraft.logic.component/ComponentViewType<#A>, kotlin.reflect/KClass<#B>, kotlinx.serialization/KSerializer<#B>, kotlin/Function1<#A, #B>, kotlin/Function1<#B, #A>) // com.doublemoon1119.mahjongcraft.format.protocol.component/ComponentViewNetworkDefinition.<init>|<init>(com.doublemoon1119.mahjongcraft.logic.component.ComponentViewType<1:0>;kotlin.reflect.KClass<1:1>;kotlinx.serialization.KSerializer<1:1>;kotlin.Function1<1:0,1:1>;kotlin.Function1<1:1,1:0>){}[0]
+
+    final val dtoClass // com.doublemoon1119.mahjongcraft.format.protocol.component/ComponentViewNetworkDefinition.dtoClass|{}dtoClass[0]
+        final fun <get-dtoClass>(): kotlin.reflect/KClass<#B> // com.doublemoon1119.mahjongcraft.format.protocol.component/ComponentViewNetworkDefinition.dtoClass.<get-dtoClass>|<get-dtoClass>(){}[0]
+    final val serializer // com.doublemoon1119.mahjongcraft.format.protocol.component/ComponentViewNetworkDefinition.serializer|{}serializer[0]
+        final fun <get-serializer>(): kotlinx.serialization/KSerializer<#B> // com.doublemoon1119.mahjongcraft.format.protocol.component/ComponentViewNetworkDefinition.serializer.<get-serializer>|<get-serializer>(){}[0]
+    final val toDto // com.doublemoon1119.mahjongcraft.format.protocol.component/ComponentViewNetworkDefinition.toDto|{}toDto[0]
+        final fun <get-toDto>(): kotlin/Function1<#A, #B> // com.doublemoon1119.mahjongcraft.format.protocol.component/ComponentViewNetworkDefinition.toDto.<get-toDto>|<get-toDto>(){}[0]
+    final val toValue // com.doublemoon1119.mahjongcraft.format.protocol.component/ComponentViewNetworkDefinition.toValue|{}toValue[0]
+        final fun <get-toValue>(): kotlin/Function1<#B, #A> // com.doublemoon1119.mahjongcraft.format.protocol.component/ComponentViewNetworkDefinition.toValue.<get-toValue>|<get-toValue>(){}[0]
+    final val viewType // com.doublemoon1119.mahjongcraft.format.protocol.component/ComponentViewNetworkDefinition.viewType|{}viewType[0]
+        final fun <get-viewType>(): com.doublemoon1119.mahjongcraft.logic.component/ComponentViewType<#A> // com.doublemoon1119.mahjongcraft.format.protocol.component/ComponentViewNetworkDefinition.viewType.<get-viewType>|<get-viewType>(){}[0]
+}
+
+final class <#A: kotlin/Any, #B: kotlin/Any> com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoDefinition { // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoDefinition|null[0]
+    constructor <init>(kotlin.reflect/KClass<#A>, kotlin.reflect/KClass<#B>, kotlinx.serialization/KSerializer<#B>, kotlin/Function1<#A, #B>, kotlin/Function1<#B, #A>) // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoDefinition.<init>|<init>(kotlin.reflect.KClass<1:0>;kotlin.reflect.KClass<1:1>;kotlinx.serialization.KSerializer<1:1>;kotlin.Function1<1:0,1:1>;kotlin.Function1<1:1,1:0>){}[0]
+    constructor <init>(kotlin.reflect/KClass<#A>, kotlin.reflect/KClass<#B>, kotlinx.serialization/KSerializer<#B>, kotlin/Function2<#A, com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter, #B>, kotlin/Function2<#B, com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter, #A>) // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoDefinition.<init>|<init>(kotlin.reflect.KClass<1:0>;kotlin.reflect.KClass<1:1>;kotlinx.serialization.KSerializer<1:1>;kotlin.Function2<1:0,com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.NetworkDtoConverter,1:1>;kotlin.Function2<1:1,com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.NetworkDtoConverter,1:0>){}[0]
+
+    final val domainClass // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoDefinition.domainClass|{}domainClass[0]
+        final fun <get-domainClass>(): kotlin.reflect/KClass<#A> // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoDefinition.domainClass.<get-domainClass>|<get-domainClass>(){}[0]
+    final val dtoClass // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoDefinition.dtoClass|{}dtoClass[0]
+        final fun <get-dtoClass>(): kotlin.reflect/KClass<#B> // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoDefinition.dtoClass.<get-dtoClass>|<get-dtoClass>(){}[0]
+    final val serializer // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoDefinition.serializer|{}serializer[0]
+        final fun <get-serializer>(): kotlinx.serialization/KSerializer<#B> // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoDefinition.serializer.<get-serializer>|<get-serializer>(){}[0]
+    final val toDomain // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoDefinition.toDomain|{}toDomain[0]
+        final fun <get-toDomain>(): kotlin/Function2<#B, com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter, #A> // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoDefinition.toDomain.<get-toDomain>|<get-toDomain>(){}[0]
+    final val toDto // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoDefinition.toDto|{}toDto[0]
+        final fun <get-toDto>(): kotlin/Function2<#A, com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter, #B> // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoDefinition.toDto.<get-toDto>|<get-toDto>(){}[0]
+
+    final fun component1(): kotlin.reflect/KClass<#A> // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoDefinition.component1|component1(){}[0]
+    final fun component2(): kotlin.reflect/KClass<#B> // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoDefinition.component2|component2(){}[0]
+    final fun component3(): kotlinx.serialization/KSerializer<#B> // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoDefinition.component3|component3(){}[0]
+    final fun component4(): kotlin/Function2<#A, com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter, #B> // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoDefinition.component4|component4(){}[0]
+    final fun component5(): kotlin/Function2<#B, com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter, #A> // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoDefinition.component5|component5(){}[0]
+    final fun copy(kotlin.reflect/KClass<#A> = ..., kotlin.reflect/KClass<#B> = ..., kotlinx.serialization/KSerializer<#B> = ..., kotlin/Function2<#A, com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter, #B> = ..., kotlin/Function2<#B, com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter, #A> = ...): com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoDefinition<#A, #B> // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoDefinition.copy|copy(kotlin.reflect.KClass<1:0>;kotlin.reflect.KClass<1:1>;kotlinx.serialization.KSerializer<1:1>;kotlin.Function2<1:0,com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.NetworkDtoConverter,1:1>;kotlin.Function2<1:1,com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.NetworkDtoConverter,1:0>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoDefinition.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoDefinition.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/DtoDefinition.toString|toString(){}[0]
+}
+
+final class com.doublemoon1119.mahjongcraft.format.protocol.rule/MultiRonPolicyDto { // com.doublemoon1119.mahjongcraft.format.protocol.rule/MultiRonPolicyDto|null[0]
+    constructor <init>(com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto, com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto) // com.doublemoon1119.mahjongcraft.format.protocol.rule/MultiRonPolicyDto.<init>|<init>(com.doublemoon1119.mahjongcraft.format.protocol.rule.RonResolutionDto;com.doublemoon1119.mahjongcraft.format.protocol.rule.RonResolutionDto){}[0]
+
+    final val doubleRonResolution // com.doublemoon1119.mahjongcraft.format.protocol.rule/MultiRonPolicyDto.doubleRonResolution|{}doubleRonResolution[0]
+        final fun <get-doubleRonResolution>(): com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto // com.doublemoon1119.mahjongcraft.format.protocol.rule/MultiRonPolicyDto.doubleRonResolution.<get-doubleRonResolution>|<get-doubleRonResolution>(){}[0]
+    final val tripleRonResolution // com.doublemoon1119.mahjongcraft.format.protocol.rule/MultiRonPolicyDto.tripleRonResolution|{}tripleRonResolution[0]
+        final fun <get-tripleRonResolution>(): com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto // com.doublemoon1119.mahjongcraft.format.protocol.rule/MultiRonPolicyDto.tripleRonResolution.<get-tripleRonResolution>|<get-tripleRonResolution>(){}[0]
+
+    final fun component1(): com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto // com.doublemoon1119.mahjongcraft.format.protocol.rule/MultiRonPolicyDto.component1|component1(){}[0]
+    final fun component2(): com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto // com.doublemoon1119.mahjongcraft.format.protocol.rule/MultiRonPolicyDto.component2|component2(){}[0]
+    final fun copy(com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto = ..., com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto = ...): com.doublemoon1119.mahjongcraft.format.protocol.rule/MultiRonPolicyDto // com.doublemoon1119.mahjongcraft.format.protocol.rule/MultiRonPolicyDto.copy|copy(com.doublemoon1119.mahjongcraft.format.protocol.rule.RonResolutionDto;com.doublemoon1119.mahjongcraft.format.protocol.rule.RonResolutionDto){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.doublemoon1119.mahjongcraft.format.protocol.rule/MultiRonPolicyDto.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.doublemoon1119.mahjongcraft.format.protocol.rule/MultiRonPolicyDto.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.doublemoon1119.mahjongcraft.format.protocol.rule/MultiRonPolicyDto.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.doublemoon1119.mahjongcraft.format.protocol.rule/MultiRonPolicyDto> { // com.doublemoon1119.mahjongcraft.format.protocol.rule/MultiRonPolicyDto.$serializer|null[0]
+        final val descriptor // com.doublemoon1119.mahjongcraft.format.protocol.rule/MultiRonPolicyDto.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // com.doublemoon1119.mahjongcraft.format.protocol.rule/MultiRonPolicyDto.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // com.doublemoon1119.mahjongcraft.format.protocol.rule/MultiRonPolicyDto.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): com.doublemoon1119.mahjongcraft.format.protocol.rule/MultiRonPolicyDto // com.doublemoon1119.mahjongcraft.format.protocol.rule/MultiRonPolicyDto.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, com.doublemoon1119.mahjongcraft.format.protocol.rule/MultiRonPolicyDto) // com.doublemoon1119.mahjongcraft.format.protocol.rule/MultiRonPolicyDto.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.doublemoon1119.mahjongcraft.format.protocol.rule.MultiRonPolicyDto){}[0]
+    }
+
+    final object Companion { // com.doublemoon1119.mahjongcraft.format.protocol.rule/MultiRonPolicyDto.Companion|null[0]
+        final val $childSerializers // com.doublemoon1119.mahjongcraft.format.protocol.rule/MultiRonPolicyDto.Companion.$childSerializers|{}$childSerializers[0]
+
+        final fun serializer(): kotlinx.serialization/KSerializer<com.doublemoon1119.mahjongcraft.format.protocol.rule/MultiRonPolicyDto> // com.doublemoon1119.mahjongcraft.format.protocol.rule/MultiRonPolicyDto.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final fun (com.doublemoon1119.mahjongcraft.flow.common.game.model/ExtensionGameCommand).com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDto(com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter): com.doublemoon1119.mahjongcraft.format.protocol.rule/ExtensionGameCommandDto // com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDto|toDto@com.doublemoon1119.mahjongcraft.flow.common.game.model.ExtensionGameCommand(com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.NetworkDtoConverter){}[0]
+final fun (com.doublemoon1119.mahjongcraft.format.protocol.rule/ExhaustiveDrawReasonDto).com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDomain(com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter): com.doublemoon1119.mahjongcraft.logic.base/ExhaustiveDrawReason // com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDomain|toDomain@com.doublemoon1119.mahjongcraft.format.protocol.rule.ExhaustiveDrawReasonDto(com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.NetworkDtoConverter){}[0]
+final fun (com.doublemoon1119.mahjongcraft.format.protocol.rule/ExtensionGameActionDto).com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDomain(com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter): com.doublemoon1119.mahjongcraft.logic.base/ExtensionGameAction // com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDomain|toDomain@com.doublemoon1119.mahjongcraft.format.protocol.rule.ExtensionGameActionDto(com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.NetworkDtoConverter){}[0]
+final fun (com.doublemoon1119.mahjongcraft.format.protocol.rule/ExtensionGameCommandDto).com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDomain(com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter): com.doublemoon1119.mahjongcraft.flow.common.game.model/ExtensionGameCommand // com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDomain|toDomain@com.doublemoon1119.mahjongcraft.format.protocol.rule.ExtensionGameCommandDto(com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.NetworkDtoConverter){}[0]
+final fun (com.doublemoon1119.mahjongcraft.format.protocol.rule/GameLengthDto).com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDomain(com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter): com.doublemoon1119.mahjongcraft.logic.config/GameLength // com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDomain|toDomain@com.doublemoon1119.mahjongcraft.format.protocol.rule.GameLengthDto(com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.NetworkDtoConverter){}[0]
+final fun (com.doublemoon1119.mahjongcraft.format.protocol.rule/MahjongRuleConfigDto).com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDomain(com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter): com.doublemoon1119.mahjongcraft.logic.config/MahjongRuleConfig // com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDomain|toDomain@com.doublemoon1119.mahjongcraft.format.protocol.rule.MahjongRuleConfigDto(com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.NetworkDtoConverter){}[0]
+final fun (com.doublemoon1119.mahjongcraft.format.protocol.rule/MultiRonPolicyDto).com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDomain(): com.doublemoon1119.mahjongcraft.logic.config/MultiRonPolicy // com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDomain|toDomain@com.doublemoon1119.mahjongcraft.format.protocol.rule.MultiRonPolicyDto(){}[0]
+final fun (com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto).com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDomain(): com.doublemoon1119.mahjongcraft.logic.base/RelativeDirection // com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDomain|toDomain@com.doublemoon1119.mahjongcraft.format.protocol.rule.RelativeDirectionDto(){}[0]
+final fun (com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto).com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDomain(): com.doublemoon1119.mahjongcraft.logic.config/RonResolution // com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDomain|toDomain@com.doublemoon1119.mahjongcraft.format.protocol.rule.RonResolutionDto(){}[0]
+final fun (com.doublemoon1119.mahjongcraft.format.protocol.rule/ScoreConfigDto).com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDomain(com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter): com.doublemoon1119.mahjongcraft.logic.config/ScoreConfig // com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDomain|toDomain@com.doublemoon1119.mahjongcraft.format.protocol.rule.ScoreConfigDto(com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.NetworkDtoConverter){}[0]
+final fun (com.doublemoon1119.mahjongcraft.logic.base/ExhaustiveDrawReason).com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDto(com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter): com.doublemoon1119.mahjongcraft.format.protocol.rule/ExhaustiveDrawReasonDto // com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDto|toDto@com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason(com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.NetworkDtoConverter){}[0]
+final fun (com.doublemoon1119.mahjongcraft.logic.base/ExtensionGameAction).com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDto(com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter): com.doublemoon1119.mahjongcraft.format.protocol.rule/ExtensionGameActionDto // com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDto|toDto@com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction(com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.NetworkDtoConverter){}[0]
+final fun (com.doublemoon1119.mahjongcraft.logic.base/RelativeDirection).com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDto(): com.doublemoon1119.mahjongcraft.format.protocol.rule/RelativeDirectionDto // com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDto|toDto@com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection(){}[0]
+final fun (com.doublemoon1119.mahjongcraft.logic.config/GameLength).com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDto(com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter): com.doublemoon1119.mahjongcraft.format.protocol.rule/GameLengthDto // com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDto|toDto@com.doublemoon1119.mahjongcraft.logic.config.GameLength(com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.NetworkDtoConverter){}[0]
+final fun (com.doublemoon1119.mahjongcraft.logic.config/MahjongRuleConfig).com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDto(com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter): com.doublemoon1119.mahjongcraft.format.protocol.rule/MahjongRuleConfigDto // com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDto|toDto@com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig(com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.NetworkDtoConverter){}[0]
+final fun (com.doublemoon1119.mahjongcraft.logic.config/MultiRonPolicy).com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDto(): com.doublemoon1119.mahjongcraft.format.protocol.rule/MultiRonPolicyDto // com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDto|toDto@com.doublemoon1119.mahjongcraft.logic.config.MultiRonPolicy(){}[0]
+final fun (com.doublemoon1119.mahjongcraft.logic.config/RonResolution).com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDto(): com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto // com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDto|toDto@com.doublemoon1119.mahjongcraft.logic.config.RonResolution(){}[0]
+final fun (com.doublemoon1119.mahjongcraft.logic.config/ScoreConfig).com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDto(com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0/NetworkDtoConverter): com.doublemoon1119.mahjongcraft.format.protocol.rule/ScoreConfigDto // com.doublemoon1119.mahjongcraft.format.protocol.conversion/toDto|toDto@com.doublemoon1119.mahjongcraft.logic.config.ScoreConfig(com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.NetworkDtoConverter){}[0]
+final fun com.doublemoon1119.mahjongcraft.format.protocol.conversion/registerBuiltInComponentViewNetworkDtos(com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/ComponentViewNetworkRegistrar) // com.doublemoon1119.mahjongcraft.format.protocol.conversion/registerBuiltInComponentViewNetworkDtos|registerBuiltInComponentViewNetworkDtos(com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0.ComponentViewNetworkRegistrar){}[0]

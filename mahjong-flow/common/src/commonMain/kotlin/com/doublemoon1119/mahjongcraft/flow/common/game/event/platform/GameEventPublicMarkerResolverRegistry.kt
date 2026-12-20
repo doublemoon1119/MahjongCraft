@@ -30,9 +30,10 @@ class GameEventPublicMarkerResolverRegistry : GameEventPublicMarkerResolverRegis
         NamespacedId.requireValid(definition.ruleModuleId) {
             "Rule module ID must be namespaced: ${definition.ruleModuleId}"
         }
-        require(resolvers.putIfAbsent(definition.ruleModuleId, definition.resolver) == null) {
+        require(definition.ruleModuleId !in resolvers) {
             "Duplicate game event public marker resolver: ${definition.ruleModuleId}"
         }
+        resolvers[definition.ruleModuleId] = definition.resolver
     }
 
     /**

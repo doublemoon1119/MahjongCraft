@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.TileOrder
 
 /** 四川麻將的手牌排序：萬、筒、條，各花色由 1 到 9。其他牌排在最後。 */
 object SichuanTileOrder : TileOrder {
-    override fun compare(t1: Tile, t2: Tile): Int = weight(t1).compareTo(weight(t2))
+    override fun compare(a: Tile, b: Tile): Int = weight(a).compareTo(weight(b))
 
     /**
      * 取得牌的排序權重。

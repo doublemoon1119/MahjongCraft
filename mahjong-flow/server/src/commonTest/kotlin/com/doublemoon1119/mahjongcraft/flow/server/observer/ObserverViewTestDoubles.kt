@@ -33,7 +33,6 @@ import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.runBlocking
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
@@ -410,8 +409,12 @@ internal suspend fun AuthoritativeStateStore.putGame(game: Game) = update { stat
     )
 }
 
-/** 在不可掛起的回呼中同步提交，模擬其他執行緒的權威提交。 */
-internal fun AuthoritativeStateStore.commitBlocking(action: suspend AuthoritativeStateStore.() -> Unit) = runBlocking { action() }
+/**
+ * 在不可掛起的回呼中同步提交，模擬其他執行緒的權威提交。
+ *
+ * @param action 提交的工作。
+ */
+internal expect fun AuthoritativeStateStore.commitBlocking(action: suspend AuthoritativeStateStore.() -> Unit)
 
 /**
  * 建立測試用互動回覆。

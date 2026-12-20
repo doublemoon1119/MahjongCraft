@@ -487,7 +487,8 @@ in its own guide rather than extending this shared policy with platform-specific
   reference signatures in each module's `api/` directory. `check`, and therefore `build`, checks them
   automatically; normal builds must not regenerate them.
 - `check` also runs two reference checks that read compiled class files, including types that appear
-  only in type arguments:
+  only in type arguments. Both compare against the JVM reference signatures (`*.api`) and ignore the
+  `*.klib.api` dumps:
   - `verifyPublicApiReferences`, in each protected module, fails when a protected signature uses a
     MahjongCraft type that no module's reference signatures list.
   - `verifyPublicApiUsage`, in each built-in rule module and each example module, fails when their
@@ -504,8 +505,9 @@ in its own guide rather than extending this shared policy with platform-specific
   targets: a JVM check does not validate a Native binary, and target inference does not replace
   validation on a suitable host.
 - After reviewing an intentional API change, run `./gradlew updateKotlinAbi` for the intended target,
-  inspect the diff, and commit it with the implementation. Updating the reference acknowledges a change;
-  it does not prove compatibility.
+  inspect the diff, and commit it with the implementation. Core modules also keep a `*.klib.api` dump for
+  their `wasmJs` target, which only the `core` target updates and checks. Updating the reference
+  acknowledges a change; it does not prove compatibility.
 - Preserve existing names, types and listener methods. Prefer additive read-only properties, and retain
   deprecated declarations when removing a released API would break consumers.
 - Signature checks do not guarantee runtime behavior, constant values, nullability or generic contracts
