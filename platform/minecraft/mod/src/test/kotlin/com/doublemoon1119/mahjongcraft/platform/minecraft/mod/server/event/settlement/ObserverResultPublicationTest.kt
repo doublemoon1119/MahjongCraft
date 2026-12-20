@@ -23,13 +23,18 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdat
 import com.doublemoon1119.mahjongcraft.flow.server.state.result.MatchResultFactSink
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.ResultMatchKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationServerThread
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.ResultNameDescriptors
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.connection.ObserverConnectionRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.FakeTableStateDeliveryEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateDelivery
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateDeliveryEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateTicket
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationEntry
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
@@ -40,6 +45,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -50,14 +56,18 @@ class ObserverResultPublicationTest {
     /** 真人玩家。 */
     private val hostId = Uuid.random()
 
-    /** 對局。 */
+    /** AI 玩家。 */
+    private val aiId = Uuid.random()
+
+    /** 對局，南家是 AI。 */
     private val game = Game(
         tableState = FakeRiichiTableStateFactory.create(
-            players = listOf(FakeMahjongPlayerFactory.create(seatWind = Wind.EAST, id = hostId), FakeMahjongPlayerFactory.create(seatWind = Wind.SOUTH)),
+            players = listOf(FakeMahjongPlayerFactory.create(seatWind = Wind.EAST, id = hostId), FakeMahjongPlayerFactory.create(seatWind = Wind.SOUTH, id = aiId)),
             config = RiichiRuleConfig(),
         ),
         flowConfig = GameFlowConfig(),
         matchSeed = testMatchSeed(0),
+        aiPlayerStrategyKeys = mapOf(aiId to "example:ai"),
     )
 
     /** 排定時記下的身分揭曉後記下名稱描述，下一刻送出。 */
@@ -211,6 +221,120 @@ class ObserverResultPublicationTest {
         assertNull(fixture.store.oldestPendingMatchResult(game.id))
     }
 
+    /** 擷取後的喚醒在伺服器下一次處理工作時取用一次；排定之前不取用。 */
+    @Test
+    fun `a wake takes the match result on the server thread`() = runTest {
+        val fixture = fixture()
+        val thread = QueuedServerThread()
+        fixture.endMatch()
+
+        fixture.publication.wake(thread)
+        assertEquals(1, thread.tasks.size)
+        assertNotNull(fixture.store.oldestPendingMatchResult(game.id))
+
+        thread.runAll()
+        repeat(2) { fixture.delivery.drain() }
+        assertEquals(listOf("match"), fixture.sender.sent)
+        assertNull(fixture.store.oldestPendingMatchResult(game.id))
+    }
+
+    /**
+     * 過期的喚醒不取用：
+     *
+     * - 排定之後換了伺服器工作階段，執行時不做事，事實留給新工作階段處理；
+     * - 擷取所在的工作階段已不是目前的，或換工作階段時已清除，不排定。
+     */
+    @Test
+    fun `a stale wake does nothing`() = runTest {
+        val posted = fixture()
+        val thread = QueuedServerThread()
+        posted.endMatch()
+        posted.publication.wake(thread)
+        posted.environment.sessionId = Uuid.random()
+        thread.runAll()
+        assertNotNull(posted.store.oldestPendingMatchResult(game.id))
+
+        val replaced = fixture()
+        replaced.endMatch()
+        replaced.environment.sessionId = Uuid.random()
+        replaced.publication.wake(thread)
+        val cleared = fixture()
+        cleared.endMatch()
+        cleared.publication.clear()
+        cleared.publication.wake(thread)
+        assertTrue(thread.tasks.isEmpty())
+    }
+
+    /** 取用時可以隔離的失敗留在收件匣，之後每次取用重試，恢復後只送出一次。 */
+    @Test
+    fun `an isolatable failure keeps the match result for a retry`() = runTest {
+        val fixture = fixture()
+        fixture.endMatch()
+        fixture.lookups.failure = IllegalStateException("table lookup failed")
+
+        repeat(2) {
+            fixture.publication.drain()
+            fixture.delivery.drain()
+        }
+        assertTrue(fixture.sender.sent.isEmpty())
+        assertNotNull(fixture.store.oldestPendingMatchResult(game.id))
+
+        fixture.lookups.failure = null
+        fixture.publication.drain()
+        repeat(2) { fixture.delivery.drain() }
+        assertEquals(listOf("match"), fixture.sender.sent)
+        assertNull(fixture.store.oldestPendingMatchResult(game.id))
+    }
+
+    /** 結果交付已收下、事實卻還沒確認（例如確認之前中斷）時，再次取用不重複收下、保留名稱描述並確認，只送出一次。 */
+    @Test
+    fun `a match result admitted before its acknowledgement is taken again once`() = runTest {
+        val fixture = fixture()
+        fixture.endMatch()
+        val fact = fixture.store.pendingMatchResultFacts(1).single()
+        val capture = assertIs<ObserverResultPublication.MatchResultCapture>(fact.attachment)
+        assertTrue(fixture.delivery.admitMatch(fact, assertNotNull(capture.source)))
+
+        fixture.publication.drain()
+        repeat(2) { fixture.delivery.drain() }
+
+        assertEquals(listOf("match"), fixture.sender.sent)
+        assertNotNull(fixture.names.find(game.id, fixture.matchKey()))
+        assertNull(fixture.store.oldestPendingMatchResult(game.id))
+    }
+
+    /**
+     * 回房後在同一張桌子馬上開新的一場：
+     *
+     * - 前一場送出的名稱描述是終局當下凍結的，之後角色資料改變不影響；
+     * - 前一場已不是場地目前的一場，送出後就不再保留，名稱描述一起移除；
+     * - 新的一場用它自己終局當下的名稱描述。
+     */
+    @Test
+    fun `a quick rematch keeps each match's frozen names until it is retired`() = runTest {
+        var characters = mapOf(game.matchId to mapOf(aiId to AiCharacterSnapshot("example:first", null, "First")))
+        val fixture = fixture(names = ResultNameDescriptors { AiCharacterMetadata(selections = emptyMap(), matches = characters) })
+        fixture.endMatch()
+        val firstKey = fixture.matchKey()
+        val rematch = game.copy(matchId = Uuid.random(), isMatchOver = false, matchResult = null)
+        fixture.store.update { state -> AuthoritativeStateUpdate(state.copy(games = state.games + (game.id to rematch)), Unit) }
+        characters = mapOf(rematch.matchId to mapOf(aiId to AiCharacterSnapshot("example:second", null, "Second")))
+
+        fixture.publication.drain()
+        assertEquals(listOf("First"), assertNotNull(fixture.names.find(game.id, firstKey)).players.map { it.displayName })
+        repeat(2) { fixture.delivery.drain() }
+        assertEquals(listOf("match"), fixture.sender.sent)
+        assertNull(fixture.names.find(game.id, firstKey), "The earlier match is retired once sent, with its names")
+
+        fixture.endMatch()
+        val secondKey = fixture.matchKey()
+        fixture.publication.drain()
+        repeat(2) { fixture.delivery.drain() }
+
+        assertEquals(listOf("match", "match"), fixture.sender.sent)
+        assertEquals(listOf("Second"), assertNotNull(fixture.names.find(game.id, secondKey)).players.map { it.displayName })
+    }
+
     /**
      * 建立已登記真人連線、場地上有對局的測試環境。
      *
@@ -221,7 +345,8 @@ class ObserverResultPublicationTest {
         val store = AuthoritativeStateStore().apply { load(AuthoritativeStateSnapshot(games = mapOf(game.id to game))) }
         val connection = TestConnection(hostId)
         val environment = FakeTableStateDeliveryEnvironment().apply { addTable(game.id) }
-        val tables = TableStateDelivery(ImmediateDispatchers, environment, ObserverConnectionRegistry())
+        val lookups = FailingLookups(environment)
+        val tables = TableStateDelivery(ImmediateDispatchers, lookups, ObserverConnectionRegistry())
         val sender = RecordingResultSender(tables)
         val delivery = ObserverResultDelivery(
             store = store,
@@ -241,7 +366,7 @@ class ObserverResultPublicationTest {
             failurePolicy = ExtensionFailurePolicy.Default,
         )
         store.setMatchResultFactSink(publication)
-        return Fixture(store, delivery, sender, environment, tables, names, publication, game.id)
+        return Fixture(store, delivery, sender, environment, lookups, tables, names, publication, game.id)
     }
 
     /**
@@ -282,6 +407,7 @@ class ObserverResultPublicationTest {
      * @property delivery 結果交付。
      * @property sender 記下送出的結果。
      * @property environment 桌子位置與 session。
+     * @property lookups 可以讓查詢桌子位置失敗的環境。
      * @property tables 捕捉桌子來源。
      * @property names 名稱描述。
      * @property publication 受測的結果發布。
@@ -292,6 +418,7 @@ class ObserverResultPublicationTest {
         val delivery: ObserverResultDelivery,
         val sender: RecordingResultSender,
         val environment: FakeTableStateDeliveryEnvironment,
+        val lookups: FailingLookups,
         val tables: TableStateDelivery,
         val names: ResultNameDescriptors,
         val publication: ObserverResultPublication,
@@ -385,6 +512,40 @@ class ObserverResultPublicationTest {
         ): ObserverResultSendOutcome {
             sent += "match"
             return ObserverResultSendOutcome.Sent(packets = 1)
+        }
+    }
+
+    /**
+     * 設定 [failure] 時查詢桌子位置拋出它的環境，其餘交給原本的環境。
+     *
+     * @property environment 原本的環境。
+     */
+    private class FailingLookups(private val environment: FakeTableStateDeliveryEnvironment) : TableStateDeliveryEnvironment by environment {
+        /** 查詢桌子位置時拋出的失敗。null 時照常查詢。 */
+        var failure: Exception? = null
+
+        override fun locationEntry(tableId: Uuid): TableLocationEntry? {
+            failure?.let { throw it }
+            return environment.locationEntry(tableId)
+        }
+    }
+
+    /** 記下排定的工作、由測試決定何時執行的伺服器執行緒。 */
+    private class QueuedServerThread : PresentationServerThread {
+        /** 排定還沒執行的工作。 */
+        val tasks = ArrayDeque<Runnable>()
+
+        override val isCurrentThread: Boolean = true
+
+        override fun post(task: Runnable) {
+            tasks += task
+        }
+
+        override fun execute(task: Runnable) = task.run()
+
+        /** 依序執行目前排定的工作。 */
+        fun runAll() {
+            while (tasks.isNotEmpty()) tasks.removeFirst().run()
         }
     }
 

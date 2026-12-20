@@ -635,6 +635,46 @@ class ObserverResultDeliveryTest {
         assertEquals(checkNotNull(matches[otherVenueId]).take(half), fixture.listener.retired.filter { it in checkNotNull(matches[otherVenueId]) })
     }
 
+    /**
+     * 兩個場地交錯揭曉局結算與登記終局，期間有連線加入、換成新連線：
+     *
+     * - 每條連線在每個場地依揭曉順序收到，終局排在該場局結算之後；
+     * - 新連線只收到登記之後揭曉的局結算，與水位之後登記的終局；
+     * - 被換掉的連線之後不再收到。
+     */
+    @Test
+    fun `results of several venues keep their order while connections come and go`() = runTest {
+        val fixture = Fixture()
+        val otherVenueId = Uuid.random()
+        val first = fixture.start(game())
+        val second = fixture.start(game(otherVenueId))
+        val oldHost = fixture.connect(hostId)
+        fixture.revealIn(first)
+        fixture.revealIn(second)
+        fixture.revealIn(first)
+        fixture.delivery.drain()
+
+        val guest = fixture.connect(guestId)
+        fixture.revealIn(second)
+        fixture.finishIn(first)
+        val host = fixture.connect(hostId)
+        fixture.finishIn(second)
+        fixture.drain()
+        repeat(3) { fixture.delivery.drain() }
+
+        fun Sent.matchId() = when (this) {
+            is Sent.Round -> matchId
+            is Sent.Match -> matchId
+        }
+        fun received(connection: ObserverConnection, game: Game) = fixture.sender.sent.filter { it.connection === connection && it.matchId() == game.matchId }
+        assertEquals(listOf<Sent>(Sent.Round(oldHost, first.matchId, 0), Sent.Round(oldHost, first.matchId, 1)), received(oldHost, first))
+        assertEquals(listOf<Sent>(Sent.Round(oldHost, second.matchId, 0)), received(oldHost, second))
+        assertEquals(listOf<Sent>(Sent.Match(guest, first.matchId)), received(guest, first))
+        assertEquals(listOf(Sent.Round(guest, second.matchId, 1), Sent.Match(guest, second.matchId)), received(guest, second))
+        assertEquals(emptyList(), received(host, first))
+        assertEquals(listOf<Sent>(Sent.Match(host, second.matchId)), received(host, second))
+    }
+
     /** 一條連線保留了 300 場以上沒有資格的歷史時，新連線仍在幾刻內收到之後有資格的終局一次。 */
     @Test
     fun `a long ineligible history is walked within the visit limit`() = runTest {
@@ -971,6 +1011,34 @@ class ObserverResultDeliveryTest {
                 source = source,
                 result = result ?: roundResult(game),
             )
+        }
+
+        /**
+         * 以目前權威狀態揭曉指定對局的一筆局結算。
+         *
+         * @param game 場地上的對局。
+         * @return 同一場內的揭曉順序。
+         */
+        fun revealIn(game: Game): Int? {
+            val current = checkNotNull(store.published.value.snapshot.games[game.id])
+            return delivery.reveal(
+                venueId = current.id,
+                loadGeneration = store.published.value.loadGeneration,
+                matchId = current.matchId,
+                openingGeneration = current.openingGeneration,
+                roundSerial = current.tableState.roundSerial,
+                source = source,
+                result = roundResult(current),
+            )
+        }
+
+        /**
+         * 固定指定對局的終局結果，store 登記一筆終局事實。
+         *
+         * @param game 場地上的對局。
+         */
+        suspend fun finishIn(game: Game) {
+            store.putGame(game.copy(isMatchOver = true, matchResult = matchResult(game)))
         }
 
         /**
