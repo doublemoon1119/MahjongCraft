@@ -8,7 +8,8 @@ import net.minecraft.network.chat.Component
  * 連線時比對用戶端與伺服器的 MahjongCraft 版本。
  *
  * - 兩邊的版本去掉 `+` 之後的建置資訊後必須完全相同。
- * - 版本以 UTF-8 字串傳送，寫入與讀取使用同一個上限：UTF-8 編碼後最多 [MAX_VERSION_BYTES] 位元組。
+ * - 版本以 Minecraft 的字串格式傳送：位元組數加上 UTF-8 內容。寫入與讀取使用同一個上限：UTF-8 編碼後最多
+ *   [MAX_VERSION_BYTES] 位元組。
  * - 讀不出版本的回覆視為版本不同。
  */
 object ConnectionVersions {
@@ -59,11 +60,15 @@ object ConnectionVersions {
     }
 
     /**
-     * 讀取版本。
+     * 讀取版本。先檢查宣告的位元組數，再以嚴格的 UTF-8 解碼，不以替代字元掩蓋錯誤的位元組。
      *
      * @param buf 對方寫入的緩衝區。
-     * @return 版本；內容不完整、超過位元組上限或後面還有多餘的資料時為 null。
+     * @return 版本；內容不完整、超過位元組上限、不是有效的 UTF-8 或後面還有多餘的資料時為 null。
      */
-    fun read(buf: FriendlyByteBuf): String? = runCatching { buf.readUtf(MAX_VERSION_BYTES) }.getOrNull()
-        ?.takeIf { !buf.isReadable && it.encodeToByteArray().size <= MAX_VERSION_BYTES }
+    fun read(buf: FriendlyByteBuf): String? {
+        val length = runCatching { buf.readVarInt() }.getOrNull() ?: return null
+        if (length !in 0..MAX_VERSION_BYTES || length != buf.readableBytes()) return null
+        val bytes = ByteArray(length).also { buf.readBytes(it) }
+        return runCatching { bytes.decodeToString(throwOnInvalidSequence = true) }.getOrNull()
+    }
 }

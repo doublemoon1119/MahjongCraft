@@ -36,7 +36,9 @@ Differences from the Forge 1.20.1 adapter on the client:
 Each channel is a NeoForge custom payload type whose content is the raw channel bytes. NeoForge accepts
 payload types only while it fires its payload registration event, so declared channels are kept and
 registered together then; receivers may be registered before or after the event. The channels are optional,
-so a client or server without the mod can still connect.
+so a client or server without the mod can still connect. Their protocol version is the mod version without
+the build metadata after `+`, so when both sides have the mod but different versions, NeoForge refuses the
+connection and shows both versions.
 
 NeoForge refuses to send a payload to a connection that did not negotiate its channel, such as a player
 without the mod or a server without it. The adapter skips such connections in both directions, which has

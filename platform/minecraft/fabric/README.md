@@ -25,6 +25,16 @@ uses the `com.doublemoon1119.mahjongcraft.platform.fabric` package.
   provides the part with the same name; mod metadata, the access widener, the mixin configuration and data
   pack files also stay in each version's module.
 
+## Version check
+
+During login the server asks the client for its MahjongCraft version through a Fabric API login query and
+refuses the login when the versions differ, ignoring the build metadata after `+`. The disconnect screen says
+which version the server needs and which the client has. A client without the mod does not understand the
+query and logs in as before. The login waits until the server has decided for that connection; a client that
+never answers is handled by the vanilla login timeout. A refused login stays held until the connection closes,
+so the server never places that player. The check needs it on both sides: builds without it neither send nor
+answer the query.
+
 ## Dependency injection
 
 The common module holds runtime metadata and the services both graphs share; server and client

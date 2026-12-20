@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.fabric.client.debug
 
+import com.doublemoon1119.mahjongcraft.platform.fabric.client.debug.autotest.AutotestVersionMismatchStep
 import com.doublemoon1119.mahjongcraft.platform.fabric.client.loader.FabricClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.DebugClientCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.autotestClientSteps
@@ -25,7 +26,7 @@ class DebugClientEntrypoint : ClientModInitializer {
         FabricClientEvents.onRegisterClientCommand(command)
         AutotestClientResultLog.install(json = GlobalContext.get().get(), observers = GlobalContext.get().get())
         AutotestClientFreezes.install(json = GlobalContext.get().get())
-        AutotestSelection.current?.let { AutotestClientRunner(it, autotestClientSteps).register(FabricClientEvents) }
+        AutotestSelection.current?.let { AutotestClientRunner(it, autotestClientSteps + AutotestVersionMismatchStep).register(FabricClientEvents) }
         ShowcaseMode.current?.let { ShowcaseClientRunner(it).register(FabricClientEvents) }
     }
 }

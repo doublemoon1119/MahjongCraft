@@ -87,4 +87,15 @@ class ConnectionVersionsTest {
         assertNull(ConnectionVersions.read(FriendlyByteBuf(Unpooled.buffer())))
         assertNull(ConnectionVersions.read(trailing))
     }
+
+    /** 不是有效 UTF-8 的位元組不以替代字元讀成版本。 */
+    @Test
+    fun `invalid UTF-8 is not read as a version`() {
+        val buf = FriendlyByteBuf(Unpooled.buffer()).apply {
+            writeVarInt(3)
+            writeBytes(byteArrayOf('0'.code.toByte(), 0xC3.toByte(), '4'.code.toByte()))
+        }
+
+        assertNull(ConnectionVersions.read(buf))
+    }
 }

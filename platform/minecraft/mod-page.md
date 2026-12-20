@@ -17,8 +17,9 @@
 
 ## Requirements
 
-Install on both the server and the clients. This version is a full rewrite, so worlds from 0.3.x
-are not carried over.
+Install on both the server and the clients, with the same MahjongCraft version on both; a client
+with a different version is refused when it connects. This version is a full rewrite, so worlds
+from 0.3.x are not carried over.
 
 ### Fabric
 
