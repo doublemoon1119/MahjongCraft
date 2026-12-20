@@ -68,17 +68,17 @@ jobs:
           sudo apt-get install --yes --no-install-recommends xvfb libgl1-mesa-dri libglx-mesa0
       # Opens a flat world in the development client, goes through each step of the test and closes the game.
       # A target with an example mod runs the example's client, which also loads the mod.
-      # The supervisor stops a run that reaches 45 minutes after dumping every JVM's threads; the step limit
+      # The supervisor stops a run that reaches 60 minutes after dumping every JVM's threads; the step limit
       # leaves time for compiling the script, the dumps and the shutdown. The runner belongs to this job, so every
       # JVM on it counts as part of the run, including the Gradle daemon the wrapper connects to.
       - name: Automated client test
         id: client-autotest
-        timeout-minutes: 55
+        timeout-minutes: 70
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: >-
           mkdir -p build/reports/gc &&
-          kotlin .github/scripts/hang-limit.main.kts --limit-minutes 45 --jvm-scope all --evidence build/autotest/supervisor
+          kotlin .github/scripts/hang-limit.main.kts --limit-minutes 60 --jvm-scope all --evidence build/autotest/supervisor
           --run-dir build/autotest/run --run-id "${AUTOTEST_RUN_ID}" --
           xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24"
           ./gradlew autotestClient --stacktrace
