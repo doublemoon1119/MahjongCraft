@@ -161,3 +161,4 @@ SEALED tile
 CLASS typed
   typeKey: kotlin.String
   payload: Map<kotlin.String, kotlinx.serialization.json.JsonElement>
+  typeVersion: kotlin.Int (optional)

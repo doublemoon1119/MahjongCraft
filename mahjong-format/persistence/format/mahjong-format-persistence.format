@@ -673,6 +673,7 @@ SEALED turn_phase
 CLASS typed
   typeKey: kotlin.String
   payload: Map<kotlin.String, kotlinx.serialization.json.JsonElement>
+  typeVersion: kotlin.Int (optional)
 CLASS wall_opening
   wallSideOffsetFromDealer: kotlin.Int
   stacksFromRight: kotlin.Int
@@ -1198,6 +1199,7 @@ SEALED turn_phase
 CLASS typed
   typeKey: kotlin.String
   payload: Map<kotlin.String, kotlinx.serialization.json.JsonElement>
+  typeVersion: kotlin.Int (optional)
 CLASS wall_opening
   wallSideOffsetFromDealer: kotlin.Int
   stacksFromRight: kotlin.Int

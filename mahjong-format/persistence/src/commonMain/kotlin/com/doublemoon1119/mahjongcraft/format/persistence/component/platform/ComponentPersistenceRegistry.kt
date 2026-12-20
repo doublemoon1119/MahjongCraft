@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.Compo
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.TypedPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0.ComponentPersistenceRegistrar
 import com.doublemoon1119.mahjongcraft.format.persistence.core.UnregisteredPersistenceTypeException
+import com.doublemoon1119.mahjongcraft.format.persistence.core.VersionedPayloads
 import com.doublemoon1119.mahjongcraft.format.persistence.core.persistenceJson
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
@@ -23,6 +24,9 @@ class ComponentPersistenceRegistry :
      * @property definition 組件與保存轉換。
      */
     private class Entry<V : Any, D : Any>(val definition: ComponentPersistenceDefinition<V, D>) {
+        /** 此組件 ID 的版本與升級鏈，登記時建立並檢查。 */
+        val versions = VersionedPayloads(definition.component.id, definition.versioning)
+
         /**
          * 從型別集合讀取並編碼已驗證值。
          *
@@ -33,7 +37,7 @@ class ComponentPersistenceRegistry :
             val value = checkNotNull(components[definition.component])
             val payload = persistenceJson.encodeToJsonElement(definition.serializer, definition.toDto(value)) as? JsonObject
                 ?: error("Component DTO must encode to a JSON object")
-            return TypedPersistenceDto(definition.component.id, payload)
+            return TypedPersistenceDto(definition.component.id, payload, versions.currentVersion)
         }
 
         /**
@@ -44,7 +48,7 @@ class ComponentPersistenceRegistry :
          * @return 新增該值的不可變集合。
          */
         fun decode(source: ComponentSet, dto: TypedPersistenceDto): ComponentSet {
-            val value = definition.toDomain(persistenceJson.decodeFromJsonElement(definition.serializer, dto.payload))
+            val value = definition.toDomain(persistenceJson.decodeFromJsonElement(definition.serializer, versions.currentPayload(dto)))
             return source.with(definition.component, value)
         }
     }

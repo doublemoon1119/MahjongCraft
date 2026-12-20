@@ -1,12 +1,14 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.component
 
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.ComponentPersistenceDefinition
+import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.PersistenceDtoVersioning
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.TypedPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.component.platform.ComponentPersistenceRegistry
 import com.doublemoon1119.mahjongcraft.format.persistence.core.UnregisteredPersistenceTypeException
 import com.doublemoon1119.mahjongcraft.format.persistence.core.persistenceJson
+import com.doublemoon1119.mahjongcraft.format.persistence.migration.UnsupportedPersistenceSchemaVersionException
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
@@ -24,6 +26,9 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.format.persistence.toPersist
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.isRiichiDeclaration
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -99,6 +104,41 @@ class ComponentPersistenceRegistryTest {
         registry.freeze()
         assertFailsWith<IllegalStateException> { registerBuiltInComponentPersistence(registry) }
     }
+
+    /** 組件保存資料記錄登記的版本，舊版先升級，較新版本被拒絕。 */
+    @Test
+    fun `component payloads carry and upgrade their version`() {
+        val registry = ComponentPersistenceRegistry().apply {
+            register(
+                definition = ComponentPersistenceDefinition(
+                    component = BuiltInTileComponents.APPEARANCE,
+                    serializer = AppearanceDto.serializer(),
+                    toDto = { AppearanceDto(it) },
+                    toDomain = { it.id },
+                    versioning = PersistenceDtoVersioning.of(currentVersion = 2) {
+                        step(fromVersion = 1) { payload -> JsonObject(payload - "name" + ("id" to payload.getValue("name"))) }
+                    },
+                ),
+            )
+        }
+        val original = ComponentSet.EMPTY.with(BuiltInTileComponents.APPEARANCE, "example:readable")
+        val older = TypedPersistenceDto(
+            typeKey = BuiltInTileComponents.APPEARANCE.id,
+            payload = JsonObject(mapOf("name" to JsonPrimitive("example:readable"))),
+        )
+
+        assertEquals(2, registry.encode(original).single().typeVersion)
+        assertEquals(original, registry.decode(listOf(older)))
+        assertFailsWith<UnsupportedPersistenceSchemaVersionException> { registry.decode(listOf(registry.encode(original).single().copy(typeVersion = 3))) }
+    }
+
+    /**
+     * 測試用的外觀保存 DTO。
+     *
+     * @property id 外觀 ID。
+     */
+    @Serializable
+    private data class AppearanceDto(val id: String)
 
     /** 建立和正式擴充相同的組件保存登記。 */
     private fun registry(): ComponentPersistenceRegistry = ComponentPersistenceRegistry().apply {

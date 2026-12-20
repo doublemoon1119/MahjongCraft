@@ -51,11 +51,13 @@ public abstract interface class com/doublemoon1119/mahjongcraft/format/persisten
 }
 
 public final class com/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/ComponentPersistenceDefinition {
-	public fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentType;Lkotlinx/serialization/KSerializer;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
+	public fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentType;Lkotlinx/serialization/KSerializer;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/PersistenceDtoVersioning;)V
+	public synthetic fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentType;Lkotlinx/serialization/KSerializer;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/PersistenceDtoVersioning;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getComponent ()Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentType;
 	public final fun getSerializer ()Lkotlinx/serialization/KSerializer;
 	public final fun getToDomain ()Lkotlin/jvm/functions/Function1;
 	public final fun getToDto ()Lkotlin/jvm/functions/Function1;
+	public final fun getVersioning ()Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/PersistenceDtoVersioning;
 }
 
 public abstract interface class com/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/ComponentViewPersistenceConverter {
@@ -64,10 +66,12 @@ public abstract interface class com/doublemoon1119/mahjongcraft/format/persisten
 }
 
 public final class com/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/ComponentViewPersistenceDefinition {
-	public fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentViewType;Lkotlinx/serialization/KSerializer;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
+	public fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentViewType;Lkotlinx/serialization/KSerializer;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/PersistenceDtoVersioning;)V
+	public synthetic fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentViewType;Lkotlinx/serialization/KSerializer;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/PersistenceDtoVersioning;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getSerializer ()Lkotlinx/serialization/KSerializer;
 	public final fun getToDomain ()Lkotlin/jvm/functions/Function1;
 	public final fun getToDto ()Lkotlin/jvm/functions/Function1;
+	public final fun getVersioning ()Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/PersistenceDtoVersioning;
 	public final fun getViewType ()Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentViewType;
 }
 
@@ -174,18 +178,19 @@ public abstract interface class com/doublemoon1119/mahjongcraft/format/persisten
 }
 
 public final class com/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/PersistenceDtoDefinition {
-	public fun <init> (Ljava/lang/String;Lkotlin/reflect/KClass;Lkotlinx/serialization/KSerializer;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Z)V
-	public synthetic fun <init> (Ljava/lang/String;Lkotlin/reflect/KClass;Lkotlinx/serialization/KSerializer;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public fun <init> (Ljava/lang/String;Lkotlin/reflect/KClass;Lkotlinx/serialization/KSerializer;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Z)V
-	public synthetic fun <init> (Ljava/lang/String;Lkotlin/reflect/KClass;Lkotlinx/serialization/KSerializer;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Lkotlin/reflect/KClass;Lkotlinx/serialization/KSerializer;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ZLcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/PersistenceDtoVersioning;)V
+	public synthetic fun <init> (Ljava/lang/String;Lkotlin/reflect/KClass;Lkotlinx/serialization/KSerializer;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ZLcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/PersistenceDtoVersioning;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Lkotlin/reflect/KClass;Lkotlinx/serialization/KSerializer;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;ZLcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/PersistenceDtoVersioning;)V
+	public synthetic fun <init> (Ljava/lang/String;Lkotlin/reflect/KClass;Lkotlinx/serialization/KSerializer;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;ZLcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/PersistenceDtoVersioning;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Lkotlin/reflect/KClass;
 	public final fun component3 ()Lkotlinx/serialization/KSerializer;
 	public final fun component4 ()Lkotlin/jvm/functions/Function2;
 	public final fun component5 ()Lkotlin/jvm/functions/Function2;
 	public final fun component6 ()Z
-	public final fun copy (Ljava/lang/String;Lkotlin/reflect/KClass;Lkotlinx/serialization/KSerializer;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Z)Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/PersistenceDtoDefinition;
-	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/PersistenceDtoDefinition;Ljava/lang/String;Lkotlin/reflect/KClass;Lkotlinx/serialization/KSerializer;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;ZILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/PersistenceDtoDefinition;
+	public final fun component7 ()Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/PersistenceDtoVersioning;
+	public final fun copy (Ljava/lang/String;Lkotlin/reflect/KClass;Lkotlinx/serialization/KSerializer;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;ZLcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/PersistenceDtoVersioning;)Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/PersistenceDtoDefinition;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/PersistenceDtoDefinition;Ljava/lang/String;Lkotlin/reflect/KClass;Lkotlinx/serialization/KSerializer;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;ZLcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/PersistenceDtoVersioning;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/PersistenceDtoDefinition;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCompactInReplay ()Z
 	public final fun getDomainClass ()Lkotlin/reflect/KClass;
@@ -193,8 +198,23 @@ public final class com/doublemoon1119/mahjongcraft/format/persistence/api/extens
 	public final fun getToDomain ()Lkotlin/jvm/functions/Function2;
 	public final fun getToDto ()Lkotlin/jvm/functions/Function2;
 	public final fun getTypeKey ()Ljava/lang/String;
+	public final fun getVersioning ()Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/PersistenceDtoVersioning;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/PersistenceDtoVersioning {
+	public static final field Companion Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/PersistenceDtoVersioning$Companion;
+	public final fun getCurrentVersion ()I
+}
+
+public final class com/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/PersistenceDtoVersioning$Builder {
+	public final fun step (ILkotlin/jvm/functions/Function1;)V
+}
+
+public final class com/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/PersistenceDtoVersioning$Companion {
+	public final fun getINITIAL ()Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/PersistenceDtoVersioning;
+	public final fun of (ILkotlin/jvm/functions/Function1;)Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/PersistenceDtoVersioning;
 }
 
 public final class com/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/RelativeDirectionPersistenceDto : java/lang/Enum {
@@ -326,14 +346,18 @@ public final class com/doublemoon1119/mahjongcraft/format/persistence/api/extens
 
 public final class com/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/TypedPersistenceDto {
 	public static final field Companion Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/TypedPersistenceDto$Companion;
-	public fun <init> (Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;)V
+	public static final field FIRST_TYPE_VERSION I
+	public fun <init> (Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;I)V
+	public synthetic fun <init> (Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Lkotlinx/serialization/json/JsonObject;
-	public final fun copy (Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;)Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/TypedPersistenceDto;
-	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/TypedPersistenceDto;Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/TypedPersistenceDto;
+	public final fun component3 ()I
+	public final fun copy (Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;I)Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/TypedPersistenceDto;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/TypedPersistenceDto;Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;IILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/format/persistence/api/extension/v0/TypedPersistenceDto;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getPayload ()Lkotlinx/serialization/json/JsonObject;
 	public final fun getTypeKey ()Ljava/lang/String;
+	public final fun getTypeVersion ()I
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
