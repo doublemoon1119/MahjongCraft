@@ -29,6 +29,8 @@ import kotlin.uuid.Uuid
  * @property venueDimension 取得牌桌所在維度的 ID。沒有位置資料時為 null。
  * @property presentationNotes 為牌譜每份桌況附上擺放附註的來源。
  * @property appearanceFor 從當場保存快照取得已編碼的角色外觀，不查詢目前世界實體。
+ * @property replayReadLimits 查詢時讀取牌譜的上限，封存時用來判斷能否保存中間段落。
+ * @property replayQueryBytes 查詢時讀取的牌譜位元組上限，封存時用來判斷能否保存中間段落。
  */
 internal class HistoryArchiveService(
     private val mapper: HistoryRecordingPersistenceMapper,
@@ -37,6 +39,8 @@ internal class HistoryArchiveService(
     private val venueDimension: (Uuid) -> String?,
     private val presentationNotes: ReplayPresentationNotes,
     private val appearanceFor: (Uuid, Uuid) -> String? = { _, _ -> null },
+    private val replayReadLimits: ReplayReadLimits = ReplayReadLimits(),
+    private val replayQueryBytes: Int = HISTORY_REPLAY_QUERY_BYTES,
 ) {
     /** 記錄封存與對帳診斷的 logger。 */
     private val logger = historyLogger(HistoryArchiveService::class)
@@ -310,16 +314,16 @@ internal class HistoryArchiveService(
     /**
      * 把一場完整的事件編碼成封存用的 Replay 文件。
      *
-     * 交易中的中間段落可以捨棄：含中間段落的文件超過讀取上限（[ReplayReadLimits] 與查詢時讀取的位元組上限
-     * [HISTORY_REPLAY_QUERY_BYTES]）時，改存不含中間段落的文件，已結束的場次不會因為中間段落無法讀取。
+     * 交易中的中間段落可以捨棄：含中間段落的文件超過讀取上限（[replayReadLimits] 與查詢時讀取的位元組上限
+     * [replayQueryBytes]）時，改存不含中間段落的文件，已結束的場次不會因為中間段落無法讀取。
      *
      * @param events 同一場對局依序號排列的完整事件。
      * @return 封存時寫入的 Replay 文件。
      */
     fun encodeReplay(events: List<HistoryOutboxEvent>): JsonObject {
         val withFrames = encodeReplay(events, includeStepFrames = true)
-        val readable = persistenceJson.encodeToString(JsonObject.serializer(), withFrames).encodeToByteArray().size <= HISTORY_REPLAY_QUERY_BYTES &&
-            runCatching { CompactReplayCodec.visitRounds(withFrames, IgnoredRounds, ReplayReadLimits()) }.isSuccess
+        val readable = persistenceJson.encodeToString(JsonObject.serializer(), withFrames).encodeToByteArray().size <= replayQueryBytes &&
+            runCatching { CompactReplayCodec.visitRounds(withFrames, IgnoredRounds, replayReadLimits) }.isSuccess
         if (readable) return withFrames
         logger.warn("History match {} exceeds the replay read limits with its step frames; archiving it without them", events.first().matchId)
         return encodeReplay(events, includeStepFrames = false)

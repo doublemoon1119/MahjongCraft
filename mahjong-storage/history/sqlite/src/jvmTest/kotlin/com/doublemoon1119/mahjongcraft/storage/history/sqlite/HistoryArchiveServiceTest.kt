@@ -2,6 +2,9 @@ package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryStepFrame
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableChange
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryOutboxEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingState
@@ -16,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryOutboxE
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceMapper
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayCodec
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadLimits
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardPile
@@ -38,7 +42,9 @@ import java.sql.DriverManager
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
@@ -189,6 +195,41 @@ class HistoryArchiveServiceTest {
         val decoded = CompactReplayCodec.decodeCompact(Json.parseToJsonElement(readStoredReplay(path, matchId.toString())).jsonObject)
         assertEquals(3, decoded.size)
         assertTrue(decoded.all { it.isNotEmpty() })
+    }
+
+    /** 含中間段落的牌譜超過查詢時的讀取上限或位元組上限時，改存不含中間段落的牌譜；都在上限內時保留。 */
+    @Test
+    fun `archive drops step frames only when they exceed the query limits`() {
+        val tableId = Uuid.random()
+        val matchId = Uuid.random()
+        val table = FakeRiichiTableStateFactory.create(
+            id = tableId,
+            players = Wind.entries.map { FakeMahjongPlayerFactory.create(it, discardPile = RiichiDiscardPile()) },
+            config = RiichiRuleConfig(),
+            roundNumber = 1,
+        )
+        val scored = table.copy(players = table.players.mapIndexed { index, player -> if (index == 0) player.copy(score = player.score + 1000) else player })
+        val change = HistoryTableResult.Change(assertNotNull(HistoryTableChange.between(table, scored)))
+        val facts = listOf(
+            1L to HistoryFact.MatchStarted(table, GameFlowConfig(), emptyMap()),
+            2L to HistoryFact.TableStepsPresented(listOf(HistoryStepFrame(change))),
+            2L to HistoryFact.TableChanged(change),
+            4L to HistoryFact.MatchCompleted("test:complete", scored.players.associate { it.id to it.score }, emptyMap()),
+            5L to HistoryFact.ReturnedToRoom,
+        )
+        val events = facts.mapIndexed { index, (transaction, fact) ->
+            HistoryOutboxEvent(matchId, tableId, 1, index + 1L, transaction, 100L * transaction, null, fact)
+        }
+        val registries = bundledPersistenceRegistries()
+        val mapper = HistoryRecordingPersistenceMapper(registries)
+        val modules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
+        fun framesKept(service: HistoryArchiveService) = CompactReplayCodec.decodeCompact(service.encodeReplay(events)).flatten().any { it.frames.isNotEmpty() }
+
+        fun service(limits: ReplayReadLimits = ReplayReadLimits(), bytes: Int = HISTORY_REPLAY_QUERY_BYTES) = HistoryArchiveService(mapper, registries, modules, { null }, ReplayPresentationNotes.NONE, replayReadLimits = limits, replayQueryBytes = bytes)
+
+        assertTrue(framesKept(service()))
+        assertFalse(framesKept(service(bytes = 1)))
+        assertFalse(framesKept(service(limits = ReplayReadLimits(maxWorkUnits = 1L))))
     }
 
     /** 終局事件仍留在 Game 時不能提前封存。返回房間後可以原子封存。 */
