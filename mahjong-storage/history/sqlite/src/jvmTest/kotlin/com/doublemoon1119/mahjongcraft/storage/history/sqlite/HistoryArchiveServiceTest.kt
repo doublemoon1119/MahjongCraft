@@ -20,6 +20,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordi
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayCodec
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadLimits
+import com.doublemoon1119.mahjongcraft.format.persistence.migration.ConsecutiveMigrations
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardPile
@@ -34,6 +35,7 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFact
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -43,9 +45,11 @@ import java.sql.DriverManager
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
@@ -405,11 +409,14 @@ class HistoryArchiveServiceTest {
         }
     }
 
-    /** 編碼與資料庫內容相同時視為一致，不同時視為衝突。 */
+    /** 判斷為同一事件時視為一致，否則視為衝突。 */
     @Test
     fun `staged event comparison separates matches from conflicts`() {
-        assertEquals(StagedHistoryEventComparison.Matches, compareStagedHistoryEvent("payload") { "payload" })
-        assertEquals(StagedHistoryEventComparison.Conflicts, compareStagedHistoryEvent("payload") { "other" })
+        val stored = SAMPLE_RECORD
+        val exact = { a: PendingHistoryRecord, b: PendingHistoryRecord -> a == b }
+
+        assertEquals(StagedHistoryEventComparison.Matches, compareStagedHistoryEvent(stored, exact) { stored })
+        assertEquals(StagedHistoryEventComparison.Conflicts, compareStagedHistoryEvent(stored, exact) { stored.copy(payload = "other") })
     }
 
     /** 編碼拋出例外時回報編碼失敗並保留原始例外，不當成內容衝突。 */
@@ -417,9 +424,191 @@ class HistoryArchiveServiceTest {
     fun `staged event comparison keeps the encoding failure`() {
         val failure = IllegalStateException("unregistered extension")
 
-        val comparison = compareStagedHistoryEvent("payload") { throw failure }
+        val comparison = compareStagedHistoryEvent(SAMPLE_RECORD, { _, _ -> error("Not compared") }) { throw failure }
 
         assertSame(failure, assertIs<StagedHistoryEventComparison.EncodingFailed>(comparison).error)
+    }
+
+    /** 資料庫內容無法讀取時回報讀取失敗並保留原始例外，不當成內容衝突。 */
+    @Test
+    fun `staged event comparison keeps the stored read failure`() {
+        val failure = IllegalStateException("newer payload")
+
+        val comparison = compareStagedHistoryEvent(SAMPLE_RECORD, { _, _ -> throw failure }) { SAMPLE_RECORD }
+
+        assertSame(failure, assertIs<StagedHistoryEventComparison.StoredUnreadable>(comparison).error)
+    }
+
+    /** 舊版本的待寫事件先升級再解碼，可以封存。 */
+    @Test
+    fun `older pending events are upgraded before archiving`() = runTest {
+        val fixture = ArchiveFixture("mahjongcraft-history-older-pending-", pendingEvents = PendingHistoryEvents(renamingChain()))
+        fixture.database.appendPendingBatch(fixture.matchEvents().map { fixture.olderRecord(it) })
+
+        assertEquals(1, fixture.service.archiveReady(fixture.database, AuthoritativeStateSnapshot(), scanAllPending = true))
+    }
+
+    /** 有待寫事件的版本比這個版本新時，該場保留原始事件不封存，其他場次照常封存。 */
+    @Test
+    fun `a pending event newer than this build keeps only its match`() = runTest {
+        val fixture = ArchiveFixture("mahjongcraft-history-newer-pending-")
+        val newer = fixture.matchEvents()
+        val other = Uuid.random()
+        val readable = newer.map { it.copy(matchId = other) }
+        fixture.database.appendPendingBatch(
+            records = newer.map(fixture::record).mapIndexed { index, record -> if (index == 1) record.copy(payloadVersion = 2) else record } +
+                readable.map(fixture::record),
+        )
+
+        val archived = fixture.service.archiveReady(fixture.database, AuthoritativeStateSnapshot(), scanAllPending = true)
+
+        assertEquals(1, archived)
+        assertEquals(newer.size, fixture.database.readPending(fixture.matchId.toString()).size)
+        assertTrue(fixture.database.readPending(other.toString()).isEmpty())
+        assertTrue(fixture.service.lastArchiveError.orEmpty().contains("newer"), fixture.service.lastArchiveError)
+    }
+
+    /**
+     * 只因版本讀不懂的待寫事件不記為缺口：
+     *
+     * - 版本比這個版本新，或升級鏈缺少其中一步時，該場停止寫入、不封存，原始資料列不變；
+     * - 該場不記缺口，已完整結束的場次也不會被當成中斷的場次交給保留政策清理；
+     * - 讀得懂這個版本的服務之後照常封存它。
+     */
+    @Test
+    fun `a pending event this build cannot read by version is not recorded as a gap`() = runTest {
+        val cases = listOf(
+            "newer" to (PendingHistoryEvents() to 2),
+            "missing step" to (PendingHistoryEvents(ConsecutiveMigrations("history event", currentVersion = 3, steps = mapOf(2 to { it }))) to 1),
+        )
+        cases.forEach { (name, case) ->
+            val (pendingEvents, storedVersion) = case
+            val fixture = ArchiveFixture("mahjongcraft-history-version-unreadable-", pendingEvents = pendingEvents)
+            val stored = fixture.matchEvents().map { fixture.record(it).copy(payloadVersion = storedVersion) }
+            fixture.database.appendPendingBatch(stored)
+            fixture.database.recordTerminals(listOf(HistoryTerminalRecord(fixture.matchId.toString(), fixture.tableId.toString(), 400L, true)))
+
+            val gaps = fixture.service.reconcile(fixture.database, HistoryRecordingState())
+            assertEquals("History event uses a version this MahjongCraft cannot read", fixture.service.lastArchiveError, name)
+            val archived = fixture.service.archiveReady(fixture.database, AuthoritativeStateSnapshot(), scanAllPending = true)
+
+            assertEquals(setOf(fixture.matchId.toString()), fixture.service.blockedMatchIds, name)
+            assertEquals(emptyMap(), gaps, name)
+            assertEquals(emptyMap(), fixture.database.readGaps(), name)
+            assertEquals(0, archived, name)
+            assertEquals(stored, fixture.database.readPending(fixture.matchId.toString()), name)
+            assertTrue(fixture.database.leasedTransaction { fixture.database.retentionCandidatesInTransaction() }.isEmpty(), name)
+        }
+
+        val fixture = ArchiveFixture("mahjongcraft-history-version-readable-later-")
+        fixture.database.appendPendingBatch(fixture.matchEvents().map { fixture.record(it).copy(payloadVersion = 2) })
+        fixture.service.reconcile(fixture.database, HistoryRecordingState())
+        val later = fixture.newService(PendingHistoryEvents(ConsecutiveMigrations("history event", currentVersion = 2, steps = mapOf(1 to { it }))))
+
+        later.reconcile(fixture.database, HistoryRecordingState())
+        assertTrue(later.blockedMatchIds.isEmpty(), later.lastArchiveError)
+        assertEquals(1, later.archiveReady(fixture.database, AuthoritativeStateSnapshot(), scanAllPending = true))
+        assertTrue(fixture.database.readPending(fixture.matchId.toString()).isEmpty())
+    }
+
+    /** 內容損壞，或升級步驟本身失敗（包括步驟內拋出版本例外）的待寫事件仍記為缺口，資料列不變。 */
+    @Test
+    fun `a damaged pending event is still recorded as a gap`() {
+        val damaged = ArchiveFixture("mahjongcraft-history-damaged-gap-")
+        damaged.database.appendPendingBatch(damaged.matchEvents().map(damaged::record))
+        damaged.corruptPayload(sequence = 2)
+        val failingStep = ArchiveFixture(
+            prefix = "mahjongcraft-history-failing-step-gap-",
+            pendingEvents = PendingHistoryEvents(
+                migrations = ConsecutiveMigrations(
+                    formatName = "history event",
+                    currentVersion = 2,
+                    steps = mapOf(1 to { ConsecutiveMigrations<JsonObject>("inner", currentVersion = 1, steps = emptyMap()).migrate(2, it) }),
+                ),
+            ),
+        )
+        val older = failingStep.matchEvents().map { failingStep.record(it) }
+        failingStep.database.appendPendingBatch(older)
+
+        val damagedGaps = damaged.service.reconcile(damaged.database, HistoryRecordingState(nextSequenceByMatchId = mapOf(damaged.matchId to 5L)))
+        val failingGaps = failingStep.service.reconcile(
+            database = failingStep.database,
+            recording = HistoryRecordingState(nextSequenceByMatchId = mapOf(failingStep.matchId to 5L)),
+        )
+
+        assertEquals(mapOf(damaged.matchId.toString() to 2L), damagedGaps)
+        assertEquals("History event payload validation failed", damaged.service.lastArchiveError)
+        assertEquals(mapOf(failingStep.matchId.toString() to 1L), failingGaps)
+        assertEquals(older, failingStep.database.readPending(failingStep.matchId.toString()))
+    }
+
+    /** 內容可以解碼、但與資料列的對局、序號、局或時間欄位不一致時拒絕讀取；一次只改一個欄位。 */
+    @Test
+    fun `a pending event whose payload does not match its row is refused`() = runTest {
+        val fixture = ArchiveFixture("mahjongcraft-history-envelope-")
+        val record = fixture.currentRecord(fixture.matchEvents().first())
+        val mismatches = mapOf(
+            "match" to record.copy(matchId = Uuid.random().toString()),
+            "sequence" to record.copy(sequence = record.sequence + 1),
+            "round" to record.copy(roundNumber = record.roundNumber + 1),
+            "time" to record.copy(occurredAtEpochMillis = record.occurredAtEpochMillis + 1),
+        )
+
+        mismatches.forEach { (field, mismatch) ->
+            val failure = assertFailsWith<IllegalArgumentException>(field) { fixture.service.pendingEvents.normalize(mismatch) }
+            assertEquals("History event payload does not match its SQLite envelope", failure.message, field)
+        }
+        val stored = fixture.matchEvents().map(fixture::currentRecord).mapIndexed { index, it ->
+            if (index == 2) it.copy(occurredAtEpochMillis = it.occurredAtEpochMillis + 1) else it
+        }
+        fixture.database.appendPendingBatch(stored)
+        assertEquals(0, fixture.service.archiveReady(fixture.database, AuthoritativeStateSnapshot(), scanAllPending = true))
+        assertEquals(stored, fixture.database.readPending(fixture.matchId.toString()))
+        assertNull(fixture.database.readReplayIds().firstOrNull { it == fixture.matchId.toString() })
+    }
+
+    /** 重送的事件與資料庫中舊版本寫出的同一事件視為相同，不覆寫原列；內容不同時拒絕。 */
+    @Test
+    fun `a resent event matches its older stored row`() {
+        val fixture = ArchiveFixture("mahjongcraft-history-resent-older-", pendingEvents = PendingHistoryEvents(renamingChain()))
+        val event = fixture.matchEvents().first()
+        val older = fixture.olderRecord(event)
+        fixture.database.appendPendingBatch(listOf(older))
+
+        fixture.database.appendPendingBatch(listOf(fixture.currentRecord(event)), fixture.service.pendingEvents::sameEvent)
+        val changed = fixture.currentRecord(event.copy(actorPlayerId = Uuid.random()))
+        val conflict = assertFailsWith<IllegalStateException> {
+            fixture.database.appendPendingBatch(listOf(changed), fixture.service.pendingEvents::sameEvent)
+        }
+
+        assertEquals(listOf(older), fixture.database.readPending(fixture.matchId.toString()))
+        assertEquals("History event identity conflicts with existing content", conflict.message)
+    }
+
+    /** 對帳時，待寫佇列的事件與資料庫中舊版本寫出的同一事件一致；資料庫內容版本較新時，該場停止寫入並回報讀取失敗。 */
+    @Test
+    fun `reconciliation compares upgraded stored events`() {
+        val older = ArchiveFixture("mahjongcraft-history-reconcile-older-", pendingEvents = PendingHistoryEvents(renamingChain()))
+        val olderEvents = older.matchEvents()
+        older.database.appendPendingBatch(olderEvents.take(2).map { older.olderRecord(it) })
+        val newer = ArchiveFixture("mahjongcraft-history-reconcile-newer-")
+        val newerEvents = newer.matchEvents()
+        newer.database.appendPendingBatch(newerEvents.take(2).map { newer.record(it).copy(payloadVersion = 2) })
+
+        older.service.reconcile(
+            database = older.database,
+            recording = HistoryRecordingState(pendingEvents = listOf(olderEvents[1]), nextSequenceByMatchId = mapOf(older.matchId to 3L)),
+        )
+        val newerGaps = newer.service.reconcile(
+            database = newer.database,
+            recording = HistoryRecordingState(pendingEvents = listOf(newerEvents[1]), nextSequenceByMatchId = mapOf(newer.matchId to 3L)),
+        )
+        assertEquals(emptyMap(), newerGaps, "A version this build cannot read is not a gap")
+        assertEquals(emptyMap(), newer.database.readGaps())
+
+        assertTrue(older.service.blockedMatchIds.isEmpty(), older.service.lastArchiveError)
+        assertEquals(setOf(newer.matchId.toString()), newer.service.blockedMatchIds)
+        assertEquals("History event in SQLite could not be read for comparison", newer.service.lastArchiveError)
     }
 
     /** 彙總值相同的兩種序號，推出不同的最早缺口。彙總證明連續時只檢查尾端。 */
@@ -574,22 +763,58 @@ class HistoryArchiveServiceTest {
      *
      * @param prefix 暫存資料夾名稱前綴。
      * @param appearanceFor 已保存場次的角色來源，不讀取現場實體。
+     * @param pendingEvents 對帳服務讀取待寫事件的方式。
      */
-    private class ArchiveFixture(prefix: String, appearanceFor: (Uuid, Uuid) -> String? = { _, _ -> null }) {
+    private class ArchiveFixture(
+        prefix: String,
+        appearanceFor: (Uuid, Uuid) -> String? = { _, _ -> null },
+        pendingEvents: PendingHistoryEvents = PendingHistoryEvents(),
+    ) {
         val tableId: Uuid = Uuid.random()
         val matchId: Uuid = Uuid.random()
         val path: Path = createTempDirectory(prefix).resolve("history.sqlite")
         val database: SqliteHistoryStore = SqliteHistoryStore.open(path)
         private val registries = bundledPersistenceRegistries()
         private val mapper = HistoryRecordingPersistenceMapper(registries)
-        val service = HistoryArchiveService(
+        private val appearance = appearanceFor
+        val service = newService(pendingEvents)
+
+        /**
+         * 以同一組轉換器與登記表建立另一個對帳服務，例如模擬讀得懂較新版本的 MahjongCraft。
+         *
+         * @param pendingEvents 新服務讀取待寫事件的方式。
+         * @return 新的對帳服務。
+         */
+        fun newService(pendingEvents: PendingHistoryEvents): HistoryArchiveService = HistoryArchiveService(
             mapper = mapper,
             registries = registries,
             moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
             venueDimension = { null },
             presentationNotes = ReplayPresentationNotes.NONE,
-            appearanceFor = appearanceFor,
+            appearanceFor = appearance,
+            pendingEvents = pendingEvents,
         )
+
+        /**
+         * 以對帳服務目前的版本編碼一筆事件。
+         *
+         * @param event 要轉換的歷史事件。
+         * @return 目前版本的待寫資料庫紀錄。
+         */
+        fun currentRecord(event: HistoryOutboxEvent): PendingHistoryRecord = service.pendingEvents.encode(event, mapper)
+
+        /**
+         * 以 [renamingChain] 的第 1 版編碼一筆事件：對局 ID 欄位用舊名稱。
+         *
+         * @param event 要轉換的歷史事件。
+         * @return 第 1 版的待寫資料庫紀錄。
+         */
+        fun olderRecord(event: HistoryOutboxEvent): PendingHistoryRecord {
+            val current = currentRecord(event)
+            val document = Json.parseToJsonElement(current.payload).jsonObject
+            val renamed = JsonObject(document.mapKeys { (key, _) -> if (key == "matchId") LEGACY_MATCH_ID_KEY else key })
+            return current.copy(payloadVersion = 1, payload = Json.encodeToString(JsonObject.serializer(), renamed))
+        }
 
         /**
          * 建立開局、一局、終局與返回房間的完整事件序列。
@@ -660,6 +885,34 @@ class HistoryArchiveServiceTest {
     }
 
     private companion object {
+        /** 測試升級鏈第 1 版中對局 ID 欄位的名稱。 */
+        const val LEGACY_MATCH_ID_KEY = "legacyMatchId"
+
+        /** 只比較用的待寫紀錄。 */
+        val SAMPLE_RECORD = PendingHistoryRecord(
+            matchId = "00000000-0000-4000-8000-000000000001",
+            sequence = 1,
+            roundNumber = 1,
+            occurredAtEpochMillis = 100L,
+            payloadVersion = 1,
+            payload = "payload",
+        )
+
+        /**
+         * 目前版本為 2 的測試升級鏈：第 1 版的對局 ID 欄位叫 [LEGACY_MATCH_ID_KEY]。
+         *
+         * @return 升級鏈。
+         */
+        fun renamingChain(): ConsecutiveMigrations<JsonObject> = ConsecutiveMigrations(
+            formatName = "history event",
+            currentVersion = 2,
+            steps = mapOf(
+                pair = 1 to { document: JsonObject ->
+                    JsonObject(document.mapKeys { (key, _) -> if (key == LEGACY_MATCH_ID_KEY) "matchId" else key })
+                },
+            ),
+        )
+
         /** 資料庫事件超出權威存檔時的對帳錯誤摘要。 */
         const val ORPHAN_ERROR = "History database contains events beyond the authoritative save"
     }

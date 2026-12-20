@@ -165,9 +165,8 @@ class HistoryDatabaseFormatSampleTest {
             assertEquals(shape(replay), shape(readReplayText(copy, replayId)), "The sample database replay differs")
             val pending = store.readAllPending()
             assertTrue(pending.isNotEmpty(), "The sample database must hold pending events")
-            pending.forEach { record ->
-                mapper.decodePendingEvent(persistenceJson.decodeFromString(HistoryOutboxEventPersistenceDto.serializer(), record.payload))
-            }
+            val pendingEvents = PendingHistoryEvents()
+            pending.forEach { record -> pendingEvents.decode(record, mapper) }
         }
         assertEquals(description, FormatSampleText.fixUuids(describe(copy)), "The sample database does not match its description")
     }

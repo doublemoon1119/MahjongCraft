@@ -8,11 +8,16 @@ package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 fun SqliteHistoryStore.appendPending(record: PendingHistoryRecord) = appendPendingBatch(listOf(record))
 
 /**
- * 同一批事件在單一 SQLite 交易內處理。已清理場次的事件直接略過；其餘事件與既有同鍵事件內容不同時，整批回滾。
+ * 同一批事件在單一 SQLite 交易內處理。已清理場次的事件直接略過；其餘事件與既有同鍵事件不是同一事件時，整批回滾。
  *
  * @param records 待寫入的歷史事件批次。
+ * @param sameEvent 判斷既有資料列與新資料列是否為同一事件，例如 [PendingHistoryEvents.sameEvent]；預設要求完全相同。
+ *   判斷時拋出的例外會讓整批回滾。
  */
-internal fun SqliteHistoryStore.appendPendingBatch(records: List<PendingHistoryRecord>) {
+internal fun SqliteHistoryStore.appendPendingBatch(
+    records: List<PendingHistoryRecord>,
+    sameEvent: (PendingHistoryRecord, PendingHistoryRecord) -> Boolean = { stored, incoming -> stored == incoming },
+) {
     records.forEach { record ->
         require(record.matchId.isNotBlank()) { "History match ID must not be blank" }
         require(record.sequence > 0L) { "History event sequence must be positive" }
@@ -20,7 +25,7 @@ internal fun SqliteHistoryStore.appendPendingBatch(records: List<PendingHistoryR
     }
     if (records.isEmpty()) return
     leasedTransaction {
-        records.forEach { record -> appendPendingInTransaction(record) }
+        records.forEach { record -> appendPendingInTransaction(record, sameEvent) }
     }
 }
 
@@ -28,8 +33,12 @@ internal fun SqliteHistoryStore.appendPendingBatch(records: List<PendingHistoryR
  * 在呼叫端的 SQLite 交易中插入或核對單筆事件。
  *
  * @param record 待寫入的歷史事件。
+ * @param sameEvent 判斷既有資料列與新資料列是否為同一事件。
  */
-private fun SqliteHistoryStore.appendPendingInTransaction(record: PendingHistoryRecord) {
+private fun SqliteHistoryStore.appendPendingInTransaction(
+    record: PendingHistoryRecord,
+    sameEvent: (PendingHistoryRecord, PendingHistoryRecord) -> Boolean,
+) {
     if (isTombstoned(record.matchId)) return
     val queries = historyDatabase.historyPendingEventQueries
     queries.insertIgnoringDuplicate(
@@ -41,7 +50,7 @@ private fun SqliteHistoryStore.appendPendingInTransaction(record: PendingHistory
         payload = record.payload,
     )
     val existing = queries.selectByKey(match_id = record.matchId, sequence = record.sequence).executeAsOne().toPendingRecord()
-    check(existing == record) { "History event identity conflicts with existing content" }
+    check(sameEvent(existing, record)) { "History event identity conflicts with existing content" }
 }
 
 /**

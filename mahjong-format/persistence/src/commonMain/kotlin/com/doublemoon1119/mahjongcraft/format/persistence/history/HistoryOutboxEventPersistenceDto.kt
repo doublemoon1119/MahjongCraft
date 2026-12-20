@@ -6,6 +6,8 @@ import kotlinx.serialization.Serializable
 /**
  * 一筆已指派穩定鍵、可重試寫入的歷史事件。
  *
+ * 單獨保存時（例如歷史資料庫的待寫事件），版本記在內容之外，讀取時先經升級鏈升到 [FORMAT_VERSION] 再解碼。
+ *
  * @property matchId 事件所屬對局的 UUID 字串。
  * @property venueId 事件所屬場地的 UUID 字串。
  * @property roundNumber 事件發生時所在的局數。
@@ -26,4 +28,10 @@ data class HistoryOutboxEventPersistenceDto(
     val actorPlayerId: String?,
     val fact: HistoryFactPersistenceDto,
     val transactionFirstSequence: Long,
-)
+) {
+    /** 單獨保存時的格式版本。 */
+    companion object {
+        /** 目前的事件格式版本。 */
+        const val FORMAT_VERSION: Int = 1
+    }
+}

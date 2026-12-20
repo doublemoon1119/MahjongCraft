@@ -21,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.history.storage.cachedSnapsho
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
+import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceMapper
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
@@ -458,23 +459,39 @@ class HistoryOutboxWriterTest {
         }
     }
 
-    /** 已寫入的同鍵異內容不可被重送覆寫，待寫事件與原始資料均保留。 */
+    /**
+     * 資料庫中同鍵的事件與待寫佇列的事件不同時，不以重送覆寫；待寫事件與原始資料都保留，該場記為缺口：
+     *
+     * - 資料庫的內容是有效、但不同的事件（真正的衝突）；
+     * - 資料庫的內容損壞、無法讀取。
+     */
     @Test
-    fun `conflicting startup event remains pending and blocks its match`() = runBlocking<Unit> {
+    fun `a differing or unreadable startup event remains pending and blocks its match`() = runBlocking<Unit> {
         val event = event()
-        val store = AuthoritativeStateStore()
-        store.load(AuthoritativeStateSnapshot(historyRecordingState = HistoryRecordingState(pendingEvents = listOf(event))))
-        val path = createTempDirectory("mahjongcraft-history-writer-").resolve("history.sqlite")
-        val database = SqliteHistoryStore.open(path)
-        database.appendPending(PendingHistoryRecord(event.matchId.toString(), 1, 1, 100, 1, "different"))
+        val mapper = HistoryRecordingPersistenceMapper(bundledPersistenceRegistries())
+        val differing = mapper.encodePendingRecord(event.copy(actorPlayerId = Uuid.random()))
+        val unreadable = PendingHistoryRecord(event.matchId.toString(), 1, 1, 100, 1, "different")
+        listOf(
+            "conflict" to (differing to "History event identity conflicts with SQLite content"),
+            "unreadable" to (unreadable to "History event in SQLite could not be read for comparison"),
+        ).forEach { (name, case) ->
+            val (stored, diagnostic) = case
+            val store = AuthoritativeStateStore()
+            store.load(AuthoritativeStateSnapshot(historyRecordingState = HistoryRecordingState(pendingEvents = listOf(event))))
+            val path = createTempDirectory("mahjongcraft-history-writer-").resolve("history.sqlite")
+            val database = SqliteHistoryStore.open(path)
+            database.appendPending(stored)
 
-        val writer = writer(store)
-        writer.attach(path)
+            val writer = writer(store)
+            writer.attach(path)
 
-        assertEquals(listOf(event), store.snapshot().historyRecordingState.pendingEvents)
-        assertEquals("different", database.readPending(event.matchId.toString()).single().payload)
-        assertTrue(writer.status().knownGapCount > 0)
-        writer.detach()
+            assertEquals(listOf(event), store.snapshot().historyRecordingState.pendingEvents, name)
+            assertEquals(listOf(stored), database.readPending(event.matchId.toString()), name)
+            assertTrue(writer.status().knownGapCount > 0, name)
+            assertEquals(diagnostic, writer.status().lastError, name)
+            writer.detach()
+            database.close()
+        }
     }
 
     /** 資料庫無法開啟時不啟用記錄，也不移除既有待寫事件。 */

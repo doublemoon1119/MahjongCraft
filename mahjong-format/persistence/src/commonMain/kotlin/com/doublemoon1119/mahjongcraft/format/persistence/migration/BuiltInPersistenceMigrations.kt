@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.migration
 
+import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryOutboxEventPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceDto
 import kotlinx.serialization.json.JsonObject
 
@@ -13,6 +14,9 @@ private val builtInPersistenceMigrations: Map<Int, PersistenceMigration> = empty
 /** 以來源版本索引的內建歷史記錄快照升級步驟。 */
 private val builtInHistoryRecordingMigrations: Map<Int, (JsonObject) -> JsonObject> = emptyMap()
 
+/** 以來源版本索引的內建單筆歷史事件升級步驟。 */
+private val builtInHistoryEventMigrations: Map<Int, (JsonObject) -> JsonObject> = emptyMap()
+
 /** 建立已註冊所有內建存檔 migration 的 registry。 */
 fun buildBuiltInPersistenceMigrationRegistry(): PersistenceMigrationRegistry = PersistenceMigrationRegistry(
     migrations = builtInPersistenceMigrations,
@@ -23,4 +27,11 @@ fun buildBuiltInHistoryRecordingMigrations(): ConsecutiveMigrations<JsonObject> 
     formatName = "history recording",
     currentVersion = HistoryRecordingPersistenceDto.FORMAT_VERSION,
     steps = builtInHistoryRecordingMigrations,
+)
+
+/** 建立單獨保存的歷史事件（例如歷史資料庫的待寫事件）的內建升級鏈。 */
+fun buildBuiltInHistoryEventMigrations(): ConsecutiveMigrations<JsonObject> = ConsecutiveMigrations(
+    formatName = "history event",
+    currentVersion = HistoryOutboxEventPersistenceDto.FORMAT_VERSION,
+    steps = builtInHistoryEventMigrations,
 )

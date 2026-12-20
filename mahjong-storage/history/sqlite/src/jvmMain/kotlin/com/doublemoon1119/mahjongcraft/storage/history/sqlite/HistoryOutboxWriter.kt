@@ -1173,8 +1173,8 @@ class HistoryOutboxWriter(
         val batch = candidates.filterNot { it.matchId.toString() in pruned || it.matchId.toString() in archived }.take(HISTORY_WRITE_BATCH_SIZE)
         // 只移除了已有 Replay 場次的事件時也算處理過，呼叫端會接著檢查封存並再呼叫一次。
         if (batch.isEmpty()) return superseded.isNotEmpty() && owns(sessionId, finalWrite)
-        val records = measured(HistoryWriterStage.ENCODE) { batch.map { event -> mapper.encodePendingRecord(event) } }
-        measured(HistoryWriterStage.BATCH_WRITE) { activeDatabase.appendPendingBatch(records) }
+        val records = measured(HistoryWriterStage.ENCODE) { batch.map { event -> archiveService.pendingEvents.encode(event, mapper) } }
+        measured(HistoryWriterStage.BATCH_WRITE) { activeDatabase.appendPendingBatch(records, archiveService.pendingEvents::sameEvent) }
         if (finalWrite) writeProbe?.onFinalWriteCommitted(batch)
         beforeEventAcknowledgement(sessionId)
         store.acknowledgeHistoryEvents(batch.map { it.matchId to it.sequence }.toSet()) { owns(sessionId, finalWrite) }

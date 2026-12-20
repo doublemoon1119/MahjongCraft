@@ -7,7 +7,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.History
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.HistoryResultProjector
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.format.persistence.core.persistenceJson
-import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryOutboxEventPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceMapper
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayCodec
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayRoundReader
@@ -34,6 +33,7 @@ import kotlin.uuid.Uuid
  * @property appearanceFor 從當場保存快照取得已編碼的角色外觀，不查詢目前世界實體。
  * @property replayReadLimits 查詢時讀取牌譜的上限，封存時用來判斷能否保存中間段落。
  * @property replayQueryBytes 查詢時讀取的牌譜位元組上限，封存時用來判斷能否保存中間段落。
+ * @property pendingEvents 讀取、編碼與比較資料庫中的待寫事件。
  */
 internal class HistoryArchiveService(
     private val mapper: HistoryRecordingPersistenceMapper,
@@ -44,6 +44,7 @@ internal class HistoryArchiveService(
     private val appearanceFor: (Uuid, Uuid) -> String? = { _, _ -> null },
     private val replayReadLimits: ReplayReadLimits = ReplayReadLimits(),
     private val replayQueryBytes: Int = HISTORY_REPLAY_QUERY_BYTES,
+    internal val pendingEvents: PendingHistoryEvents = PendingHistoryEvents(),
 ) {
     /** 記錄封存與對帳診斷的 logger。 */
     private val logger = historyLogger(HistoryArchiveService::class)
@@ -112,6 +113,9 @@ internal class HistoryArchiveService(
      *    資料庫已有終局紀錄、且權威狀態已不再記錄其序號的場次是已結束的場次，不判為孤兒。權威狀態仍記錄序號時照樣判定。
      * 4. 待寫佇列與資料庫重疊的序號內容是否衝突。
      *
+     * 第 1 與第 4 件讀不懂資料庫中的事件時，該場禁止寫入；只因版本讀不懂（例如較新的 MahjongCraft 寫入）時不記缺口，
+     * 該場因此不會被當成中斷的場次清理，讀得懂的版本之後仍可封存。
+     *
      * 序號與重疊判定只讀主鍵或重疊的那幾筆。
      *
      * @param database 目前連線的資料庫。
@@ -160,11 +164,10 @@ internal class HistoryArchiveService(
             val bySequence = database.readPendingAt(matchId, overlapping.map { it.sequence }).associateBy(PendingHistoryRecord::sequence)
             overlapping.forEach { event ->
                 val onDisk = bySequence[event.sequence] ?: return@forEach
-                val comparison = compareStagedHistoryEvent(onDisk.payload) {
-                    persistenceJson.encodeToString(HistoryOutboxEventPersistenceDto.serializer(), mapper.encodePendingEvent(event))
-                }
+                val comparison = compareStagedHistoryEvent(onDisk, pendingEvents::sameEvent) { pendingEvents.encode(event, mapper) }
                 if (comparison == StagedHistoryEventComparison.Matches) return@forEach
-                gaps[matchId] = minOf(gaps[matchId] ?: event.sequence, event.sequence)
+                val versionUnreadable = comparison is StagedHistoryEventComparison.StoredUnreadable && pendingEvents.isVersionUnreadable(comparison.error)
+                if (!versionUnreadable) gaps[matchId] = minOf(gaps[matchId] ?: event.sequence, event.sequence)
                 blocked += matchId
                 validatedThrough.remove(matchId)
                 val problem = matchId to event.sequence
@@ -176,6 +179,17 @@ internal class HistoryArchiveService(
                         if (firstReport) {
                             logger.error(
                                 "History event could not be encoded for comparison with SQLite content for match {} at sequence {}",
+                                matchId,
+                                event.sequence,
+                                comparison.error,
+                            )
+                        }
+                    }
+                    is StagedHistoryEventComparison.StoredUnreadable -> {
+                        lastArchiveError = "History event in SQLite could not be read for comparison"
+                        if (firstReport) {
+                            logger.error(
+                                "History event in SQLite could not be read for comparison for match {} at sequence {}",
                                 matchId,
                                 event.sequence,
                                 comparison.error,
@@ -200,7 +214,8 @@ internal class HistoryArchiveService(
     }
 
     /**
-     * 解碼驗證一場尚未驗證過的待寫事件。無法解碼的事件記為缺口並禁止寫入該場。
+     * 解碼驗證一場尚未驗證過的待寫事件。無法讀取的事件禁止寫入該場；內容損壞的記為缺口，只因版本讀不懂的不記缺口，讓讀得懂的版本
+     * 之後仍可封存。
      *
      * 只讀取高於已驗證序號的事件。全部成功且從 1 起連續時推進已驗證的序號，否則移除該場的已驗證紀錄，下次重新完整解碼。
      *
@@ -223,14 +238,24 @@ internal class HistoryArchiveService(
         var failed = false
         database.readPendingAfter(matchId, validated).forEach { record ->
             try {
-                decodeRecord(record)
+                pendingEvents.decode(record, mapper)
                 if (!failed && record.sequence == contiguousThrough + 1) contiguousThrough = record.sequence
             } catch (error: Exception) {
                 failed = true
-                gaps[matchId] = minOf(gaps[matchId] ?: record.sequence, record.sequence)
                 blocked += matchId
-                lastArchiveError = "History event payload validation failed"
-                logger.error("History event payload validation failed for match {} at sequence {}", matchId, record.sequence, error)
+                if (pendingEvents.isVersionUnreadable(error)) {
+                    lastArchiveError = "History event uses a version this MahjongCraft cannot read"
+                    logger.error(
+                        "History event for match {} at sequence {} uses a version this MahjongCraft cannot read; the match is kept and not recorded",
+                        matchId,
+                        record.sequence,
+                        error,
+                    )
+                } else {
+                    gaps[matchId] = minOf(gaps[matchId] ?: record.sequence, record.sequence)
+                    lastArchiveError = "History event payload validation failed"
+                    logger.error("History event payload validation failed for match {} at sequence {}", matchId, record.sequence, error)
+                }
             }
         }
         if (failed) validatedThrough.remove(matchId) else validatedThrough[matchId] = contiguousThrough
@@ -275,7 +300,7 @@ internal class HistoryArchiveService(
         pendingByMatch.forEach { (matchId, records) ->
             if (matchId in staged || matchId in active || matchId in gaps || matchId in stopped || matchId in archived) return@forEach
             try {
-                val events = records.map(::decodeRecord)
+                val events = records.map { record -> pendingEvents.decode(record, mapper) }
                 if (events.lastOrNull()?.fact !is HistoryFact.ReturnedToRoom) return@forEach
                 check(events.first().sequence == 1L && events.zipWithNext().all { (a, b) -> a.sequence + 1 == b.sequence }) {
                     "History event sequence is incomplete"
@@ -311,25 +336,6 @@ internal class HistoryArchiveService(
     private suspend fun requireReadable(replay: JsonObject, matchId: Uuid) {
         val result = CompactReplayRoundReader(registries.componentViews, replayReadLimits.copy(maxWorkUnits = Long.MAX_VALUE)).readAll(replay, matchId)
         check(result is ReplayReadResult.Success) { "Replay cannot be read back: ${(result as ReplayReadResult.Failure).error}" }
-    }
-
-    /**
-     * 拒絕版本、欄位或 DTO 不一致的暫存列。
-     *
-     * @param record 含有 envelope 與版本化 payload 的資料庫待寫列。
-     * @return 通過版本、欄位比對及反序列化的權威事件。
-     * @throws IllegalArgumentException payload 版本或 envelope 欄位不符時。
-     */
-    private fun decodeRecord(record: PendingHistoryRecord): HistoryOutboxEvent {
-        require(record.payloadVersion == 1) { "Unsupported history event payload version" }
-        val dto = persistenceJson.decodeFromString(HistoryOutboxEventPersistenceDto.serializer(), record.payload)
-        require(
-            dto.matchId == record.matchId &&
-                dto.sequence == record.sequence &&
-                dto.roundNumber == record.roundNumber &&
-                dto.occurredAtEpochMillis == record.occurredAtEpochMillis,
-        ) { "History event payload does not match its SQLite envelope" }
-        return mapper.decodePendingEvent(dto)
     }
 
     /**
@@ -441,22 +447,38 @@ internal sealed interface StagedHistoryEventComparison {
      * @property error 編碼時的例外。
      */
     data class EncodingFailed(val error: Exception) : StagedHistoryEventComparison
+
+    /**
+     * 資料庫中的內容無法讀取，例如版本較新，無法比對。
+     *
+     * @property error 讀取時的例外。
+     */
+    data class StoredUnreadable(val error: Exception) : StagedHistoryEventComparison
 }
 
 /**
- * 把待寫事件編碼後與資料庫中的內容比對。編碼失敗與內容不同分開回報。
+ * 把待寫事件編碼後與資料庫中同一序號的資料列比對。編碼失敗、資料庫內容無法讀取與內容不同分開回報。
  *
- * @param persistedPayload 資料庫中同一序號的內容。
+ * @param stored 資料庫中同一序號的資料列。
+ * @param sameEvent 判斷兩筆資料列是否為同一事件，例如 [PendingHistoryEvents.sameEvent]。
  * @param encode 編碼待寫事件。
  * @return 比對結果。
  */
-internal fun compareStagedHistoryEvent(persistedPayload: String, encode: () -> String): StagedHistoryEventComparison {
+internal fun compareStagedHistoryEvent(
+    stored: PendingHistoryRecord,
+    sameEvent: (PendingHistoryRecord, PendingHistoryRecord) -> Boolean,
+    encode: () -> PendingHistoryRecord,
+): StagedHistoryEventComparison {
     val encoded = try {
         encode()
     } catch (error: Exception) {
         return StagedHistoryEventComparison.EncodingFailed(error)
     }
-    return if (encoded == persistedPayload) StagedHistoryEventComparison.Matches else StagedHistoryEventComparison.Conflicts
+    return try {
+        if (sameEvent(stored, encoded)) StagedHistoryEventComparison.Matches else StagedHistoryEventComparison.Conflicts
+    } catch (error: Exception) {
+        StagedHistoryEventComparison.StoredUnreadable(error)
+    }
 }
 
 /**
@@ -485,23 +507,10 @@ internal fun firstMissingSequence(
     return expected.takeIf { it <= highest }
 }
 
-/** 待寫事件 payload 的持久化版本。 */
-private const val PENDING_PAYLOAD_VERSION = 1
-
 /**
  * 把一筆待寫事件編碼成寫進資料庫的紀錄。
  *
  * @param event 權威待寫佇列中的事件。
- * @return 帶有持久化 payload 的紀錄。
+ * @return 帶有目前版本內容的紀錄。
  */
-fun HistoryRecordingPersistenceMapper.encodePendingRecord(event: HistoryOutboxEvent): PendingHistoryRecord {
-    val dto = encodePendingEvent(event)
-    return PendingHistoryRecord(
-        matchId = dto.matchId,
-        sequence = dto.sequence,
-        roundNumber = dto.roundNumber,
-        occurredAtEpochMillis = dto.occurredAtEpochMillis,
-        payloadVersion = PENDING_PAYLOAD_VERSION,
-        payload = persistenceJson.encodeToString(HistoryOutboxEventPersistenceDto.serializer(), dto),
-    )
-}
+fun HistoryRecordingPersistenceMapper.encodePendingRecord(event: HistoryOutboxEvent): PendingHistoryRecord = PendingHistoryEvents().encode(event, this)
