@@ -1,7 +1,9 @@
 package com.doublemoon1119.mahjongcraft.buildlogic
 
+import kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension
 import org.gradle.api.GradleException
 import org.gradle.api.Project
+import org.gradle.kotlin.dsl.configure
 
 /** 開啟測試覆蓋率量測的 Gradle property。 */
 internal const val COVERAGE_PROPERTY: String = "mahjongcraftCoverage"
@@ -11,6 +13,13 @@ private const val KOVER_PLUGIN_ID: String = "org.jetbrains.kotlinx.kover"
 
 /** 根專案列出要合併的模組所用的 Kover 設定名稱。 */
 private const val KOVER_CONFIGURATION: String = "kover"
+
+/**
+ * 合併報告不列入的類別：開發專用的 debug 模組的程式都放在名稱含 `debug` 一段的套件，不隨模組發布。
+ *
+ * debug 模組仍套用 Kover，它們的測試照樣量測到的發布程式仍算進報告。
+ */
+internal const val DEBUG_CLASSES_PATTERN: String = "com.doublemoon1119.mahjongcraft.*.debug.*"
 
 /**
  * 在開啟 [COVERAGE_PROPERTY] 時，讓 Kotlin 模組套用 Kover。
@@ -25,11 +34,16 @@ internal fun Project.configureCoverage() {
 /**
  * 在開啟 [COVERAGE_PROPERTY] 時，讓根專案合併所有套用 Kover 的模組。
  *
- * 根專案的 `koverHtmlReport` 與 `koverXmlReport` 執行這些模組的測試，報告寫在 `build/reports/kover/`。
+ * - 根專案的 `koverHtmlReport` 與 `koverXmlReport` 執行這些模組的測試，報告寫在 `build/reports/kover/`。
+ * - 報告只算發布的程式，不列入 [DEBUG_CLASSES_PATTERN] 的 debug 程式。範例模組的程式都在
+ *   `com.doublemoon1119.mahjongcraft.example` 套件下，在報告中可以單獨查看。
  */
 fun Project.registerCoverageAggregate() {
     if (!coverageEnabled()) return
     pluginManager.apply(KOVER_PLUGIN_ID)
+    extensions.configure<KoverProjectExtension> {
+        reports.filters.excludes.classes(DEBUG_CLASSES_PATTERN)
+    }
     subprojects.forEach { module ->
         module.pluginManager.withPlugin(KOVER_PLUGIN_ID) { dependencies.add(KOVER_CONFIGURATION, module) }
     }

@@ -14,6 +14,7 @@ import kotlin.test.assertTrue
  *
  * - 沒有開關時不套用 Kover，平常的建置不出現 Kover 的任務。
  * - 開啟時根專案合併各 Kotlin 模組，測試輔助模組除外。
+ * - 合併報告不列入 debug 套件的類別。
  */
 class CoverageReportTest {
     /** 沒有指定或指定為 false 時不量測，指定為 true 時量測。 */
@@ -51,6 +52,21 @@ class CoverageReportTest {
         assertFalse(tasks.contains("support:testing:koverHtmlReport"), tasks)
     }
 
+    /** 合併報告列出發布的類別，不列出 debug 套件下的類別。 */
+    @Test
+    fun `merged report leaves out debug classes`() = withFixture { root ->
+        val sources = root.resolve("app/src/main/kotlin/com/doublemoon1119/mahjongcraft/app")
+        sources.resolve("debug").mkdirs()
+        sources.resolve("Released.kt").writeText("package com.doublemoon1119.mahjongcraft.app\n\nclass Released\n")
+        sources.resolve("debug/DebugTool.kt").writeText("package com.doublemoon1119.mahjongcraft.app.debug\n\nclass DebugTool\n")
+
+        runner(root, ":koverXmlReport", "-P$COVERAGE_PROPERTY=true").build()
+        val report = root.resolve("build/reports/kover/report.xml").readText()
+
+        assertTrue(report.contains("com/doublemoon1119/mahjongcraft/app/Released"), report)
+        assertFalse(report.contains("DebugTool"), report)
+    }
+
     /** 開關的值不是 true 或 false 時建置失敗。 */
     @Test
     fun `invalid switch value fails the build`() = withFixture { root ->
@@ -78,6 +94,12 @@ class CoverageReportTest {
             )
             root.resolve("settings.gradle.kts").writeText(
                 text = """
+                dependencyResolutionManagement {
+                    repositories {
+                        mavenCentral()
+                    }
+                }
+
                 rootProject.name = "coverage-fixture"
                 include(":app")
                 include(":support:testing")
