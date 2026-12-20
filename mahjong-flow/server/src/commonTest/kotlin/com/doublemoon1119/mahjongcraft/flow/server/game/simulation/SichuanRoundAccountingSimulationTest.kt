@@ -26,6 +26,7 @@ import kotlin.test.assertTrue
  * - 開始記錄之後，每筆寫入接受的即時收付（例如槓錢）都依原因與金額記進那位玩家的收付。
  * - 每一次寫入的對局存檔再讀回，本局紀錄與局完成摘要不變，所以本局中途停機再讀檔也能接著記錄。
  * - 本局結束時記下的整局合計與結束本局的寫入中的整局合計事實相同。
+ * - 每一次和牌的結算事實只寫一次，本局結束時不會再寫一次先前的和牌，所以依和牌結算給的成就每次和牌只給一次。
  */
 class SichuanRoundAccountingSimulationTest {
     /** 血戰到底與血流成河各打數場，檢查每筆即時收付都記下、存讀不變，且整局合計寫進牌譜。 */
@@ -43,6 +44,7 @@ class SichuanRoundAccountingSimulationTest {
         }
         var recordedPayments = 0
         var roundTotals = 0
+        var roundsWithSeveralWins = 0
         CONFIGS.forEach { config ->
             SEEDS.forEach { seed ->
                 var runtime: SimulationRuntime? = null
@@ -72,10 +74,19 @@ class SichuanRoundAccountingSimulationTest {
                     assertEquals(listOf(stored), facts.map { it.total })
                     roundTotals++
                 }
+                val winsByRound = transactions.flatMap { committed ->
+                    val round = committed.previousGame?.tableState?.roundSerial ?: return@flatMap emptyList()
+                    committed.facts.mapNotNull { it.fact as? HistoryFact.WinSettled }.flatMap { win ->
+                        win.winDetails.map { details -> Triple(round, win.winningTileId, details.playerId) }
+                    }
+                }
+                assertEquals(winsByRound.distinct(), winsByRound, "A win settlement was written more than once")
+                roundsWithSeveralWins += winsByRound.groupBy { it.first }.count { (_, wins) -> wins.size > 1 }
             }
         }
         assertTrue(recordedPayments > 0, "No payment happened while a round accounting was open")
         assertTrue(roundTotals > 0, "No round ended with a round total")
+        assertTrue(roundsWithSeveralWins > 0, "No round continued after a win")
     }
 
     private companion object {
