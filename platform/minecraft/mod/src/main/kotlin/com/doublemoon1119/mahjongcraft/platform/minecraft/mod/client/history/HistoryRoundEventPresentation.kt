@@ -355,8 +355,10 @@ internal class HistoryRoundEventPresenter(
     )
 
     /**
-     * 以規則登記的步驟名稱描述規則選擇狀態，例如「開始換三張」「換三張完成，接著定缺」。規則替步驟登記了完成文字時，
-     * 自動完成那一筆直接用該文字，例如「和牌後繼續本局」。
+     * 以規則登記的步驟名稱描述規則選擇狀態，例如「開始換三張」「換三張完成，接著定缺」。
+     *
+     * - 自動完成後還有下一步、但下一步沒有登記名稱時，仍說明接續下一個步驟，例如「換三張完成，接續下一個選擇步驟」。
+     * - 規則替步驟登記了完成文字時，沒有下一步的自動完成直接用該文字，例如「和牌後繼續本局」。
      *
      * @param fact 規則選擇事實。
      * @return 本地化文字。規則沒有登記這個步驟的名稱，或事實種類未知時為 null。
@@ -366,10 +368,13 @@ internal class HistoryRoundEventPresenter(
         return when (fact.typeKey) {
             HistoryFactTypeKeys.RULE_DECISION_STARTED -> Component.translatable(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_STARTED, stepName)
             HistoryFactTypeKeys.RULE_DECISION_SUBMITTED -> Component.translatable(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_SUBMITTED, stepName)
-            HistoryFactTypeKeys.RULE_DECISION_AUTOMATIC_RESOLVED -> fact.nextStepId?.let(ruleDecisionNames::find)
-                ?.let { next -> Component.translatable(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_NEXT, stepName, Component.translatable(next)) }
-                ?: ruleDecisionNames.findHistoryCompleted(fact.stepId)?.let(Component::translatable)
-                ?: Component.translatable(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_COMPLETED, stepName)
+            HistoryFactTypeKeys.RULE_DECISION_AUTOMATIC_RESOLVED -> when (val nextStepId = fact.nextStepId) {
+                null -> ruleDecisionNames.findHistoryCompleted(fact.stepId)?.let(Component::translatable)
+                    ?: Component.translatable(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_COMPLETED, stepName)
+                else -> ruleDecisionNames.find(nextStepId)
+                    ?.let { next -> Component.translatable(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_NEXT, stepName, Component.translatable(next)) }
+                    ?: Component.translatable(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_NEXT_UNNAMED, stepName)
+            }
             else -> null
         }
     }

@@ -575,6 +575,7 @@
   "mahjongcraft.history_screen.round.rule_decision": "Rule choice: %s (%s)",
   "mahjongcraft.history_screen.round.rule_decision.named.completed": "%s complete",
   "mahjongcraft.history_screen.round.rule_decision.named.next": "%s complete, next: %s",
+  "mahjongcraft.history_screen.round.rule_decision.named.next_unnamed": "%s complete, next choice step",
   "mahjongcraft.history_screen.round.rule_decision.named.started": "%s started",
   "mahjongcraft.history_screen.round.rule_decision.named.submitted": "%s: chosen",
   "mahjongcraft.history_screen.round.rule_decision.next": "Next choice step",

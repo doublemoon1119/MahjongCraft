@@ -575,6 +575,7 @@
   "mahjongcraft.history_screen.round.rule_decision": "ルール選択：%s（%s）",
   "mahjongcraft.history_screen.round.rule_decision.named.completed": "%s完了",
   "mahjongcraft.history_screen.round.rule_decision.named.next": "%s完了、次は%s",
+  "mahjongcraft.history_screen.round.rule_decision.named.next_unnamed": "%s完了、次の選択ステップへ",
   "mahjongcraft.history_screen.round.rule_decision.named.started": "%s開始",
   "mahjongcraft.history_screen.round.rule_decision.named.submitted": "%s：選択済み",
   "mahjongcraft.history_screen.round.rule_decision.next": "次の選択ステップ",

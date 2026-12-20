@@ -79,6 +79,7 @@ class HistoryRoundEventPresentationTest {
             MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_SUBMITTED to 1,
             MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_COMPLETED to 1,
             MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_NEXT to 2,
+            MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_NEXT_UNNAMED to 1,
         )
         listOf("en_us", "zh_tw", "zh_cn", "ja_jp").forEach { language ->
             val entries = mergedJsonResource("assets/mahjongcraft/lang/$language.json")
@@ -445,8 +446,13 @@ class HistoryRoundEventPresentationTest {
         val next = text(HistoryFactTypeKeys.RULE_DECISION_AUTOMATIC_RESOLVED, "test:exchange", "test:void")
         assertEquals(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_NEXT, next.key)
         assertEquals(listOf("test.exchange", "test.void"), next.argKeys())
+        // 下一步沒有登記名稱時，仍說明接續下一步，不顯示成選擇已經結束。
         val unnamedNext = text(HistoryFactTypeKeys.RULE_DECISION_AUTOMATIC_RESOLVED, "test:exchange", "custom:unnamed")
-        assertEquals(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_COMPLETED, unnamedNext.key)
+        assertEquals(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_NEXT_UNNAMED, unnamedNext.key)
+        assertEquals(listOf("test.exchange"), unnamedNext.argKeys())
+        // 登記了完成文字的步驟後面還有下一步時，也不用完成文字。
+        val completedThenNext = text(HistoryFactTypeKeys.RULE_DECISION_AUTOMATIC_RESOLVED, "test:after_win", "custom:unnamed")
+        assertEquals(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_NEXT_UNNAMED, completedThenNext.key)
         val last = text(HistoryFactTypeKeys.RULE_DECISION_AUTOMATIC_RESOLVED, "test:void", null)
         assertEquals(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_COMPLETED, last.key)
         assertEquals(MinecraftHistoryScreenKeys.RULE_DECISION, text(HistoryFactTypeKeys.RULE_DECISION_STARTED, "custom:unnamed", null).key)
