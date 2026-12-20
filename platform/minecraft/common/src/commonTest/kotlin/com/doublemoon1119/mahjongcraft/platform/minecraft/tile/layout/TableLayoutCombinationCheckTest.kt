@@ -9,10 +9,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableWallS
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlin.test.Test
 import kotlin.test.fail
+import kotlin.time.Duration
 import kotlin.time.TimeSource
 
 /**
@@ -33,9 +34,13 @@ import kotlin.time.TimeSource
  * 規則自己的牌牆墩數放不下的組合（見 [MahjongTileTableLayout.requireWallFits]），那條規則開局前就會被擋下，不檢查。
  */
 class TableLayoutCombinationCheckTest {
-    /** 登記得進去的組合都放得下最擠的桌況。各個組合互不相干，分頭同時檢查，各自記錄後依組合順序合併。 */
+    /**
+     * 登記得進去的組合都放得下最擠的桌況。各個組合互不相干，分頭同時檢查，各自記錄後依組合順序合併。
+     *
+     * 檢查的時間隨組合數增加，不設時間上限。
+     */
     @Test
-    fun `every registrable layout combination fits the most crowded tables`() = runBlocking {
+    fun `every registrable layout combination fits the most crowded tables`() = runTest(timeout = Duration.INFINITE) {
         val start = TimeSource.Monotonic.markNow()
         val profiles = combinations().filter(::isRegistrable)
         val results = withContext(Dispatchers.Default) {
