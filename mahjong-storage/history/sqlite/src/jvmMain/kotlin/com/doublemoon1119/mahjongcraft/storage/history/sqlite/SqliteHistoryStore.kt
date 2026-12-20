@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
+import app.cash.sqldelight.db.SqlDriver
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryPruningConfirmation
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryDatabaseStatistics
@@ -8,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryDiskUs
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetentionCandidate
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStore
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStoredMatchState
+import com.doublemoon1119.mahjongcraft.format.persistence.migration.ConsecutiveMigrations
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.db.HistoryDatabase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -258,15 +260,31 @@ class SqliteHistoryStore private constructor(
         /** 此 SQLite schema 的版本。與 Replay 文件及權威狀態存檔的版本分離。 */
         const val SCHEMA_VERSION: Int = 1
 
+        /** 同一個程序內依序開啟資料庫的鎖：兩次開啟同一個新檔時，只有一次建立結構。 */
+        internal val openLock = Any()
+
         /**
-         * 開啟既有資料庫或建立全新的 schema v1。
+         * 開啟既有資料庫，或在檔案不存在時建立目前版本的新資料庫。
          *
-         * 既有檔案若損壞、缺少必要結構或版本不符，保留原檔並回報失敗，不猜測或自動修復。
+         * - 既有檔案先檢查完整性，再讀取版本列，然後才檢查結構或執行會寫入的設定，例如要求 WAL。
+         * - 較舊的版本在一個交易中升級到目前版本，見 [upgrade]。升級提交之後的設定（例如要求 WAL）仍可能失敗；此時開啟
+         *   回報錯誤，檔案已是驗證過的目前版本，下次開啟不會重做升級。
+         * - 較新的版本、升級鏈缺少一步、損壞或缺少必要結構時，保留原檔並回報失敗，不猜測或自動修復。
+         * - 同一個程序內的開啟依序進行。
          *
          * @param path 歷史資料庫檔案位置。
          * @return 已驗證並準備交易的資料庫邊界。
          */
-        fun open(path: Path): SqliteHistoryStore {
+        fun open(path: Path): SqliteHistoryStore = open(path, historySchemaMigrations)
+
+        /**
+         * 以指定的升級鏈開啟資料庫，其餘行為同 [open]。
+         *
+         * @param path 歷史資料庫檔案位置。
+         * @param migrations 資料庫結構的升級鏈；新建的資料庫記錄它的目前版本。
+         * @return 已驗證並準備交易的資料庫邊界。
+         */
+        internal fun open(path: Path, migrations: ConsecutiveMigrations<SqlDriver>): SqliteHistoryStore = synchronized(openLock) {
             val normalized = path.toAbsolutePath().normalize()
             val existed = Files.exists(normalized)
             if (!existed) Files.createDirectories(normalized.parent)
@@ -276,37 +294,20 @@ class SqliteHistoryStore private constructor(
                     statement.executeQuery("PRAGMA integrity_check").use { result ->
                         check(result.next() && result.getString(1) == "ok") { "History database integrity check failed" }
                     }
-                    if (existed) {
-                        val present = mutableSetOf<String>()
-                        statement.executeQuery("SELECT name FROM sqlite_master WHERE type = 'table'").use { result ->
-                            while (result.next()) present += result.getString(1)
-                        }
-                        val missingTables = historySchemaV1Columns.keys.filterNot { it in present }.sorted()
-                        check(missingTables.isEmpty()) {
-                            "History database is missing required schema tables: ${missingTables.joinToString(", ")}"
-                        }
-                        historySchemaV1Columns.forEach { (table, requiredColumns) ->
-                            val columns = mutableSetOf<String>()
-                            var dimensionIsNullable = false
-                            statement.executeQuery("PRAGMA table_info('$table')").use { result ->
-                                while (result.next()) {
-                                    val name = result.getString("name")
-                                    columns += name
-                                    if (table == "history_match" && name == "dimension_id") {
-                                        dimensionIsNullable = result.getInt("notnull") == 0
-                                    }
-                                }
-                            }
-                            check(columns.containsAll(requiredColumns)) {
-                                "History database is missing required schema columns"
-                            }
-                            if (table == "history_match") {
-                                check(dimensionIsNullable) { "History database has an incompatible dimension column" }
-                            }
-                        }
-                    } else {
-                        statement.execute("PRAGMA auto_vacuum = INCREMENTAL")
+                }
+                if (existed) {
+                    val version = connection.readHistorySchemaVersion(normalized)
+                    if (version == null) {
+                        connection.requireCurrentSchemaShape()
+                        error("History database has invalid schema metadata")
                     }
+                    migrations.requireUpgradable(normalized, version)
+                    if (version != migrations.currentVersion) migrations.upgrade(connection, normalized)
+                    connection.requireCurrentSchemaShape()
+                } else {
+                    connection.createStatement().use { it.execute("PRAGMA auto_vacuum = INCREMENTAL") }
+                }
+                connection.createStatement().use { statement ->
                     statement.executeQuery("PRAGMA journal_mode = WAL").use { result ->
                         check(result.next() && result.getString(1).equals("wal", ignoreCase = true)) {
                             "History database cannot use write-ahead logging"
@@ -323,30 +324,31 @@ class SqliteHistoryStore private constructor(
                 measurementDataSource = measurementDataSource,
             )
             try {
-                store.validateOrCreateSchema(existed)
+                store.validateOrCreateSchema(existed, migrations.currentVersion)
             } catch (failure: Throwable) {
                 store.close()
                 throw failure
             }
-            return store
+            store
         }
 
         /**
-         * 新檔建立 schema v1，既有檔確認 schema 版本。
+         * 新檔建立目前版本的結構並記錄版本，既有檔確認版本已是目前版本。
          *
          * @param existed 開啟前檔案是否已存在。
+         * @param currentVersion 目前版本。
          */
-        private fun SqliteHistoryStore.validateOrCreateSchema(existed: Boolean) {
+        private fun SqliteHistoryStore.validateOrCreateSchema(existed: Boolean, currentVersion: Int) {
             leasedTransaction {
                 if (!existed) {
                     HistoryDatabase.Schema.create(driver).value
-                    historyDatabase.historySchemaVersionQueries.insert(SCHEMA_VERSION.toLong())
+                    historyDatabase.historySchemaVersionQueries.insert(currentVersion.toLong())
                 } else {
                     val versions = historyDatabase.historySchemaVersionQueries.selectAll().executeAsList()
                     check(versions.size == 1 && versions.single().id == 1L) {
                         "History database has invalid schema metadata"
                     }
-                    check(versions.single().version == SCHEMA_VERSION.toLong()) {
+                    check(versions.single().version == currentVersion.toLong()) {
                         "History database schema version is unsupported"
                     }
                 }
