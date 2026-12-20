@@ -2,15 +2,19 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.character
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.json.Json
 
 /** 角色保存資料的固定格式。不使用網路 JSON 設定，也不依賴目前登記的 provider。 */
 class AiCharacterMetadataCodec {
     /** 嚴格保存所有欄位，包括可空欄位。 */
-    private val format = Json {
+    internal val format = Json {
         encodeDefaults = true
         explicitNulls = true
     }
+
+    /** 保存內容的結構，給格式結構檔比對。 */
+    internal val descriptor: SerialDescriptor = MetadataDto.serializer().descriptor
 
     /**
      * 將角色資料轉成可保存的文字。

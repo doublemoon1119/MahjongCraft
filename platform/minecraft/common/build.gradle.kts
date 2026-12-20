@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.mahjongcraft.kotlin.multiplatform)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.koin.compiler)
+    alias(libs.plugins.mahjongcraft.format.contracts)
 }
 
 kotlin {
@@ -28,6 +29,7 @@ kotlin {
 
         commonTest.dependencies {
             implementation(kotlin("test"))
+            implementation(project(":mahjong-format:mahjong-format-testing"))
             implementation(libs.kotlinx.coroutines.test)
             implementation(project(":mahjong-logic:mahjong-logic-testing"))
             implementation(project(":mahjong-rules:mahjong-rules-testing"))

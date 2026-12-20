@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.mahjongcraft.kotlin.multiplatform)
+    alias(libs.plugins.mahjongcraft.format.contracts)
 }
 
 version = libs.versions.storage.version.get()
@@ -27,6 +28,7 @@ kotlin {
             implementation(project(":mahjong-flow:mahjong-flow-testing"))
             implementation(project(":mahjong-rules:mahjong-rules-testing"))
             implementation(project(":mahjong-rules:riichi:mahjong-rules-riichi-testing"))
+            implementation(project(":mahjong-format:mahjong-format-testing"))
         }
     }
 }

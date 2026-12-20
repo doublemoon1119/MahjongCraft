@@ -14,10 +14,17 @@ plugins {
     alias(libs.plugins.moddev.legacyforge)
     alias(libs.plugins.koin.compiler)
     alias(libs.plugins.mahjongcraft.public.api.abi)
+    alias(libs.plugins.mahjongcraft.format.contracts)
 }
 
 // 一起編譯跨版本共用的 platform/minecraft/mod。
 includeSharedVersionSources()
+
+// 各 Minecraft 版本共用 platform/minecraft/mod 的格式檔，由 1.21.1 負責寫入，其他版本只比對。
+formatContracts {
+    directory.set(rootProject.layout.projectDirectory.dir("platform/minecraft/mod/format"))
+    updatable.set(false)
+}
 
 publicApiAbi {
     includedNames.addAll(
@@ -64,4 +71,5 @@ dependencies {
     testImplementation(project(":mahjong-rules:riichi:mahjong-rules-riichi-minecraft-v1.20.1"))
     testImplementation(project(":mahjong-rules:taiwan:mahjong-rules-taiwan-minecraft-v1.20.1"))
     testImplementation(project(":mahjong-rules:sichuan:mahjong-rules-sichuan-minecraft-v1.20.1"))
+    testImplementation(project(":mahjong-format:mahjong-format-testing"))
 }

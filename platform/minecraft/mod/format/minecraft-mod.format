@@ -1,0 +1,334 @@
+## NBT keys
+api.table.v0.MahjongTableControllerStateNbtKt.NBT_KEY_CONTINUING_WIN_PRESENTATION_BUSY_UNTIL_GAME_TIME = ContinuingWinPresentationBusyUntilGameTime
+api.table.v0.MahjongTableControllerStateNbtKt.NBT_KEY_PRESENTATION_BUSY_UNTIL_GAME_TIME = PresentationBusyUntilGameTime
+api.table.v0.MahjongTableControllerStateNbtKt.NBT_KEY_PRESENTED_MATCH_ID = PresentedMatchId
+api.table.v0.MahjongTableControllerStateNbtKt.NBT_KEY_TABLE_ID = TableId
+entity.AnimatedMahjongEntity.NBT_KEY_ACTIVE_STEP_END_GAME_TIME = AnimationActiveStepEndGameTime
+entity.AnimatedMahjongEntity.NBT_KEY_ARC_HEIGHT = ArcHeight
+entity.AnimatedMahjongEntity.NBT_KEY_DURATION_TICKS = DurationTicks
+entity.AnimatedMahjongEntity.NBT_KEY_EASE_ROTATION = EaseRotation
+entity.AnimatedMahjongEntity.NBT_KEY_END_POSE_ROTATION = EndPoseRotation
+entity.AnimatedMahjongEntity.NBT_KEY_EXPIRES_AT_GAME_TIME = ExpiresAtGameTime
+entity.AnimatedMahjongEntity.NBT_KEY_GAME_TIME = GameTime
+entity.AnimatedMahjongEntity.NBT_KEY_INVISIBLE = Invisible
+entity.AnimatedMahjongEntity.NBT_KEY_LEAN = Lean
+entity.AnimatedMahjongEntity.NBT_KEY_LIFT_CARRY_LOWER = LiftCarryLower
+entity.AnimatedMahjongEntity.NBT_KEY_PITCH = Pitch
+entity.AnimatedMahjongEntity.NBT_KEY_PLAY_AT_GAME_TIME = PlayAtGameTime
+entity.AnimatedMahjongEntity.NBT_KEY_QUEUE = AnimationQueue
+entity.AnimatedMahjongEntity.NBT_KEY_SOUND_ID = SoundId
+entity.AnimatedMahjongEntity.NBT_KEY_START_OFFSET_X = StartOffsetX
+entity.AnimatedMahjongEntity.NBT_KEY_START_OFFSET_Y = StartOffsetY
+entity.AnimatedMahjongEntity.NBT_KEY_START_OFFSET_Z = StartOffsetZ
+entity.AnimatedMahjongEntity.NBT_KEY_START_POSE_ROTATION = StartPoseRotation
+entity.AnimatedMahjongEntity.NBT_KEY_START_YAW_OFFSET = StartYawOffset
+entity.AnimatedMahjongEntity.NBT_KEY_TYPE = Type
+entity.AnimatedMahjongEntity.NBT_KEY_VOLUME = Volume
+entity.AnimatedMahjongEntity.NBT_KEY_X = X
+entity.AnimatedMahjongEntity.NBT_KEY_Y = Y
+entity.AnimatedMahjongEntity.NBT_KEY_YAW = Yaw
+entity.AnimatedMahjongEntity.NBT_KEY_Z = Z
+entity.GameManagedEntityNbt.NBT_KEY_MANAGED_BY_GAME = ManagedByGame
+entity.ManagedMatchNbt.NBT_KEY_MANAGED_MATCH_ID = ManagedMatchId
+entity.ManagedTableNbt.NBT_KEY_MANAGED_TABLE_ID = ManagedTableId
+entity.NonBlockingPresentationLeaseCodec.NBT_KEY = NonBlockingPresentationUntilGameTime
+entity.TablePresentationDisplay.NBT_KEY_PRESENTATION_KEY = TablePresentationKey
+entity.celebration.AnimatedVisualEffectEntity.NBT_KEY_ANIMATION_SEED = AnimationSeed
+entity.celebration.AnimatedVisualEffectEntity.NBT_KEY_EFFECT_KEY = EffectKey
+entity.celebration.AnimatedVisualEffectEntity.NBT_KEY_END_GAME_TIME = EndGameTime
+entity.celebration.AnimatedVisualEffectEntity.NBT_KEY_START_GAME_TIME = StartGameTime
+entity.celebration.AnimatedVisualEffectEntity.NBT_KEY_TARGET_ENTITY_ID = TargetEntityId
+entity.celebration.WinCelebrationShowcaseEntity.NBT_KEY_ANIMATION_SEED = AnimationSeed
+entity.celebration.WinCelebrationShowcaseEntity.NBT_KEY_END_GAME_TIME = EndGameTime
+entity.celebration.WinCelebrationShowcaseEntity.NBT_KEY_EXTRA_SOUNDS = ExtraSounds
+entity.celebration.WinCelebrationShowcaseEntity.NBT_KEY_START_GAME_TIME = StartGameTime
+entity.celebration.WinCelebrationShowcaseEntity.NBT_KEY_TILE_SCALE = TileScale
+entity.celebration.WinCelebrationShowcaseEntity.NBT_KEY_WINGS = Wings
+entity.celebration.WinCelebrationShowcaseEntity.NBT_KEY_WINNING_TILE_ASSET_KEY = WinningTileAssetKey
+entity.celebration.WinCelebrationShowcaseEntity.NBT_KEY_WINNING_TILE_SNAPSHOT = WinningTileSnapshot
+entity.settlement.ExhaustiveDrawSettlementPresentationEntity.NBT_AFTER_WINS = AfterWins
+entity.settlement.ExhaustiveDrawSettlementPresentationEntity.NBT_END_GAME_TIME = EndGameTime
+entity.settlement.ExhaustiveDrawSettlementPresentationEntity.NBT_PLAYERS = Players
+entity.settlement.ExhaustiveDrawSettlementPresentationEntity.NBT_REASON_ID = ReasonId
+entity.settlement.ExhaustiveDrawSettlementPresentationEntity.NBT_START_GAME_TIME = StartGameTime
+entity.settlement.MatchSettlementPresentationEntity.NBT_END_GAME_TIME = EndGameTime
+entity.settlement.MatchSettlementPresentationEntity.NBT_PLAYERS = Players
+entity.settlement.MatchSettlementPresentationEntity.NBT_READING_TICKS = ReadingTicks
+entity.settlement.MatchSettlementPresentationEntity.NBT_REVEAL_ORDER = RevealOrder
+entity.settlement.MatchSettlementPresentationEntity.NBT_ROW_REVEAL_INTERVAL = RowRevealInterval
+entity.settlement.MatchSettlementPresentationEntity.NBT_START_GAME_TIME = StartGameTime
+entity.settlement.MatchSettlementPresentationEntity.NBT_TEMPLATE_KEY = TemplateKey
+entity.settlement.WinSettlementPresentationEntity.NBT_KEY_CUSTOM_SOUND_CUES = CustomSoundCues
+entity.settlement.WinSettlementPresentationEntity.NBT_KEY_END_GAME_TIME = EndGameTime
+entity.settlement.WinSettlementPresentationEntity.NBT_KEY_FIRST_WINNER_POSITION = FirstWinnerPosition
+entity.settlement.WinSettlementPresentationEntity.NBT_KEY_IS_TSUMO = IsTsumo
+entity.settlement.WinSettlementPresentationEntity.NBT_KEY_OUTCOME_ID = OutcomeId
+entity.settlement.WinSettlementPresentationEntity.NBT_KEY_RANKINGS = Rankings
+entity.settlement.WinSettlementPresentationEntity.NBT_KEY_REVEAL_TIMING = RevealTiming
+entity.settlement.WinSettlementPresentationEntity.NBT_KEY_START_GAME_TIME = StartGameTime
+entity.settlement.WinSettlementPresentationEntity.NBT_KEY_TEMPLATE_KEY = TemplateKey
+entity.settlement.WinSettlementPresentationEntity.NBT_KEY_WINNERS = Winners
+entity.settlement.WinSettlementPresentationEntity.NBT_KEY_WINNER_TOTAL = WinnerTotal
+entity.settlement.WinSettlementPresentationEntity.NBT_KEY_WIN_ACTION_LABEL_KEY = WinActionLabelKey
+entity.table.DiceRollDisplay.NBT_KEY_ROLL_KEY = DiceRollKey
+entity.table.DiceRollPresentationEntity.NBT_KEY_END_GAME_TIME = EndGameTime
+entity.table.DiceRollPresentationEntity.NBT_KEY_POINTS = Points
+entity.table.DiceRollPresentationEntity.NBT_KEY_REVEAL_GAME_TIME = RevealGameTime
+entity.table.MahjongDiceEntity.NBT_KEY_ANIMATION_SEED = AnimationSeed
+entity.table.MahjongDiceEntity.NBT_KEY_ANIMATION_START_OFFSET_X = AnimationStartOffsetX
+entity.table.MahjongDiceEntity.NBT_KEY_ANIMATION_START_OFFSET_Y = AnimationStartOffsetY
+entity.table.MahjongDiceEntity.NBT_KEY_ANIMATION_START_OFFSET_Z = AnimationStartOffsetZ
+entity.table.MahjongDiceEntity.NBT_KEY_POINT = Point
+entity.table.MahjongDiceEntity.NBT_KEY_VIEWING_END_GAME_TIME = ViewingEndGameTime
+entity.table.MahjongLobbyInfoEntity.NBT_CONTROLLER_X = ControllerX
+entity.table.MahjongLobbyInfoEntity.NBT_CONTROLLER_Y = ControllerY
+entity.table.MahjongLobbyInfoEntity.NBT_CONTROLLER_Z = ControllerZ
+entity.table.MahjongLobbyInfoEntity.NBT_MAXIMUM_PLAYER_COUNT = MaximumPlayerCount
+entity.table.MahjongLobbyInfoEntity.NBT_PLAYER_COUNT = PlayerCount
+entity.table.MahjongLobbyInfoEntity.NBT_RULE_MODULE_ID = RuleModuleId
+entity.table.MahjongPlayerInfoEntity.NBT_CONTROLLER_X = ControllerX
+entity.table.MahjongPlayerInfoEntity.NBT_CONTROLLER_Y = ControllerY
+entity.table.MahjongPlayerInfoEntity.NBT_CONTROLLER_Z = ControllerZ
+entity.table.MahjongPlayerInfoEntity.NBT_DEALER = DealerPlayerId
+entity.table.MahjongPlayerInfoEntity.NBT_FACING = TableFacing
+entity.table.MahjongPlayerInfoEntity.NBT_PLAYERS = Players
+entity.table.MahjongRoundInfoEntity.NBT_KEY_LINES = Lines
+entity.table.MahjongRulerEntity.NBT_KEY_COLOR = Color
+entity.table.MahjongRulerEntity.NBT_KEY_POSTURE = Posture
+entity.table.MahjongScoringStickDenominationNbt.NBT_KEY_DENOMINATION = Denomination
+entity.table.TableOverlayVisibilityNbt.NBT_KEY_HIDDEN_UNTIL = HiddenUntilGameTime
+entity.tile.MahjongTileEntity.NBT_KEY_ACTION_POPUP_END_GAME_TIME = ActionPopupEndGameTime
+entity.tile.MahjongTileEntity.NBT_KEY_ACTION_POPUP_KIND = ActionPopupKind
+entity.tile.MahjongTileEntity.NBT_KEY_ACTION_POPUP_START_GAME_TIME = ActionPopupStartGameTime
+entity.tile.MahjongTileEntity.NBT_KEY_LOGICAL_TILE_ID = LogicalTileId
+entity.tile.MahjongTileEntity.NBT_KEY_MELD_ACTION_POPUP_TILES = MeldActionPopupTiles
+entity.tile.MahjongTileEntity.NBT_KEY_POSE = Pose
+entity.tile.MahjongTileEntity.NBT_KEY_TILE = Tile
+entity.tile.MahjongTileEntity.NBT_KEY_TILE_SCALE = TileScale
+entity.tile.MahjongTileSelectionConfirmEntity.NBT_KEY_HOLDER_ID = HolderId
+entity.tile.MahjongTileSelectionConfirmEntity.NBT_KEY_IS_PRIMARY = IsPrimary
+entity.tile.MahjongTileSelectionConfirmEntity.NBT_KEY_SEGMENT_INDEX = SegmentIndex
+entity.tile.TablePropIdentityNbt.NBT_KEY_PLACEMENT_ID = TablePropPlacementId
+entity.tile.TablePropIdentityNbt.NBT_KEY_RULE_MODULE_ID = TablePropRuleModuleId
+entity.tile.TablePropTileEntity.NBT_KEY_APPEARANCE_ID = AppearanceId
+entity.tile.TablePropTileEntity.NBT_KEY_ASSET_KEY = AssetKey
+entity.tile.TablePropTileEntity.NBT_KEY_FACE = Face
+entity.tile.TablePropTileEntity.NBT_KEY_TILE_SCALE = TileScale
+server.persistence.MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS = characters
+server.persistence.MahjongAuthoritativeSavedData.NBT_KEY_STATE = state
+server.persistence.MahjongPlayerIdentitySavedData.NBT_KEY_ENTRIES = Entries
+server.persistence.MahjongPlayerIdentitySavedData.NBT_KEY_NAME = Name
+server.persistence.MahjongPlayerIdentitySavedData.NBT_KEY_PLAYER_ID = PlayerId
+server.persistence.MahjongPlayerIdentitySavedData.NBT_KEY_VERSION = Version
+server.persistence.MahjongTableAdoptionSavedData.NBT_KEY_ARRANGEMENT = Arrangement
+server.persistence.MahjongTableAdoptionSavedData.NBT_KEY_COHORT = Cohort
+server.persistence.MahjongTableAdoptionSavedData.NBT_KEY_DIMENSION = Dimension
+server.persistence.MahjongTableAdoptionSavedData.NBT_KEY_FACING = Facing
+server.persistence.MahjongTableAdoptionSavedData.NBT_KEY_GROUP = Group
+server.persistence.MahjongTableAdoptionSavedData.NBT_KEY_MATCH_ID = MatchId
+server.persistence.MahjongTableAdoptionSavedData.NBT_KEY_OPENING_GENERATION = OpeningGeneration
+server.persistence.MahjongTableAdoptionSavedData.NBT_KEY_ORDER = Order
+server.persistence.MahjongTableAdoptionSavedData.NBT_KEY_OWNER_ID = OwnerId
+server.persistence.MahjongTableAdoptionSavedData.NBT_KEY_POSE = Pose
+server.persistence.MahjongTableAdoptionSavedData.NBT_KEY_PRESENTATION_KEY = PresentationKey
+server.persistence.MahjongTableAdoptionSavedData.NBT_KEY_PRESENTED = Presented
+server.persistence.MahjongTableAdoptionSavedData.NBT_KEY_REGION = Region
+server.persistence.MahjongTableAdoptionSavedData.NBT_KEY_REVISION = Revision
+server.persistence.MahjongTableAdoptionSavedData.NBT_KEY_STAMP = Stamp
+server.persistence.MahjongTableAdoptionSavedData.NBT_KEY_TABLES = Tables
+server.persistence.MahjongTableAdoptionSavedData.NBT_KEY_TABLE_ID = TableId
+server.persistence.MahjongTableAdoptionSavedData.NBT_KEY_TABLE_STATE = TableState
+server.persistence.MahjongTableAdoptionSavedData.NBT_KEY_TILE_ID = TileId
+server.persistence.MahjongTableAdoptionSavedData.NBT_KEY_UNSORTED = Unsorted
+server.persistence.MahjongTableAdoptionSavedData.NBT_KEY_VERSION = Version
+server.persistence.MahjongTableAdoptionSavedData.NBT_KEY_X = X
+server.persistence.MahjongTableAdoptionSavedData.NBT_KEY_Y = Y
+server.persistence.MahjongTableAdoptionSavedData.NBT_KEY_YAW = Yaw
+server.persistence.MahjongTableAdoptionSavedData.NBT_KEY_Z = Z
+server.persistence.MahjongTableLocationsSavedData.NBT_KEY_DIMENSION = Dimension
+server.persistence.MahjongTableLocationsSavedData.NBT_KEY_ENTRIES = Entries
+server.persistence.MahjongTableLocationsSavedData.NBT_KEY_REVISION = Revision
+server.persistence.MahjongTableLocationsSavedData.NBT_KEY_TABLE_ID = TableId
+server.persistence.MahjongTableLocationsSavedData.NBT_KEY_VERSION = Version
+server.persistence.MahjongTableLocationsSavedData.NBT_KEY_X = X
+server.persistence.MahjongTableLocationsSavedData.NBT_KEY_Y = Y
+server.persistence.MahjongTableLocationsSavedData.NBT_KEY_Z = Z
+
+## NBT player identity
+/Entries: list
+/Entries[]/Name: STRING
+/Entries[]/PlayerId: STRING
+/Version: INT
+
+## NBT table locations
+/Entries: list
+/Entries[]/Dimension: STRING
+/Entries[]/Revision: LONG
+/Entries[]/TableId: STRING
+/Entries[]/X: INT
+/Entries[]/Y: INT
+/Entries[]/Z: INT
+/Version: INT
+
+## channels
+mahjongcraft:ai_character_history S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterHistoryPayload max 524288 bytes
+mahjongcraft:ai_character_snapshot S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncPayload max 524288 bytes
+mahjongcraft:ai_character_target S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterTargetPayload max 128 bytes
+mahjongcraft:automatic_control_resync_reply S2CChannel to client automatic_control_resync_reply
+mahjongcraft:automatic_control_update C2SChannel to server automatic_control_update_request max 4096 bytes
+mahjongcraft:automatic_control_update_result S2CChannel to client automatic_control_update_result
+mahjongcraft:begin_epoch S2CChannel to client begin_epoch_payload
+mahjongcraft:decision_preview S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPreviewPayloadDto
+mahjongcraft:decision_selection C2SChannel to server com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionDto max 4096 bytes
+mahjongcraft:decision_submission_result S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSubmissionResultDto
+mahjongcraft:hand_order_entry S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderEntryPayloadDto
+mahjongcraft:hand_order_reset S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderResetPayloadDto
+mahjongcraft:history_archive_status_request C2SChannel to server history_archive_status_request max 4096 bytes
+mahjongcraft:history_archive_status_response S2CChannel to client history_archive_status_response max 131072 bytes
+mahjongcraft:history_list_request C2SChannel to server history_list_request max 4096 bytes
+mahjongcraft:history_list_response S2CChannel to client history_list_response max 131072 bytes
+mahjongcraft:history_query_settings S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryQuerySettingsPayload max 4096 bytes
+mahjongcraft:history_round_events_request C2SChannel to server history_round_events_request max 4096 bytes
+mahjongcraft:history_round_events_response S2CChannel to client history_round_events_response max 131072 bytes
+mahjongcraft:history_round_state_request C2SChannel to server history_round_state_request max 4096 bytes
+mahjongcraft:history_round_state_response S2CChannel to client history_round_state_response max 131072 bytes
+mahjongcraft:history_rule_settings_request C2SChannel to server history_rule_settings_request max 4096 bytes
+mahjongcraft:history_rule_settings_response S2CChannel to client history_rule_settings_response max 131072 bytes
+mahjongcraft:history_summary_request C2SChannel to server history_summary_request max 4096 bytes
+mahjongcraft:history_summary_response S2CChannel to client history_summary_response max 131072 bytes
+mahjongcraft:managed_tile_click C2SChannel to server com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ManagedTileClickDto max 4096 bytes
+mahjongcraft:match_result S2CResultChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchResultPayloadDto max 65536 bytes
+mahjongcraft:observer_decision S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionPayloadDto
+mahjongcraft:observer_view S2CChannel to client observer_view_payload
+mahjongcraft:player_identity S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerIdentityPayload max 8192 bytes
+mahjongcraft:request_automatic_control_snapshot C2SChannel to server automatic_control_resync_request max 512 bytes
+mahjongcraft:request_snapshot C2SChannel to server kotlin.Unit max 64 bytes
+mahjongcraft:restore_auto_sort_hand C2SChannel to server kotlin.Boolean max 64 bytes
+mahjongcraft:result_names S2CResultChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.participant.ResultNamesPayload max 524288 bytes
+mahjongcraft:room_action C2SChannel to server room_action max 16384 bytes
+mahjongcraft:round_result S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultPayloadDto
+mahjongcraft:round_result_identity S2CRoundResultIdentityChannel to client binary frame
+mahjongcraft:set_auto_sort_hand C2SChannel to server kotlin.Boolean max 64 bytes
+mahjongcraft:table_occupancy S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto
+mahjongcraft:table_space_obstruction S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceObstructionPayloadDto
+
+## entity tracked data
+entity.TablePresentationEntity #8 DISPLAY_CONFIRMED: BOOLEAN
+entity.celebration.AnimatedVisualEffectEntity #9 TABLE_ID: STRING
+entity.celebration.AnimatedVisualEffectEntity #10 EFFECT_KEY: STRING
+entity.celebration.AnimatedVisualEffectEntity #11 TARGET_ENTITY_ID: STRING
+entity.celebration.AnimatedVisualEffectEntity #12 ANIMATION_SEED: LONG
+entity.celebration.AnimatedVisualEffectEntity #13 START_GAME_TIME: LONG
+entity.celebration.AnimatedVisualEffectEntity #14 END_GAME_TIME: LONG
+entity.celebration.WinCelebrationShowcaseEntity #9 TABLE_ID: STRING
+entity.celebration.WinCelebrationShowcaseEntity #10 START_GAME_TIME: LONG
+entity.celebration.WinCelebrationShowcaseEntity #11 END_GAME_TIME: LONG
+entity.celebration.WinCelebrationShowcaseEntity #12 ANIMATION_SEED: LONG
+entity.celebration.WinCelebrationShowcaseEntity #13 TILE_SCALE: FLOAT
+entity.celebration.WinCelebrationShowcaseEntity #14 WINNING_TILE_ASSET_KEY: STRING
+entity.celebration.WinCelebrationShowcaseEntity #15 WINNING_TILE_SNAPSHOT: STRING
+entity.celebration.WinCelebrationShowcaseEntity #16 WINGS: STRING
+entity.celebration.WinCelebrationShowcaseEntity #17 EXTRA_SOUNDS: STRING
+entity.settlement.ExhaustiveDrawSettlementPresentationEntity #9 TABLE_ID: STRING
+entity.settlement.ExhaustiveDrawSettlementPresentationEntity #10 START_GAME_TIME: LONG
+entity.settlement.ExhaustiveDrawSettlementPresentationEntity #11 END_GAME_TIME: LONG
+entity.settlement.ExhaustiveDrawSettlementPresentationEntity #12 REASON_ID: STRING
+entity.settlement.ExhaustiveDrawSettlementPresentationEntity #13 AFTER_WINS: BOOLEAN
+entity.settlement.ExhaustiveDrawSettlementPresentationEntity #14 PLAYERS: STRING
+entity.settlement.MatchSettlementPresentationEntity #9 TABLE_ID: STRING
+entity.settlement.MatchSettlementPresentationEntity #10 START_GAME_TIME: LONG
+entity.settlement.MatchSettlementPresentationEntity #11 END_GAME_TIME: LONG
+entity.settlement.MatchSettlementPresentationEntity #12 TEMPLATE_KEY: STRING
+entity.settlement.MatchSettlementPresentationEntity #13 PLAYERS: STRING
+entity.settlement.MatchSettlementPresentationEntity #14 REVEAL_ORDER: STRING
+entity.settlement.MatchSettlementPresentationEntity #15 ROW_REVEAL_INTERVAL: INT
+entity.settlement.MatchSettlementPresentationEntity #16 READING_TICKS: INT
+entity.settlement.WinSettlementPresentationEntity #9 TABLE_ID: STRING
+entity.settlement.WinSettlementPresentationEntity #10 START_GAME_TIME: LONG
+entity.settlement.WinSettlementPresentationEntity #11 END_GAME_TIME: LONG
+entity.settlement.WinSettlementPresentationEntity #12 OUTCOME_ID: STRING
+entity.settlement.WinSettlementPresentationEntity #13 TEMPLATE_KEY: STRING
+entity.settlement.WinSettlementPresentationEntity #14 IS_TSUMO: BOOLEAN
+entity.settlement.WinSettlementPresentationEntity #15 WIN_ACTION_LABEL_KEY: STRING
+entity.settlement.WinSettlementPresentationEntity #16 FIRST_WINNER_POSITION: INT
+entity.settlement.WinSettlementPresentationEntity #17 WINNER_TOTAL: INT
+entity.settlement.WinSettlementPresentationEntity #18 WINNERS: STRING
+entity.settlement.WinSettlementPresentationEntity #19 RANKINGS: STRING
+entity.settlement.WinSettlementPresentationEntity #20 REVEAL_TIMING: STRING
+entity.settlement.WinSettlementPresentationEntity #21 CUSTOM_SOUND_CUES: STRING
+entity.table.DiceRollPresentationEntity #8 TABLE_ID: STRING
+entity.table.DiceRollPresentationEntity #9 POINTS: STRING
+entity.table.DiceRollPresentationEntity #10 REVEAL_GAME_TIME: LONG
+entity.table.DiceRollPresentationEntity #11 DISPLAY_CONFIRMED: BOOLEAN
+entity.table.DiceRollPresentationEntity #12 END_GAME_TIME: LONG
+entity.table.MahjongBotEntity #8 FACE_ASSET: STRING
+entity.table.MahjongBotEntity #9 SWING_SEQUENCE: INT
+entity.table.MahjongDiceEntity #8 POINT: INT
+entity.table.MahjongDiceEntity #9 MANAGED_BY_GAME: BOOLEAN
+entity.table.MahjongDiceEntity #10 MANAGED_TABLE_ID: STRING
+entity.table.MahjongDiceEntity #11 ROLLING: BOOLEAN
+entity.table.MahjongDiceEntity #12 DISPLAY_CONFIRMED: BOOLEAN
+entity.table.MahjongDiceEntity #13 ANIMATION_SEED: LONG
+entity.table.MahjongDiceEntity #14 ANIMATION_START_GAME_TIME: LONG
+entity.table.MahjongDiceEntity #15 ANIMATION_START_OFFSET_X: FLOAT
+entity.table.MahjongDiceEntity #16 ANIMATION_START_OFFSET_Y: FLOAT
+entity.table.MahjongDiceEntity #17 ANIMATION_START_OFFSET_Z: FLOAT
+entity.table.MahjongLobbyInfoEntity #8 RULE_MODULE_ID: STRING
+entity.table.MahjongLobbyInfoEntity #9 PLAYER_COUNT: INT
+entity.table.MahjongLobbyInfoEntity #10 MAXIMUM_PLAYER_COUNT: INT
+entity.table.MahjongLobbyInfoEntity #11 MANAGED_TABLE_ID: STRING
+entity.table.MahjongPlayerInfoEntity #8 PLAYERS: STRING
+entity.table.MahjongPlayerInfoEntity #9 DEALER_PLAYER_ID: STRING
+entity.table.MahjongPlayerInfoEntity #10 TABLE_FACING: STRING
+entity.table.MahjongPlayerInfoEntity #11 MANAGED_TABLE_ID: STRING
+entity.table.MahjongPlayerInfoEntity #12 SCORE_CHANGES: STRING
+entity.table.MahjongRoundInfoEntity #8 LINES: STRING
+entity.table.MahjongRoundInfoEntity #9 OFFLINE_PAUSED: BOOLEAN
+entity.table.MahjongRoundInfoEntity #10 MANAGED_TABLE_ID: STRING
+entity.table.MahjongRulerEntity #8 COLOR: STRING
+entity.table.MahjongRulerEntity #9 POSTURE: STRING
+entity.table.MahjongScoringStickEntity #8 DENOMINATION: STRING
+entity.table.MahjongScoringStickEntity #9 MANAGED_BY_GAME: BOOLEAN
+entity.table.MahjongScoringStickEntity #10 MANAGED_TABLE_ID: STRING
+entity.table.MahjongScoringStickEntity #11 MOTION.animating: BOOLEAN
+entity.table.MahjongScoringStickEntity #12 MOTION.startGameTime: LONG
+entity.table.MahjongScoringStickEntity #13 MOTION.durationTicks: INT
+entity.table.MahjongScoringStickEntity #14 MOTION.arcHeight: FLOAT
+entity.table.MahjongScoringStickEntity #15 MOTION.startOffsetX: FLOAT
+entity.table.MahjongScoringStickEntity #16 MOTION.startOffsetY: FLOAT
+entity.table.MahjongScoringStickEntity #17 MOTION.startOffsetZ: FLOAT
+entity.table.MahjongSoundTimelineEntity #9 TABLE_ID: STRING
+entity.tile.MahjongTileEntity #8 TILE_ASSET_KEY: STRING
+entity.tile.MahjongTileEntity #9 ACTION_POPUP_KIND: STRING
+entity.tile.MahjongTileEntity #10 ACTION_POPUP_START_GAME_TIME: LONG
+entity.tile.MahjongTileEntity #11 ACTION_POPUP_END_GAME_TIME: LONG
+entity.tile.MahjongTileEntity #12 MELD_ACTION_POPUP_TILES: STRING
+entity.tile.MahjongTileEntity #13 TILE_SCALE: FLOAT
+entity.tile.MahjongTileEntity #14 TILE_POSE: STRING
+entity.tile.MahjongTileEntity #15 PHYSICAL_COLLISION_ENABLED: BOOLEAN
+entity.tile.MahjongTileEntity #16 MANAGED_BY_GAME: BOOLEAN
+entity.tile.MahjongTileEntity #17 MANAGED_TABLE_ID: STRING
+entity.tile.MahjongTileEntity #18 MANAGED_MATCH_ID: STRING
+entity.tile.MahjongTileEntity #19 MANAGED_TILE_ID: STRING
+entity.tile.MahjongTileEntity #20 MOTION.animating: BOOLEAN
+entity.tile.MahjongTileEntity #21 MOTION.startGameTime: LONG
+entity.tile.MahjongTileEntity #22 MOTION.durationTicks: INT
+entity.tile.MahjongTileEntity #23 MOTION.arcHeight: FLOAT
+entity.tile.MahjongTileEntity #24 MOTION.startOffsetX: FLOAT
+entity.tile.MahjongTileEntity #25 MOTION.startOffsetY: FLOAT
+entity.tile.MahjongTileEntity #26 MOTION.startOffsetZ: FLOAT
+entity.tile.MahjongTileEntity #27 ANIMATION_START_POSE_ROTATION: FLOAT
+entity.tile.MahjongTileEntity #28 ANIMATION_END_POSE_ROTATION: FLOAT
+entity.tile.MahjongTileEntity #29 ANIMATION_EASE_ROTATION: BOOLEAN
+entity.tile.MahjongTileEntity #30 ANIMATION_START_YAW_OFFSET: FLOAT
+entity.tile.MahjongTileEntity #31 ANIMATION_LIFT_CARRY_LOWER: BOOLEAN
+entity.tile.MahjongTileEntity #32 ANIMATION_LEAN: FLOAT
+entity.tile.MahjongTileSelectionConfirmEntity #8 HOLDER_ID: STRING
+entity.tile.MahjongTileSelectionConfirmEntity #9 IS_PRIMARY: BOOLEAN
+entity.tile.MahjongTileSelectionConfirmEntity #10 MANAGED_TABLE_ID: STRING
+entity.tile.MahjongTileSelectionConfirmEntity #11 MANAGED_MATCH_ID: STRING
+entity.tile.MahjongTileSelectionConfirmEntity #12 DECISION_KEY: STRING
+entity.tile.MahjongTileSelectionConfirmEntity #13 SEGMENT_INDEX: INT
+entity.tile.TablePropTileEntity #8 ASSET_KEY: STRING
+entity.tile.TablePropTileEntity #9 APPEARANCE_ID: STRING
+entity.tile.TablePropTileEntity #10 TILE_SCALE: FLOAT

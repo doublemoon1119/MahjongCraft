@@ -1,0 +1,431 @@
+## AI character metadata
+roots: com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadataCodec.MetadataDto
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterDefinitionPersistenceDto
+  id: kotlin.String
+  nameKey: kotlin.String
+  face: com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterFacePersistenceDto?
+  worldCapabilityId: kotlin.String?
+  preview: com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterPreviewPersistenceDto?
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterFacePersistenceDto
+  kind: kotlin.String
+  resource: kotlin.String
+  region: List<kotlin.Float>?
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadataCodec.ChoiceDto
+  playerId: kotlin.String
+  characterId: kotlin.String
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadataCodec.MatchDto
+  matchId: kotlin.String
+  players: List<com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadataCodec.SnapshotDto>
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadataCodec.MetadataDto
+  selections: List<com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadataCodec.SelectionDto>
+  matches: List<com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadataCodec.MatchDto>
+  participants: List<com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadataCodec.SnapshotDto>
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadataCodec.SelectionDto
+  tableId: kotlin.String
+  players: List<com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadataCodec.ChoiceDto>
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadataCodec.SnapshotDto
+  playerId: kotlin.String
+  characterId: kotlin.String
+  definition: com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterDefinitionPersistenceDto?
+  displayName: kotlin.String?
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterPreviewPersistenceDto
+  capabilityId: kotlin.String
+  parameters: Map<kotlin.String, kotlin.String>
+
+## AI character metadata JSON
+encodeDefaults = true
+ignoreUnknownKeys = false
+isLenient = false
+allowStructuredMapKeys = false
+prettyPrint = false
+prettyPrintIndent = "    "
+explicitNulls = true
+coerceInputValues = false
+useArrayPolymorphism = false
+classDiscriminator = "type"
+classDiscriminatorMode = POLYMORPHIC
+allowSpecialFloatingPointValues = false
+useAlternativeNames = true
+namingStrategy = null
+decodeEnumsCaseInsensitive = false
+allowTrailingComma = false
+allowComments = false
+
+## AI character snapshot
+roots: com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshotCodec.SnapshotDto
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterDefinitionPersistenceDto
+  id: kotlin.String
+  nameKey: kotlin.String
+  face: com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterFacePersistenceDto?
+  worldCapabilityId: kotlin.String?
+  preview: com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterPreviewPersistenceDto?
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterFacePersistenceDto
+  kind: kotlin.String
+  resource: kotlin.String
+  region: List<kotlin.Float>?
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterPreviewPersistenceDto
+  capabilityId: kotlin.String
+  parameters: Map<kotlin.String, kotlin.String>
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshotCodec.SnapshotDto
+  characterId: kotlin.String
+  definition: com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterDefinitionPersistenceDto?
+  displayName: kotlin.String?
+
+## AI character snapshot JSON
+encodeDefaults = true
+ignoreUnknownKeys = false
+isLenient = false
+allowStructuredMapKeys = false
+prettyPrint = false
+prettyPrintIndent = "    "
+explicitNulls = true
+coerceInputValues = false
+useArrayPolymorphism = false
+classDiscriminator = "type"
+classDiscriminatorMode = POLYMORPHIC
+allowSpecialFloatingPointValues = false
+useAlternativeNames = true
+namingStrategy = null
+decodeEnumsCaseInsensitive = false
+allowTrailingComma = false
+allowComments = false
+
+## network messages
+roots: com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterHistoryPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterTargetPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPreviewPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ManagedTileClickDto, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionDto, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSubmissionResultDto, com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryQuerySettingsPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.participant.ResultNamesPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerIdentityPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchResultPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceObstructionPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderEntryPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderResetPayloadDto
+ENUM com.doublemoon1119.mahjongcraft.format.protocol.model.SuitDto
+  CHARACTER
+  DOT
+  BAMBOO
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterDefinitionNetworkDto
+  id: kotlin.String
+  nameKey: kotlin.String
+  faceKind: kotlin.String?
+  faceResource: kotlin.String?
+  faceRegion: List<kotlin.Float>?
+  worldCapabilityId: kotlin.String?
+  previewCapabilityId: kotlin.String?
+  previewParameters: Map<kotlin.String, kotlin.String>?
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterHistoryPayload
+  requestId: kotlin.String
+  matchId: kotlin.String
+  players: List<com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshotNetworkDto>
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshotNetworkDto
+  playerId: kotlin.String
+  characterId: kotlin.String
+  definition: com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterDefinitionNetworkDto?
+  displayName: kotlin.String?
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncPayload
+  sessionId: kotlin.String
+  revision: kotlin.Long
+  tableId: kotlin.String
+  matchId: kotlin.String?
+  available: kotlin.Boolean
+  players: List<com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshotNetworkDto>
+  excludedPlayers: List<com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshotNetworkDto>
+  worldEntityIds: Map<kotlin.String, kotlin.String>
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterTargetPayload
+  entityId: kotlin.String
+  bound: kotlin.Boolean
+ENUM com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPlayerRelationDto
+  LEFT
+  ACROSS
+  RIGHT
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPreviewPayloadDto
+  previewId: kotlin.String
+  status: com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionTimerStatusDto?
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionTimerStatusDto
+  phase: com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPhaseDto
+  baseRemaining: kotlin.time.Duration
+  reserveRemaining: kotlin.time.Duration
+  pace: kotlin.Double
+  prompt: com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto?
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ManagedTileClickDto
+  entityId: kotlin.String
+  tableId: kotlin.String
+  matchId: kotlin.String
+  tileId: kotlin.String
+  decisionKey: kotlin.String
+SEALED com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionDto
+  | com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionDto.Active
+  | com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionDto.None
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionDto.Active
+  status: com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionTimerStatusDto
+OBJECT com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionDto.None
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionPayloadDto
+  venueId: kotlin.String
+  epoch: kotlin.Long
+  decision: com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionDto
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionActionDto
+  token: kotlin.String
+  actionId: kotlin.String
+  referenceTileAssetKey: kotlin.String?
+  previewTileAssetKeys: List<kotlin.String>
+  claimedTileIndex: kotlin.Int?
+  tileSelection: com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionActionTileSelectionDto?
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionActionTileSelectionDto
+  eligibleTileIds: List<kotlin.String>
+  minCount: kotlin.Int
+  maxCount: kotlin.Int
+  discardAnalyses: List<discard_readiness_analysis>
+ENUM com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPhaseDto
+  RULE_DECISION
+  RULE_ACTION
+  OWN_TURN
+  DISCARD_REACTION
+  ROBBING_REACTION
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
+  decisionKey: kotlin.String
+  matchId: kotlin.String?
+  ruleModuleId: kotlin.String?
+  actions: List<com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionActionDto>
+  triggerTileAssetKey: kotlin.String?
+  triggerPlayerId: kotlin.String?
+  triggerPlayerName: kotlin.String?
+  triggerPlayerRelation: com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPlayerRelationDto?
+  triggerActionId: kotlin.String?
+  ruleDecision: com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionPromptDto?
+  discardAnalyses: List<discard_readiness_analysis>
+  undiscardableTileIds: List<kotlin.String>
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionDto
+  gameId: kotlin.String
+  decisionKey: kotlin.String
+  kind: com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionKindDto
+  token: kotlin.String?
+  tileIds: List<kotlin.String>
+  submissionId: kotlin.String
+  panelMatchId: kotlin.String?
+ENUM com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionKindDto
+  ACTION
+  DECISION_CONFIRM
+  DECISION_CHOICE
+  DECISION_TILES
+  BEGIN_TILE_SELECTION
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSubmissionResultDto
+  gameId: kotlin.String
+  decisionKey: kotlin.String
+  submissionId: kotlin.String
+  result: com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSubmissionResultKindDto
+ENUM com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSubmissionResultKindDto
+  ACCEPTED
+  REJECTED
+  STALE
+SEALED com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionPromptDto
+  | com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionPromptDto.Confirmation
+  | com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionPromptDto.SingleChoice
+  | com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionPromptDto.TileSelection
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionPromptDto.Confirmation
+  stepId: kotlin.String
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionPromptDto.SingleChoice
+  stepId: kotlin.String
+  optionIds: List<kotlin.String>
+  previewTileAssetKeysByOptionId: Map<kotlin.String, List<kotlin.String>>
+  passOptionId: kotlin.String?
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionPromptDto.TileSelection
+  stepId: kotlin.String
+  eligibleTileIds: List<kotlin.String>
+  eligibleTileAssetKeys: List<kotlin.String>
+  minCount: kotlin.Int
+  maxCount: kotlin.Int
+  groupByTileId: Map<kotlin.String, kotlin.String>
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryQuerySettingsPayload
+  minimumInterval: kotlin.time.Duration
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.participant.ResultNamePlayerDto
+  playerId: kotlin.String
+  characterId: kotlin.String
+  nameKey: kotlin.String?
+  displayName: kotlin.String?
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.participant.ResultNamesPayload
+  aiPlayerIds: List<kotlin.String>
+  players: List<com.doublemoon1119.mahjongcraft.platform.minecraft.participant.ResultNamePlayerDto>
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerIdentityEntry
+  playerId: kotlin.String
+  name: kotlin.String
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerIdentityPayload
+  entries: List<com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerIdentityEntry>
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto
+  tableId: kotlin.String
+  dimensionId: kotlin.String
+  tableX: kotlin.Int
+  tableY: kotlin.Int
+  tableZ: kotlin.Int
+  selectableRuleModuleIds: List<kotlin.String>
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchResultPayloadDto
+  gameId: kotlin.String
+  players: List<com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchResultPlayerDto>
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchResultPlayerDto
+  playerId: kotlin.String
+  isAi: kotlin.Boolean
+  finalScore: kotlin.Int
+  rank: kotlin.Int
+ENUM com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultKindDto
+  WIN
+  DRAW
+  WALL_EXHAUSTED_AFTER_WINS
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultPayloadDto
+  gameId: kotlin.String
+  ruleModuleId: kotlin.String
+  outcomeId: kotlin.String
+  kind: com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultKindDto
+  roundContinues: kotlin.Boolean
+  players: List<com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultPlayerDto>
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultPlayerDto
+  playerId: kotlin.String
+  seatIndex: kotlin.Int
+  isAi: kotlin.Boolean
+  previousScore: kotlin.Int
+  currentScore: kotlin.Int
+  previousRank: kotlin.Int
+  currentRank: kotlin.Int
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceCellDto
+  x: kotlin.Int
+  y: kotlin.Int
+  z: kotlin.Int
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceObstructionPayloadDto
+  tableId: kotlin.String
+  dimensionId: kotlin.String
+  cells: List<com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceCellDto>
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderEntryPayloadDto
+  venueId: kotlin.String
+  epoch: kotlin.Long
+  logId: kotlin.String
+  sequence: kotlin.Long
+  effectiveGameTime: kotlin.Long
+  standingTileIds: List<kotlin.String?>
+  drawnTileId: kotlin.String?
+  unsortedTileIds: List<kotlin.String>
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderResetPayloadDto
+  venueId: kotlin.String
+  epoch: kotlin.Long
+  matchId: kotlin.String
+  openingGeneration: kotlin.Long
+  logId: kotlin.String
+  firstSequence: kotlin.Long
+  backfill: kotlin.Boolean
+CLASS discard_readiness_analysis
+  discardTileId: kotlin.String
+  waitingTiles: List<waiting_tile_availability>
+  statusIndicatorId: kotlin.String?
+OBJECT east
+CLASS extension
+  typeId: kotlin.String
+OBJECT green
+OBJECT north
+CLASS numeric
+  suit: com.doublemoon1119.mahjongcraft.format.protocol.model.SuitDto
+  value: kotlin.Int
+OBJECT red
+OBJECT south
+SEALED tile
+  | east
+  | extension
+  | green
+  | north
+  | numeric
+  | red
+  | south
+  | west
+  | white
+CLASS waiting_tile_availability
+  tile: tile
+  remainingCount: kotlin.Int
+  winAvailability: kotlin.String
+OBJECT west
+OBJECT white
+
+## round info
+roots: com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.EncodedArgument, com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.EncodedLine
+ENUM com.doublemoon1119.mahjongcraft.format.protocol.model.SuitDto
+  CHARACTER
+  DOT
+  BAMBOO
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.EncodedArgument
+  kind: kotlin.String
+  value: kotlin.String?
+  tile: tile?
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.EncodedLine
+  key: kotlin.String
+  args: List<kotlinx.serialization.json.JsonElement>
+OBJECT east
+CLASS extension
+  typeId: kotlin.String
+OBJECT green
+SEALED kotlinx.serialization.json.JsonElement
+OBJECT north
+CLASS numeric
+  suit: com.doublemoon1119.mahjongcraft.format.protocol.model.SuitDto
+  value: kotlin.Int
+OBJECT red
+OBJECT south
+SEALED tile
+  | east
+  | extension
+  | green
+  | north
+  | numeric
+  | red
+  | south
+  | west
+  | white
+OBJECT west
+OBJECT white
+
+## round info JSON
+encodeDefaults = false
+ignoreUnknownKeys = false
+isLenient = false
+allowStructuredMapKeys = false
+prettyPrint = false
+prettyPrintIndent = "    "
+explicitNulls = true
+coerceInputValues = false
+useArrayPolymorphism = false
+classDiscriminator = "type"
+classDiscriminatorMode = POLYMORPHIC
+allowSpecialFloatingPointValues = false
+useAlternativeNames = true
+namingStrategy = null
+decodeEnumsCaseInsensitive = false
+allowTrailingComma = false
+allowComments = false
+
+## server config
+roots: com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigTomlDto
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.AiPlayerTomlDto
+  missing-policy: kotlin.String (optional)
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.HistoryTomlDto
+  enabled: kotlin.Boolean (optional)
+  include-ai-matches: kotlin.Boolean (optional)
+  include-interrupted-matches: kotlin.Boolean (optional)
+  query-enabled: kotlin.Boolean (optional)
+  allow-admin-query: kotlin.Boolean (optional)
+  query-minimum-interval-ms: kotlin.Long (optional)
+  query-max-outstanding: kotlin.Int (optional)
+  query-rejection-reply-interval-ms: kotlin.Long (optional)
+  max-matches: kotlin.Int (optional)
+  retention-days: kotlin.Int (optional)
+  sqlite: com.doublemoon1119.mahjongcraft.platform.minecraft.config.SqliteHistoryTomlDto (optional)
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.InactivePlayersTomlDto
+  rounds: kotlin.Int (optional)
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.MahjongTileTomlDto
+  physical-collision-enabled: kotlin.Boolean (optional)
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigTomlDto
+  rules: com.doublemoon1119.mahjongcraft.platform.minecraft.config.RulesTomlDto (optional)
+  player-disconnection: com.doublemoon1119.mahjongcraft.platform.minecraft.config.PlayerDisconnectionTomlDto (optional)
+  inactive-players: com.doublemoon1119.mahjongcraft.platform.minecraft.config.InactivePlayersTomlDto (optional)
+  offline-players: com.doublemoon1119.mahjongcraft.platform.minecraft.config.OfflinePlayersTomlDto (optional)
+  ai-player: com.doublemoon1119.mahjongcraft.platform.minecraft.config.AiPlayerTomlDto (optional)
+  table: com.doublemoon1119.mahjongcraft.platform.minecraft.config.TablePolicyTomlDto (optional)
+  mahjong-tile: com.doublemoon1119.mahjongcraft.platform.minecraft.config.MahjongTileTomlDto (optional)
+  history: com.doublemoon1119.mahjongcraft.platform.minecraft.config.HistoryTomlDto (optional)
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.OfflinePlayersTomlDto
+  pause-timeout-seconds: kotlin.Long (optional)
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.PlayerDisconnectionTomlDto
+  policy: kotlin.String (optional)
+  timeout-seconds: kotlin.Long (optional)
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.RulesTomlDto
+  selectable: List<kotlin.String> (optional)
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.SqliteHistoryTomlDto
+  max-disk-mib: kotlin.Long (optional)
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.TablePolicyTomlDto
+  break-policy: kotlin.String (optional)
+  orphaned-policy: kotlin.String (optional)
