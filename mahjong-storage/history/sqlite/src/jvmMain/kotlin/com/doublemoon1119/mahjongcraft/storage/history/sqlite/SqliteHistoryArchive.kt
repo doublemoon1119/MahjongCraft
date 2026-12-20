@@ -1,16 +1,6 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryGenerationReceipt
-import org.jetbrains.exposed.v1.core.VarCharColumnType
-import org.jetbrains.exposed.v1.core.and
-import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.core.inList
-import org.jetbrains.exposed.v1.jdbc.deleteWhere
-import org.jetbrains.exposed.v1.jdbc.insert
-import org.jetbrains.exposed.v1.jdbc.insertIgnore
-import org.jetbrains.exposed.v1.jdbc.select
-import org.jetbrains.exposed.v1.jdbc.selectAll
-import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 
 /**
  * 已記錄終局時間的場次 ID，不讀取其他欄位。
@@ -18,7 +8,7 @@ import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
  * @return 場次 ID。
  */
 internal fun SqliteHistoryStore.readTerminalIds(): Set<String> = leasedTransaction {
-    HistoryTerminalTable.select(HistoryTerminalTable.matchId).mapTo(mutableSetOf()) { it[HistoryTerminalTable.matchId] }
+    historyDatabase.historyTerminalQueries.matchIds().executeAsList().toSet()
 }
 
 /**
@@ -30,13 +20,13 @@ internal fun SqliteHistoryStore.readTerminalIds(): Set<String> = leasedTransacti
 internal fun SqliteHistoryStore.readTerminals(matchIds: Collection<String>): Map<String, List<HistoryTerminalRecord>> {
     if (matchIds.isEmpty()) return emptyMap()
     return leasedTransaction {
-        HistoryTerminalTable.selectAll().where { HistoryTerminalTable.matchId inList matchIds }
+        historyDatabase.historyTerminalQueries.selectIn(matchIds).executeAsList()
             .map { row ->
                 HistoryTerminalRecord(
-                    matchId = row[HistoryTerminalTable.matchId],
-                    tableId = row[HistoryTerminalTable.tableId],
-                    endedAtEpochMillis = row[HistoryTerminalTable.endedAtEpochMillis],
-                    completed = row[HistoryTerminalTable.completed],
+                    matchId = row.match_id,
+                    tableId = row.table_id,
+                    endedAtEpochMillis = row.ended_at_epoch_millis,
+                    completed = row.completed.toStoredBoolean(),
                 )
             }
             .groupBy { it.matchId }
@@ -49,7 +39,7 @@ internal fun SqliteHistoryStore.readTerminals(matchIds: Collection<String>): Map
  * @return 已有 Replay 的對局 ID 集合。
  */
 internal fun SqliteHistoryStore.readReplayIds(): Set<String> = leasedTransaction {
-    HistoryReplayTable.select(HistoryReplayTable.matchId).mapTo(mutableSetOf()) { it[HistoryReplayTable.matchId] }
+    historyDatabase.historyReplayQueries.matchIds().executeAsList().toSet()
 }
 
 /**
@@ -68,16 +58,10 @@ internal fun SqliteHistoryStore.readReplayPayload(matchId: String, maximumBytes:
     require(maximumBytes > 0) { "History replay size limit must be positive" }
     var stored = ByteArray(0)
     val rejected = leasedTransaction {
-        val storedBytes = TransactionManager.current().exec(
-            stmt = "SELECT length(CAST(payload AS BLOB)) FROM history_replay WHERE match_id = ?",
-            args = listOf(VarCharColumnType() to matchId),
-        ) { result ->
-            if (result.next()) result.getLong(1) else null
-        } ?: return@leasedTransaction HistoryReplayPayloadRead.Missing
+        val queries = historyDatabase.historyReplayQueries
+        val storedBytes = queries.storedBytes(matchId).executeAsOneOrNull() ?: return@leasedTransaction HistoryReplayPayloadRead.Missing
         if (storedBytes > maximumBytes.toLong()) return@leasedTransaction HistoryReplayPayloadRead.TooLarge
-        stored = HistoryReplayTable.select(HistoryReplayTable.payload)
-            .where { HistoryReplayTable.matchId eq matchId }
-            .single()[HistoryReplayTable.payload]
+        stored = queries.payloadForMatch(matchId).executeAsOne()
         null
     }
     if (rejected != null) return rejected
@@ -95,17 +79,14 @@ internal fun SqliteHistoryStore.readReplayPayload(matchId: String, maximumBytes:
  * @return 單一交易內取得的保存證據。
  */
 internal fun SqliteHistoryStore.readArchiveStatusEvidence(matchId: String): HistoryArchiveStatusEvidence = leasedTransaction {
-    val replay = HistoryReplayTable.select(HistoryReplayTable.matchId).where { HistoryReplayTable.matchId eq matchId }.any()
-    val tombstone = HistoryTombstoneTable.selectAll().where { HistoryTombstoneTable.matchId eq matchId }.any()
-    val pending = HistoryPendingEventTable.select(HistoryPendingEventTable.matchId).where { HistoryPendingEventTable.matchId eq matchId }.any()
-    val failed = HistoryGapTable.selectAll().where { HistoryGapTable.matchId eq matchId }.any() ||
-        HistoryRecordingStopTable.selectAll().where { HistoryRecordingStopTable.matchId eq matchId }.any() ||
-        HistoryTerminalTable.selectAll().where {
-            (HistoryTerminalTable.matchId eq matchId) and (HistoryTerminalTable.completed eq false)
-        }.any()
-    val participants = HistoryParticipantTable.select(HistoryParticipantTable.playerId)
-        .where { HistoryParticipantTable.matchId eq matchId }
-        .mapTo(mutableSetOf()) { it[HistoryParticipantTable.playerId] }
+    val database = historyDatabase
+    val replay = database.historyReplayQueries.existsForMatch(matchId).executeAsOne()
+    val tombstone = isTombstoned(matchId)
+    val pending = database.historyPendingEventQueries.existsForMatch(matchId).executeAsOne()
+    val failed = database.historyGapQueries.existsForMatch(matchId).executeAsOne() ||
+        database.historyRecordingStopQueries.existsForMatch(matchId).executeAsOne() ||
+        database.historyTerminalQueries.hasIncomplete(matchId).executeAsOne()
+    val participants = database.historyParticipantQueries.playerIdsForMatch(matchId).executeAsList().toSet()
     HistoryArchiveStatusEvidence(replay, tombstone, pending, failed, participants)
 }
 
@@ -122,20 +103,10 @@ internal fun SqliteHistoryStore.readGenerationReceipt(matchIds: Set<String>): Hi
     val unarchivable = mutableSetOf<String>()
     if (matchIds.isNotEmpty()) {
         leasedTransaction {
-            val placeholders = matchIds.joinToString(",") { "?" }
-            val arguments = matchIds.map { VarCharColumnType() to it }
-            TransactionManager.current().exec("SELECT match_id, length(CAST(payload AS BLOB)) FROM history_replay WHERE match_id IN ($placeholders)", arguments) { rows ->
-                while (rows.next()) sizes[rows.getString(1)] = rows.getLong(2)
-            }
-            TransactionManager.current().exec("SELECT match_id FROM history_tombstone WHERE match_id IN ($placeholders)", arguments) { rows ->
-                while (rows.next()) pruned += rows.getString(1)
-            }
-            val failed = "SELECT match_id FROM history_gap WHERE match_id IN ($placeholders) " +
-                "UNION SELECT match_id FROM history_recording_stop WHERE match_id IN ($placeholders) " +
-                "UNION SELECT match_id FROM history_terminal WHERE completed = 0 AND match_id IN ($placeholders)"
-            TransactionManager.current().exec(failed, arguments + arguments + arguments) { rows ->
-                while (rows.next()) unarchivable += rows.getString(1)
-            }
+            val database = historyDatabase
+            database.historyReplayQueries.storedBytesByMatchIn(matchIds).executeAsList().forEach { sizes[it.match_id] = it.stored_bytes }
+            pruned += database.historyTombstoneQueries.matchIdsIn(matchIds).executeAsList()
+            unarchivable += database.historyArchiveStatusQueries.unarchivableMatchIdsIn(matchIds).executeAsList()
         }
     }
     return HistoryGenerationReceipt(sizes, pruned, unarchivable, measureDiskUsage())
@@ -167,63 +138,64 @@ internal fun SqliteHistoryStore.archive(record: HistoryArchiveRecord): Boolean {
  */
 private fun SqliteHistoryStore.archiveInTransaction(record: HistoryArchiveRecord, compressedReplay: ByteArray): Boolean {
     if (isTombstoned(record.matchId)) return false
-    check(
-        HistoryRecordingStopTable.selectAll().where { HistoryRecordingStopTable.matchId eq record.matchId }.empty(),
-    ) { "History replay cannot be archived after recording stopped" }
-    val existing = HistoryReplayTable.selectAll().where { HistoryReplayTable.matchId eq record.matchId }.singleOrNull()
+    val database = historyDatabase
+    check(!database.historyRecordingStopQueries.existsForMatch(record.matchId).executeAsOne()) {
+        "History replay cannot be archived after recording stopped"
+    }
+    val existing = database.historyReplayQueries.payloadForMatch(record.matchId).executeAsOneOrNull()
     if (existing != null) {
-        val restored = HistoryReplayPayloadCodec.decompress(existing[HistoryReplayTable.payload], HISTORY_REPLAY_QUERY_BYTES)
+        val restored = HistoryReplayPayloadCodec.decompress(existing, HISTORY_REPLAY_QUERY_BYTES)
         check(restored == HistoryReplayPayloadRead.Found(record.replayPayload)) { "History replay identity conflicts with existing content" }
         return false
     }
-    check(HistoryGapTable.selectAll().where { HistoryGapTable.matchId eq record.matchId }.empty()) {
+    check(!database.historyGapQueries.existsForMatch(record.matchId).executeAsOne()) {
         "History replay cannot be archived with a known sequence gap"
     }
-    HistoryReplayTable.insert {
-        it[matchId] = record.matchId
-        it[formatVersion] = 1
-        it[createdAtEpochMillis] = record.endedAtEpochMillis
-        it[payload] = compressedReplay
-    }
-    HistoryMatchTable.insert {
-        it[matchId] = record.matchId
-        it[tableId] = record.tableId
-        it[ruleId] = record.ruleId
-        it[dimensionId] = record.dimensionId
-        it[status] = "COMPLETED"
-        it[startedAtEpochMillis] = record.startedAtEpochMillis
-        it[endedAtEpochMillis] = record.endedAtEpochMillis
-    }
+    database.historyReplayQueries.insert(
+        match_id = record.matchId,
+        format_version = 1L,
+        created_at_epoch_millis = record.endedAtEpochMillis,
+        payload = compressedReplay,
+    )
+    database.historyMatchQueries.insert(
+        match_id = record.matchId,
+        table_id = record.tableId,
+        rule_id = record.ruleId,
+        dimension_id = record.dimensionId,
+        status = "COMPLETED",
+        started_at_epoch_millis = record.startedAtEpochMillis,
+        ended_at_epoch_millis = record.endedAtEpochMillis,
+    )
     record.participants.forEach { participant ->
-        HistoryParticipantTable.insert {
-            it[matchId] = record.matchId
-            it[seatIndex] = participant.seatIndex
-            it[playerId] = participant.playerId
-            it[aiStrategyId] = participant.aiStrategyId
-            it[characterAppearance] = participant.characterAppearance
-        }
+        database.historyParticipantQueries.insert(
+            match_id = record.matchId,
+            seat_index = participant.seatIndex.toLong(),
+            player_id = participant.playerId,
+            ai_strategy_id = participant.aiStrategyId,
+            character_appearance = participant.characterAppearance,
+        )
     }
-    HistoryResultProjectionTable.insert {
-        it[matchId] = record.matchId
-        it[durationMillis] = (record.endedAtEpochMillis - record.startedAtEpochMillis).takeIf { duration -> duration >= 0L }
-    }
+    database.historyResultProjectionQueries.insert(
+        match_id = record.matchId,
+        duration_millis = (record.endedAtEpochMillis - record.startedAtEpochMillis).takeIf { duration -> duration >= 0L },
+    )
     record.participantResults.forEach { result ->
-        HistoryParticipantResultTable.insert {
-            it[matchId] = record.matchId
-            it[seatIndex] = result.seatIndex
-            it[finalScore] = result.finalScore
-            it[finalRank] = result.finalRank
-        }
+        database.historyParticipantResultQueries.insert(
+            match_id = record.matchId,
+            seat_index = result.seatIndex.toLong(),
+            final_score = result.finalScore?.toLong(),
+            final_rank = result.finalRank?.toLong(),
+        )
     }
     record.rounds.forEach { round ->
-        HistoryRoundTable.insert {
-            it[matchId] = record.matchId
-            it[roundNumber] = round.roundNumber
-            it[startedAtEpochMillis] = round.startedAtEpochMillis
-            it[endedAtEpochMillis] = round.endedAtEpochMillis
-        }
+        database.historyRoundQueries.insert(
+            match_id = record.matchId,
+            round_number = round.roundNumber.toLong(),
+            started_at_epoch_millis = round.startedAtEpochMillis,
+            ended_at_epoch_millis = round.endedAtEpochMillis,
+        )
     }
-    HistoryPendingEventTable.deleteWhere { HistoryPendingEventTable.matchId eq record.matchId }
+    database.historyPendingEventQueries.deleteForMatch(record.matchId)
     return true
 }
 
@@ -241,19 +213,17 @@ internal fun SqliteHistoryStore.recordTerminals(terminals: List<HistoryTerminalR
     leasedTransaction {
         terminals.forEach { terminal ->
             if (isTombstoned(terminal.matchId)) return@forEach
-            HistoryTerminalTable.insertIgnore {
-                it[matchId] = terminal.matchId
-                it[tableId] = terminal.tableId
-                it[endedAtEpochMillis] = terminal.endedAtEpochMillis
-                it[completed] = terminal.completed
-            }
-            val existing = HistoryTerminalTable.selectAll().where {
-                (HistoryTerminalTable.matchId eq terminal.matchId) and
-                    (HistoryTerminalTable.tableId eq terminal.tableId)
-            }.single()
+            val queries = historyDatabase.historyTerminalQueries
+            queries.insertIgnoringDuplicate(
+                match_id = terminal.matchId,
+                table_id = terminal.tableId,
+                ended_at_epoch_millis = terminal.endedAtEpochMillis,
+                completed = terminal.completed.toStoredInteger(),
+            )
+            val existing = queries.selectByKey(match_id = terminal.matchId, table_id = terminal.tableId).executeAsOne()
             check(
-                existing[HistoryTerminalTable.endedAtEpochMillis] == terminal.endedAtEpochMillis &&
-                    existing[HistoryTerminalTable.completed] == terminal.completed,
+                existing.ended_at_epoch_millis == terminal.endedAtEpochMillis &&
+                    existing.completed.toStoredBoolean() == terminal.completed,
             ) { "History terminal identity conflicts with existing content" }
         }
     }
@@ -265,7 +235,7 @@ internal fun SqliteHistoryStore.recordTerminals(terminals: List<HistoryTerminalR
  * @return 已清理對局的穩定 ID 集合。
  */
 internal fun SqliteHistoryStore.readTombstones(): Set<String> = leasedTransaction {
-    HistoryTombstoneTable.selectAll().mapTo(mutableSetOf()) { it[HistoryTombstoneTable.matchId] }
+    historyDatabase.historyTombstoneQueries.matchIds().executeAsList().toSet()
 }
 
 /**
@@ -274,9 +244,9 @@ internal fun SqliteHistoryStore.readTombstones(): Set<String> = leasedTransactio
  * @return 已由 SQL 保存、可精確確認權威 metadata 的部分場次。
  */
 internal fun SqliteHistoryStore.readTerminalPartialIds(): Set<String> = leasedTransaction {
-    val diagnosed = HistoryGapTable.select(HistoryGapTable.matchId).mapTo(mutableSetOf()) { it[HistoryGapTable.matchId] } +
-        HistoryRecordingStopTable.select(HistoryRecordingStopTable.matchId).map { it[HistoryRecordingStopTable.matchId] }
-    HistoryTerminalTable.select(HistoryTerminalTable.matchId, HistoryTerminalTable.completed)
-        .filter { !it[HistoryTerminalTable.completed] || it[HistoryTerminalTable.matchId] in diagnosed }
-        .mapTo(mutableSetOf()) { it[HistoryTerminalTable.matchId] }
+    val database = historyDatabase
+    val diagnosed = database.historyGapQueries.matchIds().executeAsList().toSet() + database.historyRecordingStopQueries.matchIds().executeAsList()
+    database.historyTerminalQueries.selectAll().executeAsList()
+        .filter { !it.completed.toStoredBoolean() || it.match_id in diagnosed }
+        .mapTo(mutableSetOf()) { it.match_id }
 }

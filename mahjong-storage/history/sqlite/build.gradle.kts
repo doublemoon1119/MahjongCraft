@@ -10,6 +10,8 @@ sqldelight {
     databases {
         create("HistoryDatabase") {
             packageName.set("com.doublemoon1119.mahjongcraft.storage.history.sqlite.db")
+            // 寫入時用 ON CONFLICT DO NOTHING 只忽略主鍵重複；sqlite-jdbc 內建的 SQLite 遠新於 3.38。
+            dialect(libs.sqldelight.dialect.sqlite)
         }
     }
 }

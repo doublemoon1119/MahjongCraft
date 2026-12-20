@@ -10,3 +10,18 @@ CREATE TABLE history_participant (
 );
 
 CREATE INDEX history_participant_player_id_match_id ON history_participant (player_id, match_id);
+
+insert:
+INSERT INTO history_participant (match_id, seat_index, player_id, ai_strategy_id, character_appearance) VALUES (?, ?, ?, ?, ?);
+
+playerIdsForMatch:
+SELECT player_id FROM history_participant WHERE match_id = ?;
+
+distinctMatchIds:
+SELECT DISTINCT match_id FROM history_participant;
+
+storedBytesIn:
+SELECT CAST(COALESCE(SUM(length(CAST(character_appearance AS BLOB))), 0) AS INTEGER) FROM history_participant WHERE match_id IN ?;
+
+deleteForMatch:
+DELETE FROM history_participant WHERE match_id = ?;

@@ -7,3 +7,12 @@ CREATE TABLE history_round (
     CONSTRAINT pk_history_round PRIMARY KEY (match_id, round_number),
     CONSTRAINT chk_history_round_signed_integer_round_number CHECK (round_number BETWEEN -2147483648 AND 2147483647)
 );
+
+insert:
+INSERT INTO history_round (match_id, round_number, started_at_epoch_millis, ended_at_epoch_millis) VALUES (?, ?, ?, ?);
+
+distinctMatchIds:
+SELECT DISTINCT match_id FROM history_round;
+
+deleteForMatch:
+DELETE FROM history_round WHERE match_id = ?;

@@ -3,3 +3,22 @@ CREATE TABLE history_recording_stop (
     match_id TEXT NOT NULL PRIMARY KEY,
     reason TEXT NOT NULL
 );
+
+insertIgnoringDuplicate:
+INSERT INTO history_recording_stop (match_id, reason) VALUES (?, ?)
+ON CONFLICT (match_id) DO NOTHING;
+
+reasonForMatch:
+SELECT reason FROM history_recording_stop WHERE match_id = ?;
+
+selectAll:
+SELECT match_id, reason FROM history_recording_stop;
+
+matchIds:
+SELECT match_id FROM history_recording_stop;
+
+existsForMatch:
+SELECT EXISTS (SELECT 1 FROM history_recording_stop WHERE match_id = ?);
+
+deleteForMatch:
+DELETE FROM history_recording_stop WHERE match_id = ?;

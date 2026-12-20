@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
-import org.jetbrains.exposed.v1.core.ResultRow
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.db.History_pending_event
 
 /**
  * 一筆尚未封存的權威歷史事件。
@@ -26,11 +26,11 @@ data class PendingHistoryRecord(
  *
  * @return 對應的待寫事件資料。
  */
-internal fun ResultRow.toPendingRecord(): PendingHistoryRecord = PendingHistoryRecord(
-    matchId = this[HistoryPendingEventTable.matchId],
-    sequence = this[HistoryPendingEventTable.sequence],
-    roundNumber = this[HistoryPendingEventTable.roundNumber],
-    occurredAtEpochMillis = this[HistoryPendingEventTable.occurredAtEpochMillis],
-    payloadVersion = this[HistoryPendingEventTable.payloadVersion],
-    payload = this[HistoryPendingEventTable.payload],
+internal fun History_pending_event.toPendingRecord(): PendingHistoryRecord = PendingHistoryRecord(
+    matchId = match_id,
+    sequence = sequence,
+    roundNumber = round_number.toStoredInt(),
+    occurredAtEpochMillis = occurred_at_epoch_millis,
+    payloadVersion = payload_version.toStoredInt(),
+    payload = payload,
 )

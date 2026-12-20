@@ -5,3 +5,9 @@ CREATE TABLE history_result_projection (
 );
 
 CREATE INDEX history_result_projection_duration_millis_match_id ON history_result_projection (duration_millis, match_id);
+
+insert:
+INSERT INTO history_result_projection (match_id, duration_millis) VALUES (?, ?);
+
+deleteForMatch:
+DELETE FROM history_result_projection WHERE match_id = ?;

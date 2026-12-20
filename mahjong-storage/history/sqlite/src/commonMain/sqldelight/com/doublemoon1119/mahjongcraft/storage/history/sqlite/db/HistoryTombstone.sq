@@ -10,3 +10,15 @@ SELECT EXISTS (SELECT 1 FROM history_tombstone WHERE match_id = :matchId);
 
 insert:
 INSERT INTO history_tombstone (match_id, pruned_at_epoch_millis, reason) VALUES (?, ?, ?);
+
+selectAll:
+SELECT * FROM history_tombstone;
+
+matchIds:
+SELECT match_id FROM history_tombstone;
+
+matchIdsIn:
+SELECT match_id FROM history_tombstone WHERE match_id IN ?;
+
+countAll:
+SELECT COUNT(*) FROM history_tombstone;

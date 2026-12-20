@@ -12,3 +12,22 @@ CREATE TABLE history_match (
 CREATE INDEX history_match_started_at_epoch_millis ON history_match (started_at_epoch_millis);
 
 CREATE INDEX history_match_status_ended_at_epoch_millis ON history_match (status, ended_at_epoch_millis);
+
+insert:
+INSERT INTO history_match (match_id, table_id, rule_id, dimension_id, status, started_at_epoch_millis, ended_at_epoch_millis)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+selectAll:
+SELECT * FROM history_match;
+
+selectForMatch:
+SELECT * FROM history_match WHERE match_id = ?;
+
+matchIds:
+SELECT match_id FROM history_match;
+
+completedMatchIds:
+SELECT match_id FROM history_match WHERE status = 'COMPLETED' AND ended_at_epoch_millis IS NOT NULL;
+
+deleteForMatch:
+DELETE FROM history_match WHERE match_id = ?;

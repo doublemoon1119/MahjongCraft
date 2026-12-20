@@ -13,3 +13,9 @@ CREATE TABLE history_participant_result (
 CREATE INDEX history_participant_result_match_id_final_rank ON history_participant_result (match_id, final_rank);
 
 CREATE INDEX history_participant_result_match_id_final_score ON history_participant_result (match_id, final_score);
+
+insert:
+INSERT INTO history_participant_result (match_id, seat_index, final_score, final_rank) VALUES (?, ?, ?, ?);
+
+deleteForMatch:
+DELETE FROM history_participant_result WHERE match_id = ?;

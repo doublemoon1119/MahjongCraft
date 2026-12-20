@@ -16,5 +16,5 @@ internal val SqliteHistoryStore.historyDatabase: HistoryDatabase
         return sharedHistoryDatabase
     }
 
-/** 所有資料庫共用的查詢物件；它不保存連線，每次查詢都取用目前交易的連線。 */
-private val sharedHistoryDatabase: HistoryDatabase = HistoryDatabase(ExposedTransactionDriver)
+/** 所有資料庫共用的查詢物件；它不保存連線，每次查詢都取用目前交易的連線。開啟資料庫時在連線前的檢查交易中直接使用。 */
+internal val sharedHistoryDatabase: HistoryDatabase = HistoryDatabase(ExposedTransactionDriver)

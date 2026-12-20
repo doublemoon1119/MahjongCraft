@@ -1,18 +1,5 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
-import org.jetbrains.exposed.v1.core.SortOrder
-import org.jetbrains.exposed.v1.core.and
-import org.jetbrains.exposed.v1.core.count
-import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.core.greater
-import org.jetbrains.exposed.v1.core.inList
-import org.jetbrains.exposed.v1.core.max
-import org.jetbrains.exposed.v1.core.min
-import org.jetbrains.exposed.v1.jdbc.insertIgnore
-import org.jetbrains.exposed.v1.jdbc.select
-import org.jetbrains.exposed.v1.jdbc.selectAll
-import org.jetbrains.exposed.v1.jdbc.update
-
 /**
  * 同鍵、同內容重送視為成功。同鍵、不同內容拒絕且不覆寫原事件。
  *
@@ -44,24 +31,17 @@ internal fun SqliteHistoryStore.appendPendingBatch(records: List<PendingHistoryR
  */
 private fun SqliteHistoryStore.appendPendingInTransaction(record: PendingHistoryRecord) {
     if (isTombstoned(record.matchId)) return
-    HistoryPendingEventTable.insertIgnore {
-        it[matchId] = record.matchId
-        it[sequence] = record.sequence
-        it[roundNumber] = record.roundNumber
-        it[occurredAtEpochMillis] = record.occurredAtEpochMillis
-        it[payloadVersion] = record.payloadVersion
-        it[payload] = record.payload
-    }
-    val existing = HistoryPendingEventTable.selectAll().where {
-        (HistoryPendingEventTable.matchId eq record.matchId) and
-            (HistoryPendingEventTable.sequence eq record.sequence)
-    }.single()
-    check(
-        existing[HistoryPendingEventTable.roundNumber] == record.roundNumber &&
-            existing[HistoryPendingEventTable.occurredAtEpochMillis] == record.occurredAtEpochMillis &&
-            existing[HistoryPendingEventTable.payloadVersion] == record.payloadVersion &&
-            existing[HistoryPendingEventTable.payload] == record.payload,
-    ) { "History event identity conflicts with existing content" }
+    val queries = historyDatabase.historyPendingEventQueries
+    queries.insertIgnoringDuplicate(
+        match_id = record.matchId,
+        sequence = record.sequence,
+        round_number = record.roundNumber.toLong(),
+        occurred_at_epoch_millis = record.occurredAtEpochMillis,
+        payload_version = record.payloadVersion.toLong(),
+        payload = record.payload,
+    )
+    val existing = queries.selectByKey(match_id = record.matchId, sequence = record.sequence).executeAsOne().toPendingRecord()
+    check(existing == record) { "History event identity conflicts with existing content" }
 }
 
 /**
@@ -70,18 +50,9 @@ private fun SqliteHistoryStore.appendPendingInTransaction(record: PendingHistory
  * @return 以場次 ID 索引的彙總。
  */
 internal fun SqliteHistoryStore.readPendingSequenceSummaries(): Map<String, PendingSequenceSummary> = leasedTransaction {
-    val count = HistoryPendingEventTable.sequence.count()
-    val first = HistoryPendingEventTable.sequence.min()
-    val last = HistoryPendingEventTable.sequence.max()
-    HistoryPendingEventTable.select(HistoryPendingEventTable.matchId, count, first, last)
-        .groupBy(HistoryPendingEventTable.matchId)
-        .associate { row ->
-            row[HistoryPendingEventTable.matchId] to PendingSequenceSummary(
-                count = row[count],
-                first = checkNotNull(row[first]) { "Pending history group has no first sequence" },
-                last = checkNotNull(row[last]) { "Pending history group has no last sequence" },
-            )
-        }
+    historyDatabase.historyPendingEventQueries.sequenceSummaries().executeAsList().associate { row ->
+        row.match_id to PendingSequenceSummary(count = row.event_count, first = row.first_sequence, last = row.last_sequence)
+    }
 }
 
 /**
@@ -91,10 +62,7 @@ internal fun SqliteHistoryStore.readPendingSequenceSummaries(): Map<String, Pend
  * @return 由小到大的序號。
  */
 internal fun SqliteHistoryStore.readPendingSequences(matchId: String): List<Long> = leasedTransaction {
-    HistoryPendingEventTable.select(HistoryPendingEventTable.sequence)
-        .where { HistoryPendingEventTable.matchId eq matchId }
-        .orderBy(HistoryPendingEventTable.sequence)
-        .map { it[HistoryPendingEventTable.sequence] }
+    historyDatabase.historyPendingEventQueries.sequencesForMatch(matchId).executeAsList()
 }
 
 /**
@@ -105,10 +73,7 @@ internal fun SqliteHistoryStore.readPendingSequences(matchId: String): List<Long
  * @return 由小到大的事件。
  */
 internal fun SqliteHistoryStore.readPendingAfter(matchId: String, afterSequence: Long): List<PendingHistoryRecord> = leasedTransaction {
-    HistoryPendingEventTable.selectAll()
-        .where { (HistoryPendingEventTable.matchId eq matchId) and (HistoryPendingEventTable.sequence greater afterSequence) }
-        .orderBy(HistoryPendingEventTable.sequence)
-        .map { it.toPendingRecord() }
+    historyDatabase.historyPendingEventQueries.selectAfter(matchId = matchId, afterSequence = afterSequence).executeAsList().map { it.toPendingRecord() }
 }
 
 /**
@@ -120,10 +85,7 @@ internal fun SqliteHistoryStore.readPendingAfter(matchId: String, afterSequence:
  */
 internal fun SqliteHistoryStore.readPendingAt(matchId: String, sequences: Collection<Long>): List<PendingHistoryRecord> = leasedTransaction {
     if (sequences.isEmpty()) return@leasedTransaction emptyList()
-    HistoryPendingEventTable.selectAll()
-        .where { (HistoryPendingEventTable.matchId eq matchId) and (HistoryPendingEventTable.sequence inList sequences) }
-        .orderBy(HistoryPendingEventTable.sequence)
-        .map { it.toPendingRecord() }
+    historyDatabase.historyPendingEventQueries.selectAt(matchId = matchId, sequences = sequences).executeAsList().map { it.toPendingRecord() }
 }
 
 /**
@@ -133,9 +95,7 @@ internal fun SqliteHistoryStore.readPendingAt(matchId: String, sequences: Collec
  * @return 依事件序號排序的暫存事件。
  */
 internal fun SqliteHistoryStore.readPending(matchId: String): List<PendingHistoryRecord> = leasedTransaction {
-    HistoryPendingEventTable.selectAll().where { HistoryPendingEventTable.matchId eq matchId }
-        .orderBy(HistoryPendingEventTable.sequence)
-        .map { it.toPendingRecord() }
+    historyDatabase.historyPendingEventQueries.selectForMatch(matchId).executeAsList().map { it.toPendingRecord() }
 }
 
 /**
@@ -144,9 +104,7 @@ internal fun SqliteHistoryStore.readPending(matchId: String): List<PendingHistor
  * @return 依場次及序號排序的待寫事件。
  */
 internal fun SqliteHistoryStore.readAllPending(): List<PendingHistoryRecord> = leasedTransaction {
-    HistoryPendingEventTable.selectAll()
-        .orderBy(HistoryPendingEventTable.matchId to SortOrder.ASC, HistoryPendingEventTable.sequence to SortOrder.ASC)
-        .map { it.toPendingRecord() }
+    historyDatabase.historyPendingEventQueries.selectAll().executeAsList().map { it.toPendingRecord() }
 }
 
 /**
@@ -155,7 +113,7 @@ internal fun SqliteHistoryStore.readAllPending(): List<PendingHistoryRecord> = l
  * @return 對局 ID 與最早缺少序號的對照。
  */
 internal fun SqliteHistoryStore.readGaps(): Map<String, Long> = leasedTransaction {
-    HistoryGapTable.selectAll().associate { it[HistoryGapTable.matchId] to it[HistoryGapTable.firstMissingSequence] }
+    historyDatabase.historyGapQueries.selectAll().executeAsList().associate { it.match_id to it.first_missing_sequence }
 }
 
 /**
@@ -169,15 +127,10 @@ internal fun SqliteHistoryStore.recordGaps(gaps: Map<String, Long>) {
         gaps.forEach { (matchId, sequence) ->
             if (isTombstoned(matchId)) return@forEach
             require(sequence > 0L) { "Missing history sequence must be positive" }
-            HistoryGapTable.insertIgnore {
-                it[HistoryGapTable.matchId] = matchId
-                it[firstMissingSequence] = sequence
-            }
-            val existing = HistoryGapTable.selectAll().where { HistoryGapTable.matchId eq matchId }
-                .single()[HistoryGapTable.firstMissingSequence]
-            HistoryGapTable.update({ HistoryGapTable.matchId eq matchId }) {
-                it[firstMissingSequence] = minOf(existing, sequence)
-            }
+            val queries = historyDatabase.historyGapQueries
+            queries.insertIgnoringDuplicate(match_id = matchId, first_missing_sequence = sequence)
+            val existing = queries.firstMissingSequence(matchId).executeAsOne()
+            queries.updateFirstMissingSequence(firstMissingSequence = minOf(existing, sequence), matchId = matchId)
         }
     }
 }
@@ -194,13 +147,9 @@ internal fun SqliteHistoryStore.recordRecordingStops(stops: Map<String, String>)
             if (isTombstoned(matchId)) return@forEach
             require(matchId.isNotBlank()) { "History match ID must not be blank" }
             require(reason.isNotBlank()) { "History recording stop reason must not be blank" }
-            HistoryRecordingStopTable.insertIgnore {
-                it[HistoryRecordingStopTable.matchId] = matchId
-                it[HistoryRecordingStopTable.reason] = reason
-            }
-            val existing = HistoryRecordingStopTable.selectAll()
-                .where { HistoryRecordingStopTable.matchId eq matchId }
-                .single()[HistoryRecordingStopTable.reason]
+            val queries = historyDatabase.historyRecordingStopQueries
+            queries.insertIgnoringDuplicate(match_id = matchId, reason = reason)
+            val existing = queries.reasonForMatch(matchId).executeAsOne()
             check(existing == reason) { "History recording stop reason conflicts with existing content" }
         }
     }
@@ -212,9 +161,7 @@ internal fun SqliteHistoryStore.recordRecordingStops(stops: Map<String, String>)
  * @return 對局 UUID 字串與穩定停止原因的對照。
  */
 internal fun SqliteHistoryStore.readRecordingStops(): Map<String, String> = leasedTransaction {
-    HistoryRecordingStopTable.selectAll().associate {
-        it[HistoryRecordingStopTable.matchId] to it[HistoryRecordingStopTable.reason]
-    }
+    historyDatabase.historyRecordingStopQueries.selectAll().executeAsList().associate { it.match_id to it.reason }
 }
 
 /**
@@ -227,12 +174,8 @@ internal fun SqliteHistoryStore.classifyPendingMatches(matchIds: Collection<Stri
     if (matchIds.isEmpty()) return HistoryPendingClassification(tombstoned = emptySet(), archived = emptySet())
     return leasedTransaction {
         HistoryPendingClassification(
-            tombstoned = HistoryTombstoneTable.select(HistoryTombstoneTable.matchId)
-                .where { HistoryTombstoneTable.matchId inList matchIds }
-                .mapTo(mutableSetOf()) { it[HistoryTombstoneTable.matchId] },
-            archived = HistoryReplayTable.select(HistoryReplayTable.matchId)
-                .where { HistoryReplayTable.matchId inList matchIds }
-                .mapTo(mutableSetOf()) { it[HistoryReplayTable.matchId] },
+            tombstoned = historyDatabase.historyTombstoneQueries.matchIdsIn(matchIds).executeAsList().toSet(),
+            archived = historyDatabase.historyReplayQueries.matchIdsIn(matchIds).executeAsList().toSet(),
         )
     }
 }

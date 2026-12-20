@@ -13,16 +13,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.exposed.v1.core.DatabaseConfig
-import org.jetbrains.exposed.v1.core.and
-import org.jetbrains.exposed.v1.core.count
-import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
-import org.jetbrains.exposed.v1.jdbc.deleteWhere
-import org.jetbrains.exposed.v1.jdbc.insert
-import org.jetbrains.exposed.v1.jdbc.select
-import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.sqlite.SQLiteConfig
@@ -147,31 +139,23 @@ class SqliteHistoryStore private constructor(
      * @return 單一交易內取得的資料庫統計。
      */
     override fun readStatistics(): HistoryDatabaseStatistics = leasedTransaction {
-        val tombstones = HistoryTombstoneTable.select(HistoryTombstoneTable.matchId)
-            .mapTo(mutableSetOf()) { it[HistoryTombstoneTable.matchId] }
+        val database = historyDatabase
+        val tombstones = database.historyTombstoneQueries.matchIds().executeAsList().toSet()
         val ids = mutableSetOf<String>().apply {
-            addAll(HistoryMatchTable.select(HistoryMatchTable.matchId).map { it[HistoryMatchTable.matchId] })
-            addAll(HistoryReplayTable.select(HistoryReplayTable.matchId).map { it[HistoryReplayTable.matchId] })
-            addAll(HistoryPendingEventTable.select(HistoryPendingEventTable.matchId).withDistinct().map { it[HistoryPendingEventTable.matchId] })
-            addAll(HistoryGapTable.select(HistoryGapTable.matchId).map { it[HistoryGapTable.matchId] })
-            addAll(HistoryRecordingStopTable.select(HistoryRecordingStopTable.matchId).map { it[HistoryRecordingStopTable.matchId] })
-            addAll(HistoryTerminalTable.select(HistoryTerminalTable.matchId).map { it[HistoryTerminalTable.matchId] })
-            addAll(HistoryParticipantTable.select(HistoryParticipantTable.matchId).withDistinct().map { it[HistoryParticipantTable.matchId] })
-            addAll(HistoryRoundTable.select(HistoryRoundTable.matchId).withDistinct().map { it[HistoryRoundTable.matchId] })
+            addAll(database.historyMatchQueries.matchIds().executeAsList())
+            addAll(database.historyReplayQueries.matchIds().executeAsList())
+            addAll(database.historyPendingEventQueries.distinctMatchIds().executeAsList())
+            addAll(database.historyGapQueries.matchIds().executeAsList())
+            addAll(database.historyRecordingStopQueries.matchIds().executeAsList())
+            addAll(database.historyTerminalQueries.matchIds().executeAsList())
+            addAll(database.historyParticipantQueries.distinctMatchIds().executeAsList())
+            addAll(database.historyRoundQueries.distinctMatchIds().executeAsList())
         }
-        val complete = HistoryMatchTable.select(HistoryMatchTable.matchId).where {
-            (HistoryMatchTable.status eq "COMPLETED") and HistoryMatchTable.endedAtEpochMillis.isNotNull()
-        }.mapTo(mutableSetOf()) { it[HistoryMatchTable.matchId] }
-        val replay = HistoryReplayTable.select(HistoryReplayTable.matchId).mapTo(mutableSetOf()) {
-            it[HistoryReplayTable.matchId]
-        }
-        val interrupted = HistoryTerminalTable.select(HistoryTerminalTable.matchId).where { HistoryTerminalTable.completed eq false }
-            .mapTo(mutableSetOf()) { it[HistoryTerminalTable.matchId] }
-        val terminalIds = HistoryTerminalTable.select(HistoryTerminalTable.matchId).mapTo(mutableSetOf()) { it[HistoryTerminalTable.matchId] }
-        val diagnosed = (
-            HistoryGapTable.select(HistoryGapTable.matchId).map { it[HistoryGapTable.matchId] } +
-                HistoryRecordingStopTable.select(HistoryRecordingStopTable.matchId).map { it[HistoryRecordingStopTable.matchId] }
-            ).toSet()
+        val complete = database.historyMatchQueries.completedMatchIds().executeAsList().toSet()
+        val replay = database.historyReplayQueries.matchIds().executeAsList().toSet()
+        val interrupted = database.historyTerminalQueries.incompleteMatchIds().executeAsList().toSet()
+        val terminalIds = database.historyTerminalQueries.matchIds().executeAsList().toSet()
+        val diagnosed = (database.historyGapQueries.matchIds().executeAsList() + database.historyRecordingStopQueries.matchIds().executeAsList()).toSet()
         val states = ids.filterNot { it in tombstones }.associateWith { matchId ->
             when {
                 matchId in complete && matchId in replay -> HistoryStoredMatchState.COMPLETED
@@ -181,8 +165,8 @@ class SqliteHistoryStore private constructor(
         }
         HistoryDatabaseStatistics(
             matchStates = states,
-            pendingEventCount = HistoryPendingEventTable.selectAll().count(),
-            tombstoneCount = HistoryTombstoneTable.selectAll().count(),
+            pendingEventCount = database.historyPendingEventQueries.countAll().executeAsOne(),
+            tombstoneCount = database.historyTombstoneQueries.countAll().executeAsOne(),
         )
     }
 
@@ -192,13 +176,12 @@ class SqliteHistoryStore private constructor(
      * @return 已提交的清理確認清單。
      */
     override fun readPruningConfirmations(): List<HistoryPruningConfirmation> = leasedTransaction {
-        HistoryTombstoneTable.selectAll().map { row ->
-            val matchId = row[HistoryTombstoneTable.matchId]
+        historyDatabase.historyTombstoneQueries.selectAll().executeAsList().map { row ->
             HistoryPruningConfirmation(
-                matchId = runCatching { parseCanonicalUuid(matchId) }
+                matchId = runCatching { parseCanonicalUuid(row.match_id) }
                     .getOrElse { throw IllegalStateException("History tombstone has malformed match ID", it) },
-                prunedAtEpochMillis = row[HistoryTombstoneTable.prunedAtEpochMillis],
-                reason = row[HistoryTombstoneTable.reason],
+                prunedAtEpochMillis = row.pruned_at_epoch_millis,
+                reason = row.reason,
             )
         }
     }
@@ -226,17 +209,18 @@ class SqliteHistoryStore private constructor(
             require(reason.isNotBlank()) { "History prune reason must not be blank" }
             if (isTombstoned(matchId)) return@forEach
             if (matchId !in eligible) return@forEach
-            HistoryReplayTable.deleteWhere { HistoryReplayTable.matchId eq matchId }
-            HistoryParticipantResultTable.deleteWhere { HistoryParticipantResultTable.matchId eq matchId }
-            HistoryResultProjectionTable.deleteWhere { HistoryResultProjectionTable.matchId eq matchId }
-            HistoryParticipantTable.deleteWhere { HistoryParticipantTable.matchId eq matchId }
-            HistoryRoundTable.deleteWhere { HistoryRoundTable.matchId eq matchId }
-            HistoryPendingEventTable.deleteWhere { HistoryPendingEventTable.matchId eq matchId }
-            HistoryGapTable.deleteWhere { HistoryGapTable.matchId eq matchId }
-            HistoryRecordingStopTable.deleteWhere { HistoryRecordingStopTable.matchId eq matchId }
-            HistoryTerminalTable.deleteWhere { HistoryTerminalTable.matchId eq matchId }
-            HistoryMatchTable.deleteWhere { HistoryMatchTable.matchId eq matchId }
-            historyDatabase.historyTombstoneQueries.insert(match_id = matchId, pruned_at_epoch_millis = prunedAtEpochMillis, reason = reason)
+            val database = historyDatabase
+            database.historyReplayQueries.deleteForMatch(matchId)
+            database.historyParticipantResultQueries.deleteForMatch(matchId)
+            database.historyResultProjectionQueries.deleteForMatch(matchId)
+            database.historyParticipantQueries.deleteForMatch(matchId)
+            database.historyRoundQueries.deleteForMatch(matchId)
+            database.historyPendingEventQueries.deleteForMatch(matchId)
+            database.historyGapQueries.deleteForMatch(matchId)
+            database.historyRecordingStopQueries.deleteForMatch(matchId)
+            database.historyTerminalQueries.deleteForMatch(matchId)
+            database.historyMatchQueries.deleteForMatch(matchId)
+            database.historyTombstoneQueries.insert(match_id = matchId, pruned_at_epoch_millis = prunedAtEpochMillis, reason = reason)
             count++
         }
         count
@@ -353,16 +337,13 @@ class SqliteHistoryStore private constructor(
             transaction(database) {
                 if (!existed) {
                     HistoryDatabase.Schema.create(ExposedTransactionDriver).value
-                    HistorySchemaVersionTable.insert {
-                        it[id] = 1
-                        it[version] = SCHEMA_VERSION
-                    }
+                    sharedHistoryDatabase.historySchemaVersionQueries.insert(SCHEMA_VERSION.toLong())
                 } else {
-                    val versions = HistorySchemaVersionTable.selectAll().toList()
-                    check(versions.size == 1 && versions.single()[HistorySchemaVersionTable.id] == 1) {
+                    val versions = sharedHistoryDatabase.historySchemaVersionQueries.selectAll().executeAsList()
+                    check(versions.size == 1 && versions.single().id == 1L) {
                         "History database has invalid schema metadata"
                     }
-                    check(versions.single()[HistorySchemaVersionTable.version] == SCHEMA_VERSION) {
+                    check(versions.single().version == SCHEMA_VERSION.toLong()) {
                         "History database schema version is unsupported"
                     }
                 }

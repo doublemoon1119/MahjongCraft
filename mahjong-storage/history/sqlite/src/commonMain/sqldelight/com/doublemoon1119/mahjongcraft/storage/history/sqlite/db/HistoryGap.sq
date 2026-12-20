@@ -3,3 +3,25 @@ CREATE TABLE history_gap (
     match_id TEXT NOT NULL PRIMARY KEY,
     first_missing_sequence INTEGER NOT NULL
 );
+
+insertIgnoringDuplicate:
+INSERT INTO history_gap (match_id, first_missing_sequence) VALUES (?, ?)
+ON CONFLICT (match_id) DO NOTHING;
+
+firstMissingSequence:
+SELECT first_missing_sequence FROM history_gap WHERE match_id = ?;
+
+updateFirstMissingSequence:
+UPDATE history_gap SET first_missing_sequence = :firstMissingSequence WHERE match_id = :matchId;
+
+selectAll:
+SELECT match_id, first_missing_sequence FROM history_gap;
+
+matchIds:
+SELECT match_id FROM history_gap;
+
+existsForMatch:
+SELECT EXISTS (SELECT 1 FROM history_gap WHERE match_id = ?);
+
+deleteForMatch:
+DELETE FROM history_gap WHERE match_id = ?;

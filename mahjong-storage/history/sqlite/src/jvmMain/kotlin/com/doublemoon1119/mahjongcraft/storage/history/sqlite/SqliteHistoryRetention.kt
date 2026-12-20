@@ -2,11 +2,6 @@ package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetentionCandidate
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStoredMatchState
-import org.jetbrains.exposed.v1.core.VarCharColumnType
-import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.jdbc.select
-import org.jetbrains.exposed.v1.jdbc.selectAll
-import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import java.sql.ResultSet
 
 /**
@@ -25,34 +20,31 @@ internal fun SqliteHistoryStore.logicalPayloadBytes(matchIds: Collection<String>
  * @return 目前交易中可供保留政策評估的完整或已確認部分場次。
  */
 internal fun SqliteHistoryStore.retentionCandidatesInTransaction(): List<HistoryRetentionCandidate> {
-    val complete = HistoryMatchTable.selectAll().mapNotNull { summary ->
-        val matchId = summary[HistoryMatchTable.matchId]
-        val ended = summary[HistoryMatchTable.endedAtEpochMillis] ?: return@mapNotNull null
-        if (summary[HistoryMatchTable.status] != "COMPLETED" ||
-            HistoryReplayTable.select(HistoryReplayTable.matchId).where { HistoryReplayTable.matchId eq matchId }.empty()
-        ) {
+    val database = historyDatabase
+    val complete = database.historyMatchQueries.selectAll().executeAsList().mapNotNull { summary ->
+        val ended = summary.ended_at_epoch_millis ?: return@mapNotNull null
+        if (summary.status != "COMPLETED" || !database.historyReplayQueries.existsForMatch(summary.match_id).executeAsOne()) {
             return@mapNotNull null
         }
-        val bytes = logicalPayloadBytesInTransaction(setOf(matchId))
-        HistoryRetentionCandidate(matchId, summary[HistoryMatchTable.startedAtEpochMillis], ended, false, bytes)
+        val bytes = logicalPayloadBytesInTransaction(setOf(summary.match_id))
+        HistoryRetentionCandidate(summary.match_id, summary.started_at_epoch_millis, ended, false, bytes)
     }
-    val partial = HistoryTerminalTable.selectAll().mapNotNull { terminal ->
-        val matchId = terminal[HistoryTerminalTable.matchId]
-        if (HistoryReplayTable.select(HistoryReplayTable.matchId).where { HistoryReplayTable.matchId eq matchId }.any()) return@mapNotNull null
-        val interrupted = !terminal[HistoryTerminalTable.completed] ||
-            HistoryGapTable.selectAll().where { HistoryGapTable.matchId eq matchId }.any() ||
-            HistoryRecordingStopTable.selectAll().where { HistoryRecordingStopTable.matchId eq matchId }.any()
+    val partial = database.historyTerminalQueries.selectAll().executeAsList().mapNotNull { terminal ->
+        val matchId = terminal.match_id
+        if (database.historyReplayQueries.existsForMatch(matchId).executeAsOne()) return@mapNotNull null
+        val interrupted = !terminal.completed.toStoredBoolean() ||
+            database.historyGapQueries.existsForMatch(matchId).executeAsOne() ||
+            database.historyRecordingStopQueries.existsForMatch(matchId).executeAsOne()
         if (!interrupted) return@mapNotNull null
-        val summary = HistoryMatchTable.selectAll().where { HistoryMatchTable.matchId eq matchId }.singleOrNull()
-        val ended = terminal[HistoryTerminalTable.endedAtEpochMillis]
-        val started = summary?.get(HistoryMatchTable.startedAtEpochMillis)
-            ?: HistoryPendingEventTable.select(HistoryPendingEventTable.occurredAtEpochMillis).where { HistoryPendingEventTable.matchId eq matchId }
-                .minOfOrNull { it[HistoryPendingEventTable.occurredAtEpochMillis] }
+        val summary = database.historyMatchQueries.selectForMatch(matchId).executeAsOneOrNull()
+        val ended = terminal.ended_at_epoch_millis
+        val started = summary?.started_at_epoch_millis
+            ?: database.historyPendingEventQueries.earliestOccurredAt(matchId).executeAsOne().earliest
             ?: ended
         HistoryRetentionCandidate(
             matchId = matchId,
             startedAtEpochMillis = started,
-            endedAtEpochMillis = summary?.get(HistoryMatchTable.endedAtEpochMillis) ?: ended,
+            endedAtEpochMillis = summary?.ended_at_epoch_millis ?: ended,
             interrupted = interrupted,
             logicalBytes = logicalPayloadBytesInTransaction(setOf(matchId)),
         )
@@ -68,19 +60,12 @@ internal fun SqliteHistoryStore.retentionCandidatesInTransaction(): List<History
  */
 private fun SqliteHistoryStore.logicalPayloadBytesInTransaction(matchIds: Collection<String>): Long {
     if (matchIds.isEmpty()) return 0L
+    val database = historyDatabase
     var total = 0L
     matchIds.distinct().chunked(PAYLOAD_QUERY_BATCH_SIZE).forEach { batch ->
-        val ids = batch.joinToString(",") { "?" }
-        val arguments = batch.map { VarCharColumnType() to it }
-        TransactionManager.current().exec("SELECT COALESCE(SUM(length(CAST(payload AS BLOB))), 0) FROM history_replay WHERE match_id IN ($ids)", arguments) { result ->
-            if (result.next()) total = Math.addExact(total, result.getLong(1))
-        }
-        TransactionManager.current().exec("SELECT COALESCE(SUM(length(CAST(payload AS BLOB))), 0) FROM history_pending_event WHERE match_id IN ($ids)", arguments) { result ->
-            if (result.next()) total = Math.addExact(total, result.getLong(1))
-        }
-        TransactionManager.current().exec("SELECT COALESCE(SUM(length(CAST(character_appearance AS BLOB))), 0) FROM history_participant WHERE match_id IN ($ids)", arguments) { result ->
-            if (result.next()) total = Math.addExact(total, result.getLong(1))
-        }
+        total = Math.addExact(total, database.historyReplayQueries.storedBytesIn(batch).executeAsOne())
+        total = Math.addExact(total, database.historyPendingEventQueries.storedBytesIn(batch).executeAsOne())
+        total = Math.addExact(total, database.historyParticipantQueries.storedBytesIn(batch).executeAsOne())
     }
     return total
 }
