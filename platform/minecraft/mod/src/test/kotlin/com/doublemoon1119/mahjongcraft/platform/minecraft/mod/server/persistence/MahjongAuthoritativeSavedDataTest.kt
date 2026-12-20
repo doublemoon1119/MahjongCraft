@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeSavePublic
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.format.persistence.core.PersistenceDtoRegistry
 import com.doublemoon1119.mahjongcraft.format.persistence.core.PersistenceEnvelopeDto
+import com.doublemoon1119.mahjongcraft.format.persistence.core.UnregisteredPersistenceTypeException
 import com.doublemoon1119.mahjongcraft.format.persistence.migration.UnsupportedPersistenceSchemaVersionException
 import com.doublemoon1119.mahjongcraft.format.persistence.state.AuthoritativeStatePersistenceCodec
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
@@ -241,9 +242,10 @@ class MahjongAuthoritativeSavedDataTest {
         )
         val nbt = versionedNbt().apply { putByteArray(MahjongAuthoritativeSavedData.NBT_KEY_STATE, encoded.encodeToByteArray()) }
 
-        assertFailsWith<IllegalStateException> {
+        val failure = assertFailsWith<UnregisteredPersistenceTypeException> {
             MahjongAuthoritativeSavedData.fromNbt(nbt, codecWithoutRules, testCharacterRegistry())
         }
+        assertEquals(bundledPersistenceRegistries().ruleConfigs.encode(room.gameConfig.ruleConfig).typeKey, failure.typeKey)
     }
 
     /**
