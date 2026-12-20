@@ -74,4 +74,26 @@ class ServerWarmUpTest {
 
         assertNotNull(warmUp.start(backgroundScope) { emptyList() }).join()
     }
+
+    /** 熱身在開始執行前就被取消（例如剛開存檔就關閉）時，下一次也可以重新開始。 */
+    @Test
+    fun `a warm-up cancelled before it runs starts again next time`() = runTest {
+        var preloads = 0
+        val warmUp = ServerWarmUp(
+            preloadClasses = {
+                preloads++
+                ReachableClassPreloader.Result(loaded = 0, failed = 0)
+            },
+            runMatch = { 0 },
+        )
+        // 測試排程器在測試本體讓出執行緒之前不會開始執行這個工作。
+        val first = assertNotNull(warmUp.start(backgroundScope) { configs })
+
+        first.cancel()
+        first.join()
+
+        assertEquals(0, preloads)
+        assertNotNull(warmUp.start(backgroundScope) { emptyList() }).join()
+        assertEquals(1, preloads)
+    }
 }

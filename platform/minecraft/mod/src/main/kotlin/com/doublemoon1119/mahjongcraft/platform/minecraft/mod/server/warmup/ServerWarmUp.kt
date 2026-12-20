@@ -46,15 +46,10 @@ class ServerWarmUp internal constructor(
      */
     fun start(scope: CoroutineScope, configs: () -> List<GameConfig>): Job? {
         if (!state.compareAndSet(State.IDLE, State.RUNNING)) return null
-        return scope.launch {
-            var finished = false
-            try {
-                warmUp(configs())
-                finished = true
-            } finally {
-                state.set(if (finished) State.DONE else State.IDLE)
-            }
-        }
+        val job = scope.launch { warmUp(configs()) }
+        // 工作在開始執行前就被取消時不會進入協程本體，所以在工作結束的通知裡恢復狀態。
+        job.invokeOnCompletion { cause -> state.set(if (cause == null) State.DONE else State.IDLE) }
+        return job
     }
 
     /**
