@@ -13,6 +13,9 @@ import kotlin.uuid.Uuid
 /**
  * 將 Minecraft 麻將桌位置索引保存為獨立 NBT list 的 [SavedData]。
  *
+ * 這是可重建的資料，來源是世界中載入的桌子。讀不懂的整份或單筆資料（包含較新版本寫入的檔案）記錄後略過，
+ * 之後存檔時以重建的內容取代。
+ *
  * @param initialEntries 從既有世界存檔還原的位置項目。
  */
 class MahjongTableLocationsSavedData private constructor(

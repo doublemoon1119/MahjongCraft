@@ -33,6 +33,9 @@ kind of change you are making; the rules in them apply even when this file does 
   `docs/temp/` references (see Temp File Management).
 - If it fails on ktlint violations, run `./gradlew ktlintFormat` to auto-fix them instead of fixing
   them by hand.
+- If a `*FormatSnapshotTest` or `*FormatSampleTest` fails because a stored or network format changed on
+  purpose, run the module's `updateFormatContracts` task and commit the updated files under its `format/`
+  folder (see [Format Contracts](docs/contributing/persistence.md#format-contracts)).
 - Run `./gradlew detektAll` before committing. It runs detekt with type resolution, limited to the rules
   enabled in `config/detekt/detekt.yml` (KDoc layout, named arguments in calls that span several lines,
   unnecessary fully qualified names, unused private declarations, coroutine handling such as rethrowing a
