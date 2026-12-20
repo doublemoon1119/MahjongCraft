@@ -123,17 +123,40 @@ class CompactReplayStepFramesTest {
     @Test
     fun `step frame with an unknown field is rejected`() {
         val fixture = fixture()
-        val document = fixture.encode(includeStepFrames = true)
-        val content = CompactReplayDictionary.decode(document.getValue(ReplayFormatKeys.PAYLOAD) as JsonObject) as JsonObject
-        val tampered = content.toString().replace("\"${ReplayFormatKeys.FRAME_SORTED_SEATS}\":", "\"unknown\":")
-        val broken = JsonObject(
-            content = mapOf(
-                ReplayFormatKeys.FORMAT_VERSION to JsonPrimitive(CompactReplayCodec.FORMAT_VERSION),
-                ReplayFormatKeys.PAYLOAD to CompactReplayDictionary.encode(Json.parseToJsonElement(tampered)),
-            ),
-        )
+        val broken = fixture.encode(includeStepFrames = true).tampered { it.replace("\"${ReplayFormatKeys.FRAME_SORTED_SEATS}\":", "\"unknown\":") }
 
         assertTrue(runCatching { CompactReplayCodec.decodeCompact(broken) }.isFailure)
+    }
+
+    /** 段落整理手牌的座位超出玩家數時，封存前的完整讀取與查詢時的段落讀取都拒絕。 */
+    @Test
+    fun `a step frame with a seat out of range is rejected by both readers`() = runTest {
+        val fixture = fixture()
+        val sortedSeats = "\"${ReplayFormatKeys.FRAME_SORTED_SEATS}\":[0]"
+        val broken = fixture.encode(includeStepFrames = true).tampered { content ->
+            assertTrue(sortedSeats in content, "The fixture lost its sorted seat")
+            content.replace(sortedSeats, "\"${ReplayFormatKeys.FRAME_SORTED_SEATS}\":[9]")
+        }
+
+        assertTrue(runCatching { CompactReplayCodec.decodeCompact(broken) }.isFailure)
+        val reader = CompactReplayRoundReader(bundledPersistenceRegistries().componentViews)
+        assertEquals(ReplayReadResult.Failure(ReplayReadError.INVALID_DOCUMENT), reader.readFrames(broken, fixture.matchId, 1, STEP_TRANSACTION))
+    }
+
+    /**
+     * 改寫牌譜文件展開字典後的內容，再照原格式包回去。
+     *
+     * @param edit 改寫展開後的 JSON 文字。
+     * @return 改寫後的牌譜文件。
+     */
+    private fun JsonObject.tampered(edit: (String) -> String): JsonObject {
+        val content = CompactReplayDictionary.decode(getValue(ReplayFormatKeys.PAYLOAD) as JsonObject) as JsonObject
+        return JsonObject(
+            content = mapOf(
+                ReplayFormatKeys.FORMAT_VERSION to JsonPrimitive(CompactReplayCodec.FORMAT_VERSION),
+                ReplayFormatKeys.PAYLOAD to CompactReplayDictionary.encode(Json.parseToJsonElement(edit(content.toString()))),
+            ),
+        )
     }
 
     /**
