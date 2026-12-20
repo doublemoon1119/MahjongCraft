@@ -2,8 +2,6 @@ package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryDiskRecovery
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryDiskUsage
-import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.jdbc.selectAll
 import java.io.IOException
 import java.nio.file.NoSuchFileException
 import java.nio.file.Path
@@ -100,8 +98,7 @@ private fun SqliteHistoryStore.freePageCount(statement: Statement): Long = state
  * @param matchId 對局識別字串。
  * @return 已存在清理收據時為 `true`。
  */
-internal fun SqliteHistoryStore.isTombstoned(matchId: String): Boolean = HistoryTombstoneTable.selectAll()
-    .where { HistoryTombstoneTable.matchId eq matchId }.any()
+internal fun SqliteHistoryStore.isTombstoned(matchId: String): Boolean = historyDatabase.historyTombstoneQueries.isTombstoned(matchId).executeAsOne()
 
 /**
  * 讀取檔案大小。主資料庫大小未知時不得回報零。

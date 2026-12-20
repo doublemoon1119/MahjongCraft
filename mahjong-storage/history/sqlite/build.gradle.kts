@@ -1,15 +1,36 @@
+import com.doublemoon1119.mahjongcraft.buildlogic.verification.VerifyPackageCyclesTask
+
 plugins {
     alias(libs.plugins.mahjongcraft.kotlin.multiplatform)
     alias(libs.plugins.mahjongcraft.format.contracts)
+    alias(libs.plugins.sqldelight)
+}
+
+sqldelight {
+    databases {
+        create("HistoryDatabase") {
+            packageName.set("com.doublemoon1119.mahjongcraft.storage.history.sqlite.db")
+        }
+    }
 }
 
 version = libs.versions.storage.version.get()
+
+// SQLDelight 產生的資料庫介面與它在子套件中的實作互相引用；產生的實作套件不計入套件循環檢查。
+tasks.named<VerifyPackageCyclesTask>("verifyPackageCycles") {
+    generatedPackages.add("com.doublemoon1119.mahjongcraft.storage.history.sqlite.db.mahjongstoragehistorysqlite")
+}
 
 kotlin {
     jvm()
 
     sourceSets {
+        commonMain.dependencies {
+            implementation(libs.sqldelight.runtime)
+        }
+
         jvmMain.dependencies {
+            implementation(libs.sqldelight.jdbc.driver)
             implementation(libs.kotlinx.coroutines)
             implementation(libs.kotlinx.serialization.json)
             implementation(project(":mahjong-logic:mahjong-logic"))

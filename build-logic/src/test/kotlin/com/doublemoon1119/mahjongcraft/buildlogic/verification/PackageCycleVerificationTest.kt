@@ -48,4 +48,44 @@ class PackageCycleVerificationTest {
         assertEquals("com/x/table/layout", featurePackage("com/x/table/layout"))
         assertEquals("internal", featurePackage("internal"))
     }
+
+    /** 只算有 class 檔的套件：檢查前移除的產生程式碼套件即使與上層套件互相引用，也不算循環。 */
+    @Test
+    fun `packages without class files are not counted`() {
+        val classes = mapOf(
+            "a/db/Database.class" to listOf("a/db/generated/DatabaseImpl"),
+            "a/store/Store.class" to listOf("a/db/Database"),
+        )
+
+        val dependencies = ownPackageDependencies(classes)
+
+        assertEquals(mapOf("a/store" to setOf("a/db")), dependencies)
+        assertEquals(emptySet(), cyclicPackageEdges(dependencies))
+    }
+
+    /** 列為產生程式碼的套件不計入，它造成的循環消失；它底下手寫的子套件照常計算，循環照常回報。 */
+    @Test
+    fun `generated packages are skipped by exact name only`() {
+        val classes = mapOf(
+            "a/db/Database.class" to listOf("a/db/generated/DatabaseImpl", "a/db/generated/nested/Helper"),
+            "a/db/generated/DatabaseImpl.class" to listOf("a/db/Database"),
+            "a/db/generated/nested/Helper.class" to listOf("a/db/Database"),
+        )
+
+        val withoutGenerated = ownPackageDependencies(classes, generatedPackages = setOf("a/db/generated"))
+
+        assertEquals(
+            setOf("a/db" to "a/db/generated/nested", "a/db/generated/nested" to "a/db"),
+            cyclicPackageEdges(withoutGenerated),
+        )
+        assertEquals(
+            setOf(
+                "a/db" to "a/db/generated",
+                "a/db" to "a/db/generated/nested",
+                "a/db/generated" to "a/db",
+                "a/db/generated/nested" to "a/db",
+            ),
+            cyclicPackageEdges(ownPackageDependencies(classes)),
+        )
+    }
 }

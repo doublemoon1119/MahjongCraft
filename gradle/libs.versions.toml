@@ -35,6 +35,7 @@ kotlincrypto-hmac-sha2 = "0.8.0"
 ktoml = "0.7.1"
 exposed = "1.6.2"
 sqlite-jdbc = "3.55.0.0"
+sqldelight = "2.4.1"
 
 # Dependency injection and build tooling
 koin-bom = "4.2.2"
@@ -84,6 +85,8 @@ kotlincrypto-hmac-sha2 = { group = "org.kotlincrypto.macs", name = "hmac-sha2", 
 exposed-core = { group = "org.jetbrains.exposed", name = "exposed-core", version.ref = "exposed" }
 exposed-jdbc = { group = "org.jetbrains.exposed", name = "exposed-jdbc", version.ref = "exposed" }
 sqlite-jdbc = { group = "org.xerial", name = "sqlite-jdbc", version.ref = "sqlite-jdbc" }
+sqldelight-runtime = { group = "app.cash.sqldelight", name = "runtime", version.ref = "sqldelight" }
+sqldelight-jdbc-driver = { group = "app.cash.sqldelight", name = "jdbc-driver", version.ref = "sqldelight" }
 
 # Dependency injection libraries
 koin-bom = { module = "io.insert-koin:koin-bom", version.ref = "koin-bom" }
@@ -95,6 +98,7 @@ koin-core = { module = "io.insert-koin:koin-core" }
 jvm-koin-core = { group = "io.insert-koin", name = "koin-core-jvm", version.ref = "koin-bom" }
 jvm-ktoml-core = { group = "com.akuleshov7", name = "ktoml-core-jvm", version.ref = "ktoml" }
 jvm-kotlinx-datetime = { group = "org.jetbrains.kotlinx", name = "kotlinx-datetime-jvm", version.ref = "kotlinx-datetime" }
+jvm-sqldelight-runtime = { group = "app.cash.sqldelight", name = "runtime-jvm", version.ref = "sqldelight" }
 
 [plugins]
 
@@ -116,6 +120,7 @@ kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref 
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 koin-compiler = { id = "io.insert-koin.compiler.plugin", version.ref = "koin-plugin" }
+sqldelight = { id = "app.cash.sqldelight", version.ref = "sqldelight" }
 ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint-gradle" }
 
 # Minecraft loader plugins

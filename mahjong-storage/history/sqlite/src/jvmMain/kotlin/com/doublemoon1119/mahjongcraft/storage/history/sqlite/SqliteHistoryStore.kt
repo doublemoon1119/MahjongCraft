@@ -224,7 +224,7 @@ class SqliteHistoryStore private constructor(
         reasons.forEach { (matchId, reason) ->
             require(matchId.isNotBlank()) { "History match ID must not be blank" }
             require(reason.isNotBlank()) { "History prune reason must not be blank" }
-            if (HistoryTombstoneTable.selectAll().where { HistoryTombstoneTable.matchId eq matchId }.any()) return@forEach
+            if (isTombstoned(matchId)) return@forEach
             if (matchId !in eligible) return@forEach
             HistoryReplayTable.deleteWhere { HistoryReplayTable.matchId eq matchId }
             HistoryParticipantResultTable.deleteWhere { HistoryParticipantResultTable.matchId eq matchId }
@@ -236,11 +236,7 @@ class SqliteHistoryStore private constructor(
             HistoryRecordingStopTable.deleteWhere { HistoryRecordingStopTable.matchId eq matchId }
             HistoryTerminalTable.deleteWhere { HistoryTerminalTable.matchId eq matchId }
             HistoryMatchTable.deleteWhere { HistoryMatchTable.matchId eq matchId }
-            HistoryTombstoneTable.insert {
-                it[HistoryTombstoneTable.matchId] = matchId
-                it[HistoryTombstoneTable.prunedAtEpochMillis] = prunedAtEpochMillis
-                it[HistoryTombstoneTable.reason] = reason
-            }
+            historyDatabase.historyTombstoneQueries.insert(match_id = matchId, pruned_at_epoch_millis = prunedAtEpochMillis, reason = reason)
             count++
         }
         count

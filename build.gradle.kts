@@ -15,6 +15,7 @@ plugins {
     alias(libs.plugins.moddev.legacyforge) apply false
     alias(libs.plugins.moddev) apply false
     alias(libs.plugins.koin.compiler) apply false
+    alias(libs.plugins.sqldelight) apply false
 }
 
 group = "com.doublemoon1119.mahjongcraft"

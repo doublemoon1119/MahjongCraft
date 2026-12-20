@@ -15,6 +15,7 @@ import org.gradle.language.base.plugins.LifecycleBasePlugin
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jlleitschuh.gradle.ktlint.KtlintExtension
+import java.io.File
 
 /** 套用 MahjongCraft KMP module 的核心 Java baseline 與格式設定。 */
 class MahjongCraftKotlinMultiplatformPlugin : Plugin<Project> {
@@ -73,9 +74,23 @@ class MahjongCraftKotlinJvmPlugin : Plugin<Project> {
 /** 排除所有 convention 共用的 generated source。 */
 private fun Project.configureKtlint() {
     extensions.configure<KtlintExtension> {
-        filter { exclude("**/generated/**") }
+        filter {
+            exclude("**/generated/**")
+            // 產生器自己登記的 source 資料夾（例如 SQLDelight）本身就在 build/generated 底下，相對路徑看不到 generated。
+            exclude { element -> element.file.isGeneratedSource() }
+        }
     }
 }
+
+/**
+ * 是否為建置時產生、放在 `build/generated` 底下的原始碼。
+ *
+ * @return 產生的原始碼時為 `true`。
+ */
+private fun File.isGeneratedSource(): Boolean = invariantSeparatorsPath.contains(GENERATED_SOURCE_PATH)
+
+/** 建置時產生的原始碼所在的路徑片段。 */
+private const val GENERATED_SOURCE_PATH: String = "/build/generated/"
 
 /**
  * 套用 detekt，只執行共用設定檔明確啟用的規則，並註冊手動執行的 [DETEKT_ALL_TASK_NAME] 任務。
@@ -92,6 +107,7 @@ private fun Project.configureDetekt() {
         buildUponDefaultConfig.set(false)
         config.setFrom(rootProject.layout.projectDirectory.file(DETEKT_CONFIG_PATH))
     }
+    tasks.withType<Detekt>().configureEach { exclude { element -> element.file.isGeneratedSource() } }
     val typeResolvedDetektTasks = tasks.withType<Detekt>().matching { task ->
         task.name != PLAIN_DETEKT_TASK_NAME && !task.name.endsWith(SOURCE_SET_DETEKT_TASK_SUFFIX)
     }

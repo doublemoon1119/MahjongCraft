@@ -7,6 +7,7 @@ import org.gradle.api.Project
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.FileCollection
 import org.gradle.api.provider.Property
+import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.PathSensitive
@@ -20,6 +21,7 @@ import java.io.File
  * - 讀的是編譯後的 class 檔，Kotlin 推斷出的型別也算在內。只看模組自己的套件，其他模組的型別不算。
  * - 同一個功能的開放層級子套件 `internal`、`platform` 與上層套件算同一個套件（見 [featurePackage]），三者之間
  *   互用不算循環；跨功能時照常計算。
+ * - [generatedPackages] 列出的產生程式碼套件不計入，例如 SQLDelight 產生的實作套件與它的上層套件互相引用。
  * - 任何循環中的相依都會失敗。
  */
 abstract class VerifyPackageCyclesTask : DefaultTask() {
@@ -27,6 +29,10 @@ abstract class VerifyPackageCyclesTask : DefaultTask() {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val classesDirectories: ConfigurableFileCollection
+
+    /** 不計入檢查的產生程式碼套件，以點分隔；預設沒有。 */
+    @get:Input
+    abstract val generatedPackages: SetProperty<String>
 
     /** 失敗訊息使用的專案路徑。 */
     @get:Input
@@ -38,16 +44,9 @@ abstract class VerifyPackageCyclesTask : DefaultTask() {
         val classFiles = classesDirectories.files.filter(File::isDirectory).flatMap { dir ->
             dir.walkTopDown().filter { it.isFile && it.extension == "class" }.map { it.relativeTo(dir).invariantSeparatorsPath to it }.toList()
         }
-        val ownPackages = classFiles.mapTo(mutableSetOf()) { (path, _) -> path.substringBeforeLast('/', "") }
-        val dependencies = mutableMapOf<String, MutableSet<String>>()
-        classFiles.forEach { (path, file) ->
-            val from = featurePackage(path.substringBeforeLast('/', ""))
-            referencedTypes(file.readBytes()).forEach { type ->
-                val target = type.substringBeforeLast('/', "")
-                val to = featurePackage(target)
-                if (to != from && target in ownPackages) dependencies.getOrPut(from) { mutableSetOf() } += to
-            }
-        }
+        val skipped = generatedPackages.get().mapTo(mutableSetOf()) { it.replace('.', '/') }
+        val classes = classFiles.associate { (path, file) -> path to referencedTypes(file.readBytes()) }
+        val dependencies = ownPackageDependencies(classes, skipped)
         val cyclic = cyclicPackageEdges(dependencies).mapTo(sortedSetOf()) { (from, to) -> packageEdge(from, to) }
         if (cyclic.isEmpty()) return
         val path = projectPath.get()
@@ -59,6 +58,31 @@ abstract class VerifyPackageCyclesTask : DefaultTask() {
             },
         )
     }
+}
+
+/**
+ * 整理模組自己的套件之間的直接相依。
+ *
+ * @param classes 每個 class 檔的相對路徑（JVM 內部名稱加 `.class`）與它引用的型別。
+ * @param generatedPackages 不計入的產生程式碼套件，JVM 內部名稱；只排除完全相同的套件，子套件照常計算。
+ * @return 每個功能套件直接用到的其他功能套件；只算 [classes] 裡出現、且不在 [generatedPackages] 的套件。
+ */
+internal fun ownPackageDependencies(
+    classes: Map<String, Collection<String>>,
+    generatedPackages: Set<String> = emptySet(),
+): Map<String, Set<String>> {
+    val counted = classes.filterKeys { it.substringBeforeLast('/', "") !in generatedPackages }
+    val ownPackages = counted.keys.mapTo(mutableSetOf()) { it.substringBeforeLast('/', "") }
+    val dependencies = mutableMapOf<String, MutableSet<String>>()
+    counted.forEach { (path, types) ->
+        val from = featurePackage(path.substringBeforeLast('/', ""))
+        types.forEach { type ->
+            val target = type.substringBeforeLast('/', "")
+            val to = featurePackage(target)
+            if (to != from && target in ownPackages) dependencies.getOrPut(from) { mutableSetOf() } += to
+        }
+    }
+    return dependencies
 }
 
 /**
@@ -154,6 +178,7 @@ internal fun Project.registerPackageCycleCheck(mainClasses: () -> FileCollection
         description = "Verifies that the module's packages do not depend on each other in a cycle."
         classesDirectories.from(provider { mainClasses() })
         projectPath.set(projectPathValue)
+        generatedPackages.convention(emptySet())
     }
     tasks.named("check").configure { dependsOn(verify) }
 }

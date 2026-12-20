@@ -86,6 +86,8 @@ abstract class MinecraftModLibrariesExtension(private val project: Project) {
             "exposed-core",
             "exposed-jdbc",
             "sqlite-jdbc",
+            "jvm-sqldelight-runtime",
+            "sqldelight-jdbc-driver",
         )
     }
 }
