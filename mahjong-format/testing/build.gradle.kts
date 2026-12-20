@@ -13,6 +13,10 @@ kotlin {
             // 格式快照只給測試原始碼使用，正式程式不得依賴這個模組。
             api(libs.kotlinx.serialization.json)
             implementation(libs.kotlinx.io)
+            api(project(":mahjong-format:mahjong-format-persistence"))
+            api(project(":mahjong-format:mahjong-format-protocol"))
+            implementation(project(":mahjong-logic:mahjong-logic"))
+            implementation(project(":mahjong-flow:mahjong-flow-common"))
         }
 
         commonTest.dependencies {

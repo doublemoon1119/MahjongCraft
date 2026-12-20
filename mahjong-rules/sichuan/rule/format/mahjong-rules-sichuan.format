@@ -1,0 +1,163 @@
+## network registrations
+componentViews/mahjongcraft:sichuan/player_view/passed_win_fan -> mahjongcraft:sichuan/player_view/passed_win_fan
+componentViews/mahjongcraft:sichuan/player_view/void_suit -> mahjongcraft:sichuan/player_view/void_suit
+exhaustiveDrawReason/mahjongcraft:sichuan/exhaustive_draw_reason/normal -> mahjongcraft:sichuan/exhaustive_draw_reason/normal
+gameLength/mahjongcraft:sichuan/game_length -> mahjongcraft:sichuan/game_length
+ruleConfig/mahjongcraft:sichuan/rule_config -> mahjongcraft:sichuan/rule_config
+scoreConfig/mahjongcraft:sichuan/score_config -> mahjongcraft:sichuan/score_config
+
+## network types
+roots: mahjongcraft:sichuan/exhaustive_draw_reason/normal, mahjongcraft:sichuan/game_length, mahjongcraft:sichuan/player_view/passed_win_fan, mahjongcraft:sichuan/player_view/void_suit, mahjongcraft:sichuan/rule_config, mahjongcraft:sichuan/score_config
+ENUM com.doublemoon1119.mahjongcraft.format.protocol.rule.RonResolutionDto
+  NEAREST_WINNER
+  ALL_WINNERS
+  ABORTIVE_DRAW
+ENUM com.doublemoon1119.mahjongcraft.rules.sichuan.format.protocol.SichuanAfterWinDto
+  BLOOD_BATTLE
+  BLOOD_FLOW
+  ROUND_ENDS
+ENUM com.doublemoon1119.mahjongcraft.rules.sichuan.format.protocol.SichuanExchangeDirectionDto
+  RANDOM
+  NEXT_PLAYER
+  OPPOSITE_PLAYER
+  PREVIOUS_PLAYER
+ENUM com.doublemoon1119.mahjongcraft.rules.sichuan.format.protocol.SichuanSelfDrawBonusDto
+  ADD_BASE
+  ADD_FAN
+ENUM com.doublemoon1119.mahjongcraft.rules.sichuan.format.protocol.SichuanSuitDto
+  CHARACTER
+  DOT
+  BAMBOO
+OBJECT mahjongcraft:sichuan/exhaustive_draw_reason/normal
+CLASS mahjongcraft:sichuan/game_length
+  totalRounds: kotlin.Int
+CLASS mahjongcraft:sichuan/player_view/passed_win_fan
+  fan: kotlin.Int
+CLASS mahjongcraft:sichuan/player_view/void_suit
+  suit: com.doublemoon1119.mahjongcraft.rules.sichuan.format.protocol.SichuanSuitDto
+CLASS mahjongcraft:sichuan/rule_config
+  exchangeThree: kotlin.Boolean
+  afterWin: com.doublemoon1119.mahjongcraft.rules.sichuan.format.protocol.SichuanAfterWinDto
+  voidSuit: kotlin.Boolean
+  sevenPairs: kotlin.Boolean
+  heavenlyAndEarthlyWins: kotlin.Boolean
+  exchangeDirection: com.doublemoon1119.mahjongcraft.rules.sichuan.format.protocol.SichuanExchangeDirectionDto
+  kanTransfer: kotlin.Boolean
+  kanRefundWhenNotReady: kotlin.Boolean
+  flowerPigCheck: kotlin.Boolean
+  notReadyCheck: kotlin.Boolean
+  passedWinRestriction: kotlin.Boolean
+  freeDiscardAfterWin: kotlin.Boolean
+  minimumWinConstraint: kotlin.Int
+  scoreConfig: mahjongcraft:sichuan/score_config
+  gameLength: mahjongcraft:sichuan/game_length
+  multiRonPolicy: multi_ron_policy
+CLASS mahjongcraft:sichuan/score_config
+  baseScore: kotlin.Int
+  fanCap: kotlin.Int
+  selfDrawBonus: com.doublemoon1119.mahjongcraft.rules.sichuan.format.protocol.SichuanSelfDrawBonusDto
+  initialScore: kotlin.Int
+CLASS multi_ron_policy
+  doubleRonResolution: com.doublemoon1119.mahjongcraft.format.protocol.rule.RonResolutionDto
+  tripleRonResolution: com.doublemoon1119.mahjongcraft.format.protocol.rule.RonResolutionDto
+
+## persistence registrations
+components/mahjongcraft:sichuan/player/passed_win_fan -> sichuan_passed_win_fan
+components/mahjongcraft:sichuan/player/void_suit -> sichuan_void_suit
+components/mahjongcraft:sichuan/table/kan_payments -> sichuan_kan_payments
+components/mahjongcraft:sichuan/table/next_dealer -> sichuan_next_dealer
+discardPiles/mahjongcraft:sichuan/discard_pile -> sichuan_discard_pile (compact in replay)
+exhaustiveDrawReasons/mahjongcraft:sichuan/exhaustive_draw/normal -> sichuan_normal_exhaustive_draw
+ruleConfigs/mahjongcraft:sichuan/rule_config -> sichuan_rule_config (compact in replay)
+
+## persistence types
+roots: sichuan_discard_pile, sichuan_kan_payments, sichuan_next_dealer, sichuan_normal_exhaustive_draw, sichuan_passed_win_fan, sichuan_rule_config, sichuan_void_suit
+ENUM com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0.RonResolutionPersistenceDto
+  NEAREST_WINNER
+  ALL_WINNERS
+  ABORTIVE_DRAW
+ENUM com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.HonorPersistenceValue
+  EAST
+  SOUTH
+  WEST
+  NORTH
+  RED
+  GREEN
+  WHITE
+ENUM com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.SuitPersistenceDto
+  CHARACTER
+  DOT
+  BAMBOO
+ENUM com.doublemoon1119.mahjongcraft.rules.sichuan.format.persistence.SichuanAfterWinPersistenceDto
+  BLOOD_BATTLE
+  BLOOD_FLOW
+  ROUND_ENDS
+ENUM com.doublemoon1119.mahjongcraft.rules.sichuan.format.persistence.SichuanExchangeDirectionPersistenceDto
+  RANDOM
+  NEXT_PLAYER
+  OPPOSITE_PLAYER
+  PREVIOUS_PLAYER
+ENUM com.doublemoon1119.mahjongcraft.rules.sichuan.format.persistence.SichuanSelfDrawBonusPersistenceDto
+  ADD_BASE
+  ADD_FAN
+CLASS discard_entry
+  tile: identified_tile
+  isTaken: kotlin.Boolean
+  components: List<typed>
+CLASS extension
+  typeId: kotlin.String
+CLASS honor
+  value: com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.HonorPersistenceValue
+CLASS identified_tile
+  id: kotlin.String
+  tile: tile
+  components: List<typed>
+SEALED kotlinx.serialization.json.JsonElement
+CLASS multi_ron_policy
+  doubleRonResolution: com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0.RonResolutionPersistenceDto
+  tripleRonResolution: com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0.RonResolutionPersistenceDto
+CLASS numeric
+  suit: com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.SuitPersistenceDto
+  value: kotlin.Int
+CLASS sichuan_discard_pile
+  entries: List<discard_entry>
+CLASS sichuan_kan_payment
+  receiverId: kotlin.String
+  kanTileId: kotlin.String
+  paymentsByPlayerId: Map<kotlin.String, kotlin.Int>
+CLASS sichuan_kan_payments
+  payments: List<sichuan_kan_payment>
+CLASS sichuan_next_dealer
+  playerId: kotlin.String
+OBJECT sichuan_normal_exhaustive_draw
+CLASS sichuan_passed_win_fan
+  fan: kotlin.Int
+CLASS sichuan_rule_config
+  exchangeThree: kotlin.Boolean
+  afterWin: com.doublemoon1119.mahjongcraft.rules.sichuan.format.persistence.SichuanAfterWinPersistenceDto
+  voidSuit: kotlin.Boolean
+  sevenPairs: kotlin.Boolean
+  heavenlyAndEarthlyWins: kotlin.Boolean
+  exchangeDirection: com.doublemoon1119.mahjongcraft.rules.sichuan.format.persistence.SichuanExchangeDirectionPersistenceDto
+  kanTransfer: kotlin.Boolean
+  kanRefundWhenNotReady: kotlin.Boolean
+  flowerPigCheck: kotlin.Boolean
+  notReadyCheck: kotlin.Boolean
+  passedWinRestriction: kotlin.Boolean
+  freeDiscardAfterWin: kotlin.Boolean
+  minimumWinConstraint: kotlin.Int
+  baseScore: kotlin.Int
+  fanCap: kotlin.Int
+  selfDrawBonus: com.doublemoon1119.mahjongcraft.rules.sichuan.format.persistence.SichuanSelfDrawBonusPersistenceDto
+  initialScore: kotlin.Int
+  totalRounds: kotlin.Int
+  multiRonPolicy: multi_ron_policy
+CLASS sichuan_void_suit
+  suit: com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.SuitPersistenceDto
+SEALED tile
+  | extension
+  | honor
+  | numeric
+CLASS typed
+  typeKey: kotlin.String
+  payload: Map<kotlin.String, kotlinx.serialization.json.JsonElement>
