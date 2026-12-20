@@ -41,7 +41,7 @@ object MahjongTables {
      * @return 互動的結果：
      * - [InteractionResult.SUCCESS]：在客戶端呼叫，或伺服器已找到桌子並交給房間服務開啟畫面；房間服務依目前狀態決定是否送出畫面。
      * - [InteractionResult.PASS]：方塊所在的存檔還沒開好、正在關閉或已經關閉，沒有處理。
-     * - [InteractionResult.FAIL]：方塊不屬於可用的桌子。
+     * - [InteractionResult.FAIL]：方塊不屬於可用的桌子，包含存檔資料讀不懂的桌子。
      * @throws IllegalStateException 伺服器端呼叫時，MahjongCraft 還沒完成初始化。
      */
     fun interact(
@@ -60,6 +60,10 @@ object MahjongTables {
         val serverPlayer = player as? ServerPlayer ?: return InteractionResult.FAIL
         val structure = state.block as? MahjongTableStructureBlock ?: return InteractionResult.FAIL
         val controllerPos = structure.mahjongTableControllerPos(world, pos, state) ?: return InteractionResult.FAIL
+        if (MahjongTableLookup.isUnreadable(world, controllerPos)) {
+            logger.warn("Rejected interaction with Mahjong table block at {}: the controller at {} has unreadable data", pos, controllerPos)
+            return InteractionResult.FAIL
+        }
         val table = MahjongTableLookup.find(world, controllerPos)
         if (table == null) {
             logger.warn("Rejected interaction with Mahjong table block at {}: no controller at {}", pos, controllerPos)

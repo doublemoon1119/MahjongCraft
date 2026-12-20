@@ -53,6 +53,20 @@ class MahjongTableControllerState(
         private set
 
     /**
+     * 存檔中的 MahjongCraft 資料讀不懂時保留的原始內容，由 MahjongCraft 原樣寫回存檔。資料可用時為 null。
+     *
+     * 例如較新版本寫入的資料：這一版讀不懂，但再用新版開啟時仍可讀取。
+     */
+    @MahjongCraftPlatformApi
+    @get:JvmSynthetic
+    var unreadableData: Any? = null
+        private set
+
+    /** 存檔中的 MahjongCraft 資料讀不懂。這樣的桌子不參加對局，也不會被當成已經消失的桌子清除對局資料。 */
+    val isUnreadable: Boolean
+        get() = unreadableData != null
+
+    /**
      * 開始呈現 [matchId] 這一場。
      *
      * - 與目前呈現的場次不同時，改記這一場並清除所有時間軸，舊場排定的等待不延續到新場。
@@ -146,7 +160,7 @@ class MahjongTableControllerState(
     }
 
     /**
-     * 以存檔內容還原狀態，不通知方塊實體存檔，但會呼叫 [busyObserver]。
+     * 以存檔內容還原狀態並清除讀不懂的標記，不通知方塊實體存檔，但會呼叫 [busyObserver]。
      *
      * @param tableId 存檔中的桌子 ID。null 表示存檔沒有可用的 ID，保留目前的 ID。
      * @param presentationBusyUntilGameTime 存檔中的整桌呈現期限。
@@ -165,6 +179,18 @@ class MahjongTableControllerState(
         this.presentationBusyUntilGameTime = presentationBusyUntilGameTime
         this.continuingWinPresentationBusyUntilGameTime = continuingWinPresentationBusyUntilGameTime
         this.presentedMatchId = presentedMatchId
+        unreadableData = null
         busyObserver?.invoke()
+    }
+
+    /**
+     * 存檔中的資料讀不懂時保留原始內容，不通知方塊實體存檔。其他狀態維持原樣。
+     *
+     * @param original 原樣寫回存檔的內容。
+     */
+    @MahjongCraftPlatformApi
+    @JvmSynthetic
+    fun keepUnreadable(original: Any) {
+        unreadableData = original
     }
 }

@@ -35,7 +35,7 @@ internal class LocatedMahjongTable(
         get() = controller.mahjongTableFacing
 }
 
-/** 依控制點介面辨識麻將桌，不依賴具體方塊類別。 */
+/** 依控制點介面辨識麻將桌，不依賴具體方塊類別。存檔資料讀不懂的桌子不算可用的桌子，見 [MahjongTableControllerState.isUnreadable]。 */
 internal object MahjongTableLookup {
     /**
      * 查詢指定位置的麻將桌控制點。
@@ -43,7 +43,7 @@ internal object MahjongTableLookup {
      * @param world 查詢的世界。
      * @param controllerPos 控制方塊位置。
      * @param expectedTableId 預期的桌子 ID。null 時不比對。
-     * @return 位置上的方塊實體是控制點且 ID 相符時回傳桌子，否則為 null。
+     * @return 位置上的方塊實體是資料可用的控制點且 ID 相符時回傳桌子，否則為 null。
      */
     fun find(
         world: BlockGetter,
@@ -56,14 +56,24 @@ internal object MahjongTableLookup {
      *
      * @param blockEntity 要辨識的方塊實體。
      * @param expectedTableId 預期的桌子 ID。null 時不比對。
-     * @return 方塊實體是控制點且 ID 相符時回傳桌子，否則為 null。
+     * @return 方塊實體是資料可用的控制點且 ID 相符時回傳桌子，否則為 null。
      */
     fun of(
         blockEntity: BlockEntity,
         expectedTableId: Uuid? = null,
     ): LocatedMahjongTable? {
         val controller = blockEntity as? MahjongTableController ?: return null
+        if (controller.mahjongTableState.isUnreadable) return null
         if (expectedTableId != null && controller.mahjongTableState.tableId != expectedTableId) return null
         return LocatedMahjongTable(blockEntity, controller)
     }
+
+    /**
+     * 查詢指定位置的控制點是否存檔資料讀不懂。
+     *
+     * @param world 查詢的世界。
+     * @param controllerPos 控制方塊位置。
+     * @return 位置上是控制點且資料讀不懂時為 true。
+     */
+    fun isUnreadable(world: BlockGetter, controllerPos: BlockPos): Boolean = (world.getBlockEntity(controllerPos) as? MahjongTableController)?.mahjongTableState?.isUnreadable == true
 }
