@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.ActionTimeControl
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundPlayerActivity
@@ -14,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
+import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.GameAbortHandler
@@ -27,6 +29,11 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisio
 import com.doublemoon1119.mahjongcraft.flow.server.game.start.RoundStartAutoResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.start.RoundStartUntimedResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.start.singleResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateFailureReporter
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
+import com.doublemoon1119.mahjongcraft.flow.server.state.CommitCallback
+import com.doublemoon1119.mahjongcraft.flow.server.state.result.MatchResultFactSink
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
@@ -51,10 +58,13 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableState
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.flow.server.emptyRuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlin.test.Test
@@ -716,6 +726,128 @@ class AdvanceRoundUseCaseTest {
         )
         assertEquals(table, fixtures.gameRepo.getTableState(gameId), "Repository should not have been mutated either.")
     }
+
+    /**
+     * 經由權威儲存區結束整場，寫入被採用之後呼叫端才被取消：
+     *
+     * - 終局事實已在採用時登記，對局保存終局結果；
+     * - 整場結算仍在交易鎖釋放後交給呈現。
+     */
+    @Test
+    fun `a final write adopted before cancellation still registers the result and hands off the settlement`() = runTest {
+        val fixtures = Fixtures()
+        val store = storeWithCompletedOneGameMatch(fixtures)
+        val matchId = checkNotNull(store.getGame(gameId)).matchId
+        val captured = mutableListOf<Uuid>()
+        lateinit var writer: Job
+        store.setMatchResultFactSink(
+            sink = object : MatchResultFactSink {
+                override fun capture(venueId: Uuid, game: Game): Any {
+                    captured += game.matchId
+                    writer.cancel()
+                    return Unit
+                }
+
+                override fun available() = Unit
+            },
+        )
+        val useCase = storeBackedUseCase(fixtures, store, fixtures.presentationPublisher)
+
+        writer = launch { useCase(checkNotNull(store.getGame(gameId))) }
+        writer.join()
+
+        assertTrue(writer.isCancelled)
+        assertEquals(listOf(matchId), captured)
+        assertEquals(matchId, store.oldestPendingMatchResult(gameId)?.result?.matchId)
+        assertEquals(matchId, store.getGame(gameId)?.matchResult?.matchId)
+        assertEquals(
+            expected = listOf(matchId),
+            actual = fixtures.presentationPublisher.getPresentedMatches(gameId).filter { it.operation == "publishMatchSettlement" }.map { it.matchId },
+        )
+    }
+
+    /** 經由權威儲存區結束整場時呈現拒絕整場結算：寫入照樣完成，終局事實已登記，拒絕回報為鎖釋放後動作的失敗。 */
+    @Test
+    fun `a refused match settlement presentation keeps the final write and its result`() = runTest {
+        val fixtures = Fixtures()
+        val failures = mutableListOf<CommitCallback>()
+        val store = storeWithCompletedOneGameMatch(
+            fixtures = fixtures,
+            failureReporter = object : AuthoritativeStateFailureReporter {
+                override fun onHistoryRecordingFailed(matchId: Uuid, failure: Throwable) = Unit
+
+                override fun onHistoryTableChangeUnavailable(matchId: Uuid, failure: Throwable) = Unit
+
+                override fun onCommitCallbackFailed(callback: CommitCallback, failure: Throwable) {
+                    failures += callback
+                }
+            },
+        )
+        store.setMatchResultFactSink(
+            sink = object : MatchResultFactSink {
+                override fun capture(venueId: Uuid, game: Game): Any = Unit
+
+                override fun available() = Unit
+            },
+        )
+        val refusing = object : GamePresentationPublisher by fixtures.presentationPublisher {
+            override fun publishMatchSettlement(gameId: Uuid, matchId: Uuid, request: MatchSettlementPresentationRequest): Unit = throw IllegalStateException("presentation queue refused")
+        }
+
+        val result = storeBackedUseCase(fixtures, store, refusing)(checkNotNull(store.getGame(gameId)))
+
+        assertTrue(assertIs<Outcome.Success<AdvanceRoundUseCase.AdvanceRoundResult>>(result).value.isMatchOver)
+        assertEquals(listOf(CommitCallback.AFTER_RELEASED), failures)
+        assertNotNull(store.oldestPendingMatchResult(gameId))
+        assertNotNull(store.getGame(gameId)?.matchResult)
+    }
+
+    /**
+     * 建立一場已完成最後一局、等待換局的對局，放進新的權威儲存區。
+     *
+     * @param fixtures 建立對局的測試環境。
+     * @param failureReporter 儲存區回報失敗的對象。
+     * @return 保存這場對局的權威儲存區。
+     */
+    private suspend fun storeWithCompletedOneGameMatch(
+        fixtures: Fixtures,
+        failureReporter: AuthoritativeStateFailureReporter = AuthoritativeStateFailureReporter.NONE,
+    ): AuthoritativeStateStore {
+        fixtures.setCompletedState(
+            tableState = FakeRiichiTableStateFactory.create(
+                id = gameId,
+                players = Wind.entries.map { FakeMahjongPlayerFactory.create(it) },
+                config = RiichiRuleConfig(gameLength = RiichiGameLength.OneGame),
+                roundNumber = 1,
+                comboCount = 0,
+                prevalentWind = Wind.EAST,
+            ),
+        )
+        val game = checkNotNull(fixtures.gameRepo.peekGame(gameId))
+        val store = AuthoritativeStateStore(failureReporter = failureReporter)
+        store.update { state -> AuthoritativeStateUpdate(state.copy(games = state.games + (gameId to game)), Unit) }
+        return store
+    }
+
+    /**
+     * 以權威儲存區與正式的對局倉庫建立換局用例。
+     *
+     * @param fixtures 提供規則模組與其他元件的測試環境。
+     * @param store 權威儲存區。
+     * @param presentationPublisher 呈現層。
+     * @return 換局用例。
+     */
+    private fun storeBackedUseCase(fixtures: Fixtures, store: AuthoritativeStateStore, presentationPublisher: GamePresentationPublisher) = AdvanceRoundUseCase(
+        gameRepository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry),
+        moduleRegistry = fixtures.moduleRegistry,
+        handSortPreferenceStore = fixtures.handSortPreferenceStore,
+        presentationPublisher = presentationPublisher,
+        componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
+        resolverRegistry = emptyRuleDecisionResolverRegistry(),
+        abortGameHandler = GameAbortHandler { _, _, _ -> false },
+        absenceSettings = MatchAbsenceSettings.DISABLED,
+        failurePolicy = ExtensionFailurePolicy.Default,
+    )
 
     /**
      * 驗證連續無人主動操作的局數到達設定時，以 [BuiltInMatchEndReasonIds.PLAYERS_INACTIVE] 正常終局並保留成績。
