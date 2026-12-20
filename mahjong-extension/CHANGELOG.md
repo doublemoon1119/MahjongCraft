@@ -12,3 +12,4 @@ Changes to the MahjongCraft extension API. The rules for versions and for this f
 ### Added
 
 - First published release.
+- `MahjongExtensionRegistrationException.extensionId` names the extension that failed to register.

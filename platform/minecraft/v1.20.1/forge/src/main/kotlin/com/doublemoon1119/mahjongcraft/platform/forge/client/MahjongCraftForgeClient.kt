@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.forge.client
 
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.platform.forge.MahjongCraftForge
 import com.doublemoon1119.mahjongcraft.platform.forge.client.loader.ForgeBakedModelLookup
 import com.doublemoon1119.mahjongcraft.platform.forge.client.loader.ForgeClientEvents
@@ -89,7 +90,7 @@ internal object MahjongCraftForgeClient {
      */
     private fun start(registrar: ForgeClientRegistrar) {
         val koin = GlobalContext.get()
-        NativeMahjongClientExtensionBootstrap.registerAndReport(koin, ForgeExtensionDiscovery.discoverClient(), logger)
+        NativeMahjongClientExtensionBootstrap.registerAndReport(koin, ForgeExtensionDiscovery.discoverClient(koin.get<ExtensionFailurePolicy>()), logger)
         MahjongCraftClientBootstrap(koin = koin, events = ForgeClientEvents, registrar = registrar).initialize()
     }
 }

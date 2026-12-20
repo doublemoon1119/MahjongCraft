@@ -411,7 +411,12 @@ core extension behavior through one adapter. For example, see the Minecraft guid
 - Preserve dependency boundaries rather than adding cross-layer dependencies merely to share report classes.
   Cross-module bootstrap entry points remain public when callers require them; module-local implementation
   details stay internal.
-- Bootstrap is one-shot. Failure aborts startup; earlier writes or previously completed layers are not rolled
+- Loaders load each declared third-party extension on its own. An extension whose class is missing, does not
+  implement the declared type, cannot be linked or fails to construct is skipped with one error log naming the
+  extension and the mod that declared it; the other extensions and the game continue. Failures the
+  `ExtensionFailurePolicy` does not isolate are rethrown.
+- Bootstrap is one-shot. A loaded extension whose registration callback fails still aborts startup, and the
+  log names the mod that declared it. Failure aborts startup; earlier writes or previously completed layers are not rolled
   back, and partially initialized registries must not be reused for retry. Tests cover invalid and duplicate
   IDs, callback order, no-op sources, snapshot differences, shared instances, and successful or failed
   freeze paths.

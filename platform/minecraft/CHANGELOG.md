@@ -16,3 +16,11 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 用戶端與伺服器必須使用相同的 MahjongCraft 版本，版本不同時連線會被拒絕。
 
 ### Deprecated
+
+### Added
+
+- A MahjongCraft extension from a third-party add-on that cannot be loaded, for example because its file is
+  incomplete or it is not compatible with the current MahjongCraft, is skipped with an error in the log; the game
+  and the other extensions keep running.
+- 第三方附加模組的 MahjongCraft 擴充如果無法載入（例如檔案不完整，或與目前的 MahjongCraft 不相容），會被跳過並寫入錯誤記錄，
+  遊戲與其他擴充照常執行。

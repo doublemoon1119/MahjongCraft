@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.fabric.client
 
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.platform.fabric.client.loader.FabricBakedModelLookup
 import com.doublemoon1119.mahjongcraft.platform.fabric.client.loader.FabricClientConnectionVersionCheck
 import com.doublemoon1119.mahjongcraft.platform.fabric.client.loader.FabricClientEvents
@@ -25,7 +26,7 @@ class MahjongCraftModClient : ClientModInitializer {
         ClientModels.install(FabricBakedModelLookup)
         val koin = GlobalContext.get()
         FabricClientConnectionVersionCheck.register(koin.get<ReportedClientVersion>())
-        NativeMahjongClientExtensionBootstrap.registerAndReport(koin, FabricExtensionDiscovery.discoverClient(), logger)
+        NativeMahjongClientExtensionBootstrap.registerAndReport(koin, FabricExtensionDiscovery.discoverClient(koin.get<ExtensionFailurePolicy>()), logger)
         MahjongCraftClientBootstrap(koin = koin, events = FabricClientEvents, registrar = FabricClientRegistrar).initialize()
     }
 }

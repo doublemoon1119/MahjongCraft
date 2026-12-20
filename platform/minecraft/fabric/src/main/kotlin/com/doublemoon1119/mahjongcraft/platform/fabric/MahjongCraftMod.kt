@@ -39,7 +39,7 @@ class MahjongCraftMod : ModInitializer {
             nativeRegistries = koin.get<NativeExtensionRegistries>(),
             mahjongStoolSeatProvider = koin.get<MahjongStoolSeatProvider>(),
             failurePolicy = koin.get<ExtensionFailurePolicy>(),
-            extensions = FabricExtensionDiscovery.discover(),
+            extensions = FabricExtensionDiscovery.discover(koin.get<ExtensionFailurePolicy>()),
         )
         MahjongCraftBootstrap(koin = koin, events = FabricServerEvents, registrar = FabricModRegistrar).initialize(developmentTools)
     }
