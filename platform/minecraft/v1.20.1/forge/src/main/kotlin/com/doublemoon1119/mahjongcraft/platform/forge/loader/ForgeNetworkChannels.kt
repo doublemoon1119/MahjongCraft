@@ -12,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 internal object ForgeNetworkChannels {
     /** 頻道的協定版本。雙方都安裝本 mod 時必須相同。 */
-    private const val PROTOCOL_VERSION = "1"
+    internal const val PROTOCOL_VERSION = "1"
 
     /** 已建立的頻道。 */
     private val channels = ConcurrentHashMap<ResourceLocation, EventNetworkChannel>()

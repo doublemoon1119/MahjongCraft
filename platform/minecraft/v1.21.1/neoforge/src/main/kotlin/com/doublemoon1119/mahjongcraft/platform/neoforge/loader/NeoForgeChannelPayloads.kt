@@ -22,7 +22,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 internal object NeoForgeChannelPayloads {
     /** 封包協定的版本。兩端版本不同時 NeoForge 拒絕連線。 */
-    private const val PROTOCOL_VERSION = "1"
+    internal const val PROTOCOL_VERSION = "1"
 
     /** 宣告的頻道與方向，依宣告順序排列。 */
     private val declared = ConcurrentHashMap<ResourceLocation, Declaration>()
@@ -36,6 +36,17 @@ internal object NeoForgeChannelPayloads {
     /** NeoForge 是否已登記過封包；之後宣告的頻道無法使用。 */
     @Volatile
     private var registered = false
+
+    /**
+     * 頻道封包的編碼方式：封包內容就是頻道自己的位元組，不加長度或其他前綴。
+     *
+     * @param type 頻道的封包型別。
+     * @return 讀寫封包內容的 codec。
+     */
+    internal fun codec(type: CustomPacketPayload.Type<ChannelPayload>): StreamCodec<RegistryFriendlyByteBuf, ChannelPayload> = StreamCodec.of(
+        { buf, payload -> buf.writeBytes(payload.bytes) },
+        { buf -> ChannelPayload(type, ByteArray(buf.readableBytes()).also(buf::readBytes)) },
+    )
 
     /**
      * 接上本 mod 的事件匯流排，在 NeoForge 登記封包時登記所有宣告的頻道。
@@ -100,10 +111,7 @@ internal object NeoForgeChannelPayloads {
         registered = true
         val registrar = event.registrar(PROTOCOL_VERSION).optional()
         declared.values.forEach { declaration ->
-            val codec = StreamCodec.of<RegistryFriendlyByteBuf, ChannelPayload>(
-                { buf, payload -> buf.writeBytes(payload.bytes) },
-                { buf -> ChannelPayload(declaration.type, ByteArray(buf.readableBytes()).also(buf::readBytes)) },
-            )
+            val codec = codec(declaration.type)
             val id = declaration.type.id()
             when (declaration.direction) {
                 ChannelDirection.TO_CLIENT -> registrar.playToClient(declaration.type, codec) { payload, context ->

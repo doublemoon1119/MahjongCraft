@@ -83,9 +83,9 @@ class BuiltInRuleExtensionsRegistrationTest {
         assertTrue(sources.drop(1).all { it.ids(CoreExtensionRegistrationCategoryIds.AI_STRATEGY).isEmpty() })
     }
 
-    /** 日麻的規則狀態、擴充動作、對手模型與結算整合都登記在日麻名下，台麻只登記自己的規則設定與牌河。 */
+    /** 日麻的規則狀態、擴充動作、對手模型與結算整合都登記在日麻名下，台麻與四川麻將只登記自己的格式。 */
     @Test
-    fun `riichi integrations stay with riichi and taiwan registers only its own formats`() {
+    fun `riichi integrations stay with riichi and taiwan and sichuan register only their own formats`() {
         val registries = registries()
         val sources = MahjongExtensionBootstrap.registerAndFreeze(ruleExtensions, registries, failurePolicy = ExtensionFailurePolicy.Default)
         val riichi = sources[1]
@@ -116,6 +116,11 @@ class BuiltInRuleExtensionsRegistrationTest {
         )
         assertTrue(taiwan.ids("mahjongcraft:persistence_dto").all { "taiwan" in it })
         assertTrue(taiwan.ids("mahjongcraft:network_dto").all { "taiwan" in it })
+        val sichuan = sources[3]
+        listOf("mahjongcraft:persistence_dto", "mahjongcraft:network_dto").forEach { categoryId ->
+            val ids = sichuan.ids(categoryId)
+            assertTrue(ids.isNotEmpty() && ids.all { "sichuan" in it }, "Sichuan should register only its own $categoryId entries: $ids")
+        }
     }
 
     /** 日麻與台麻都有一局、東風戰、半莊與一般流局；兩者的封包格式以各自的命名空間名稱登記，同時載入不衝突。 */
