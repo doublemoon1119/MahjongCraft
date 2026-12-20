@@ -59,6 +59,52 @@ class MinecraftDevModsTest {
         assertTrue(result.output.contains("dev runtime: [example:modmenu:1]"), result.output)
     }
 
+    /**
+     * 共用 Minecraft 模組與載入器模組帶型別解析的 detekt 任務，都排進整個建置共用的同一個單一名額；不檢查型別的任務不排隊。
+     */
+    @Test
+    fun `minecraft modules queue type resolved detekt tasks`() = withFixture { root ->
+        val settings = root.resolve("settings.gradle")
+        settings.writeText(
+            settings.readText()
+                .replace("include(\":debug\")", "include(\":debug\")\ninclude(\":shared\")\nproject(\":shared\").projectDir = file(\"platform/v1.20.1/mod\")")
+                .replace("[\":loader\": 17, \":debug\": 17]", "[\":loader\": 17, \":debug\": 17, \":shared\": 17]"),
+        )
+        val printQueue = """
+            def queue = gradle.sharedServices.registrations.getByName("detektTypeResolution")
+            def limit = queue.maxParallelUsages
+            def queued = provider {
+                ["detektMain", "detektTest", "detekt", "detektMainSourceSet"].collect { name ->
+                    name + "=" + tasks.named(name).get().requiredServices.isServiceRequired(queue.service)
+                }
+            }
+            tasks.register("printDetektQueue") {
+                def listed = queued
+                doLast {
+                    println(path + " detekt queue limit: " + limit.get())
+                    println(path + " detekt queued: " + listed.get())
+                }
+            }
+        """.trimIndent() + "\n"
+        root.resolve("platform/v1.20.1/fabric-debug/build.gradle").appendText(printQueue)
+        root.resolve("platform/v1.20.1/mod/build.gradle").apply {
+            parentFile.mkdirs()
+            writeText("plugins {\n    id(\"mahjongcraft.minecraft-mod\")\n}\n\n$printQueue")
+        }
+
+        val result = runner(root, ":debug:printDetektQueue", ":shared:printDetektQueue").build()
+
+        listOf(":debug", ":shared").forEach { project ->
+            assertTrue(result.output.contains("$project:printDetektQueue detekt queue limit: 1"), result.output)
+            assertTrue(
+                result.output.contains(
+                    "$project:printDetektQueue detekt queued: [detektMain=true, detektTest=true, detekt=false, detektMainSourceSet=false]",
+                ),
+                result.output,
+            )
+        }
+    }
+
     /** 光影包只在它的組合被選中時放入開發執行。 */
     @Test
     fun `shader packs follow their group`() = withFixture { root ->

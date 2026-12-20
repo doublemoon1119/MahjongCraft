@@ -7,6 +7,7 @@ import dev.detekt.gradle.Detekt
 import dev.detekt.gradle.extensions.DetektExtension
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.tasks.TaskCollection
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.getByType
@@ -108,18 +109,43 @@ private fun Project.configureDetekt() {
         config.setFrom(rootProject.layout.projectDirectory.file(DETEKT_CONFIG_PATH))
     }
     tasks.withType<Detekt>().configureEach { exclude { element -> element.file.isGeneratedSource() } }
-    val typeResolvedDetektTasks = tasks.withType<Detekt>().matching { task ->
-        task.name != PLAIN_DETEKT_TASK_NAME && !task.name.endsWith(SOURCE_SET_DETEKT_TASK_SUFFIX)
-    }
     tasks.register(DETEKT_ALL_TASK_NAME) {
         group = LifecycleBasePlugin.VERIFICATION_GROUP
         description = "Runs detekt with type resolution on every compilation of this project."
-        dependsOn(typeResolvedDetektTasks)
+        dependsOn(typeResolvedDetektTasks())
     }
     tasks.named(LifecycleBasePlugin.CHECK_TASK_NAME) {
         setDependsOn(dependsOn.filterNot { (it as? TaskProvider<*>)?.name == PLAIN_DETEKT_TASK_NAME })
     }
 }
+
+/** 這個專案帶型別解析的 detekt 任務，也就是 [DETEKT_ALL_TASK_NAME] 彙整的任務。 */
+private fun Project.typeResolvedDetektTasks(): TaskCollection<Detekt> = tasks.withType<Detekt>().matching { task ->
+    task.name != PLAIN_DETEKT_TASK_NAME && !task.name.endsWith(SOURCE_SET_DETEKT_TASK_SUFFIX)
+}
+
+/**
+ * 讓這個專案帶型別解析的 detekt 任務使用 [DetektTypeResolutionService] 整個建置共用的單一名額。
+ *
+ * 只給各自帶一份 Minecraft 類別的 Minecraft 模組使用；核心模組的 classpath 沒有同名但內容不同的類別，照常並行。
+ */
+internal fun Project.serializeTypeResolvedDetekt() {
+    val typeResolution = gradle.sharedServices.registerIfAbsent(
+        DETEKT_TYPE_RESOLUTION_SERVICE,
+        DetektTypeResolutionService::class.java,
+    ) {
+        maxParallelUsages.set(1)
+    }
+    pluginManager.withPlugin(DETEKT_PLUGIN_ID) {
+        typeResolvedDetektTasks().configureEach { usesService(typeResolution) }
+    }
+}
+
+/** detekt 的 plugin ID。 */
+private const val DETEKT_PLUGIN_ID: String = "dev.detekt"
+
+/** 整個建置共用的 detekt 型別解析排隊服務名稱。 */
+internal const val DETEKT_TYPE_RESOLUTION_SERVICE: String = "detektTypeResolution"
 
 /** 共用 detekt 設定檔相對於 root project 的路徑。 */
 internal const val DETEKT_CONFIG_PATH: String = "config/detekt/detekt.yml"
