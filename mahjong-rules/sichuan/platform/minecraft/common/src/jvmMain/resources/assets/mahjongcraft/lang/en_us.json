@@ -81,7 +81,7 @@
   "mahjongcraft.sichuan.room.config.kan_transfer": "Kan Transfer",
   "mahjongcraft.sichuan.room.config.kan_transfer.description": "When the discard after a kan is won on, the payment for that kan goes to the winner.",
   "mahjongcraft.sichuan.room.config.minimum_fan": "Minimum fan to win",
-  "mahjongcraft.sichuan.room.config.minimum_fan.description": "A hand worth fewer fan than this after the fan cap cannot win. At 0 a Plain Win is allowed",
+  "mahjongcraft.sichuan.room.config.minimum_fan.description": "A hand worth fewer fan than this after the fan cap cannot win. At 0 a Plain Win is allowed. It cannot be higher than the fan cap",
   "mahjongcraft.sichuan.room.config.not_ready_check": "Not-Ready Check",
   "mahjongcraft.sichuan.room.config.not_ready_check.description": "At an exhaustive draw, a player who is not ready pays each ready player for the best hand that player could win.",
   "mahjongcraft.sichuan.room.config.passed_win_restriction": "Passed Win Restriction",

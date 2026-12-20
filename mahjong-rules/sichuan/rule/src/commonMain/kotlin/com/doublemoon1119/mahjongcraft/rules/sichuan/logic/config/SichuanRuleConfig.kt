@@ -21,7 +21,7 @@ import com.doublemoon1119.mahjongcraft.logic.config.validate
  * @property passedWinRestriction 放過一次和牌後，到自己下次摸牌前是否不能和同等或更低分數的牌。
  * @property freeDiscardAfterWin 血流成河時，和過牌的人是否可以自由換牌。否時只能打剛摸的牌，不能碰、明槓，暗槓與補槓
  *   必須用剛摸的牌而且不改變聽的牌。其他和牌後的玩法不看這一項。
- * @property minimumWinConstraint 和牌所需的最低番數。
+ * @property minimumWinConstraint 和牌所需的最低番數，不可超過封頂番數（[SichuanScoreConfig.fanCap]）：番數照封頂計，超過封頂的最低番數會讓每手牌都不能和。
  * @property scoreConfig 計分設定。
  * @property gameLength 一場打幾局。
  * @property multiRonPolicy 一炮多響時的處理方式，預設同一張牌的和牌者都成立。
@@ -55,5 +55,6 @@ data class SichuanRuleConfig(
 
     init {
         validate()
+        require(minimumWinConstraint <= scoreConfig.fanCap) { "Minimum fan ($minimumWinConstraint) must not exceed the fan cap (${scoreConfig.fanCap})" }
     }
 }

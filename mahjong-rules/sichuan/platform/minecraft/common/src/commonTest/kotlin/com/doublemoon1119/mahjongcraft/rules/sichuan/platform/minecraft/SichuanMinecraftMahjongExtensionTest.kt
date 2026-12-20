@@ -191,6 +191,24 @@ class SichuanMinecraftMahjongExtensionTest {
         assertEquals(expected = 0..10, actual = editor.minimum..editor.maximum)
     }
 
+    /** 最低番數不超過封頂番數：輸入超過封頂時以封頂為準，封頂調到最低番數以下時最低番數跟著降。 */
+    @Test
+    fun `the minimum fan stays within the fan cap`() {
+        val presentation = sichuanGameConfigPresentation()
+        val minimumFan = checkNotNull(presentation.field(SichuanGameConfigIds.MINIMUM_FAN).update)
+        val fanCap = checkNotNull(presentation.field(SichuanGameConfigIds.FAN_CAP).update)
+        fun GameConfig.sichuan() = ruleConfig as SichuanRuleConfig
+
+        val capped = minimumFan(GameConfig(SichuanRuleConfig()), GameConfigPresentationValue.IntegerValue(5)).sichuan()
+        assertEquals(expected = 3, actual = capped.minimumWinConstraint)
+
+        val raised = fanCap(GameConfig(capped), GameConfigPresentationValue.IntegerValue(6)).sichuan()
+        assertEquals(expected = 3 to 6, actual = raised.minimumWinConstraint to raised.scoreConfig.fanCap)
+
+        val lowered = fanCap(GameConfig(capped), GameConfigPresentationValue.IntegerValue(1)).sichuan()
+        assertEquals(expected = 1 to 1, actual = lowered.minimumWinConstraint to lowered.scoreConfig.fanCap)
+    }
+
     /** 四川麻將不登記玩法，設定畫面顯示通用的「標準」。 */
     @Test
     fun `sichuan registers no variants`() {

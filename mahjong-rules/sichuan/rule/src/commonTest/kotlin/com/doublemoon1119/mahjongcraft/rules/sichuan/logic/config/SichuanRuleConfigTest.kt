@@ -31,4 +31,11 @@ class SichuanRuleConfigTest {
         assertFailsWith<IllegalArgumentException> { SichuanScoreConfig(baseScore = 0) }
         assertFailsWith<IllegalArgumentException> { SichuanGameLength(totalRounds = 0) }
     }
+
+    /** 最低番數可以等於封頂番數，超過時拒絕。 */
+    @Test
+    fun `the minimum fan must not exceed the fan cap`() {
+        assertEquals(3, SichuanRuleConfig(minimumWinConstraint = 3, scoreConfig = SichuanScoreConfig(fanCap = 3)).minimumWinConstraint)
+        assertFailsWith<IllegalArgumentException> { SichuanRuleConfig(minimumWinConstraint = 4, scoreConfig = SichuanScoreConfig(fanCap = 3)) }
+    }
 }

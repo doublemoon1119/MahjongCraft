@@ -133,7 +133,8 @@ internal fun sichuanGameConfigPresentation(): GameConfigPresentationDefinition =
             minimum = 0,
             maximum = MAXIMUM_FAN_CAP,
             read = { it.sichuan.minimumWinConstraint },
-            update = { config, number -> config.withSichuan { copy(minimumWinConstraint = number) } },
+            // 最低番數不超過封頂番數，超過時以封頂番數為準。
+            update = { config, number -> config.withSichuan { copy(minimumWinConstraint = minOf(number, scoreConfig.fanCap)) } },
         ),
         boolField(
             id = SichuanGameConfigIds.KAN_TRANSFER,
@@ -185,7 +186,10 @@ internal fun sichuanGameConfigPresentation(): GameConfigPresentationDefinition =
             minimum = 0,
             maximum = MAXIMUM_FAN_CAP,
             read = { it.sichuan.scoreConfig.fanCap },
-            update = { config, number -> config.withSichuanScore { copy(fanCap = number) } },
+            // 封頂調到最低番數以下時，最低番數跟著降到封頂番數。
+            update = { config, number ->
+                config.withSichuan { copy(minimumWinConstraint = minOf(minimumWinConstraint, number), scoreConfig = scoreConfig.copy(fanCap = number)) }
+            },
         ),
         choiceField(
             id = SichuanGameConfigIds.SELF_DRAW_BONUS,
