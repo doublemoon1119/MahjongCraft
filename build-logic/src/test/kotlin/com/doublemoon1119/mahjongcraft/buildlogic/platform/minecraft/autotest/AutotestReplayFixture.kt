@@ -18,7 +18,7 @@ internal object AutotestReplayFixture {
      */
     fun text(rule: String, ordinal: Int, seats: Int): String = buildJsonObject {
         put("flow", buildJsonObject { put("base", "PT5S") })
-        put("normalization", 2)
+        put("normalization", AutotestReplayFile.NORMALIZATION)
         putJsonArray("players") {
             repeat(seats) { seat ->
                 addJsonObject {

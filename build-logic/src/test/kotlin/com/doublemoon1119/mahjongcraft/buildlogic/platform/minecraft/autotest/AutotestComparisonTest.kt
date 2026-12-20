@@ -249,7 +249,7 @@ class AutotestComparisonTest {
                     "ordinal" to ordinal,
                     "matchId" to matchId(rule, ordinal),
                     "step" to step,
-                    "normalization" to 2,
+                    "normalization" to AutotestReplayFile.NORMALIZATION,
                     "transactionCount" to 0,
                     "sha256" to "",
                     "file" to AutotestReplayFile.fileName(rule, ordinal),
@@ -385,7 +385,7 @@ class AutotestComparisonTest {
         assertFails("round", compare { _, b -> rows(b.runs.values.first().resume, "outcomes").first()["round"] = null })
         assertFails("one integer per seat", compare { _, b -> list(rows(b.runs.values.first().resume, "outcomes").first()["scores"]).removeAt(0) })
         assertFails("schema", compare { a, _ -> evidenceOf(a.runs.values.first().start)["schema"] = 2 })
-        assertFails("normalization", compare { a, _ -> rows(a.runs.values.first().start, "replays").first()["normalization"] = 3 })
+        assertFails("normalization", compare { a, _ -> rows(a.runs.values.first().start, "replays").first()["normalization"] = AutotestReplayFile.NORMALIZATION + 1 })
     }
 
     /** AI 有任何一次改用固定命令就失敗，即使兩邊相同。 */

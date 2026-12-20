@@ -79,7 +79,7 @@ class AutotestReplayFileTest {
         assertRejected("players", read(VALID, seats = SEATS + 1))
         assertRejected("rule type", read(VALID, rule = "mahjongcraft:taiwan"))
         assertRejected("The replay has no rounds", read(VALID.replace(Regex("\"rounds\":\\[.*]}],\"rule\""), "\"rounds\":[],\"rule\"")))
-        assertRejected("Unsupported normalization", read(VALID.replace("\"normalization\":2", "\"normalization\":3")))
+        assertRejected("Unsupported normalization", read(VALID.replace("\"normalization\":${AutotestReplayFile.NORMALIZATION}", "\"normalization\":${AutotestReplayFile.NORMALIZATION + 1}")))
         assertRejected("number is not a 32-bit integer", read(VALID.replace("\"number\":1", "\"number\":\"1\"")))
         assertRejected("number is not a 32-bit integer", read(VALID.replace("\"number\":1", "\"number\":4294967296")))
     }

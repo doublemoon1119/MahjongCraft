@@ -137,6 +137,7 @@ class ClientHandTileLayoutController(
                                     matchId = matchId,
                                     openingGeneration = openingGeneration,
                                     worldTime = time,
+                                    handMoving = false,
                                 )
                             }
                         }
@@ -158,7 +159,8 @@ class ClientHandTileLayoutController(
             arranged.forEach { (player, order) ->
                 val key = SlotKey(tableId, matchId, player.id)
                 active += key
-                next += slot(key, snapshot).layout.update(
+                val layout = slot(key, snapshot).layout
+                next += layout.update(
                     time = time,
                     standingOrder = order.standing,
                     drawnId = order.drawnId,
@@ -173,6 +175,7 @@ class ClientHandTileLayoutController(
                     unsortedIds = order.unsortedIds,
                     releaseOnMoveIds = snapshot.publicEvidenceTileIds,
                 ).mapNotNull { (tileId, transform) -> tilesBySnapshotId[tileId]?.let { tile -> tile.uuid.toKotlinUuid() to transform } }
+                if (player.id == own?.first?.id) nextSeatedFrame = nextSeatedFrame?.copy(handMoving = layout.isMoving())
             }
         }
         slots.keys.retainAll(active)

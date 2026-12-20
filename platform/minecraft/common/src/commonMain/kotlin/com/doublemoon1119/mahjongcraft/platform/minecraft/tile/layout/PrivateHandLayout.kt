@@ -83,6 +83,13 @@ class PrivateHandLayout(private val tileSize: MahjongTileSize) {
     private val releasedOnMoveIds = mutableSetOf<Uuid>()
 
     /**
+     * 上一次 [update] 的時間是否還有接管的牌在移動，例如理牌時換位的牌還沒落到新位置。
+     *
+     * @return 有牌還沒到達終點時為 true。
+     */
+    fun isMoving(): Boolean = entries.values.any { !it.finished(lastTime) }
+
+    /**
      * 更新本人布局，不因某張牌動畫中或資料缺少而取消其他牌的排序。
      *
      * @param time 本幀世界時間，包含部分 tick。

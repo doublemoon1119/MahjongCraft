@@ -20,7 +20,7 @@ import kotlin.uuid.toKotlinUuid
 
 /**
  * 在桌面靜止、本人沒有待生效的手牌排列時，比對本人手牌的排列與實際牌位。以下都以畫出牌位的那一幀依據的排列、快照與場次檢查，
- * 等到那一份排列在那一幀的世界時間沒有待生效的項目、立牌與摸牌位和那一幀的快照相同、[requireTimeline] 時取自時間軸為止，
+ * 等到那一份排列在那一幀的世界時間沒有待生效的項目、立牌與摸牌位和那一幀的快照相同、[requireTimeline] 時取自時間軸、手牌沒有牌還在移動為止，
  * 見 [checkTilePositions]。快照可能比記錄同一次摸牌的時間軸項目早一幀送達，所以等到兩者一致才比對。兩者不再可能一致時等待以失敗結束，
  * 見 [handOrderMismatchSettled]：
  *
@@ -46,7 +46,9 @@ internal suspend fun AutotestContext.checkHandOrderAtRest(
         label = label,
         tableId = tableId,
         rejection = { handOrderMismatchSettled(tableId, it) },
-    ) { isSettledAt(it.sample, it.worldTime) && (!requireTimeline || it.sample.fromTimeline) && holdsSnapshotTiles(it) && accept(it) } ?: return null
+    ) {
+        isSettledAt(it.sample, it.worldTime) && (!requireTimeline || it.sample.fromTimeline) && holdsSnapshotTiles(it) && !it.handMoving && accept(it)
+    } ?: return null
     val sample = frame.sample
     val drawnId = frame.player.hand.lastDrawn?.id
     var passed = check(

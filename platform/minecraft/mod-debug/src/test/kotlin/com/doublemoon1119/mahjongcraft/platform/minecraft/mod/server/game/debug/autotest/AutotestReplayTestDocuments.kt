@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryActionResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryStepFrame
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryOutboxEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
@@ -39,7 +40,7 @@ internal object AutotestReplayTestDocuments {
     class Encoded(val matchId: Uuid, val document: JsonObject)
 
     /**
-     * 照固定的種子開一局、換一次行動玩家後結束，編碼成牌譜。
+     * 照固定的種子開一局、換一次行動玩家後結束，編碼成牌譜。換行動玩家的交易先呈現一段由座位 3 行動的中間段落。
      *
      * @param scatterSeed 桌況附註中散放牌河種子的基數；null 時附註沒有種子。
      * @param otherNote 附註中與種子無關的欄位值。
@@ -63,13 +64,15 @@ internal object AutotestReplayTestDocuments {
         val changed = state.copy(currentPlayerIndex = nextPlayer)
         val ai = players.drop(1).associateWith { "test:ai" }
         val matchId = Uuid.random()
+        val step = HistoryStepFrame(HistoryTableResult.Checkpoint("test:step", state.copy(currentPlayerIndex = 3)))
         val events = listOf(
             HistoryOutboxEvent(matchId, state.id, 1, 1, 1, 100, null, HistoryFact.MatchStarted(state, GameFlowConfig(), ai)),
-            HistoryOutboxEvent(matchId, state.id, 1, 2, 2, 200, null, HistoryFact.TableChanged(HistoryTableResult.Checkpoint("test:turn", changed))),
-            HistoryOutboxEvent(matchId, state.id, 1, 3, 3, 300, null, HistoryFact.MatchCompleted("test:complete", state.players.associate { it.id to it.score }, emptyMap())),
-            HistoryOutboxEvent(matchId, state.id, 1, 4, 4, 400, null, HistoryFact.ReturnedToRoom),
+            HistoryOutboxEvent(matchId, state.id, 1, 2, 2, 200, null, HistoryFact.TableStepsPresented(listOf(step))),
+            HistoryOutboxEvent(matchId, state.id, 1, 3, 2, 200, null, HistoryFact.TableChanged(HistoryTableResult.Checkpoint("test:turn", changed))),
+            HistoryOutboxEvent(matchId, state.id, 1, 4, 4, 300, null, HistoryFact.MatchCompleted("test:complete", state.players.associate { it.id to it.score }, emptyMap())),
+            HistoryOutboxEvent(matchId, state.id, 1, 5, 5, 400, null, HistoryFact.ReturnedToRoom),
         )
-        // 種子隨行動玩家變化，開局與經差異帶入的桌況都帶有不同的種子。
+        // 種子隨行動玩家變化，開局、中間段落與經差異帶入的桌況都帶有不同的種子。
         val notes = ReplayPresentationNotes { table ->
             JsonObject(
                 content = buildMap {
