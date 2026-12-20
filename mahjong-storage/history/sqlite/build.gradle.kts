@@ -39,13 +39,13 @@ kotlin {
             implementation(project(":mahjong-flow:mahjong-flow-common"))
             api(project(":mahjong-flow:mahjong-flow-server"))
             implementation(project(":mahjong-format:mahjong-format-persistence"))
-            implementation(libs.exposed.core)
-            implementation(libs.exposed.jdbc)
             implementation(libs.sqlite.jdbc)
+            compileOnly(libs.slf4j.api)
         }
 
         jvmTest.dependencies {
             implementation(kotlin("test"))
+            implementation(libs.slf4j.api)
             implementation(libs.kotlinx.coroutines.test)
             implementation(project(":mahjong-logic:mahjong-logic-testing"))
             implementation(project(":mahjong-flow:mahjong-flow-testing"))

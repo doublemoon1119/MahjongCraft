@@ -38,8 +38,8 @@ platform.
 ## Dependencies
 
 It implements the storage contract of [mahjong-flow-server](../../../mahjong-flow/server/README.md) and stores
-the formats of [mahjong-format-persistence](../../../mahjong-format/persistence/README.md). It uses Exposed and
-SQLite JDBC, and logs through SLF4J, which the platform provides at run time.
+the formats of [mahjong-format-persistence](../../../mahjong-format/persistence/README.md). It uses SQLDelight
+and SQLite JDBC, and logs through SLF4J, which the platform provides at run time.
 
 ## Testing
 

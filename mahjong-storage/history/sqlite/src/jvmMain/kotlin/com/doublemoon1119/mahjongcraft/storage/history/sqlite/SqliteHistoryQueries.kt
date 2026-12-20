@@ -98,6 +98,16 @@ internal fun SqliteHistoryStore.readSummaryPage(
  * @return 有界 keyset 摘要頁。
  */
 fun SqliteHistoryStore.readHistoryQueryPage(query: SqliteHistoryQuery): SqliteHistoryQueryPage = leasedTransaction {
+    readHistoryQueryPageInTransaction(query)
+}
+
+/**
+ * 在目前交易中讀取 [readHistoryQueryPage] 的一頁；游標一側已沒有符合的列時，在同一交易中改讀最接近的有效頁。
+ *
+ * @param query 已完成權限驗證、範圍限制與游標驗證的查詢。
+ * @return 有界 keyset 摘要頁。
+ */
+private fun SqliteHistoryStore.readHistoryQueryPageInTransaction(query: SqliteHistoryQuery): SqliteHistoryQueryPage {
     require(query.pageSize in 1..50) { "History query page size is out of range" }
     val arguments = mutableListOf<HistorySqlArgument>()
 
@@ -323,7 +333,7 @@ fun SqliteHistoryStore.readHistoryQueryPage(query: SqliteHistoryQuery): SqliteHi
     if (entries.isEmpty() && query.cursor != null && totalCount > 0) {
         // 游標一側的列都已被清理時，改回最接近的有效頁：往後翻改回最後一頁，往前翻改回第一頁。
         val nearest = if (backward) SqliteHistoryPageDirection.AFTER else SqliteHistoryPageDirection.BEFORE
-        return@leasedTransaction readHistoryQueryPage(query.copy(cursor = null, direction = nearest))
+        return readHistoryQueryPageInTransaction(query.copy(cursor = null, direction = nearest))
     }
 
     /**
@@ -349,7 +359,7 @@ fun SqliteHistoryStore.readHistoryQueryPage(query: SqliteHistoryQuery): SqliteHi
     // 兩側是否還有資料只看本頁在排序中的位置：前面有列才有上一頁，後面有列才有下一頁，不看翻頁的方向。
     val hasEntriesBefore = entries.isNotEmpty() && firstEntryIndex > 1
     val hasEntriesAfter = entries.isNotEmpty() && firstEntryIndex + entries.size - 1 < totalCount
-    SqliteHistoryQueryPage(
+    return SqliteHistoryQueryPage(
         entries = entries,
         firstEntryIndex = firstEntryIndex,
         nextCursor = if (hasEntriesAfter) positionOf(entries.last()) else null,

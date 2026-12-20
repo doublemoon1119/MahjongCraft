@@ -33,9 +33,10 @@ kotlinx-io = "0.9.3"
 # 只用在 wasmJs 檢查目標：WebCrypto 沒有同步的 HMAC。
 kotlincrypto-hmac-sha2 = "0.8.0"
 ktoml = "0.7.1"
-exposed = "1.6.2"
 sqlite-jdbc = "3.55.0.0"
 sqldelight = "2.4.1"
+# 只用來編譯：執行時由 Minecraft 提供，不附帶在 mod 裡。取支援的 Minecraft 版本中最舊的附帶版本（1.20.1）。
+slf4j = "2.0.1"
 
 # Dependency injection and build tooling
 koin-bom = "4.2.2"
@@ -82,12 +83,11 @@ ktoml-core = { group = "com.akuleshov7", name = "ktoml-core", version.ref = "kto
 kotlinx-datetime = { group = "org.jetbrains.kotlinx", name = "kotlinx-datetime", version.ref = "kotlinx-datetime" }
 kotlinx-io = { group = "org.jetbrains.kotlinx", name = "kotlinx-io-core", version.ref = "kotlinx-io" }
 kotlincrypto-hmac-sha2 = { group = "org.kotlincrypto.macs", name = "hmac-sha2", version.ref = "kotlincrypto-hmac-sha2" }
-exposed-core = { group = "org.jetbrains.exposed", name = "exposed-core", version.ref = "exposed" }
-exposed-jdbc = { group = "org.jetbrains.exposed", name = "exposed-jdbc", version.ref = "exposed" }
 sqlite-jdbc = { group = "org.xerial", name = "sqlite-jdbc", version.ref = "sqlite-jdbc" }
 sqldelight-runtime = { group = "app.cash.sqldelight", name = "runtime", version.ref = "sqldelight" }
 sqldelight-jdbc-driver = { group = "app.cash.sqldelight", name = "jdbc-driver", version.ref = "sqldelight" }
 sqldelight-dialect-sqlite = { group = "app.cash.sqldelight", name = "sqlite-3-38-dialect", version.ref = "sqldelight" }
+slf4j-api = { group = "org.slf4j", name = "slf4j-api", version.ref = "slf4j" }
 
 # Dependency injection libraries
 koin-bom = { module = "io.insert-koin:koin-bom", version.ref = "koin-bom" }

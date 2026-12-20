@@ -157,6 +157,10 @@ dependencies {
     // ModDevGradle 不帶入 mod 依賴自己的依賴；Kotlin for Forge 給 mod 用的 API（例如本 mod 的事件匯流排）在 kfflib 中，
     // 執行時由上面的 Kotlin for Forge 本體提供。
     modCompileOnly(mc1201.kotlinforforge.lib)
+    // 共用原始碼直接使用 kotlinx.coroutines；遊戲中由 Kotlin for Forge 提供，所以只用於編譯，也不附帶。單元測試不經過
+    // Kotlin for Forge，自己帶入。
+    compileOnly(libs.kotlinx.coroutines)
+    testImplementation(libs.kotlinx.coroutines)
     testImplementation(kotlin("test"))
 
     minecraftModLibraries.addTo("implementation")

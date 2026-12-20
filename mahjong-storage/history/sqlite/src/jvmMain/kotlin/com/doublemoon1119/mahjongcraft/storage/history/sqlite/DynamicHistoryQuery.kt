@@ -34,23 +34,20 @@ internal sealed interface HistorySqlArgument {
  * @param read 把游標目前所在的一列轉成結果；欄位以 0 起算的位置讀取。
  * @return 依查詢順序排列的所有列。
  */
-internal fun <T> SqliteHistoryStore.selectDynamic(sql: String, arguments: List<HistorySqlArgument>, read: (SqlCursor) -> T): List<T> {
-    historyDatabase
-    return ExposedTransactionDriver.executeQuery(
-        identifier = null,
-        sql = sql,
-        mapper = { cursor ->
-            val rows = mutableListOf<T>()
-            while (cursor.next().value) rows += read(cursor)
-            QueryResult.Value(rows)
-        },
-        parameters = arguments.size,
-    ) {
-        arguments.forEachIndexed { index, argument ->
-            when (argument) {
-                is HistorySqlArgument.Text -> bindString(index, argument.value)
-                is HistorySqlArgument.Integer -> bindLong(index, argument.value)
-            }
+internal fun <T> SqliteHistoryStore.selectDynamic(sql: String, arguments: List<HistorySqlArgument>, read: (SqlCursor) -> T): List<T> = driver.executeQuery(
+    identifier = null,
+    sql = sql,
+    mapper = { cursor ->
+        val rows = mutableListOf<T>()
+        while (cursor.next().value) rows += read(cursor)
+        QueryResult.Value(rows)
+    },
+    parameters = arguments.size,
+) {
+    arguments.forEachIndexed { index, argument ->
+        when (argument) {
+            is HistorySqlArgument.Text -> bindString(index, argument.value)
+            is HistorySqlArgument.Integer -> bindLong(index, argument.value)
         }
-    }.value
-}
+    }
+}.value

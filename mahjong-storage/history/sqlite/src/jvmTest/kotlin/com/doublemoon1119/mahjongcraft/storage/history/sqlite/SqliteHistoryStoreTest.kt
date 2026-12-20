@@ -1,8 +1,6 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
 import kotlinx.coroutines.test.runTest
-import org.jetbrains.exposed.v1.jdbc.Database
-import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import java.nio.file.Files
 import java.sql.DriverManager
 import java.sql.SQLException
@@ -15,7 +13,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -520,10 +517,10 @@ class SqliteHistoryStoreTest {
         replayPayload = replayPayload,
     )
 
-    /** 關閉只解除這個資料庫在 Exposed 程序層的登記，可重複呼叫；另一個資料庫開啟失敗時也只解除它自己的登記。 */
+    /** 關閉只影響這個資料庫，可重複呼叫；另一個資料庫開啟失敗時也只關閉它自己。 */
     @Test
-    fun `closing unregisters only this database`() {
-        val root = createTempDirectory("mahjongcraft-history-unregister-")
+    fun `closing affects only this database`() {
+        val root = createTempDirectory("mahjongcraft-history-close-")
         val kept = SqliteHistoryStore.open(root.resolve("kept.sqlite"))
         val brokenPath = root.resolve("broken.sqlite")
         SqliteHistoryStore.open(brokenPath).close()
@@ -533,22 +530,13 @@ class SqliteHistoryStoreTest {
 
         assertFailsWith<IllegalStateException> { SqliteHistoryStore.open(brokenPath) }
 
-        assertNotNull(TransactionManager.managerFor(exposedDatabase(kept)))
         kept.readTerminalIds()
         kept.close()
         kept.close()
-        assertFailsWith<IllegalStateException> { TransactionManager.managerFor(exposedDatabase(kept)) }
+        assertFailsWith<IllegalStateException> { kept.readTerminalIds() }
     }
 
-    /**
-     * 取得資料庫邊界內部的 Exposed 連線設定。
-     *
-     * @param database 資料庫邊界。
-     * @return 它的 Exposed 連線設定。
-     */
-    private fun exposedDatabase(database: SqliteHistoryStore): Database = database.database
-
-    /** 要求關閉時有操作正在使用資料庫：等那個操作結束才解除登記；要求關閉後的新操作立即失敗。 */
+    /** 要求關閉時有操作正在使用資料庫：那個操作仍可完成查詢與寫入並提交；要求關閉後的新操作立即失敗。 */
     @Test
     fun `closing waits for an operation in progress`() {
         val database = SqliteHistoryStore.open(createTempDirectory("mahjongcraft-history-lease-").resolve("history.sqlite"))
@@ -560,6 +548,7 @@ class SqliteHistoryStoreTest {
                 database.leasedTransaction {
                     entered.countDown()
                     proceed.await()
+                    database.historyDatabase.historyTombstoneQueries.insert(match_id = IN_FLIGHT_MATCH_ID, pruned_at_epoch_millis = 1L, reason = "test")
                 }
             } finally {
                 // 操作在進入之前失敗時也放行測試，失敗由 operation 回報。
@@ -570,7 +559,6 @@ class SqliteHistoryStoreTest {
             entered.await()
             database.close()
 
-            assertNotNull(TransactionManager.managerFor(exposedDatabase(database)), "the registration was removed during a transaction")
             assertFailsWith<IllegalStateException> { database.readTerminalIds() }
         } finally {
             proceed.countDown()
@@ -578,11 +566,16 @@ class SqliteHistoryStoreTest {
             executor.awaitTermination(Long.MAX_VALUE, TimeUnit.DAYS)
         }
         operation.get()
-        assertFailsWith<IllegalStateException> { TransactionManager.managerFor(exposedDatabase(database)) }
+        val reopened = SqliteHistoryStore.open(database.path)
+        try {
+            assertEquals(setOf(IN_FLIGHT_MATCH_ID), reopened.readTombstones())
+        } finally {
+            reopened.close()
+        }
     }
 
     /**
-     * 關閉完成的訊號在仍有操作使用資料庫時不會完成；最後一個使用者歸還、解除登記成功後才完成。
+     * 關閉完成的訊號在仍有操作使用資料庫時不會完成；最後一個使用者歸還後才完成。
      *
      * 等待的時限以虛擬時間計算；操作在測試放行前不會結束，所以第一次等待一定逾時。
      */
@@ -615,5 +608,10 @@ class SqliteHistoryStoreTest {
         }
         operation.get()
         assertTrue(database.awaitClosed(5.seconds))
+    }
+
+    private companion object {
+        /** 關閉要求之前已在進行的操作寫入的對局識別字串。 */
+        const val IN_FLIGHT_MATCH_ID = "00000000-0000-4000-8000-000000000002"
     }
 }

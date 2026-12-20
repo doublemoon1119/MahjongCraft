@@ -81,7 +81,7 @@ modules. General Gradle configuration, targets, examples and CI are in [Build](b
 ## Bundled Libraries
 
 - The libraries a mod JAR carries are listed once, in the `minecraftModLibraries` extension of the loader and
-  version mod conventions: the core modules and external libraries such as Koin, ktoml, Exposed and SQLite.
+  version mod conventions: the core modules and external libraries such as Koin, ktoml, SQLDelight and SQLite.
   Each loader module adds the list to `implementation` and to its own packaging, for example Loom's
   `include` or Forge's jar-in-jar, through `minecraftModLibraries.addTo`. Version mod modules and debug
   modules add the same list to `implementation` instead of repeating it.

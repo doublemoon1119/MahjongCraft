@@ -12,16 +12,12 @@ import com.doublemoon1119.mahjongcraft.storage.history.sqlite.db.HistoryDatabase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
-import org.jetbrains.exposed.v1.core.DatabaseConfig
-import org.jetbrains.exposed.v1.jdbc.Database
-import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
-import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
-import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.sqlite.SQLiteConfig
 import org.sqlite.SQLiteDataSource
 import org.sqlite.SQLiteOpenMode
 import java.nio.file.Files
 import java.nio.file.Path
+import java.sql.Connection
 import java.sql.SQLException
 import javax.sql.DataSource
 import kotlin.time.Duration
@@ -32,18 +28,15 @@ import kotlin.time.Duration
  * - 此 adapter 的操作會同步進行 JDBC I/O。呼叫端必須在專用 I/O dispatcher 執行。
  * - 每筆操作自行取得並關閉連線，資料庫物件不持有長期連線或檔案鎖。
  * - 連線一律由 SQLite 自己的 [DataSource] 建立，不經 JDBC 的 driver 查找，因為有的載入器把 mod 的函式庫放在 JDBC 查找不到的位置。
- * - 開啟時 Exposed 會在程序層登記這個資料庫；不再使用時必須呼叫 [close] 解除，否則每次開啟都在程序中留下一份參照。
- * - 每一次交易與直接連線都先取得使用權；[close] 之後不再給出新的使用權，等正在使用的操作全部結束才解除登記，
- *   不會在交易進行中解除。
+ * - 每一次交易與直接連線都先取得使用權；[close] 之後不再給出新的使用權，等正在使用的操作全部結束才算關閉。
+ * - 交易由 [leasedTransaction] 自己開始與結束：成功時提交，失敗時回滾，不重試。同一執行緒在交易中再次呼叫時加入原本的交易。
  *
  * @property path 資料庫檔案的固定位置。
- * @property database 執行交易的 Exposed 連線設定。
  * @property dataSource 建立資料庫連線的來源。
  * @property measurementDataSource 量測檔案大小時使用的連線來源，只開啟既有資料庫，不建立新檔。
  */
 class SqliteHistoryStore private constructor(
     val path: Path,
-    internal val database: Database,
     internal val dataSource: DataSource,
     internal val measurementDataSource: DataSource,
 ) : HistoryStore {
@@ -59,32 +52,56 @@ class SqliteHistoryStore private constructor(
     /** 是否已經要求關閉。只在持有 [lease] 時讀寫。 */
     private var closing = false
 
-    /** 是否已經解除 Exposed 的登記。只在持有 [lease] 時讀寫。 */
-    private var unregistered = false
-
-    /** 最後一個使用權歸還、解除登記成功時完成；解除登記失敗時以那個例外完成。 */
+    /** 最後一個使用權歸還、資料庫關閉時完成。 */
     private val closedSignal = CompletableDeferred<Unit>()
 
+    /** 各執行緒目前在這個資料庫進行中的交易連線。 */
+    private val transactionConnection = ThreadLocal<Connection>()
+
+    /** 在目前交易連線上執行 SQLDelight 查詢的 driver。 */
+    internal val driver = StoreConnectionDriver(transactionConnection::get)
+
+    /** 這個資料庫的具名查詢；只能在 [leasedTransaction] 之內執行。 */
+    internal val historyDatabase = HistoryDatabase(driver)
+
     /**
-     * 要求關閉：之後新的使用權請求拋出 [IllegalStateException]；已取得使用權的操作全部結束後，解除這個資料庫在 Exposed
-     * 程序層的登記，不動其他資料庫的登記與全域預設。只解除一次，可從任何執行緒呼叫。
+     * 要求關閉：之後新的使用權請求拋出 [IllegalStateException]；已取得使用權的操作全部結束後才算關閉。可重複呼叫，可從任何執行緒呼叫。
      */
     fun close() = synchronized(lease) {
         closing = true
-        if (users == 0) unregister()
+        if (users == 0) closedSignal.complete(Unit)
     }
 
     /**
      * 在使用權內執行一次交易。
      *
+     * - 從 [dataSource] 取得一條連線，關閉自動提交後執行 [statement]：正常結束時提交，拋出任何例外時回滾再原樣拋出，最後關閉連線。
+     * - 回滾本身失敗時，那個失敗附在原本的例外上。
+     * - 同一執行緒已在這個資料庫的交易中時，直接在原本的交易裡執行：內層的例外若被呼叫端接住，不影響外層提交；
+     *   外層失敗時內層的寫入一併回滾。
+     *
      * @param T 結果型別。
      * @param statement 交易內容。
      * @return 交易結果。
      */
-    internal fun <T> leasedTransaction(statement: JdbcTransaction.() -> T): T = withLease { transaction(database) { statement() } }
+    internal fun <T> leasedTransaction(statement: () -> T): T = withLease {
+        if (transactionConnection.get() != null) return@withLease statement()
+        dataSource.connection.use { connection ->
+            transactionConnection.set(connection)
+            try {
+                connection.autoCommit = false
+                statement().also { connection.commit() }
+            } catch (failure: Throwable) {
+                runCatching { connection.rollback() }.exceptionOrNull()?.let(failure::addSuppressed)
+                throw failure
+            } finally {
+                transactionConnection.remove()
+            }
+        }
+    }
 
     /**
-     * 取得使用權後執行 [action]，結束時歸還；歸還最後一個使用權時若已要求關閉，就解除登記。
+     * 取得使用權後執行 [action]，結束時歸還；歸還最後一個使用權時若已要求關閉，就完成關閉。
      *
      * @param T 結果型別。
      * @param action 使用資料庫的操作。
@@ -101,29 +118,16 @@ class SqliteHistoryStore private constructor(
         } finally {
             synchronized(lease) {
                 users--
-                if (closing && users == 0) unregister()
+                if (closing && users == 0) closedSignal.complete(Unit)
             }
         }
     }
 
-    /** 解除 Exposed 的登記一次。呼叫端持有 [lease]。 */
-    private fun unregister() {
-        if (unregistered) return
-        unregistered = true
-        try {
-            TransactionManager.closeAndUnregister(database)
-        } catch (failure: Throwable) {
-            closedSignal.completeExceptionally(failure)
-            throw failure
-        }
-        closedSignal.complete(Unit)
-    }
-
     /**
-     * 等這個資料庫真正關閉：已要求關閉、最後一個使用者已歸還使用權，而且解除登記成功。[close] 只提出要求，仍有使用者時會先返回。
+     * 等這個資料庫真正關閉：已要求關閉，而且最後一個使用者已歸還使用權。[close] 只提出要求，仍有使用者時會先返回。
      *
      * @param timeout 最多等待的時間。
-     * @return 在 [timeout] 內解除登記成功時為 `true`；逾時或解除登記發生非取消的失敗時為 `false`。取消向呼叫端傳遞。
+     * @return 在 [timeout] 內關閉時為 `true`；逾時時為 `false`。取消向呼叫端傳遞。
      */
     suspend fun awaitClosed(timeout: Duration): Boolean = try {
         withTimeoutOrNull(timeout) { closedSignal.await() } != null
@@ -276,26 +280,26 @@ class SqliteHistoryStore private constructor(
                         statement.executeQuery("SELECT name FROM sqlite_master WHERE type = 'table'").use { result ->
                             while (result.next()) present += result.getString(1)
                         }
-                        val missingTables = historySchemaV1Tables.map { it.tableName }.filterNot { it in present }.sorted()
+                        val missingTables = historySchemaV1Columns.keys.filterNot { it in present }.sorted()
                         check(missingTables.isEmpty()) {
                             "History database is missing required schema tables: ${missingTables.joinToString(", ")}"
                         }
-                        historySchemaV1Tables.forEach { table ->
+                        historySchemaV1Columns.forEach { (table, requiredColumns) ->
                             val columns = mutableSetOf<String>()
                             var dimensionIsNullable = false
-                            statement.executeQuery("PRAGMA table_info('${table.tableName}')").use { result ->
+                            statement.executeQuery("PRAGMA table_info('$table')").use { result ->
                                 while (result.next()) {
                                     val name = result.getString("name")
                                     columns += name
-                                    if (table == HistoryMatchTable && name == "dimension_id") {
+                                    if (table == "history_match" && name == "dimension_id") {
                                         dimensionIsNullable = result.getInt("notnull") == 0
                                     }
                                 }
                             }
-                            check(columns.containsAll(table.columns.map { it.name })) {
+                            check(columns.containsAll(requiredColumns)) {
                                 "History database is missing required schema columns"
                             }
-                            if (table == HistoryMatchTable) {
+                            if (table == "history_match") {
                                 check(dimensionIsNullable) { "History database has an incompatible dimension column" }
                             }
                         }
@@ -309,37 +313,35 @@ class SqliteHistoryStore private constructor(
                     }
                 }
             }
-            val database = Database.connect(datasource = dataSource, databaseConfig = DatabaseConfig { sqlLogger = HistorySqlLogger })
-            try {
-                validateOrCreateSchema(database, existed)
-            } catch (failure: Throwable) {
-                TransactionManager.closeAndUnregister(database)
-                throw failure
-            }
             val measurementDataSource = SQLiteDataSource(SQLiteConfig().apply { resetOpenMode(SQLiteOpenMode.CREATE) }).apply {
                 url = "jdbc:sqlite:$normalized"
             }
-            return SqliteHistoryStore(
+            val store = SqliteHistoryStore(
                 path = normalized,
-                database = database,
                 dataSource = dataSource,
                 measurementDataSource = measurementDataSource,
             )
+            try {
+                store.validateOrCreateSchema(existed)
+            } catch (failure: Throwable) {
+                store.close()
+                throw failure
+            }
+            return store
         }
 
         /**
          * 新檔建立 schema v1，既有檔確認 schema 版本。
          *
-         * @param database 剛連上的資料庫。
          * @param existed 開啟前檔案是否已存在。
          */
-        private fun validateOrCreateSchema(database: Database, existed: Boolean) {
-            transaction(database) {
+        private fun SqliteHistoryStore.validateOrCreateSchema(existed: Boolean) {
+            leasedTransaction {
                 if (!existed) {
-                    HistoryDatabase.Schema.create(ExposedTransactionDriver).value
-                    sharedHistoryDatabase.historySchemaVersionQueries.insert(SCHEMA_VERSION.toLong())
+                    HistoryDatabase.Schema.create(driver).value
+                    historyDatabase.historySchemaVersionQueries.insert(SCHEMA_VERSION.toLong())
                 } else {
-                    val versions = sharedHistoryDatabase.historySchemaVersionQueries.selectAll().executeAsList()
+                    val versions = historyDatabase.historySchemaVersionQueries.selectAll().executeAsList()
                     check(versions.size == 1 && versions.single().id == 1L) {
                         "History database has invalid schema metadata"
                     }
