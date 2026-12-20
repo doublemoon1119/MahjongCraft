@@ -36,6 +36,7 @@ public final class com/doublemoon1119/mahjongcraft/extension/testing/v0/Extensio
 	public final fun historyFacts (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun legalActions (Lkotlin/uuid/Uuid;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun networkRoundTrip (Lcom/doublemoon1119/mahjongcraft/logic/config/MahjongRuleConfig;)Lcom/doublemoon1119/mahjongcraft/logic/config/MahjongRuleConfig;
+	public final fun networkViewFor (Lkotlin/uuid/Uuid;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun perform (Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun perform$default (Lcom/doublemoon1119/mahjongcraft/extension/testing/v0/ExtensionTestTable;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;Ljava/util/List;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun playerIds (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

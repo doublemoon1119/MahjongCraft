@@ -27,6 +27,9 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.format.persistence.state.AuthoritativeStatePersistenceCodec
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.MahjongRuleConfigDto
+import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.TableStateSnapshotDto
+import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.toDomain
+import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.toDto
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.component.table.platform.AuthoritativeComponentValidatorImpl
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
@@ -142,6 +145,17 @@ class ExtensionTestTable private constructor(
      * @return 觀察者看到的桌況；場地是房間時為 null。
      */
     suspend fun viewFor(observerId: Uuid): TableStateSnapshot? = game()?.let { session.visibilityPolicy.snapshotFor(it, observerId) }
+
+    /**
+     * 觀察者經過正式網路格式收到的桌況，例如確認只有擁有者看得到的規則資料不會送給其他玩家或旁觀者。
+     *
+     * @param observerId 觀察者，可以是玩家或旁觀者。
+     * @return 送出再收回的桌況；場地是房間時為 null。
+     */
+    suspend fun networkViewFor(observerId: Uuid): TableStateSnapshot? = viewFor(observerId)?.let { view ->
+        val encoded = networkJson.encodeToString(TableStateSnapshotDto.serializer(), view.toDto(registries.networkRegistries))
+        networkJson.decodeFromString(TableStateSnapshotDto.serializer(), encoded).toDomain(registries.networkRegistries)
+    }
 
     /**
      * 觀察者依正式可見性規則看到的規則選擇，例如確認尚未公開的選牌只有提交者自己看得到。

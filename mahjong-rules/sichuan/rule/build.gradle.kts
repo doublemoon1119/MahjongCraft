@@ -20,6 +20,7 @@ kotlin {
             implementation(libs.kotlinx.serialization.json)
             implementation(project(":mahjong-logic:mahjong-logic-testing"))
             implementation(project(":mahjong-flow:mahjong-flow-testing"))
+            implementation(project(":mahjong-extension:mahjong-extension-testing"))
             implementation(project(":mahjong-flow:mahjong-flow-server"))
         }
     }
