@@ -33,6 +33,7 @@ import kotlin.time.Duration
  * - 連線一律由 SQLite 自己的 [DataSource] 建立，不經 JDBC 的 driver 查找，因為有的載入器把 mod 的函式庫放在 JDBC 查找不到的位置。
  * - 每一次交易與直接連線都先取得使用權；[close] 之後不再給出新的使用權，等正在使用的操作全部結束才算關閉。
  * - 交易由 [leasedTransaction] 自己開始與結束：成功時提交，失敗時回滾，不重試。同一執行緒在交易中再次呼叫時加入原本的交易。
+ * - 會寫入的交易以 [leasedWriteTransaction] 一開始就取得寫入鎖，讀到的內容不會在寫入前被其他連線的提交弄舊。
  *
  * @property path 資料庫檔案的固定位置。
  * @property dataSource 建立資料庫連線的來源。
@@ -78,7 +79,8 @@ class SqliteHistoryStore private constructor(
     /**
      * 在使用權內執行一次交易。
      *
-     * - 從 [dataSource] 取得一條連線，關閉自動提交後執行 [statement]：正常結束時提交，拋出任何例外時回滾再原樣拋出，最後關閉連線。
+     * - 從 [dataSource] 取得一條連線，以 `BEGIN DEFERRED` 開始交易後執行 [statement]：正常結束時提交，拋出任何例外時回滾再原樣拋出，
+     *   最後關閉連線。
      * - 回滾本身失敗時，那個失敗附在原本的例外上。
      * - 同一執行緒已在這個資料庫的交易中時，直接在原本的交易裡執行：內層的例外若被呼叫端接住，不影響外層提交；
      *   外層失敗時內層的寫入一併回滾。
@@ -87,15 +89,42 @@ class SqliteHistoryStore private constructor(
      * @param statement 交易內容。
      * @return 交易結果。
      */
-    internal fun <T> leasedTransaction(statement: () -> T): T = withLease {
+    internal fun <T> leasedTransaction(statement: () -> T): T = leasedTransaction(begin = "BEGIN DEFERRED", statement = statement)
+
+    /**
+     * 在使用權內執行一次會寫入的交易，其餘行為同 [leasedTransaction]。
+     *
+     * - 交易以 `BEGIN IMMEDIATE` 開始，一開始就取得寫入鎖；另一條連線（例如外部的 SQLite 工具）正在寫入時，依 SQLite 的忙碌等待
+     *   時間等它結束，逾時才失敗。
+     * - 先讀後寫的交易因此不會在讀取之後、第一次寫入之前被別的連線提交搶先，以致無法寫入。
+     * - 同一執行緒已在交易中時加入原本的交易，不另外取得寫入鎖。
+     *
+     * @param T 結果型別。
+     * @param statement 交易內容。
+     * @return 交易結果。
+     */
+    internal fun <T> leasedWriteTransaction(statement: () -> T): T = leasedTransaction(begin = "BEGIN IMMEDIATE", statement = statement)
+
+    /**
+     * 以指定的開始語句在使用權內執行一次交易。
+     *
+     * 連線保持自動提交，交易由明確的 `BEGIN`、`COMMIT` 與 `ROLLBACK` 開始與結束：JDBC 的 commit 與 rollback 結束後會立刻再開一筆
+     * 交易，以 `BEGIN IMMEDIATE` 開始時那一步可能在已經提交之後還要等寫入鎖，甚至逾時失敗。
+     *
+     * @param T 結果型別。
+     * @param begin 開始交易的語句。
+     * @param statement 交易內容。
+     * @return 交易結果。
+     */
+    private fun <T> leasedTransaction(begin: String, statement: () -> T): T = withLease {
         if (transactionConnection.get() != null) return@withLease statement()
         dataSource.connection.use { connection ->
             transactionConnection.set(connection)
             try {
-                connection.autoCommit = false
-                statement().also { connection.commit() }
+                connection.createStatement().use { it.execute(begin) }
+                statement().also { connection.createStatement().use { it.execute("COMMIT") } }
             } catch (failure: Throwable) {
-                runCatching { connection.rollback() }.exceptionOrNull()?.let(failure::addSuppressed)
+                runCatching { connection.createStatement().use { it.execute("ROLLBACK") } }.exceptionOrNull()?.let(failure::addSuppressed)
                 throw failure
             } finally {
                 transactionConnection.remove()
@@ -207,7 +236,7 @@ class SqliteHistoryStore private constructor(
      * @param prunedAtEpochMillis 清理交易的 UTC 毫秒時間。
      * @return 實際寫入清理墓碑的場次數量。
      */
-    override fun pruneMatches(reasons: Map<String, String>, prunedAtEpochMillis: Long): Int = leasedTransaction {
+    override fun pruneMatches(reasons: Map<String, String>, prunedAtEpochMillis: Long): Int = leasedWriteTransaction {
         require(prunedAtEpochMillis >= 0L) { "History prune timestamp must not be negative" }
         val eligible = retentionCandidatesInTransaction().mapTo(mutableSetOf()) { it.matchId }
         var count = 0
@@ -339,7 +368,7 @@ class SqliteHistoryStore private constructor(
          * @param currentVersion 目前版本。
          */
         private fun SqliteHistoryStore.validateOrCreateSchema(existed: Boolean, currentVersion: Int) {
-            leasedTransaction {
+            leasedWriteTransaction {
                 if (!existed) {
                     HistoryDatabase.Schema.create(driver).value
                     historyDatabase.historySchemaVersionQueries.insert(currentVersion.toLong())

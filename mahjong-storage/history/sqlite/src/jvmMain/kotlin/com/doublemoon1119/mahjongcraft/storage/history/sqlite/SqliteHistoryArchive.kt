@@ -134,7 +134,7 @@ internal fun SqliteHistoryStore.readGenerationReceipt(matchIds: Set<String>): Hi
  */
 internal fun SqliteHistoryStore.archive(record: HistoryArchiveRecord): Boolean {
     val compressedReplay = HistoryReplayPayloadCodec.compress(record.replayPayload)
-    return leasedTransaction { archiveInTransaction(record, compressedReplay) }
+    return leasedWriteTransaction { archiveInTransaction(record, compressedReplay) }
 }
 
 /**
@@ -224,7 +224,7 @@ internal fun SqliteHistoryStore.recordTerminals(terminals: List<HistoryTerminalR
         require(it.matchId.isNotBlank()) { "History match ID must not be blank" }
         require(it.tableId.isNotBlank()) { "History table ID must not be blank" }
     }
-    leasedTransaction {
+    leasedWriteTransaction {
         terminals.forEach { terminal ->
             if (isTombstoned(terminal.matchId)) return@forEach
             val queries = historyDatabase.historyTerminalQueries

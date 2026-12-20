@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
+import java.sql.DriverManager
+import java.sql.SQLException
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -81,6 +83,32 @@ class StoreTransactionTest {
         }
     }
 
+    /**
+     * 會寫入的交易一開始就取得寫入鎖：
+     *
+     * - 交易中只讀過資料時，另一條連線（例如外部的 SQLite 工具）不等待就寫入會失敗；
+     * - 一般交易只讀過資料時，另一條連線照常寫入；
+     * - 會寫入的交易之後照常寫入並提交。
+     */
+    @Test
+    fun `a write transaction holds the write lock from its start`() {
+        withStore { store ->
+            store.leasedWriteTransaction {
+                assertFalse(store.isTombstoned(MATCH_ID))
+                assertFailsWith<SQLException> { writeFromOtherConnection(store, OTHER_MATCH_ID) }
+                store.historyDatabase.historyTombstoneQueries.insert(match_id = MATCH_ID, pruned_at_epoch_millis = 1L, reason = "write")
+            }
+            store.leasedTransaction {
+                assertFalse(store.isTombstoned(OTHER_MATCH_ID))
+                writeFromOtherConnection(store, OTHER_MATCH_ID)
+            }
+            store.leasedTransaction {
+                assertTrue(store.isTombstoned(MATCH_ID))
+                assertTrue(store.isTombstoned(OTHER_MATCH_ID))
+            }
+        }
+    }
+
     /** 具名查詢只能在自己資料庫的交易中執行：交易之外與另一個資料庫的交易之中都拒絕。 */
     @Test
     fun `queries refuse to run outside the store's own transaction`() {
@@ -123,11 +151,30 @@ class StoreTransactionTest {
         }
     }
 
+    /**
+     * 以資料庫邊界之外、不等待忙碌的另一條連線寫入一筆清理紀錄。
+     *
+     * @param store 資料庫邊界。
+     * @param matchId 清理紀錄的對局識別字串。
+     * @throws SQLException 另一條連線持有寫入鎖時拋出。
+     */
+    private fun writeFromOtherConnection(store: SqliteHistoryStore, matchId: String) {
+        DriverManager.getConnection("jdbc:sqlite:${store.path}").use { connection ->
+            connection.createStatement().use { statement ->
+                statement.execute("PRAGMA busy_timeout = 0")
+                statement.execute("INSERT INTO history_tombstone(match_id, pruned_at_epoch_millis, reason) VALUES ('$matchId', 1, 'other')")
+            }
+        }
+    }
+
     /** 寫入之後才丟出的失敗，用來確認交易是因為它而回滾。 */
     private class RollbackSentinel : RuntimeException("fail after the writes")
 
     private companion object {
         /** 測試用的對局識別字串。 */
         const val MATCH_ID = "00000000-0000-4000-8000-000000000001"
+
+        /** 另一條連線寫入的對局識別字串。 */
+        const val OTHER_MATCH_ID = "00000000-0000-4000-8000-000000000002"
     }
 }

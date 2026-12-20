@@ -63,8 +63,10 @@ import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGame
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.flow.server.emptyRuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlin.test.Test
@@ -731,7 +733,7 @@ class AdvanceRoundUseCaseTest {
      * 經由權威儲存區結束整場，寫入被採用之後呼叫端才被取消：
      *
      * - 終局事實已在採用時登記，對局保存終局結果；
-     * - 整場結算仍在交易鎖釋放後交給呈現。
+     * - 整場結算仍交給呈現，交出時交易鎖已釋放：另一筆不等待的寫入取得鎖。
      */
     @Test
     fun `a final write adopted before cancellation still registers the result and hands off the settlement`() = runTest {
@@ -751,13 +753,21 @@ class AdvanceRoundUseCaseTest {
                 override fun available() = Unit
             },
         )
-        val useCase = storeBackedUseCase(fixtures, store, fixtures.presentationPublisher)
+        val lockFreeAtSettlement = mutableListOf<Boolean>()
+        val probing = object : GamePresentationPublisher by fixtures.presentationPublisher {
+            override fun publishMatchSettlement(gameId: Uuid, matchId: Uuid, request: MatchSettlementPresentationRequest) {
+                lockFreeAtSettlement += tryWriteWithoutWaiting(store)
+                fixtures.presentationPublisher.publishMatchSettlement(gameId = gameId, matchId = matchId, request = request)
+            }
+        }
+        val useCase = storeBackedUseCase(fixtures, store, probing)
 
         writer = launch { useCase(checkNotNull(store.getGame(gameId))) }
         writer.join()
 
         assertTrue(writer.isCancelled)
         assertEquals(listOf(matchId), captured)
+        assertEquals(listOf(true), lockFreeAtSettlement)
         assertEquals(matchId, store.oldestPendingMatchResult(gameId)?.result?.matchId)
         assertEquals(matchId, store.getGame(gameId)?.matchResult?.matchId)
         assertEquals(
@@ -800,6 +810,20 @@ class AdvanceRoundUseCaseTest {
         assertEquals(listOf(CommitCallback.AFTER_RELEASED), failures)
         assertNotNull(store.oldestPendingMatchResult(gameId))
         assertNotNull(store.getGame(gameId)?.matchResult)
+    }
+
+    /**
+     * 不等待鎖寫入一次（不改變狀態）。在呼叫端的協程中立即執行到第一次掛起，鎖被占用時立即失敗。
+     *
+     * @param store 權威儲存區。
+     * @return 取得鎖時為 true。
+     */
+    private fun TestScope.tryWriteWithoutWaiting(store: AuthoritativeStateStore): Boolean {
+        var acquired = false
+        launch(start = CoroutineStart.UNDISPATCHED) {
+            acquired = runCatching { store.update(waitForLock = false) { state -> AuthoritativeStateUpdate(state, Unit) } }.isSuccess
+        }
+        return acquired
     }
 
     /**

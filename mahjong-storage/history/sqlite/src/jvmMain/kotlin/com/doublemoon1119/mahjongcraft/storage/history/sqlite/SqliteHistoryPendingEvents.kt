@@ -24,7 +24,7 @@ internal fun SqliteHistoryStore.appendPendingBatch(
         require(record.payloadVersion > 0) { "History payload version must be positive" }
     }
     if (records.isEmpty()) return
-    leasedTransaction {
+    leasedWriteTransaction {
         records.forEach { record -> appendPendingInTransaction(record, sameEvent) }
     }
 }
@@ -132,7 +132,7 @@ internal fun SqliteHistoryStore.readGaps(): Map<String, Long> = leasedTransactio
  */
 internal fun SqliteHistoryStore.recordGaps(gaps: Map<String, Long>) {
     if (gaps.isEmpty()) return
-    leasedTransaction {
+    leasedWriteTransaction {
         gaps.forEach { (matchId, sequence) ->
             if (isTombstoned(matchId)) return@forEach
             require(sequence > 0L) { "Missing history sequence must be positive" }
@@ -151,7 +151,7 @@ internal fun SqliteHistoryStore.recordGaps(gaps: Map<String, Long>) {
  */
 internal fun SqliteHistoryStore.recordRecordingStops(stops: Map<String, String>) {
     if (stops.isEmpty()) return
-    leasedTransaction {
+    leasedWriteTransaction {
         stops.forEach { (matchId, reason) ->
             if (isTombstoned(matchId)) return@forEach
             require(matchId.isNotBlank()) { "History match ID must not be blank" }
