@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.version.ConsecutiveMig
 import com.doublemoon1119.mahjongcraft.format.persistence.version.PersistenceVersionException
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.nbt.migrateNbt
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.ListTag
 import net.minecraft.nbt.Tag

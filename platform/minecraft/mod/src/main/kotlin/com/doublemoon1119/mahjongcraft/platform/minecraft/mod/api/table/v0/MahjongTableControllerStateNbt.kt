@@ -4,7 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuidO
 import com.doublemoon1119.mahjongcraft.format.persistence.version.ConsecutiveMigrations
 import com.doublemoon1119.mahjongcraft.format.persistence.version.PersistenceVersionException
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableControllerState
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.migrateNbt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.nbt.migrateNbt
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.Tag
 

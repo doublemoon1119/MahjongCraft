@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.nbt
 
 import com.doublemoon1119.mahjongcraft.format.persistence.version.ConsecutiveMigrations
 import com.doublemoon1119.mahjongcraft.format.persistence.version.PersistenceVersionException
