@@ -2,9 +2,10 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion
 
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPosition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileDimensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.TileWallMotionPathPlanner
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -21,7 +22,7 @@ object MahjongTileMotionTimings {
      * 才落地。跟 [MahjongDiceTableLayout.totalAnimationTicks]（「最大 stagger + 單次動畫時長」）同一套
      * 算法模式，供呼叫端標記桌子忙碌時長使用。
      *
-     * @param stacksPerSide 牌牆每面的墩數。
+     * @param stacksPerSide 牌牆最長一面的墩數。
      * @return 從掉落開始到最後一墩落地的總 tick 數。
      */
     fun wallDropAnimationTicks(stacksPerSide: Int): Int = wallDropStartDelayTicks((stacksPerSide - 1).coerceAtLeast(0)) +
@@ -123,6 +124,8 @@ object MahjongTileMotionTimings {
      * 摸牌動畫起飛階段的相對高度，跟開局發牌動畫共用同一套「起飛→隱形傳送→落下」節奏（見
      * `TileAnimationSteps.schedulePlannedMotion` 的 [TileMotionKind.DRAW]），差別只在摸牌落下時直接是目的地的姿態、
      * 不需要額外的翻牌步驟——摸牌是單張、高頻的動作，直接面向玩家出現比蓋牌後再翻更符合直覺。
+     *
+     * 這是標準大小的牌使用的高度，其他大小以 [scaledHeight] 換算。
      */
     const val DRAW_LIFT_HEIGHT: Double = 0.4
 
@@ -155,12 +158,92 @@ object MahjongTileMotionTimings {
     /**
      * 同一排內越過其他牌時的提起高度：牌往前進方向傾斜後，後方較低的那個角剛好貼著直立牌的上緣滑過。牌繞底部中心傾斜，
      * 後角比底部中心低半個牌寬乘上傾斜角的正弦。
+     *
+     * @param size 桌上的牌大小。
+     * @return 提起高度。
      */
-    val ROW_ARC_HEIGHT: Double = MahjongTileDimensions.TILE_HEIGHT +
-        MahjongTileDimensions.TILE_WIDTH / 2.0 * sin(ROW_ARC_LEAN_DEGREES * PI / 180.0)
+    fun rowArcHeight(size: MahjongTileSize): Double = size.height + size.width / 2.0 * sin(ROW_ARC_LEAN_DEGREES * PI / 180.0)
+
+    /**
+     * 依桌上的牌大小換算抬起或落下的高度，讓動作與牌維持相同比例。
+     *
+     * @param height 標準大小（[MahjongTileSize.BASE]）的牌使用的高度，例如 [DRAW_LIFT_HEIGHT]。
+     * @param size 桌上的牌大小。
+     * @return 這個大小的牌使用的高度。
+     */
+    fun scaledHeight(height: Double, size: MahjongTileSize): Double = height * size.height / MahjongTileSize.BASE.height
 
     /** 同一排內越過其他牌的時長：提起、沿上緣滑行、落下插入。 */
     const val ROW_ARC_DURATION_TICKS: Int = 12
+
+    /**
+     * 同一排有多張牌一起越過其他牌時，每高一層晚起飛的時間，見 [TableStepMotionPlanner.crossingLayers]。
+     *
+     * 這時整排依序播放，彼此不會碰撞：
+     * 1. 越過其他牌的牌從下層開始依序原地升起，在空中等候。
+     * 2. 全部升起後一起橫移到新格位上方，讓位的牌同時平移。
+     * 3. 橫移與讓位都完成後一起落下。
+     */
+    const val ROW_ARC_STAGGER_TICKS: Int = 3
+
+    /** 同一排有多張牌一起越過其他牌時，每張牌原地升起的時長。 */
+    const val ROW_CROSSING_LIFT_TICKS: Int = 3
+
+    /** 同一排有多張牌一起越過其他牌時，橫移與讓位的時長。 */
+    const val ROW_CROSSING_CARRY_TICKS: Int = 8
+
+    /** 同一排有多張牌一起越過其他牌時，最後一起落下的時長。 */
+    const val ROW_CROSSING_LOWER_TICKS: Int = 3
+
+    /**
+     * 同一排第 [layer] 層越過其他牌時的提起高度：每高一層多一個牌高，從下一層的牌上方越過。
+     *
+     * @param size 桌上的牌大小。
+     * @param layer 層數，從 0 開始。
+     * @return 提起高度。
+     */
+    fun rowArcHeight(size: MahjongTileSize, layer: Int): Double = rowArcHeight(size) + layer * size.height
+
+    /**
+     * 第 [layer] 層的牌相對這一排動作開始時起飛的時間。
+     *
+     * @param layer 層數，從 0 開始。
+     * @return 起飛的 tick。
+     */
+    fun rowCrossingTakeOffTick(layer: Int): Int = layer * ROW_ARC_STAGGER_TICKS
+
+    /**
+     * 最上層是 [topLayer] 時，全部升起、開始橫移與讓位的時間，相對這一排動作開始。
+     *
+     * @param topLayer 這一排最上層的層數，大於 0。
+     * @return 開始橫移的 tick。
+     */
+    fun rowCrossingCarryStartTick(topLayer: Int): Int = rowCrossingTakeOffTick(topLayer) + ROW_CROSSING_LIFT_TICKS
+
+    /**
+     * 最上層是 [topLayer] 時，橫移與讓位完成、開始落下的時間，相對這一排動作開始。
+     *
+     * @param topLayer 這一排最上層的層數，大於 0。
+     * @return 開始落下的 tick。
+     */
+    fun rowCrossingLowerStartTick(topLayer: Int): Int = rowCrossingCarryStartTick(topLayer) + ROW_CROSSING_CARRY_TICKS
+
+    /**
+     * 最上層是 [topLayer] 時，越過其他牌的牌全部落下的時間，相對這一排動作開始。
+     *
+     * @param topLayer 這一排最上層的層數，大於 0。
+     * @return 落下完成的 tick。
+     */
+    fun rowCrossingEndTick(topLayer: Int): Int = rowCrossingLowerStartTick(topLayer) + ROW_CROSSING_LOWER_TICKS
+
+    /** 交給其他玩家的牌從走道升起或落下的時長。 */
+    const val PASS_LIFT_DURATION_TICKS: Int = 4
+
+    /** 交給其他玩家的牌升起的高度，高過牌牆。以標準大小的牌計算。 */
+    const val PASS_LIFT_HEIGHT: Double = 0.2
+
+    /** 交給其他玩家的牌在空中滑行時，每移動一個世界方塊所需的 tick 數：牌牆滑行的兩倍快。 */
+    const val PASS_TICKS_PER_BLOCK: Double = TileWallMotionPathPlanner.TICKS_PER_BLOCK / 2.0
 
     /**
      * 胡牌展示中，手牌瞬間整理到位後、開始倒牌流程前的短暫等待。

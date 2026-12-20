@@ -5,12 +5,12 @@ import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPosition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileDimensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.meldDisplayDirection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongMeldTileGroup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileWallSideLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileWallSideStacks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 import kotlin.uuid.Uuid
 
@@ -66,6 +66,7 @@ data class DebugVirtualTableLayout(
         controllerZ = controllerZ,
         tableFacing = tableFacing,
         seatLayout = seatLayout,
+        tileLayout = tileLayout,
         seatIndex = seatIndex,
         handSize = handSize,
         tileIndex = tileIndex,
@@ -91,6 +92,7 @@ data class DebugVirtualTableLayout(
         controllerZ = controllerZ,
         tableFacing = tableFacing,
         seatLayout = seatLayout,
+        tileLayout = tileLayout,
         seatIndex = DEBUG_SEAT_INDEX,
         standingTileCount = standingTileCount,
     )
@@ -108,7 +110,7 @@ data class DebugVirtualTableLayout(
         tableFacing = tableFacing,
         sideLayout = wallSideLayout,
         tileLayout = tileLayout,
-        stacksPerSide = STANDARD_WALL_STACKS_PER_SIDE,
+        sideStacks = TileWallSideStacks.uniform(sideCount = wallSideLayout.sideCount, stacksPerSide = STANDARD_WALL_STACKS_PER_SIDE),
         position = TileWallPosition(
             side = 0,
             stack = tileIndex / WALL_LAYERS_PER_STACK,
@@ -128,6 +130,7 @@ data class DebugVirtualTableLayout(
         controllerZ = controllerZ,
         tableFacing = tableFacing,
         seatLayout = seatLayout,
+        tileLayout = tileLayout,
         seatIndex = DEBUG_SEAT_INDEX,
         discardIndex = discardIndex,
         isSidewaysMarked = false,
@@ -151,7 +154,7 @@ data class DebugVirtualTableLayout(
      * 取得一組加槓的格位：先照碰的排法排出 [tileCount] 張，最後一個格位是加槓疊上去的第四張。
      *
      * 疊放位置與正式路徑相同：沿排列方向對齊橫置的鳴取牌，往桌子深度方向讓開一個
-     * [MahjongTileTableLayout.ADDED_KAN_DEPTH_OFFSET]。
+     * [MahjongTileTableLayout.addedKanDepthOffset]。
      *
      * @param tileCount 加槓疊放前的碰牌張數。
      * @return 包含碰牌排列及加槓疊放位置的格位。
@@ -164,10 +167,11 @@ data class DebugVirtualTableLayout(
             controllerZ = controllerZ,
             tableFacing = tableFacing,
             seatLayout = seatLayout,
+            tileLayout = tileLayout,
             seatIndex = DEBUG_SEAT_INDEX,
             alongOffsetFromCorner = meld.sidewaysAlongOffset,
             isSidewaysTile = true,
-            depthOffsetFromEdge = MahjongTileTableLayout.ADDED_KAN_DEPTH_OFFSET,
+            depthOffsetFromEdge = MahjongTileTableLayout.addedKanDepthOffset(tileLayout.tileSize),
         )
         return meld.placements + addedPlacement
     }
@@ -188,7 +192,7 @@ data class DebugVirtualTableLayout(
         var sidewaysAlongOffset = 0.0
         val placements = (tileCount - 1 downTo 0).map { slot ->
             val isSideways = slot == sidewaysSlot
-            val halfWidth = if (isSideways) MahjongTileDimensions.TILE_HEIGHT / 2.0 else MahjongTileDimensions.TILE_WIDTH / 2.0
+            val halfWidth = if (isSideways) tileLayout.tileSize.height / 2.0 else tileLayout.tileSize.width / 2.0
             cursorAlong += halfWidth
             if (isSideways) sidewaysAlongOffset = cursorAlong
             val placement = MahjongTileTableLayout.meldPlacement(
@@ -197,11 +201,12 @@ data class DebugVirtualTableLayout(
                 controllerZ = controllerZ,
                 tableFacing = tableFacing,
                 seatLayout = seatLayout,
+                tileLayout = tileLayout,
                 seatIndex = DEBUG_SEAT_INDEX,
                 alongOffsetFromCorner = cursorAlong,
                 isSidewaysTile = isSideways,
             )
-            cursorAlong += halfWidth + MahjongTileDimensions.TILE_SMALL_PADDING
+            cursorAlong += halfWidth + tileLayout.tileSize.padding
             placement
         }.reversed()
         return SingleMeldPlacements(placements, sidewaysAlongOffset)
@@ -234,7 +239,7 @@ data class DebugVirtualTableLayout(
         val placements = mutableMapOf<Uuid, MahjongTileWallPlacement>()
         var cursorAlong = 0.0
         melds.forEachIndexed { meldIndex, meld ->
-            if (meldIndex > 0) cursorAlong += MahjongTileTableLayout.MELD_GROUP_GAP
+            if (meldIndex > 0) cursorAlong += MahjongTileTableLayout.meldGroupGap(tileLayout.tileSize)
             val isAddedKan = meld.type == MeldType.AddedKan
             val baseTileIds = if (isAddedKan) meld.tileIds.dropLast(1) else meld.tileIds
             val displayDirection = meldDisplayDirection(meld.sourceDirection, seatLayout.playerCount)
@@ -249,7 +254,7 @@ data class DebugVirtualTableLayout(
             for (slot in tileAtSlot.indices.reversed()) {
                 val isSideways = slot == sidewaysSlot
                 val halfWidth =
-                    if (isSideways) MahjongTileDimensions.TILE_HEIGHT / 2.0 else MahjongTileDimensions.TILE_WIDTH / 2.0
+                    if (isSideways) tileLayout.tileSize.height / 2.0 else tileLayout.tileSize.width / 2.0
                 cursorAlong += halfWidth
                 if (isSideways) sidewaysAlongOffset = cursorAlong
                 placements[tileAtSlot[slot]] = MahjongTileTableLayout.meldPlacement(
@@ -258,11 +263,12 @@ data class DebugVirtualTableLayout(
                     controllerZ = controllerZ,
                     tableFacing = tableFacing,
                     seatLayout = seatLayout,
+                    tileLayout = tileLayout,
                     seatIndex = seatIndex,
                     alongOffsetFromCorner = cursorAlong,
                     isSidewaysTile = isSideways,
                 )
-                cursorAlong += halfWidth + MahjongTileDimensions.TILE_SMALL_PADDING
+                cursorAlong += halfWidth + tileLayout.tileSize.padding
             }
             if (isAddedKan) {
                 placements[meld.tileIds.last()] = MahjongTileTableLayout.meldPlacement(
@@ -271,10 +277,11 @@ data class DebugVirtualTableLayout(
                     controllerZ = controllerZ,
                     tableFacing = tableFacing,
                     seatLayout = seatLayout,
+                    tileLayout = tileLayout,
                     seatIndex = seatIndex,
                     alongOffsetFromCorner = sidewaysAlongOffset,
                     isSidewaysTile = true,
-                    depthOffsetFromEdge = MahjongTileTableLayout.ADDED_KAN_DEPTH_OFFSET,
+                    depthOffsetFromEdge = MahjongTileTableLayout.addedKanDepthOffset(tileLayout.tileSize),
                 )
             }
         }

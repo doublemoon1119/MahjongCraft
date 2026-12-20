@@ -90,6 +90,7 @@ class DecisionPreviewPayloadDtoTest {
                 ),
                 ruleModuleId = null,
                 ruleDecision = null,
+                undiscardableTileIds = emptyList(),
             ),
         )
         val previews = listOf(DecisionPreviewPayloadDto(previewId, status), DecisionPreviewPayloadDto(previewId, null))
@@ -140,6 +141,7 @@ class DecisionPreviewPayloadDtoTest {
                     triggerActionId = null,
                     ruleDecision = null,
                     discardAnalyses = emptyList(),
+                    undiscardableTileIds = emptyList(),
                 ),
             ),
         )
@@ -150,7 +152,7 @@ class DecisionPreviewPayloadDtoTest {
                 """"actions":[{"token":"pass","actionId":"mahjongcraft:pass","referenceTileAssetKey":null,"previewTileAssetKeys":[],""" +
                 """"claimedTileIndex":null,"tileSelection":null}],""" +
                 """"triggerTileAssetKey":null,"triggerPlayerId":null,"triggerPlayerName":null,"triggerPlayerRelation":"ACROSS",""" +
-                """"triggerActionId":null,"ruleDecision":null,"discardAnalyses":[]}}}""",
+                """"triggerActionId":null,"ruleDecision":null,"discardAnalyses":[],"undiscardableTileIds":[]}}}""",
             actual = Json.encodeToString(DecisionPreviewPayloadDto.serializer(), payload),
         )
     }

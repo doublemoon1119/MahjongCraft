@@ -1,0 +1,18 @@
+{
+  "voice.sichuan.pon": {
+    "subtitle": "subtitles.mahjongcraft.voice.sichuan.pon",
+    "sounds": ["mahjongcraft:voice/sichuan/pon"]
+  },
+  "voice.sichuan.kan": {
+    "subtitle": "subtitles.mahjongcraft.voice.sichuan.kan",
+    "sounds": ["mahjongcraft:voice/sichuan/kan"]
+  },
+  "voice.sichuan.hu": {
+    "subtitle": "subtitles.mahjongcraft.voice.sichuan.hu",
+    "sounds": ["mahjongcraft:voice/sichuan/hu"]
+  },
+  "voice.sichuan.tsumo": {
+    "subtitle": "subtitles.mahjongcraft.voice.sichuan.tsumo",
+    "sounds": ["mahjongcraft:voice/sichuan/tsumo"]
+  }
+}

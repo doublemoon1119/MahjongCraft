@@ -3,7 +3,12 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
 import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PublicPlayerIndicatorDisplay
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PublicPlayerIndicatorDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileFaceRange
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorIconResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviewRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PublicPlayerIndicatorDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
@@ -18,9 +23,15 @@ import kotlin.uuid.Uuid
 
 /** 驗證成員卡片內容的組成與降級玩家清單。 */
 class RoomMemberPresentationTest {
-    /** 使用空的公開指示器登記表建立成員呈現器。 */
+    /** 只登記一個帶牌面範圍的公開指示器。 */
+    private val displays = PublicPlayerIndicatorDisplayRegistryImpl().apply {
+        register(PublicPlayerIndicatorDisplayDefinition(RANGE_INDICATOR_ID, PublicPlayerIndicatorDisplay(RANGE_TRANSLATION_KEY, tileRange = TILE_RANGE)))
+    }
+
+    /** 使用上面登記表建立的成員呈現器。 */
     private val presentation = RoomMemberPresentation(
-        indicatorTextResolver = PublicPlayerIndicatorTextResolver(PublicPlayerIndicatorDisplayRegistryImpl()),
+        indicatorTextResolver = PublicPlayerIndicatorTextResolver(displays),
+        indicatorIconResolver = PublicPlayerIndicatorIconResolver(displays, ClientTablePropPreviewRegistry()),
     )
 
     /** 非莊家的第一列只有自風。 */
@@ -28,8 +39,8 @@ class RoomMemberPresentationTest {
     fun `starts the rows with the seat wind`() {
         val rows = presentation.infoRows(entry(seatWind = Wind.SOUTH), dealerPlayerId = OTHER_PLAYER_ID)
 
-        assertEquals(RoomMemberPresentation.WIND_COLOR, rows.first().second)
-        val content = assertIs<TranslatableContents>(rows.first().first.contents)
+        assertEquals(RoomMemberPresentation.WIND_COLOR, rows.first().color)
+        val content = assertIs<TranslatableContents>(rows.first().text.contents)
         assertEquals(MinecraftMessageKeys.TILE_HONOR_SOUTH, content.key)
     }
 
@@ -38,7 +49,7 @@ class RoomMemberPresentationTest {
     fun `marks the dealer after the seat wind`() {
         val rows = presentation.infoRows(entry(), dealerPlayerId = PLAYER_ID)
 
-        assertContains(rows.first().first.string, RoomMemberPresentation.DEALER_MARKER)
+        assertContains(rows.first().text.string, RoomMemberPresentation.DEALER_MARKER)
     }
 
     /** 分數列使用千分位格式。 */
@@ -46,8 +57,8 @@ class RoomMemberPresentationTest {
     fun `formats the score with thousands separators`() {
         val rows = presentation.infoRows(entry(score = 25000), dealerPlayerId = null)
 
-        assertEquals("25,000", rows[1].first.string)
-        assertEquals(RoomMemberPresentation.SCORE_COLOR, rows[1].second)
+        assertEquals("25,000", rows[1].text.string)
+        assertEquals(RoomMemberPresentation.SCORE_COLOR, rows[1].color)
     }
 
     /** 負分同樣套用千分位格式。 */
@@ -71,8 +82,18 @@ class RoomMemberPresentationTest {
         )
 
         assertEquals(4, rows.size)
-        assertEquals("mahjongcraft:riichi", rows[2].first.string)
-        assertEquals("mahjongcraft:furiten", rows[3].first.string)
+        assertEquals("mahjongcraft:riichi", rows[2].text.string)
+        assertEquals("mahjongcraft:furiten", rows[3].text.string)
+    }
+
+    /** 指示器的牌面範圍跟玩家資訊面板一樣接在文字後面。 */
+    @Test
+    fun `carries the tile range of an indicator`() {
+        val rows = presentation.infoRows(entry(indicators = listOf(PublicPlayerIndicator(RANGE_INDICATOR_ID))), dealerPlayerId = null)
+
+        assertEquals(TILE_RANGE, rows[2].tileRange)
+        assertEquals(RANGE_TRANSLATION_KEY, assertIs<TranslatableContents>(rows[2].text.contents).key)
+        assertNull(rows[2].icon)
     }
 
     /** 四個自風各自對應到自己的翻譯 key。 */
@@ -187,5 +208,14 @@ class RoomMemberPresentationTest {
 
         /** 另一位測試用玩家的 ID。 */
         val OTHER_PLAYER_ID: Uuid = Uuid.parse("00000000-0000-0000-0000-000000000002")
+
+        /** 帶牌面範圍的指示器識別碼。 */
+        const val RANGE_INDICATOR_ID = "mahjongcraft:test_range"
+
+        /** 帶牌面範圍的指示器翻譯 key。 */
+        const val RANGE_TRANSLATION_KEY = "mahjongcraft.test.range"
+
+        /** 測試用的牌面範圍。 */
+        val TILE_RANGE = TileFaceRange(firstAssetKey = "m1", lastAssetKey = "m9")
     }
 }

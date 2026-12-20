@@ -11,6 +11,7 @@ import net.minecraft.client.Camera
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.client.renderer.MultiBufferSource
@@ -38,6 +39,7 @@ import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent
 import net.neoforged.neoforge.client.event.RegisterShadersEvent
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent
+import net.neoforged.neoforge.client.event.ScreenEvent
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers
 import net.neoforged.neoforge.common.NeoForge
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent
@@ -172,6 +174,16 @@ object NeoForgeClientEvents : ClientEvents {
     /** 以 NeoForge 的畫面圖層畫在原版聊天欄圖層的正下方。 */
     override fun onHudRenderBeforeChat(listener: (GuiGraphics) -> Unit) {
         pendingHudBeforeChat += listener
+    }
+
+    override fun onScreenMouseClick(listener: (Screen, Double, Double, Int) -> Boolean) {
+        listen<ScreenEvent.MouseButtonPressed.Pre> { event ->
+            if (listener(event.screen, event.mouseX, event.mouseY, event.button)) event.isCanceled = true
+        }
+    }
+
+    override fun onScreenRenderAfter(listener: (Screen, GuiGraphics, Int, Int) -> Unit) {
+        listen<ScreenEvent.Render.Post> { event -> listener(event.screen, event.guiGraphics, event.mouseX, event.mouseY) }
     }
 
     override fun onWorldRenderBeforeDebug(listener: (PoseStack, MultiBufferSource, Camera) -> Unit) {

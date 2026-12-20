@@ -9,7 +9,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayerSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.MatchRoundPosition
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileDimensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
@@ -23,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.Observe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrderEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.PrivateHandLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileLayoutProfileRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileDisplayInput
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileDisplayMotion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotionAnimationSpec
@@ -48,11 +49,13 @@ import kotlin.uuid.toKotlinUuid
  *
  * @property stateStore 已按本人視角裁切的對局快照。
  * @property moduleRegistry 取得各桌規則牌序。
+ * @property tileLayoutProfiles 取得各桌規則的牌大小，排列的牌距與越過其他牌的高度跟著它。
  * @property probes 開發工具觀察擺放與排列紀錄的探針，見 [HandTileRenderProbe]。
  */
 class ClientHandTileLayoutController(
     private val stateStore: ClientMahjongStateStore,
     private val moduleRegistry: MahjongModuleRegistry,
+    private val tileLayoutProfiles: TableTileLayoutProfileRegistry,
     private val probes: HandTileRenderProbes,
 ) {
     /** 每一家由本機排列的手牌各自的連續布局，以桌子與玩家索引。 */
@@ -165,10 +168,10 @@ class ClientHandTileLayoutController(
                         handIds = (player.hand.standingTiles.map { it.id } + listOfNotNull(player.hand.lastDrawn?.id)).toSet(),
                         finishedPlayerIds = snapshot.finishedPlayerIds,
                         faceUpIds = faceUpIds,
-                        publicEvidenceTileIds = snapshot.publicEvidenceTileIds,
                     ),
                     releaseTileIds = faceUpIds,
                     unsortedIds = order.unsortedIds,
+                    releaseOnMoveIds = snapshot.publicEvidenceTileIds,
                 ).mapNotNull { (tileId, transform) -> tilesBySnapshotId[tileId]?.let { tile -> tile.uuid.toKotlinUuid() to transform } }
             }
         }
@@ -252,8 +255,18 @@ class ClientHandTileLayoutController(
         val existing = slots[key]
         if (existing != null && existing.round == round) return existing
         existing?.layout?.clear()
-        return Slot(round, PrivateHandLayout()).also { slots[key] = it }
+        return Slot(round, PrivateHandLayout(tileSize(snapshot.config))).also { slots[key] = it }
     }
+
+    /**
+     * 解析該桌規則的牌大小。規則無法解析時使用標準大小。
+     *
+     * @param config 該桌規則設定。
+     * @return 桌上的牌大小。
+     */
+    private fun tileSize(config: MahjongRuleConfig): MahjongTileSize = runCatching {
+        tileLayoutProfiles.profileFor(moduleRegistry.getModule(config).id).tileSize
+    }.getOrDefault(MahjongTileSize.BASE)
 
     /**
      * 解析該桌規則的牌序。未註冊的規則不排列。
@@ -313,11 +326,12 @@ class ClientHandTileLayoutController(
     fun adjustedBox(entity: MahjongTileEntity): AABB {
         val transform = display(entity) ?: return entity.boundingBox
         val angle = Math.toRadians(transform.poseDegrees.toDouble())
-        val height = abs(cos(angle)) * MahjongTileDimensions.TILE_HEIGHT + abs(sin(angle)) * MahjongTileDimensions.TILE_DEPTH
+        val size = entity.tileSize
+        val height = abs(cos(angle)) * size.height + abs(sin(angle)) * size.depth
         // 沿用原生的正方形底面包圍方式，旋轉時仍包住整張牌。
         val width = max(
-            a = MahjongTileDimensions.TILE_WIDTH,
-            b = abs(sin(angle)) * MahjongTileDimensions.TILE_HEIGHT + abs(cos(angle)) * MahjongTileDimensions.TILE_DEPTH,
+            a = size.width,
+            b = abs(sin(angle)) * size.height + abs(cos(angle)) * size.depth,
         )
         val position = transform.position
         return AABB(

@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileDimensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.TablePropTileEntity
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.math.Axis
@@ -42,9 +42,11 @@ class TablePropTileEntityRenderer(
     ) {
         if (entity.isInvisible) return
         matrices.pushPose()
+        val scale = entity.tileScale.toFloat()
+        matrices.scale(scale, scale, scale)
         matrices.mulPose(Axis.YP.rotationDegrees(-entity.yRot + 180f))
         matrices.mulPose(Axis.XP.rotationDegrees(90f))
-        matrices.translate(0.0, 0.0, -MahjongTileDimensions.TILE_DEPTH / 2)
+        matrices.translate(0.0, 0.0, -MahjongTileSize.BASE.depth / 2)
         MahjongTileItemRenderer.renderWithAppearance(
             appearanceId = entity.appearanceId,
             assetKey = entity.assetKey,

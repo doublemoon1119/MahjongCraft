@@ -425,7 +425,7 @@ class GameDecisionTimeoutServiceTest {
             },
             failureReporter = { _, error -> throw error },
         )
-        val first = reactionGame()
+        val first = reactionGame(RiichiRuleConfig())
         val second = reactionGame(RiichiRuleConfig())
         repository.setGame(first)
         repository.setGame(second)

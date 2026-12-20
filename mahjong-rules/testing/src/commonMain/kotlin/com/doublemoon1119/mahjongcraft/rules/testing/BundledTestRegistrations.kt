@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.rules.testing
 
 import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.RegisteredAiStrategyServices
+import com.doublemoon1119.mahjongcraft.ai.RuleDecisionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.AiStrategyServices
 import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
@@ -22,10 +23,11 @@ import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.Netwo
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.riichi.extension.RiichiMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.sichuan.extension.SichuanMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.taiwan.extension.TaiwanMahjongExtension
 
 /** 隨 MahjongCraft 發布的規則 extension，依正式登記順序排列。 */
-private val bundledRuleExtensions: List<MahjongExtension> = listOf(RiichiMahjongExtension, TaiwanMahjongExtension)
+private val bundledRuleExtensions: List<MahjongExtension> = listOf(RiichiMahjongExtension, TaiwanMahjongExtension, SichuanMahjongExtension)
 
 /**
  * 測試用：在單一 registry 登記所有隨 MahjongCraft 發布之規則 extension 的規則模組。
@@ -63,19 +65,20 @@ fun bundledWinCelebrationCueResolverRegistry(): WinCelebrationCueResolverRegistr
 /**
  * 測試用：以這組 registry 提供給 AI 策略的執行期服務。
  *
- * @return 使用 [CoreExtensionRegistries.moduleRegistry]、[CoreExtensionRegistries.gameActionAiRegistry] 與
- *   [CoreExtensionRegistries.opponentModelRegistry] 的服務。
+ * @return 使用 [CoreExtensionRegistries.moduleRegistry]、[CoreExtensionRegistries.gameActionAiRegistry]、
+ *   [CoreExtensionRegistries.opponentModelRegistry] 與 [CoreExtensionRegistries.ruleDecisionAiRegistry] 的服務。
  */
 fun CoreExtensionRegistries.aiStrategyServices(): AiStrategyServices = RegisteredAiStrategyServices(
     moduleRegistry = moduleRegistry,
     extensionActionRegistry = gameActionAiRegistry,
     opponentModelRegistry = opponentModelRegistry,
+    ruleDecisionAiRegistry = ruleDecisionAiRegistry,
 )
 
 /**
  * 測試用：所有登記表都是空的 AI 策略執行期服務，給只登記或解析策略、不讓策略實際決策的測試使用。
  *
- * @return 沒有任何規則、擴充動作轉換方式與對手模型的服務。
+ * @return 沒有任何規則、擴充動作轉換方式、對手模型與規則選擇方式的服務。
  */
 fun emptyAiStrategyServices(): AiStrategyServices {
     val moduleRegistry = MahjongModuleRegistryImpl()
@@ -83,6 +86,7 @@ fun emptyAiStrategyServices(): AiStrategyServices {
         moduleRegistry = moduleRegistry,
         extensionActionRegistry = ExtensionGameActionAiRegistry(moduleRegistry),
         opponentModelRegistry = OpponentModelRegistry(),
+        ruleDecisionAiRegistry = RuleDecisionAiRegistry(),
     )
 }
 

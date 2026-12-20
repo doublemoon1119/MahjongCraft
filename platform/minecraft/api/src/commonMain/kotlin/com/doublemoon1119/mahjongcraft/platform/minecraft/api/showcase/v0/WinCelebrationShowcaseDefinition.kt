@@ -1,11 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.api.showcase.v0
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationWinner
+import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 
 /**
  * 第三方可登記的胡牌展示定義。起飛與收尾不在可自定義範圍內。
  *
- * @property cueKey 對應的展示理由 ID（[WinCelebrationWinner.cueIds] 中的一項）。
+ * @property cueKey 對應的展示理由 ID（[WinCelebrationWinner.cueIds] 中的一項），`namespace:path` 格式。
  * @property titleTranslationKey 標題 translation key。
  * @property titleImageResourceId 標題圖片資源 ID。
  * @property palette 展示色盤。
@@ -28,7 +29,7 @@ data class WinCelebrationShowcaseDefinition(
     val pausesContinuingRound: Boolean = true,
 ) {
     init {
-        require(cueKey.isNotBlank()) { "Cue key must not be blank" }
+        NamespacedId.requireValid(cueKey) { "Cue key must be namespaced: $cueKey" }
         require(titleTranslationKey.isNotBlank()) { "Title translation key must not be blank" }
         require(titleImageResourceId.isNotBlank()) { "Title image resource id must not be blank" }
         require(showcaseDurationTicks in 80..240) { "Showcase duration must be between 80 and 240 ticks" }

@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.re
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.MahjongAnimationSounds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HandReveal
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryReplayArrangement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongBotArmAnimation
@@ -27,7 +28,7 @@ class HistoryReplayAnimationTest {
         val discarded = tile(index = 0, region = TileRegion.HAND, placement = HAND, pose = TilePose.UPRIGHT)
         val untouched = tile(index = 1, region = TileRegion.HAND, placement = OTHER, pose = TilePose.UPRIGHT)
         val landed = tile(index = 0, region = TileRegion.DISCARD, placement = RIVER, pose = TilePose.FACE_UP)
-        val animation = HistoryReplayAnimation(roundNumber = 1, toStep = 3, before = mapOf(0 to discarded, 1 to untouched), after = mapOf(0 to landed, 1 to untouched))
+        val animation = HistoryReplayAnimation(roundNumber = 1, toStep = 3, before = mapOf(0 to discarded, 1 to untouched), after = mapOf(0 to landed, 1 to untouched), tileSize = MahjongTileSize.BASE)
 
         val firstSounds = animation.advance(animation.durationTicks / 2)
         val middle = animation.samples()
@@ -49,7 +50,7 @@ class HistoryReplayAnimationTest {
     fun `the discarding player swings once at the start`() {
         val discarded = tile(index = 0, region = TileRegion.HAND, placement = HAND, pose = TilePose.UPRIGHT)
         val landed = tile(index = 0, region = TileRegion.DISCARD, placement = RIVER, pose = TilePose.FACE_UP)
-        val animation = HistoryReplayAnimation(roundNumber = 1, toStep = 3, before = mapOf(0 to discarded), after = mapOf(0 to landed))
+        val animation = HistoryReplayAnimation(roundNumber = 1, toStep = 3, before = mapOf(0 to discarded), after = mapOf(0 to landed), tileSize = MahjongTileSize.BASE)
 
         assertEquals(0f, animation.swingProgress(0))
         animation.advance(MahjongBotArmAnimation.DURATION_TICKS / 2.0)
@@ -70,7 +71,7 @@ class HistoryReplayAnimationTest {
             pose = TilePose.FACE_DOWN,
         )
         val drawn = tile(index = 0, region = TileRegion.DRAWN, placement = HAND, pose = TilePose.UPRIGHT)
-        val animation = HistoryReplayAnimation(roundNumber = 1, toStep = 2, before = mapOf(0 to wall), after = mapOf(0 to drawn))
+        val animation = HistoryReplayAnimation(roundNumber = 1, toStep = 2, before = mapOf(0 to wall), after = mapOf(0 to drawn), tileSize = MahjongTileSize.BASE)
 
         animation.advance(1.0)
         assertEquals(0f, animation.swingProgress(0))
@@ -88,13 +89,39 @@ class HistoryReplayAnimationTest {
             toStep = 5,
             before = before,
             after = after,
-            reveals = listOf(HistoryReplayHandRevealMotion(tiles = listOf(0, 1), reveal = HandReveal.Win(winningTile = null))),
+            reveals = listOf(HistoryReplayHandRevealMotion(tiles = listOf(0, 1), reveal = HandReveal.Win(winningTile = null), flippedClosedKanTiles = emptyList())),
+            tileSize = MahjongTileSize.BASE,
         )
 
         assertEquals(HandRevealSteps.winTimings(isTsumo = false).end.toDouble(), animation.durationTicks)
         val sounds = animation.advance(animation.durationTicks)
         assertEquals(listOf(MahjongAnimationSounds.TILE_HAND_TURN), sounds.map { it.soundId })
         assertEquals(TilePose.FACE_UP.rotationDegrees, animation.samples().getValue(0).poseDegrees)
+    }
+
+    /** 贏家整組朝下的暗槓在手牌倒下時翻開，原地落回牌面朝上，動畫等翻完才結束。 */
+    @Test
+    fun `a win flips the winner's hidden closed kan with the hand laydown`() {
+        val hand = tile(index = 0, region = TileRegion.HAND, placement = HAND, pose = TilePose.UPRIGHT)
+        val kan = tile(index = 1, region = TileRegion.MELD, placement = OTHER, pose = TilePose.FACE_DOWN)
+        val animation = HistoryReplayAnimation(
+            roundNumber = 1,
+            toStep = 5,
+            before = mapOf(0 to hand, 1 to kan),
+            after = mapOf(0 to hand.copy(pose = TilePose.FACE_UP), 1 to kan.copy(pose = TilePose.FACE_UP)),
+            reveals = listOf(HistoryReplayHandRevealMotion(tiles = listOf(0), reveal = HandReveal.Win(winningTile = null), flippedClosedKanTiles = listOf(1))),
+            tileSize = MahjongTileSize.BASE,
+        )
+        val timings = HandRevealSteps.winTimings(isTsumo = false, flipsClosedKans = true)
+
+        assertEquals(timings.end.toDouble(), animation.durationTicks)
+        animation.advance(timings.handLaydown.toDouble())
+        assertEquals(TilePose.FACE_DOWN.rotationDegrees, animation.samples().getValue(1).poseDegrees)
+        val sounds = animation.advance(animation.durationTicks)
+        assertTrue(MahjongAnimationSounds.WALL_REVEAL in sounds.map { it.soundId })
+        val settled = animation.samples().getValue(1)
+        assertEquals(TilePose.FACE_UP.rotationDegrees, settled.poseDegrees)
+        assertEquals(OTHER, settled.placement)
     }
 
     /** 攤牌的胡牌：手牌倒完停一下才放特效，兩個聲音照對局中的時刻播放，動畫等特效放完才結束。 */
@@ -107,7 +134,8 @@ class HistoryReplayAnimationTest {
             toStep = 5,
             before = mapOf(0 to first, 1 to second),
             after = mapOf(0 to first.copy(pose = TilePose.FACE_UP), 1 to second.copy(pose = TilePose.FACE_UP)),
-            reveals = listOf(HistoryReplayHandRevealMotion(tiles = listOf(0, 1), reveal = HandReveal.Win(winningTile = null))),
+            reveals = listOf(HistoryReplayHandRevealMotion(tiles = listOf(0, 1), reveal = HandReveal.Win(winningTile = null), flippedClosedKanTiles = emptyList())),
+            tileSize = MahjongTileSize.BASE,
             winningTiles = listOf(7),
         )
         val start = HandRevealSteps.winTimings(isTsumo = false).end + WinCelebrationEffectSteps.START_DELAY_TICKS
@@ -123,8 +151,8 @@ class HistoryReplayAnimationTest {
     @Test
     fun `an unrevealed win plays the effect on the winning tile in place`() {
         val still = mapOf(7 to tile(index = 7, region = TileRegion.HAND, placement = HAND, pose = TilePose.UPRIGHT))
-        val animation = HistoryReplayAnimation(roundNumber = 2, toStep = 9, before = still, after = still, winningTiles = listOf(7))
-        val again = HistoryReplayAnimation(roundNumber = 2, toStep = 9, before = still, after = still, winningTiles = listOf(7))
+        val animation = HistoryReplayAnimation(roundNumber = 2, toStep = 9, before = still, after = still, tileSize = MahjongTileSize.BASE, winningTiles = listOf(7))
+        val again = HistoryReplayAnimation(roundNumber = 2, toStep = 9, before = still, after = still, tileSize = MahjongTileSize.BASE, winningTiles = listOf(7))
 
         assertEquals((WinCelebrationEffectSteps.START_DELAY_TICKS + WinCelebrationEffectSteps.DURATION_TICKS).toDouble(), animation.durationTicks)
         animation.advance(WinCelebrationEffectSteps.START_DELAY_TICKS + 1.0)
@@ -139,7 +167,7 @@ class HistoryReplayAnimationTest {
     @Test
     fun `an unchanged table has nothing to animate`() {
         val still = mapOf(0 to tile(index = 0, region = TileRegion.HAND, placement = HAND, pose = TilePose.UPRIGHT))
-        val animation = HistoryReplayAnimation(roundNumber = 1, toStep = 1, before = still, after = still)
+        val animation = HistoryReplayAnimation(roundNumber = 1, toStep = 1, before = still, after = still, tileSize = MahjongTileSize.BASE)
 
         assertEquals(0.0, animation.durationTicks)
         assertTrue(animation.finished)

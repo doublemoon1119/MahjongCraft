@@ -32,6 +32,7 @@ object ManagedTileEntityIds {
      * @param tableId 所屬麻將桌。
      * @param matchId 所屬場次。
      * @param tileId 邏輯牌識別碼。
+     * @param tileScale 所屬牌桌規則的牌縮放倍率。
      * @return 新的牌實體。
      */
     fun create(
@@ -40,9 +41,10 @@ object ManagedTileEntityIds {
         tableId: Uuid,
         matchId: Uuid,
         tileId: Uuid,
+        tileScale: Double,
     ): MahjongTileEntity = MahjongTileEntity(type = type, world = level).apply {
         setUUID(entityId(matchId, tileId).toJavaUuid())
-        assignToTable(tableId, matchId, tileId)
+        assignToTable(tableId, matchId, tileId, tileScale)
     }
 
     /**

@@ -30,6 +30,15 @@ class PlayerDecisionPromptFactoryTest {
         ownTurnRevision = 7L,
     )
 
+    /** 規則限制可打出的牌時，其餘立牌依原順序列為不能打出，沒有限制時不列任何牌。 */
+    @Test
+    fun `lists the standing tiles the rule does not let the player discard`() {
+        val tiles = List(4) { Uuid.random() }
+
+        assertEquals(listOf(tiles[0], tiles[2]).map(Uuid::toString), undiscardableTileIds(tiles, setOf(tiles[1], tiles[3])))
+        assertEquals(emptyList(), undiscardableTileIds(tiles, discardableTileIds = null))
+    }
+
     /** 選項展示的牌依接收玩家看得到的牌面顯示，不限於自己的手牌。看不到的牌不顯示。 */
     @Test
     fun `choice previews show the tiles the player can see`() {
@@ -41,11 +50,50 @@ class PlayerDecisionPromptFactoryTest {
         )
 
         val prompt = assertIs<RuleDecisionPromptDto.SingleChoice>(
-            value = choice.toPrompt(handTileAssetKey = { null }, visibleTileAssetKey = { tileId -> "asset".takeIf { tileId == shown } }),
+            value = choice.toPrompt(
+                stepId = "mahjongcraft:test_step",
+                handTileAssetKey = { null },
+                visibleTileAssetKey = { tileId -> "asset".takeIf { tileId == shown } },
+                tileDisplayOrder = compareBy(Uuid::toString),
+            ),
         )
 
         assertEquals(mapOf("mahjongcraft:accept" to listOf("asset")), prompt.previewTileAssetKeysByOptionId)
         assertEquals("mahjongcraft:decline", prompt.passOptionId)
+    }
+
+    /** 選牌與選項展示的牌依給定的順序排列，例如規則的理牌順序，牌張與素材的順序一致。 */
+    @Test
+    fun `rule decision tiles follow the given display order`() {
+        val (first, second, third) = List(3) { Uuid.random() }
+        val displayOrder = compareBy { tileId: Uuid -> listOf(first, second, third).indexOf(tileId) }
+        val assets = mapOf(first to "first", second to "second", third to "third")
+        val selection = RuleDecisionInputSpec.TileSelection(eligibleTileIds = linkedSetOf(third, first, second), minCount = 1, maxCount = 1)
+        val choice = RuleDecisionInputSpec.SingleChoice(
+            optionIds = listOf("mahjongcraft:option"),
+            previewTileIdsByOptionId = mapOf("mahjongcraft:option" to listOf(second, third, first)),
+        )
+
+        val selectionPrompt = assertIs<RuleDecisionPromptDto.TileSelection>(
+            value = selection.toPrompt(
+                stepId = "mahjongcraft:test_step",
+                handTileAssetKey = assets::get,
+                visibleTileAssetKey = { null },
+                tileDisplayOrder = displayOrder,
+            ),
+        )
+        val choicePrompt = assertIs<RuleDecisionPromptDto.SingleChoice>(
+            value = choice.toPrompt(
+                stepId = "mahjongcraft:test_step",
+                handTileAssetKey = { null },
+                visibleTileAssetKey = assets::get,
+                tileDisplayOrder = displayOrder,
+            ),
+        )
+
+        assertEquals(listOf(first, second, third).map(Uuid::toString), selectionPrompt.eligibleTileIds)
+        assertEquals(listOf("first", "second", "third"), selectionPrompt.eligibleTileAssetKeys)
+        assertEquals(mapOf("mahjongcraft:option" to listOf("first", "second", "third")), choicePrompt.previewTileAssetKeysByOptionId)
     }
 
     /** 同一張摸牌但合法動作集合改變時，必須產生新的決策識別碼。 */
@@ -59,6 +107,15 @@ class PlayerDecisionPromptFactoryTest {
             illegal = buildKey(before),
             actual = buildKey(after),
         )
+    }
+
+    /** 同一種規則擴充動作換成用到別的牌時（例如可以換的牌變了），必須產生新的決策識別碼。 */
+    @Test
+    fun `an extension action involving other tiles produces a new key`() {
+        val before = listOf(candidate(GameAction.Extension(InvolvingAction(listOf(Uuid.random()))))).decisionIdentity()
+        val after = listOf(candidate(GameAction.Extension(InvolvingAction(listOf(Uuid.random()))))).decisionIdentity()
+
+        assertNotEquals(before, after)
     }
 
     /** 候選順序改變但候選內容相同時，識別片段維持不變。 */
@@ -132,5 +189,14 @@ class PlayerDecisionPromptFactoryTest {
     /** 不改變摸牌的測試擴充動作。 */
     private data object TestExtensionAction : ExtensionGameAction {
         override val id: String = "mahjongcraft:test_declaration"
+    }
+
+    /**
+     * 用到特定幾張牌的規則擴充動作。
+     *
+     * @property involvedTileIds 動作用到的牌。
+     */
+    private data class InvolvingAction(override val involvedTileIds: List<Uuid>) : ExtensionGameAction {
+        override val id: String = "mahjongcraft:test_involving"
     }
 }

@@ -32,12 +32,14 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.step.SelfDeclarationAppl
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.WallRevealDecisionApplier
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.publishAdoptedSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.recordAbortiveDraw
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.recordingPresentedSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.tableSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.turn.DiscardTileUseCase
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.toValue
+import com.doublemoon1119.mahjongcraft.logic.module.DeclinedWinContext
 import com.doublemoon1119.mahjongcraft.logic.module.DiscardReactionCandidate
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.MeldCompletedContext
@@ -47,6 +49,7 @@ import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.DrawSource
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
+import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
@@ -103,45 +106,43 @@ class RespondToDiscardUseCase(
     ): Outcome<Unit, GameError> {
         // AI 名單整場對局不變，先取出供結算呈現使用。
         val aiPlayerIds = gameRepository.getGame(gameId)?.aiPlayerIds.orEmpty()
+        val presented: (RespondResult) -> List<TableStep> = ::presentationSteps
         val (outcome, credential) = gameRepository.updateTableStateWithBasis(
             gameId = gameId,
-            history = { before, after, result ->
-                if (result is Outcome.Success && before != null && after != null) {
-                    listOf(
-                        element = acceptedActionHistoryDraft(
-                            actorPlayerId = playerId,
-                            action = action,
-                            before = before,
-                            after = after,
-                            affectedTileIds = buildList {
-                                addAll(action.affectedTileIds())
-                                addAll(selectedTileIds)
-                                before.pendingReaction?.tileId?.let(::add)
-                            }.distinct(),
-                        ),
-                    ) + if (before.pendingReaction != null && after.pendingReaction == null) {
-                        val resolution = result.value
-                        buildList {
-                            add(
-                                element = HistoryEventDraft(
+            history = recordingPresentedSteps(presented) { before, after, value ->
+                listOf(
+                    element = acceptedActionHistoryDraft(
+                        actorPlayerId = playerId,
+                        action = action,
+                        before = before,
+                        after = after,
+                        affectedTileIds = buildList {
+                            addAll(action.affectedTileIds())
+                            addAll(selectedTileIds)
+                            before.pendingReaction?.tileId?.let(::add)
+                        }.distinct(),
+                    ),
+                ) + if (before.pendingReaction != null && after.pendingReaction == null) {
+                    val resolution = value
+                    buildList {
+                        add(
+                            element = HistoryEventDraft(
+                                actorPlayerId = resolution.winnerId ?: resolution.ronWinnerIds.singleOrNull(),
+                                fact = HistoryFact.ReactionResolved(
+                                    resolvedAction = resolution.resolvedAction
+                                        ?: resolution.ronWinningTileId?.let(GameAction::Ron),
                                     actorPlayerId = resolution.winnerId ?: resolution.ronWinnerIds.singleOrNull(),
-                                    fact = HistoryFact.ReactionResolved(
-                                        resolvedAction = resolution.resolvedAction
-                                            ?: resolution.ronWinningTileId?.let(GameAction::Ron),
-                                        actorPlayerId = resolution.winnerId ?: resolution.ronWinnerIds.singleOrNull(),
-                                    ),
                                 ),
-                            )
-                            addAll(resolution.resolutionHistoryDrafts(resolution.winnerId, before, after))
-                        }
-                    } else {
-                        emptyList()
+                            ),
+                        )
+                        addAll(resolution.resolutionHistoryDrafts(resolution.winnerId, before, after))
                     }
                 } else {
                     emptyList()
                 }
             },
-            afterReleased = presentationPublisher.publishAdoptedSteps(gameId, ::presentationSteps),
+            afterReleased = presentationPublisher.publishAdoptedSteps(gameId, presented),
+            concludedWinSettlement = { it.settlement },
         ) { state, basis ->
             val pendingReaction = state?.pendingReaction
             when {
@@ -196,7 +197,15 @@ class RespondToDiscardUseCase(
                         RuleComponentChecker(componentRegistry, module.id).applyPlayerPatch(
                             tableState = state,
                             player = responder,
-                            patch = module.onPlayerDeclinedWin(responder),
+                            patch = module.onPlayerDeclinedWin(
+                                context = DeclinedWinContext(
+                                    tableState = state,
+                                    player = responder,
+                                    winningTile = discardedTile,
+                                    discarderId = pendingReaction.discarderId,
+                                    isRobbingKan = false,
+                                ),
+                            ),
                             source = "onPlayerDeclinedWin",
                         )
                     } else {
@@ -227,6 +236,7 @@ class RespondToDiscardUseCase(
                                 winningTileId = result.ronWinningTileId,
                                 responsiblePlayerId = result.ronDiscarderId,
                                 resolutions = result.ronResolutions,
+                                extraPaymentReasons = result.ronExtraPaymentReasons,
                                 detailResolverRegistry = winSettlementDetailResolverRegistry,
                             ),
                         )
@@ -313,6 +323,7 @@ class RespondToDiscardUseCase(
      * @property ronWinnerIds 本次榮和成立的贏家識別碼集合。
      * @property ronWinningTileId 本次榮和使用的捨牌識別碼。
      * @property ronResolutions 各榮和贏家的算役結果。
+     * @property ronExtraPaymentReasons 榮和點數以外的收付依原因拆開的結果。
      * @property ruleModuleId 本次榮和所用規則模組的識別碼。
      * @property previousTableState 榮和結算前、仍保留反應視窗資訊的桌況。
      * @property ronDiscarderId 榮和結算中的放銃者識別碼。
@@ -333,6 +344,7 @@ class RespondToDiscardUseCase(
         override val ronWinnerIds: Set<Uuid> = emptySet(),
         override val ronWinningTileId: Uuid? = null,
         override val ronResolutions: Map<Uuid, WinResolutionResult> = emptyMap(),
+        val ronExtraPaymentReasons: Map<Uuid, List<SettlementPaymentReason>> = emptyMap(),
         override val ruleModuleId: String? = null,
         val previousTableState: TableState? = null,
         override val ronDiscarderId: Uuid? = null,
@@ -414,6 +426,7 @@ class RespondToDiscardUseCase(
                 ronWinnerIds = ronWinnerIds,
                 ronWinningTileId = discardedTile.id,
                 ronResolutions = resolved.resolutions,
+                ronExtraPaymentReasons = resolved.extraPaymentReasons,
                 ruleModuleId = module.id,
                 previousTableState = state.copy(players = respondedPlayers),
                 ronDiscarderId = pendingReaction.discarderId,

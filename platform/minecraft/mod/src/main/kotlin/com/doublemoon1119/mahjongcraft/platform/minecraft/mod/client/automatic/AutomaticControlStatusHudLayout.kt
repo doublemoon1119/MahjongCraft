@@ -10,11 +10,13 @@ import kotlin.math.ceil
  * @property rowIndex 對應的可見狀態列索引。摘要列為 `null`。
  * @property x 未縮放面板中的 X 座標。
  * @property y 未縮放面板中的 Y 座標。
+ * @property width 這一列含陰影的未縮放寬度。
  */
 internal data class AutomaticControlStatusPlacement(
     val rowIndex: Int?,
     val x: Int,
     val y: Int,
+    val width: Int,
 )
 
 /**
@@ -26,6 +28,7 @@ internal data class AutomaticControlStatusPlacement(
  * @property scale 符合螢幕可用範圍的繪製縮放值。
  * @property placements 各可見列與摘要列的未縮放座標。
  * @property hiddenCount 未顯示的狀態列數量。
+ * @property textHeight 一列文字含陰影的未縮放高度。
  */
 internal data class AutomaticControlStatusHudLayout(
     val bounds: MahjongHudBounds,
@@ -34,7 +37,27 @@ internal data class AutomaticControlStatusHudLayout(
     val scale: Float,
     val placements: List<AutomaticControlStatusPlacement>,
     val hiddenCount: Int,
-)
+    val textHeight: Int,
+) {
+    /**
+     * 找出 GUI 座標指到的一列。每一列可點的範圍是它的文字寬度，上下各延伸到與相鄰列之間空隙的一半。
+     *
+     * @param mouseX 滑鼠的 GUI X 座標。
+     * @param mouseY 滑鼠的 GUI Y 座標。
+     * @return 指到的列或剩餘項數摘要。沒有指到任何一列時為 null。
+     */
+    fun placementAt(mouseX: Double, mouseY: Double): AutomaticControlStatusPlacement? {
+        val rawX = (mouseX - bounds.left) / scale
+        val rawY = (mouseY - bounds.top) / scale
+        val margin = (ROW_HEIGHT - textHeight).coerceAtLeast(0) / 2.0
+        return placements.firstOrNull { placement ->
+            rawX >= placement.x &&
+                rawX < placement.x + placement.width &&
+                rawY >= placement.y - margin &&
+                rawY < placement.y + textHeight + margin
+        }
+    }
+}
 
 /**
  * 依包含陰影的實際文字寬高排列狀態列，空間不足時最多續成兩欄。
@@ -90,6 +113,7 @@ internal fun automaticControlStatusHudLayout(
             rowIndex = index.takeIf { it < visibleCount },
             x = PADDING + columnStarts[column],
             y = PADDING + index % rowsPerColumn * ROW_HEIGHT,
+            width = if (index < visibleCount) rowWidths[index] else summaryWidth(hiddenCount),
         )
     }
     return AutomaticControlStatusHudLayout(
@@ -104,6 +128,7 @@ internal fun automaticControlStatusHudLayout(
         scale = scale,
         placements = placements,
         hiddenCount = hiddenCount,
+        textHeight = textHeight,
     )
 }
 

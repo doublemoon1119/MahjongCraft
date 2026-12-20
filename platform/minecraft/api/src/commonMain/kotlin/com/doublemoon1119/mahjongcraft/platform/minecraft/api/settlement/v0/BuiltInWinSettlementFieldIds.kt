@@ -6,6 +6,9 @@ object BuiltInWinSettlementFieldIds {
     /** 結果標題欄位。 */
     val OUTCOME_TITLE = PresentationFieldId(MahjongCraftMetadata.id("outcome_title"))
 
+    /** 同一次結算有多位贏家時，這位贏家的順序與總數，例如「(1/4)」。只有一位贏家時不存在。 */
+    val WINNER_POSITION = PresentationFieldId(MahjongCraftMetadata.id("winner_position"))
+
     /** 贏家摘要欄位。 */
     val WINNER_SUMMARY = PresentationFieldId(MahjongCraftMetadata.id("winner_summary"))
 
@@ -14,9 +17,6 @@ object BuiltInWinSettlementFieldIds {
 
     /** 負責玩家身分欄位。 */
     val RESPONSIBLE_PLAYER_IDENTITY = PresentationFieldId(MahjongCraftMetadata.id("responsible_player_identity"))
-
-    /** 關係箭頭欄位。 */
-    val RELATION_ARROW = PresentationFieldId(MahjongCraftMetadata.id("relation_arrow"))
 
     /** 完整手牌欄位。 */
     val COMPLETE_HAND = PresentationFieldId(MahjongCraftMetadata.id("complete_hand"))

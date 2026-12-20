@@ -74,6 +74,7 @@ internal class DecisionTileSelectionState {
      *
      * - 已選滿 `maxCount` 時，右鍵其他尚未選取的牌不會有反應，必須先取消一張。
      * - 非合法候選牌同樣沒有反應。
+     * - 有組別限制時，和已選牌不同組的牌也沒有反應。全部取消後可以改選任何一組。
      * - 上述兩種情況都仍然消化這次互動，避免右鍵變成普通出牌。
      * - 只有 `maxCount == 1` 才選中即送出。`maxCount > 1` 一律要右鍵確認面板，即使剛好選滿也一樣，見 [confirm]。
      *
@@ -166,6 +167,23 @@ internal class DecisionTileSelectionState {
         return null
     }
 
+    /**
+     * 進行中選牌情境目前還能點選的牌：合法候選牌中，和已選牌同組的牌。沒有進行中的選牌時為 `null`。
+     *
+     * @param prompt 最新的權威決策提示。沒有提示時為 null。
+     * @param isActionSelectionActive 動作選牌是否仍有效。
+     * @return 可點選的牌張 ID。沒有有效情境時為 null。
+     */
+    fun selectableTileIds(prompt: PlayerDecisionPromptDto?, isActionSelectionActive: Boolean): Set<String>? {
+        if (prompt == null) return null
+        if (ruleDecisionDecisionKey == prompt.decisionKey) {
+            return prompt.ruleDecisionConstraint()?.selectable(selectedRuleDecisionTileIds)
+        }
+        val token = actionToken
+        if (token != null && isActionSelectionActive) return prompt.actionConstraint(token)?.selectable(selectedActionTileIds)
+        return null
+    }
+
     /** 目前應套用本地選取發光的牌張 ID。 */
     fun highlightedTileIds(): Set<String> = when {
         ruleDecisionDecisionKey != null -> selectedRuleDecisionTileIds
@@ -241,7 +259,7 @@ internal class DecisionTileSelectionState {
         token: String?,
     ): Outcome {
         if (tileId !in constraint.eligibleTileIds) return Outcome.Consumed(null)
-        if (!selected.remove(tileId) && selected.size < constraint.maxCount) {
+        if (!selected.remove(tileId) && selected.size < constraint.maxCount && tileId in constraint.selectable(selected)) {
             selected.add(tileId)
         }
         val autoSubmit = constraint.maxCount == 1 && selected.size == 1
@@ -266,7 +284,7 @@ internal class DecisionTileSelectionState {
 
     /** 目前 prompt 的 rule decision 選牌需求。不是選牌型態的 rule decision 為 `null`。 */
     private fun PlayerDecisionPromptDto.ruleDecisionConstraint(): Constraint? = (ruleDecision as? RuleDecisionPromptDto.TileSelection)
-        ?.let { Constraint(it.eligibleTileIds, it.minCount, it.maxCount) }
+        ?.let { Constraint(it.eligibleTileIds, it.minCount, it.maxCount, it.groupByTileId) }
 
     /**
      * 指定動作 token 的選牌需求。找不到動作或該動作不需選牌時為 `null`。
@@ -276,7 +294,7 @@ internal class DecisionTileSelectionState {
      */
     private fun PlayerDecisionPromptDto.actionConstraint(token: String): Constraint? = actions.firstOrNull { it.token == token }
         ?.tileSelection
-        ?.let { Constraint(it.eligibleTileIds, it.minCount, it.maxCount) }
+        ?.let { Constraint(it.eligibleTileIds, it.minCount, it.maxCount, groupByTileId = emptyMap()) }
 
     /**
      * 規則選擇與動作共用的選牌限制。
@@ -284,14 +302,27 @@ internal class DecisionTileSelectionState {
      * @property eligibleTileIds 可選牌張識別碼。
      * @property minCount 至少須選取的張數。
      * @property maxCount 最多可選取的張數。
+     * @property groupByTileId 每張可選牌所屬的組別。空的時候沒有組別限制。
      */
     private data class Constraint(
         val eligibleTileIds: List<String>,
         val minCount: Int,
         val maxCount: Int,
+        val groupByTileId: Map<String, String>,
     ) {
         /** 合法的已選數量範圍。 */
         val range: IntRange get() = minCount..maxCount
+
+        /**
+         * 已選這些牌之後還能點選的牌：沒有組別限制或還沒選牌時是全部合法候選牌，否則是和已選牌同組的牌。
+         *
+         * @param selected 已選的牌張 ID。
+         * @return 可點選的牌張 ID。
+         */
+        fun selectable(selected: Set<String>): Set<String> {
+            val group = selected.firstOrNull()?.let(groupByTileId::get) ?: return eligibleTileIds.toSet()
+            return eligibleTileIds.filterTo(linkedSetOf()) { groupByTileId[it] == group }
+        }
     }
 
     /**

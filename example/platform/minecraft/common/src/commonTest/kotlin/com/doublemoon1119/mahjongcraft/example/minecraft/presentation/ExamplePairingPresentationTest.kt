@@ -34,6 +34,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropContent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationLayoutSolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationTextMeasurer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistryImpl
@@ -357,6 +358,7 @@ class ExamplePairingPresentationTest {
             tableLocation = TableLocation("minecraft:overworld", 0, 64, 0),
             tableFacing = MahjongTableFacing.SOUTH,
             seatLayout = MahjongTableSeatLayout.FOUR_PLAYER,
+            tileLayout = TableTileLayoutProfile.STANDARD,
             placements = placements,
         )
         val result = presentation.targets(
@@ -404,6 +406,7 @@ class ExamplePairingPresentationTest {
                         tableLocation = TableLocation("minecraft:overworld", 5, 64, -8),
                         tableFacing = facing,
                         seatLayout = MahjongTableSeatLayout.forPlayerCount(count),
+                        tileLayout = TableTileLayoutProfile.STANDARD,
                         placements = props,
                     )
                     val targets = assertIs<TablePropLayoutResult.Success>(scene.targets(mapOf(BuiltInTablePropKinds.FACE_UP_TILE to BuiltInTablePropDefinitions.FACE_UP_TILE, ExampleMinecraftPresentationIds.HAND_REVEAL_CHIP_KIND to ExampleTablePropDefinitions.HAND_REVEAL_CHIP))).targets

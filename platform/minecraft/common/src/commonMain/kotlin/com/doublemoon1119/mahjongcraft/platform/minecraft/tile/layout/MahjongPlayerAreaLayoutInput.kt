@@ -20,7 +20,7 @@ import kotlin.uuid.Uuid
  * @property drawnTileId 摸牌位的牌 UUID。沒有時為 null。
  * @property melds 依宣告順序排列的副露。
  * @property setAsideTileIds 依移出順序排列、接在副露之後的移出牌。
- * @property cornerWidth 桌角物件佔用的寬度。
+ * @property otherSeatTiles 其他座位的副露與移出的牌，由 [MahjongTableAreaLayout.obstaclesBySeat] 算出。
  * @property tilePoseStates 逐張手牌姿態，決定每張牌占用的桌面範圍。
  * @property unsortedTileIds 直接補進立牌、還沒理過的牌，依補進的順序排列。共享布局把它們接在立牌最右邊。
  * @property standingOrderPublic 立牌順序是否可以公開，例如每一家牌面都看得到的牌譜回放。為 true 時直立的牌也照
@@ -39,7 +39,7 @@ data class MahjongPlayerAreaLayoutInput(
     val drawnTileId: Uuid?,
     val melds: List<MahjongMeldTileGroup>,
     val setAsideTileIds: List<Uuid>,
-    val cornerWidth: Double,
+    val otherSeatTiles: MahjongSeatAreaObstacles,
     val tilePoseStates: List<TilePoseState> = emptyList(),
     val unsortedTileIds: List<Uuid> = emptyList(),
     val standingOrderPublic: Boolean = false,

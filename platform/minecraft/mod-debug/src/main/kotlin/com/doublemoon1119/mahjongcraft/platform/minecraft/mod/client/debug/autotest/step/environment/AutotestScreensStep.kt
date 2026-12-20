@@ -2,12 +2,15 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.guide.MinecraftGuideScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.hud.HudPreviewScenarioRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue.RuleCatalogueScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MahjongClientConfigScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.SCREEN_SETTLE_TICKS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.pressButton
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.screenButtons
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.usesKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.waitForScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.scrollScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.GuideScreenController
@@ -40,9 +43,37 @@ internal object AutotestScreensStep : AutotestStep {
     }
 
     /**
+     * 在 HUD 版面編輯器中依序切換操作面板的每個預覽情境，各截一張圖。第一次展開情境清單時也截一張圖。
+     *
+     * 與玩家用鍵盤操作相同：打開情境選單，往下移一個選項再按 Enter。
+     *
+     * @return 每次切換都換到下一個情境時為 true。
+     */
+    private suspend fun AutotestContext.hudLayoutScenarios(): Boolean {
+        val registered = GlobalContext.get().get<HudPreviewScenarioRegistry>().scenarios
+        val scenarios = listOf(MinecraftClientConfigScreenKeys.HUD_LAYOUT_SCENARIO_CALL to "call") +
+            registered.map { it.translationKey to it.id.substringAfter(':').replace('/', '-') }
+        scenarios.zipWithNext().forEachIndexed { index, (current, next) ->
+            if (!check("The HUD layout scenario list opens", pressButton(current.first))) return false
+            if (index == 0) {
+                waitTicks(SCREEN_SETTLE_TICKS)
+                screenshot("hud-layout-editor-scenario-list")
+            }
+            val screen = checkNotNull(client.screen)
+            screen.keyPressed(GLFW.GLFW_KEY_DOWN, 0, 0)
+            screen.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0)
+            val switched = waitUntil { screenButtons().any { it.message.usesKey(next.first) } }
+            if (!check("The HUD layout scenario switches to ${next.second}", switched)) return false
+            waitTicks(SCREEN_SETTLE_TICKS)
+            screenshot("hud-layout-editor-${next.second}")
+        }
+        return true
+    }
+
+    /**
      * 檢查設定畫面的子畫面與未儲存提示。
      *
-     * - 從設定畫面打開 HUD 版面編輯器再返回。
+     * - 從設定畫面打開 HUD 版面編輯器，逐一切換操作面板的預覽情境後返回。
      * - 改動一個設定後關閉，確認出現未儲存提示，選擇不儲存，設定檔不受影響。
      */
     private suspend fun AutotestContext.configSubScreens() {
@@ -52,6 +83,7 @@ internal object AutotestScreensStep : AutotestStep {
         if (!check("The HUD layout editor opens", waitForScreen("MahjongHudLayoutEditorScreen"))) return
         waitTicks(SCREEN_SETTLE_TICKS)
         screenshot("hud-layout-editor")
+        if (!hudLayoutScenarios()) return
         checkNotNull(client.screen).onClose()
         if (!check("The HUD layout editor returns to the config screen", waitForScreen("MahjongClientConfigScreen"))) return
         if (!check("A setting is changed", pressButton(MinecraftClientConfigScreenKeys.ENABLED))) return

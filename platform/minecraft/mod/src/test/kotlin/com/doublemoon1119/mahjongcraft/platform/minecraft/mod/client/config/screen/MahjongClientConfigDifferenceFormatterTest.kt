@@ -74,6 +74,7 @@ class MahjongClientConfigDifferenceFormatterTest {
         val remote = ClientAutomaticControlDraftState(
             baseline = baseline,
             enabledControlIds = setOf("example:unknown"),
+            forcedControlIds = emptySet(),
             pendingRequestId = null,
             stale = false,
             failure = null,

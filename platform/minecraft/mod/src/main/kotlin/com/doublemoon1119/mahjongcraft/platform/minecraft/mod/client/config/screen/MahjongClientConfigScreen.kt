@@ -44,14 +44,16 @@ import kotlin.uuid.Uuid
  * @property displayResolver 自動操作顯示解析器。
  * @property preferenceService 手牌偏好保存服務。
  * @property hudPreviewRenderer HUD 位置編輯器的真實 HUD 預覽繪製。
+ * @param initialCategory 開啟時顯示的設定分類。
  */
-class MahjongClientConfigScreen(
+class MahjongClientConfigScreen internal constructor(
     private val parent: Screen?,
     private val configStore: MahjongClientConfigStore,
     private val automaticCoordinator: ClientAutomaticControlUpdateCoordinator,
     private val displayResolver: AutomaticControlDisplayResolver,
     private val preferenceService: ClientAutoSortHandPreferenceService,
     private val hudPreviewRenderer: MahjongHudPreviewRenderer,
+    initialCategory: Category = Category.HUD,
 ) : MahjongScreen(Component.translatable(MinecraftClientConfigScreenKeys.TITLE)) {
     /** 伺服器權威狀態之外的畫面專用本局草稿。 */
     private val automaticDraft = ClientAutomaticControlDraftSession(automaticCoordinator.snapshot())
@@ -63,7 +65,7 @@ class MahjongClientConfigScreen(
     private var preferenceSyncFailed = false
 
     /** 目前顯示的設定分類。 */
-    private var category = Category.HUD
+    private var category = initialCategory
 
     /** 使用者尚未套用的完整設定草稿。 */
     private var draft = configStore.current
@@ -290,13 +292,14 @@ class MahjongClientConfigScreen(
                 )
                 is ConfigRow.Toggle -> {
                     val enabled = row.enabled()
+                    val toggleActive = active && !row.locked
                     addRenderableWidget(
                         RestartableMarqueeButtonWidget.builder(booleanText(enabled)) { row.toggle() }
                             .pressesOnSecondaryClick()
                             .dimensions(layout.controlLeft, y, layout.controlWidth, FormScreenLayout.BUTTON_HEIGHT)
                             .build()
                             .also {
-                                it.active = active
+                                it.active = toggleActive
                                 it.tooltip = Tooltip.create(
                                     ControlTooltip.options(
                                         description = row.description,
@@ -304,7 +307,7 @@ class MahjongClientConfigScreen(
                                             ControlTooltip.Option(label = booleanText(true), current = enabled),
                                             ControlTooltip.Option(label = booleanText(false), current = !enabled),
                                         ),
-                                        hints = if (active) ControlTooltip.toggleHints() else emptyList(),
+                                        hints = if (toggleActive) ControlTooltip.toggleHints() else emptyList(),
                                     ),
                                 )
                             },
@@ -653,7 +656,8 @@ class MahjongClientConfigScreen(
             ConfigRow.Toggle(
                 name = display.label,
                 description = display.description,
-                enabled = { display.controlId in automaticDraft.state().enabledControlIds },
+                enabled = { display.controlId in automaticDraft.state().enabledControlIds || display.controlId in automaticDraft.state().forcedControlIds },
+                locked = display.controlId in automaticDraft.state().forcedControlIds,
                 toggle = {
                     val enabled = automaticDraft.state().enabledControlIds
                     val next = if (display.controlId in enabled) enabled - display.controlId else enabled + display.controlId
@@ -730,7 +734,7 @@ class MahjongClientConfigScreen(
      *
      * @property translationKey 分類名稱的翻譯鍵。
      */
-    private enum class Category(val translationKey: String) {
+    internal enum class Category(val translationKey: String) {
         /** HUD 顯示。 */
         HUD(MinecraftClientConfigScreenKeys.CATEGORY_HUD),
 
@@ -761,6 +765,7 @@ class MahjongClientConfigScreen(
          * @property enabled 讀取目前草稿中的開關狀態。
          * @property toggle 切換開關並更新草稿。
          * @property remote 本局權威狀態過期時是否不可操作。
+         * @property locked 是否被規則強制打開而不可操作，例如和牌後只能打剛摸的牌時的自動摸切。
          */
         data class Toggle(
             override val name: Component,
@@ -768,6 +773,7 @@ class MahjongClientConfigScreen(
             val enabled: () -> Boolean,
             val toggle: () -> Unit,
             override val remote: Boolean = false,
+            val locked: Boolean = false,
         ) : ConfigRow
 
         /**

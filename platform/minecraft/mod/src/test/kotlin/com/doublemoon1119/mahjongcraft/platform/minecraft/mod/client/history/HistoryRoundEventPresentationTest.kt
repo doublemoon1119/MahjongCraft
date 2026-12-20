@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryFactTypeKeys
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryActionTypeKeys
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryPaymentReasonDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayFactDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayIdentityDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayPlayerIdentityDto
@@ -19,7 +20,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.action.MinecraftKanAct
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.GameActionVocabulary
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.GameActionVocabularyDefaultDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.decision.v0.RuleDecisionDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.history.v0.HistoryTileReplacementDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PublicPlayerIndicatorDisplay
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PublicPlayerIndicatorDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.ExhaustiveDrawReasonDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.ExhaustiveDrawSettlementStatusLabels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.ExhaustiveDrawSettlementStatusLabelsDefinition
@@ -28,7 +32,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionD
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryTileSetAsideDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.testsupport.mergedJsonResource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PublicPlayerIndicatorDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundOutcomeDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
@@ -55,11 +61,12 @@ class HistoryRoundEventPresentationTest {
             MinecraftHistoryScreenKeys.ROUND_PAGE_RANGE to 2,
             MinecraftHistoryScreenKeys.RANGE_TOTAL to 1,
             MinecraftHistoryScreenKeys.ROUND_REACTION to 1,
-            MinecraftHistoryScreenKeys.ROUND_ACTION_SCORED to 1,
-            MinecraftHistoryScreenKeys.ROUND_ACTION_SCORED_POT_DEPOSIT to 2,
-            MinecraftHistoryScreenKeys.ROUND_ACTION_SCORED_POT_WITHDRAWAL to 2,
+            MinecraftHistoryScreenKeys.ROUND_ACTION_SCORED to 2,
+            MinecraftHistoryScreenKeys.ROUND_ACTION_SCORED_POT_DEPOSIT to 3,
+            MinecraftHistoryScreenKeys.ROUND_ACTION_SCORED_POT_WITHDRAWAL to 3,
             MinecraftHistoryScreenKeys.ROUND_SCORE to 2,
             MinecraftHistoryScreenKeys.ROUND_COMPLETION to 2,
+            MinecraftHistoryScreenKeys.ROUND_COMPLETION_REASON_ONLY to 1,
             MinecraftHistoryScreenKeys.RULE_DECISION to 2,
             MinecraftHistoryScreenKeys.ROUND_MATCH_COMPLETION to 1,
             MinecraftHistoryScreenKeys.ROUND_MATCH_ABORTED to 1,
@@ -68,6 +75,10 @@ class HistoryRoundEventPresentationTest {
             MinecraftHistoryScreenKeys.ROUND_UNKNOWN_FACT to 0,
             MinecraftHistoryScreenKeys.RULE_DECISION_NEXT to 0,
             MinecraftHistoryScreenKeys.RULE_DECISION_STEP to 1,
+            MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_STARTED to 1,
+            MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_SUBMITTED to 1,
+            MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_COMPLETED to 1,
+            MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_NEXT to 2,
         )
         listOf("en_us", "zh_tw", "zh_cn", "ja_jp").forEach { language ->
             val entries = mergedJsonResource("assets/mahjongcraft/lang/$language.json")
@@ -140,7 +151,7 @@ class HistoryRoundEventPresentationTest {
         }
     }
 
-    /** 動作即時收付依點數池方向選擇文字，並保留行為者與各座位的增減。 */
+    /** 動作即時收付先寫規則登記的原因名稱，再依點數池方向選擇文字，並保留行為者與各座位的增減。 */
     @Test
     fun `action scored facts keep seats and describe the pot`() {
         val expectations = mapOf(
@@ -148,14 +159,18 @@ class HistoryRoundEventPresentationTest {
             1000 to MinecraftHistoryScreenKeys.ROUND_ACTION_SCORED_POT_DEPOSIT,
             -1000 to MinecraftHistoryScreenKeys.ROUND_ACTION_SCORED_POT_WITHDRAWAL,
         )
+        val displays = PublicPlayerIndicatorDisplayRegistryImpl().apply {
+            register(PublicPlayerIndicatorDisplayDefinition("test:rain", PublicPlayerIndicatorDisplay("test.rain")))
+        }
         expectations.forEach { (potDeposit, key) ->
-            val fact = presenter().present(
+            val fact = presenter(displays).present(
                 events = events(
                     fact = HistoryReplayFactDto.ActionScored(
                         typeKey = HistoryFactTypeKeys.ACTION_SCORED,
                         actorSeat = 1,
                         actionType = "kan",
                         extensionTypeId = null,
+                        reasonId = "test:rain",
                         scoreDeltasBySeat = mapOf(2 to -1000, 1 to 2000 - potDeposit, 0 to -1000),
                         potDeposit = potDeposit,
                     ),
@@ -163,7 +178,9 @@ class HistoryRoundEventPresentationTest {
                 ruleId = null,
             ).transactions.single().facts.single()
 
-            assertEquals(key, (fact.text.contents as TranslatableContents).key)
+            val contents = fact.text.contents as TranslatableContents
+            assertEquals(key, contents.key)
+            assertEquals("test.rain", (contents.args.first() as Component).string)
             assertEquals(1, fact.actorSeat)
             assertEquals(listOf(0, 1, 2), fact.scoreChanges.keys.toList())
             assertEquals(2000 - potDeposit, fact.scoreChanges.getValue(1))
@@ -227,6 +244,7 @@ class HistoryRoundEventPresentationTest {
                 BuiltInMinecraftMahjongExtension.registerRuleWordings(this)
                 RiichiMinecraftMahjongExtension.registerRuleWordings(this)
             },
+            indicatorTexts = PublicPlayerIndicatorTextResolver(PublicPlayerIndicatorDisplayRegistryImpl()),
         )
         val kan = events(HistoryReplayFactDto.KnownAction(HistoryFactTypeKeys.ACTION_ACCEPTED, null, HistoryActionTypeKeys.KAN, emptyList(), emptyList(), null))
 
@@ -245,7 +263,7 @@ class HistoryRoundEventPresentationTest {
         val vocabulary = GameActionVocabularyRegistryImpl().apply {
             aliases.values.forEach { actionId -> register(GameActionVocabularyDefaultDefinition(actionId, GameActionVocabulary("test.$actionId"))) }
         }
-        val presenter = HistoryRoundEventPresenter(vocabulary, ExhaustiveDrawReasonDisplayNameRegistryImpl(), RoundOutcomeDisplayNameRegistryImpl(), RuleDecisionDisplayNameRegistryImpl(), HistoryTileSetAsideDisplayRegistryImpl(), RuleWordingRegistryImpl().also(BuiltInMinecraftMahjongExtension::registerRuleWordings))
+        val presenter = HistoryRoundEventPresenter(vocabulary, ExhaustiveDrawReasonDisplayNameRegistryImpl(), RoundOutcomeDisplayNameRegistryImpl(), RuleDecisionDisplayNameRegistryImpl(), HistoryTileSetAsideDisplayRegistryImpl(), RuleWordingRegistryImpl().also(BuiltInMinecraftMahjongExtension::registerRuleWordings), PublicPlayerIndicatorTextResolver(PublicPlayerIndicatorDisplayRegistryImpl()))
 
         aliases.forEach { (alias, actionId) ->
             listOf(alias, actionId).forEach { actionType ->
@@ -271,7 +289,7 @@ class HistoryRoundEventPresentationTest {
     fun `match completion localizes built in end reasons`() {
         val reasons = mapOf(BuiltInMatchEndReasonIds.SCHEDULE_COMPLETED to MinecraftHistoryScreenKeys.ROUND_OUTCOME_SCHEDULE_COMPLETED, BuiltInMatchEndReasonIds.TARGET_SCORE_REACHED to MinecraftHistoryScreenKeys.ROUND_OUTCOME_TARGET_SCORE_REACHED, BuiltInMatchEndReasonIds.EXTRA_ROUND_LIMIT_REACHED to MinecraftHistoryScreenKeys.ROUND_OUTCOME_EXTRA_ROUND_LIMIT_REACHED, BuiltInMatchEndReasonIds.PLAYER_BUSTED to MinecraftHistoryScreenKeys.ROUND_OUTCOME_PLAYER_BUSTED, BuiltInMatchEndReasonIds.PLAYERS_INACTIVE to MinecraftHistoryScreenKeys.ROUND_OUTCOME_PLAYERS_INACTIVE)
         reasons.forEach { (reason, key) ->
-            val outcome = HistoryRoundOutcomeDto(reason, emptyList(), emptyMap(), null, emptyList(), null, nextDealerSeat = null, scoreChangesBySeat = emptyMap(), winnerDetails = emptyList(), hasEarlierWinSettlement = false, winningTile = null)
+            val outcome = HistoryRoundOutcomeDto(reason, emptyList(), emptyMap(), null, emptyList(), null, nextDealerSeat = null, scoreChangesBySeat = emptyMap(), winnerDetails = emptyList(), earlierWinnerSeats = emptyList(), winningTile = null, settlementStatusIdsBySeat = emptyMap(), paymentReasonsBySeat = emptyMap())
             val fact = presenter().present(events(HistoryReplayFactDto.Completion(HistoryFactTypeKeys.MATCH_COMPLETED, outcome)), null).transactions.single().facts.single()
             assertEquals(MinecraftHistoryScreenKeys.ROUND_MATCH_COMPLETION, (fact.text.contents as TranslatableContents).key)
             assertEquals(key, checkNotNull(fact.outcome).reasonText.string)
@@ -279,10 +297,39 @@ class HistoryRoundEventPresentationTest {
         }
     }
 
+    /** 有人胡過後牌牆摸完只列原因，分類留在結果卡片，其他結束方式同時列出原因與分類。 */
+    @Test
+    fun `wall exhaustion after wins lists only its reason`() {
+        val cases = mapOf(
+            RoundCompletionClassification.WALL_EXHAUSTED_AFTER_WINS to MinecraftHistoryScreenKeys.ROUND_COMPLETION_REASON_ONLY,
+            RoundCompletionClassification.EXHAUSTIVE_DRAW to MinecraftHistoryScreenKeys.ROUND_COMPLETION,
+        )
+        cases.forEach { (classification, key) ->
+            val outcome = HistoryRoundOutcomeDto(
+                reasonId = "example:draw",
+                beneficiarySeats = emptyList(),
+                scoresBySeat = emptyMap(),
+                classification = classification.name,
+                responsibleSeats = emptyList(),
+                transitionDirective = null,
+                nextDealerSeat = null,
+                scoreChangesBySeat = emptyMap(),
+                winnerDetails = emptyList(),
+                earlierWinnerSeats = emptyList(),
+                winningTile = null,
+                settlementStatusIdsBySeat = emptyMap(),
+                paymentReasonsBySeat = emptyMap(),
+            )
+            val fact = presenter().present(events(HistoryReplayFactDto.Completion(HistoryFactTypeKeys.ROUND_COMPLETED, outcome)), null).transactions.single().facts.single()
+
+            assertEquals(key, (fact.text.contents as TranslatableContents).key, classification.name)
+        }
+    }
+
     /** 規則自訂的整場終止原因使用規則登記的特殊結果名稱。 */
     @Test
     fun `match completion uses registered rule end reasons`() {
-        val outcome = HistoryRoundOutcomeDto("example:special", emptyList(), emptyMap(), null, emptyList(), null, nextDealerSeat = null, scoreChangesBySeat = emptyMap(), winnerDetails = emptyList(), hasEarlierWinSettlement = false, winningTile = null)
+        val outcome = HistoryRoundOutcomeDto("example:special", emptyList(), emptyMap(), null, emptyList(), null, nextDealerSeat = null, scoreChangesBySeat = emptyMap(), winnerDetails = emptyList(), earlierWinnerSeats = emptyList(), winningTile = null, settlementStatusIdsBySeat = emptyMap(), paymentReasonsBySeat = emptyMap())
         val fact = presenter().present(events(HistoryReplayFactDto.Completion(HistoryFactTypeKeys.MATCH_COMPLETED, outcome)), null).transactions.single().facts.single()
 
         assertEquals("test.special", checkNotNull(fact.outcome).reasonText.string)
@@ -307,8 +354,10 @@ class HistoryRoundEventPresentationTest {
                 nextDealerSeat = null,
                 scoreChangesBySeat = emptyMap(),
                 winnerDetails = emptyList(),
-                hasEarlierWinSettlement = false,
+                earlierWinnerSeats = emptyList(),
                 winningTile = null,
+                settlementStatusIdsBySeat = emptyMap(),
+                paymentReasonsBySeat = emptyMap(),
             )
             val fact = presenter().present(
                 events = events(HistoryReplayFactDto.Completion(HistoryFactTypeKeys.MATCH_ABORTED, outcome)),
@@ -331,8 +380,10 @@ class HistoryRoundEventPresentationTest {
             nextDealerSeat = null,
             scoreChangesBySeat = emptyMap(),
             winnerDetails = emptyList(),
-            hasEarlierWinSettlement = false,
+            earlierWinnerSeats = emptyList(),
             winningTile = null,
+            settlementStatusIdsBySeat = emptyMap(),
+            paymentReasonsBySeat = emptyMap(),
         )
         val fact = presenter().present(
             events = events(HistoryReplayFactDto.Completion(HistoryFactTypeKeys.MATCH_ABORTED, unknown)),
@@ -357,6 +408,48 @@ class HistoryRoundEventPresentationTest {
         val fact = presenter().present(events(HistoryReplayFactDto.RuleDecision(HistoryFactTypeKeys.RULE_DECISION_AUTOMATIC_RESOLVED, RuleDecisionTimingDto.ROUND_START, "custom:step", 0, "custom:next", null, null, false)), null).transactions.single().facts.single()
         assertEquals(MinecraftHistoryScreenKeys.RULE_DECISION_NEXT, ((fact.text.contents as TranslatableContents).args[1] as Component).string)
         assertTrue("custom:next" in fact.identifiers)
+    }
+
+    /** 規則登記了步驟名稱時，各階段以步驟名稱描述，不顯示步驟編號。 */
+    @Test
+    fun `rule decision steps with registered names use the step name`() {
+        val presenter = HistoryRoundEventPresenter(
+            actionVocabulary = GameActionVocabularyRegistryImpl(),
+            exhaustiveDrawReasons = ExhaustiveDrawReasonDisplayNameRegistryImpl(),
+            roundOutcomes = RoundOutcomeDisplayNameRegistryImpl(),
+            ruleDecisionNames = RuleDecisionDisplayNameRegistryImpl().apply {
+                register(RuleDecisionDisplayNameDefinition("test:exchange", "test.exchange"))
+                register(RuleDecisionDisplayNameDefinition("test:void", "test.void"))
+                register(RuleDecisionDisplayNameDefinition("test:after_win", "test.after_win", historyCompletedTranslationKey = "test.after_win.completed"))
+            },
+            setAsideDisplays = HistoryTileSetAsideDisplayRegistryImpl(),
+            ruleWordings = RuleWordingRegistryImpl().also(BuiltInMinecraftMahjongExtension::registerRuleWordings),
+            indicatorTexts = PublicPlayerIndicatorTextResolver(PublicPlayerIndicatorDisplayRegistryImpl()),
+        )
+
+        fun text(typeKey: String, stepId: String, nextStepId: String?): TranslatableContents = presenter.present(
+            events = events(HistoryReplayFactDto.RuleDecision(typeKey, RuleDecisionTimingDto.ROUND_START, stepId, 0, nextStepId, null, null, false)),
+            ruleId = null,
+        ).transactions.single().facts.single().text.contents as TranslatableContents
+
+        fun TranslatableContents.argKeys(): List<String> = args.map { ((it as Component).contents as TranslatableContents).key }
+
+        val started = text(HistoryFactTypeKeys.RULE_DECISION_STARTED, "test:exchange", null)
+        assertEquals(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_STARTED, started.key)
+        assertEquals(listOf("test.exchange"), started.argKeys())
+        val submitted = text(HistoryFactTypeKeys.RULE_DECISION_SUBMITTED, "test:exchange", null)
+        assertEquals(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_SUBMITTED, submitted.key)
+        val next = text(HistoryFactTypeKeys.RULE_DECISION_AUTOMATIC_RESOLVED, "test:exchange", "test:void")
+        assertEquals(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_NEXT, next.key)
+        assertEquals(listOf("test.exchange", "test.void"), next.argKeys())
+        val unnamedNext = text(HistoryFactTypeKeys.RULE_DECISION_AUTOMATIC_RESOLVED, "test:exchange", "custom:unnamed")
+        assertEquals(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_COMPLETED, unnamedNext.key)
+        val last = text(HistoryFactTypeKeys.RULE_DECISION_AUTOMATIC_RESOLVED, "test:void", null)
+        assertEquals(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_COMPLETED, last.key)
+        assertEquals(MinecraftHistoryScreenKeys.RULE_DECISION, text(HistoryFactTypeKeys.RULE_DECISION_STARTED, "custom:unnamed", null).key)
+        // 規則登記了完成文字的步驟，自動完成那一筆直接用該文字，開始那一筆仍用步驟名稱。
+        assertEquals("test.after_win.completed", text(HistoryFactTypeKeys.RULE_DECISION_AUTOMATIC_RESOLVED, "test:after_win", null).key)
+        assertEquals(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_STARTED, text(HistoryFactTypeKeys.RULE_DECISION_STARTED, "test:after_win", null).key)
     }
 
     /** 保存的內建分類使用本地化標籤，未知分類使用安全通用文字。 */
@@ -388,8 +481,10 @@ class HistoryRoundEventPresentationTest {
             nextDealerSeat = null,
             scoreChangesBySeat = emptyMap(),
             winnerDetails = emptyList(),
-            hasEarlierWinSettlement = false,
+            earlierWinnerSeats = emptyList(),
             winningTile = null,
+            settlementStatusIdsBySeat = emptyMap(),
+            paymentReasonsBySeat = emptyMap(),
         )
         val fact = presenter().present(
             events = events(HistoryReplayFactDto.Completion(HistoryFactTypeKeys.ROUND_COMPLETED, outcome)),
@@ -406,7 +501,7 @@ class HistoryRoundEventPresentationTest {
     /** 結算存在但缺少分數時，仍保留玩家角色且不把未知分數補為零。 */
     @Test
     fun `missing outcome scores remain unknown`() {
-        val outcome = HistoryRoundOutcomeDto("custom:draw", listOf(1), emptyMap(), null, emptyList(), null, nextDealerSeat = null, scoreChangesBySeat = emptyMap(), winnerDetails = emptyList(), hasEarlierWinSettlement = false, winningTile = null)
+        val outcome = HistoryRoundOutcomeDto("custom:draw", listOf(1), emptyMap(), null, emptyList(), null, nextDealerSeat = null, scoreChangesBySeat = emptyMap(), winnerDetails = emptyList(), earlierWinnerSeats = emptyList(), winningTile = null, settlementStatusIdsBySeat = emptyMap(), paymentReasonsBySeat = emptyMap())
         val fact = presenter().present(events(HistoryReplayFactDto.Completion(HistoryFactTypeKeys.ROUND_COMPLETED, outcome)), null)
             .transactions.single().facts.single()
         val rows = checkNotNull(fact.outcome).rows
@@ -421,7 +516,7 @@ class HistoryRoundEventPresentationTest {
         val vocabulary = GameActionVocabularyRegistryImpl().apply {
             register(GameActionVocabularyDefaultDefinition("custom:spell", GameActionVocabulary("test.spell")))
         }
-        val presenter = HistoryRoundEventPresenter(vocabulary, ExhaustiveDrawReasonDisplayNameRegistryImpl(), RoundOutcomeDisplayNameRegistryImpl(), RuleDecisionDisplayNameRegistryImpl(), HistoryTileSetAsideDisplayRegistryImpl(), RuleWordingRegistryImpl().also(BuiltInMinecraftMahjongExtension::registerRuleWordings))
+        val presenter = HistoryRoundEventPresenter(vocabulary, ExhaustiveDrawReasonDisplayNameRegistryImpl(), RoundOutcomeDisplayNameRegistryImpl(), RuleDecisionDisplayNameRegistryImpl(), HistoryTileSetAsideDisplayRegistryImpl(), RuleWordingRegistryImpl().also(BuiltInMinecraftMahjongExtension::registerRuleWordings), PublicPlayerIndicatorTextResolver(PublicPlayerIndicatorDisplayRegistryImpl()))
         val fact = presenter.present(
             events = events(HistoryReplayFactDto.KnownAction("action", 0, HistoryActionTypeKeys.EXTENSION, emptyList(), emptyList(), "custom:spell")),
             ruleId = "custom:rule",
@@ -549,6 +644,7 @@ class HistoryRoundEventPresentationTest {
             register(HistoryTileReplacementDisplayDefinition("test:rule", "test.flower_replacement"))
         },
         ruleWordings = RuleWordingRegistryImpl().also(BuiltInMinecraftMahjongExtension::registerRuleWordings),
+        indicatorTexts = PublicPlayerIndicatorTextResolver(PublicPlayerIndicatorDisplayRegistryImpl()),
     )
 
     /**
@@ -611,7 +707,7 @@ class HistoryRoundEventPresentationTest {
      *
      * @return 已註冊測試用動作詞彙的 presenter。
      */
-    private fun presenter(): HistoryRoundEventPresenter {
+    private fun presenter(indicatorDisplays: PublicPlayerIndicatorDisplayRegistryImpl = PublicPlayerIndicatorDisplayRegistryImpl()): HistoryRoundEventPresenter {
         val vocabulary = GameActionVocabularyRegistryImpl().apply {
             register(GameActionVocabularyDefaultDefinition(BuiltInGameActionIds.DISCARD, GameActionVocabulary("test.discard")))
         }
@@ -628,14 +724,47 @@ class HistoryRoundEventPresentationTest {
             )
         }
         val outcomes = RoundOutcomeDisplayNameRegistryImpl().apply { register(RoundOutcomeDisplayNameDefinition("example:special", "test.special")) }
-        return HistoryRoundEventPresenter(vocabulary, reasons, outcomes, RuleDecisionDisplayNameRegistryImpl(), HistoryTileSetAsideDisplayRegistryImpl(), RuleWordingRegistryImpl().also(BuiltInMinecraftMahjongExtension::registerRuleWordings))
+        return HistoryRoundEventPresenter(vocabulary, reasons, outcomes, RuleDecisionDisplayNameRegistryImpl(), HistoryTileSetAsideDisplayRegistryImpl(), RuleWordingRegistryImpl().also(BuiltInMinecraftMahjongExtension::registerRuleWordings), PublicPlayerIndicatorTextResolver(indicatorDisplays))
+    }
+
+    /** 規則自訂的結算狀態取代聽牌用語，各原因與它的收付分數依規則順序以分隔字串接；沒有的玩家照常顯示、沒有原因。 */
+    @Test
+    fun `outcome rows show rule statuses and payment reasons`() {
+        val displays = PublicPlayerIndicatorDisplayRegistryImpl().apply {
+            listOf("test:pig", "test:check", "test:refund").forEach { id ->
+                register(PublicPlayerIndicatorDisplayDefinition(id, PublicPlayerIndicatorDisplay("test.${id.substringAfter(':')}")))
+            }
+        }
+        val outcome = HistoryRoundOutcomeDto(
+            reasonId = RiichiExhaustiveDrawReason.Normal.id,
+            beneficiarySeats = listOf(0),
+            scoresBySeat = mapOf(0 to 25_000, 1 to 25_000),
+            classification = RoundCompletionClassification.EXHAUSTIVE_DRAW.name,
+            responsibleSeats = emptyList(),
+            transitionDirective = null,
+            nextDealerSeat = null,
+            scoreChangesBySeat = emptyMap(),
+            winnerDetails = emptyList(),
+            earlierWinnerSeats = emptyList(),
+            winningTile = null,
+            settlementStatusIdsBySeat = mapOf(1 to "test:pig"),
+            paymentReasonsBySeat = mapOf(1 to listOf(HistoryPaymentReasonDto("test:check", -16), HistoryPaymentReasonDto("test:refund", 4))),
+        )
+        val presenter = presenter(displays)
+        val presented = checkNotNull(presenter.present(events(HistoryReplayFactDto.Completion(HistoryFactTypeKeys.ROUND_COMPLETED, outcome)), null).transactions.single().facts.single().outcome)
+        val (ready, pig) = presented.rows
+
+        assertEquals(RiichiTranslationKeys.EXHAUSTIVE_DRAW_TENPAI, presenter.settlementStatusText(presented, ready)?.string)
+        assertEquals("test.pig", presenter.settlementStatusText(presented, pig)?.string)
+        assertEquals(emptyList(), presenter.paymentReasonLines(ready.paymentReasons))
+        assertEquals(listOf("• test.check −16", "• test.refund +4"), presenter.paymentReasonLines(pig.paymentReasons).map { it.string })
     }
 
     /** 本局結果名稱依序查詢規則登記的特殊結果、流局原因，都沒有登記時使用通用的「其他」。 */
     @Test
     fun `outcome names come from registered outcomes then exhaustive draw reasons`() {
         val names = listOf("example:special", "example:registered_draw", "example:unknown").map { reasonId ->
-            val outcome = HistoryRoundOutcomeDto(reasonId, listOf(1), emptyMap(), null, emptyList(), null, nextDealerSeat = null, scoreChangesBySeat = emptyMap(), winnerDetails = emptyList(), hasEarlierWinSettlement = false, winningTile = null)
+            val outcome = HistoryRoundOutcomeDto(reasonId, listOf(1), emptyMap(), null, emptyList(), null, nextDealerSeat = null, scoreChangesBySeat = emptyMap(), winnerDetails = emptyList(), earlierWinnerSeats = emptyList(), winningTile = null, settlementStatusIdsBySeat = emptyMap(), paymentReasonsBySeat = emptyMap())
             val fact = presenter().present(events(HistoryReplayFactDto.Completion(HistoryFactTypeKeys.ROUND_COMPLETED, outcome)), null)
                 .transactions.single().facts.single()
             checkNotNull(fact.outcome).reasonText.string
@@ -644,7 +773,7 @@ class HistoryRoundEventPresentationTest {
         assertEquals(listOf("test.special", "test.registered_draw", MinecraftHistoryScreenKeys.ROUND_OUTCOME_OTHER), names)
     }
 
-    /** 登記了結算身分用語的流局原因使用該用語。沒有登記的原因只顯示得分者的通用「受益」。 */
+    /** 登記了結算身分用語的流局原因使用該用語，先前已和牌的玩家不標。沒有登記的原因只顯示得分者的通用「受益」。 */
     @Test
     fun `normal draw status matches settlement panel without changing extension labels`() {
         val presenter = presenter()
@@ -662,6 +791,10 @@ class HistoryRoundEventPresentationTest {
         assertEquals(RiichiTranslationKeys.EXHAUSTIVE_DRAW_NOTEN, presenter.settlementStatusText(outcome, noten)?.string)
         assertEquals(MinecraftHistoryScreenKeys.ROUND_BENEFICIARY, presenter.settlementStatusText(outcome.copy(reasonId = "custom:draw"), tenpai)?.string)
         assertEquals(null, presenter.settlementStatusText(outcome.copy(reasonId = "custom:draw"), noten))
+        val afterWins = outcome.copy(classification = RoundCompletionClassification.WALL_EXHAUSTED_AFTER_WINS.name, earlierWinnerSeats = listOf(2))
+        val earlierWinner = HistoryOutcomeRowPresentation(seatIndex = 2, score = 30000, beneficiary = false, responsible = false, scoreChange = 0)
+        assertEquals(RiichiTranslationKeys.EXHAUSTIVE_DRAW_NOTEN, presenter.settlementStatusText(afterWins, noten)?.string)
+        assertEquals(null, presenter.settlementStatusText(afterWins, earlierWinner))
         assertEquals("+3000", presenter.scoreChangeText(3000).string)
         assertEquals("−1000", presenter.scoreChangeText(-1000).string)
         assertEquals("±0", presenter.scoreChangeText(0).string)

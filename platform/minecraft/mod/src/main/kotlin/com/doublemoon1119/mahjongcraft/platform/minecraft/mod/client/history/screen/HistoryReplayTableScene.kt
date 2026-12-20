@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayTran
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundPositionDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.stepFrameStates
 import com.doublemoon1119.mahjongcraft.format.protocol.model.toDomain
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
@@ -36,6 +37,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.rep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayPlayerEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayScene
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySceneNotice
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayStepSequence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.toHistoryAssetKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongStoolSeatGeometry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
@@ -100,7 +102,10 @@ internal class HistoryReplayTableScene(
     private val arrangements = LinkedHashMap<ArrangementKey, Map<Int, ArrangedTile>?>()
 
     /** 正在播放的牌動畫。沒有時為 null。 */
-    private var animation: HistoryReplayAnimation? = null
+    private var animation: HistoryReplayStepSequence? = null
+
+    /** 正在播放的牌動畫每一段結束時的牌面，依傳入動畫的段落順序。牌面素材依目前這一段取用。 */
+    private var animationStates: List<HistoryRoundStateDto> = emptyList()
 
     /** 上一幀顯示的局序號與步數。 */
     private var shownStep: Pair<Int, Int>? = null
@@ -148,14 +153,18 @@ internal class HistoryReplayTableScene(
         val arranged = arrangement(state) ?: return null
         val (figures, players) = seatedPlayers(state)
         val entities = players + tableDisplays.tableProps(state, arranged)
+        val tileScale = session.ruleModule(state)?.let { session.tileLayoutProfiles.profileFor(it.id).tileScale } ?: 1.0
         animation?.let { running ->
             val effects = running.winEffects().takeIf { session.replayVisibility.winEffect }.orEmpty()
-            val built = HistoryReplayScene.build(state.players.size, arranged, running.samples(), figures, entities, effects) { index -> assetKey(state, index) }
+            val faces = animationStates.getOrNull(running.segmentIndex) ?: state
+            val built = HistoryReplayScene.build(state.players.size, running.placements(), running.samples(), figures, entities, effects, tileScale) { index ->
+                assetKey(faces, index)
+            }
             return withGlows(withPanels(withView(built, state), state), state, arranged, hoveredTile)
         }
         val key = SceneKey(state = state, arranged = arranged, viewSeat = viewSeat, figures = figures, entities = entities)
         val built = sceneCache?.takeIf { it.first == key }?.second
-            ?: withView(HistoryReplayScene.build(state.players.size, arranged, emptyMap(), figures, entities, emptyList()) { index -> assetKey(state, index) }, state)
+            ?: withView(HistoryReplayScene.build(state.players.size, arranged, emptyMap(), figures, entities, emptyList(), tileScale) { index -> assetKey(state, index) }, state)
         sceneCache = key to built
         return withGlows(withPanels(built, state), state, arranged, hoveredTile)
     }
@@ -370,27 +379,42 @@ internal class HistoryReplayTableScene(
         val module = session.ruleModule(state) ?: return null
         val key = ArrangementKey(state = state, module = module, handsOpen = handsOpen, eventPages = session.controller.state.value.replay?.eventPages)
         if (key in arrangements) return arrangements[key]
-        val sorted = session.replayState(state)
-        val notes = tableDisplays.notes(state)
-        val handPoses = notes?.let { HistoryReplayHandReveals.handPoses(sorted, reveals(sorted, it)) }.orEmpty()
-        val built = if (notes == null) {
-            null
-        } else {
-            runCatching {
-                HistoryReplayArrangement.arrange(
-                    state = sorted,
-                    notes = notes,
-                    module = module,
-                    tileLayout = session.tileLayoutProfiles.profileFor(module.id),
-                    openHands = handsOpen,
-                    sidewaysMarker = { session.discardMarkers.find(it)?.sideways == true },
-                    handPoses = handPoses,
-                )
-            }.onFailure { logger.warn("Replay table arrangement failed for round {} at {}", state.roundNumber, state.position, it) }.getOrNull()
-        }
+        val built = arrange(state, module, unsortedAfter = null)
         arrangements[key] = built
         while (arrangements.size > ARRANGEMENT_CACHE_SIZE) arrangements.remove(arrangements.keys.first())
         return built
+    }
+
+    /**
+     * 擺出整桌的牌，不經過快取。
+     *
+     * @param state 牌面。
+     * @param module 這場對局的規則模組。
+     * @param unsortedAfter 前一段的擺放與這一段整理手牌的玩家初始座位，用來把還沒理過的牌接在立牌最右邊，與對局中相同。
+     *   手牌全部理好時為 null。
+     * @return 依局內牌索引的擺放。牌譜缺少擺牌資料時為 null。
+     */
+    private fun arrange(
+        state: HistoryRoundStateDto,
+        module: MahjongRuleModule<*>,
+        unsortedAfter: Pair<Map<Int, ArrangedTile>, Set<Int>>?,
+    ): Map<Int, ArrangedTile>? {
+        val sorted = session.replayState(state)
+        val notes = tableDisplays.notes(state) ?: return null
+        val handPoses = HistoryReplayHandReveals.handPoses(sorted, reveals(sorted, notes))
+        return runCatching {
+            HistoryReplayArrangement.arrange(
+                state = sorted,
+                notes = notes,
+                module = module,
+                tileLayout = session.tileLayoutProfiles.profileFor(module.id),
+                passingAreaIds = session.tileLayoutProfiles.passingAreaIdsFor(module.id),
+                openHands = handsOpen,
+                sidewaysMarker = { session.discardMarkers.find(it)?.sideways == true },
+                handPoses = handPoses,
+                unsortedTiles = unsortedAfter?.let { (previous, sortedSeats) -> HistoryReplayArrangement.unsortedAfter(previous, sorted, notes, sortedSeats) }.orEmpty(),
+            )
+        }.onFailure { logger.warn("Replay table arrangement failed for round {} at {}", state.roundNumber, state.position, it) }.getOrNull()
     }
 
     /**
@@ -442,7 +466,10 @@ internal class HistoryReplayTableScene(
     }
 
     /**
-     * 建立往後一步的動畫。
+     * 建立往後一步的動畫。這一步的交易在對局中分成幾段呈現時，依序播放每一段，最後一段接到這一步結束時的牌面；
+     * 攤牌與胡牌特效放在最後一段。
+     *
+     * 中間段落的手牌姿態沿用這一步開始時的牌面，攤牌在最後一段才開始。
      *
      * @param roundNumber 局序號。
      * @param toStep 動畫結束時的步數。
@@ -450,17 +477,30 @@ internal class HistoryReplayTableScene(
      * @param after 這一步結束時的牌面。
      * @return 動畫。擺不出牌桌或沒有牌要動時為 null。
      */
-    private fun startAnimation(roundNumber: Int, toStep: Int, before: HistoryRoundStateDto, after: HistoryRoundStateDto): HistoryReplayAnimation? {
-        val from = arrangement(before) ?: return null
-        val to = arrangement(after) ?: return null
-        return HistoryReplayAnimation(
-            roundNumber = roundNumber,
-            toStep = toStep,
-            before = from,
-            after = to,
-            reveals = newReveals(before, after),
-            winningTiles = if (session.replayVisibility.winEffect) HistoryReplayWinEffects.winningTiles(transactions(after), toStep) else emptyList(),
-        ).takeIf { it.durationTicks > 0 }
+    private fun startAnimation(roundNumber: Int, toStep: Int, before: HistoryRoundStateDto, after: HistoryRoundStateDto): HistoryReplayStepSequence? {
+        val module = session.ruleModule(after) ?: return null
+        val tileSize = session.tileLayoutProfiles.profileFor(module.id).tileSize
+        val frames = after.stepFrameStates().map { it.copy(position = before.position) }
+        // 中間段落與對局中一樣追蹤還沒理過的牌，例如換牌收到的牌先接在最右邊，理牌那一段才排進去。
+        val arranged = mutableListOf(arrangement(before) ?: return null)
+        frames.zip(after.stepFrames) { frame, encoded ->
+            arranged += arrange(frame, module, unsortedAfter = arranged.last() to encoded.sortedSeats) ?: return null
+        }
+        arranged += arrangement(after) ?: return null
+        val segments = arranged.zipWithNext().mapIndexed { index, (from, to) ->
+            val last = index == arranged.lastIndex - 1
+            HistoryReplayAnimation(
+                roundNumber = roundNumber,
+                toStep = toStep,
+                before = from,
+                after = to,
+                reveals = if (last) newReveals(before, after) else emptyList(),
+                tileSize = tileSize,
+                winningTiles = if (last && session.replayVisibility.winEffect) HistoryReplayWinEffects.winningTiles(transactions(after), toStep) else emptyList(),
+            )
+        }
+        animationStates = frames + after
+        return HistoryReplayStepSequence(roundNumber, toStep, segments).takeIf { it.durationTicks > 0 }
     }
 
     /**
@@ -503,7 +543,11 @@ internal class HistoryReplayTableScene(
         val previous = reveals(sortedBefore, notesBefore)
         return reveals(sortedAfter, notesAfter).filter { (index, reveal) -> previous[index] != reveal }.map { (index, reveal) ->
             val player = sortedAfter.players[index]
-            HistoryReplayHandRevealMotion(tiles = player.handTiles + listOfNotNull(player.lastDrawn), reveal = reveal)
+            HistoryReplayHandRevealMotion(
+                tiles = player.handTiles + listOfNotNull(player.lastDrawn),
+                reveal = reveal,
+                flippedClosedKanTiles = if (reveal is HandReveal.Win) HistoryReplayHandReveals.flippedClosedKanTiles(player) else emptyList(),
+            )
         }
     }
 

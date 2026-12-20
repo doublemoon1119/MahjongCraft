@@ -1,7 +1,7 @@
 [versions]
 
 # MahjongCraft release trains
-# 各可發布模組的獨立版本；root project 與 testing modules 固定使用 0.0.0-dev。
+# 各組模組的版本，同一組的 testing 模組跟著該組；root project 固定使用 0.0.0-dev。
 logic-version = "0.4.0-SNAPSHOT"
 ai-version = "0.4.0-SNAPSHOT"
 flow-version = "0.4.0-SNAPSHOT"

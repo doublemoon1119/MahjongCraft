@@ -11,8 +11,12 @@ import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
+import com.doublemoon1119.mahjongcraft.logic.table.BuiltInPlayerComponents
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile.DiscardEntry
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
+import com.doublemoon1119.mahjongcraft.logic.table.WinnerHand
+import com.doublemoon1119.mahjongcraft.logic.table.WinnerHandAudience
+import com.doublemoon1119.mahjongcraft.logic.table.WinnerHandPose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponents
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileFaceAccess
 import com.doublemoon1119.mahjongcraft.rules.riichi.format.persistence.toDomain
@@ -42,6 +46,21 @@ class ComponentPersistenceRegistryTest {
         val restored = encoded.map { dto -> persistenceJson.decodeFromString(TypedPersistenceDto.serializer(), persistenceJson.encodeToString(TypedPersistenceDto.serializer(), dto)) }
         assertEquals(original, registry.decode(restored))
         assertEquals(encoded.map { it.typeKey }.sorted(), encoded.map { it.typeKey })
+    }
+
+    /** 贏家手牌的擺法與公開範圍存檔後原樣還原。 */
+    @Test
+    fun `winner hand survives serialized round trip`() {
+        val registry = registry()
+        WinnerHandPose.entries.forEach { pose ->
+            WinnerHandAudience.entries.filter { pose != WinnerHandPose.REVEALED || it == WinnerHandAudience.EVERYONE }.forEach { audience ->
+                val original = ComponentSet.EMPTY.with(BuiltInPlayerComponents.WINNER_HAND, WinnerHand(pose, audience))
+                val restored = registry.encode(original).map { dto ->
+                    persistenceJson.decodeFromString(TypedPersistenceDto.serializer(), persistenceJson.encodeToString(TypedPersistenceDto.serializer(), dto))
+                }
+                assertEquals(original, registry.decode(restored))
+            }
+        }
     }
 
     /** 未知或重複的組件不能被忽略，錯誤資料也不能還原為空組件。 */

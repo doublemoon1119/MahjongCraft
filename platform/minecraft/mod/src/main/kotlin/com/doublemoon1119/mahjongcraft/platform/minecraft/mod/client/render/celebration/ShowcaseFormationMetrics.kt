@@ -19,4 +19,18 @@ data class ShowcaseFormationMetrics(
     val minimumWingWidth: Double,
     val wingGap: Double,
     val groupGap: Double = 0.0,
-)
+) {
+    /**
+     * 依桌上的牌縮放卡片相關的尺寸。一翼的最小寬度與相鄰兩翼的間隙跟著標題，維持不變。
+     *
+     * @param tileScale 桌上的牌相對標準大小的縮放倍率。
+     * @return 卡片寬度、中心距、和牌張與各組間隙都乘上倍率的尺寸。
+     */
+    fun scaledForTiles(tileScale: Double): ShowcaseFormationMetrics = copy(
+        cardSpacing = cardSpacing * tileScale,
+        cardWidth = cardWidth * tileScale,
+        winningTileWidth = winningTileWidth * tileScale,
+        winningTileGap = winningTileGap * tileScale,
+        groupGap = groupGap * tileScale,
+    )
+}

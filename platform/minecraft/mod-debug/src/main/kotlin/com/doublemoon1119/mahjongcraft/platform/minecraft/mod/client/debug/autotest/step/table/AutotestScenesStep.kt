@@ -1,33 +1,40 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.table
 
+import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlUpdateCoordinator
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.server.game.command.HumanCommandSource
+import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlStatusHudClicks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestCursor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestHumanCommands
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestMouse
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.SCREEN_SETTLE_TICKS
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.observeWhen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.waitForScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.currentMatchTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.currentPrompt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.observeAfterActionVoice
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.offeredActions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.submit
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.tableScreenshots
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitForAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitUntilTableIdle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.winSettlementScreenshots
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionHudController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.WinSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiGameActionVoiceSoundIds
+import net.minecraft.client.gui.screens.ChatScreen
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.Entity
@@ -88,19 +95,19 @@ internal object AutotestScenesStep : AutotestStep {
 
         val tsumo = context.waitForAction(BuiltInGameActionIds.TSUMO)
         if (!context.check("Tsumo is offered on the ippatsu draw", tsumo != null, context.offeredActions()) || tsumo == null) return
-        // 結算面板有期限，在伺服器確認它顯示的那一刻觀察並截圖。
-        context.observeWhen(
+        // 結算面板有期限，在伺服器確認它顯示、而且自摸語音已播完的那一刻停住，再推進到各階段完整顯示時截圖。
+        val tableId = AutotestTable.tableId
+        if (!context.check("The table is known before the tsumo", tableId != null) || tableId == null) return
+        val tsumoSounds = AutotestRuntime.peekSounds().size
+        context.observeAfterActionVoice(
+            tableId = tableId,
             subject = "the win settlement",
             condition = { server -> server.overworld().allEntities.any { it is WinSettlementPresentationEntity && it.displayConfirmed } },
-            trigger = {
-                val tsumoSounds = AutotestRuntime.peekSounds().size
-                val accepted = context.check("Tsumo is accepted", context.submit(tsumo))
-                if (accepted) context.check("The tsumo call is voiced", context.waitForSound(RiichiGameActionVoiceSoundIds.TSUMO, after = tsumoSounds))
-                accepted
-            },
+            trigger = { context.check("Tsumo is accepted", context.submit(tsumo)) },
             observe = {
+                context.check("The tsumo call is voiced", heardSince(RiichiGameActionVoiceSoundIds.TSUMO, after = tsumoSounds))
                 val settled = context.client.level?.entitiesForRendering()?.any(::isWinSettlement) == true
-                context.check("The win settlement appears", settled).also { if (it) context.tableScreenshots("ippatsu-tsumo-settlement") }
+                context.check("The win settlement appears", settled) && context.winSettlementScreenshots("ippatsu-tsumo-settlement", tableId)
             },
         )
     }
@@ -186,6 +193,7 @@ internal object AutotestScenesStep : AutotestStep {
     private suspend fun playBeforePaoPon(context: AutotestContext) {
         val pon = context.waitForAction(BuiltInGameActionIds.PON)
         if (!context.check("Pon is offered", pon != null, context.offeredActions()) || pon == null) return
+        if (!context.clickAutomaticStatusRows()) return
         // 與玩家右鍵自己的手牌相同，重新打開仍有效的選擇畫面。
         context.client.setScreen(null)
         GlobalContext.get().get<PlayerDecisionHudController>().reopen()
@@ -200,6 +208,46 @@ internal object AutotestScenesStep : AutotestStep {
     }
 
     /**
+     * 在聊天畫面點擊自動操作狀態 HUD 的「自動和牌」，等伺服器確認打開後截圖，再點一次關回去。
+     *
+     * 這時對局等著本機玩家決定要不要碰，沒有可以和的牌，打開自動和牌不會替玩家做出任何動作。
+     *
+     * @return 兩次點擊都換成伺服器確認的狀態時為 true。
+     */
+    private suspend fun AutotestContext.clickAutomaticStatusRows(): Boolean {
+        val clicks = GlobalContext.get().get<AutomaticControlStatusHudClicks>()
+        val coordinator = GlobalContext.get().get<ClientAutomaticControlUpdateCoordinator>()
+        val controlId = BuiltInAutomaticControlIds.AUTO_WIN
+        val initial = controlId in coordinator.snapshot()?.enabledControlIds.orEmpty()
+        client.setScreen(ChatScreen(""))
+        if (!check("The chat screen opens", waitUntil { client.screen is ChatScreen })) return false
+        try {
+            listOf(!initial, initial).forEachIndexed { index, expected ->
+                val screen = checkNotNull(client.screen)
+                val center = clicks.rowCenter(screen, controlId)
+                if (!check("The automatic status HUD shows auto win in the chat screen", center != null)) return false
+                val (x, y) = checkNotNull(center)
+                if (index == 0) {
+                    AutotestCursor.placeAt(client, x, y)
+                    waitTicks(SCREEN_SETTLE_TICKS)
+                    screenshot("automatic-status-hover")
+                }
+                AutotestMouse.click(client, x, y)
+                val confirmed = waitUntil { (controlId in coordinator.snapshot()?.enabledControlIds.orEmpty()) == expected }
+                if (!check("Clicking the auto win row turns it ${if (expected) "on" else "off"}", confirmed)) return false
+                if (index == 0) {
+                    waitTicks(SCREEN_SETTLE_TICKS)
+                    screenshot("automatic-status-clicked")
+                }
+            }
+        } finally {
+            AutotestCursor.release()
+            client.setScreen(null)
+        }
+        return true
+    }
+
+    /**
      * 等到指定的聲音在送出動作之後被要求播放。
      *
      * - 只看送出前已記下的 [after] 筆之後的聲音，同一步驟較早的場景留下的同一個聲音不算。
@@ -210,9 +258,16 @@ internal object AutotestScenesStep : AutotestStep {
      * @param after 送出動作之前已記下的聲音筆數。
      * @return 等到時為 true。
      */
-    private suspend fun AutotestContext.waitForSound(soundId: String, after: Int): Boolean = waitUntil {
-        AutotestRuntime.peekSounds().drop(after).any { it.soundId == soundId }
-    }
+    private suspend fun AutotestContext.waitForSound(soundId: String, after: Int): Boolean = waitUntil { heardSince(soundId, after) }
+
+    /**
+     * 指定的聲音在送出動作之後是否已被要求播放，不等待；計算方式同 [waitForSound]。
+     *
+     * @param soundId 聲音識別碼。
+     * @param after 送出動作之前已記下的聲音筆數。
+     * @return 已記下時為 true。
+     */
+    private fun heardSince(soundId: String, after: Int): Boolean = AutotestRuntime.peekSounds().drop(after).any { it.soundId == soundId }
 
     /**
      * 實體是否是和牌結算的演出。

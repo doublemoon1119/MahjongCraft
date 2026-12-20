@@ -503,13 +503,13 @@ object MinecraftHistoryScreenKeys {
     /** 單局回應事件格式。 */
     const val ROUND_REACTION = "mahjongcraft.history_screen.round.reaction"
 
-    /** 動作即時收付事件格式。 */
+    /** 動作即時收付事件格式，依序填入收付原因與動作。 */
     const val ROUND_ACTION_SCORED = "mahjongcraft.history_screen.round.action_scored"
 
-    /** 動作即時收付並放入點數池的事件格式。 */
+    /** 動作即時收付並放入點數池的事件格式，依序填入收付原因、動作與點數。 */
     const val ROUND_ACTION_SCORED_POT_DEPOSIT = "mahjongcraft.history_screen.round.action_scored_pot_deposit"
 
-    /** 動作即時收付並從點數池取出的事件格式。 */
+    /** 動作即時收付並從點數池取出的事件格式，依序填入收付原因、動作與點數。 */
     const val ROUND_ACTION_SCORED_POT_WITHDRAWAL = "mahjongcraft.history_screen.round.action_scored_pot_withdrawal"
 
     /** 和牌後續流程已處理事件。 */
@@ -560,8 +560,23 @@ object MinecraftHistoryScreenKeys {
     /** 玩家已提交規則選擇。 */
     const val RULE_DECISION_SUBMITTED = "mahjongcraft.history_screen.round.rule_decision.submitted"
 
+    /** 有名稱的選擇步驟開始，例如「開始換三張」。 */
+    const val RULE_DECISION_NAMED_STARTED = "mahjongcraft.history_screen.round.rule_decision.named.started"
+
+    /** 玩家已在有名稱的選擇步驟中選好，例如「換三張：已選好」。 */
+    const val RULE_DECISION_NAMED_SUBMITTED = "mahjongcraft.history_screen.round.rule_decision.named.submitted"
+
+    /** 有名稱的選擇步驟完成，例如「定缺完成」。 */
+    const val RULE_DECISION_NAMED_COMPLETED = "mahjongcraft.history_screen.round.rule_decision.named.completed"
+
+    /** 有名稱的選擇步驟完成並接著另一個有名稱的步驟，例如「換三張完成，接著定缺」。 */
+    const val RULE_DECISION_NAMED_NEXT = "mahjongcraft.history_screen.round.rule_decision.named.next"
+
     /** 單局完成事件格式。 */
     const val ROUND_COMPLETION = "mahjongcraft.history_screen.round.completion"
+
+    /** 單局完成事件只列原因、不另列結算分類的格式，用於原因已說明分類的結束方式。 */
+    const val ROUND_COMPLETION_REASON_ONLY = "mahjongcraft.history_screen.round.completion_reason_only"
 
     /** 和牌結算事件格式。 */
     const val ROUND_WIN_SETTLEMENT = "mahjongcraft.history_screen.round.win_settlement"
@@ -607,6 +622,9 @@ object MinecraftHistoryScreenKeys {
 
     /** 流局。 */
     const val ROUND_CLASSIFICATION_EXHAUSTIVE_DRAW = "mahjongcraft.history_screen.round.classification.exhaustive_draw"
+
+    /** 胡牌後摸完牌牆。 */
+    const val ROUND_CLASSIFICATION_WALL_EXHAUSTED_AFTER_WINS = "mahjongcraft.history_screen.round.classification.wall_exhausted_after_wins"
 
     /** 途中流局。 */
     const val ROUND_CLASSIFICATION_ABORTIVE_DRAW = "mahjongcraft.history_screen.round.classification.abortive_draw"
@@ -895,6 +913,12 @@ object MinecraftHistoryScreenKeys {
 
     /** 回放結算卡片的標題與重新顯示按鈕。 */
     const val REPLAY_SETTLEMENT = "mahjongcraft.history_screen.replay.settlement"
+
+    /** 回放結算卡片在沒有人胡牌的流局時的標題。 */
+    const val REPLAY_SETTLEMENT_EXHAUSTIVE_DRAW = "mahjongcraft.history_screen.replay.settlement.exhaustive_draw"
+
+    /** 回放結算卡片整局合計那一頁的標題。 */
+    const val REPLAY_SETTLEMENT_ROUND_END = "mahjongcraft.history_screen.replay.settlement.round_end"
 
     /** 收起回放結算卡片的按鈕。 */
     const val REPLAY_SETTLEMENT_HIDE = "mahjongcraft.history_screen.replay.settlement.hide"

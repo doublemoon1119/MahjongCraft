@@ -74,12 +74,14 @@ class GameDecisionAuthorityResolver(
         return actionContextResolver.resolve(state)
             .filterKeys { it in humanPlayerIds && it !in game.forcedAutoPlayPlayerIds }
             .filterKeys { playerId ->
-                if (game.enabledAutomaticControlIdsByPlayerId[playerId].isNullOrEmpty()) {
+                val evaluator = automaticDecisionEvaluator
+                if (evaluator == null) {
+                    require(game.enabledAutomaticControlIdsByPlayerId[playerId].isNullOrEmpty()) {
+                        "AutomaticDecisionEvaluator is required when automatic controls are enabled"
+                    }
                     true
                 } else {
-                    requireNotNull(automaticDecisionEvaluator) {
-                        "AutomaticDecisionEvaluator is required when automatic controls are enabled"
-                    }.evaluate(game, playerId)?.immediateAction == null
+                    !evaluator.hasAutomaticControls(game, playerId) || evaluator.evaluate(game, playerId)?.immediateAction == null
                 }
             }
             .mapValues { it.value.phase }

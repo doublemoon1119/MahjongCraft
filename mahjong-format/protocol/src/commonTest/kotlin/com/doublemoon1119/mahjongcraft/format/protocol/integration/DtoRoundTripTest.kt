@@ -447,6 +447,7 @@ class DtoRoundTripTest {
                 revision = 3L,
                 supportedControlIds = setOf("example:auto_one"),
                 enabledControlIds = setOf("example:auto_one"),
+                forcedControlIds = setOf("example:auto_one"),
             ),
         )
         val payloads = bases.map { base -> ObserverViewPayloadDto(venueId = Uuid.random().toString(), epoch = 7L, base = base, automaticControl = ObserverAutomaticControlDto.None) } +

@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.MinecraftTestBoots
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.testsupport.mergedJsonResource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.DataPackLayout
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.achievement.RiichiAchievementIds
+import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.achievement.SichuanAchievementIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.achievement.TaiwanAchievementIds
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -65,6 +66,16 @@ class MahjongAchievementResourcesTest {
         TaiwanAchievementIds.HUMAN_WIN,
         TaiwanAchievementIds.EIGHT_FLOWERS,
         TaiwanAchievementIds.SEVEN_FLOWERS,
+        SichuanAchievementIds.MATCH_COMPLETED,
+        SichuanAchievementIds.FULL_FLUSH,
+        SichuanAchievementIds.SEVEN_PAIRS,
+        SichuanAchievementIds.TERMINALS_IN_ALL_SETS,
+        SichuanAchievementIds.TWO_FIVE_EIGHT_ALL_PUNGS,
+        SichuanAchievementIds.FULL_FLUSH_ALL_PUNGS,
+        SichuanAchievementIds.FULL_FLUSH_SEVEN_PAIRS,
+        SichuanAchievementIds.DRAGON_SEVEN_PAIRS,
+        SichuanAchievementIds.HEAVENLY_WIN,
+        SichuanAchievementIds.EARTHLY_WIN,
     ) + (RiichiAchievementIds.yakumanTypes + RiichiAchievementIds.doubleYakumanTypes).mapNotNull(RiichiAchievementIds::yakuman)
 
     /** 每個進度的上一層存在、條件引用的成果與統計都存在，且每個內建成果都有對應的進度。 */
@@ -108,6 +119,26 @@ class MahjongAchievementResourcesTest {
             }
             assertEquals(frame, display.get("frame").asString, id)
             assertEquals(id in hidden, display.get("hidden").asBoolean, id)
+            assertEquals(root.takeUnless { id == root }, json.get("parent")?.asString, id)
+        }
+    }
+
+    /** 四川麻將分支的層級符合核定的成就清單：清七對、天胡與地胡是挑戰，其他牌型是目標，沒有隱藏的進度。 */
+    @Test
+    fun `the sichuan advancement branch has the approved frames and no hidden entries`() {
+        val branch = loadAdvancements().filterKeys { it.startsWith("mahjongcraft:sichuan/") }
+        val root = "mahjongcraft:sichuan/root"
+        val challenges = setOf("mahjongcraft:sichuan/full_flush_seven_pairs", "mahjongcraft:sichuan/heavenly_win", "mahjongcraft:sichuan/earthly_win")
+        assertEquals(10, branch.size)
+        branch.forEach { (id, json) ->
+            val display = json.getAsJsonObject("display")
+            val frame = when (id) {
+                root -> "task"
+                in challenges -> "challenge"
+                else -> "goal"
+            }
+            assertEquals(frame, display.get("frame").asString, id)
+            assertEquals(false, display.get("hidden").asBoolean, id)
             assertEquals(root.takeUnless { id == root }, json.get("parent")?.asString, id)
         }
     }

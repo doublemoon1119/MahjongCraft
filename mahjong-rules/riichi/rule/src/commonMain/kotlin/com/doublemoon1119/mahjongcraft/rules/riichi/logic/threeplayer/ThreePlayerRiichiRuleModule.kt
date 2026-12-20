@@ -10,11 +10,13 @@ import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.TileOrder
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentPatch
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
+import com.doublemoon1119.mahjongcraft.logic.module.DeclinedWinContext
 import com.doublemoon1119.mahjongcraft.logic.module.ExhaustiveDrawSettlementResult
 import com.doublemoon1119.mahjongcraft.logic.module.LegalActionAutomaticControlPolicy
 import com.doublemoon1119.mahjongcraft.logic.module.MeldCompletedContext
 import com.doublemoon1119.mahjongcraft.logic.module.PointPotCollection
 import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
+import com.doublemoon1119.mahjongcraft.logic.module.SettlementPaymentReasonIds
 import com.doublemoon1119.mahjongcraft.logic.module.WinResolutionResult
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.table.DealerAndComboForcedRoundEndDeclaration
@@ -46,8 +48,8 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.collectRiich
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.riichiPotPoints
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.riichiTileComponentDescriptions
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiPaymentReasonIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiPlayerTileAreaIds
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiPublicIndicatorIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.RiichiShantenCalculator
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.riichiDeclaration
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.layout.RiichiPhysicalWallLayoutPolicy
@@ -55,6 +57,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.opening.RIICHI_WITHOUT
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiIppatsuEndPatch
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiPaoLiabilityPatch
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiPermanentFuritenPatch
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.riichiPublicIndicators
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandValueCalculator
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandValueContextCalculator
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandValueResult
@@ -93,8 +96,8 @@ class ThreePlayerRiichiRuleModule(
     /** 與四人日麻相同的本局自動操作 policy。 */
     override fun createAutomaticControlPolicy(): LegalActionAutomaticControlPolicy = LegalActionAutomaticControlPolicy
 
-    /** 只公開已經能從桌面立直棒觀察到的立直狀態。 */
-    override fun getPublicPlayerIndicators(tableState: TableState, player: MahjongPlayer): List<PublicPlayerIndicator> = if (isPlayerInRiichi(player)) listOf(PublicPlayerIndicator(RiichiPublicIndicatorIds.RIICHI)) else emptyList()
+    /** 只公開桌上看得到點棒的狀態，見 [riichiPublicIndicators]。 */
+    override fun getPublicPlayerIndicators(tableState: TableState, player: MahjongPlayer): List<PublicPlayerIndicator> = riichiPublicIndicators(tableState, player)
 
     /** 與四人日麻相同的手牌整理排序。 */
     override val tileOrder: TileOrder = RiichiTileOrder
@@ -240,6 +243,13 @@ class ThreePlayerRiichiRuleModule(
     /** 收下供託點數，只將供託組件歸零。 */
     override fun collectStickPot(tableState: TableState): PointPotCollection = collectRiichiPot(tableState)
 
+    /** 放銃、供託與本場用日麻自己的叫法列出。 */
+    override val settlementPaymentReasonIds: SettlementPaymentReasonIds = SettlementPaymentReasonIds(
+        dealIn = RiichiPaymentReasonIds.DEAL_IN,
+        stickPot = RiichiPaymentReasonIds.DEPOSITS,
+        comboBonus = RiichiPaymentReasonIds.HONBA,
+    )
+
     /** 每本場 200 點：榮和由放銃者支付，自摸由另外兩家各付 100。 */
     override fun resolveComboBonusPayments(
         tableState: TableState,
@@ -298,7 +308,7 @@ class ThreePlayerRiichiRuleModule(
     fun getStickPotCount(tableState: TableState): Int = tableState.riichiPotPoints() / RIICHI_STICK_POINTS
 
     /** 立直中放過和牌會成為永久振聽。 */
-    override fun onPlayerDeclinedWin(player: MahjongPlayer): ComponentPatch = player.riichiPermanentFuritenPatch()
+    override fun onPlayerDeclinedWin(context: DeclinedWinContext): ComponentPatch = context.player.riichiPermanentFuritenPatch()
 
     /** 拔北時移出手牌的北：剛摸到的牌是北時優先拔這張，否則拔手中第一張北。 */
     override fun tileSetAsideBy(player: MahjongPlayer, action: GameAction.Extension): IdentifiedTile? {

@@ -106,6 +106,7 @@ internal fun ReactionWindowResult.resolutionHistoryDrafts(claimantId: Uuid?, bef
                     winDetails = winSettlementHistoryDetails(settlement),
                     responsiblePlayerIds = listOfNotNull(ronDiscarderId),
                     winningTileId = winSettlementWinningTileId(settlement),
+                    paymentReasonsByPlayerId = settlement.paymentReasonsByPlayerId,
                 ),
                 extensionDataUnavailable = settlement.detailsUnavailable,
             ),

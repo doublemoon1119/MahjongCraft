@@ -45,6 +45,7 @@ class AutomaticControlDtosTest {
                     revision = 8L,
                     supportedControlIds = setOf("example:auto_one"),
                     enabledControlIds = setOf("example:auto_one"),
+                    forcedControlIds = emptySet(),
                 ),
             )
             val encoded = Json.encodeToString(AutomaticControlUpdateResultDto.serializer(), expected)
@@ -78,6 +79,7 @@ class AutomaticControlDtosTest {
             revision = 8L,
             supportedControlIds = setOf("example:auto_one"),
             enabledControlIds = emptySet(),
+            forcedControlIds = emptySet(),
         )
         val request = AutomaticControlResyncRequestDto(requestId = "request-1", gameId = "game-1", matchId = "match-1")
         assertEquals(request, Json.decodeFromString(AutomaticControlResyncRequestDto.serializer(), Json.encodeToString(AutomaticControlResyncRequestDto.serializer(), request)))
@@ -122,7 +124,7 @@ class AutomaticControlDtosTest {
     @Test
     fun `invalid ids map to null instead of throwing`() {
         val valid = Uuid.random().toString()
-        val snapshot = AutomaticControlSnapshotDto(valid, valid, "mahjongcraft:riichi", 1L, emptySet(), emptySet())
+        val snapshot = AutomaticControlSnapshotDto(valid, valid, "mahjongcraft:riichi", 1L, emptySet(), emptySet(), emptySet())
 
         assertNull(snapshot.copy(gameId = "not-a-uuid").toDomainOrNull())
         assertNull(snapshot.copy(matchId = "00000000-0000-0000-0000-00000000ABCD").toDomainOrNull())

@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.isCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryStepFrame
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayFactDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayIdentityDto
@@ -14,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundState
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateResponseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryWinDetailValueDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryWinnerDetailsDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.stepFrameStates
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileDto
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.isDisplayableHistoryFace
@@ -126,8 +128,30 @@ internal object HistoryRoundResponseValidator {
         response.states.forEachIndexed { offset, state ->
             if (state.position != request.position.advancedBy(offset)) return HistoryRoundValidationResult.Invalid(HistoryRoundValidationError.POSITION_MISMATCH)
             validateStateContent(request, state)?.let { return it }
+            validateStepFrames(request, state)?.let { return it }
         }
         return HistoryRoundValidationResult.Success(response.states)
+    }
+
+    /**
+     * 驗證一份桌況帶的中間段落：只在要求時出現、不出現在初始位置、數量有上限，每一段都是可安全使用的桌況。
+     *
+     * @param request 原本送出的桌況要求。
+     * @param state 回覆中的一份桌況。
+     * @return 拒絕原因。可安全使用時為 null。
+     */
+    private fun validateStepFrames(request: HistoryRoundStateRequestDto, state: HistoryRoundStateDto): HistoryRoundValidationResult.Invalid? {
+        if (state.stepFrames.isEmpty()) return null
+        if (!request.includeStepFrames || state.position == HistoryRoundPositionDto.Initial || state.stepFrames.size > HistoryStepFrame.MAX_PER_TRANSACTION) {
+            return HistoryRoundValidationResult.Invalid(HistoryRoundValidationError.CONTENT_MISMATCH)
+        }
+        val seats = seatIndexes(state.identity).orEmpty()
+        if (state.stepFrames.any { frame -> !seats.containsAll(frame.sortedSeats) }) return HistoryRoundValidationResult.Invalid(HistoryRoundValidationError.SEAT_INDEX_INVALID)
+        if (state.stepFrames.any { frame -> !validTileIndexes(state.tileCatalog.size, frame.tileFaces.keys.toList()) }) {
+            return HistoryRoundValidationResult.Invalid(HistoryRoundValidationError.TILE_INDEX_INVALID)
+        }
+        state.stepFrameStates().forEach { frame -> validateStateContent(request, frame)?.let { return it } }
+        return null
     }
 
     /**
@@ -239,6 +263,9 @@ internal object HistoryRoundResponseValidator {
                 if (fact is HistoryReplayFactDto.ActionScored && !seats.containsAll(fact.scoreDeltasBySeat.keys)) {
                     return HistoryRoundValidationResult.Invalid(HistoryRoundValidationError.SEAT_INDEX_INVALID)
                 }
+                if (fact is HistoryReplayFactDto.ActionScored && !namespaced(fact.reasonId)) {
+                    return HistoryRoundValidationResult.Invalid(HistoryRoundValidationError.CONTENT_MISMATCH)
+                }
                 val tiles = when (fact) {
                     is HistoryReplayFactDto.KnownAction -> fact.directTiles + fact.revealedTiles
                     is HistoryReplayFactDto.Opaque -> fact.directTiles + fact.revealedTiles
@@ -337,6 +364,12 @@ internal object HistoryRoundResponseValidator {
                 outcome.scoresBySeat.keys.all(seats::contains) &&
                 outcome.scoreChangesBySeat.keys.all(seats::contains) &&
                 outcome.scoreChangesBySeat.keys.all(outcome.scoresBySeat::containsKey) &&
+                outcome.settlementStatusIdsBySeat.keys.all(seats::contains) &&
+                outcome.settlementStatusIdsBySeat.values.all(NamespacedId::isValid) &&
+                outcome.paymentReasonsBySeat.keys.all(seats::contains) &&
+                outcome.paymentReasonsBySeat.values.all { reasons ->
+                    reasons.isNotEmpty() && reasons.map { it.reasonId }.distinct().size == reasons.size && reasons.all { NamespacedId.isValid(it.reasonId) }
+                } &&
                 outcome.winnerDetails.map { it.seatIndex }.let { winnerSeats ->
                     winnerSeats.distinct().size == winnerSeats.size &&
                         winnerSeats.all(seats::contains) &&

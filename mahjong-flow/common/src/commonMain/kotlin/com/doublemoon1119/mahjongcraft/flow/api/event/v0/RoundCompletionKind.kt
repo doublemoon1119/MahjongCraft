@@ -5,8 +5,11 @@ enum class RoundCompletionKind {
     /** 有玩家和牌。 */
     WIN,
 
-    /** 牌山耗盡而流局。 */
+    /** 沒有人胡牌就牌山耗盡而流局。 */
     EXHAUSTIVE_DRAW,
+
+    /** 本局有人胡牌後繼續打，之後牌山耗盡。不算流局。 */
+    WALL_EXHAUSTED_AFTER_WINS,
 
     /** 九種九牌、四家立直等途中流局。 */
     ABORTIVE_DRAW,

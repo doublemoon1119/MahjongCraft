@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.ai.BuiltInAiStrategyKeys
 import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
 import com.doublemoon1119.mahjongcraft.ai.RandomAiStrategy
+import com.doublemoon1119.mahjongcraft.ai.RuleDecisionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.MahjongAiStrategyDefinition
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.OpponentModelDefinition
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.ReadingDepth
@@ -142,6 +143,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RiichiGameActio
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.text.RiichiTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import kotlinx.coroutines.CoroutineDispatcher
@@ -291,6 +293,7 @@ class FabricApplicationModuleTest {
         val opponentModelRegistry = koin.get<OpponentModelRegistry>()
         assertSame(opponentModelRegistry, coreRegistries.opponentModelRegistry)
         assertTrue(opponentModelRegistry.registrationKeys.isEmpty())
+        assertSame(koin.get<RuleDecisionAiRegistry>(), coreRegistries.ruleDecisionAiRegistry)
         assertFalse(gameActionAiRegistry.isRegistered(RiichiGameAction.Riichi::class))
         assertFalse(gameActionCommandFactoryRegistry.isRegistered(RiichiGameAction.Riichi::class))
         assertFalse(gameCommandRegistry.isRegistered(RiichiGameCommand::class))
@@ -346,8 +349,12 @@ class FabricApplicationModuleTest {
         assertTrue(tileLabelRegistry.isFrozen)
         assertTrue(gameActionAiRegistry.isRegistered(RiichiGameAction.Riichi::class))
         assertTrue(gameActionAiRegistry.isRegistered(RiichiGameAction.PullNorth::class))
-        assertEquals(setOf(RiichiRuleModuleIds.RIICHI, RiichiRuleModuleIds.THREE_PLAYER, TaiwanRuleModuleIds.TAIWAN), opponentModelRegistry.registrationKeys)
-        assertEquals(listOf(null, "mahjongcraft:riichi", "mahjongcraft:taiwan"), result.sources.map { it.extensionId })
+        assertEquals(
+            expected = setOf(RiichiRuleModuleIds.RIICHI, RiichiRuleModuleIds.THREE_PLAYER, TaiwanRuleModuleIds.TAIWAN, SichuanRuleModuleIds.SICHUAN),
+            actual = opponentModelRegistry.registrationKeys,
+        )
+        assertEquals(setOf(SichuanRuleModuleIds.SICHUAN), koin.get<RuleDecisionAiRegistry>().registrationKeys)
+        assertEquals(listOf(null, "mahjongcraft:riichi", "mahjongcraft:taiwan", "mahjongcraft:sichuan"), result.sources.map { it.extensionId })
         assertTrue(result.sources[0].categories.none { it.id == "mahjongcraft:rule_module" }, "Rule modules must come from their bundled extensions")
         assertTrue(result.sources[0].categories.any { it.id == "mahjongcraft:ai_strategy" })
         assertTrue(result.sources[0].categories.any { it.id == "mahjongcraft:table_prop_kind" })

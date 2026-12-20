@@ -30,6 +30,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -98,6 +99,39 @@ class GetPlayerDecisionOptionsUseCaseTest {
         assertTrue(riichi.discardAnalyses.all { it.discardTileId in requirement.eligibleTileIds })
         assertTrue(options.discardAnalyses.isNotEmpty())
         assertEquals(north, options.referenceTile)
+        assertNull(options.discardableTileIds)
+    }
+
+    /** 驗證規則限制的可打出手牌隨自己回合的決策選項一起回傳，例如立直後只能打出剛摸入的牌。 */
+    @Test
+    fun `test own turn returns the tiles the rule lets the player discard`() = runTest {
+        val fixtures = Fixtures()
+        val standing = listOf(1, 2, 3, 4).map { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Character, it)) }
+        val declaration = FakeIdentifiedTileFactory.create(Tile.Honor.West)
+        val drawn = FakeIdentifiedTileFactory.create(Tile.Honor.North)
+        val playerId = Uuid.random()
+        val player = FakeMahjongPlayerFactory.create(
+            id = playerId,
+            initialSeat = Wind.EAST,
+            hand = Hand(tiles = standing, lastDrawn = drawn),
+            discardPile = RiichiDiscardPile(),
+            components = riichiDeclarationComponents(declarationTile = declaration),
+        ).copy(score = 25000)
+        fixtures.gameRepository.setTableState(
+            state = FakeRiichiTableStateFactory.create(
+                id = gameId,
+                players = listOf(player),
+                config = RiichiRuleConfig(),
+                currentPlayerIndex = 0,
+                tileWall = TileWall(List(3) { FakeIdentifiedTileFactory.create(Tile.Honor.East) }),
+                components = riichiTableComponents(potPoints = 0),
+            ),
+        )
+
+        val result = fixtures.useCase(gameId, playerId)
+
+        assertTrue(result is Outcome.Success)
+        assertEquals(setOf(drawn.id), result.value.discardableTileIds)
     }
 
     /** 驗證捨牌反應只回傳反應動作與參考牌，不產生自己回合的捨牌分析。 */
@@ -138,6 +172,7 @@ class GetPlayerDecisionOptionsUseCaseTest {
         assertTrue(result.value.discardAnalyses.isEmpty())
         assertTrue(result.value.actions.all { it.discardAnalyses.isEmpty() })
         assertEquals(discarded, result.value.referenceTile)
+        assertNull(result.value.discardableTileIds)
     }
 
     /** 驗證不吃碰槓設定會在決策選項查詢中隱藏鳴牌動作。 */

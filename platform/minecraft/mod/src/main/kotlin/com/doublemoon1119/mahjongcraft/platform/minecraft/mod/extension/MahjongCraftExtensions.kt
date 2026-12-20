@@ -129,6 +129,7 @@ internal object MahjongCraftExtensions {
                 seatProvider = mahjongStoolSeatProvider,
                 tileAssets = presentationRegistries.tileAssetRegistry,
                 componentViews = coreRegistries.persistenceRegistries.componentViews,
+                tileLayoutProfiles = presentationRegistries.tableTileLayoutProfileRegistry,
             ),
             failurePolicy = failurePolicy,
         )

@@ -164,6 +164,8 @@ class PlayerFeedbackPublisher(
                 player.displayClientMessage(Component.translatable(MinecraftMessageKeys.TABLE_NOT_REACHABLE), true)
             is MinecraftPlayerFeedback.StartBlockedByPlayers ->
                 player.displayClientMessage(startBlockedByPlayersMessage(feedback), true)
+            MinecraftPlayerFeedback.StartBlockedByTableLayout ->
+                player.sendSystemMessage(Component.translatable(MinecraftMessageKeys.START_BLOCKED_TABLE_LAYOUT).withStyle(ChatFormatting.RED))
             MinecraftPlayerFeedback.StartBlockedByTableSpace ->
                 player.sendSystemMessage(Component.translatable(MinecraftMessageKeys.START_BLOCKED_TABLE_SPACE).withStyle(ChatFormatting.RED))
             is MinecraftPlayerFeedback.AiAdded ->
@@ -217,6 +219,8 @@ class PlayerFeedbackPublisher(
             }
             MinecraftPlayerFeedback.UnsupportedGameAction ->
                 player.displayClientMessage(Component.translatable(MinecraftMessageKeys.UNSUPPORTED_GAME_ACTION), true)
+            MinecraftPlayerFeedback.InvalidRuleDecisionSubmission ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.INVALID_RULE_DECISION_SUBMISSION), true)
             MinecraftPlayerFeedback.TableAnimationBusy ->
                 player.displayClientMessage(Component.translatable(MinecraftMessageKeys.TABLE_ANIMATION_BUSY), true)
             MinecraftPlayerFeedback.WorldPaused ->

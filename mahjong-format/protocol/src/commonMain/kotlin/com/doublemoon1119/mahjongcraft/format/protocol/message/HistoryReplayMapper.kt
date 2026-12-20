@@ -48,6 +48,7 @@ fun HistoryRoundStateRequestDto.toDomain(): HistoryRoundStateRequest = HistoryRo
     roundNumber = roundNumber,
     position = position.toDomain(),
     count = count,
+    includeStepFrames = includeStepFrames,
 )
 
 /**
@@ -123,6 +124,7 @@ private fun HistoryReplayFact.toDto(registries: NetworkDtoConverter): HistoryRep
         actorSeat = actorSeat,
         actionType = actionType,
         extensionTypeId = extensionTypeId,
+        reasonId = reasonId,
         scoreDeltasBySeat = scoreDeltasBySeat,
         potDeposit = potDeposit,
     )
@@ -165,8 +167,10 @@ private fun HistoryRoundOutcome.toDto(registries: NetworkDtoConverter): HistoryR
     nextDealerSeat = (transitionDirective as? HistoryTransitionDirective.PassTo)?.nextDealerSeat,
     scoreChangesBySeat = scoreChangesBySeat,
     winnerDetails = winnerDetails.map { it.toDto(registries) },
-    hasEarlierWinSettlement = hasEarlierWinSettlement,
+    earlierWinnerSeats = earlierWinnerSeats,
     winningTile = winningTile?.tileIndex,
+    settlementStatusIdsBySeat = settlementStatusIdsBySeat,
+    paymentReasonsBySeat = paymentReasonsBySeat.mapValues { (_, reasons) -> reasons.map { HistoryPaymentReasonDto(it.reasonId, it.amount) } },
 )
 
 /**
@@ -254,6 +258,23 @@ fun HistoryRoundState.toDto(registries: NetworkDtoConverter): HistoryRoundStateD
     discardOrder = discardOrder.map { it.tileIndex },
     tilePoses = tilePoses.entries.associate { (tile, pose) -> tile.tileIndex to pose.toDto() },
     presentationNotes = presentationNotes,
+    stepFrames = stepFrames.map { frame ->
+        val state = frame.state
+        HistoryReplayStepFrameDto(
+            players = state.players.map { it.toDto() },
+            wallTiles = state.wallTiles.map { it.tileIndex },
+            reservedTiles = state.reservedTiles.map { it.tileIndex },
+            currentPlayerSeat = state.currentPlayerSeat,
+            wallPlacements = state.wallPlacements?.entries?.associate { (tile, placement) -> tile.tileIndex to placement.toDto() },
+            discardOrder = state.discardOrder.map { it.tileIndex },
+            tilePoses = state.tilePoses.entries.associate { (tile, pose) -> tile.tileIndex to pose.toDto() },
+            presentationNotes = state.presentationNotes,
+            sortedSeats = frame.sortedSeats,
+            tileFaces = state.tileCatalog.tiles.withIndex()
+                .filter { (index, face) -> face != tileCatalog.tiles.getOrNull(index) }
+                .associate { (index, face) -> index to face.toDto(registries) },
+        )
+    },
 )
 
 /**

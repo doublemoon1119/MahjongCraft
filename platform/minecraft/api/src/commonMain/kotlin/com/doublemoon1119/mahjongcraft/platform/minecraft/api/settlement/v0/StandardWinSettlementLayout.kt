@@ -4,6 +4,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0
  * 內建規則共用的胡牌結算版面骨架，讓不同規則的面板保持同一套設計。
  *
  * - 骨架固定面板尺寸與底色、標題、玩家身分列、左下摘要與右下總得分的位置與動畫。
+ * - 同一次結算有多位贏家時，標題後面接著這位贏家的順序與總數，見 [BuiltInWinSettlementFieldIds.WINNER_POSITION]。
  * - 手牌列、規則專屬列與逐條揭示的清單由上往下排。缺少的列不佔位置，下面的列往上補。
  * - 規則只提供自己的標題欄位、手牌下方的規則專屬列、清單欄位與摘要欄位。
  * - 骨架不認得任何規則，規則專屬列與清單都可以省略。
@@ -59,7 +60,19 @@ object StandardWinSettlementLayout {
         height = HEIGHT,
         style = PANEL,
         children = listOfNotNull(
-            centered(PresentationLayout.Text(title, scale = 1.35f, argb = TITLE_ARGB), 11f),
+            centered(
+                child = PresentationLayout.Row(
+                    children = listOf(
+                        PresentationLayout.Text(title, scale = 1.35f, argb = TITLE_ARGB),
+                        PresentationLayout.IfPresent(
+                            fieldId = BuiltInWinSettlementFieldIds.WINNER_POSITION,
+                            child = PresentationLayout.Text(BuiltInWinSettlementFieldIds.WINNER_POSITION, scale = 1.35f, argb = LABEL_ARGB),
+                        ),
+                    ),
+                    spacing = 4f,
+                ),
+                y = 11f,
+            ),
             centered(playerRelationship(), 29f),
             centered(
                 child = PresentationLayout.Column(
@@ -162,7 +175,7 @@ object StandardWinSettlementLayout {
                 fieldId = BuiltInWinSettlementFieldIds.RESPONSIBLE_PLAYER_IDENTITY,
                 child = PresentationLayout.Row(
                     children = listOf(
-                        PresentationLayout.Text(BuiltInWinSettlementFieldIds.RELATION_ARROW, argb = LABEL_ARGB),
+                        PresentationLayout.Arrow(argb = LABEL_ARGB),
                         PresentationLayout.PlayerIdentity(BuiltInWinSettlementFieldIds.RESPONSIBLE_PLAYER_IDENTITY),
                     ),
                     spacing = 5f,

@@ -97,3 +97,6 @@ project(":mahjong-rules:riichi:testing").name = "mahjong-rules-riichi-testing"
 include(":mahjong-rules:taiwan")
 include(":mahjong-rules:taiwan:rule")
 project(":mahjong-rules:taiwan:rule").name = "mahjong-rules-taiwan"
+include(":mahjong-rules:sichuan")
+include(":mahjong-rules:sichuan:rule")
+project(":mahjong-rules:sichuan:rule").name = "mahjong-rules-sichuan"

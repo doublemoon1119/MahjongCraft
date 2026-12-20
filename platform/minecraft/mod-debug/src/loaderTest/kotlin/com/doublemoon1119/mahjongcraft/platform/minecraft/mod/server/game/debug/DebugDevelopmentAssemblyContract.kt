@@ -221,12 +221,13 @@ abstract class DebugDevelopmentAssemblyContract {
         assertEquals(setOf("start"), debugNode.getChild("room").childNames())
         assertEquals(setOf("melds", "tsumo", "ron", "multi_ron", "phase"), debugNode.getChild("showcase").childNames())
         val exhaustiveDrawSettlementNode = debugNode.getChild("exhaustive_draw_settlement")
-        assertEquals(setOf("riichi", "abortive"), exhaustiveDrawSettlementNode.childNames())
+        assertEquals(setOf("riichi", "sichuan", "abortive"), exhaustiveDrawSettlementNode.childNames())
         assertEquals(setOf("kyuushu", "options"), exhaustiveDrawSettlementNode.getChild("riichi").childNames())
         val winSettlementNode = debugNode.getChild("win_settlement")
-        assertEquals(setOf("riichi", "taiwan"), winSettlementNode.childNames())
+        assertEquals(setOf("riichi", "taiwan", "sichuan"), winSettlementNode.childNames())
         assertEquals(setOf("tsumo", "ron", "yakuman", "pao", "nagashi"), winSettlementNode.getChild("riichi").childNames())
         assertEquals(setOf("tsumo", "ron", "eight_flowers", "seven_flowers"), winSettlementNode.getChild("taiwan").childNames())
+        assertEquals(setOf("tsumo", "ron", "continuing", "round_end"), winSettlementNode.getChild("sichuan").childNames())
         assertEquals(
             expected = setOf("winner_count"),
             actual = winSettlementNode.getChild("riichi").getChild("ron").childNames(),

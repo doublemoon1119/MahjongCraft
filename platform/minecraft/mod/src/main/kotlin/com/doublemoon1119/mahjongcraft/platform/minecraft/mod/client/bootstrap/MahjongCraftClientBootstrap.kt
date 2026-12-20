@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.toSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap.MahjongCraftBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.ClientSessionLifecycleOwner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlStatusHudClicks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue.RuleCatalogueScreenCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue.RuleCatalogueScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.ClientAiCharacterPreviews
@@ -60,8 +61,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.pane
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.MahjongPlayerInfoEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.MahjongRoundInfoEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorIconResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.WorldPanelDeferral
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement.ExhaustiveDrawSettlementPresentationEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement.MatchSettlementPresentationEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement.WinSettlementPresentationEntityRenderer
@@ -78,6 +79,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileItemRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileSelectionConfirmEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.TablePropTileEntityRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelDeferral
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomConfigScreenCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.isShowingRoom
@@ -175,6 +177,7 @@ class MahjongCraftClientBootstrap(
         koin.get<TileLabelCommand>().register(events)
         koin.get<HandSortCommand>().register(events)
         koin.get<AutomaticControlCommand>().register(events)
+        koin.get<AutomaticControlStatusHudClicks>().register(events)
         koin.get<ClientConfigCommand>().register(events)
         koin.get<HistoryScreenController>().register(events)
         koin.get<HistoryScreenCommand>().register(events)
@@ -259,6 +262,7 @@ class MahjongCraftClientBootstrap(
         val matchSettlementTemplates = koin.get<MatchSettlementPresentationTemplateRegistry>()
         val portraitRenderer = koin.get<PlayerPortraitRenderer>()
         val indicatorTextResolver = koin.get<PublicPlayerIndicatorTextResolver>()
+        val indicatorIconResolver = koin.get<PublicPlayerIndicatorIconResolver>()
         val configPresentations = koin.get<GameConfigPresentationRegistry>()
         val configResolver = koin.get<GameConfigPresentationResolver>()
         val ruleNames = koin.get<RuleModuleDisplayNameRegistry>()
@@ -338,11 +342,14 @@ class MahjongCraftClientBootstrap(
                         aiStrategyNames = aiStrategyNames,
                         appearanceSources = appearanceSources,
                         indicatorTextResolver = indicatorTextResolver,
+                        indicatorIconResolver = indicatorIconResolver,
+                        tileFaces = tileFaceRenderer,
                         json = json,
                         networkRegistries = networkRegistries,
                         profileResolver = profileResolver,
                         ruleCatalogue = ruleCatalogueController,
                         tableSpaceObstructions = tableSpaceObstructions,
+                        tableLayoutFit = koin.get(),
                     ),
                 )
             }
@@ -438,7 +445,7 @@ class MahjongCraftClientBootstrap(
             )
         }
         registrar.registerEntityRenderer(ModEntities.mahjongPlayerInfo) { context ->
-            MahjongPlayerInfoEntityRenderer(context, portraitRenderer, indicatorTextResolver, clientConfigStore, playerNames)
+            MahjongPlayerInfoEntityRenderer(context, portraitRenderer, tileFaceRenderer, indicatorTextResolver, indicatorIconResolver, clientConfigStore, playerNames)
         }
         registrar.registerEntityRenderer(ModEntities.mahjongLobbyInfo) { context ->
             MahjongLobbyInfoEntityRenderer(context, ruleNames, clientConfigStore)
@@ -448,7 +455,7 @@ class MahjongCraftClientBootstrap(
             WinCelebrationShowcaseEntityRenderer(context, showcaseRegistry, tileFaceRenderer, tileAppearanceResolver)
         }
         registrar.registerEntityRenderer(ModEntities.exhaustiveDrawSettlementPresentation) { context ->
-            ExhaustiveDrawSettlementPresentationEntityRenderer(context, exhaustiveDrawReasonDisplayNames, portraitRenderer, tileFaceRenderer, playerNames, clientConfigStore, tileAppearanceResolver)
+            ExhaustiveDrawSettlementPresentationEntityRenderer(context, exhaustiveDrawReasonDisplayNames, portraitRenderer, tileFaceRenderer, playerNames, clientConfigStore, tileAppearanceResolver, indicatorTextResolver)
         }
         registrar.registerEntityRenderer(ModEntities.winSettlementPresentation) { context ->
             WinSettlementPresentationEntityRenderer(context, winSettlementTemplates, portraitRenderer, tileFaceRenderer, playerNames, clientConfigStore, indicatorTextResolver, tileAppearanceResolver, tileAssetRegistry)

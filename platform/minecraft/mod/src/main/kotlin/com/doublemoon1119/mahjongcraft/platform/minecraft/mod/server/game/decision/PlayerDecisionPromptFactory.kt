@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputS
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.PlayerActionContextResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.playerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
+import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -77,18 +78,22 @@ class PlayerDecisionPromptFactory(
         val resolvedCandidates = candidateResolver.resolveActionCandidates(game, playerId) ?: return null
         val actions = resolvedCandidates.actions
         val reactedTile = state.reactedTile()
-        val faces = visibilityPolicy.tileFacesFor(game, playerId, player.hand.standingTiles.map { it.id } + listOfNotNull(reactedTile?.id))
-        val ruleDecisionInput = game.pendingRuleDecision
-            ?.takeIf { playerId !in it.completedPlayerIds }
-            ?.inputSpecsByPlayerId
-            ?.get(playerId)
+        val extensionTileIds = actions.flatMap { (it.action as? GameAction.Extension)?.value?.involvedTileIds.orEmpty() }
+        val faces = visibilityPolicy.tileFacesFor(game, playerId, player.hand.standingTiles.map { it.id } + listOfNotNull(reactedTile?.id) + extensionTileIds)
+        val pendingRuleDecision = game.pendingRuleDecision?.takeIf { playerId !in it.completedPlayerIds }
+        val ruleDecisionInput = pendingRuleDecision?.inputSpecsByPlayerId?.get(playerId)
         val previewFaces = (ruleDecisionInput as? RuleDecisionInputSpec.SingleChoice)
             ?.let { choice -> visibilityPolicy.tileFacesFor(game, playerId, choice.previewTileIdsByOptionId.values.flatten()) }
             .orEmpty()
-        val ruleDecision = ruleDecisionInput?.toPrompt(
-            handTileAssetKey = { tileId -> faces[tileId]?.takeIf { player.hand.tiles.any { it.id == tileId } }?.toAssetKey(tileAssetRegistry) },
-            visibleTileAssetKey = { tileId -> previewFaces[tileId]?.toAssetKey(tileAssetRegistry) },
-        )
+        val ruleDecision = pendingRuleDecision?.let { pending ->
+            val knownFaces = faces + previewFaces
+            ruleDecisionInput?.toPrompt(
+                stepId = pending.stepId,
+                handTileAssetKey = { tileId -> faces[tileId]?.takeIf { player.hand.tiles.any { it.id == tileId } }?.toAssetKey(tileAssetRegistry) },
+                visibleTileAssetKey = { tileId -> previewFaces[tileId]?.toAssetKey(tileAssetRegistry) },
+                tileDisplayOrder = compareBy(nullsLast(tileOrder)) { tileId: Uuid -> knownFaces[tileId]?.tile }.thenBy(Uuid::toString),
+            )
+        }
         val analyses = if (phase == PlayerDecisionPhase.OWN_TURN) {
             resolvedCandidates.discardAnalyses.map(analysisDtoMapper::toDto)
         } else {
@@ -155,6 +160,11 @@ class PlayerDecisionPromptFactory(
             triggerActionId = trigger?.actionId,
             ruleDecision = ruleDecision,
             discardAnalyses = analyses,
+            undiscardableTileIds = if (phase == PlayerDecisionPhase.OWN_TURN && pendingRuleDecision == null) {
+                undiscardableTileIds(player.hand.standingTiles.map { it.id }, resolvedCandidates.discardableTileIds)
+            } else {
+                emptyList()
+            },
         )
         return ResolvedDecisionPrompt(prompt = prompt, decision = identity, actions = actions)
     }
@@ -172,6 +182,15 @@ internal data class ResolvedDecisionPrompt(
     val decision: PlayerDecisionIdentity,
     val actions: List<GameActionCandidate>,
 )
+
+/**
+ * 依規則限制找出這一手不能打出的手牌。
+ *
+ * @param standingTileIds 玩家目前的立牌，包含剛摸到的牌。
+ * @param discardableTileIds 規則允許打出的牌。沒有限制時為 null。
+ * @return 不能打出的手牌 ID，依立牌順序排列。沒有限制時為空。
+ */
+internal fun undiscardableTileIds(standingTileIds: List<Uuid>, discardableTileIds: Set<Uuid>?): List<String> = if (discardableTileIds == null) emptyList() else standingTileIds.filterNot { it in discardableTileIds }.map(Uuid::toString)
 
 /**
  * 組合不依同步時間變化的決策識別碼。決策（場次、局序、開局世代、種類與回應機會或自己回合的修訂）不同時一定不同。
@@ -254,7 +273,7 @@ private fun GameAction.decisionIdentity(): String = when (this) {
     GameAction.Tsumo -> "tsumo"
     GameAction.Pass -> "pass"
     is GameAction.ExhaustiveDraw -> "exhaustive_draw:${reason.id}"
-    is GameAction.Extension -> "extension:${value.id}"
+    is GameAction.Extension -> "extension:${value.id}:${value.involvedTileIds.joinToString(",")}"
     GameAction.GameStarted -> "game_started"
     GameAction.RoundStarted -> "round_started"
     GameAction.MatchEnded -> "match_ended"
@@ -264,27 +283,34 @@ private fun GameAction.decisionIdentity(): String = when (this) {
 /**
  * 將受控 rule decision input 轉成不暴露其他玩家提交的私人 prompt。
  *
+ * @param stepId 規則選擇步驟 ID。
  * @param handTileAssetKey 以牌張識別碼取得自己手牌可顯示素材 key 的函式，用於選牌。
  * @param visibleTileAssetKey 以牌張識別碼取得接收玩家看得到的素材 key 的函式，用於選項展示的牌。
+ * @param tileDisplayOrder 選牌與選項展示的牌的排列順序，例如依規則的理牌順序。
  * @return 對應的私人規則選擇 prompt。
  */
 internal fun RuleDecisionInputSpec.toPrompt(
+    stepId: String,
     handTileAssetKey: (Uuid) -> String?,
     visibleTileAssetKey: (Uuid) -> String?,
+    tileDisplayOrder: Comparator<Uuid>,
 ): RuleDecisionPromptDto = when (this) {
-    RuleDecisionInputSpec.Confirmation -> RuleDecisionPromptDto.Confirmation
+    RuleDecisionInputSpec.Confirmation -> RuleDecisionPromptDto.Confirmation(stepId)
     is RuleDecisionInputSpec.SingleChoice -> RuleDecisionPromptDto.SingleChoice(
+        stepId = stepId,
         optionIds = optionIds,
-        previewTileAssetKeysByOptionId = previewTileIdsByOptionId.mapValues { (_, tileIds) -> tileIds.mapNotNull(visibleTileAssetKey) },
+        previewTileAssetKeysByOptionId = previewTileIdsByOptionId.mapValues { (_, tileIds) -> tileIds.sortedWith(tileDisplayOrder).mapNotNull(visibleTileAssetKey) },
         passOptionId = passOptionId,
     )
     is RuleDecisionInputSpec.TileSelection -> {
-        val sortedTileIds = eligibleTileIds.sortedBy(Uuid::toString)
+        val sortedTileIds = eligibleTileIds.sortedWith(tileDisplayOrder)
         RuleDecisionPromptDto.TileSelection(
+            stepId = stepId,
             eligibleTileIds = sortedTileIds.map(Uuid::toString),
             eligibleTileAssetKeys = sortedTileIds.mapNotNull(handTileAssetKey),
             minCount = minCount,
             maxCount = maxCount,
+            groupByTileId = groupByTileId.mapKeys { (tileId, _) -> tileId.toString() },
         )
     }
 }
@@ -292,14 +318,15 @@ internal fun RuleDecisionInputSpec.toPrompt(
 /**
  * 建立動作完成後的牌組預覽。
  *
- * - 每張牌都依動作帶的牌 ID 從 [faces] 查出。來源是自己的手牌（含剛摸到的牌），以及正在反應的牌（他家的捨牌，或等待搶和的宣告牌）。
- *   牌面已依接收玩家的讀取權裁切。
- * - 移出手牌的動作顯示規則回報要移出的 [setAsideTileId]，規則沒有回報時不顯示牌。不依觸發這次決策的牌去推測。
+ * - 每張牌都依動作帶的牌 ID 從 [faces] 查出。來源是自己的手牌（含剛摸到的牌）、正在反應的牌（他家的捨牌，或等待搶和的宣告牌），
+ *   以及規則擴充動作用到的牌。牌面已依接收玩家的讀取權裁切，看不到牌面的牌不顯示。
+ * - 規則擴充動作顯示它用到的牌 [ExtensionGameAction.involvedTileIds]，可以包含不在自己手上的牌，例如別家副露裡的牌。
+ *   沒有用到特定的牌時，移出手牌的動作顯示規則回報要移出的 [setAsideTileId]，規則沒有回報時不顯示牌。不依觸發這次決策的牌去推測。
  * - 卡片預覽一律直立顯示，不套用鳴牌後的桌面朝向，玩家才能一眼看懂。
  * - 只有吃標出 [ActionTilePreview.claimedTileIndex]，因為三張牌數值不同，標出來才有意義。碰與槓的牌都一樣，不標記。
  *
  * @param hand 玩家目前的手牌。
- * @param faces 自己的手牌與正在回應的牌經讀取權裁切後的牌面。
+ * @param faces 自己的手牌、正在回應的牌與規則擴充動作用到的牌經讀取權裁切後的牌面。
  * @param tileOrder 該規則的牌序。
  * @param setAsideTileId 規則指定要移出手牌的牌張。無指定時為 null。
  * @return 動作完成後的牌面預覽及必要時標示的鳴取牌索引。
@@ -322,7 +349,7 @@ internal fun GameAction.previewTiles(
         is GameAction.Ron -> ActionTilePreview(listOfNotNull(tile(tileId)))
         GameAction.Tsumo -> ActionTilePreview(listOfNotNull(hand.lastDrawn?.let { tile(it.id) }))
         is GameAction.ExhaustiveDraw -> ActionTilePreview(reason.previewTiles(hand).map(::TileFaceView))
-        is GameAction.Extension -> ActionTilePreview(listOfNotNull(setAsideTileId?.let(::tile)))
+        is GameAction.Extension -> ActionTilePreview(value.involvedTileIds.ifEmpty { listOfNotNull(setAsideTileId) }.mapNotNull(::tile))
         else -> ActionTilePreview(emptyList())
     }
 }

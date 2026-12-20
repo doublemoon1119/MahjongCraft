@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.format.persistence.history
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryActionResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryStepFrame
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinDetails
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinningHand
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryOutboxEvent
@@ -14,21 +15,24 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.ContinuingWinSettl
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.TileReplacementRemoval
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.TileReplacementRound
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailEntry
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailField
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailValue
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuantity
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.component.platform.ComponentViewPersistenceRegistry
 import com.doublemoon1119.mahjongcraft.format.persistence.config.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.config.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.core.persistenceJson
+import com.doublemoon1119.mahjongcraft.format.persistence.game.HistoryWinDetailFieldPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.game.SettlementPaymentReasonPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.TableStatePersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.game.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRegistries
+import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.logic.table.WinnerHand
+import com.doublemoon1119.mahjongcraft.logic.table.WinnerHandAudience
+import com.doublemoon1119.mahjongcraft.logic.table.WinnerHandPose
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -252,6 +256,7 @@ class HistoryRecordingPersistenceMapper(
         )
         is HistoryFact.ActionScored -> HistoryFactPersistenceDto.ActionScored(
             action = fact.action.toPersistenceDto(registries.exhaustiveDrawReasons, registries.extensionGameActions),
+            reasonId = fact.reasonId,
             scoreDeltasByPlayerId = fact.scoreDeltas.mapKeys { it.key.toString() },
             potDeposit = fact.potDeposit,
         )
@@ -267,6 +272,9 @@ class HistoryRecordingPersistenceMapper(
             winDetails = fact.winDetails.map { it.toPersistenceDto(registries.componentViews) },
             responsiblePlayerIds = fact.responsiblePlayerIds.map(Uuid::toString),
             winningTileId = fact.winningTileId?.toString(),
+            paymentReasonsByPlayerId = fact.paymentReasonsByPlayerId.entries.associate { (playerId, reasons) ->
+                playerId.toString() to reasons.map { SettlementPaymentReasonPersistenceDto(it.reasonId, it.amount) }
+            },
         )
         is HistoryFact.MatchCompleted -> HistoryFactPersistenceDto.MatchCompleted(
             reasonId = fact.reasonId,
@@ -289,6 +297,17 @@ class HistoryRecordingPersistenceMapper(
         is HistoryFact.TilePresentationChanged -> HistoryFactPersistenceDto.TilePresentationChanged(
             presentations = fact.presentations.entries.sortedBy { it.key.toString() }.associate { (tileId, presentation) ->
                 tileId.toString() to presentation.toPersistenceDto(registries.componentViews)
+            },
+        )
+        is HistoryFact.TableStepsPresented -> HistoryFactPersistenceDto.TableStepsPresented(
+            frames = fact.frames.map { frame ->
+                HistoryStepFramePersistenceDto(
+                    result = HistoryTableChangeMapper(registries).encode(frame.result),
+                    presentations = frame.presentations.entries.sortedBy { it.key.toString() }.associate { (tileId, presentation) ->
+                        tileId.toString() to presentation.toPersistenceDto(registries.componentViews)
+                    },
+                    sortedPlayerIds = frame.sortedPlayerIds.map(Uuid::toString).sorted(),
+                )
             },
         )
     }
@@ -335,6 +354,7 @@ class HistoryRecordingPersistenceMapper(
         )
         is HistoryFactPersistenceDto.ActionScored -> HistoryFact.ActionScored(
             action = dto.action.toDomain(registries.exhaustiveDrawReasons, registries.extensionGameActions),
+            reasonId = dto.reasonId,
             scoreDeltas = dto.scoreDeltasByPlayerId.mapKeys { parseCanonicalUuid(it.key) },
             potDeposit = dto.potDeposit,
         )
@@ -350,6 +370,9 @@ class HistoryRecordingPersistenceMapper(
             winDetails = dto.winDetails.map { it.toDomain(registries.componentViews) },
             responsiblePlayerIds = dto.responsiblePlayerIds.map(::parseCanonicalUuid),
             winningTileId = dto.winningTileId?.let(::parseCanonicalUuid),
+            paymentReasonsByPlayerId = dto.paymentReasonsByPlayerId.entries.associate { (playerId, reasons) ->
+                parseCanonicalUuid(playerId) to reasons.map { SettlementPaymentReason(it.reasonId, it.amount) }
+            },
         )
         is HistoryFactPersistenceDto.MatchCompleted -> HistoryFact.MatchCompleted(
             reasonId = dto.reasonId,
@@ -371,6 +394,17 @@ class HistoryRecordingPersistenceMapper(
         )
         is HistoryFactPersistenceDto.TilePresentationChanged -> HistoryFact.TilePresentationChanged(
             presentations = dto.presentations.entries.associate { (tileId, presentation) -> parseCanonicalUuid(tileId) to presentation.toDomain(registries.componentViews) },
+        )
+        is HistoryFactPersistenceDto.TableStepsPresented -> HistoryFact.TableStepsPresented(
+            frames = dto.frames.map { frame ->
+                HistoryStepFrame(
+                    result = HistoryTableChangeMapper(registries).decode(frame.result),
+                    presentations = frame.presentations.entries.associate { (tileId, presentation) ->
+                        parseCanonicalUuid(tileId) to presentation.toDomain(registries.componentViews)
+                    },
+                    sortedPlayerIds = frame.sortedPlayerIds.mapTo(mutableSetOf(), ::parseCanonicalUuid),
+                )
+            },
         )
     }
 
@@ -431,54 +465,6 @@ private fun HistoryWinDetailsPersistenceDto.toDomain(componentViews: ComponentVi
     hand = hand?.let { HistoryWinningHand(it.standingTileIds.map(::parseCanonicalUuid), it.winningTileId?.let(::parseCanonicalUuid)) },
 )
 
-/**
- * 將規則中立明細值映射為明確保存種類。
- *
- * @param componentViews 牌面特徵的保存轉換。
- * @return 數值、已裁切牌面或條目 DTO。
- */
-private fun WinSettlementDetailValue.toPersistenceDto(componentViews: ComponentViewPersistenceRegistry): HistoryWinDetailValuePersistenceDto = when (this) {
-    is WinSettlementDetailValue.Quantities -> HistoryWinDetailValuePersistenceDto.Quantities(quantities.map { it.toPersistenceDto() })
-    is WinSettlementDetailValue.TileFaces -> HistoryWinDetailValuePersistenceDto.TileFaces(faces.map { it.toPersistenceDto(componentViews) })
-    is WinSettlementDetailValue.Entries -> HistoryWinDetailValuePersistenceDto.Entries(
-        entries = entries.map { entry ->
-            HistoryWinDetailValuePersistenceDto.Entries.Entry(
-                id = entry.id,
-                quantity = entry.quantity?.toPersistenceDto(),
-                nameQuantity = entry.nameQuantity?.toPersistenceDto(),
-                appliesToSomePayersOnly = entry.appliesToSomePayersOnly,
-            )
-        },
-    )
-}
-
-/**
- * 將保存的明細值還原，不執行規則計算。
- *
- * @param componentViews 牌面特徵的保存轉換。
- * @return 原有順序的明細值。
- */
-private fun HistoryWinDetailValuePersistenceDto.toDomain(componentViews: ComponentViewPersistenceRegistry): WinSettlementDetailValue = when (this) {
-    is HistoryWinDetailValuePersistenceDto.Quantities -> WinSettlementDetailValue.Quantities(quantities.map { it.toDomain() })
-    is HistoryWinDetailValuePersistenceDto.TileFaces -> WinSettlementDetailValue.TileFaces(faces.map { it.toDomain(componentViews) })
-    is HistoryWinDetailValuePersistenceDto.Entries -> WinSettlementDetailValue.Entries(
-        entries = entries.map { entry ->
-            WinSettlementDetailEntry(
-                id = entry.id,
-                quantity = entry.quantity?.toDomain(),
-                nameQuantity = entry.nameQuantity?.toDomain(),
-                appliesToSomePayersOnly = entry.appliesToSomePayersOnly,
-            )
-        },
-    )
-}
-
-/** 將有單位數值映射為保存格式。 */
-private fun WinSettlementQuantity.toPersistenceDto() = HistoryWinDetailQuantityPersistenceDto(unitId, amount)
-
-/** 將保存的有單位數值還原。 */
-private fun HistoryWinDetailQuantityPersistenceDto.toDomain() = WinSettlementQuantity(unitId, amount)
-
 /** 將胡牌後續決策轉成持久化 DTO。 */
 private fun WinRoundDirective.toPersistenceDto(): WinRoundDirectivePersistenceDto = when (this) {
     WinRoundDirective.EndRound -> WinRoundDirectivePersistenceDto.EndRound
@@ -486,6 +472,9 @@ private fun WinRoundDirective.toPersistenceDto(): WinRoundDirectivePersistenceDt
         newlyFinishedPlayerIds = newlyFinishedPlayerIds.map(Uuid::toString).toSet(),
         nextPlayerId = nextPlayerId.toString(),
         settlementDetail = settlementDetail.name,
+        revealsWinnerHands = revealsWinnerHands,
+        winnerHandPose = winnerHand.pose.name,
+        winnerHandAudience = winnerHand.audience.name,
     )
 }
 
@@ -496,6 +485,8 @@ private fun WinRoundDirectivePersistenceDto.toDomain(): WinRoundDirective = when
         newlyFinishedPlayerIds = newlyFinishedPlayerIds.map(::parseCanonicalUuid).toSet(),
         nextPlayerId = parseCanonicalUuid(nextPlayerId),
         settlementDetail = ContinuingWinSettlementDetail.valueOf(settlementDetail),
+        revealsWinnerHands = revealsWinnerHands,
+        winnerHand = WinnerHand(WinnerHandPose.valueOf(winnerHandPose), WinnerHandAudience.valueOf(winnerHandAudience)),
     )
 }
 

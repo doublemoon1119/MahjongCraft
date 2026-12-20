@@ -242,6 +242,31 @@ class RuleDecisionWindowsTest {
         assertEquals(unordered, hands.getValue(payer.id))
     }
 
+    /** 呈現的步驟從帶有整理手牌的那一步起，啟用自動理牌的玩家手牌依規則牌序整理，之前的步驟維持原樣。 */
+    @Test
+    fun `presented steps sort hands from the step that sorts them`() {
+        val unordered = listOf(Tile.Numeric(Tile.Suit.Dot, 9), Tile.Numeric(Tile.Suit.Dot, 1), Tile.Numeric(Tile.Suit.Dot, 5))
+        val tableState = game.tableState.copy(
+            players = game.tableState.players.map { player -> player.copy(hand = Hand(tiles = unordered.map { FakeIdentifiedTileFactory.create(it) })) },
+        )
+        val resolution = RuleDecisionResolution(
+            tableState = tableState,
+            nextStep = null,
+            steps = listOf(
+                TableStep(tableState, emptyList()),
+                TableStep(tableState, listOf(TableStepEvent.HandsSorted(setOf(winner.id, payer.id)))),
+                TableStep(tableState, emptyList()),
+            ),
+        )
+
+        val presented = RuleDecisionWindows.presentedSteps(resolution, module, sortsHand = { it == winner.id })
+
+        fun TableStep.hand(playerId: Uuid) = this.tableState.players.first { it.id == playerId }.hand.tiles.map { it.tile }
+        assertEquals(listOf(unordered, unordered.sortedBy { it.value }, unordered.sortedBy { it.value }), presented.map { it.hand(winner.id) })
+        assertEquals(List(3) { unordered }, presented.map { it.hand(payer.id) })
+        assertEquals(resolution.steps.map { it.events }, presented.map { it.events })
+    }
+
     /** 沒有排定流程時，選擇結束本局卻仍要求下一步同樣拒絕：本局結束與新的視窗不在同一筆寫入。 */
     @Test
     fun `a choice that ends the round cannot ask for another step`() {

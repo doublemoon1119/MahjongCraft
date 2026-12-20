@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableDiscardArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.UnsortedHandTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TableStepMotionPlanner
@@ -21,8 +22,10 @@ import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFact
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlin.math.hypot
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 /** 驗證整桌擺放與牌區擺放一致，並把捨牌與摸牌後的變化分到正確的排。 */
@@ -52,7 +55,7 @@ class TableTileArrangementTest {
                 drawnTileId = drawn.id,
                 melds = emptyList(),
                 setAsideTileIds = emptyList(),
-                cornerWidth = 0.0,
+                otherSeatTiles = MahjongSeatAreaObstacles.EMPTY,
             ),
         )
         area.standing.forEach { placed -> assertEquals(placed.placement, arrangement.getValue(placed.tileId).placement) }
@@ -61,6 +64,77 @@ class TableTileArrangementTest {
         assertEquals(TileRowKey(TileRegion.DISCARD, player.id, null), arrangement.getValue(discarded.id).row)
         assertEquals(TilePose.FACE_UP, arrangement.getValue(discarded.id).pose)
         standing.forEach { tile -> assertEquals(TileRowKey(TileRegion.HAND, player.id, null), arrangement.getValue(tile.id).row) }
+    }
+
+    /** 正要交給其他玩家的牌背面朝上、與牌牆同樣擺法，在手牌前方的走道置中排成一列，其他移出的牌照舊正面朝上擺在桌角。 */
+    @Test
+    fun `passing area tiles lie face down in the lane in front of the hand`() {
+        val passing = List(3) { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Bamboo, it + 1)) }
+        val setAside = FakeIdentifiedTileFactory.create(Tile.Honor.North)
+        val standing = List(10) { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, it % 9 + 1)) }
+        val player = FakeMahjongPlayerFactory.create(Wind.EAST, hand = Hand(tiles = standing)).let { player ->
+            player.copy(tileAreas = player.tileAreas.withArea(PASSING_AREA, passing).withArea(OTHER_AREA, listOf(setAside)))
+        }
+        val state = FakeTableStateFactory.create(players = listOf(player) + listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(it) })
+        val input = input(state).copy(passingAreaIds = setOf(PASSING_AREA))
+
+        val arrangement = TableTileArrangement.arrange(input)
+
+        passing.forEachIndexed { index, tile ->
+            val arranged = arrangement.getValue(tile.id)
+            assertEquals(MahjongTileTableLayout.passingLane(input.controllerX, input.controllerZ), arranged.passingLane)
+            assertEquals(TilePose.FACE_DOWN, arranged.pose)
+            assertEquals(TileRowKey(TileRegion.SET_ASIDE, player.id, PASSING_AREA), arranged.row)
+            val expected = MahjongTileTableLayout.passingLanePlacement(
+                controllerX = input.controllerX,
+                controllerY = input.controllerY,
+                controllerZ = input.controllerZ,
+                tableFacing = input.tableFacing,
+                seatLayout = input.seatLayout,
+                tileLayout = input.tileLayout,
+                seatIndex = 0,
+                tileCount = passing.size,
+                tileIndex = index,
+            )
+            assertEquals(expected, arranged.placement)
+            assertEquals(arrangement.getValue(standing.first().id).placement.yaw, arranged.placement.yaw, "Lane tiles run their short edge along the lane like the wall.")
+        }
+        val lane = arrangement.getValue(passing[1].id).placement
+        val hand = arrangement.getValue(standing.first().id).placement
+        assertTrue(
+            actual = hypot(lane.x - CENTER_X, lane.z - CENTER_Z) < hypot(hand.x - CENTER_X, hand.z - CENTER_Z),
+            message = "The lane lies between the hand and the table centre.",
+        )
+        val other = arrangement.getValue(setAside.id)
+        assertEquals(null, other.passingLane)
+        assertEquals(TilePose.FACE_UP, other.pose)
+    }
+
+    /** 從自己走道收回的牌還沒理過，依走道順序接在立牌最右邊；收回時左右順序不變，路線不交叉。 */
+    @Test
+    fun `tiles taken back from the lane wait at the right end in lane order`() {
+        val passing = List(3) { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Bamboo, it + 1)) }
+        val standing = List(10) { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, it % 9 + 1)) }
+        val others = listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(it) }
+        val empty = FakeMahjongPlayerFactory.create(Wind.EAST, hand = Hand(tiles = standing))
+        val holding = empty.copy(tileAreas = empty.tileAreas.withArea(PASSING_AREA, passing))
+        val before = FakeTableStateFactory.create(players = listOf(holding) + others)
+        // 立牌中的順序與走道相反，收回後仍依走道順序排列。
+        val after = before.copy(players = before.players.map { if (it.id != holding.id) it else empty.copy(hand = Hand(tiles = standing + passing.reversed())) })
+        val previous = TableTileArrangement.arrange(input(before).copy(passingAreaIds = setOf(PASSING_AREA)))
+
+        val unsorted = UnsortedHandTiles.after(previous, after, sortedPlayerIds = emptySet())
+        val arranged = TableTileArrangement.arrange(input(after).copy(passingAreaIds = setOf(PASSING_AREA), unsortedTileIds = unsorted))
+
+        assertEquals(passing.map { it.id }, unsorted)
+        val handOrder = arranged.values.filter { it.row.region == TileRegion.HAND }.sortedBy { it.orderInRow }.map { it.tileId }
+        assertEquals(passing.map { it.id }, handOrder.takeLast(3))
+        val lane = passing.map { previous.getValue(it.id).placement }
+        val (alongX, alongZ) = lane.last().x - lane.first().x to lane.last().z - lane.first().z
+        fun along(tileId: Uuid) = arranged.getValue(tileId).placement.let { it.x * alongX + it.z * alongZ }
+        assertEquals(passing.map { it.id }, passing.map { it.id }.sortedBy(::along), "The tiles keep their left-to-right lane order in the hand.")
+        val laneIds = passing.map { it.id }.toSet()
+        assertTrue(TableStepMotionPlanner.plan(previous, arranged).filter { it.tileId in laneIds }.all { it.kind == TileMotionKind.OUT_OF_LANE })
     }
 
     /** 立牌的姿態來自規則提供的逐張姿態，沒有提供時直立。 */
@@ -236,6 +310,17 @@ class TableTileArrangementTest {
         )
     }
 
+    /** 沒有實體牌牆又散放牌河時，牌河只替規則宣告的張數在桌子中央留位，翻開的牌超過宣告時擺牌直接拒絕。 */
+    @Test
+    fun `a scattered river rejects more face-up wall tiles than the rule declares`() {
+        val reserved = List(2) { FakeIdentifiedTileFactory.create(HONORS[it]) }
+        val state = FakeTableStateFactory.create(players = Wind.entries.map { FakeMahjongPlayerFactory.create(it) }, reservedWallTiles = reserved)
+        val scattered = input(state).copy(tileLayout = TableTileLayoutProfile(discardArea = TableDiscardArea.SCATTERED), faceUpWallTileLimit = 1)
+
+        TableTileArrangement.arrange(scattered.copy(faceUpWallTileIds = setOf(reserved[0].id)))
+        assertFailsWith<IllegalStateException> { TableTileArrangement.arrange(scattered.copy(faceUpWallTileIds = reserved.mapTo(linkedSetOf()) { it.id })) }
+    }
+
     private fun input(state: TableState) = TableTileArrangementInput(
         controllerX = 0,
         controllerY = 64,
@@ -244,7 +329,6 @@ class TableTileArrangementTest {
         seatLayout = MahjongTableSeatLayout.forPlayerCount(state.players.size),
         table = state.toArrangementState(),
         tileLayout = TableTileLayoutProfile.STANDARD,
-        cornerWidthBySeat = emptyMap(),
         handPoseStates = emptyList(),
         wallProjection = null,
         wallClearance = null,
@@ -254,6 +338,18 @@ class TableTileArrangementTest {
     private companion object {
         /** 中央位置比較使用的誤差容許值。 */
         const val CENTER_EPSILON = 1.0e-9
+
+        /** 桌子中心的世界 X。 */
+        const val CENTER_X = 0.5
+
+        /** 桌子中心的世界 Z。 */
+        const val CENTER_Z = 0.5
+
+        /** 正要交給其他玩家的牌區。 */
+        const val PASSING_AREA = "test:passing"
+
+        /** 擺在副露後面的移出牌區。 */
+        const val OTHER_AREA = "test:set_aside"
 
         /** 互相可以區分的字牌，用來建立保留區的牌。 */
         val HONORS: List<Tile> = listOf(Tile.Honor.East, Tile.Honor.South, Tile.Honor.West, Tile.Honor.North, Tile.Honor.Red, Tile.Honor.Green)

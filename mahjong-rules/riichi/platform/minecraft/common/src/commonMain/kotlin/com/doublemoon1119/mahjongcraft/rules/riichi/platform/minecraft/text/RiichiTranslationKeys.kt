@@ -50,6 +50,24 @@ object RiichiTranslationKeys {
     /** 玩家已立直的標示。 */
     const val INDICATOR_RIICHI: String = "mahjongcraft.riichi.indicator.riichi"
 
+    /** 收付原因：宣告立直放進供託的立直棒。 */
+    const val PAYMENT_RIICHI_STICK: String = "mahjongcraft.riichi.payment.riichi_stick"
+
+    /** 收付原因：放銃付出的和牌點數。 */
+    const val PAYMENT_DEAL_IN: String = "mahjongcraft.riichi.payment.deal_in"
+
+    /** 收付原因：和牌者拿走的供託。 */
+    const val PAYMENT_DEPOSITS: String = "mahjongcraft.riichi.payment.deposits"
+
+    /** 收付原因：本場加給和牌者的點數。 */
+    const val PAYMENT_HONBA: String = "mahjongcraft.riichi.payment.honba"
+
+    /** 莊家本場數的標示，參數為本場數。 */
+    const val INDICATOR_HONBA: String = "mahjongcraft.riichi.indicator.honba"
+
+    /** 莊家角落延續供託支數的標示，參數為支數。 */
+    const val INDICATOR_CARRIED_DEPOSITS: String = "mahjongcraft.riichi.indicator.carried_deposits"
+
     /** 捨牌振聽的狀態名稱。 */
     const val HUD_FURITEN_DISCARD: String = "mahjongcraft.riichi.hud.furiten.discard"
 
@@ -127,6 +145,13 @@ object RiichiTranslationKeys {
 
     /** 自動打出摸到的牌的日麻名稱（自動摸切）。 */
     const val AUTOMATIC_CONTROL_TSUMOGIRI: String = "mahjongcraft.riichi.automatic_control.auto_tsumogiri"
+
+    /** 三人日麻沒有吃，自動拒絕鳴牌的名稱只提碰與槓。 */
+    const val THREE_PLAYER_AUTOMATIC_CONTROL_DECLINE_CALLS: String = "mahjongcraft.riichi.three_player.automatic_control.decline_calls"
+
+    /** 三人日麻自動拒絕鳴牌的說明，只提碰與明槓。 */
+    const val THREE_PLAYER_AUTOMATIC_CONTROL_DECLINE_CALLS_DESCRIPTION: String =
+        "mahjongcraft.riichi.three_player.automatic_control.decline_calls.description"
 
     /** 局況資訊的牌山剩餘張數。 */
     const val ROUND_INFO_WALL_REMAINING: String = "mahjongcraft.riichi.round_info.wall_remaining"
@@ -206,6 +231,12 @@ object RiichiTranslationKeys {
         EXHAUSTIVE_DRAW_TENPAI,
         EXHAUSTIVE_DRAW_NOTEN,
         INDICATOR_RIICHI,
+        PAYMENT_RIICHI_STICK,
+        PAYMENT_DEAL_IN,
+        PAYMENT_DEPOSITS,
+        PAYMENT_HONBA,
+        INDICATOR_HONBA,
+        INDICATOR_CARRIED_DEPOSITS,
         HUD_FURITEN_DISCARD,
         HUD_FURITEN_TEMPORARY,
         HUD_FURITEN_PERMANENT,
@@ -231,6 +262,8 @@ object RiichiTranslationKeys {
         ACTION_TSUMO_MESSAGE,
         ROUND_INFO_WALL_REMAINING,
         AUTOMATIC_CONTROL_TSUMOGIRI,
+        THREE_PLAYER_AUTOMATIC_CONTROL_DECLINE_CALLS,
+        THREE_PLAYER_AUTOMATIC_CONTROL_DECLINE_CALLS_DESCRIPTION,
         WALL_EXHAUSTED,
         HISTORY_ACTION_KAN,
         OUTCOME_NAGASHI_MANGAN,

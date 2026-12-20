@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room
 
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayerSnapshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorIconResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.aiPlayerDisplayName
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoEntry
@@ -13,31 +14,32 @@ import kotlin.uuid.Uuid
 /**
  * 成員卡片內容的組成。
  *
- * 只產生文字與顏色，不接觸繪製、entity 或視窗尺寸。
+ * 只產生每一列的內容，不接觸繪製、entity 或視窗尺寸。
  *
  * @property indicatorTextResolver 將規則公開 indicator 解析成本地化文字與顏色。
+ * @property indicatorIconResolver 找出公開 indicator 文字前的圖示與文字後的牌面範圍。
  */
-internal class RoomMemberPresentation(private val indicatorTextResolver: PublicPlayerIndicatorTextResolver) {
+internal class RoomMemberPresentation(
+    private val indicatorTextResolver: PublicPlayerIndicatorTextResolver,
+    private val indicatorIconResolver: PublicPlayerIndicatorIconResolver,
+) {
     /**
      * 卡片名稱下方的資訊列。
      *
-     * 第一列是自風，莊家額外加上標記。第二列是分數。其後是規則提供的公開 indicator。
+     * 第一列是自風，莊家額外加上標記。第二列是分數。其後是規則提供的公開 indicator，與玩家資訊面板一樣帶圖示與牌面範圍。
      *
      * @param player 要呈現的玩家公開資訊。
      * @param dealerPlayerId 莊家識別碼。未知時為 null。
-     * @return 依顯示順序排列的文字與顏色。
+     * @return 依顯示順序排列的資訊列。
      */
-    fun infoRows(player: MahjongPlayerInfoEntry, dealerPlayerId: Uuid?): List<Pair<Component, Int>> = buildList {
+    fun infoRows(player: MahjongPlayerInfoEntry, dealerPlayerId: Uuid?): List<RoomMemberInfoRow> = buildList {
         val wind = windText(player.seatWind)
-        add(
-            element = if (player.playerId == dealerPlayerId) {
-                Component.empty().append(wind).append(DEALER_MARKER) to WIND_COLOR
-            } else {
-                wind to WIND_COLOR
-            },
-        )
-        add(Component.literal(formatRoomInteger(player.score)) to SCORE_COLOR)
-        addAll(player.indicators.map(indicatorTextResolver::resolve))
+        add(RoomMemberInfoRow(if (player.playerId == dealerPlayerId) Component.empty().append(wind).append(DEALER_MARKER) else wind, WIND_COLOR))
+        add(RoomMemberInfoRow(Component.literal(formatRoomInteger(player.score)), SCORE_COLOR))
+        player.indicators.forEach { indicator ->
+            val (text, color) = indicatorTextResolver.resolve(indicator)
+            add(RoomMemberInfoRow(text, color, indicatorIconResolver.resolve(indicator), indicatorIconResolver.resolveTileRange(indicator)))
+        }
     }
 
     internal companion object {

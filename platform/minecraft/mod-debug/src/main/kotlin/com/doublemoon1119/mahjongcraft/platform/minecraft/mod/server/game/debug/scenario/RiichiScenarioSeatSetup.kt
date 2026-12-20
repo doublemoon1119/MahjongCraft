@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.logic.config.MultiRonPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile.DiscardEntry
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.MatchRoundPosition
+import com.doublemoon1119.mahjongcraft.logic.table.PlayerTileAreas
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
@@ -40,12 +41,15 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscar
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiTableComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiWallProgress
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiPlayerTileAreaIds
 
 /**
  * 一個座位的情境設定。
  *
  * @property standingTiles 指定的立牌。不足的張數以牌種互異的填充牌補齊。
  * @property pons 已碰出的副露，每組三張同種牌，最後一張是從指定方向鳴取的牌。
+ * @property openKans 已明槓的副露，每組四張同種牌，最後一張是從指定方向鳴取的牌。
+ * @property northTileCount 已拔出、放在移出區的北的張數。
  * @property drawnTile 剛摸到、尚未打出的牌。只有呼叫者使用。
  * @property discards 預先打出的牌。
  * @property riichiTile 不為 null 時，這張牌作為立直宣告牌打出，玩家處於立直狀態。
@@ -54,6 +58,8 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiWallPr
 internal data class SeatSpec(
     val standingTiles: List<Tile> = emptyList(),
     val pons: List<ScenarioPon> = emptyList(),
+    val openKans: List<ScenarioPon> = emptyList(),
+    val northTileCount: Int = 0,
     val drawnTile: Tile? = null,
     val discards: List<Tile> = emptyList(),
     val riichiTile: Tile? = null,
@@ -61,9 +67,9 @@ internal data class SeatSpec(
 )
 
 /**
- * 情境中一組已碰出的副露。
+ * 情境中一組已碰出或明槓的副露。
  *
- * @property tile 碰出的牌種。
+ * @property tile 鳴出的牌種。
  * @property from 鳴取來源相對於這個座位的方向。
  */
 internal data class ScenarioPon(
@@ -96,6 +102,7 @@ internal data class ScenarioPon(
  * @property publicFaceTiles 這些牌種的每一張都讓所有人看得到牌面並使用 debug 公開牌面樣式。
  * @property requiresTransparentTiles 情境只能在使用透明牌的桌子（例如鷲巢麻將）載入。各情境取牌時同種牌一律先取
  *   不透明的那張，所以手上有兩張以上同種牌時會同時有透明與不透明的牌。
+ * @property comboCount 這一局的本場數。
  */
 internal class SeatSetupScenario(
     override val id: String,
@@ -112,6 +119,7 @@ internal class SeatSetupScenario(
     private val rule: DebugScenarioRule = DebugScenarioRule.STANDARD,
     private val publicFaceTiles: Set<Tile> = emptySet(),
     private val requiresTransparentTiles: Boolean = false,
+    private val comboCount: Int = 0,
 ) : DebugGameScenario {
     override fun build(context: DebugGameScenarioContext): DebugGameScenarioResult {
         val currentGame = context.currentGame
@@ -181,6 +189,7 @@ internal class SeatSetupScenario(
                 initialSeatIndex = oldPlayer.initialSeatIndex,
                 hand = Hand(tiles = seat.standingTiles, melds = seat.melds, lastDrawn = seat.drawnTile),
                 discardPile = seat.discardPile(),
+                tileAreas = if (seat.northTiles.isEmpty()) PlayerTileAreas.EMPTY else PlayerTileAreas.EMPTY.withArea(RiichiPlayerTileAreaIds.NORTH, seat.northTiles),
                 components = seat.riichiTile?.let { ComponentSet.EMPTY.with(RiichiPlayerComponents.DECLARATION, RiichiDeclaration(RiichiDeclarationKind.RIICHI, it.id, false)) } ?: ComponentSet.EMPTY,
                 score = config.scoreConfig.initialScore - if (seat.riichiTile != null) RIICHI_STICK_SCORE else 0,
                 actionHistory = seat.actionHistory(),
@@ -200,6 +209,7 @@ internal class SeatSetupScenario(
             tileWall = TileWall(liveTiles),
             dealerPlayerId = context.invokingPlayerId,
             roundPosition = MatchRoundPosition(sequenceIndex = 0, prevalentWind = Wind.EAST, localRoundNumber = 1),
+            comboCount = comboCount,
             currentPlayerIndex = invokingPlayerIndex,
             turnPhase = if (seats[0].drawnTile != null) TurnPhase.AwaitingAction else TurnPhase.AwaitingDraw,
             components = ComponentSet.EMPTY.with(RiichiTableComponents.POT_POINTS, seats.count { it.riichiTile != null } * RIICHI_STICK_POINTS).with(RiichiTableComponents.WALL_PROGRESS, RiichiWallProgress()),
@@ -233,6 +243,7 @@ internal class SeatSetupScenario(
  * @property drawnTile 剛摸到的牌。
  * @property discards 立直宣告牌以外的預先捨牌。
  * @property riichiTile 立直宣告牌。
+ * @property northTiles 已拔出、放在移出區的北。
  */
 internal data class SeatTiles(
     val standingTiles: List<IdentifiedTile>,
@@ -240,6 +251,7 @@ internal data class SeatTiles(
     val drawnTile: IdentifiedTile?,
     val discards: List<IdentifiedTile>,
     val riichiTile: IdentifiedTile?,
+    val northTiles: List<IdentifiedTile> = emptyList(),
 ) {
     /** 這個座位持有的全部實體牌。 */
     val allTiles: List<IdentifiedTile>
@@ -249,6 +261,7 @@ internal data class SeatTiles(
             drawnTile?.let(::add)
             addAll(discards)
             riichiTile?.let(::add)
+            addAll(northTiles)
         }
 
     /**
@@ -277,7 +290,7 @@ internal data class SeatTiles(
      * @return 補齊立牌後的座位牌組。
      */
     fun withFillers(spec: SeatSpec, availableTiles: MutableList<IdentifiedTile>): SeatTiles {
-        val fillerCount = INITIAL_HAND_SIZE - spec.pons.size * MELD_TILE_COUNT - standingTiles.size
+        val fillerCount = INITIAL_HAND_SIZE - (spec.pons.size + spec.openKans.size) * MELD_TILE_COUNT - standingTiles.size
         return copy(standingTiles = standingTiles + takeDistinctFillers(availableTiles, fillerCount))
     }
 }
@@ -290,21 +303,34 @@ internal data class SeatTiles(
  */
 internal fun SeatSpec.takeExplicitTiles(availableTiles: MutableList<IdentifiedTile>): SeatTiles = SeatTiles(
     standingTiles = takeTiles(availableTiles, standingTiles),
-    melds = pons.map { pon ->
-        val tiles = takeTiles(availableTiles, List(MELD_TILE_COUNT) { pon.tile })
-        Meld(
-            type = MeldType.Pon,
-            tiles = tiles,
-            sourceTile = tiles.last(),
-            sourceDirection = pon.from,
-            publiclyRevealedTileIds = tiles.map { it.id }.toSet(),
-            faceDownTileIds = emptySet(),
-        )
-    },
+    melds = pons.map { pon -> claimedMeld(availableTiles, pon, MeldType.Pon, MELD_TILE_COUNT) } +
+        openKans.map { kan -> claimedMeld(availableTiles, kan, MeldType.OpenKan, KAN_TILE_COUNT) },
     drawnTile = drawnTile?.let { tile -> takeTiles(availableTiles, listOf(tile)).single() },
     discards = takeTiles(availableTiles, discards),
     riichiTile = riichiTile?.let { tile -> takeTiles(availableTiles, listOf(tile)).single() },
+    northTiles = takeTiles(availableTiles, List(northTileCount) { Tile.Honor.North }),
 )
+
+/**
+ * 取出一組鳴出的副露，最後一張是鳴取的牌。
+ *
+ * @param availableTiles 尚未分配的實體牌。取出的牌會從此清單移除。
+ * @param claim 副露的牌種與鳴取方向。
+ * @param type 副露種類。
+ * @param size 副露的張數。
+ * @return 所有牌都公開的副露。
+ */
+private fun claimedMeld(availableTiles: MutableList<IdentifiedTile>, claim: ScenarioPon, type: MeldType, size: Int): Meld {
+    val tiles = takeTiles(availableTiles, List(size) { claim.tile })
+    return Meld(
+        type = type,
+        tiles = tiles,
+        sourceTile = tiles.last(),
+        sourceDirection = claim.from,
+        publiclyRevealedTileIds = tiles.map { it.id }.toSet(),
+        faceDownTileIds = emptySet(),
+    )
+}
 
 /**
  * 依清單順序選取不屬於排除牌種的實體牌，並從原清單移除。
@@ -328,6 +354,9 @@ internal fun takeAvoiding(
 
 /** 一組碰的張數。 */
 internal const val MELD_TILE_COUNT: Int = 3
+
+/** 一組槓的張數。 */
+private const val KAN_TILE_COUNT: Int = 4
 
 /** 一萬。 */
 internal val ONE_CHARACTER: Tile = Tile.Numeric(Tile.Suit.Character, 1)

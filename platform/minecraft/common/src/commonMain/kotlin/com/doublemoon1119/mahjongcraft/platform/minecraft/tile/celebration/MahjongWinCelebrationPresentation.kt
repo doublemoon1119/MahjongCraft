@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaLayout
 import kotlin.uuid.Uuid
@@ -18,6 +19,7 @@ import kotlin.uuid.Uuid
  * @property tableLocation 麻將桌 controller 的位置。
  * @property tableFacing 麻將桌 controller 的世界水平朝向。
  * @property seatLayout 這桌玩家席位對應的固定桌面布局。
+ * @property tileLayout 該規則的桌面牌位配置，決定牌的大小與位置。
  * @property seatIndex 贏家在 `TableState.players` 的固定座位 index。
  * @property organizedStandingTileIds 贏家目前立牌依規則模組牌序整理後的目標順序。
  *   - 不論玩家是否啟用自動整理手牌，胡牌慶祝演出一律整理一次。
@@ -32,8 +34,11 @@ import kotlin.uuid.Uuid
  * @property isTsumo 是否自摸。
  *   - `true`：[winningTileId] 先單獨倒下，再等其餘立牌一起倒下。
  *   - `false`（榮和／搶槓）：[winningTileId] 已經面朝上，省略單獨倒下，直接理牌、等待，再讓立牌一起倒下。
- * @property revealsHand 是否理牌並倒下贏家手牌。為 false 時手牌與 [winningTileId] 都留在原處不動，例如湊齊花牌成立、
- * 與手牌組成無關的和牌。
+ * @property revealsHand 是否理牌並倒下贏家手牌。為 false 時手牌留在原處不動：
+ *   - 自摸且胡牌張在手牌裡時，胡牌張在摸牌位原地單獨倒下（見 [laysDownWinningTileAlone]），例如胡牌後本局繼續、不攤開手牌的規則；
+ *   - 其他情況胡牌張也不動，例如湊齊花牌成立、與手牌組成無關的和牌。
+ * @property flippedClosedKanTileIds 在手牌倒下的同時翻成牌面朝上的暗槓牌，留在副露區原位。規則不公開暗槓且攤牌時是贏家所有暗槓的牌，
+ * 否則為空。
  * @property earliestStartGameTime 整條演出最早可以開始的絕對 game time，實際起點為 `max(現在, 這個值)`。
  *   - 用於把演出接在某條呈現時間軸的結束之後，讓同一條時間軸上的連續胡牌演出依序播放而不重疊。
  *   - 預設 `0` 代表立刻開始。
@@ -44,11 +49,17 @@ data class MahjongWinCelebrationPresentation(
     val tableLocation: TableLocation,
     val tableFacing: MahjongTableFacing,
     val seatLayout: MahjongTableSeatLayout,
+    val tileLayout: TableTileLayoutProfile,
     val seatIndex: Int,
     val organizedStandingTileIds: List<Uuid>,
     val handShift: Double,
     val winningTileId: Uuid,
     val isTsumo: Boolean,
     val revealsHand: Boolean,
+    val flippedClosedKanTileIds: List<Uuid>,
     val earliestStartGameTime: Long = 0L,
-)
+) {
+    /** 不攤開手牌時，自摸的胡牌張是否在摸牌位原地單獨倒下。胡牌張不在手牌裡時不動。 */
+    val laysDownWinningTileAlone: Boolean
+        get() = !revealsHand && isTsumo && winningTileId in organizedStandingTileIds
+}

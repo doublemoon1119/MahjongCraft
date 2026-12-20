@@ -87,7 +87,7 @@ class DebugGameScenarioTest {
         }
     }
 
-    /** 開局情境保留這一桌的座位順序與莊家（莊家補花情境改由呼叫者當莊家，補牌未理情境改由呼叫者的下家當莊家），分數為規則初始分數，規則組件已初始化。 */
+    /** 開局情境保留這一桌的座位順序與莊家（四川麻將開局與莊家補花情境改由呼叫者當莊家，補牌未理情境改由呼叫者的下家當莊家），分數為規則初始分數，規則組件已初始化。 */
     @Test
     fun `test opening scenarios keep seats and dealer and initialize the round`() {
         val registry = DebugGameScenarioRegistry()
@@ -100,7 +100,7 @@ class DebugGameScenarioTest {
             assertEquals(before.players.map { it.id }, state.players.map { it.id }, id)
             val invokerSeat = before.players.indexOfFirst { it.id == context.invokingPlayerId }
             val expectedDealer = when (id) {
-                "mahjongcraft:taiwan/debug/dealer_flower" -> context.invokingPlayerId
+                "mahjongcraft:sichuan/debug/opening", "mahjongcraft:taiwan/debug/dealer_flower" -> context.invokingPlayerId
                 "mahjongcraft:taiwan/debug/unsorted_replacements" -> before.players[(invokerSeat + 1) % before.players.size].id
                 else -> before.dealerPlayerId
             }
@@ -710,12 +710,16 @@ class DebugGameScenarioTest {
             "mahjongcraft:riichi_three_player/debug/auto_north_riichi_last_tile",
             "mahjongcraft:riichi_three_player/debug/auto_north_riichi_rob",
             "mahjongcraft:riichi_three_player/debug/kan_and_pull_north",
+            "mahjongcraft:riichi_three_player/debug/north_second_row",
             "mahjongcraft:riichi_three_player/debug/public_faces",
             "mahjongcraft:riichi_three_player/debug/pull_north",
             "mahjongcraft:riichi_three_player/debug/pull_north_in_riichi",
             "mahjongcraft:riichi_three_player/debug/pull_north_with_melds",
             "mahjongcraft:riichi_three_player/debug/rob_north",
+            "mahjongcraft:sichuan/debug/opening",
             "mahjongcraft:taiwan/debug/before_pao_pon",
+            "mahjongcraft:taiwan/debug/closed_kan_win",
+            "mahjongcraft:taiwan/debug/crowded_late_round",
             "mahjongcraft:taiwan/debug/crowded_melds",
             "mahjongcraft:taiwan/debug/dealer_flower",
             "mahjongcraft:taiwan/debug/eight_flowers",
@@ -730,6 +734,7 @@ class DebugGameScenarioTest {
         val INITIAL_ROUND_IDS: Set<String> = setOf(
             "mahjongcraft:riichi/debug/wall_opening",
             "mahjongcraft:riichi/debug/washizu_opening",
+            "mahjongcraft:sichuan/debug/opening",
             "mahjongcraft:taiwan/debug/dealer_flower",
             "mahjongcraft:taiwan/debug/eight_flowers",
             "mahjongcraft:taiwan/debug/flower_replacement",

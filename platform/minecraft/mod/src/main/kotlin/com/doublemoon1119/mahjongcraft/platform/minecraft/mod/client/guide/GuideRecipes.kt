@@ -1,10 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongStoolBlock
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableBlock
+import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.ModItemTags
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.craftingRecipes
 import net.minecraft.client.Minecraft
-import net.minecraft.world.item.BlockItem
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.crafting.Ingredient
 import net.minecraft.world.item.crafting.ShapedRecipe
@@ -17,10 +16,10 @@ import net.minecraft.world.item.crafting.ShapedRecipe
  */
 internal data class GuideRecipe(val slots: List<List<ItemStack>>, val output: ItemStack)
 
-/** 從目前世界的配方中找出麻將桌與麻將凳的合成配方。 */
+/** 從目前世界的配方中找出成品在 [ModItemTags.MAHJONG_TABLES] 或 [ModItemTags.MAHJONG_STOOLS] 的合成配方。 */
 internal object GuideRecipes {
     /**
-     * 目前世界中成品為麻將桌或麻將凳的合成配方，麻將桌在前，同類依配方識別碼排序。
+     * 目前世界中成品為麻將桌或麻將凳的合成配方，排列順序見 [sortedByGuideOrder]。
      *
      * 資料包可以增刪配方，因此每次開啟畫面時重新查詢。
      *
@@ -33,17 +32,27 @@ internal object GuideRecipes {
         return craftingRecipes(world)
             .mapNotNull { (id, recipe) ->
                 val output = recipe.getResultItem(registries)
-                val order = when ((output.item as? BlockItem)?.block) {
-                    is MahjongTableBlock -> TABLE_ORDER
-                    is MahjongStoolBlock -> STOOL_ORDER
+                val order = when {
+                    output.`is`(ModItemTags.MAHJONG_TABLES) -> TABLE_ORDER
+                    output.`is`(ModItemTags.MAHJONG_STOOLS) -> STOOL_ORDER
                     else -> return@mapNotNull null
                 }
                 val width = (recipe as? ShapedRecipe)?.width ?: GuideRecipeLayout.GRID_SIZE
                 Triple(order, id.toString(), GuideRecipe(slots = gridSlots(recipe.ingredients, width), output = output.copy()))
             }
-            .sortedWith(compareBy({ it.first }, { it.second }))
-            .map { it.third }
+            .sortedByGuideOrder()
     }
+
+    /**
+     * 依指南的順序排列配方：
+     * - 麻將桌在前，麻將凳在後。
+     * - 同類中木製的內建配方在前，其餘依配方識別碼排序，例如資料包加入的配方。
+     *
+     * @param T 配方內容。
+     * @receiver 每個配方的種類順序、配方識別碼與內容。
+     * @return 排好的配方內容。
+     */
+    internal fun <T> List<Triple<Int, String, T>>.sortedByGuideOrder(): List<T> = sortedWith(compareBy({ it.first }, { it.second !in WOODEN_RECIPE_IDS }, { it.second })).map { it.third }
 
     /**
      * 把配方材料放進 3×3 材料格。有形配方依寬度換行，無形配方由左到右依序放。
@@ -65,8 +74,11 @@ internal object GuideRecipes {
     }
 
     /** 麻將桌配方的排序。 */
-    private const val TABLE_ORDER = 0
+    internal const val TABLE_ORDER = 0
 
     /** 麻將凳配方的排序。 */
-    private const val STOOL_ORDER = 1
+    internal const val STOOL_ORDER = 1
+
+    /** 同類中排在最前面的內建木製桌椅配方。 */
+    private val WOODEN_RECIPE_IDS = setOf(MahjongCraftMetadata.id("wooden_mahjong_table"), MahjongCraftMetadata.id("wooden_mahjong_stool"))
 }

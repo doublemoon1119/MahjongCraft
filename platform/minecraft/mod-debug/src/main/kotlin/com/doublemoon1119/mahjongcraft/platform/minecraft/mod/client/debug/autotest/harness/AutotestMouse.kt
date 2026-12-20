@@ -1,0 +1,45 @@
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness
+
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.mixin.accessor.MouseHandlerAccessor
+import net.minecraft.client.Minecraft
+import org.lwjgl.glfw.GLFW
+
+/**
+ * 以原版的滑鼠按鍵處理送出一次點擊。
+ *
+ * 自動測試期間真正的滑鼠按鍵被忽略；這裡送出的點擊經過與真正點擊相同的路徑，載入器的畫面點擊事件也會收到。
+ */
+object AutotestMouse {
+    /** 正在送出點擊。 */
+    @Volatile
+    private var pressing = false
+
+    /**
+     * 是否正在送出點擊，送出期間原版的按鍵處理不忽略。
+     *
+     * @return 正在送出點擊時為 true。
+     */
+    @JvmStatic
+    fun isPressing(): Boolean = pressing
+
+    /**
+     * 在畫面座標的指定位置按下並放開滑鼠左鍵。游標同時停在那裡，直到 [AutotestCursor.release]。只能在用戶端主執行緒呼叫。
+     *
+     * @param client 遊戲用戶端。
+     * @param guiX 畫面座標的水平位置。
+     * @param guiY 畫面座標的垂直位置。
+     */
+    fun click(client: Minecraft, guiX: Int, guiY: Int) {
+        AutotestCursor.placeAt(client, guiX, guiY)
+        val handler = client.mouseHandler as MouseHandlerAccessor
+        handler.`mahjongcraft$setXpos`(checkNotNull(AutotestCursor.x()))
+        handler.`mahjongcraft$setYpos`(checkNotNull(AutotestCursor.y()))
+        pressing = true
+        try {
+            handler.`mahjongcraft$onPress`(client.window.window, GLFW.GLFW_MOUSE_BUTTON_LEFT, GLFW.GLFW_PRESS, 0)
+            handler.`mahjongcraft$onPress`(client.window.window, GLFW.GLFW_MOUSE_BUTTON_LEFT, GLFW.GLFW_RELEASE, 0)
+        } finally {
+            pressing = false
+        }
+    }
+}

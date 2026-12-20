@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.ArrangedTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.PassingLane
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileRowKey
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -42,6 +43,36 @@ class TableStepMotionPlannerTest {
         assertEquals(TileMotionKind.ARC, kinds[drawn])
     }
 
+    /** 牌從手牌放到自己的走道上、在兩位玩家的走道之間交給對方、從走道放回手牌；交給對方的動作帶著走道。 */
+    @Test
+    fun `passing lanes choose into-lane, pass and out-of-lane motions`() {
+        val other = Uuid.random()
+        val laid = Uuid.random()
+        val passed = Uuid.random()
+        val returned = Uuid.random()
+        val lane = TileRowKey(TileRegion.SET_ASIDE, player, AREA)
+        val otherLane = TileRowKey(TileRegion.SET_ASIDE, other, AREA)
+        val previous = arrangement(
+            arranged(laid, hand, 0, x = 0.0),
+            arranged(passed, lane, 0, x = 1.0, passingLane = LANE),
+            arranged(returned, lane, 1, x = 2.0, passingLane = LANE),
+        )
+        val next = arrangement(
+            arranged(laid, lane, 0, x = 3.0, passingLane = LANE),
+            arranged(passed, otherLane, 0, x = 4.0, passingLane = LANE),
+            arranged(returned, hand, 0, x = 0.0),
+        )
+
+        val motions = TableStepMotionPlanner.plan(previous, next).associateBy { it.tileId }
+
+        assertEquals(TileMotionKind.INTO_LANE, motions.getValue(laid).kind)
+        assertEquals(TileMotionKind.PASS, motions.getValue(passed).kind)
+        assertEquals(LANE, motions.getValue(passed).passingLane)
+        assertEquals(TileMotionKind.OUT_OF_LANE, motions.getValue(returned).kind)
+        assertEquals(TileMotionPhase.DEPART, TableStepMotionPlanner.phaseOf(TileMotionKind.INTO_LANE))
+        assertEquals(TileMotionPhase.ARRIVE, TableStepMotionPlanner.phaseOf(TileMotionKind.OUT_OF_LANE))
+    }
+
     /** 同一排補位時維持前後順序的牌平移。越過其他牌的那一張走弧線，沒有移動的牌不規劃動作。 */
     @Test
     fun `row reordering slides the order-preserving tiles and arcs the rest`() {
@@ -64,6 +95,54 @@ class TableStepMotionPlannerTest {
 
         assertEquals(TileMotionKind.ARC, kinds[d])
         listOf(a, b, c).forEach { assertEquals(TileMotionKind.SLIDE, kinds[it]) }
+    }
+
+    /**
+     * 同一排有好幾張牌一起越過其他牌、彼此還要對調順序時分層：移動距離短的在下層，距離長的在上層。
+     * 這一排的弧線與平移都記下最上層，弧線播到全部落下，平移播到開始落下為止。
+     */
+    @Test
+    fun `tiles crossing the row together are layered by distance`() {
+        val (a, b, c, d, e) = List(5) { Uuid.random() }
+        val previous = arrangement(
+            arranged(a, hand, 0, x = 0.0),
+            arranged(b, hand, 1, x = 1.0),
+            arranged(c, hand, 2, x = 2.0),
+            arranged(d, hand, 3, x = 3.0),
+            arranged(e, hand, 4, x = 4.0),
+        )
+        // d 與 e 都移到前面，而且彼此對調：e 移四格、d 移兩格。
+        val next = arrangement(
+            arranged(e, hand, 0, x = 0.0),
+            arranged(a, hand, 1, x = 1.0),
+            arranged(d, hand, 2, x = 2.0),
+            arranged(b, hand, 3, x = 3.0),
+            arranged(c, hand, 4, x = 4.0),
+        )
+
+        val motions = TableStepMotionPlanner.plan(previous, next).associateBy { it.tileId }
+
+        assertEquals(TileMotionKind.ARC, motions.getValue(d).kind)
+        assertEquals(TileMotionKind.ARC, motions.getValue(e).kind)
+        assertEquals(0, motions.getValue(d).crossingLayer)
+        assertEquals(1, motions.getValue(e).crossingLayer)
+        assertEquals(0, motions.getValue(a).crossingLayer)
+        listOf(a, b, c, d, e).forEach { assertEquals(1, motions.getValue(it).rowTopCrossingLayer) }
+        assertEquals(MahjongTileMotionTimings.rowCrossingEndTick(1), TableStepMotionPlanner.durationTicks(motions.getValue(e)))
+        assertEquals(MahjongTileMotionTimings.rowCrossingEndTick(1), TableStepMotionPlanner.durationTicks(motions.getValue(d)))
+        assertEquals(MahjongTileMotionTimings.rowCrossingLowerStartTick(1), TableStepMotionPlanner.durationTicks(motions.getValue(a)))
+    }
+
+    /** 層數依移動距離排列，距離相同時依識別碼排列，與輸入順序無關。 */
+    @Test
+    fun `crossing layers do not depend on input order`() {
+        val first = Uuid.parse("00000000-0000-0000-0000-000000000001")
+        val second = Uuid.parse("00000000-0000-0000-0000-000000000002")
+        val far = Uuid.parse("00000000-0000-0000-0000-000000000003")
+
+        val layers = TableStepMotionPlanner.crossingLayers(linkedMapOf(far to 5.0, second to 2.0, first to 2.0))
+
+        assertEquals(mapOf(first to 0, second to 1, far to 2), layers)
     }
 
     /** 位置沒變只改姿態時翻面。位置與姿態都沒變時沒有動作。 */
@@ -104,7 +183,7 @@ class TableStepMotionPlannerTest {
         assertEquals(TileMotionKind.DROP, motions.single { it.tileId == added }.kind)
         val existingMotion = motions.single { it.tileId == existing }
         val arrivalStart = TableStepMotionPlanner.phaseStartTicks(motions).getValue(TileMotionPhase.ARRIVE)
-        assertEquals(TableStepMotionPlanner.durationTicks(existingMotion.kind), arrivalStart)
+        assertEquals(TableStepMotionPlanner.durationTicks(existingMotion), arrivalStart)
         assertEquals(arrivalStart + MahjongTileMotionTimings.DRAW_DROP_DURATION_TICKS, TableStepMotionPlanner.stepDurationTicks(motions))
         assertEquals(emptyList(), TableStepMotionPlanner.plan(next, next, dropsOnArrival = { true }))
     }
@@ -128,13 +207,14 @@ class TableStepMotionPlannerTest {
     @Test
     fun `phases play in order and the step lasts the sum of their longest motions`() {
         val motions = listOf(TileMotionKind.FLIGHT, TileMotionKind.SLIDE, TileMotionKind.ARC, TileMotionKind.DRAW).map(::motion)
-        val flight = TableStepMotionPlanner.durationTicks(TileMotionKind.FLIGHT)
-        val makeRoom = maxOf(TableStepMotionPlanner.durationTicks(TileMotionKind.SLIDE), TableStepMotionPlanner.durationTicks(TileMotionKind.ARC))
+        val (flightMotion, slideMotion, arcMotion, drawMotion) = motions
+        val flight = TableStepMotionPlanner.durationTicks(flightMotion)
+        val makeRoom = maxOf(TableStepMotionPlanner.durationTicks(slideMotion), TableStepMotionPlanner.durationTicks(arcMotion))
 
         val starts = TableStepMotionPlanner.phaseStartTicks(motions)
 
         assertEquals(mapOf(TileMotionPhase.DEPART to 0, TileMotionPhase.MAKE_ROOM to flight, TileMotionPhase.ARRIVE to flight + makeRoom), starts)
-        assertEquals(flight + makeRoom + TableStepMotionPlanner.durationTicks(TileMotionKind.DRAW), TableStepMotionPlanner.stepDurationTicks(motions))
+        assertEquals(flight + makeRoom + TableStepMotionPlanner.durationTicks(drawMotion), TableStepMotionPlanner.stepDurationTicks(motions))
         assertEquals(0, TableStepMotionPlanner.phaseStartTicks(listOf(motion(TileMotionKind.DRAW))).getValue(TileMotionPhase.ARRIVE))
         assertEquals(0, TableStepMotionPlanner.stepDurationTicks(emptyList()))
     }
@@ -157,8 +237,16 @@ class TableStepMotionPlannerTest {
     private fun arrangement(vararg tiles: ArrangedTile): Map<Uuid, ArrangedTile> = tiles.associateBy { it.tileId }
 
     /** 建立一張擺放在 [x] 的牌。 */
-    private fun arranged(tileId: Uuid, row: TileRowKey, order: Int, x: Double, pose: TilePose = TilePose.UPRIGHT) = ArrangedTile(tileId, row, order, placement(x), pose)
+    private fun arranged(tileId: Uuid, row: TileRowKey, order: Int, x: Double, pose: TilePose = TilePose.UPRIGHT, passingLane: PassingLane? = null) = ArrangedTile(tileId, row, order, placement(x), pose, passingLane = passingLane)
 
     /** 只有 X 座標不同的位置。 */
     private fun placement(x: Double) = MahjongTileWallPlacement(x, 0.0, 0.0, 0f)
+
+    private companion object {
+        /** 正要交給其他玩家的牌區。 */
+        const val AREA = "test:passing"
+
+        /** 走道所圍的桌心。 */
+        val LANE = PassingLane(0.0, 0.0)
+    }
 }

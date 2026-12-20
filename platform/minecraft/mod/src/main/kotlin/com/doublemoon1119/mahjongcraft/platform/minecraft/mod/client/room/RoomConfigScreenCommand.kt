@@ -13,7 +13,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.Clie
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerProfileResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorIconResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.ClientTableSpaceObstructionStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.time.PauseAwareClientMonotonicClock
@@ -23,6 +25,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomMemberAppearanceSourceRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableLayoutFitChecker
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.builder.LiteralArgumentBuilder.literal
 import net.minecraft.client.Minecraft
@@ -57,6 +60,8 @@ import kotlin.uuid.toKotlinUuid
  * @property aiStrategyNames AI 策略顯示名稱登錄表。
  * @property appearanceSources 成員外觀來源登錄表。
  * @property indicatorTextResolver 規則公開指標的文字解析器。
+ * @property indicatorIconResolver 規則公開指標的圖示與牌面範圍解析器。
+ * @property tileFaces 畫公開指標牌面範圍的牌面繪製器。
  * @property json 編碼設定更新使用的 JSON 格式。
  * @property networkRegistries 設定與網路 DTO 轉換所需的登錄表。
  * @property profileResolver 玩家名稱與外觀資料解析器。
@@ -64,6 +69,7 @@ import kotlin.uuid.toKotlinUuid
  * @property clock 共用的客戶端回覆等待時鐘。
  * @property ruleCatalogue 從房間設定開啟規則一覽的控制器。
  * @property tableSpaceObstructions 等待開局桌子被擋住的擺牌格。
+ * @property tableLayoutFit 依房間選項排出的牌桌放不放得下所有的牌。
  */
 class RoomConfigScreenCommand(
     private val stateStore: ClientMahjongStateStore,
@@ -76,6 +82,8 @@ class RoomConfigScreenCommand(
     private val aiStrategyNames: AiStrategyDisplayNameRegistry,
     private val appearanceSources: RoomMemberAppearanceSourceRegistry,
     private val indicatorTextResolver: PublicPlayerIndicatorTextResolver,
+    private val indicatorIconResolver: PublicPlayerIndicatorIconResolver,
+    private val tileFaces: MahjongTileFaceRenderer,
     private val json: NetworkJson,
     private val networkRegistries: NetworkDtoRegistries,
     private val profileResolver: ClientPlayerProfileResolver,
@@ -83,6 +91,7 @@ class RoomConfigScreenCommand(
     private val clock: PauseAwareClientMonotonicClock,
     private val ruleCatalogue: RuleCatalogueScreenController,
     private val tableSpaceObstructions: ClientTableSpaceObstructionStore,
+    private val tableLayoutFit: TableLayoutFitChecker,
 ) : ClientCommand {
     /** 已收到開啟指令，等待下一次客戶端週期處理。 */
     private var pendingOpen = false
@@ -136,11 +145,14 @@ class RoomConfigScreenCommand(
                 aiStrategyNames = aiStrategyNames,
                 appearanceSources = appearanceSources,
                 indicatorTextResolver = indicatorTextResolver,
+                indicatorIconResolver = indicatorIconResolver,
+                tileFaces = tileFaces,
                 json = json,
                 networkRegistries = networkRegistries,
                 profileResolver = profileResolver,
                 ruleCatalogue = ruleCatalogue,
                 tableSpaceObstructions = tableSpaceObstructions,
+                tableLayoutFit = tableLayoutFit,
                 openSettings = true,
             ),
         )

@@ -141,7 +141,7 @@ class AutotestClientComparisonTest {
                 "replay" to mutableMapOf<String, Any?>(
                     "rule" to RULE,
                     "matchIndex" to 0,
-                    "normalization" to 1,
+                    "normalization" to 2,
                     "sha256" to sha256(replayText),
                     "transactionCount" to FIXTURE_TRANSACTIONS,
                     "file" to AutotestReplayFile.fileName(RULE, 0),

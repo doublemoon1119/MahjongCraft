@@ -26,6 +26,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.setup.drawDealerOpeningTile
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanSpecialFlowerWinDetail
+import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinCelebrationCueIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanPendingFlowerFollowUp
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanTableComponents
@@ -213,6 +214,7 @@ object TaiwanFlowerRuleDecisionResolver : RuleDecisionResolver {
                         tai = result.opportunity.taiResult.tai,
                         winningFlowerId = result.winningFlower.id,
                     ),
+                    celebrationCueIds = mapOf(winnerId to listOf(TaiwanWinCelebrationCueIds.bigHand(result.opportunity.taiResult.type))),
                 ),
             )
         }

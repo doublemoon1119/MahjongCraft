@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.ai.BuiltInAiStrategyKeys
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AiDecisionExecutor
@@ -69,7 +70,7 @@ class HeadlessFlowHistoryRuntime private constructor(
     /** 建立隔離且完整的全 AI 對局執行環境。 */
     companion object {
         /**
-         * 建立一場使用真實 AI 策略的無頭對局。
+         * 建立一場使用真實 AI 策略的無頭對局。規則需要玩家選擇時（例如川麻定缺），使用規則預設的選擇時間。
          *
          * @param scenario 對局規則與場長情境。
          * @param registries 執行環境已完成登記的規則整合。
@@ -106,7 +107,11 @@ class HeadlessFlowHistoryRuntime private constructor(
             )
             val venueId = Uuid.random()
             val host = Uuid.random()
-            val config = GameConfig(ruleConfig = scenario.ruleConfig)
+            val ruleModuleId = registries.moduleRegistry.getModule(scenario.ruleConfig).id
+            val config = GameConfig(
+                ruleConfig = scenario.ruleConfig,
+                flowConfig = GameFlowConfig(ruleDecision = registries.ruleDecisionResolverRegistry.findDefaultConfig(ruleModuleId, scenario.ruleConfig)),
+            )
             check(session.createRoom(venueId, host, config, hostAiStrategyKey = aiStrategyKey) is Outcome.Success)
             repeat(scenario.ruleConfig.maxPlayers - 1) { check(session.addAiPlayer(venueId, host, aiStrategyKey) is Outcome.Success) }
             val started = session.startGame(roomId = venueId, operatorId = host, matchSeed = matchSeed)

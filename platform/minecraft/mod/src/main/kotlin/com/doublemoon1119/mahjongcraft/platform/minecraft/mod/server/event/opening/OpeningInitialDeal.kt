@@ -26,7 +26,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.deliv
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.overlay.PersistentTableOverlayCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.TileAnimationSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.spawnTableTile
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.cornerWidthsBySeat
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.WorldTickWaiter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.settlement.findTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongPlayerAreaPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrder
@@ -34,6 +34,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.Private
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrderSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaPresentationResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongSeatAreaObstacles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileArrangement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.PlannedTileMotion
@@ -68,6 +69,7 @@ import kotlin.uuid.Uuid
  * @property tableStateDelivery 在呈現排定時捕捉桌子來源，手牌排列以這個來源寫入。
  * @property timedWork 擲骰結束時更新局況。
  * @property roundAndPlayerInfo 交付局況與玩家資訊。
+ * @property worldTickWaiter 等待發牌可以擺放的世界 tick。
  */
 class OpeningInitialDeal(
     private val serverHolder: ServerHolder,
@@ -87,6 +89,7 @@ class OpeningInitialDeal(
     private val tableStateDelivery: TableStateDelivery,
     private val timedWork: TimedPresentationWork,
     private val roundAndPlayerInfo: RoundAndPlayerInfoPresentation,
+    private val worldTickWaiter: WorldTickWaiter,
 ) {
     /** 略過與呈現失敗的診斷記錄。 */
     private val logger = mahjongCraftLogger(OpeningInitialDeal::class)
@@ -168,7 +171,9 @@ class OpeningInitialDeal(
      *   - 錨點：牌牆開始、清牆完成或失敗的時間；失敗沒有時間時取現在。
      *   - 落地時長只在實體牌牆時計入。
      *   - 擲骰時長在沒有擲骰、沒有擲骰項目、擲骰此刻已失敗或牌牆失敗時為 0，其他計入完整時長；之後擲骰才失敗時不改變時間軸。
-     * - 等 holds 與牌牆結果之後的寫入在一個效果區段內，條件是仍是這個開局。
+     * - 等 holds 與牌牆結果之後，再等到 [OpeningPresentationTicks.earliestDealTick] 才擺放。發牌動畫的開始時間以錨點計算，
+     *   不受晚擺放影響；沒有實體牌牆又沒有擲骰時，發牌動畫跟著晚一個 tick 開始。
+     * - 擺放的寫入在一個效果區段內，條件是仍是這個開局。
      *
      * @param context 項目的佇列環境。
      * @param control 開局控制。
@@ -184,6 +189,9 @@ class OpeningInitialDeal(
         awaitHolds()
         val wall = control.wall.await()
         val server = context.world.server
+        OpeningPresentationTicks.earliestDealTick(wall)?.let { tick ->
+            tableContexts.resolve(server, control.venueId, "publishInitialDeal")?.let { resolved -> worldTickWaiter.await(resolved.world, tick) }
+        }
         lifecycle.ownedEffect(context, control) { presentDeal(server, control, deal, wall) }
     }
 
@@ -236,23 +244,23 @@ class OpeningInitialDeal(
             tableLocation = resolved.location,
             tableFacing = resolved.facing,
             seatLayout = seatLayout,
+            tileLayout = arranger.tileLayoutFor(tableState),
             handTileIdsBySeatIndex = deal.handTileIdsBySeatIndex,
             postFlipHandTileIdsBySeatIndex = tableState.players.withIndex().associate { (seatIndex, player) ->
                 seatIndex to player.hand.tiles.map { it.id }
             },
             dealerSeatIndex = tableState.dealerIndex,
-            handShiftBySeatIndex = arranger.describerFor(tableState).cornerWidthsBySeat(tableState).let { cornerWidths ->
-                deal.handTileIdsBySeatIndex.mapValues { (seatIndex, tileIds) ->
-                    MahjongPlayerAreaLayout.handShift(
-                        tileLayout = arranger.tileLayoutFor(tableState),
-                        wallClearance = dealWallClearance?.forSeat(seatLayout, seatIndex),
-                        cornerWidth = cornerWidths[seatIndex] ?: 0.0,
-                        melds = emptyList(),
-                        setAsideTileCount = 0,
-                        standingTileCount = tileIds.size,
-                        playerCount = tableState.players.size,
-                    )
-                }
+            // 配牌時各座位還沒有副露與移出的牌，不需要避開其他座位的牌。
+            handShiftBySeatIndex = deal.handTileIdsBySeatIndex.mapValues { (seatIndex, tileIds) ->
+                MahjongPlayerAreaLayout.handShift(
+                    tileLayout = arranger.tileLayoutFor(tableState),
+                    wallClearance = dealWallClearance?.forSeat(seatLayout, seatIndex),
+                    otherSeatTiles = MahjongSeatAreaObstacles.EMPTY,
+                    melds = emptyList(),
+                    setAsideTileCount = 0,
+                    standingTileCount = tileIds.size,
+                    playerCount = tableState.players.size,
+                )
             },
             tilePoseStates = arranger.tilePoseStates(tableState, moduleRegistry.getModule(tableState.config)),
             dealBatchSizes = deal.dealBatchSizes,
@@ -295,7 +303,7 @@ class OpeningInitialDeal(
             }
         }
         if (result != MahjongPlayerAreaPresentationResult.TABLE_NOT_FOUND) {
-            presentCenterRowArrival(gameId, control.matchId, resolved, dealArrangement, handFlipEndGameTime)
+            presentCenterRowArrival(gameId, control.matchId, resolved, dealArrangement, arranger.tileLayoutFor(tableState).tileScale, handFlipEndGameTime)
         }
         resolved.tableState.extendPresentationUntil(handFlipEndGameTime)
         tableProps.present(server, gameId, control.matchId, tableState)
@@ -339,6 +347,7 @@ class OpeningInitialDeal(
      * @param matchId 開局所屬的場次。
      * @param resolved 已解析的桌子與世界。
      * @param arrangement 開局的整桌擺放。
+     * @param tileScale 這一桌規則的牌縮放倍率。
      * @param startGameTime 落下開始的遊戲時間。
      */
     private fun presentCenterRowArrival(
@@ -346,12 +355,13 @@ class OpeningInitialDeal(
         matchId: Uuid,
         resolved: ResolvedTableContext,
         arrangement: Map<Uuid, ArrangedTile>,
+        tileScale: Double,
         startGameTime: Long,
     ) {
         arrangement.values.filter { it.row.group == TableTileArrangement.CENTER_ROW_GROUP }.forEachIndexed { index, arranged ->
             val existing = resolved.findTile(arranged.tileId, matchId)
-            val tile = existing ?: spawnTableTile(spawnGateway, resolved.world, gameId, matchId, arranged.tileId, arranged.placement) ?: return@forEachIndexed
-            tile.assignToTable(gameId, matchId, arranged.tileId)
+            val tile = existing ?: spawnTableTile(spawnGateway, resolved.world, gameId, matchId, arranged.tileId, arranged.placement, tileScale) ?: return@forEachIndexed
+            tile.assignToTable(gameId, matchId, arranged.tileId, tileScale)
             val motion = PlannedTileMotion(
                 tileId = arranged.tileId,
                 kind = if (existing == null) TileMotionKind.DROP else TileMotionKind.PLACE,

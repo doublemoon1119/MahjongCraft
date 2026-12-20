@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.component.platform.ComponentPersistenceRegistry
+import com.doublemoon1119.mahjongcraft.format.persistence.component.platform.ComponentViewPersistenceRegistry
 import com.doublemoon1119.mahjongcraft.format.persistence.config.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.config.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.core.PersistenceDtoRegistry
@@ -105,6 +106,7 @@ fun AuthoritativeStatePersistenceDto.toRooms(ruleConfigRegistry: PersistenceDtoR
  * @param exhaustiveDrawReasonRegistry 流局原因的持久化轉換註冊表。
  * @param extensionGameActionRegistry 擴充遊戲動作的持久化轉換註冊表。
  * @param componentRegistry 牌張組件的保存轉換。
+ * @param componentViewRegistry 保存的胡牌詳情中牌面特徵的轉換。
  * @return 以遊戲識別碼為鍵、包含流程執行狀態的遊戲集合。
  */
 fun AuthoritativeStatePersistenceDto.toGames(
@@ -113,6 +115,7 @@ fun AuthoritativeStatePersistenceDto.toGames(
     exhaustiveDrawReasonRegistry: PersistenceDtoRegistry<ExhaustiveDrawReason>,
     extensionGameActionRegistry: PersistenceDtoRegistry<ExtensionGameAction>,
     componentRegistry: ComponentPersistenceRegistry,
+    componentViewRegistry: ComponentViewPersistenceRegistry,
 ): Map<Uuid, Game> = games.values.associate { game ->
     val id = parseCanonicalUuid(game.id)
     val tableState = game.toDomain(
@@ -141,6 +144,8 @@ fun AuthoritativeStatePersistenceDto.toGames(
             )
         },
         roundCompletion = runtimeState.roundCompletion?.toDomain(),
+        deferredWinSettlements = runtimeState.deferredWinSettlements.map { it.toDomain(componentViewRegistry) },
+        concludedWinSettlement = runtimeState.concludedWinSettlement?.toDomain(componentViewRegistry),
         matchEndReasonId = runtimeState.matchEndReasonId,
         pendingRuleDecision = runtimeState.pendingRuleDecision?.toDomain(),
         ruleDecisionWin = runtimeState.ruleDecisionWin?.toDomain(),

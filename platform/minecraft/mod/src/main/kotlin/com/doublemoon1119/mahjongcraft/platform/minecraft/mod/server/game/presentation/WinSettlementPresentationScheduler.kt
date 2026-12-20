@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.Pres
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementRevealSequence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ActiveTablePresentations
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.SettlementPaymentReasonSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.WinSettlementDetailSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.WinSettlementMeldSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.WinSettlementPresentationEntity
@@ -27,6 +28,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.winni
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
+import net.minecraft.world.phys.AABB
 import kotlin.uuid.Uuid
 
 /**
@@ -73,9 +75,8 @@ class WinSettlementPresentationScheduler(
         onSpawned: (endGameTime: Long) -> Unit = {},
     ): Long? {
         val start = maxOf(world.gameTime, earliestStartGameTime)
-        // 精簡面板直接跳過贏家段：不送任何 winner snapshot，rankingStartTick 因此是 0，面板一開場
-        // 就是分數變動動畫。牌桌上贏家的牌已經攤開了，「誰放銃給誰」從分數增減就看得出來，面板再
-        // 重現一次只是讓其他仍在局中的玩家乾等。
+        // 只列分數變化時不送任何 winner snapshot，實體因此是小面板。牌桌上贏家的牌已經攤開了，「誰放銃給誰」
+        // 從分數增減就看得出來，面板再重現一次只是讓其他仍在局中的玩家乾等。
         val winners = request.winners.takeIf { request.includesWinnerDetails }.orEmpty().map { winner ->
             WinSettlementWinnerSnapshot(
                 playerId = winner.playerId.toString(),
@@ -106,18 +107,8 @@ class WinSettlementPresentationScheduler(
                 },
             )
         }
-        val rankings = request.ranking.players.map {
-            WinSettlementRankingSnapshot(
-                playerId = it.playerId.toString(),
-                seatIndex = it.seatIndex,
-                isAi = it.isAi,
-                previousScore = it.previousScore,
-                currentScore = it.currentScore,
-                previousRank = it.previousRank,
-                currentRank = it.currentRank,
-                paymentReasonId = request.paymentReasonIdsByPlayerId[it.playerId],
-            )
-        }
+        // 本局結束時較早的胡牌只列贏家詳情，分數排行由最後一面合計。
+        val rankings = if (request.includesScoreRanking) winSettlementRankingSnapshots(request) else emptyList()
         val template = templateRegistry.findTemplateForRule(request.ruleModuleId)
         val templateKey = template?.key ?: BuiltInWinSettlementTemplateKeys.GENERIC
         val reveal = template?.reveal ?: WinSettlementRevealSequence()
@@ -142,10 +133,13 @@ class WinSettlementPresentationScheduler(
                 rankings = rankings,
                 revealTiming = timing,
                 customSoundCues = soundCues,
+                firstWinnerPosition = request.firstWinnerPosition,
+                winnerTotal = request.winnerTotal,
             )
-            moveTo(placement.x, placement.y + STAGE_HEIGHT_OFFSET, placement.z, placement.yaw, 0f)
+            moveTo(placement.x, placement.y + WinSettlementPresentationEntity.STAGE_HEIGHT_ABOVE_TABLE, placement.z, placement.yaw, 0f)
         }
         if (!spawnGateway.spawn(world, stage, "win-settlement", tableId)) return null
+        endEarlierCompactPanels(world, tableId, controllerPos, stage)
         onSpawned(stage.endGameTime)
         if (!request.includesWinnerDetails) {
             overlays.hideUntil(world, tableId, matchId, controllerPos, stage.endGameTime + BRIEF_PRESENTATION_HANDOFF_GRACE_TICKS)
@@ -153,6 +147,21 @@ class WinSettlementPresentationScheduler(
             overlays.hideUntilRemoved(world, tableId, matchId, controllerPos)
         }
         return stage.endGameTime
+    }
+
+    /**
+     * 同一桌還在顯示的小面板最晚在 [stage] 開始時結束，兩面面板不重疊。
+     *
+     * @param world 舞台所在世界。
+     * @param tableId 牌桌。
+     * @param controllerPos 查詢範圍中心的控制方塊座標。
+     * @param stage 剛生成的面板。
+     */
+    private fun endEarlierCompactPanels(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos, stage: WinSettlementPresentationEntity) {
+        world.getEntitiesOfClass(
+            WinSettlementPresentationEntity::class.java,
+            AABB(controllerPos).inflate(STAGE_SEARCH_RADIUS),
+        ) { it !== stage && it.managedTableId == tableId }.forEach { it.endCompactBy(stage.startGameTime) }
     }
 
     /**
@@ -226,8 +235,10 @@ class WinSettlementPresentationScheduler(
     }
 
     private companion object {
-        const val STAGE_HEIGHT_OFFSET = 1.6
         const val BRIEF_PRESENTATION_HANDOFF_GRACE_TICKS = 5L
+
+        /** 找同桌小面板的範圍半徑，面板都擺在牌桌上方。 */
+        const val STAGE_SEARCH_RADIUS = 8.0
     }
 }
 
@@ -245,3 +256,24 @@ private fun entrySnapshotValues(entry: PresentationValue.EntryListValue.Entry): 
     entry.emphasis.name,
     entry.translationArgument.orEmpty(),
 )
+
+/**
+ * 結算面板的排名列。只列分數變化的精簡面板（例如中途胡牌）不列收付明細，完整明細在本局結束時隨胡牌詳情再列一次。
+ *
+ * @param request 胡牌結算呈現請求。
+ * @return 依排行順序的排名列。
+ */
+internal fun winSettlementRankingSnapshots(request: WinSettlementPresentationRequest): List<WinSettlementRankingSnapshot> = request.ranking.players.map {
+    WinSettlementRankingSnapshot(
+        playerId = it.playerId.toString(),
+        seatIndex = it.seatIndex,
+        isAi = it.isAi,
+        previousScore = it.previousScore,
+        currentScore = it.currentScore,
+        previousRank = it.previousRank,
+        currentRank = it.currentRank,
+        paymentReasons = request.paymentReasonsByPlayerId[it.playerId].orEmpty().takeIf { request.includesWinnerDetails }.orEmpty().map { reason ->
+            SettlementPaymentReasonSnapshot(reason.reasonId, reason.amount)
+        },
+    )
+}

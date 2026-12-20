@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
 import com.doublemoon1119.mahjongcraft.ai.RandomAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.RegisteredAiStrategyServices
+import com.doublemoon1119.mahjongcraft.ai.RuleDecisionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
 import com.doublemoon1119.mahjongcraft.ai.registerBuiltInAiStrategies
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
@@ -135,6 +136,7 @@ internal open class GameFlowTestServices(
         moduleRegistry = moduleRegistry,
         extensionActionRegistry = ExtensionGameActionAiRegistry(moduleRegistry),
         opponentModelRegistry = OpponentModelRegistry().apply { RiichiMahjongExtension.registerOpponentModels(this) },
+        ruleDecisionAiRegistry = RuleDecisionAiRegistry(),
     )
     val aiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = RandomAiStrategy.KEY, services = aiStrategyServices).apply {
         registerBuiltInAiStrategies(this)
@@ -254,6 +256,7 @@ internal open class GameFlowTestServices(
             exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher, moduleRegistry),
             winPresentationHandoff = winPresentationHandoff,
             presentationPublisher = presentationPublisher,
+            moduleRegistry = moduleRegistry,
             diagnostics = FailingDiagnostics,
             failurePolicy = ExtensionFailurePolicy.Default,
         ),

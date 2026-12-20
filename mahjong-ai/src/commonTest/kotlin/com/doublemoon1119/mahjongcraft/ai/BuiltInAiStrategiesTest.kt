@@ -18,6 +18,7 @@ class BuiltInAiStrategiesTest {
             moduleRegistry = moduleRegistry,
             extensionActionRegistry = ExtensionGameActionAiRegistry(moduleRegistry),
             opponentModelRegistry = OpponentModelRegistry(),
+            ruleDecisionAiRegistry = RuleDecisionAiRegistry(),
         )
         val registry = MahjongAiStrategyRegistryImpl(defaultKey = BuiltInAiStrategyKeys.BEGINNER, services = services).apply {
             registerBuiltInAiStrategies(this)

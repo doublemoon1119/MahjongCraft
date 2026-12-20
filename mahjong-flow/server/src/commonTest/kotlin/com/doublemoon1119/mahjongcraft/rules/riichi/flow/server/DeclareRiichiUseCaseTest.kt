@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.flow.server
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStepEvent
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.AppliedActionScoring
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.command.DefaultExtensionGameCommandContext
@@ -26,6 +27,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscar
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.isRiichiDeclaration
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.riichiPotPoints
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiPaymentReasonIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.riichiDeclaration
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
@@ -286,7 +288,7 @@ class DeclareRiichiUseCaseTest {
     }
 
     /**
-     * 驗證立直捨牌後發出一次立直宣告的桌面演出。
+     * 驗證立直捨牌後發出一次立直宣告的桌面演出，立直棒的支付跟在宣告之後。
      */
     @Test
     fun `test declare riichi publishes the declaration`() = runTest {
@@ -305,7 +307,18 @@ class DeclareRiichiUseCaseTest {
         fixtures.useCase(gameId, currentPlayerId, drawnTile.id)
 
         assertEquals(
-            expected = listOf<TableStepEvent>(TableStepEvent.ActionDeclared(currentPlayerId, RIICHI_GAME_ACTION)),
+            expected = listOf(
+                TableStepEvent.ActionDeclared(currentPlayerId, RIICHI_GAME_ACTION),
+                TableStepEvent.ActionScored(
+                    scoring = AppliedActionScoring(
+                        actorPlayerId = currentPlayerId,
+                        action = RIICHI_GAME_ACTION,
+                        reasonId = RiichiPaymentReasonIds.RIICHI_STICK,
+                        scoreDeltas = mapOf(currentPlayerId to -RIICHI_STICK_POINTS),
+                        potDeposit = RIICHI_STICK_POINTS,
+                    ),
+                ),
+            ),
             actual = fixtures.presentationPublisher.getPublishedTableStepBatches(gameId).single().single().events,
         )
     }

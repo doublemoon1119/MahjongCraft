@@ -5,8 +5,15 @@ enum class RoundCompletionClassification {
     /** 胡牌或與胡牌等價的結果。 */
     WIN,
 
-    /** 一般荒牌流局。 */
+    /** 一般荒牌流局：本局沒有人胡過牌就摸完牌牆。 */
     EXHAUSTIVE_DRAW,
+
+    /**
+     * 本局有人胡牌後繼續打，之後才摸完牌牆，例如四川麻將的血戰到底。不算流局。
+     *
+     * 牌牆摸完時的結算與 [EXHAUSTIVE_DRAW] 相同，由規則的流局結算處理仍在牌局中的玩家，帶有流局原因。
+     */
+    WALL_EXHAUSTED_AFTER_WINS,
 
     /** 途中流局。 */
     ABORTIVE_DRAW,

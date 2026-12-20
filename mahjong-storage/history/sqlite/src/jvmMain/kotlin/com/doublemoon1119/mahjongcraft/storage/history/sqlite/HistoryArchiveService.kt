@@ -10,9 +10,13 @@ import com.doublemoon1119.mahjongcraft.format.persistence.core.persistenceJson
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryOutboxEventPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceMapper
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayCodec
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.DecodedReplayTransaction
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadLimits
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayRoundVisitor
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRegistries
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlin.uuid.Uuid
 
@@ -306,15 +310,42 @@ internal class HistoryArchiveService(
     /**
      * 把一場完整的事件編碼成封存用的 Replay 文件。
      *
+     * 交易中的中間段落可以捨棄：含中間段落的文件超過讀取上限（[ReplayReadLimits] 與查詢時讀取的位元組上限
+     * [HISTORY_REPLAY_QUERY_BYTES]）時，改存不含中間段落的文件，已結束的場次不會因為中間段落無法讀取。
+     *
      * @param events 同一場對局依序號排列的完整事件。
      * @return 封存時寫入的 Replay 文件。
      */
-    fun encodeReplay(events: List<HistoryOutboxEvent>): JsonObject = CompactReplayCodec.encodeCompact(
+    fun encodeReplay(events: List<HistoryOutboxEvent>): JsonObject {
+        val withFrames = encodeReplay(events, includeStepFrames = true)
+        val readable = persistenceJson.encodeToString(JsonObject.serializer(), withFrames).encodeToByteArray().size <= HISTORY_REPLAY_QUERY_BYTES &&
+            runCatching { CompactReplayCodec.visitRounds(withFrames, IgnoredRounds, ReplayReadLimits()) }.isSuccess
+        if (readable) return withFrames
+        logger.warn("History match {} exceeds the replay read limits with its step frames; archiving it without them", events.first().matchId)
+        return encodeReplay(events, includeStepFrames = false)
+    }
+
+    /**
+     * 把一場完整的事件編碼成 Replay 文件。
+     *
+     * @param events 同一場對局依序號排列的完整事件。
+     * @param includeStepFrames 是否保存交易中的中間段落。
+     * @return Replay 文件。
+     */
+    private fun encodeReplay(events: List<HistoryOutboxEvent>, includeStepFrames: Boolean): JsonObject = CompactReplayCodec.encodeCompact(
         events = events,
         mapper = mapper,
         registries = registries,
         presentationNotes = presentationNotes,
+        includeStepFrames = includeStepFrames,
     )
+
+    /** 只檢查文件能否在讀取上限內走完，不保留內容。 */
+    private object IgnoredRounds : ReplayRoundVisitor {
+        override fun round(number: Int, openingTileTypes: List<Int>, initial: JsonElement) = Unit
+
+        override fun transaction(transaction: DecodedReplayTransaction) = Unit
+    }
 
     /**
      * 從開局、換局、終局事實建立可查閱摘要，不猜測不存在的維度位置。

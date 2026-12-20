@@ -127,7 +127,7 @@ class WinCelebrationShowcaseEntityRenderer(
         val formation = ShowcaseFormationLayout(
             wingCardOrders = entity.wings.map { wing -> wing.cards.map { it.order } },
             includesWinningTile = entity.winningTileSnapshot != null,
-            metrics = FORMATION_METRICS,
+            metrics = FORMATION_METRICS.scaledForTiles(entity.tileScale),
             wingCardGroups = entity.wings.map { wing -> wing.cards.map { it.group } },
         )
         val cardLayouts = buildCardLayouts(formation)
@@ -235,7 +235,7 @@ class WinCelebrationShowcaseEntityRenderer(
             matrices.mulPose(Axis.XP.rotationDegrees((sin((elapsed - FLIGHT_END_TICK - CARD_ENTRANCE_TICKS) * WINNING_TILE_PITCH_SPEED) * WINNING_TILE_PITCH_DEGREES).toFloat()))
         }
         val entranceBounce = 1.0 + sin(entranceProgress * PI) * CARD_ENTRANCE_BOUNCE
-        val scale = (fadeScale * entranceBounce).toFloat()
+        val scale = (fadeScale * entranceBounce * entity.tileScale).toFloat()
         matrices.scale(scale, scale, scale)
         renderTile(
             assetKey = entity.winningTileAssetKey,
@@ -326,6 +326,9 @@ class WinCelebrationShowcaseEntityRenderer(
         }
         matrices.pushPose()
         matrices.translate(x, y, z)
+        // 牌連同鞘翅與手上的物品一起依桌上的牌縮放，起飛前後大小一致。
+        val tileScale = entity.tileScale.toFloat()
+        matrices.scale(tileScale, tileScale, tileScale)
         val poseRotation = when {
             elapsed >= returnStart -> {
                 val pose = flightPose(entity, card, wingIndex, startX, startY, startZ, localTargetX, returnStart, elapsed.coerceAtMost(returnStart + RETURN_DURATION_TICKS - 0.01), billboardRotation, winningTile)

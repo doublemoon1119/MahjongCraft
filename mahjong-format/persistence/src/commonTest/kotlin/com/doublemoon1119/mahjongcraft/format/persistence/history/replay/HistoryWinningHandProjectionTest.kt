@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryTi
 import com.doublemoon1119.mahjongcraft.format.persistence.component.platform.ComponentViewPersistenceRegistry
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
+import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -37,6 +38,7 @@ class HistoryWinningHandProjectionTest {
                 ReplaySourceKeys.RESPONSIBLE_PLAYER_IDS to JsonArray(listOf(JsonPrimitive(2))),
                 ReplaySourceKeys.WIN_DETAILS to details,
                 ReplaySourceKeys.WINNING_TILE to JsonPrimitive(1),
+                ReplaySourceKeys.PAYMENT_REASONS_BY_PLAYER_ID to JsonObject(mapOf("0" to JsonArray(listOf(reason("test:win", 8000), reason("test:honba", 300))))),
             ),
         )
         val encoded = CompactFactCodec.encode(fact, linkedMapOf(), linkedMapOf())
@@ -58,6 +60,8 @@ class HistoryWinningHandProjectionTest {
         assertEquals(listOf(3, 4), winners[1].hand?.standingTiles?.map(HistoryTileReference::tileIndex))
         assertEquals(1, winners[1].hand?.winningTile?.tileIndex)
         assertEquals(1, completion.outcome?.winningTile?.tileIndex)
+        val expectedReasons = listOf(SettlementPaymentReason("test:win", 8000), SettlementPaymentReason("test:honba", 300))
+        assertEquals(expectedReasons, completion.outcome?.paymentReasonsBySeat?.get(0))
     }
 
     /** 和牌詳情未保存時，精簡編碼及歷史投影均維持 optional hand 為 null。 */
@@ -69,6 +73,7 @@ class HistoryWinningHandProjectionTest {
                 ReplaySourceKeys.OUTCOME_ID to JsonPrimitive("test:ron"),
                 ReplaySourceKeys.RESPONSIBLE_PLAYER_IDS to JsonArray(emptyList()),
                 ReplaySourceKeys.WIN_DETAILS to JsonArray(listOf(winner(0, null, null))),
+                ReplaySourceKeys.PAYMENT_REASONS_BY_PLAYER_ID to JsonObject(emptyMap()),
             ),
         )
         val encoded = CompactFactCodec.encode(fact, linkedMapOf(), linkedMapOf())
@@ -87,6 +92,17 @@ class HistoryWinningHandProjectionTest {
      * @return 供投影上下文使用的牌目錄。
      */
     private fun catalog(size: Int) = HistoryRoundTileCatalog((List(size) { Tile.Numeric(Tile.Suit.Character, (it % 9) + 1) }).map(::TileFaceView))
+
+    /**
+     * 建立一筆保存的收付原因。
+     *
+     * @param reasonId 原因 ID。
+     * @param amount 收付分數。
+     * @return 收付原因的 JSON。
+     */
+    private fun reason(reasonId: String, amount: Int) = JsonObject(
+        content = mapOf(ReplaySourceKeys.REASON_ID to JsonPrimitive(reasonId), ReplaySourceKeys.AMOUNT to JsonPrimitive(amount)),
+    )
 
     /**
      * 建立受限投影預算。

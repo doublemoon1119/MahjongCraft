@@ -1,5 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.PlayerActionContextResolver
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.playerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import net.minecraft.server.MinecraftServer
@@ -12,6 +15,7 @@ import kotlin.uuid.Uuid
  *
  * - 對局產生的 entity 屬於一個場次：場地目前的對局就是那一場時保留；場地沒有對局或換成別場時移除。
  *   同一場內換局、換開局的替換由各自的呈現機制處理，不在這裡判斷。
+ * - 屬於一位玩家某個決策的 entity（例如選牌確認面板）還要那位玩家目前的決策仍是同一個，否則移除。
  * - 等待室資訊屬於房間：場地目前有房間時保留。
  * - 讀取 [AuthoritativeStateStore.state] 已發布的快照，不在主執行緒等待權威狀態的鎖，也不會落後於發布。
  * - 麻將資料無法讀取、沒有開啟中的存檔，或執行環境不在接收一般入口的階段時，結果是 [ManagedOwnership.UNKNOWN]，一律保留。
@@ -23,6 +27,9 @@ object ManagedEntityOwnership {
     /** 程序共用的存檔狀態來源，安裝生命週期時設定。未設定時判斷結果是 [ManagedOwnership.UNKNOWN]。 */
     @Volatile
     private var worlds: ((MinecraftServer) -> ManagedEntityWorld?)? = null
+
+    /** 解析玩家目前操作情境。只讀桌況、不保存狀態。 */
+    private val actionContexts = PlayerActionContextResolver()
 
     /**
      * 設定判斷時讀取的執行環境來源。整個遊戲程序只有一個來源，重複設定時以最後一次為準。
@@ -45,6 +52,22 @@ object ManagedEntityOwnership {
         val world = world(level) ?: return ManagedOwnership.UNKNOWN
         if (tableId != null && world.awaitsAdoption(tableId)) return ManagedOwnership.UNKNOWN
         return ofMatch(tableId, matchId, world.publishedState)
+    }
+
+    /**
+     * 判斷屬於一位玩家某個決策的 entity 是否仍屬於場地目前的場次，且那位玩家目前的決策仍是它。
+     *
+     * @param level entity 所在的伺服器世界。
+     * @param tableId entity 所屬的場地。未指派時為 null。
+     * @param matchId entity 所屬的場次。未指派時為 null。
+     * @param playerId 做決策的玩家。未指派時為 null。
+     * @param decision entity 所屬的決策。未指派時為 null。
+     * @return 判斷結果。
+     */
+    fun ofPlayerDecision(level: ServerLevel, tableId: Uuid?, matchId: Uuid?, playerId: Uuid?, decision: PlayerDecisionIdentity?): ManagedOwnership {
+        val world = world(level) ?: return ManagedOwnership.UNKNOWN
+        if (tableId != null && world.awaitsAdoption(tableId)) return ManagedOwnership.UNKNOWN
+        return ofPlayerDecision(tableId, matchId, playerId, decision, world.publishedState)
     }
 
     /**
@@ -139,6 +162,30 @@ object ManagedEntityOwnership {
         tableId == null || matchId == null -> ManagedOwnership.GONE
         snapshot.games[tableId]?.matchId == matchId -> ManagedOwnership.CURRENT
         else -> ManagedOwnership.GONE
+    }
+
+    /**
+     * 依一份已發布的權威狀態判斷屬於一位玩家某個決策的 entity 的擁有者。
+     *
+     * @param tableId entity 所屬的場地。
+     * @param matchId entity 所屬的場次。
+     * @param playerId 做決策的玩家。
+     * @param decision entity 所屬的決策。
+     * @param snapshot 已發布的權威狀態；無法讀取時為 null。
+     * @return 場次不是目前場次，或玩家目前的決策已不是 [decision] 時為 [ManagedOwnership.GONE]。
+     */
+    internal fun ofPlayerDecision(
+        tableId: Uuid?,
+        matchId: Uuid?,
+        playerId: Uuid?,
+        decision: PlayerDecisionIdentity?,
+        snapshot: AuthoritativeStateSnapshot?,
+    ): ManagedOwnership {
+        val match = ofMatch(tableId, matchId, snapshot)
+        if (match != ManagedOwnership.CURRENT) return match
+        val game = snapshot?.games?.get(tableId) ?: return ManagedOwnership.GONE
+        val current = playerId?.let { game.playerDecisionIdentity(it, actionContexts) }
+        return if (decision != null && current == decision) ManagedOwnership.CURRENT else ManagedOwnership.GONE
     }
 
     /**

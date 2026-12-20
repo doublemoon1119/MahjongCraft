@@ -69,7 +69,7 @@ class AdvanceAutomaticRuleDecisionUseCase(
                     if (currentRuleDecision.participantPlayerIds.isNotEmpty()) return@repeat
                     val resolution = resolver.resolve(updated.tableState, currentRuleDecision, module)
                     updated = RuleDecisionWindows.advance(updated, currentRuleDecision, resolution, module, resolverRegistry, handSortPreferenceStore::isEnabled)
-                    presentationSteps += resolution.steps + TableStep(updated.tableState, emptyList())
+                    presentationSteps += RuleDecisionWindows.presentedSteps(resolution, module, handSortPreferenceStore::isEnabled) + TableStep(updated.tableState, emptyList())
                     add(
                         element = HistoryEventDraft(
                             actorPlayerId = null,
@@ -93,16 +93,19 @@ class AdvanceAutomaticRuleDecisionUseCase(
                 error("Rule decision did not converge after $MAX_AUTOMATIC_RULE_DECISION_STEPS automatic steps")
             }
             check(wins.size <= 1) { "Automatic rule decision produced more than one win" }
-            updated to AutomaticRuleDecisionUpdate(
-                historyDrafts = drafts,
-                presentationUpdate = RuleDecisionPresentationUpdate(
-                    matchId = currentGame.matchId,
-                    openingGeneration = updated.openingGeneration,
-                    previous = currentGame.tableState,
-                    current = updated.tableState,
-                    steps = presentationSteps,
-                ),
-                win = wins.singleOrNull(),
+            val presentationUpdate = RuleDecisionPresentationUpdate(
+                matchId = currentGame.matchId,
+                openingGeneration = updated.openingGeneration,
+                previous = currentGame.tableState,
+                current = updated.tableState,
+                steps = presentationSteps,
+            )
+            val win = wins.singleOrNull()
+            val concluded = win?.let { (_, settlement) -> updated.copy(concludedWinSettlement = settlement) } ?: updated
+            concluded to AutomaticRuleDecisionUpdate(
+                historyDrafts = drafts + listOfNotNull(presentationUpdate.historyDraft()),
+                presentationUpdate = presentationUpdate,
+                win = win,
             )
         }
         if (update.changed) {

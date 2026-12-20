@@ -162,6 +162,15 @@ object MinecraftClientConfigScreenKeys {
     /** 自動操作狀態 HUD 顯示的溢出摘要。 */
     const val HUD_AUTOMATIC_CONTROL_MORE: String = "mahjongcraft.hud.automatic_control_more"
 
+    /** 聊天畫面中滑鼠指著關閉中的自動操作時的提示。參數是項目名稱。 */
+    const val HUD_AUTOMATIC_CONTROL_CLICK_ENABLE: String = "mahjongcraft.hud.automatic_control_click_enable"
+
+    /** 聊天畫面中滑鼠指著開啟中的自動操作時的提示。參數是項目名稱。 */
+    const val HUD_AUTOMATIC_CONTROL_CLICK_DISABLE: String = "mahjongcraft.hud.automatic_control_click_disable"
+
+    /** 聊天畫面中滑鼠指著溢出摘要時的提示。 */
+    const val HUD_AUTOMATIC_CONTROL_CLICK_MORE: String = "mahjongcraft.hud.automatic_control_click_more"
+
     /** HUD 位置編輯器標題。 */
     const val HUD_LAYOUT_TITLE: String = "mahjongcraft.hud_layout.title"
 
@@ -210,8 +219,11 @@ object MinecraftClientConfigScreenKeys {
     /** Client 設定差異列格式。 */
     const val CONFIG_VALUE_CHANGE: String = "mahjongcraft.client_config.change.value"
 
-    /** 鳴牌預覽情境。 */
+    /** 吃、碰、槓預覽情境。 */
     const val HUD_LAYOUT_SCENARIO_CALL: String = "mahjongcraft.hud_layout.scenario.call"
+
+    /** 接在規則登記的預覽情境名稱後面，標出加入這個情境的規則。參數是規則名稱。 */
+    const val HUD_LAYOUT_SCENARIO_RULE: String = "mahjongcraft.hud_layout.scenario.rule"
 
     /** HUD 選擇器上方的標籤。 */
     const val HUD_LAYOUT_SELECTOR_HUD: String = "mahjongcraft.hud_layout.selector.hud"

@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
 import com.doublemoon1119.mahjongcraft.ai.RandomAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.RegisteredAiStrategyServices
+import com.doublemoon1119.mahjongcraft.ai.RuleDecisionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
 import com.doublemoon1119.mahjongcraft.extension.platform.CoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
@@ -30,6 +31,10 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfi
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.sichuan.extension.SichuanMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.SichuanRuleModule
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.extension.TaiwanMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModule
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
@@ -43,24 +48,26 @@ import kotlin.test.assertTrue
 /** 驗證隨 MahjongCraft 發布的規則 extension 經由正式啟動流程登記各自的平台無關整合。 */
 class BuiltInRuleExtensionsRegistrationTest {
     /** 隨 MahjongCraft 發布的規則 extension，依登記順序排列。 */
-    private val ruleExtensions = listOf(RiichiMahjongExtension, TaiwanMahjongExtension)
+    private val ruleExtensions = listOf(RiichiMahjongExtension, TaiwanMahjongExtension, SichuanMahjongExtension)
 
-    /** 日麻與台麻依序登記，各自的規則模組與牌種歸在自己名下，空的 registry 不會預先帶有任何規則。 */
+    /** 日麻、台麻與四川麻將依序登記，各自的規則模組與牌種歸在自己名下，空的 registry 不會預先帶有任何規則。 */
     @Test
     fun `each built-in rule registers under its own source`() {
         val registries = registries()
 
         val sources = MahjongExtensionBootstrap.registerAndFreeze(ruleExtensions, registries, failurePolicy = ExtensionFailurePolicy.Default)
 
-        assertEquals(listOf(null, RiichiMahjongExtension.id, TaiwanMahjongExtension.id), sources.map { it.extensionId })
+        assertEquals(listOf(null, RiichiMahjongExtension.id, TaiwanMahjongExtension.id, SichuanMahjongExtension.id), sources.map { it.extensionId })
         assertTrue(sources.first().ids("mahjongcraft:rule_module").isEmpty(), "Core registrations must not carry any built-in rule")
         assertEquals(listOf(RiichiRuleModuleIds.RIICHI, RiichiRuleModuleIds.THREE_PLAYER), sources[1].ids("mahjongcraft:rule_module"))
         assertEquals(listOf(TaiwanRuleModuleIds.TAIWAN), sources[2].ids("mahjongcraft:rule_module"))
+        assertEquals(listOf(SichuanRuleModuleIds.SICHUAN), sources[3].ids("mahjongcraft:rule_module"))
         assertTrue(sources[1].ids("mahjongcraft:tile_type").isEmpty(), "Riichi red fives are ordinary fives with a tile feature")
         assertEquals(TaiwanTileTypes.ALL.map { it.toString() }.sorted(), sources[2].ids("mahjongcraft:tile_type"))
         assertIs<RiichiRuleModule>(registries.moduleRegistry.getModule(RiichiRuleConfig()))
         assertIs<ThreePlayerRiichiRuleModule>(registries.moduleRegistry.getModule(ThreePlayerRiichiRuleConfig()))
         assertIs<TaiwanRuleModule>(registries.moduleRegistry.getModule(TaiwanRuleConfig()))
+        assertIs<SichuanRuleModule>(registries.moduleRegistry.getModule(SichuanRuleConfig()))
     }
 
     /** 公開的啟動流程一律先登記規則中立的內建整合，例如內建 AI 策略，並把它們列為內建來源。 */
@@ -140,6 +147,7 @@ class BuiltInRuleExtensionsRegistrationTest {
         val componentRegistry = ComponentRegistryImpl()
         val gameActionAiRegistry = ExtensionGameActionAiRegistry(moduleRegistry)
         val opponentModelRegistry = OpponentModelRegistry()
+        val ruleDecisionAiRegistry = RuleDecisionAiRegistry()
         return CoreExtensionRegistries(
             moduleRegistry = moduleRegistry,
             tileTypeRegistry = TileTypeRegistryImpl(),
@@ -154,9 +162,11 @@ class BuiltInRuleExtensionsRegistrationTest {
                     moduleRegistry = moduleRegistry,
                     extensionActionRegistry = gameActionAiRegistry,
                     opponentModelRegistry = opponentModelRegistry,
+                    ruleDecisionAiRegistry = ruleDecisionAiRegistry,
                 ),
             ),
             opponentModelRegistry = opponentModelRegistry,
+            ruleDecisionAiRegistry = ruleDecisionAiRegistry,
             gameActionCommandFactoryRegistry = ExtensionGameActionCommandFactoryRegistry(),
             gameCommandRegistry = ExtensionGameCommandExecutorRegistry(),
             postReactionRoundOutcomeResolverRegistry = PostReactionRoundOutcomeResolverRegistry(),

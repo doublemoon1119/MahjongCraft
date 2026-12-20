@@ -12,6 +12,7 @@ import kotlin.uuid.Uuid
  * @property placement 世界座標與朝向。
  * @property pose 姿態。
  * @property unsorted 直接補進立牌、還沒理過，接在立牌最右邊。
+ * @property passingLane 正要交給其他玩家，背面朝上放在持有人面前的走道上時的走道。其他牌為 null。
  */
 data class ArrangedTile(
     val tileId: Uuid,
@@ -20,4 +21,5 @@ data class ArrangedTile(
     val placement: MahjongTileWallPlacement,
     val pose: TilePose,
     val unsorted: Boolean = false,
+    val passingLane: PassingLane? = null,
 )

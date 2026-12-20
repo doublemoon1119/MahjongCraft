@@ -255,4 +255,11 @@ class FormScreenLayoutTest {
         assertEquals(plain.tabsTop + 26, withHeader.tabsTop)
         assertEquals(plain.fieldsTop + 26, withHeader.fieldsTop)
     }
+
+    /** 圖示與同列文字看得見的部分中線一致：十像素的頭像比文字頂端高一像素。 */
+    @Test
+    fun `centres an icon on the visible text of its row`() {
+        assertEquals(expected = 19, actual = FormScreenLayout.iconTopCenteredOnText(textTop = 20, iconHeight = 10))
+        assertEquals(expected = 20, actual = FormScreenLayout.iconTopCenteredOnText(textTop = 20, iconHeight = FormScreenLayout.VISIBLE_TEXT_HEIGHT))
+    }
 }

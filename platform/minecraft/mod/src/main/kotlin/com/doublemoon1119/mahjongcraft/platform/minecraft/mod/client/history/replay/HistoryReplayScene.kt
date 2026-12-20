@@ -29,6 +29,7 @@ internal object HistoryReplayScene {
      * @param figures 坐在桌邊、以內建機器人外觀畫出的角色。
      * @param entities 坐在桌邊、以原版繪製器畫出的生物，例如真人玩家。
      * @param winEffects 正在播放的胡牌特效，畫在和牌張這一刻的位置。和牌張不在場景中時不畫。
+     * @param tileScale 這套規則的牌相對標準大小的縮放倍率。
      * @param assetKey 局內牌索引對應的牌面素材。看不到牌面時為 null。
      * @return 牌桌場景。每張牌的 [GuideSceneTile.key] 是局內牌索引。
      */
@@ -39,6 +40,7 @@ internal object HistoryReplayScene {
         figures: List<GuideSceneFigure>,
         entities: List<GuideSceneEntity>,
         winEffects: List<HistoryReplayWinEffectFrame>,
+        tileScale: Double,
         assetKey: (Int) -> String?,
     ): GuideScene {
         val tiles = arranged.mapNotNull { (index, tile) ->
@@ -59,6 +61,7 @@ internal object HistoryReplayScene {
                 poseDegrees = sample?.poseDegrees,
                 lean = sample?.lean ?: TileLean.NONE,
                 key = index,
+                scale = tileScale,
             )
         }
         val seats = MahjongSeatingTableLayout.seatPlacements(

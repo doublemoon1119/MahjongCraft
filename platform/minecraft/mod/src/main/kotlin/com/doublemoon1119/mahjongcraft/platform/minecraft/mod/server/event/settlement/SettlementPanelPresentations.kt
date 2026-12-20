@@ -15,13 +15,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.conte
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ownership.TablePresentationOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.MinecraftPresentationServerThread
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.state.MatchSettlementReplay
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.state.PresentedTables
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.state.TableTileArranger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.action.TileEntityLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.ExhaustiveDrawSettlementPresentationScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.MatchSettlementPresentationScheduler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateDelivery
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.cornerWidthsBySeat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.settlement.exhaustiveDrawSettlementStageInputs
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
@@ -37,11 +35,11 @@ import kotlin.uuid.Uuid
  * @property ownership 呈現工作的場次歸屬與加入呈現佇列的入口。
  * @property activeTablePresentations 各張桌子目前的表演識別碼，加入佇列時擷取，擺出前確認仍有效。
  * @property tableContexts 解析桌子所在的世界與方塊實體。
- * @property arranger 依桌況算出牌的擺放、牌牆讓位範圍與角落寬度。
- * @property presentedTables 各桌最後一次呈現的場次與桌況，角落寬度優先依同一場的呈現計算。
+ * @property arranger 依桌況算出牌的擺放、牌面配置與牌牆讓位範圍。
  * @property visibilityPolicy 以公共讀取者裁切攤牌的牌面。
  * @property tileAssetRegistry 牌面資產與材質註冊表。
  * @property exhaustiveDrawSettlementScheduler 流局結算呈現排程器。
+ * @property winPresentations 在流局結算之前依序擺出本局留到本局結束才列出的胡牌結算面板。
  * @property matchSettlementScheduler 整場排名結算呈現排程器。
  * @property serverHolder 目前運行中的 server，只供加入佇列之前判斷伺服器是否運行。
  * @property tableEndListeners 對局結束時通知，清掉只屬於這桌的暫存設定。
@@ -55,10 +53,10 @@ class SettlementPanelPresentations(
     private val activeTablePresentations: ActiveTablePresentations,
     private val tableContexts: TableContextResolver,
     private val arranger: TableTileArranger,
-    private val presentedTables: PresentedTables,
     private val visibilityPolicy: GameVisibilityPolicy,
     private val tileAssetRegistry: MinecraftTileAssetRegistry,
     private val exhaustiveDrawSettlementScheduler: ExhaustiveDrawSettlementPresentationScheduler,
+    private val winPresentations: WinPresentationSequence,
     private val matchSettlementScheduler: MatchSettlementPresentationScheduler,
     private val serverHolder: ServerHolder,
     private val tableEndListeners: TableEndListeners,
@@ -102,6 +100,8 @@ class SettlementPanelPresentations(
 
     /**
      * 擺出流局結算的舞台。表演已失效或桌子無法解析時不擺；擺不下時記錄警告。擺好之後先呼叫 [staged]，再延長演出時間。
+     * 本局留到本局結束才列出的胡牌結算（[ExhaustiveDrawSettlementPresentationRequest.earlierWinSettlements]）依胡牌先後
+     * 排在流局結算之前，一個結束才接下一個；還在播的中途胡牌演出結束後才開始。
      *
      * @param world 伺服器。
      * @param presentationKey 表演識別碼。場地已不是這一場時為 null。
@@ -123,10 +123,22 @@ class SettlementPanelPresentations(
         if (!activeTablePresentations.confirm(gameId, presentationKey, operation) || presentationKey == null) return
         val resolved = tableContexts.resolve(world.server, gameId, operation) ?: return
         val tableState = game.tableState
+        val winProgress = WinPresentationProgress()
+        val drawStart = winPresentations.settleInOrder(
+            gameId = gameId,
+            matchId = matchId,
+            resolved = resolved,
+            state = tableState,
+            requests = request.earlierWinSettlements,
+            // 中途胡牌的分數面板可能還在播，本局結束的面板接在它後面。
+            earliestStartGameTime = maxOf(resolved.world.gameTime, resolved.tableState.continuingWinPresentationBusyUntilGameTime),
+            presentationKey = presentationKey,
+            progress = winProgress,
+        )
+        winProgress.latestEndGameTime?.let(resolved.tableState::extendPresentationUntil)
         val stageInputs = exhaustiveDrawSettlementStageInputs(
             request = request,
             tableState = tableState,
-            cornerWidthsBySeat = arranger.cornerWidthsBySeat(presentedTables.ofMatch(gameId, matchId)?.tableState ?: tableState),
             tileLayout = arranger.tileLayoutFor(tableState),
             wallClearance = arranger.roundWallClearance(tableState),
             revealedTileFaces = visibilityPolicy.publicTileFaces(tableState, request.players.flatMap { it.revealedHandTileIds }),
@@ -140,6 +152,7 @@ class SettlementPanelPresentations(
             presentationKey = presentationKey,
             controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
             tableFacing = resolved.facing,
+            tileLayout = arranger.tileLayoutFor(tableState),
             placement = MahjongTileTableLayout.showcaseStagePlacement(
                 controllerX = resolved.location.x,
                 controllerY = resolved.location.y,
@@ -149,6 +162,7 @@ class SettlementPanelPresentations(
             waitingTileAssetsBySeat = stageInputs.waitingTileAssetsBySeat,
             revealedTileAssetsById = stageInputs.revealedTileAssetsById,
             handShiftsBySeat = stageInputs.handShiftsBySeat,
+            earliestStartGameTime = drawStart,
         )
         if (endGameTime == null) {
             logger.warn("Skipped the exhaustive draw settlement display for game {} because the display could not be placed", gameId)

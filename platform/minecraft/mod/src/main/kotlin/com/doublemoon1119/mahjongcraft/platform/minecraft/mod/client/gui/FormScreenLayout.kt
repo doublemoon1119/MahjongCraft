@@ -261,6 +261,15 @@ internal data class FormScreenLayout(
         /** 垂直置中文字使用的可見字高。 */
         const val VISIBLE_TEXT_HEIGHT: Int = 8
 
+        /**
+         * 讓圖示與同列文字看得見的部分中線一致時，圖示頂端的位置。
+         *
+         * @param textTop 文字頂端。
+         * @param iconHeight 圖示高度。
+         * @return 圖示頂端。
+         */
+        fun iconTopCenteredOnText(textTop: Int, iconHeight: Int): Int = textTop - (iconHeight - VISIBLE_TEXT_HEIGHT) / 2
+
         /** 數值欄位加減按鈕的寬度。 */
         const val INTEGER_BUTTON_WIDTH: Int = 20
 

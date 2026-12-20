@@ -114,11 +114,15 @@ internal class HistoryReplayScreen(
             eventPresenter = session.eventPresenter,
             actorText = { seat -> session.controller.state.value.replay?.state?.identity?.let { actorText(it, seat) } ?: Component.translatable(MinecraftHistoryScreenKeys.ROUND_SEAT, seat + 1) },
             participant = { seat -> session.controller.state.value.replay?.state?.identity?.let { participant(it, seat) } },
+            paymentReasonIds = { replay -> replay.state?.let { session.ruleModule(it) }?.settlementPaymentReasonIds },
         )
     }
 
     /** 收起結算卡片的按鈕。 */
     private lateinit var settlementHideButton: RestartableMarqueeButtonWidget
+
+    /** 結算按鈕與卡片已經出現的局序號。還沒出現時為 null。 */
+    private var settlementRevealedRound: Int? = null
 
     /** 收起後重新顯示結算卡片的按鈕。 */
     private lateinit var settlementShowButton: RestartableMarqueeButtonWidget
@@ -512,6 +516,30 @@ internal class HistoryReplayScreen(
     val sceneYawOffset: Float get() = tableScene.yawOffset
 
     /**
+     * 打開或收起結算卡片。
+     *
+     * @param shown 是否打開。
+     */
+    fun setSettlementShown(shown: Boolean) {
+        settlementCard.collapsed = !shown
+    }
+
+    /**
+     * 結算卡片在目前這一步有幾頁。
+     *
+     * @return 頁數。不在回放或還沒有結算時為 0。
+     */
+    fun settlementPageCount(): Int = settlementCard.pageCount(session.controller.state.value.replay)
+
+    /**
+     * 結算卡片翻到指定的頁。
+     *
+     * @param page 頁碼，從 0 起算。
+     * @return 有這一頁時為 true。
+     */
+    fun showSettlementPage(page: Int): Boolean = session.controller.state.value.replay?.let { settlementCard.showPage(it, page) } == true
+
+    /**
      * 自由視角時可以按住轉動場景的位置，讓自動測試以真實的滑鼠事件轉動場景。
      *
      * @return 場景中央的水平與垂直座標。不是自由視角，或中央被結算卡片蓋住時為 null。
@@ -860,8 +888,10 @@ internal class HistoryReplayScreen(
     }
 
     /**
-     * 這一局有結算之後，在場景中間偏下畫出到目前這一步為止最近的一筆結算。預設收起，場景下方放一顆展開的按鈕。牌的動畫
-     * 播放中不畫。
+     * 本局結果確定之後，在場景中間偏下畫出本局的結算。預設收起，場景下方放一顆展開的按鈕。
+     *
+     * - 結果確定的那一步等牌的動畫播完，按鈕與卡片才出現。
+     * - 出現之後直到這一局結束都不再因為動畫藏起來；退回結果確定之前時一起消失。
      *
      * @param context 繪製上下文。
      * @param replay 目前回放。
@@ -872,7 +902,14 @@ internal class HistoryReplayScreen(
     private fun renderSettlement(context: GuiGraphics, replay: HistoryBrowseReplayState?, mouseX: Int, mouseY: Int): List<Component>? {
         val scene = layout.scene
         val bottom = layout.controlBar?.y ?: scene.bottom
-        val showing = !tableScene.animating && settlementCard.available(replay)
+        val available = settlementCard.available(replay)
+        // 本局結果確定的那一步等牌的動畫播完才出現；出現之後這一局不再因為動畫藏起來，連續播放時不會閃。
+        if (!available) {
+            settlementRevealedRound = null
+        } else if (!tableScene.animating) {
+            settlementRevealedRound = replay?.roundNumber
+        }
+        val showing = available && settlementRevealedRound == replay?.roundNumber
         val tooltip = if (showing) settlementCard.render(context, scene, bottom, replay, mouseX, mouseY) else null
         val card = settlementCard.bounds.takeIf { showing }
         settlementHideButton.visible = card != null

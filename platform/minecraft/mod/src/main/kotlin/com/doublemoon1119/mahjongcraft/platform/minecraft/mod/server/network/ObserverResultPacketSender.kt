@@ -278,6 +278,7 @@ internal fun roundResultPayload(venueId: Uuid, result: RoundResult): RoundResult
     kind = when (result.kind) {
         RoundResultKind.WIN -> RoundResultKindDto.WIN
         RoundResultKind.DRAW -> RoundResultKindDto.DRAW
+        RoundResultKind.WALL_EXHAUSTED_AFTER_WINS -> RoundResultKindDto.WALL_EXHAUSTED_AFTER_WINS
     },
     roundContinues = result.roundContinues,
     players = result.ranking.players.sortedBy { it.seatIndex }.map { player ->

@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.extension
 
+import com.doublemoon1119.mahjongcraft.extension.ExtensionRegistrationReport
+import com.doublemoon1119.mahjongcraft.extension.ExtensionRegistrationReportFormatter
 import com.doublemoon1119.mahjongcraft.extension.ExtensionRegistrationSource
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
@@ -7,9 +9,36 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.C
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviewRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.NativeMahjongClientExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.NativeMahjongExtensionRegistrationException
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileLayoutProfileRegistry
+import org.koin.core.Koin
+import org.slf4j.Logger
 
 /** 客戶端採用相同的登記、來源錯誤回報與成功後凍結流程。 */
 internal object NativeMahjongClientExtensionBootstrap {
+    /**
+     * 從客戶端的 Koin 取得登記表與內建能力，登記並凍結後把登記結果寫進記錄。各 loader 的客戶端入口共用。
+     *
+     * @param koin 客戶端的 Koin。
+     * @param extensions 第三方入口，沿用 loader 提供順序。
+     * @param logger 寫出登記摘要的記錄器；開啟除錯記錄時另寫明細。
+     */
+    fun registerAndReport(koin: Koin, extensions: Iterable<NativeMahjongClientExtension>, logger: Logger) {
+        val sources = registerAndFreeze(
+            extensions = extensions,
+            registry = koin.get<ClientAiCharacterPreviewRegistry>(),
+            tablePropRegistry = koin.get<ClientTablePropPreviewRegistry>(),
+            builtIn = BuiltInNativeMahjongClientExtension(
+                tileAssets = koin.get<MinecraftTileAssetRegistry>(),
+                tileLayoutProfiles = koin.get<TableTileLayoutProfileRegistry>(),
+            ),
+            failurePolicy = koin.get(),
+        )
+        val report = ExtensionRegistrationReport(sources)
+        logger.info(ExtensionRegistrationReportFormatter.formatSummary(report))
+        if (logger.isDebugEnabled) logger.debug(ExtensionRegistrationReportFormatter.formatDetails(report))
+    }
+
     /**
      * 依序登記內建與第三方客戶端能力，任何登記錯誤都停止初始化。
      *

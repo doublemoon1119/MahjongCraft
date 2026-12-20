@@ -39,14 +39,28 @@ object TableTileArrangement {
                 tableFacing = input.tableFacing,
                 seatLayout = input.seatLayout,
                 tileLayout = input.tileLayout,
-                wallStacksPerSide = input.wallProjection?.stacksPerSide,
+                wallStacksPerSide = input.wallProjection?.sideStacks?.longest,
+                centerRowTileLimit = input.faceUpWallTileLimit,
                 patternSeed = state.scatterPatternSeed,
                 discards = state.discardOrder.map(entryByTileId::getValue),
             )
         } else {
             emptyMap()
         }
+        val obstacles = MahjongTableAreaLayout.obstaclesBySeat(
+            seatLayout = input.seatLayout,
+            tileLayout = input.tileLayout,
+            wallClearance = input.wallClearance,
+            seats = state.players.map { player ->
+                MahjongSeatAreaContent(
+                    melds = player.melds,
+                    setAsideTileCount = player.setAsideTiles.count { it.areaId !in input.passingAreaIds },
+                    standingTileCount = player.standingTileIds.size,
+                )
+            },
+        )
         state.players.forEachIndexed { seatIndex, player ->
+            val (laneTiles, setAsideTiles) = player.setAsideTiles.partition { it.areaId in input.passingAreaIds }
             val layout = MahjongPlayerAreaLayout.compute(
                 input = MahjongPlayerAreaLayoutInput(
                     controllerX = input.controllerX,
@@ -60,8 +74,8 @@ object TableTileArrangement {
                     standingTileIds = player.standingTileIds,
                     drawnTileId = player.drawnTileId,
                     melds = player.melds,
-                    setAsideTileIds = player.setAsideTiles.map { it.tileId },
-                    cornerWidth = input.cornerWidthBySeat[seatIndex] ?: 0.0,
+                    setAsideTileIds = setAsideTiles.map { it.tileId },
+                    otherSeatTiles = obstacles[seatIndex],
                     tilePoseStates = input.handPoseStates,
                     unsortedTileIds = input.unsortedTileIds,
                     standingOrderPublic = input.standingOrderPublic,
@@ -88,10 +102,30 @@ object TableTileArrangement {
                     result[placed.tileId] = ArrangedTile(placed.tileId, row, order, placed.placement, if (placed.isFaceDown) TilePose.FACE_DOWN else TilePose.FACE_UP)
                 }
             }
-            val areaByTileId = player.setAsideTiles.associate { it.tileId to it.areaId }
+            val areaByTileId = setAsideTiles.associate { it.tileId to it.areaId }
             layout.setAside.forEachIndexed { order, placed ->
                 val row = TileRowKey(TileRegion.SET_ASIDE, player.id, areaByTileId.getValue(placed.tileId))
                 result[placed.tileId] = ArrangedTile(placed.tileId, row, order, placed.placement, TilePose.FACE_UP)
+            }
+            laneTiles.forEachIndexed { laneIndex, tile ->
+                result[tile.tileId] = ArrangedTile(
+                    tileId = tile.tileId,
+                    row = TileRowKey(TileRegion.SET_ASIDE, player.id, tile.areaId),
+                    orderInRow = laneTiles.take(laneIndex).count { it.areaId == tile.areaId },
+                    placement = MahjongTileTableLayout.passingLanePlacement(
+                        controllerX = input.controllerX,
+                        controllerY = input.controllerY,
+                        controllerZ = input.controllerZ,
+                        tableFacing = input.tableFacing,
+                        seatLayout = input.seatLayout,
+                        tileLayout = input.tileLayout,
+                        seatIndex = seatIndex,
+                        tileCount = laneTiles.size,
+                        tileIndex = laneIndex,
+                    ),
+                    pose = TilePose.FACE_DOWN,
+                    passingLane = MahjongTileTableLayout.passingLane(input.controllerX, input.controllerZ),
+                )
             }
             if (input.tileLayout.discardArea == TableDiscardArea.SCATTERED) {
                 // 散放的位置依全桌先打出的牌決定，被鳴走的牌也計入，其他牌不會因此移動。
@@ -115,6 +149,7 @@ object TableTileArrangement {
                     controllerZ = input.controllerZ,
                     tableFacing = input.tableFacing,
                     seatLayout = input.seatLayout,
+                    tileLayout = input.tileLayout,
                     seatIndex = seatIndex,
                     discardIndex = index,
                     isSidewaysMarked = tileId == sidewaysTileId,
@@ -157,12 +192,19 @@ object TableTileArrangement {
     /**
      * 沒有實體牌牆時，把正面朝上的公開牌依牌山與保留區順序排在桌子中央。
      *
+     * 散放的牌河依規則宣告的張數上限事先在桌子中央留位，翻開的牌超過上限時會與牌河相碰，所以直接拒絕。
+     *
      * @param input 桌子位置與桌況。
      * @param wall 牌山與保留區依順序排列的牌與所屬區域。
      * @return 中央一排的牌。沒有正面朝上的公開牌時為空清單。
+     * @throws IllegalStateException 牌河散放時，中央的公開牌超過 [TableTileArrangementInput.faceUpWallTileLimit]。
      */
     private fun centerRowTiles(input: TableTileArrangementInput, wall: List<Pair<Uuid, TileRegion>>): List<ArrangedTile> {
         val faceUp = wall.filter { (tileId, _) -> tileId in input.faceUpWallTileIds }
+        check(faceUp.size <= input.faceUpWallTileLimit || input.tileLayout.discardArea != TableDiscardArea.SCATTERED) {
+            "The rule reveals ${faceUp.size} wall tiles at once but declares at most ${input.faceUpWallTileLimit}; " +
+                "the scattered discard river leaves room in the centre only for the declared count"
+        }
         return faceUp.mapIndexed { index, (tileId, region) ->
             ArrangedTile(
                 tileId = tileId,
@@ -174,6 +216,7 @@ object TableTileArrangement {
                     controllerZ = input.controllerZ,
                     tableFacing = input.tableFacing,
                     seatLayout = input.seatLayout,
+                    tileLayout = input.tileLayout,
                     seatIndex = input.table.dealerIndex,
                     index = index,
                     count = faceUp.size,

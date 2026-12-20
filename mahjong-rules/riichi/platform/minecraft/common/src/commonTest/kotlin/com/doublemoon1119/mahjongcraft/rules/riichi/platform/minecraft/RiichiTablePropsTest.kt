@@ -3,7 +3,6 @@ package com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.stick.v0.MahjongScoringStickDimensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.BuiltInTablePropKinds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
@@ -11,7 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableSeatAnchor
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileDimensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.BuiltInTablePropDefinitions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropBounds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropLayoutResult
@@ -51,6 +50,7 @@ class RiichiTablePropsTest {
                     controllerZ = 0,
                     tableFacing = MahjongTableFacing.NORTH,
                     seatLayout = seats,
+                    tileLayout = TableTileLayoutProfile.STANDARD,
                     seatIndex = dealerSeatIndex,
                     index = index,
                     count = MAXIMUM_DORA_INDICATORS,
@@ -63,10 +63,13 @@ class RiichiTablePropsTest {
                 tableLocation = TableLocation("minecraft:overworld", 0, 0, 0),
                 tableFacing = MahjongTableFacing.NORTH,
                 seatLayout = seats,
+                tileLayout = TableTileLayoutProfile.STANDARD,
                 placements = RiichiTableProps.describe(table) { null },
-                centerTilePlacements = centerTiles,
+                tilePlacements = centerTiles,
             )
-            val sticks = assertIs<TablePropLayoutResult.Success>(presentation.targets(definitions)).targets
+            val result = assertIs<TablePropLayoutResult.Success>(presentation.targets(definitions))
+            assertEquals(emptyList(), result.dropped, "riichi sticks were dropped for dealer $dealerSeatIndex")
+            val sticks = result.targets
             val stickBounds = sticks.map { TablePropBounds.of(it, BuiltInTablePropDefinitions.SCORING_STICK.dimensions) }
             val tileBounds = centerTiles.map { TablePropBounds.of(it.x, it.y, it.z, it.yaw, dimensions) }
             assertTrue(stickBounds.none { stick -> tileBounds.any(stick::overlaps) }, "riichi sticks overlap the center row for dealer $dealerSeatIndex")
@@ -118,6 +121,7 @@ class RiichiTablePropsTest {
             controllerZ = CONTROLLER_Z,
             tableFacing = facing,
             seatLayout = MahjongTableSeatLayout.FOUR_PLAYER,
+            tileLayout = TableTileLayoutProfile.STANDARD,
             seatIndex = location.seatIndex,
             anchor = location.anchor,
             offset = location.offset,
@@ -159,17 +163,14 @@ class RiichiTablePropsTest {
         assertEquals(listOf("100", "100", "1000", "1000"), corner.map { (it.content as TablePropContent.CustomVariant).value })
     }
 
-    /** 角落最多擺固定根數：先擺本場棒，剩下的位置再擺供託；本場數與供託極大時寬度也只到一整排。 */
+    /** 角落最多擺固定根數：先擺本場棒，剩下的位置再擺供託。 */
     @Test
     fun `the dealer corner shows at most a fixed number of sticks`() {
-        val step = MahjongScoringStickDimensions.STICK_DEPTH + MahjongTileDimensions.TILE_SMALL_PADDING
         val manyCombos = state(comboCount = TableState.MAX_COMBO_COUNT, stickPotCount = 3)
         val fewCombos = state(comboCount = 2, stickPotCount = RIICHI_MAX_POT_POINTS / RIICHI_STICK_POINTS)
 
         assertEquals(List(RiichiTableProps.MAX_CORNER_STICKS) { "100" }, cornerVariants(manyCombos))
         assertEquals(listOf("100", "100") + List(RiichiTableProps.MAX_CORNER_STICKS - 2) { "1000" }, cornerVariants(fewCombos))
-        assertEquals(RiichiTableProps.STICKS_PER_ROW * step, RiichiTableProps.cornerWidth(manyCombos, seatIndex = 0), EPSILON)
-        assertEquals(RiichiTableProps.STICKS_PER_ROW * step, RiichiTableProps.cornerWidth(fewCombos, seatIndex = 0), EPSILON)
     }
 
     /** 沒有連莊、沒有供託、沒有人立直時，桌上沒有任何點棒。 */
@@ -178,30 +179,12 @@ class RiichiTablePropsTest {
         assertEquals(emptyList(), RiichiTableProps.describe(state()) { null })
     }
 
-    /** 只有莊家角落佔寬度。寬度隨角落棒子支數成長，一整排之後往上疊不再加寬。 */
+    /** 延續的供託也疊在莊家角落。這局宣告中的立直棒擺在牌河旁，不在角落。 */
     @Test
-    fun `only the dealer corner is reserved and it grows up to one row`() {
-        val step = MahjongScoringStickDimensions.STICK_DEPTH + MahjongTileDimensions.TILE_SMALL_PADDING
-
-        assertEquals(0.0, RiichiTableProps.cornerWidth(state(dealerSeatIndex = 1), seatIndex = 1))
-        assertEquals(0.0, RiichiTableProps.cornerWidth(state(dealerSeatIndex = 1, comboCount = 2), seatIndex = 0))
-        assertEquals(step, RiichiTableProps.cornerWidth(state(comboCount = 1), seatIndex = 0), EPSILON)
-        assertEquals(3 * step, RiichiTableProps.cornerWidth(state(comboCount = 3), seatIndex = 0), EPSILON)
-        assertEquals(4 * step, RiichiTableProps.cornerWidth(state(comboCount = 4, stickPotCount = 2), seatIndex = 0), EPSILON)
-    }
-
-    /** 延續的供託也疊在莊家角落，算進寬度。這局宣告中的立直棒擺在牌河旁，不算。 */
-    @Test
-    fun `the carried-over pot counts toward the corner but declared riichi sticks do not`() {
-        val step = MahjongScoringStickDimensions.STICK_DEPTH + MahjongTileDimensions.TILE_SMALL_PADDING
-
-        assertEquals(2 * step, RiichiTableProps.cornerWidth(state(stickPotCount = 2), seatIndex = 0), EPSILON)
-        assertEquals(0.0, RiichiTableProps.cornerWidth(state(riichiSeatIndices = setOf(1), stickPotCount = 1), seatIndex = 0))
-        assertEquals(
-            expected = 3 * step,
-            actual = RiichiTableProps.cornerWidth(state(riichiSeatIndices = setOf(1), comboCount = 1, stickPotCount = 3), seatIndex = 0),
-            absoluteTolerance = EPSILON,
-        )
+    fun `the carried-over pot joins the corner but declared riichi sticks do not`() {
+        assertEquals(listOf("1000", "1000"), cornerVariants(state(stickPotCount = 2)))
+        assertEquals(emptyList(), cornerVariants(state(riichiSeatIndices = setOf(1), stickPotCount = 1)))
+        assertEquals(listOf("100", "1000", "1000"), cornerVariants(state(riichiSeatIndices = setOf(1), comboCount = 1, stickPotCount = 3)))
     }
 
     /**

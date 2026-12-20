@@ -1,9 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongScoringStickEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.MahjongScoringStickItem
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModItems
-import com.doublemoon1119.mahjongcraft.platform.minecraft.stick.MahjongScoringStickDenomination
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotionAnimation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotionAnimationSpec
 import com.mojang.blaze3d.vertex.PoseStack
@@ -15,7 +12,6 @@ import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.inventory.InventoryMenu
 import net.minecraft.world.item.ItemDisplayContext
-import net.minecraft.world.item.ItemStack
 
 /**
  * 使用既有點棒 item model 呈現面額的 client renderer。面額切換交給 vanilla item model predicate 解析。
@@ -58,7 +54,7 @@ class MahjongScoringStickEntityRenderer(
         matrices.mulPose(Axis.YP.rotationDegrees(-entity.yRot + 180.0f))
         matrices.translate(0.0, MODEL_Y_CENTER_COMPENSATION, 0.0)
         itemRenderer.renderStatic(
-            stickStacks.getValue(entity.denomination),
+            MahjongScoringStickStacks.of(entity.denomination),
             ItemDisplayContext.HEAD,
             light,
             OverlayTexture.NO_OVERLAY,
@@ -87,11 +83,5 @@ class MahjongScoringStickEntityRenderer(
          *   骰子的縮放是 renderer 自己呼叫 `matrices.scale(...)`，補償寫在 scale 之後，兩者都在 [itemRenderer] 之外。
          */
         private const val MODEL_Y_CENTER_COMPENSATION: Double = (8.0 - 0.25) / 16.0 * 0.4
-
-        /** 每個面額共用一個只供渲染使用的 ItemStack。 */
-        private val stickStacks: Map<MahjongScoringStickDenomination, ItemStack> =
-            MahjongScoringStickDenomination.entries.associateWith { denomination ->
-                ItemStack(ModItems.MAHJONG_SCORING_STICK).also { MahjongScoringStickItem.writeDenomination(it, denomination) }
-            }
     }
 }

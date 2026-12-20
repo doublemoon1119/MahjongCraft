@@ -32,11 +32,15 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
+import com.doublemoon1119.mahjongcraft.logic.table.BuiltInPlayerComponents
 import com.doublemoon1119.mahjongcraft.logic.table.PlayerTileAreas
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.logic.table.TilePoseState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
+import com.doublemoon1119.mahjongcraft.logic.table.WinnerHand
+import com.doublemoon1119.mahjongcraft.logic.table.WinnerHandAudience
+import com.doublemoon1119.mahjongcraft.logic.table.WinnerHandPose
 import com.doublemoon1119.mahjongcraft.logic.table.setup.platform.GameInitializer
 import com.doublemoon1119.mahjongcraft.logic.table.visibleTiles
 import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponents
@@ -301,6 +305,41 @@ class GameVisibilityPolicyTest {
 
         assertNotNull(snapshot.players.single { it.id == playerId }.hand.standingTiles.single().tile)
         assertNull(snapshot.players.single { it.id == otherPlayerId }.hand.standingTiles.single().tile)
+    }
+
+    /** 胡牌後本局繼續時，贏家的手牌依規則回報的公開範圍給其他人看，例如血流成河的贏家只給自己看；規則決定前先不公開。 */
+    @Test
+    fun `a winner's hand follows the reported audience`() {
+        val observerId = Uuid.random()
+        val winnerId = Uuid.random()
+
+        fun winnerTile(audience: WinnerHandAudience?, continuationPending: Boolean = false): Tile? {
+            val game = createGame(observerId, winnerId).let { game ->
+                val table = game.tableState.copy(
+                    players = game.tableState.players.map { player ->
+                        if (player.id != winnerId) {
+                            player
+                        } else {
+                            player.copy(
+                                actionHistory = listOf(GameAction.Tsumo),
+                                components = audience?.let { player.components.with(BuiltInPlayerComponents.WINNER_HAND, WinnerHand(WinnerHandPose.STANDING, it)) }
+                                    ?: player.components,
+                            )
+                        }
+                    },
+                )
+                game.copy(
+                    tableState = table,
+                    pendingTransition = if (continuationPending) PendingGameTransition.ConcludeRound(instance = 1L, previousTableState = table, winBasis = null) else null,
+                )
+            }
+            return policy.snapshotFor(game, observerId).players.single { it.id == winnerId }.hand.standingTiles.single().tile
+        }
+
+        assertNotNull(winnerTile(WinnerHandAudience.EVERYONE))
+        assertNull(winnerTile(WinnerHandAudience.OWNER))
+        assertNotNull(winnerTile(audience = null), "A win that ended the round shows the hand as before.")
+        assertNull(winnerTile(audience = null, continuationPending = true), "The hand stays private until the rule decides how it is shown.")
     }
 
     /** 相同公開局面下，其他玩家的手牌內容、順序與私有振聽不應影響觀察者快照。 */

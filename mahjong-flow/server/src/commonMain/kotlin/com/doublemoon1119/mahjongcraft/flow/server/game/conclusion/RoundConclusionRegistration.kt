@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
+import com.doublemoon1119.mahjongcraft.logic.table.wallExhaustionClassification
 
 /**
  * 在權威寫入採用候選對局之前，替結束本局的寫入掛上收尾待完成流程，並檢查本局收尾的待完成流程是否合法。
@@ -86,6 +87,7 @@ internal object RoundConclusionRegistration {
         val ended = candidate.tableState.turnPhase is TurnPhase.RoundOver
         if (previous == null) {
             if (ended) violation("A game cannot be created with a concluded round")
+            if (candidate.concludedWinSettlement != null) violation("A new game cannot carry a concluded win settlement")
             if (candidate.pendingTransition.hasInstance()) violation("A new game cannot carry a round conclusion transition")
             return Registered(candidate, null)
         }
@@ -93,6 +95,7 @@ internal object RoundConclusionRegistration {
         if (!candidate.isSameRoundAs(previous)) {
             if (newlyEnded) violation("A write that changes the round identity cannot conclude the round")
             if (candidate.pendingTransition.hasInstance()) violation("A write that changes the round identity cannot carry a round conclusion transition")
+            if (candidate.concludedWinSettlement != null) violation("A write that changes the round identity cannot carry a concluded win settlement")
             return Registered(candidate, null)
         }
         if (candidate.pendingTransition is PendingGameTransition.ResolveExhaustedWall && candidate.pendingTransition != previous.pendingTransition) {
@@ -100,6 +103,11 @@ internal object RoundConclusionRegistration {
         }
         if (previous.pendingTransition is PendingGameTransition.ResolveExhaustedWall) requireExhaustedWallKept(previous, candidate, source)
         val registered = if (newlyEnded) registerEnd(previous, candidate, source) else candidate
+        val settlement = registered.concludedWinSettlement
+        if (settlement != null && settlement != previous.concludedWinSettlement) {
+            val concludesWin = newlyEnded && (registered.pendingTransition as? PendingGameTransition.ConcludeRound)?.winBasis != null
+            if (!concludesWin) violation("Only a write that concludes the round with a win can record its settlement")
+        }
         val transition = registered.pendingTransition
         if (!transition.hasInstance() || transition == previous.pendingTransition) return Registered(registered, null)
         if (!newlyEnded) {
@@ -158,7 +166,7 @@ internal object RoundConclusionRegistration {
     /**
      * 以 [state] 直接取代 [game] 的桌況，其餘欄位不變，除了：
      *
-     * - 局序改變時移除屬於舊局、帶實例的待完成流程。
+     * - 局序改變時移除屬於舊局、帶實例的待完成流程與 [Game.concludedWinSettlement]。
      * - 同一局內決策依據改變時移除 [PendingGameTransition.ResolveExhaustedWall]，本局依新的桌況繼續；決策依據不變時保留。
      *
      * @param game 目前的對局。
@@ -169,7 +177,11 @@ internal object RoundConclusionRegistration {
         val replaced = game.copy(tableState = state)
         val stale = state.roundSerial != game.tableState.roundSerial && game.pendingTransition.hasInstance()
         val invalidated = game.pendingTransition is PendingGameTransition.ResolveExhaustedWall && !game.hasSameDecisionBasis(replaced)
-        return if (stale || invalidated) replaced.copy(pendingTransition = null) else replaced
+        return when {
+            stale -> replaced.copy(pendingTransition = null, concludedWinSettlement = null)
+            invalidated -> replaced.copy(pendingTransition = null)
+            else -> replaced
+        }
     }
 
     /**
@@ -295,7 +307,7 @@ internal object RoundConclusionRegistration {
         val conclusion = (candidate.tableState.turnPhase as? TurnPhase.RoundOver)?.conclusion
         val consistent = when (conclusion) {
             is RoundConclusion.Win -> summary.classification == RoundCompletionClassification.WIN && summary.beneficiaryPlayerIds == conclusion.winnerPlayerIds
-            is RoundConclusion.ExhaustiveDraw -> summary.classification in drawCompatible(RoundCompletionClassification.EXHAUSTIVE_DRAW, source)
+            is RoundConclusion.ExhaustiveDraw -> summary.classification in drawCompatible(candidate.tableState.wallExhaustionClassification, source)
             is RoundConclusion.AbortiveDraw -> summary.classification in drawCompatible(RoundCompletionClassification.ABORTIVE_DRAW, source)
             RoundConclusion.ForcedEnd -> summary.classification == RoundCompletionClassification.FORCED_END
             null -> summary.classification != RoundCompletionClassification.FORCED_END

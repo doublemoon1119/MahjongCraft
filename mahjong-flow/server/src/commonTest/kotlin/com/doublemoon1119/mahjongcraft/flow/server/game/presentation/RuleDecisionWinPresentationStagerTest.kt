@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegi
 import com.doublemoon1119.mahjongcraft.rules.taiwan.extension.TaiwanMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanSpecialFlowerWinDetail
+import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinCelebrationCueIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
@@ -37,8 +38,8 @@ import kotlin.uuid.Uuid
 /** [RuleDecisionWinPresentationStager] 的特殊花胡交接測試。 */
 class RuleDecisionWinPresentationStagerTest {
     /**
-     * 七搶一的演出與結算應使用規則提供的結果、成立花牌與責任玩家，不呈現成一般自摸。不攤牌，結算只列出自己的七張花與
-     * 被搶的那張。歷史紀錄與自摸、榮和相同寫成胡牌結算。不攤牌時不記手牌，攤牌時記下立牌與和牌張。
+     * 七搶一的演出與結算應使用規則提供的結果、成立花牌與責任玩家，不呈現成一般自摸，並帶上規則給的展示理由。不攤牌，
+     * 結算只列出自己的七張花與被搶的那張。歷史紀錄與自摸、榮和相同寫成胡牌結算。不攤牌時不記手牌，攤牌時記下立牌與和牌張。
      */
     @Test
     fun `stage presents special win identity and responsibility`() = runTest {
@@ -87,6 +88,7 @@ class RuleDecisionWinPresentationStagerTest {
                 tai = calculateTaiwanSevenFlowers().tai,
                 winningFlowerId = winningFlowerId,
             ),
+            celebrationCueIds = mapOf(winner.id to listOf(TaiwanWinCelebrationCueIds.bigHand(TaiwanTaiType.SevenFlowers))),
         )
 
         fun settlement(win: RuleDecisionWin) = stager.settlement(
@@ -116,6 +118,7 @@ class RuleDecisionWinPresentationStagerTest {
         assertEquals(TaiwanRoundOutcomeIds.SEVEN_FLOWERS, staged.settlement.outcomeId)
         assertFalse(staged.celebration.isTsumo)
         assertFalse(staged.celebration.revealsWinnerHands)
+        assertEquals(listOf("mahjongcraft:taiwan/big_hand/seven_flowers"), staged.celebration.winners.single().cueIds)
         val winnerPresentation = staged.settlement.winners.single()
         assertEquals(emptyList(), winnerPresentation.standingTileIds)
         val fields = winnerPresentation.detailFields.associate { it.id to it.value }

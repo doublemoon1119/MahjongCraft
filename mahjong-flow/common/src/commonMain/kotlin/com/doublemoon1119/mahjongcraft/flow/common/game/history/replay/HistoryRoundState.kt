@@ -28,6 +28,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
  * @property discardOrder 全桌依打出先後排列的捨牌，包含已被鳴走的牌。
  * @property tilePoses 保存了共同姿態的牌，例如正面朝上的牌牆牌或攤開的手牌。沒有列出的牌維持所在區域的預設姿態。
  * @property presentationNotes 保存時由外層附上的呈現附註原文（JSON 物件）。沒有附註時為 null。內容由附上它的外層解讀。
+ * @property stepFrames 交易後的位置：這筆交易中依序呈現的中間段落，回放依序播放。沒有中間段落、初始位置或查詢時沒有要求時為空清單。
  */
 data class HistoryRoundState(
     val identity: HistoryReplayIdentity,
@@ -50,4 +51,5 @@ data class HistoryRoundState(
     val discardOrder: List<HistoryTileReference>,
     val tilePoses: Map<HistoryTileReference, TilePose>,
     val presentationNotes: String?,
+    val stepFrames: List<HistoryRoundStepFrame> = emptyList(),
 )

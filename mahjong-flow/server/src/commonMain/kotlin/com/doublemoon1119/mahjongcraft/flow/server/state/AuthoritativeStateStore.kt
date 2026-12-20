@@ -39,11 +39,14 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueWriteSequenc
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VersionedGame
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.allowingUnavailableVenue
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.time.Clock
@@ -256,6 +259,13 @@ class AuthoritativeStateStore(
 
     /** store 生命週期內下一筆含有效事實交易的通知序號。 */
     private var nextCommittedFactsSequence: Long = 1L
+
+    /**
+     * 最後一筆取得鎖釋放後動作的交易，其動作執行完時完成。只在交易鎖內讀寫。
+     *
+     * 下一筆有動作的交易等它完成才執行自己的動作，讓動作依提交順序執行，例如桌面步驟依提交順序發布。
+     */
+    private var lastReleasedAction: CompletableDeferred<Unit>? = null
 
     /** 下一次對局出現或共同內容的來源變動時指定的版本。整個 store 共用，只會遞增。 */
     private var nextGameRevision: Long = 1L
@@ -1132,6 +1142,7 @@ class AuthoritativeStateStore(
      *   狀態沒有改變時改以目前的狀態取得 [AuthoritativeStateUpdate.afterUnchanged] 的動作。
      * - 鎖釋放後依序：[CommittedFactsListener.onReleased]、取得的動作、
      *   [MatchResultFactSink.available]。這些通知不受呼叫端取消影響。
+     * - 各交易取得的動作依提交順序執行：前一筆有動作的交易的動作執行完之前，後一筆交易等待。
      * - 任何一個通知丟錯都不會跳過之後的通知，也不改變已提交的狀態與回執。可隔離的錯誤交給 [AuthoritativeStateFailureReporter.onCommitCallbackFailed]。
      * - 不可隔離的錯誤：協程情境中有 [CommitFailureDeferral] 時記下、照常回傳結果，由呼叫端完成收尾後丟出；沒有時在所有通知
      *   （包括鎖釋放後的通知）都試過之後丟出第一個，其餘附在它的 suppressed 中。
@@ -1171,6 +1182,7 @@ class AuthoritativeStateStore(
         var notification: CommittedFactsNotification? = null
         var adoption: Adoption? = null
         var afterReleased: (() -> Unit)? = null
+        var releasedActionTurn: ReleasedActionTurn? = null
         val receiptSink = currentCoroutineContext()[CommitReceiptSink]
         val unavailableWriteScope = currentCoroutineContext()[UnavailableVenueWriteScope]?.write
         try {
@@ -1225,13 +1237,26 @@ class AuthoritativeStateStore(
                     val adopted = if (adoption != null) liveState else currentState
                     notifyCommitCallback(failures, CommitCallback.AFTER_RELEASED) { afterReleased = prepare(adopted) }
                 }
+                if (afterReleased != null) {
+                    val done = CompletableDeferred<Unit>()
+                    releasedActionTurn = ReleasedActionTurn(previous = lastReleasedAction, done = done)
+                    lastReleasedAction = done
+                }
                 update.result
             }
         } finally {
             notification?.let { pending ->
                 notifyCommitCallback(failures, CommitCallback.RELEASED) { pending.listener.onReleased(pending.sequence) }
             }
-            afterReleased?.let { action -> notifyCommitCallback(failures, CommitCallback.AFTER_RELEASED, action) }
+            releasedActionTurn?.let { turn ->
+                try {
+                    // 前一筆交易的動作一定會在它的 finally 中完成，等待不受呼叫端取消影響。
+                    turn.previous?.let { previous -> withContext(NonCancellable) { previous.await() } }
+                    afterReleased?.let { action -> notifyCommitCallback(failures, CommitCallback.AFTER_RELEASED, action) }
+                } finally {
+                    turn.done.complete(Unit)
+                }
+            }
             adoption?.matchResultSink?.let { sink -> notifyCommitCallback(failures, CommitCallback.MATCH_RESULT_AVAILABLE) { sink.available() } }
         }
     }
@@ -1326,3 +1351,14 @@ private sealed interface SaveTargetSlot {
     /** 已關閉，不能再安裝。 */
     data object Closed : SaveTargetSlot
 }
+
+/**
+ * 一筆交易執行鎖釋放後動作的順序。
+ *
+ * @property previous 前一筆有動作的交易，其動作執行完時完成。沒有時為 null。
+ * @property done 這筆交易的動作執行完（或略過）時完成。
+ */
+private class ReleasedActionTurn(
+    val previous: CompletableDeferred<Unit>?,
+    val done: CompletableDeferred<Unit>,
+)

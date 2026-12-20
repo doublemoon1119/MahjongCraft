@@ -123,10 +123,10 @@ class MahjongRulerEntityRenderer(
         val TEXTURE: ResourceLocation = resourceId(MinecraftModMetadata.MOD_ID, "textures/entity/mahjong_ruler.png")
 
         /** 長邊的一端。 */
-        const val X0: Float = (-MahjongRulerDimensions.LENGTH / 2.0).toFloat()
+        val X0: Float = (-MahjongRulerDimensions.LENGTH / 2.0).toFloat()
 
         /** 長邊的另一端。 */
-        const val X1: Float = (MahjongRulerDimensions.LENGTH / 2.0).toFloat()
+        val X1: Float = (MahjongRulerDimensions.LENGTH / 2.0).toFloat()
 
         /** 底面。 */
         const val Y0: Float = 0.0f

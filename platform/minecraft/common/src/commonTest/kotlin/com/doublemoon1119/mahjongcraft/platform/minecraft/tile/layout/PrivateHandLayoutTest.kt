@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.platform.PublicHandOrder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileDimensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
@@ -36,7 +36,7 @@ class PrivateHandLayoutTest {
     /** 逐張平放要求即刻交回該牌，即使原生姿態封包尚未抵達也不暫留私人牌位。 */
     @Test
     fun `individual release immediately yields one tile while other upright tiles stay private`() {
-        val layout = PrivateHandLayout()
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
         val inputs = transforms(firstId to transform(0.0), secondId to transform(1.0))
         val order = listOf(firstId, secondId)
         val initial = layout.update(
@@ -69,10 +69,73 @@ class PrivateHandLayoutTest {
         assertTrue(secondId in delayed)
     }
 
+    /** 共享呈現原地把手牌蓋下（例如流局沒聽的手牌）時，牌在本人看到的格位原地翻面，不跳回共享呈現的格位。 */
+    @Test
+    fun `tiles turning face down in place stay in their private slots`() {
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
+        // 共享呈現的順序與本人排列相反。
+        val standing = transforms(firstId to transform(1.0), secondId to transform(0.0))
+        val order = listOf(firstId, secondId)
+        val arranged = layout.update(time = 0.0, standingOrder = order, drawnId = null, inputs = standing, releaseHand = false)
+        val concealed = transforms(
+            firstId to transform(1.0).copy(poseDegrees = faceDownDegrees),
+            secondId to transform(0.0).copy(poseDegrees = faceDownDegrees),
+        )
+        layout.update(time = 1.0, standingOrder = order, drawnId = null, inputs = concealed, releaseHand = false)
+        val settled = layout.update(time = 40.0, standingOrder = order, drawnId = null, inputs = concealed, releaseHand = false)
+
+        order.forEach { id ->
+            assertEquals(arranged.getValue(id).position, settled.getValue(id).position, "Tile $id turns where it stood.")
+            assertEquals(faceDownDegrees, settled.getValue(id).poseDegrees)
+        }
+    }
+
+    /** 換位置就交回的牌在共享呈現排序之前維持本人排列，共享位置一換就交回並從此不再接管，沒換位置的牌照樣留在本人排列。 */
+    @Test
+    fun `tiles released on move stay arranged until the shared layout moves them`() {
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
+        val order = listOf(firstId, secondId)
+        val standing = transforms(firstId to transform(1.0), secondId to transform(0.0))
+        layout.update(time = 0.0, standingOrder = order, drawnId = null, inputs = standing, releaseHand = false)
+        val waiting = layout.update(
+            time = 1.0,
+            standingOrder = order,
+            drawnId = null,
+            inputs = standing,
+            releaseHand = false,
+            releaseOnMoveIds = order.toSet(),
+        )
+        assertTrue(waiting.keys.containsAll(order))
+
+        val sorted = transforms(firstId to transform(0.0), secondId to transform(0.0))
+        val moved = layout.update(
+            time = 2.0,
+            standingOrder = order,
+            drawnId = null,
+            inputs = sorted,
+            releaseHand = false,
+            releaseOnMoveIds = order.toSet(),
+        )
+        assertFalse(firstId in moved)
+        assertTrue(secondId in moved)
+
+        // 交回的牌仍然直立、仍在本人排列裡，之後的幀也不再接管，不會滑回本人格位。
+        val later = layout.update(
+            time = 3.0,
+            standingOrder = order,
+            drawnId = null,
+            inputs = sorted,
+            releaseHand = false,
+            releaseOnMoveIds = order.toSet(),
+        )
+        assertFalse(firstId in later)
+        assertTrue(secondId in later)
+    }
+
     /** 靜止牌張依私人牌序占用固定格位，並保留獨立摸牌位。 */
     @Test
     fun `static hand uses sorted private slots and drawn slot`() {
-        val layout = PrivateHandLayout()
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
         val inputs = transforms(
             firstId to transform(0.0),
             secondId to transform(1.0),
@@ -92,10 +155,34 @@ class PrivateHandLayoutTest {
         assertEquals(transform(2.0), frame.getValue(thirdId))
     }
 
+    /** 縮小的牌以縮小的牌距排列，與共享牌區的格位一致。 */
+    @Test
+    fun `scaled hand uses the scaled tile step`() {
+        val size = MahjongTileSize.BASE.scaled(SCALE)
+        val layout = PrivateHandLayout(size)
+        val inputs = transforms(
+            firstId to transform(0.0, size),
+            secondId to transform(1.0, size),
+            thirdId to transform(2.0, size),
+        )
+
+        val frame = layout.update(
+            time = 0.0,
+            standingOrder = listOf(secondId, firstId),
+            drawnId = thirdId,
+            inputs = inputs,
+            releaseHand = false,
+        )
+
+        assertEquals(transform(0.0, size), frame.getValue(secondId))
+        assertEquals(transform(1.0, size), frame.getValue(firstId))
+        assertEquals(transform(2.0, size), frame.getValue(thirdId))
+    }
+
     /** 理牌過渡完成後會抵達新的格位終點。 */
     @Test
     fun `reorder reaches the new endpoint`() {
-        val layout = PrivateHandLayout()
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
         val inputs = transforms(firstId to transform(0.0), secondId to transform(1.0))
 
         layout.update(
@@ -130,7 +217,7 @@ class PrivateHandLayoutTest {
      */
     @Test
     fun `discarding leaves a gap until the hand makes room for the drawn tile`() {
-        val layout = PrivateHandLayout()
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
         val drawnId = Uuid.parse("00000000-0000-0000-0000-000000000004")
         val before = transforms(firstId to transform(-1.0), secondId to transform(0.0), thirdId to transform(1.0), drawnId to transform(2.5))
         val held = layout.update(time = 0.0, standingOrder = listOf(firstId, secondId, thirdId), drawnId = drawnId, inputs = before, releaseHand = false)
@@ -154,10 +241,111 @@ class PrivateHandLayoutTest {
         assertEquals(held.getValue(firstId), inserting.getValue(firstId))
     }
 
+    /**
+     * 共享位置比本人排列先到：摸到的牌在共享擺放中已經換到立牌裡的格位，本人排列仍把它當成摸牌。它留在摸牌位，
+     * 等本人排列換過來後一樣以弧線插入，不會先直接滑到格位。
+     */
+    @Test
+    fun `drawn tile still arcs in when the shared positions arrive before the private order`() {
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
+        val drawnId = Uuid.parse("00000000-0000-0000-0000-000000000004")
+        val before = transforms(firstId to transform(-1.0), secondId to transform(0.0), thirdId to transform(1.0), drawnId to transform(2.5))
+        val held = layout.update(time = 0.0, standingOrder = listOf(firstId, secondId, thirdId), drawnId = drawnId, inputs = before, releaseHand = false)
+        val discarded = input(transform(8.0).copy(poseDegrees = 90.0f), flight(startedAt = 1L))
+        val departing = transforms(firstId to transform(-1.0), thirdId to transform(1.0), drawnId to transform(2.5)) + (secondId to discarded)
+        layout.update(time = 1.0, standingOrder = listOf(firstId, null, thirdId), drawnId = drawnId, inputs = departing, releaseHand = false)
+        val madeRoom = transforms(firstId to transform(-1.0), thirdId to transform(1.0), drawnId to transform(0.0)) + (secondId to discarded)
+
+        val early = layout.update(time = 4.0, standingOrder = listOf(firstId, null, thirdId), drawnId = drawnId, inputs = madeRoom, releaseHand = false)
+        val stillEarly = layout.update(time = 4.5, standingOrder = listOf(firstId, null, thirdId), drawnId = drawnId, inputs = madeRoom, releaseHand = false)
+
+        assertEquals(held.getValue(drawnId), early.getValue(drawnId), "The drawn tile waits in the drawn slot.")
+        assertEquals(held.getValue(drawnId), stillEarly.getValue(drawnId), "The drawn tile waits in the drawn slot.")
+        val order = listOf(firstId, drawnId, thirdId)
+        layout.update(time = 5.0, standingOrder = order, drawnId = null, inputs = madeRoom, releaseHand = false)
+        val inserting = layout.update(time = 8.0, standingOrder = order, drawnId = null, inputs = madeRoom, releaseHand = false)
+
+        assertTrue(inserting.getValue(drawnId).position.y > 0.0, "The drawn tile is carried over the hand.")
+        assertTrue(inserting.getValue(drawnId).lean.degrees != 0.0f, "The drawn tile leans toward its slot.")
+    }
+
+    /**
+     * 理過接在右邊的牌時，共享位置只差封包座標的量化誤差：牌排沿用原本的座標，越過其他牌的牌繼續以弧線移動，不會變成直接平移。
+     */
+    @Test
+    fun `quantized shared positions do not restart a tile crossing the hand`() {
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
+        val inputs = transforms(firstId to transform(0.0), secondId to transform(1.0), thirdId to transform(2.0))
+        layout.update(
+            time = 0.0,
+            standingOrder = listOf(firstId, secondId, thirdId),
+            drawnId = null,
+            inputs = inputs,
+            releaseHand = false,
+            unsortedIds = listOf(thirdId),
+        )
+        val sorted = listOf(thirdId, firstId, secondId)
+        layout.update(time = 1.0, standingOrder = sorted, drawnId = null, inputs = inputs, releaseHand = false)
+        fun quantized(slot: Double) = transform(slot).let { it.copy(position = it.position.copy(x = it.position.x + 0.00003)) }
+        val jittered = transforms(thirdId to quantized(0.0), firstId to quantized(1.0), secondId to quantized(2.0))
+
+        layout.update(time = 1.5, standingOrder = sorted, drawnId = null, inputs = jittered, releaseHand = false)
+        val crossing = layout.update(time = 4.0, standingOrder = sorted, drawnId = null, inputs = jittered, releaseHand = false)
+
+        assertTrue(crossing.getValue(thirdId).position.y > 0.0, "The tile keeps crossing over the hand.")
+        assertTrue(crossing.getValue(thirdId).lean.degrees != 0.0f, "The tile keeps leaning toward its slot.")
+    }
+
+    /**
+     * 理牌時好幾張牌一起越過其他牌、彼此還要對調順序：移動格數少的先升起、飛得較低，格數多的晚升起、飛得較高。
+     * 讓位的牌等它們都升起才平移，讓完後它們才落下，彼此不會碰撞。
+     */
+    @Test
+    fun `tiles crossing the hand together fly in layers`() {
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
+        val fourthId = Uuid.parse("00000000-0000-0000-0000-000000000004")
+        val fifthId = Uuid.parse("00000000-0000-0000-0000-000000000005")
+        val inputs = transforms(
+            firstId to transform(0.0),
+            secondId to transform(1.0),
+            thirdId to transform(2.0),
+            fourthId to transform(3.0),
+            fifthId to transform(4.0),
+        )
+        layout.update(
+            time = 0.0,
+            standingOrder = listOf(firstId, secondId, thirdId, fourthId, fifthId),
+            drawnId = null,
+            inputs = inputs,
+            releaseHand = false,
+            unsortedIds = listOf(fourthId, fifthId),
+        )
+        // 第五張移四格到最前面，第四張移一格；兩張彼此對調，其餘三張往右讓位。
+        val sorted = listOf(fifthId, firstId, fourthId, secondId, thirdId)
+        fun at(time: Double) = layout.update(time = 1.0 + time, standingOrder = sorted, drawnId = null, inputs = inputs, releaseHand = false)
+        at(0.0)
+
+        val lowerRising = at(MahjongTileMotionTimings.ROW_ARC_STAGGER_TICKS / 2.0)
+        assertTrue(lowerRising.getValue(fourthId).position.y > 0.0, "The shorter move takes off first.")
+        assertEquals(transform(4.0), lowerRising.getValue(fifthId), "The longer move waits before taking off.")
+        val carryStart = MahjongTileMotionTimings.rowCrossingCarryStartTick(1).toDouble()
+        val beforeCarry = at(carryStart - 0.5)
+        assertEquals(transform(2.0), beforeCarry.getValue(thirdId), "The hand makes room only once the crossing tiles are up.")
+
+        val lowerStart = MahjongTileMotionTimings.rowCrossingLowerStartTick(1).toDouble()
+        val carrying = at((carryStart + lowerStart) / 2.0)
+        assertTrue(carrying.getValue(fifthId).position.y > carrying.getValue(fourthId).position.y, "The longer move flies above the shorter one.")
+        val lowering = at(lowerStart)
+        assertEquals(transform(4.0).position.x, lowering.getValue(thirdId).position.x, 0.000001, "The hand has made room before the tiles come down.")
+
+        val landed = at(MahjongTileMotionTimings.rowCrossingEndTick(1).toDouble())
+        sorted.forEachIndexed { slot, id -> assertEquals(transform(slot.toDouble()), landed.getValue(id)) }
+    }
+
     /** 這一步才從牌牆進來的牌先佔格位、不顯示在手牌。落下時才接管，飛進自己的格位。 */
     @Test
     fun `tile still in the wall reserves its slot until it lands`() {
-        val layout = PrivateHandLayout()
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
         val replacementId = Uuid.parse("00000000-0000-0000-0000-000000000000")
         // 共享的公開順序把識別碼最小的補牌排在最左邊，其餘三張已讓出那一格。
         val inWall = transforms(firstId to transform(-0.5), secondId to transform(0.5), thirdId to transform(1.5)) +
@@ -178,7 +366,7 @@ class PrivateHandLayoutTest {
     /** 直接補進立牌、還沒理過的牌在本人排列中接在最右邊，與其他人看到的位置相同。理牌時才越過其他牌插進本人順序。 */
     @Test
     fun `unsorted replacement stays at the right end until the hand is sorted`() {
-        val layout = PrivateHandLayout()
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
         // 識別碼排在最前面：理牌後的公開順序會把它放在最左邊，本人的順序也把它理到最前面。
         val replacementId = Uuid.parse("00000000-0000-0000-0000-000000000000")
         val waiting = transforms(firstId to transform(-1.5), secondId to transform(-0.5), thirdId to transform(0.5), replacementId to transform(1.5))
@@ -203,7 +391,7 @@ class PrivateHandLayoutTest {
      */
     @Test
     fun `row follows the shared row ends when unsorted tiles differ from the shared layout`() {
-        val layout = PrivateHandLayout()
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
         val replacementId = Uuid.parse("00000000-0000-0000-0000-000000000000")
         layout.update(
             time = 0.0,
@@ -229,7 +417,7 @@ class PrivateHandLayoutTest {
      */
     @Test
     fun `row adopts the new ends when a tile joins after the others already moved`() {
-        val layout = PrivateHandLayout()
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
         val replacementId = Uuid.parse("00000000-0000-0000-0000-000000000000")
         val order = listOf(firstId, secondId, thirdId)
         layout.update(
@@ -256,7 +444,7 @@ class PrivateHandLayoutTest {
     /** 手牌第一次出現在立牌（例如發完牌翻起）後再理牌時，不是插入：沒有任何牌被提起。 */
     @Test
     fun `first appearance of the hand is not treated as an insertion`() {
-        val layout = PrivateHandLayout()
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
         val inputs = transforms(firstId to transform(-1.0), secondId to transform(0.0), thirdId to transform(1.0))
         layout.update(time = 0.0, standingOrder = listOf(firstId, secondId, thirdId), drawnId = null, inputs = inputs, releaseHand = false)
         // 理牌後第三張移到最前面，其餘兩張維持前後順序。
@@ -270,7 +458,7 @@ class PrivateHandLayoutTest {
     /** 立牌組成不變、只是重新排序（例如切換自動理牌）時，整副直接到位，不播放平移或插入。 */
     @Test
     fun `pure re-sort snaps the whole hand into place`() {
-        val layout = PrivateHandLayout()
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
         val inputs = transforms(firstId to transform(-1.0), secondId to transform(0.0), thirdId to transform(1.0))
         layout.update(time = 0.0, standingOrder = listOf(firstId, secondId, thirdId), drawnId = null, inputs = inputs, releaseHand = false)
         val settled = layout.update(time = 10.0, standingOrder = listOf(firstId, secondId, thirdId), drawnId = null, inputs = inputs, releaseHand = false)
@@ -286,7 +474,7 @@ class PrivateHandLayoutTest {
     /** 第一次接手時正在翻牌：位置直接是本人格位，只有姿態依共享的翻牌動畫轉動。 */
     @Test
     fun `flipping tiles are placed in the private order before they turn face up`() {
-        val layout = PrivateHandLayout()
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
         val flip = TileDisplayMotion(
             startedAt = 0L,
             spec = TileMotionAnimationSpec(durationTicks = 4, startPoseRotationDegrees = -90.0f, endPoseRotationDegrees = 0.0f),
@@ -308,7 +496,7 @@ class PrivateHandLayoutTest {
     /** 立牌數量變少但原生資料尚未更新時，沿用原生舊中心，不自行壓縮牌列。 */
     @Test
     fun `shortened hand keeps the old native row positions`() {
-        val layout = PrivateHandLayout()
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
         val native = transforms(
             firstId to transform(-1.0),
             secondId to transform(0.0),
@@ -337,7 +525,7 @@ class PrivateHandLayoutTest {
     /** 尚未發出的蓋牌不應在取得立牌資料前被私人布局接管。 */
     @Test
     fun `face down native tile is not claimed before it is dealt`() {
-        val layout = PrivateHandLayout()
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
         val faceDown = transform(0.0).copy(poseDegrees = 180.0f)
         val frame = layout.update(
             time = 0.0,
@@ -354,7 +542,7 @@ class PrivateHandLayoutTest {
     /** 摸牌轉為立牌後會納入新的立牌格位，而不是停留在獨立摸牌位。 */
     @Test
     fun `drawn tile joins the standing row when it becomes standing`() {
-        val layout = PrivateHandLayout()
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
         val native = transforms(firstId to transform(0.0), secondId to transform(1.0))
 
         layout.update(
@@ -378,7 +566,7 @@ class PrivateHandLayoutTest {
     /** 理牌尚未完成時收到新終點，會從目前位置重新銜接而非跳回舊起點。 */
     @Test
     fun `new target during reorder resumes from current position`() {
-        val layout = PrivateHandLayout()
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
         val initial = transforms(firstId to transform(0.0), secondId to transform(1.0))
         layout.update(
             time = 0.0,
@@ -418,7 +606,7 @@ class PrivateHandLayoutTest {
     /** 原生資料缺少一張牌時保留其他牌的格位，不將後面的牌壓縮。 */
     @Test
     fun `missing input does not compress remaining slots`() {
-        val layout = PrivateHandLayout()
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
         val frame = layout.update(
             time = 0.0,
             standingOrder = listOf(firstId, secondId, thirdId),
@@ -435,7 +623,7 @@ class PrivateHandLayoutTest {
     /** 多張牌各自有原生動畫時，私人布局仍會同時追蹤，不會取消整副手牌。 */
     @Test
     fun `multiple native animations remain independently tracked`() {
-        val layout = PrivateHandLayout()
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
         val animated = displayInputs(
             firstId to input(transform(0.0), motion = motion(transform(-1.0), transform(0.0))),
             secondId to input(transform(1.0), motion = motion(transform(-1.0), transform(1.0))),
@@ -455,7 +643,7 @@ class PrivateHandLayoutTest {
     /** 和牌或完整攤牌時立即釋放私人布局，不從私人牌位滑到共享位置。 */
     @Test
     fun `release hand hands tiles back to shared layout`() {
-        val layout = PrivateHandLayout()
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
         val initial = transforms(firstId to transform(0.0))
         layout.update(
             time = 0.0,
@@ -496,7 +684,7 @@ class PrivateHandLayoutTest {
     /** 完整攤牌時不覆寫共享動畫，倒牌可直接沿用原生的位置與姿態。 */
     @Test
     fun `release hand does not override an active shared animation`() {
-        val layout = PrivateHandLayout()
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
         layout.update(
             time = 0.0,
             standingOrder = listOf(firstId),
@@ -541,7 +729,7 @@ class PrivateHandLayoutTest {
     /** 原生資料短暫缺席時保留交接中的牌，超過寬限時間後才移除。 */
     @Test
     fun `missing input uses a short handoff grace period`() {
-        val layout = PrivateHandLayout()
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
         val inputs = transforms(firstId to transform(0.0))
         layout.update(
             time = 0.0,
@@ -573,7 +761,7 @@ class PrivateHandLayoutTest {
     /** 清除會移除全部私人布局並重設時間，避免換桌後沿用舊牌張狀態。 */
     @Test
     fun `clear removes all private entries`() {
-        val layout = PrivateHandLayout()
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
         val inputs = transforms(firstId to transform(0.0))
         layout.update(
             time = 10.0,
@@ -599,7 +787,7 @@ class PrivateHandLayoutTest {
     /** 時間回退時仍以最後時間取樣，動畫不會倒退。 */
     @Test
     fun `time going backwards does not rewind animation`() {
-        val layout = PrivateHandLayout()
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
         val inputs = displayInputs(
             firstId to input(transform(0.0), motion = motion(transform(-1.0), transform(0.0))),
         )
@@ -626,7 +814,7 @@ class PrivateHandLayoutTest {
     @Test
     fun `all seat directions retain their own row geometry`() {
         listOf(0.0f, 90.0f, 180.0f, 270.0f).forEach { yaw ->
-            val step = MahjongTileDimensions.TILE_WIDTH + MahjongTileDimensions.TILE_SMALL_PADDING
+            val step = MahjongTileSize.BASE.width + MahjongTileSize.BASE.padding
             val angle = yaw * PI / 180.0
             val first = transform(0.0).copy(yawDegrees = yaw)
             val second = TileDisplayTransform(
@@ -634,7 +822,7 @@ class PrivateHandLayoutTest {
                 yawDegrees = yaw,
                 poseDegrees = 0.0f,
             )
-            val frame = PrivateHandLayout().update(
+            val frame = PrivateHandLayout(MahjongTileSize.BASE).update(
                 time = 0.0,
                 standingOrder = listOf(secondId, firstId),
                 drawnId = null,
@@ -651,7 +839,7 @@ class PrivateHandLayoutTest {
     /** 摸牌併入立牌時，先從獨立摸牌位出發，等原生位置到齊後仍抵達新格位。 */
     @Test
     fun `drawn merge remains continuous until new native positions arrive`() {
-        val layout = PrivateHandLayout()
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
         val old = transforms(firstId to transform(0.0), secondId to transform(1.5))
         layout.update(
             time = 0.0,
@@ -691,7 +879,7 @@ class PrivateHandLayoutTest {
     /** 舊幀交給 renderer 後，下一次布局更新不會回頭修改舊幀內容。 */
     @Test
     fun `published display frame is not mutated by the next update`() {
-        val layout = PrivateHandLayout()
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
         val inputs = transforms(firstId to transform(0.0), secondId to transform(1.0))
         val firstFrame = layout.update(
             time = 0.0,
@@ -714,7 +902,7 @@ class PrivateHandLayoutTest {
     /** 一張牌離手時，只交接該張牌，其他立牌仍從私人位置補位。 */
     @Test
     fun `departing tile does not reset the rest of the private hand`() {
-        val layout = PrivateHandLayout()
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
         val old = transforms(firstId to transform(-1.0), secondId to transform(0.0), thirdId to transform(1.0))
         val before = layout.update(
             time = 0.0,
@@ -746,10 +934,35 @@ class PrivateHandLayoutTest {
         assertEquals(transform(0.5).position.x, finished.getValue(secondId).position.x, 0.000001)
     }
 
+    /** 共享呈現把離手的牌原地抬起後隱形時，本人從自己看到的格位往上抬，不先移到共享排列的格位；隱形後就不再顯示。 */
+    @Test
+    fun `a tile lifted away rises from its private slot and leaves once hidden`() {
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
+        val height = 0.25
+        val old = transforms(firstId to transform(-1.0), secondId to transform(0.0), thirdId to transform(1.0))
+        val before = layout.update(time = 0.0, standingOrder = listOf(thirdId, secondId, firstId), drawnId = null, inputs = old, releaseHand = false)
+        val shared = transform(-1.0)
+        val peak = shared.copy(position = shared.position.copy(y = shared.position.y + height))
+        val lifted = input(target = peak, motion = motion(shared, peak).copy(spec = TileMotionAnimationSpec(durationTicks = 4, startPoseRotationDegrees = 0.0f, endPoseRotationDegrees = 0.0f)))
+        val lifting = old + (firstId to lifted)
+
+        layout.update(time = 0.0, standingOrder = listOf(thirdId, secondId, null), drawnId = null, inputs = lifting, releaseHand = false)
+        val risen = layout.update(time = 4.0, standingOrder = listOf(thirdId, secondId, null), drawnId = null, inputs = lifting, releaseHand = false).getValue(firstId)
+
+        val privateSlot = before.getValue(firstId)
+        assertEquals(privateSlot.position.x, risen.position.x, 0.000001)
+        assertEquals(privateSlot.position.z, risen.position.z, 0.000001)
+        assertEquals(privateSlot.position.y + height, risen.position.y, 0.000001)
+        val hidden = lifting + (firstId to lifted.copy(visible = false))
+        assertFalse(firstId in layout.update(time = 4.5, standingOrder = listOf(thirdId, secondId, null), drawnId = null, inputs = hidden, releaseHand = false))
+        val reappeared = lifting + (firstId to input(transform(5.0)))
+        assertFalse(firstId in layout.update(time = 6.0, standingOrder = listOf(thirdId, secondId, null), drawnId = null, inputs = reappeared, releaseHand = false))
+    }
+
     /** 原生交接的旋轉緩出設定必須保留，不能只有位置沿用原有曲線。 */
     @Test
     fun `handoff retains shared rotation easing`() {
-        val layout = PrivateHandLayout()
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
         val initial = transform(0.0)
         layout.update(
             time = 0.0,
@@ -789,7 +1002,7 @@ class PrivateHandLayoutTest {
     /** 位置封包延後超過寬限時間時，也不能把減少張數前的座標誤認成新中心。 */
     @Test
     fun `delayed native positions never shift the cached row center`() {
-        val layout = PrivateHandLayout()
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
         val old = transforms(firstId to transform(-1.0), secondId to transform(0.0), thirdId to transform(1.0))
         layout.update(
             time = 0.0,
@@ -817,10 +1030,10 @@ class PrivateHandLayoutTest {
         assertEquals(transform(0.5).position.x, settled.getValue(secondId).position.x, 0.000001)
     }
 
-    /** 摸牌先收到合併位置、快照稍後才到時，牌排中心仍維持原位。 */
+    /** 摸牌先收到合併位置、本人排列稍後才到時，牌排中心仍維持原位，摸到的牌留在摸牌位，之後以弧線插入。 */
     @Test
     fun `native merge arriving before snapshot does not move the row center`() {
-        val layout = PrivateHandLayout()
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
         layout.update(
             time = 0.0,
             standingOrder = listOf(firstId),
@@ -844,6 +1057,7 @@ class PrivateHandLayoutTest {
             releaseHand = false,
         )
         assertEquals(transform(0.0).position.x, waiting.getValue(firstId).position.x, 0.000001)
+        assertEquals(transform(1.5).position.x, waiting.getValue(secondId).position.x, 0.000001)
         layout.update(
             time = 11.0,
             standingOrder = listOf(firstId, secondId),
@@ -852,7 +1066,7 @@ class PrivateHandLayoutTest {
             releaseHand = false,
         )
         val finished = layout.update(
-            time = 16.0,
+            time = 11.0 + MahjongTileMotionTimings.ROW_ARC_DURATION_TICKS,
             standingOrder = listOf(firstId, secondId),
             drawnId = null,
             inputs = aligned,
@@ -865,7 +1079,7 @@ class PrivateHandLayoutTest {
     /** 身分重複是壞資料，不得以 map 覆蓋方式偷偷產生另一份選牌對照。 */
     @Test
     fun `duplicate hand identity is not used for private mapping`() {
-        val frame = PrivateHandLayout().update(
+        val frame = PrivateHandLayout(MahjongTileSize.BASE).update(
             time = 0.0,
             standingOrder = listOf(firstId, firstId),
             drawnId = null,
@@ -878,7 +1092,7 @@ class PrivateHandLayoutTest {
     /** 整手換成全新的牌時沒有舊位置可比，新牌全部立起且位置一致後，改用新的牌排中心。 */
     @Test
     fun `replaced hand adopts the new native row center`() {
-        val layout = PrivateHandLayout()
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
         val fourthId = Uuid.parse("00000000-0000-0000-0000-000000000004")
         layout.update(
             time = 0.0,
@@ -1015,7 +1229,7 @@ class PrivateHandLayoutTest {
         val yieldedBeforeLandingInputs: Map<Uuid, TileDisplayInput> = movedInputs + expectedInputs().filterKeys { it != replacement }
 
         /** @return 暗槓前已穩定的私人布局。 */
-        fun settledBeforeKan(): PrivateHandLayout = PrivateHandLayout().apply {
+        fun settledBeforeKan(): PrivateHandLayout = PrivateHandLayout(MahjongTileSize.BASE).apply {
             update(time = 0.0, standingOrder = before, drawnId = beforeDrawn, inputs = beforeInputs, releaseHand = false)
             update(time = 5.0, standingOrder = before, drawnId = beforeDrawn, inputs = beforeInputs, releaseHand = false)
         }
@@ -1067,7 +1281,7 @@ class PrivateHandLayoutTest {
             val shift = MahjongPlayerAreaLayout.handShift(
                 tileLayout = TableTileLayoutProfile.STANDARD,
                 wallClearance = null,
-                cornerWidth = 0.0,
+                otherSeatTiles = MahjongSeatAreaObstacles.EMPTY,
                 melds = melds,
                 setAsideTileCount = 0,
                 standingTileCount = standing.size,
@@ -1080,6 +1294,7 @@ class PrivateHandLayoutTest {
                     controllerZ = 0,
                     tableFacing = tableFacing,
                     seatLayout = SEAT_LAYOUT,
+                    tileLayout = TableTileLayoutProfile.STANDARD,
                     seatIndex = seatIndex,
                     handSize = standing.size,
                     tileIndex = standing.size - 1 - orderIndex,
@@ -1093,6 +1308,7 @@ class PrivateHandLayoutTest {
                     controllerZ = 0,
                     tableFacing = tableFacing,
                     seatLayout = SEAT_LAYOUT,
+                    tileLayout = TableTileLayoutProfile.STANDARD,
                     seatIndex = seatIndex,
                     standingTileCount = standing.size,
                     handShift = shift,
@@ -1192,21 +1408,32 @@ class PrivateHandLayoutTest {
             startPoseRotationDegrees = 0.0f,
             endPoseRotationDegrees = 90.0f,
         ),
-        startOffset = DiceAnimationVector(-8.0 * (MahjongTileDimensions.TILE_WIDTH + MahjongTileDimensions.TILE_SMALL_PADDING), 0.0, 0.0),
+        startOffset = DiceAnimationVector(-8.0 * (MahjongTileSize.BASE.width + MahjongTileSize.BASE.padding), 0.0, 0.0),
         startYawOffset = 0.0f,
     )
 
     /** 蓋著的牌（例如還在牌牆上）的翻轉角。 */
     private val faceDownDegrees: Float = -90.0f
 
-    /** 建立指定格位的直立牌，牌距採用正式牌寬加微小間距。 */
-    private fun transform(slot: Double): TileDisplayTransform = TileDisplayTransform(
+    /**
+     * 建立指定格位的直立牌，牌距採用牌寬加微小間距。
+     *
+     * @param slot 格位。
+     * @param size 牌的大小。
+     * @return 該格位的直立牌。
+     */
+    private fun transform(slot: Double, size: MahjongTileSize = MahjongTileSize.BASE): TileDisplayTransform = TileDisplayTransform(
         position = DiceAnimationVector(
-            x = slot * (MahjongTileDimensions.TILE_WIDTH + MahjongTileDimensions.TILE_SMALL_PADDING),
+            x = slot * (size.width + size.padding),
             y = 0.0,
             z = 0.0,
         ),
         yawDegrees = 0.0f,
         poseDegrees = 0.0f,
     )
+
+    private companion object {
+        /** 縮小牌桌的牌縮放倍率。 */
+        const val SCALE = 0.8
+    }
 }

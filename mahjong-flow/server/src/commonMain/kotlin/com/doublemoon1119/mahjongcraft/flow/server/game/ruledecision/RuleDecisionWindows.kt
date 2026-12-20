@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision
 
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStep
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
@@ -117,21 +118,43 @@ internal object RuleDecisionWindows {
         val sortedPlayerIds = resolution.steps.flatMap { step -> step.events.filterIsInstance<TableStepEvent.HandsSorted>() }
             .flatMapTo(mutableSetOf()) { it.playerIds }
             .filterTo(mutableSetOf(), sortsHand)
-        val tableState = if (sortedPlayerIds.isEmpty()) {
-            resolution.tableState
-        } else {
-            resolution.tableState.copy(
-                players = resolution.tableState.players.map { player ->
-                    if (player.id in sortedPlayerIds) player.copy(hand = player.hand.organize(module.tileOrder)) else player
-                },
-            )
-        }
+        val tableState = resolution.tableState.withOrganizedHands(sortedPlayerIds, module)
         return game.copy(
             tableState = tableState,
             pendingRuleDecision = next,
             pendingTransition = if (replacesDrawSettlement) null else game.pendingTransition,
             ruleDecisionWin = resolution.win?.outcome ?: game.ruleDecisionWin,
         )
+    }
+
+    /**
+     * 規則的處理步驟套用自動理牌之後的樣子，供呈現使用：步驟帶有 [TableStepEvent.HandsSorted] 時，其中啟用自動理牌的玩家
+     * 從這一步起依規則牌序整理手牌，之後的步驟也維持整理過的手牌，與 [advance] 寫入的最終桌況一致。
+     *
+     * @param resolution 規則的處理結果。
+     * @param module 對局採用的規則模組。
+     * @param sortsHand 玩家是否啟用自動理牌。
+     * @return 依序呈現的步驟。
+     */
+    fun presentedSteps(resolution: RuleDecisionResolution, module: MahjongRuleModule<*>, sortsHand: (Uuid) -> Boolean): List<TableStep> {
+        val sortedPlayerIds = mutableSetOf<Uuid>()
+        return resolution.steps.map { step ->
+            step.events.filterIsInstance<TableStepEvent.HandsSorted>().flatMap { it.playerIds }.filterTo(sortedPlayerIds, sortsHand)
+            if (sortedPlayerIds.isEmpty()) step else step.copy(tableState = step.tableState.withOrganizedHands(sortedPlayerIds, module))
+        }
+    }
+
+    /**
+     * 依規則牌序整理指定玩家的手牌。
+     *
+     * @param playerIds 要整理手牌的玩家。
+     * @param module 對局採用的規則模組。
+     * @return 整理過的桌況。沒有玩家時原樣回傳。
+     */
+    private fun TableState.withOrganizedHands(playerIds: Set<Uuid>, module: MahjongRuleModule<*>): TableState = if (playerIds.isEmpty()) {
+        this
+    } else {
+        copy(players = players.map { player -> if (player.id in playerIds) player.copy(hand = player.hand.organize(module.tileOrder)) else player })
     }
 
     /**

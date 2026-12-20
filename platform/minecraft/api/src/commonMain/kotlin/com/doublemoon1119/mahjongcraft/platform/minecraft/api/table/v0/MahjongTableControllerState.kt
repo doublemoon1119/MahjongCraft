@@ -7,12 +7,14 @@ import kotlin.uuid.Uuid
 /**
  * 麻將桌控制點持有的 MahjongCraft 狀態。
  *
- * 除穩定 [tableId] 外，也保存兩條呈現忙碌時間軸：
+ * 除穩定 [tableId] 外，也記錄呈現的時間軸：
  *
  * - [presentationBusyUntilGameTime] 是目前所有已排定整桌呈現的最晚結束絕對遊戲時間。
  * - [continuingWinPresentationBusyUntilGameTime] 是中途胡牌演出專用的時間軸，不列入整桌忙碌判定。
  *   已完成本局的玩家播放演出時，其他仍在本局中的玩家能照常行動。
- * - 兩條時間軸各自只會延長，因此同一條上的多筆演出依序播放。換成另一場對局時由 [beginMatch] 清除。
+ * - [concurrentPresentationUntilGameTime] 是不擋遊戲流程、與其他演出同時播放的呈現的最晚結束時間，例如玩家一選好就把牌放到
+ *   面前。它不列入整桌忙碌判定，但之後排定的整桌呈現等它結束才開始。這條時間軸不存檔：重新載入後桌上的動畫已不存在。
+ * - 時間軸各自只會延長，因此同一條上的多筆演出依序播放。換成另一場對局時由 [beginMatch] 清除。
  * - 查詢時直接與世界時間比較，不需要每 tick 更新。
  * - 桌子 ID 或任一條時間軸改變時呼叫 [busyObserver]。
  *
@@ -36,6 +38,10 @@ class MahjongTableControllerState(
     var continuingWinPresentationBusyUntilGameTime: Long = 0L
         private set
 
+    /** 同時播放、不擋遊戲流程的呈現的最晚結束絕對遊戲時間。`0` 代表沒有這類呈現。 */
+    var concurrentPresentationUntilGameTime: Long = 0L
+        private set
+
     /** 桌子 ID 或時間軸改變之後呼叫，由 MahjongCraft 設定。在改變狀態的同一個執行緒上呼叫。 */
     @MahjongCraftPlatformApi
     @get:JvmSynthetic
@@ -49,7 +55,7 @@ class MahjongTableControllerState(
     /**
      * 開始呈現 [matchId] 這一場。
      *
-     * - 與目前呈現的場次不同時，改記這一場並清除兩條時間軸，舊場排定的等待不延續到新場。
+     * - 與目前呈現的場次不同時，改記這一場並清除所有時間軸，舊場排定的等待不延續到新場。
      * - 同一場時不改變任何狀態，同場換局保留原有的等待與接續。
      *
      * @param matchId 開局的場次。
@@ -62,6 +68,7 @@ class MahjongTableControllerState(
         presentedMatchId = matchId
         presentationBusyUntilGameTime = 0L
         continuingWinPresentationBusyUntilGameTime = 0L
+        concurrentPresentationUntilGameTime = 0L
         markDirty()
         busyObserver?.invoke()
         return true
@@ -112,13 +119,25 @@ class MahjongTableControllerState(
     }
 
     /**
-     * 收回兩條呈現時間軸：桌上的演出已被清除時呼叫，例如重建桌面之後。期限已過時不改變。
+     * 將同時播放的呈現時間軸延長到 [endGameTime]，已有更晚結束時間時保留原值。不影響整桌忙碌判定，也不需要存檔。
+     *
+     * @param endGameTime 新的絕對遊戲時間期限。
+     */
+    @MahjongCraftPlatformApi
+    @JvmSynthetic
+    fun extendConcurrentPresentationUntil(endGameTime: Long) {
+        if (endGameTime > concurrentPresentationUntilGameTime) concurrentPresentationUntilGameTime = endGameTime
+    }
+
+    /**
+     * 收回呈現時間軸：桌上的演出已被清除時呼叫，例如重建桌面之後。期限已過時不改變。
      *
      * @param currentGameTime 目前的絕對遊戲時間。
      */
     @MahjongCraftPlatformApi
     @JvmSynthetic
     fun endPresentations(currentGameTime: Long) {
+        concurrentPresentationUntilGameTime = minOf(concurrentPresentationUntilGameTime, currentGameTime)
         if (presentationBusyUntilGameTime <= currentGameTime && continuingWinPresentationBusyUntilGameTime <= currentGameTime) return
         presentationBusyUntilGameTime = minOf(presentationBusyUntilGameTime, currentGameTime)
         continuingWinPresentationBusyUntilGameTime = minOf(continuingWinPresentationBusyUntilGameTime, currentGameTime)

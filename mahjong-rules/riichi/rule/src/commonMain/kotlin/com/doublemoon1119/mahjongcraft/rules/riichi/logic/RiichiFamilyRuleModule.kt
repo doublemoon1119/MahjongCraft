@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RIICHI_GAME_ACTION
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardPile
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiWallProgress
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiFamilyRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.riichiDeclarationEffect
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiNagashiManganResolution
@@ -51,6 +52,9 @@ interface RiichiFamilyRuleModule<T : RiichiFamilyRuleConfig> : MahjongRuleModule
         tableState: TableState,
         notenDeclaredPlayerIds: Set<Uuid>,
     ): ExhaustiveDrawSettlementResult
+
+    /** 寶牌指示牌：開局一張，加上每次開槓各一張。 */
+    override fun maxFaceUpWallTileCount(): Int = RiichiWallProgress.MAX_DORA_INDICATOR_COUNT
 
     /** 立直宣告與附帶捨牌的規則效果：扣一根立直棒，並記錄立直牌與一發資格。 */
     override fun declarationDiscardPolicy(): DeclarationDiscardPolicy = DeclarationDiscardPolicy { tableState, player, action, discardResult ->

@@ -8,6 +8,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterC
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.flowClientModule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlDisplayResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlSettingsOpener
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlStatusHudClicks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlStatusHudRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.ClientAutomaticControlCommandService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.ClientAutomaticControlRequestPacketSender
@@ -38,6 +40,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.que
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.ClientHistoryChatEntryStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.ClientHistoryQueryCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.ClientHistoryQuerySettings
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.ClientHistoryRequestGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.HistoryArchiveStatusPacketSender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.HistoryArchiveStatusSender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.HistoryArchiveStatusTransport
@@ -51,6 +54,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.Shad
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerProfileResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorIconResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomConfigScreenCommand
@@ -70,6 +74,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.Latest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.MatchingTileHighlightController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.TileLabelCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.time.PauseAwareClientMonotonicClock
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.time.RealTimeClientMonotonicClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.ClientDisplayConfirmationObservers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.LoaderPlatform
 import kotlinx.coroutines.CoroutineDispatcher
@@ -99,6 +104,7 @@ val modClientModule = module {
         )
     }
     single<AutomaticControlCommand>()
+    single<AutomaticControlStatusHudClicks>()
     single<ClientAutoSortHandPreferencePacketSender>() bind ClientAutoSortHandPreferenceSender::class
     single<ClientAutomaticControlRequestPacketSender>() bind ClientAutomaticControlRequestSender::class
 
@@ -109,7 +115,7 @@ val modClientModule = module {
     single<ClientThreadCoroutineDispatcher>() bind CoroutineDispatcher::class
 
     single<ClientConfigCommand>()
-    single<MahjongClientConfigScreenController>()
+    single<MahjongClientConfigScreenController>() bind AutomaticControlSettingsOpener::class
     single<HandbookScreenCommand>()
     single<MahjongHandbookScreenController>()
     single<GuideScreenCommand>()
@@ -130,6 +136,15 @@ val modClientModule = module {
     single<HistoryQueryPacketSender>() bind HistoryQuerySender::class
     single<HistoryScreenCommand>()
     single<HistoryParticipantPresentationResolver>()
+    single {
+        val transport = get<HistoryQueryTransport>()
+        val clock = get<RealTimeClientMonotonicClock>()
+        ClientHistoryRequestGate(
+            minimumInterval = { transport.minimumInterval.value },
+            now = clock::now,
+            sessionRevision = { transport.sessionRevision.value },
+        )
+    }
     single<HistoryScreenController>()
 
     single<ClientPlayerDisplayNameResolver>()
@@ -147,12 +162,14 @@ val modClientModule = module {
     single<ClientTablePropPreviews>()
     single<PlayerPortraitRenderer>()
     single<PublicPlayerIndicatorTextResolver>()
+    single { PublicPlayerIndicatorIconResolver(displays = get(), tableProps = get()) }
 
     single<RoomConfigScreenCommand>()
 
     single<ClientAutomaticControlStateStore>()
     // 客戶端的計時一律使用這個時鐘；伺服器的 tick 時鐘屬於每個存檔，連到專用伺服器時客戶端程序也沒有它。
     single<PauseAwareClientMonotonicClock>() bind MonotonicClock::class
+    single<RealTimeClientMonotonicClock>()
     single<AiCharacterClientStateStore>()
     single<ClientMahjongStateStore>()
     single<ClientTableSpaceObstructionStore>()

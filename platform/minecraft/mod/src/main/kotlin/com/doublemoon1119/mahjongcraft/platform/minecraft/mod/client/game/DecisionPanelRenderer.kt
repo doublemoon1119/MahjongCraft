@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CardBac
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ClaimedTileMarker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.HorizontalScrollbar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.wrapLinesBalanced
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.TileFaceRangeSeparator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftHudKeys
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
@@ -56,7 +57,10 @@ internal fun decisionPanelContent(
 )
 
 /**
- * 依觸發玩家與動作建立本地化提示。沒有來源玩家的摸牌使用自摸牌句型。
+ * 依觸發玩家與動作建立本地化提示。
+ *
+ * - 規則選擇步驟有登記名稱時，顯示步驟名稱。
+ * - 沒有來源玩家的摸牌使用自摸牌句型。
  *
  * @param prompt 目前權威決策提示。
  * @param texts 動作文字解析器。
@@ -68,6 +72,7 @@ private fun decisionTriggerText(
     texts: DecisionTextResolver,
     resolvePlayerName: (String) -> String,
 ): Component? {
+    prompt.ruleDecision?.let { texts.ruleDecisionStepName(it.stepId) }?.let { return it }
     val playerId = prompt.triggerPlayerId
         ?: return if (prompt.triggerTileAssetKey != null) Component.translatable(MinecraftHudKeys.TRIGGER_SELF_DRAW) else null
     val playerName = prompt.triggerPlayerName ?: resolvePlayerName(playerId)
@@ -256,6 +261,12 @@ private fun GuiGraphics.drawDecisionCard(
         placement.y + placement.height,
         if (hovered) CardBackground.HOVER_COLOR else CardBackground.COLOR,
     )
+    entry.previewTileRange?.let { range ->
+        val (first, separator, last) = layout.previewTilePlacements(placement, card.previewTileCount, card)
+        drawTile(range.firstAssetKey, first.x, first.y)
+        TileFaceRangeSeparator.renderGui(this, separator.x, separator.y, separator.width, separator.height, TILE_RANGE_SEPARATOR_SCALE)
+        drawTile(range.lastAssetKey, last.x, last.y)
+    }
     val tiles = entry.previewTileAssetKeys
     layout.previewTilePlacements(placement, tiles.size, card).forEachIndexed { index, tile ->
         drawTile(tiles[index], tile.x, tile.y)
@@ -314,3 +325,6 @@ private const val CARD_BODY_COLOR = 0xDDDDDD
 
 /** 按鈕旁補充提示的淡色文字。 */
 private const val CARD_HINT_COLOR = 0x999999
+
+/** 卡片內牌面範圍的波浪圖放大倍數，與預覽牌面的大小相稱。 */
+private const val TILE_RANGE_SEPARATOR_SCALE = 2

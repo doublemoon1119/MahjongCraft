@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetai
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuantity
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryPaymentReasonDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayFactDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayTransactionDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsDto
@@ -15,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryWinDetailQ
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryWinDetailValueDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.RuleDecisionTimingDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
+import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInMatchEndReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
@@ -30,10 +32,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionD
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryReplayMarkerClassifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryTileSetAsideDisplayRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement.SettlementPaymentBreakdown
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundOutcomeDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.detailTextFormatter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.RuleWordingRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.minecraftAbortReasonTranslationKey
 import net.minecraft.ChatFormatting
@@ -51,6 +56,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInG
  * @property ruleDecisionNames 規則選擇選項的顯示名稱來源。
  * @property setAsideDisplays 移出牌區標題與換牌用語來源。
  * @property ruleWordings 依規則選擇共用文字說法的來源。
+ * @property indicatorTexts 規則自訂的玩家結算狀態與收付原因的文字來源。
  */
 internal class HistoryRoundEventPresenter(
     private val actionVocabulary: GameActionVocabularyRegistry,
@@ -59,6 +65,7 @@ internal class HistoryRoundEventPresenter(
     private val ruleDecisionNames: RuleDecisionDisplayNameRegistry,
     private val setAsideDisplays: HistoryTileSetAsideDisplayRegistry,
     private val ruleWordings: RuleWordingRegistry,
+    private val indicatorTexts: PublicPlayerIndicatorTextResolver,
 ) {
     /** 回放標記分類，與事件文字共用同一份動作用語。 */
     private val markerClassifier = HistoryReplayMarkerClassifier(actionVocabulary)
@@ -201,15 +208,21 @@ internal class HistoryRoundEventPresenter(
                 text = when {
                     potDeposit > 0 -> Component.translatable(
                         MinecraftHistoryScreenKeys.ROUND_ACTION_SCORED_POT_DEPOSIT,
+                        indicatorTexts.resolve(PublicPlayerIndicator(reasonId)).first,
                         actionText(ruleId, actionType, extensionTypeId),
                         potDeposit,
                     )
                     potDeposit < 0 -> Component.translatable(
                         MinecraftHistoryScreenKeys.ROUND_ACTION_SCORED_POT_WITHDRAWAL,
+                        indicatorTexts.resolve(PublicPlayerIndicator(reasonId)).first,
                         actionText(ruleId, actionType, extensionTypeId),
                         -potDeposit.toLong(),
                     )
-                    else -> Component.translatable(MinecraftHistoryScreenKeys.ROUND_ACTION_SCORED, actionText(ruleId, actionType, extensionTypeId))
+                    else -> Component.translatable(
+                        MinecraftHistoryScreenKeys.ROUND_ACTION_SCORED,
+                        indicatorTexts.resolve(PublicPlayerIndicator(reasonId)).first,
+                        actionText(ruleId, actionType, extensionTypeId),
+                    )
                 },
                 actorSeat = actorSeat,
                 directTiles = emptyList(),
@@ -234,6 +247,7 @@ internal class HistoryRoundEventPresenter(
                 source = this,
                 text = choiceLabelKey(ruleId, this)?.let(Component::translatable)
                     ?: replacementStartText(ruleId).takeIf { typeKey == HistoryFactTypeKeys.RULE_DECISION_STARTED && stepKey() in replacementSteps }
+                    ?: namedStepText(this)
                     ?: Component.translatable(
                         MinecraftHistoryScreenKeys.RULE_DECISION,
                         Component.translatable(MinecraftHistoryScreenKeys.RULE_DECISION_STEP, stepIndex + 1),
@@ -274,14 +288,14 @@ internal class HistoryRoundEventPresenter(
                     HistoryFactTypeKeys.MATCH_COMPLETED -> Component.translatable(MinecraftHistoryScreenKeys.ROUND_MATCH_COMPLETION, outcome?.let { outcomeText(it.reasonId, ruleId) } ?: Component.translatable(MinecraftHistoryScreenKeys.ROUND_OUTCOME_OTHER))
                     HistoryFactTypeKeys.MATCH_ABORTED -> Component.translatable(MinecraftHistoryScreenKeys.ROUND_MATCH_ABORTED, outcome?.let { outcomeText(it.reasonId, ruleId) } ?: Component.translatable(MinecraftHistoryScreenKeys.ROUND_OUTCOME_OTHER))
                     HistoryFactTypeKeys.WIN_SETTLED -> Component.translatable(MinecraftHistoryScreenKeys.ROUND_WIN_SETTLEMENT, outcome?.let { outcomeText(it.reasonId, ruleId) } ?: Component.translatable(MinecraftHistoryScreenKeys.ROUND_OUTCOME_OTHER))
-                    else -> Component.translatable(MinecraftHistoryScreenKeys.ROUND_COMPLETION, outcome?.let { outcomeText(it.reasonId, ruleId) } ?: Component.translatable(MinecraftHistoryScreenKeys.ROUND_OUTCOME_OTHER), outcome?.classification?.let(::classificationText) ?: "—")
+                    else -> completionText(outcome, ruleId)
                 },
                 actorSeat = null,
                 directTiles = emptyList(),
                 revealedTiles = emptyList(),
                 outcome = outcome
                     ?.takeUnless { typeKey == HistoryFactTypeKeys.MATCH_ABORTED }
-                    ?.let { result -> result.toPresentation(identitySeats, outcomeText(result.reasonId, ruleId)) },
+                    ?.let { result -> result.toPresentation(identitySeats, completionOutcomeText(result, ruleId)) },
             )
             is HistoryReplayFactDto.RuleEffect -> HistoryFactPresentation(
                 source = this,
@@ -310,7 +324,7 @@ internal class HistoryRoundEventPresenter(
     private fun HistoryReplayFactDto.identifiers(): List<String> = (
         listOf(typeKey) + when (this) {
             is HistoryReplayFactDto.KnownAction -> listOfNotNull(actionType, extensionTypeId)
-            is HistoryReplayFactDto.ActionScored -> listOfNotNull(actionType, extensionTypeId)
+            is HistoryReplayFactDto.ActionScored -> listOfNotNull(actionType, extensionTypeId, reasonId)
             is HistoryReplayFactDto.Reaction -> listOfNotNull(actionType)
             is HistoryReplayFactDto.RuleDecision -> listOfNotNull(stepId, optionId, nextStepId)
             is HistoryReplayFactDto.TileReplacementRound -> emptyList()
@@ -338,6 +352,26 @@ internal class HistoryRoundEventPresenter(
     )
 
     /**
+     * 以規則登記的步驟名稱描述規則選擇狀態，例如「開始換三張」「換三張完成，接著定缺」。規則替步驟登記了完成文字時，
+     * 自動完成那一筆直接用該文字，例如「和牌後繼續本局」。
+     *
+     * @param fact 規則選擇事實。
+     * @return 本地化文字。規則沒有登記這個步驟的名稱，或事實種類未知時為 null。
+     */
+    private fun namedStepText(fact: HistoryReplayFactDto.RuleDecision): Component? {
+        val stepName = ruleDecisionNames.find(fact.stepId)?.let(Component::translatable) ?: return null
+        return when (fact.typeKey) {
+            HistoryFactTypeKeys.RULE_DECISION_STARTED -> Component.translatable(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_STARTED, stepName)
+            HistoryFactTypeKeys.RULE_DECISION_SUBMITTED -> Component.translatable(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_SUBMITTED, stepName)
+            HistoryFactTypeKeys.RULE_DECISION_AUTOMATIC_RESOLVED -> fact.nextStepId?.let(ruleDecisionNames::find)
+                ?.let { next -> Component.translatable(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_NEXT, stepName, Component.translatable(next)) }
+                ?: ruleDecisionNames.findHistoryCompleted(fact.stepId)?.let(Component::translatable)
+                ?: Component.translatable(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_COMPLETED, stepName)
+            else -> null
+        }
+    }
+
+    /**
      * 依記錄種類描述規則選擇狀態，不將尚未開始推進的事件誤判為準備完成。
      *
      * @param typeKey 保存的規則選擇事實種類。
@@ -363,6 +397,7 @@ internal class HistoryRoundEventPresenter(
         when (classification) {
             RoundCompletionClassification.WIN.name -> MinecraftHistoryScreenKeys.ROUND_CLASSIFICATION_WIN
             RoundCompletionClassification.EXHAUSTIVE_DRAW.name -> MinecraftHistoryScreenKeys.ROUND_CLASSIFICATION_EXHAUSTIVE_DRAW
+            RoundCompletionClassification.WALL_EXHAUSTED_AFTER_WINS.name -> MinecraftHistoryScreenKeys.ROUND_CLASSIFICATION_WALL_EXHAUSTED_AFTER_WINS
             RoundCompletionClassification.ABORTIVE_DRAW.name -> MinecraftHistoryScreenKeys.ROUND_CLASSIFICATION_ABORTIVE_DRAW
             RoundCompletionClassification.EXTENSION.name -> MinecraftHistoryScreenKeys.ROUND_CLASSIFICATION_EXTENSION
             RoundCompletionClassification.FORCED_END.name -> MinecraftHistoryScreenKeys.ROUND_CLASSIFICATION_FORCED_END
@@ -394,15 +429,36 @@ internal class HistoryRoundEventPresenter(
      */
     fun settlementStatusText(outcome: HistoryOutcomePresentation, row: HistoryOutcomeRowPresentation): Component? {
         val labels = outcome.reasonId
-            .takeIf { outcome.classification == RoundCompletionClassification.EXHAUSTIVE_DRAW.name }
+            .takeIf { outcome.classification in WALL_EXHAUSTION_CLASSIFICATIONS }
             ?.let(exhaustiveDrawReasons::findSettlementStatusLabels)
         return when {
+            row.statusId != null -> indicatorTexts.resolve(PublicPlayerIndicator(row.statusId)).let { (text, argb) ->
+                text.copy().withStyle { it.withColor(argb and 0xFFFFFF) }
+            }
+            // 先前已和牌而離場的玩家（例如血流成河）不參與流局查驗，不標聽牌與否。
+            labels != null && row.seatIndex in outcome.earlierWinnerSeats -> null
             labels != null -> Component.translatable(
                 if (row.beneficiary) labels.beneficiaryTranslationKey else labels.othersTranslationKey,
             ).withStyle { it.withColor(0xFFE08A) }
             row.beneficiary -> Component.translatable(MinecraftHistoryScreenKeys.ROUND_BENEFICIARY)
             else -> null
         }
+    }
+
+    /**
+     * 玩家這次因各原因收付的分數，每項一行，與結算面板的明細相同，例如「• 查大叫 −16」與「• 退槓錢 +4」。
+     *
+     * - 依規則的結算順序排列。
+     * - 同一原因、同方向的多筆合成一行，原因名稱後標出筆數，例如整局合計時兩次和牌的收入。
+     *
+     * @param reasons 依結算順序排列的原因與金額。
+     * @return 每項一行。沒有原因時為空。
+     */
+    fun paymentReasonLines(reasons: List<HistoryPaymentReasonDto>): List<Component> = SettlementPaymentBreakdown.mergedReasons(reasons.map { it.reasonId to it.amount }).map { merged ->
+        val (label, argb) = indicatorTexts.resolve(PublicPlayerIndicator(merged.reasonId))
+        val line = HistoryCardStyle.SEAT_LINE_BULLET.copy().append(label.copy().withStyle { it.withColor(argb and 0xFFFFFF) })
+        if (merged.count > 1) line.append(" ×${merged.count}")
+        line.append(" ").append(scoreChangeText(merged.amount))
     }
 
     /**
@@ -504,6 +560,41 @@ internal class HistoryRoundEventPresenter(
         val translationKey = actionVocabulary.find(ruleId, actionId)?.labelKey
             ?: exhaustiveDrawReasons.find(actionId)
         return Component.translatable(translationKey ?: MinecraftHistoryScreenKeys.ROUND_ACTION_OTHER)
+    }
+
+    /**
+     * 單局完成事件的文字。有人胡過後牌牆摸完只列原因，分類由結果卡片列出；其他結束方式同時列出原因與分類。
+     *
+     * @param outcome 單局結果。沒有時為 null。
+     * @param ruleId 對局採用的規則 ID。
+     * @return 事件文字。
+     */
+    private fun completionText(outcome: HistoryRoundOutcomeDto?, ruleId: String?): Component = when {
+        outcome == null -> Component.translatable(
+            MinecraftHistoryScreenKeys.ROUND_COMPLETION,
+            Component.translatable(MinecraftHistoryScreenKeys.ROUND_OUTCOME_OTHER),
+            "—",
+        )
+        outcome.classification == RoundCompletionClassification.WALL_EXHAUSTED_AFTER_WINS.name ->
+            Component.translatable(MinecraftHistoryScreenKeys.ROUND_COMPLETION_REASON_ONLY, completionOutcomeText(outcome, ruleId))
+        else -> Component.translatable(
+            MinecraftHistoryScreenKeys.ROUND_COMPLETION,
+            completionOutcomeText(outcome, ruleId),
+            outcome.classification?.let(::classificationText) ?: "—",
+        )
+    }
+
+    /**
+     * 局完成的結果文字：胡牌後摸完牌牆時固定為「牌牆摸完」，其餘依結算原因，見 [outcomeText]。
+     *
+     * @param outcome 保存的結算結果。
+     * @param ruleId 對局規則模組 ID。
+     * @return 結果顯示文字。
+     */
+    private fun completionOutcomeText(outcome: HistoryRoundOutcomeDto, ruleId: String?): Component = if (outcome.classification == RoundCompletionClassification.WALL_EXHAUSTED_AFTER_WINS.name) {
+        Component.translatable(MinecraftMessageKeys.ROUND_OUTCOME_WALL_EXHAUSTED)
+    } else {
+        outcomeText(outcome.reasonId, ruleId)
     }
 
     /**
@@ -653,7 +744,7 @@ private data class RuleDecisionStepKey(
  * @property transitionDirective 保存的下一任莊家類型 ID。缺少時為 null。
  * @property nextDealerSeat 規則指定的下一任莊家座位。其他類型或缺少時為 null。
  * @property rows 身分與結算涉及的玩家列。缺少分數時仍保留玩家及角色資訊。
- * @property hasEarlierWinSettlement 同局先前已有獨立和牌結算記錄，不將後續摘要誤標為缺少明細。
+ * @property earlierWinnerSeats 同局先前獨立和牌結算的贏家座位。有贏家時不將後續摘要誤標為缺少明細。
  */
 internal data class HistoryOutcomePresentation(
     val reasonId: String,
@@ -662,7 +753,7 @@ internal data class HistoryOutcomePresentation(
     val transitionDirective: String?,
     val nextDealerSeat: Int?,
     val rows: List<HistoryOutcomeRowPresentation>,
-    val hasEarlierWinSettlement: Boolean = false,
+    val earlierWinnerSeats: List<Int> = emptyList(),
 )
 
 /**
@@ -674,6 +765,8 @@ internal data class HistoryOutcomePresentation(
  * @property responsible 是否屬於結算責任玩家。
  * @property scoreChange 該筆交易的權威分數差。缺少可信的前後資料時為 null。
  * @property detailFields 該玩家已保存的和牌明細。缺少時為空，不重新計分。
+ * @property statusId 規則自訂的玩家結算狀態。沒有時為 null，改依受益與否顯示。
+ * @property paymentReasons 玩家因各原因收付的分數，依規則的結算順序排列。
  */
 internal data class HistoryOutcomeRowPresentation(
     val seatIndex: Int,
@@ -682,6 +775,8 @@ internal data class HistoryOutcomeRowPresentation(
     val responsible: Boolean,
     val scoreChange: Int? = null,
     val detailFields: List<HistoryWinDetailFieldDto> = emptyList(),
+    val statusId: String? = null,
+    val paymentReasons: List<HistoryPaymentReasonDto> = emptyList(),
 )
 
 /**
@@ -710,7 +805,15 @@ private fun HistoryRoundOutcomeDto.toPresentation(identitySeats: List<Int>, reas
             responsible = seat in responsibleSeats,
             scoreChange = scoreChangesBySeat[seat],
             detailFields = winnerDetails.firstOrNull { it.seatIndex == seat }?.detailFields.orEmpty(),
+            statusId = settlementStatusIdsBySeat[seat],
+            paymentReasons = paymentReasonsBySeat[seat].orEmpty(),
         )
     },
-    hasEarlierWinSettlement = hasEarlierWinSettlement,
+    earlierWinnerSeats = earlierWinnerSeats,
+)
+
+/** 牌牆摸完時結束本局的保存分類名稱，兩者的玩家結算身分都照流局原因的用語顯示。 */
+private val WALL_EXHAUSTION_CLASSIFICATIONS = setOf(
+    RoundCompletionClassification.EXHAUSTIVE_DRAW.name,
+    RoundCompletionClassification.WALL_EXHAUSTED_AFTER_WINS.name,
 )

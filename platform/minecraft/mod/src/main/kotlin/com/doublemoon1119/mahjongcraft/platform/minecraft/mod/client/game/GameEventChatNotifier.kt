@@ -71,7 +71,7 @@ fun buildRoundResultChatMessage(
 }
 
 /**
- * 結算結果的顯示文字：自摸與榮和使用規則的動作名稱，強制結束本局使用固定名稱。其他結果依序查規則的動作用語（例如九種九牌）、
+ * 結算結果的顯示文字：有人胡牌後摸完牌牆時固定為「牌牆摸完」。自摸與榮和使用規則的動作名稱，強制結束本局使用固定名稱。其他結果依序查規則的動作用語（例如九種九牌）、
  * 特殊結果名稱與流局原因名稱，都沒有登記時流局退回通用流局文字、和牌顯示結果 ID。
  *
  * @param result 欲顯示的權威結算結果。
@@ -81,6 +81,25 @@ fun buildRoundResultChatMessage(
  * @return 本地化結果名稱。未知和牌結果使用原始識別碼。
  */
 private fun roundOutcomeText(
+    result: RoundResultPayloadDto,
+    actionVocabularyRegistry: GameActionVocabularyRegistry,
+    roundOutcomeDisplayNameRegistry: RoundOutcomeDisplayNameRegistry,
+    exhaustiveDrawReasonDisplayNameRegistry: ExhaustiveDrawReasonDisplayNameRegistry,
+): Component = when {
+    result.kind == RoundResultKindDto.WALL_EXHAUSTED_AFTER_WINS -> Component.translatable(MinecraftMessageKeys.ROUND_OUTCOME_WALL_EXHAUSTED)
+    else -> standardRoundOutcomeText(result, actionVocabularyRegistry, roundOutcomeDisplayNameRegistry, exhaustiveDrawReasonDisplayNameRegistry)
+}
+
+/**
+ * 一般結算結果的顯示文字，見 [roundOutcomeText]。
+ *
+ * @param result 欲顯示的權威結算結果。
+ * @param actionVocabularyRegistry 規則專屬動作用語。
+ * @param roundOutcomeDisplayNameRegistry 特殊結算結果的顯示名稱。
+ * @param exhaustiveDrawReasonDisplayNameRegistry 流局原因的顯示名稱。
+ * @return 本地化結果名稱。未知和牌結果使用原始識別碼。
+ */
+private fun standardRoundOutcomeText(
     result: RoundResultPayloadDto,
     actionVocabularyRegistry: GameActionVocabularyRegistry,
     roundOutcomeDisplayNameRegistry: RoundOutcomeDisplayNameRegistry,
@@ -95,7 +114,7 @@ private fun roundOutcomeText(
             ?: exhaustiveDrawReasonDisplayNameRegistry.find(result.outcomeId)
         )?.let(Component::translatable)
         ?: when (result.kind) {
-            RoundResultKindDto.DRAW -> Component.translatable(MinecraftMessageKeys.GAME_ACTION_EXHAUSTIVE_DRAW)
+            RoundResultKindDto.DRAW, RoundResultKindDto.WALL_EXHAUSTED_AFTER_WINS -> Component.translatable(MinecraftMessageKeys.GAME_ACTION_EXHAUSTIVE_DRAW)
             RoundResultKindDto.WIN -> Component.literal(result.outcomeId)
         }
 }

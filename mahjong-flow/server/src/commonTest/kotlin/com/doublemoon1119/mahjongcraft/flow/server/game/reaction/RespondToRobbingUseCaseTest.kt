@@ -230,6 +230,7 @@ class RespondToRobbingUseCaseTest {
         val newState = fixtures.gameRepo.getTableState(gameId)!!
         assertNull(newState.pendingRobbingReaction)
         assertEquals(TurnPhase.RoundOver(RoundConclusion.Win(setOf(robberId))), newState.turnPhase)
+        assertEquals(assertNotNull(captured).settlement, fixtures.gameRepo.getGame(gameId)?.concludedWinSettlement, "The robbing ron write keeps its settlement.")
 
         val winner = newState.players.first { it.id == robberId }
         assertTrue(winner.score > 0, "Winner should have gained points.")

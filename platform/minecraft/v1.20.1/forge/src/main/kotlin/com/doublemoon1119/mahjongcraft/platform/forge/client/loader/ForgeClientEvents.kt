@@ -9,6 +9,7 @@ import net.minecraft.client.Camera
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.client.renderer.MultiBufferSource
@@ -32,6 +33,7 @@ import net.minecraftforge.client.event.RegisterGuiOverlaysEvent
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent
 import net.minecraftforge.client.event.RegisterShadersEvent
 import net.minecraftforge.client.event.RenderLevelStageEvent
+import net.minecraftforge.client.event.ScreenEvent
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay
 import net.minecraftforge.common.MinecraftForge
 import net.minecraftforge.event.TickEvent
@@ -170,6 +172,16 @@ object ForgeClientEvents : ClientEvents {
     /** Forge 不以原版 `Gui.render` 繪製遊戲畫面，改以排在聊天欄下面的疊加層提供這個時間點。 */
     override fun onHudRenderBeforeChat(listener: (GuiGraphics) -> Unit) {
         pendingHudBeforeChat += listener
+    }
+
+    override fun onScreenMouseClick(listener: (Screen, Double, Double, Int) -> Boolean) {
+        listen<ScreenEvent.MouseButtonPressed.Pre> { event ->
+            if (listener(event.screen, event.mouseX, event.mouseY, event.button)) event.isCanceled = true
+        }
+    }
+
+    override fun onScreenRenderAfter(listener: (Screen, GuiGraphics, Int, Int) -> Unit) {
+        listen<ScreenEvent.Render.Post> { event -> listener(event.screen, event.guiGraphics, event.mouseX, event.mouseY) }
     }
 
     /** 以畫完方塊實體的階段作為除錯線條之前的時間點。線條寫入用戶端共用的緩衝區，由原版在之後送出。 */

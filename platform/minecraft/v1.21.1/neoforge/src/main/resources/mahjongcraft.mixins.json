@@ -4,9 +4,14 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "CapeLayerMixin",
+    "ChatScreenAccessor",
+    "CommandSuggestionsMixin",
     "GameRendererMixin",
+    "EntityPreviewPoseMixin",
     "EntityRenderDispatcherMixin",
+    "LivingEntityPreviewPoseMixin",
     "LivingEntityRendererMixin",
+    "LocalPlayerPreviewPoseMixin",
     "PlayerModelAccessor"
   ],
   "injectors": {

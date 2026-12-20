@@ -1,10 +1,13 @@
 package com.doublemoon1119.mahjongcraft.flow.server.state
 
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStep
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTileAudience
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTilePresentation
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.HistoryTilePresentationResolver
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.presentedStepsHistoryDraft
 import com.doublemoon1119.mahjongcraft.flow.server.state.result.openGame
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
@@ -57,6 +60,49 @@ class AuthoritativeStateStoreTilePresentationTest {
         val change = assertIs<HistoryFact.TilePresentationChanged>(facts[changeIndex])
         assertEquals(mapOf(drawnTile.id to presentation(TilePose.UPRIGHT)), change.presentations)
         assertIs<HistoryFact.TableChanged>(facts[changeIndex + 1])
+    }
+
+    /** 分兩段呈現的交易：分段呈現排在語意事實之後、牌張呈現之前，每段帶相對前一段的呈現變化與整理手牌的玩家。 */
+    @Test
+    fun `presented steps record each frame with its presentation changes`() = runTest {
+        val store = AuthoritativeStateStore(historyRecordingEnabled = true, tilePresentationResolver = WallAndHandResolver)
+        val wallTiles = List(3) { FakeIdentifiedTileFactory.create(Tile.Honor.East) }
+        val before = FakeTableStateFactory.create(
+            players = listOf(FakeMahjongPlayerFactory.create(hand = Hand())),
+            tileWall = TileWall(wallTiles),
+        )
+        val drawn = before.tileWall.draw()
+        val drawnTile = checkNotNull(drawn.tile)
+        val playerId = before.players.single().id
+        val middle = before.copy(tileWall = drawn.wall, players = before.players.map { it.copy(hand = Hand(lastDrawn = drawnTile)) }, turnPhase = TurnPhase.AwaitingAction)
+        val after = middle.copy(players = middle.players.map { it.copy(hand = Hand(tiles = listOf(drawnTile))) }, turnPhase = TurnPhase.AwaitingAction)
+        val game = store.openGame(before)
+        val steps = listOf(TableStep(middle, emptyList()), TableStep(after, listOf(TableStepEvent.HandsSorted(setOf(playerId)))))
+
+        store.update { state ->
+            AuthoritativeStateUpdate(
+                state = state.copy(games = state.games + (game.id to game.copy(tableState = after))),
+                result = Unit,
+                historyDraftsByVenueId = mapOf(game.id to listOfNotNull(HistoryEventDraft(null, HistoryFact.ReturnedToRoom), presentedStepsHistoryDraft(before, after, steps))),
+            )
+        }
+
+        val facts = store.snapshot().historyRecordingState.pendingEvents.map { it.fact }
+        val stepsIndex = facts.indexOfFirst { it is HistoryFact.TableStepsPresented }
+        val presented = assertIs<HistoryFact.TableStepsPresented>(facts[stepsIndex])
+        assertIs<HistoryFact.ReturnedToRoom>(facts[stepsIndex - 1])
+        assertIs<HistoryFact.TilePresentationChanged>(facts[stepsIndex + 1])
+        assertEquals(listOf(mapOf(drawnTile.id to presentation(TilePose.UPRIGHT)), emptyMap()), presented.frames.map { it.presentations })
+        assertEquals(listOf(emptySet(), setOf(playerId)), presented.frames.map { it.sortedPlayerIds })
+    }
+
+    /** 只有一段而且就是交易後的桌況時不記錄分段呈現。 */
+    @Test
+    fun `a single step that equals the result is not recorded`() {
+        val before = FakeTableStateFactory.create()
+        val after = before.copy(turnPhase = TurnPhase.AwaitingAction)
+
+        assertEquals(null, presentedStepsHistoryDraft(before, after, listOf(TableStep(after, emptyList()))))
     }
 
     /** 牌山的牌背面朝上、手牌直立的測試解算器。 */

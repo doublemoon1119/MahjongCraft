@@ -93,7 +93,7 @@ internal sealed interface HistoryBrowseIntent {
          * @param requestId 傳輸配對鍵。
          * @return 牌面要求。
          */
-        fun request(requestId: String = ""): HistoryRoundStateRequestDto = HistoryRoundStateRequestDto(requestId, matchId, query.scope, roundNumber, position, count = 1)
+        fun request(requestId: String = ""): HistoryRoundStateRequestDto = HistoryRoundStateRequestDto(requestId, matchId, query.scope, roundNumber, position, count = 1, includeStepFrames = true)
     }
 
     /**
@@ -120,7 +120,7 @@ internal sealed interface HistoryBrowseIntent {
          * @param requestId 傳輸配對鍵。
          * @return 連續牌面要求。
          */
-        fun request(requestId: String = ""): HistoryRoundStateRequestDto = HistoryRoundStateRequestDto(requestId, matchId, query.scope, roundNumber, HistoryReplayBuffer.positionOf(start), count)
+        fun request(requestId: String = ""): HistoryRoundStateRequestDto = HistoryRoundStateRequestDto(requestId, matchId, query.scope, roundNumber, HistoryReplayBuffer.positionOf(start), count, includeStepFrames = true)
     }
 
     /**

@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.ai.expectation
 
 import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.RegisteredAiStrategyServices
+import com.doublemoon1119.mahjongcraft.ai.RuleDecisionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.api.expectation.v0.ExpectationParameters
 import com.doublemoon1119.mahjongcraft.ai.api.expectation.v0.InformationLevel
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.AiDecisionContext
@@ -61,6 +62,7 @@ internal object ExpectationFixtures {
         moduleRegistry = moduleRegistry,
         extensionActionRegistry = extensionRegistry,
         opponentModelRegistry = opponentModelRegistry,
+        ruleDecisionAiRegistry = RuleDecisionAiRegistry(),
     )
 
     /**

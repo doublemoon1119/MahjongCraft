@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryStepFrame
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryFactTypeKeys
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.hasPendingReaction
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto
@@ -10,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayIden
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayMeldDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayPlayerIdentityDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayPlayerStateDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayStepFrameDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayTileAreaDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayTransactionDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayWinningHandDto
@@ -172,25 +174,26 @@ class HistoryRoundResponseValidatorTest {
         assertEquals(HistoryRoundValidationError.SEAT_INDEX_INVALID, assertIs<HistoryRoundValidationResult.Invalid>(validate(choice(seat = 1))).reason)
     }
 
-    /** 動作即時收付的行為者或增減座位不存在時拒絕事件頁。 */
+    /** 動作即時收付的行為者或增減座位不存在、或收付原因不是命名空間識別碼時拒絕事件頁。 */
     @Test
     fun `action scored facts must reference existing seats`() {
         val request = HistoryRoundEventsRequestDto("request", TEST_MATCH_ID, roundNumber = 1, scope = HistoryQueryScopeDto.OWN, startTransactionIndex = 0, limit = 20)
         val facts = mapOf(
-            HistoryReplayFactDto.ActionScored(HistoryFactTypeKeys.ACTION_SCORED, 0, "kan", null, mapOf(0 to 1000), -1000) to true,
-            HistoryReplayFactDto.ActionScored(HistoryFactTypeKeys.ACTION_SCORED, 3, "kan", null, mapOf(0 to 1000), -1000) to false,
-            HistoryReplayFactDto.ActionScored(HistoryFactTypeKeys.ACTION_SCORED, 0, "kan", null, mapOf(3 to 1000), -1000) to false,
+            HistoryReplayFactDto.ActionScored(HistoryFactTypeKeys.ACTION_SCORED, 0, "kan", null, "test:payment", mapOf(0 to 1000), -1000) to null,
+            HistoryReplayFactDto.ActionScored(HistoryFactTypeKeys.ACTION_SCORED, 3, "kan", null, "test:payment", mapOf(0 to 1000), -1000) to HistoryRoundValidationError.SEAT_INDEX_INVALID,
+            HistoryReplayFactDto.ActionScored(HistoryFactTypeKeys.ACTION_SCORED, 0, "kan", null, "test:payment", mapOf(3 to 1000), -1000) to HistoryRoundValidationError.SEAT_INDEX_INVALID,
+            HistoryReplayFactDto.ActionScored(HistoryFactTypeKeys.ACTION_SCORED, 0, "kan", null, "payment", mapOf(0 to 1000), -1000) to HistoryRoundValidationError.CONTENT_MISMATCH,
         )
-        facts.forEach { (fact, valid) ->
+        facts.forEach { (fact, expectedError) ->
             val result = HistoryRoundResponseValidator.validateEvents(
                 request = request,
                 response = HistoryRoundEventsResponseDto("request", TEST_MATCH_ID, 1, 0, events(fact = fact), errorCode = null),
             )
 
-            if (valid) {
+            if (expectedError == null) {
                 assertIs<HistoryRoundValidationResult.Success<*>>(result)
             } else {
-                assertEquals(HistoryRoundValidationError.SEAT_INDEX_INVALID, assertIs<HistoryRoundValidationResult.Invalid>(result).reason)
+                assertEquals(expectedError, assertIs<HistoryRoundValidationResult.Invalid>(result).reason)
             }
         }
     }
@@ -229,7 +232,7 @@ class HistoryRoundResponseValidatorTest {
     @Test
     fun `test outcome score changes must be covered by scores`() {
         val request = HistoryRoundEventsRequestDto("request", TEST_MATCH_ID, roundNumber = 1, scope = HistoryQueryScopeDto.OWN, startTransactionIndex = 0, limit = 20)
-        val outcome = HistoryRoundOutcomeDto("test:win", listOf(0), mapOf(0 to 25000), "WIN", emptyList(), null, nextDealerSeat = null, scoreChangesBySeat = mapOf(1 to 1000), winnerDetails = emptyList(), hasEarlierWinSettlement = false, winningTile = null)
+        val outcome = HistoryRoundOutcomeDto("test:win", listOf(0), mapOf(0 to 25000), "WIN", emptyList(), null, nextDealerSeat = null, scoreChangesBySeat = mapOf(1 to 1000), winnerDetails = emptyList(), earlierWinnerSeats = emptyList(), winningTile = null, settlementStatusIdsBySeat = emptyMap(), paymentReasonsBySeat = emptyMap())
         val base = events()
         val invalid = base.copy(transactions = listOf(base.transactions.single().copy(facts = listOf(HistoryReplayFactDto.Completion(HistoryFactTypeKeys.ROUND_COMPLETED, outcome)))))
 
@@ -242,7 +245,7 @@ class HistoryRoundResponseValidatorTest {
     fun `test winner details require valid beneficiary and identifiers`() {
         val request = HistoryRoundEventsRequestDto("request", TEST_MATCH_ID, roundNumber = 1, scope = HistoryQueryScopeDto.OWN, startTransactionIndex = 0, limit = 20)
         val details = listOf(HistoryWinnerDetailsDto(0, listOf(HistoryWinDetailFieldDto("invalid", HistoryWinDetailValueDto.Quantities(listOf(HistoryWinDetailQuantityDto("test:unit", 1))))), hand = null))
-        val outcome = HistoryRoundOutcomeDto("test:win", listOf(0), mapOf(0 to 25000), "WIN", emptyList(), null, nextDealerSeat = null, winnerDetails = details, scoreChangesBySeat = emptyMap(), hasEarlierWinSettlement = false, winningTile = null)
+        val outcome = HistoryRoundOutcomeDto("test:win", listOf(0), mapOf(0 to 25000), "WIN", emptyList(), null, nextDealerSeat = null, winnerDetails = details, scoreChangesBySeat = emptyMap(), earlierWinnerSeats = emptyList(), winningTile = null, settlementStatusIdsBySeat = emptyMap(), paymentReasonsBySeat = emptyMap())
         val base = events()
         val invalid = base.copy(transactions = listOf(base.transactions.single().copy(facts = listOf(HistoryReplayFactDto.Completion(HistoryFactTypeKeys.ROUND_COMPLETED, outcome)))))
 
@@ -261,7 +264,7 @@ class HistoryRoundResponseValidatorTest {
             HistoryWinDetailValueDto.Quantities(emptyList()),
         ).forEach { value ->
             val details = listOf(HistoryWinnerDetailsDto(0, listOf(HistoryWinDetailFieldDto("test:field", value)), hand = null))
-            val outcome = HistoryRoundOutcomeDto("test:win", listOf(0), mapOf(0 to 25000), "WIN", emptyList(), null, nextDealerSeat = null, winnerDetails = details, scoreChangesBySeat = emptyMap(), hasEarlierWinSettlement = false, winningTile = null)
+            val outcome = HistoryRoundOutcomeDto("test:win", listOf(0), mapOf(0 to 25000), "WIN", emptyList(), null, nextDealerSeat = null, winnerDetails = details, scoreChangesBySeat = emptyMap(), earlierWinnerSeats = emptyList(), winningTile = null, settlementStatusIdsBySeat = emptyMap(), paymentReasonsBySeat = emptyMap())
             val base = events()
             val invalid = base.copy(transactions = listOf(base.transactions.single().copy(facts = listOf(HistoryReplayFactDto.Completion(HistoryFactTypeKeys.ROUND_COMPLETED, outcome)))))
 
@@ -275,7 +278,7 @@ class HistoryRoundResponseValidatorTest {
     fun `test winner detail faces do not need catalog references`() {
         val request = HistoryRoundEventsRequestDto("request", TEST_MATCH_ID, roundNumber = 1, scope = HistoryQueryScopeDto.OWN, startTransactionIndex = 0, limit = 20)
         val details = listOf(HistoryWinnerDetailsDto(0, listOf(HistoryWinDetailFieldDto("test:tiles", HistoryWinDetailValueDto.TileFaces(listOf(TileFaceViewDto(TileDto.Numeric(SuitDto.CHARACTER, 9), emptyList(), null))))), hand = null))
-        val outcome = HistoryRoundOutcomeDto("test:win", listOf(0), mapOf(0 to 25000), "WIN", emptyList(), null, nextDealerSeat = null, winnerDetails = details, scoreChangesBySeat = emptyMap(), hasEarlierWinSettlement = false, winningTile = null)
+        val outcome = HistoryRoundOutcomeDto("test:win", listOf(0), mapOf(0 to 25000), "WIN", emptyList(), null, nextDealerSeat = null, winnerDetails = details, scoreChangesBySeat = emptyMap(), earlierWinnerSeats = emptyList(), winningTile = null, settlementStatusIdsBySeat = emptyMap(), paymentReasonsBySeat = emptyMap())
         val base = events().copy(tileCatalog = emptyList())
         val valid = base.copy(transactions = listOf(base.transactions.single().copy(declaredTileCountAfter = 0, facts = listOf(HistoryReplayFactDto.Completion(HistoryFactTypeKeys.ROUND_COMPLETED, outcome)))))
 
@@ -293,7 +296,7 @@ class HistoryRoundResponseValidatorTest {
             TileFaceViewDto(TileDto.Numeric(SuitDto.CHARACTER, 1), emptyList(), "not a namespaced id"),
         ).forEach { face ->
             val details = listOf(HistoryWinnerDetailsDto(0, listOf(HistoryWinDetailFieldDto("test:faces", HistoryWinDetailValueDto.TileFaces(listOf(face)))), hand = null))
-            val outcome = HistoryRoundOutcomeDto("test:win", listOf(0), mapOf(0 to 25000), "WIN", emptyList(), null, nextDealerSeat = null, winnerDetails = details, scoreChangesBySeat = emptyMap(), hasEarlierWinSettlement = false, winningTile = null)
+            val outcome = HistoryRoundOutcomeDto("test:win", listOf(0), mapOf(0 to 25000), "WIN", emptyList(), null, nextDealerSeat = null, winnerDetails = details, scoreChangesBySeat = emptyMap(), earlierWinnerSeats = emptyList(), winningTile = null, settlementStatusIdsBySeat = emptyMap(), paymentReasonsBySeat = emptyMap())
             val base = events()
             val invalid = base.copy(transactions = listOf(base.transactions.single().copy(facts = listOf(HistoryReplayFactDto.Completion(HistoryFactTypeKeys.ROUND_COMPLETED, outcome)))))
             assertIs<HistoryRoundValidationResult.Invalid>(HistoryRoundResponseValidator.validateEvents(request, HistoryRoundEventsResponseDto("request", TEST_MATCH_ID, 1, 0, invalid, errorCode = null)))
@@ -337,7 +340,7 @@ class HistoryRoundResponseValidatorTest {
                 hand = null,
             ),
         )
-        val outcome = HistoryRoundOutcomeDto("test:win", listOf(0, 1), mapOf(0 to 25000, 1 to 25000), "WIN", emptyList(), null, nextDealerSeat = null, winnerDetails = details, scoreChangesBySeat = emptyMap(), hasEarlierWinSettlement = false, winningTile = null)
+        val outcome = HistoryRoundOutcomeDto("test:win", listOf(0, 1), mapOf(0 to 25000, 1 to 25000), "WIN", emptyList(), null, nextDealerSeat = null, winnerDetails = details, scoreChangesBySeat = emptyMap(), earlierWinnerSeats = emptyList(), winningTile = null, settlementStatusIdsBySeat = emptyMap(), paymentReasonsBySeat = emptyMap())
         val base = events().copy(
             identity = identity,
             tileCatalog = listOf(TileFaceViewDto(TileDto.Numeric(SuitDto.CHARACTER, 1), emptyList(), null), TileFaceViewDto(TileDto.Numeric(SuitDto.CHARACTER, 2), emptyList(), null)),
@@ -360,7 +363,7 @@ class HistoryRoundResponseValidatorTest {
                 hand = HistoryReplayWinningHandDto(standingTiles = listOf(1), winningTile = 0),
             ),
         )
-        val outcome = HistoryRoundOutcomeDto("test:win", listOf(0), mapOf(0 to 25000), "WIN", emptyList(), null, nextDealerSeat = null, winnerDetails = details, scoreChangesBySeat = emptyMap(), hasEarlierWinSettlement = false, winningTile = null)
+        val outcome = HistoryRoundOutcomeDto("test:win", listOf(0), mapOf(0 to 25000), "WIN", emptyList(), null, nextDealerSeat = null, winnerDetails = details, scoreChangesBySeat = emptyMap(), earlierWinnerSeats = emptyList(), winningTile = null, settlementStatusIdsBySeat = emptyMap(), paymentReasonsBySeat = emptyMap())
         val base = events().copy(transactions = listOf(events().transactions.single().copy(facts = listOf(HistoryReplayFactDto.Completion(HistoryFactTypeKeys.ROUND_COMPLETED, outcome)))))
         val catalogInvalid = base.copy(tileCatalog = listOf(TileFaceViewDto(TileDto.Numeric(SuitDto.CHARACTER, 1), emptyList(), null)))
         assertEquals(
@@ -389,7 +392,7 @@ class HistoryRoundResponseValidatorTest {
                 hand = HistoryReplayWinningHandDto(standingTiles = listOf(0, 0), winningTile = 0),
             ),
         )
-        val outcome = HistoryRoundOutcomeDto("test:win", listOf(0), mapOf(0 to 25000), "WIN", emptyList(), null, nextDealerSeat = null, winnerDetails = details, scoreChangesBySeat = emptyMap(), hasEarlierWinSettlement = false, winningTile = null)
+        val outcome = HistoryRoundOutcomeDto("test:win", listOf(0), mapOf(0 to 25000), "WIN", emptyList(), null, nextDealerSeat = null, winnerDetails = details, scoreChangesBySeat = emptyMap(), earlierWinnerSeats = emptyList(), winningTile = null, settlementStatusIdsBySeat = emptyMap(), paymentReasonsBySeat = emptyMap())
         val base = events().copy(transactions = listOf(events().transactions.single().copy(facts = listOf(HistoryReplayFactDto.Completion(HistoryFactTypeKeys.ROUND_COMPLETED, outcome)))))
 
         assertEquals(
@@ -413,7 +416,7 @@ class HistoryRoundResponseValidatorTest {
             HistoryWinnerDetailsDto(0, emptyList(), HistoryReplayWinningHandDto(listOf(0), sharedWinningTile)),
             HistoryWinnerDetailsDto(1, emptyList(), HistoryReplayWinningHandDto(listOf(0), sharedWinningTile)),
         )
-        val outcome = HistoryRoundOutcomeDto("test:win", listOf(0, 1), mapOf(0 to 25000, 1 to 25000), "WIN", emptyList(), null, nextDealerSeat = null, winnerDetails = details, scoreChangesBySeat = emptyMap(), hasEarlierWinSettlement = false, winningTile = null)
+        val outcome = HistoryRoundOutcomeDto("test:win", listOf(0, 1), mapOf(0 to 25000, 1 to 25000), "WIN", emptyList(), null, nextDealerSeat = null, winnerDetails = details, scoreChangesBySeat = emptyMap(), earlierWinnerSeats = emptyList(), winningTile = null, settlementStatusIdsBySeat = emptyMap(), paymentReasonsBySeat = emptyMap())
         val base = events().copy(
             identity = identity,
             tileCatalog = listOf(TileFaceViewDto(TileDto.Numeric(SuitDto.CHARACTER, 1), emptyList(), null), TileFaceViewDto(TileDto.Numeric(SuitDto.CHARACTER, 2), emptyList(), null)),
@@ -439,8 +442,10 @@ class HistoryRoundResponseValidatorTest {
             nextDealerSeat = null,
             winnerDetails = listOf(HistoryWinnerDetailsDto(0, emptyList(), hand = null)),
             scoreChangesBySeat = emptyMap(),
-            hasEarlierWinSettlement = false,
+            earlierWinnerSeats = emptyList(),
             winningTile = null,
+            settlementStatusIdsBySeat = emptyMap(),
+            paymentReasonsBySeat = emptyMap(),
         )
         val base = events().copy(transactions = listOf(events().transactions.single().copy(facts = listOf(HistoryReplayFactDto.Completion(HistoryFactTypeKeys.ROUND_COMPLETED, outcome)))))
 
@@ -473,6 +478,39 @@ class HistoryRoundResponseValidatorTest {
         assertEquals(3, accepted.value.size)
         assertEquals(HistoryRoundValidationError.POSITION_MISMATCH, assertIs<HistoryRoundValidationResult.Invalid>(gap).reason)
         assertEquals(HistoryRoundValidationError.CONTENT_MISMATCH, assertIs<HistoryRoundValidationResult.Invalid>(extra).reason)
+    }
+
+    /** 中間段落只在要求時、交易後的位置出現，每一段的座位與牌索引都要合法。 */
+    @Test
+    fun `step frames need a request and valid content`() {
+        fun request(includeStepFrames: Boolean) = HistoryRoundStateRequestDto(
+            requestId = "request",
+            matchId = TEST_MATCH_ID,
+            scope = HistoryQueryScopeDto.OWN,
+            roundNumber = 1,
+            position = HistoryRoundPositionDto.AfterTransaction(0),
+            count = 1,
+            includeStepFrames = includeStepFrames,
+        )
+        val base = state().copy(position = HistoryRoundPositionDto.AfterTransaction(0))
+        val frame = HistoryReplayStepFrameDto(base.players, base.wallTiles, base.reservedTiles, 0, null, emptyList(), emptyMap(), null, sortedSeats = setOf(0))
+        fun validate(state: HistoryRoundStateDto, includeStepFrames: Boolean = true) = HistoryRoundResponseValidator.validateStates(
+            request = request(includeStepFrames),
+            response = HistoryRoundStateResponseDto("request", TEST_MATCH_ID, 1, HistoryRoundPositionDto.AfterTransaction(0), states = listOf(state), errorCode = null),
+        )
+
+        assertIs<HistoryRoundValidationResult.Success<*>>(validate(base.copy(stepFrames = listOf(frame))))
+        assertIs<HistoryRoundValidationResult.Invalid>(validate(base.copy(stepFrames = listOf(frame)), includeStepFrames = false))
+        val badTile = assertIs<HistoryRoundValidationResult.Invalid>(validate(base.copy(stepFrames = listOf(frame.copy(wallTiles = listOf(5))))))
+        val badSeat = assertIs<HistoryRoundValidationResult.Invalid>(validate(base.copy(stepFrames = listOf(frame.copy(sortedSeats = setOf(3))))))
+        val badFace = assertIs<HistoryRoundValidationResult.Invalid>(
+            value = validate(base.copy(stepFrames = listOf(frame.copy(tileFaces = mapOf(base.tileCatalog.size to base.tileCatalog.first()))))),
+        )
+        assertEquals(HistoryRoundValidationError.TILE_INDEX_INVALID, badTile.reason)
+        assertEquals(HistoryRoundValidationError.SEAT_INDEX_INVALID, badSeat.reason)
+        assertEquals(HistoryRoundValidationError.TILE_INDEX_INVALID, badFace.reason)
+        assertIs<HistoryRoundValidationResult.Success<*>>(validate(base.copy(stepFrames = listOf(frame.copy(tileFaces = mapOf(0 to base.tileCatalog.first()))))))
+        assertIs<HistoryRoundValidationResult.Invalid>(validate(base.copy(stepFrames = List(HistoryStepFrame.MAX_PER_TRANSACTION + 1) { frame })))
     }
 
     /** 玩家移出牌區的牌索引超出目錄時拒絕。 */
@@ -524,7 +562,7 @@ class HistoryRoundResponseValidatorTest {
     @Test
     fun `test invalid outcome seat is rejected`() {
         val request = HistoryRoundStateRequestDto("request", TEST_MATCH_ID, roundNumber = 1, scope = HistoryQueryScopeDto.OWN, position = HistoryRoundPositionDto.Initial, count = 1)
-        val outcome = HistoryRoundOutcomeDto("test:complete", listOf(3), emptyMap(), null, emptyList(), null, nextDealerSeat = null, scoreChangesBySeat = emptyMap(), winnerDetails = emptyList(), hasEarlierWinSettlement = false, winningTile = null)
+        val outcome = HistoryRoundOutcomeDto("test:complete", listOf(3), emptyMap(), null, emptyList(), null, nextDealerSeat = null, scoreChangesBySeat = emptyMap(), winnerDetails = emptyList(), earlierWinnerSeats = emptyList(), winningTile = null, settlementStatusIdsBySeat = emptyMap(), paymentReasonsBySeat = emptyMap())
         val response = HistoryRoundStateResponseDto("request", TEST_MATCH_ID, 1, HistoryRoundPositionDto.Initial, states = listOf(state().copy(outcome = outcome)), errorCode = null)
 
         assertEquals(HistoryRoundValidationError.SEAT_INDEX_INVALID, assertIs<HistoryRoundValidationResult.Invalid>(HistoryRoundResponseValidator.validateStates(request, response)).reason)
@@ -544,8 +582,10 @@ class HistoryRoundResponseValidatorTest {
             nextDealerSeat = null,
             winnerDetails = listOf(HistoryWinnerDetailsDto(0, emptyList(), HistoryReplayWinningHandDto(listOf(1), null))),
             scoreChangesBySeat = emptyMap(),
-            hasEarlierWinSettlement = false,
+            earlierWinnerSeats = emptyList(),
             winningTile = null,
+            settlementStatusIdsBySeat = emptyMap(),
+            paymentReasonsBySeat = emptyMap(),
         )
         val response = HistoryRoundStateResponseDto("request", TEST_MATCH_ID, 1, HistoryRoundPositionDto.Initial, states = listOf(state().copy(outcome = outcome)), errorCode = null)
 
@@ -569,8 +609,10 @@ class HistoryRoundResponseValidatorTest {
             nextDealerSeat = null,
             winnerDetails = listOf(HistoryWinnerDetailsDto(0, emptyList(), HistoryReplayWinningHandDto(listOf(0), 0))),
             scoreChangesBySeat = emptyMap(),
-            hasEarlierWinSettlement = false,
+            earlierWinnerSeats = emptyList(),
             winningTile = null,
+            settlementStatusIdsBySeat = emptyMap(),
+            paymentReasonsBySeat = emptyMap(),
         )
         val response = HistoryRoundStateResponseDto("request", TEST_MATCH_ID, 1, HistoryRoundPositionDto.Initial, states = listOf(state().copy(outcome = outcome)), errorCode = null)
 

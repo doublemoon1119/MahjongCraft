@@ -35,7 +35,7 @@ class TaiwanWallLayout(private val config: TaiwanRuleConfig) : TileWallLayout {
     override fun resolve(shuffledTiles: List<IdentifiedTile>, opening: WallOpening): TileWallLayoutResult = WallRingLayoutSupport.resolve(
         shuffledTiles = shuffledTiles,
         opening = opening,
-        stacksPerSide = stacksPerSide,
+        sideStackCounts = sideStackCounts(),
         reservedWallStacks = config.reservedTileCount / TILES_PER_STACK,
     )
 

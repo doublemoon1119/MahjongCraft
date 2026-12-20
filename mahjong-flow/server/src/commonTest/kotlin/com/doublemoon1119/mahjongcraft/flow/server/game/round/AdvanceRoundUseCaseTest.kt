@@ -269,6 +269,8 @@ class AdvanceRoundUseCaseTest {
             remainingReserveByPlayerId = remainingReserveByPlayerId,
             enabledAutomaticControlIdsByPlayerId = mapOf(dealerId to setOf("example:auto_action")),
         )
+        val stored = checkNotNull(fixtures.gameRepo.getGame(gameId))
+        fixtures.gameRepo.setGame(stored.copy(deferredWinSettlements = listOf(testWinSettlement(table, RiichiRuleModuleIds.RIICHI, "test:earlier"))))
         val completed = checkNotNull(fixtures.gameRepo.getGame(gameId))
 
         val result = fixtures.advance(gameId)
@@ -295,6 +297,7 @@ class AdvanceRoundUseCaseTest {
         )
         assertTrue(fixtures.gameRepo.getGame(gameId)?.enabledAutomaticControlIdsByPlayerId.isNullOrEmpty())
         assertEquals(1L, fixtures.gameRepo.getGame(gameId)?.automaticControlRevision)
+        assertTrue(fixtures.gameRepo.getGame(gameId)?.deferredWinSettlements.isNullOrEmpty(), "The next round starts without earlier win settlements")
         val repeated = checkNotNull(fixtures.gameRepo.getGame(gameId))
         assertEquals(completed.tableState.roundSerial + 1, repeated.tableState.roundSerial)
         assertEquals(completed.openingGeneration, repeated.openingGeneration, "A dealer repeat keeps the opening generation")

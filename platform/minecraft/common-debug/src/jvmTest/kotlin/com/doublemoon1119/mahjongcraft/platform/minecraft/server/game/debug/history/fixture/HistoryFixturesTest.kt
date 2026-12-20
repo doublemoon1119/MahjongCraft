@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.action.TaiwanGameAction
 import com.doublemoon1119.mahjongcraft.rules.testing.aiStrategyServices
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
@@ -112,6 +113,19 @@ class HistoryFixturesTest {
             val won = round.any { it is HistoryFact.WinSettled || (it is HistoryFact.RuleEffectResolved && it.winDetails.isNotEmpty()) }
             assertTrue(won, "Round ${index + 1} must end with a flower win")
         }
+    }
+
+    /** 川麻依序出現刮風與下雨，北家自摸後繼續打到流局，流局時有花豬並退回不聽者收到的槓錢。 */
+    @Test
+    fun `sichuan kans continuing win and exhaustive draw checks follow the script`() = runTest {
+        val round = play(HistoryFixtures.SICHUAN_KANS_CONTINUING_WIN_AND_CHECKS).split().single()
+        assertEquals(listOf(SichuanSettlementIds.KAN_WIND, SichuanSettlementIds.KAN_RAIN), round.filterIsInstance<HistoryFact.ActionScored>().map { it.reasonId })
+        assertTrue(round.any { it is HistoryFact.WinContinuationResolved }, "The self-drawn win must let the round continue")
+        val summary = round.filterIsInstance<HistoryFact.RoundCompleted>().single().summary
+        assertEquals(RoundCompletionClassification.WALL_EXHAUSTED_AFTER_WINS, summary.classification)
+        assertEquals(listOf(SichuanSettlementIds.FLOWER_PIG), summary.settlementStatusIdsByPlayerId.values.toList())
+        val reasons = summary.paymentReasonsByPlayerId.values.flatten().map { it.reasonId }.toSet()
+        assertEquals(setOf(SichuanSettlementIds.FLOWER_PIG_CHECK, SichuanSettlementIds.NOT_READY_CHECK, SichuanSettlementIds.KAN_REFUND), reasons)
     }
 
     /**

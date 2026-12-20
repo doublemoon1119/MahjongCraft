@@ -23,18 +23,24 @@ class ServerSelectableRulesTest {
     /** 伺服器設定。 */
     private val configState = MinecraftServerConfigState()
 
+    /** 立直與台灣麻將的設定呈現。 */
+    private val presentations = GameConfigPresentationRegistryImpl(RuleDecisionDefaults.NONE).apply {
+        register(presentation(RiichiRuleModuleIds.RIICHI, ::RiichiRuleConfig))
+        register(presentation(TaiwanRuleModuleIds.TAIWAN, ::TaiwanRuleConfig))
+        freeze()
+    }
+
+    /** 內建規則模組。 */
+    private val moduleRegistry = MahjongModuleRegistryImpl().apply {
+        registerBundledRuleModules(this)
+        freeze()
+    }
+
     /** 受測的開放規則。 */
     private val rules = ServerSelectableRules(
         configState = configState,
-        presentations = GameConfigPresentationRegistryImpl(RuleDecisionDefaults.NONE).apply {
-            register(presentation(RiichiRuleModuleIds.RIICHI, ::RiichiRuleConfig))
-            register(presentation(TaiwanRuleModuleIds.TAIWAN, ::TaiwanRuleConfig))
-            freeze()
-        },
-        moduleRegistry = MahjongModuleRegistryImpl().apply {
-            registerBundledRuleModules(this)
-            freeze()
-        },
+        presentations = presentations,
+        moduleRegistry = moduleRegistry,
         defaultGameConfigProvider = { GameConfig(RiichiRuleConfig()) },
     )
 
@@ -62,6 +68,30 @@ class ServerSelectableRulesTest {
         configState.reset()
 
         assertTrue(rules.isOpen(GameConfig(RiichiRuleConfig())))
+    }
+
+    /** 每條開放規則各有一份新房間設定：預設規則照用原本的預設設定，其他規則用自己的預設設定。 */
+    @Test
+    fun `open rule defaults use the original default for the default rule`() {
+        val original = GameConfig(RiichiRuleConfig(redDoraCount = 0))
+        val rules = ServerSelectableRules(
+            configState = configState,
+            presentations = presentations,
+            moduleRegistry = moduleRegistry,
+            defaultGameConfigProvider = { original },
+        )
+
+        val configs = rules.openRuleDefaultConfigs()
+
+        assertEquals(listOf(original, GameConfig(TaiwanRuleConfig())), configs)
+    }
+
+    /** 關掉的規則不在開放規則的設定裡。 */
+    @Test
+    fun `closed rules have no open rule default`() {
+        configState.replace(MinecraftServerConfig(selectableRuleModuleIds = listOf(TaiwanRuleModuleIds.TAIWAN)))
+
+        assertEquals(listOf(GameConfig(TaiwanRuleConfig())), rules.openRuleDefaultConfigs())
     }
 
     private companion object {

@@ -6,7 +6,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement
  * 抽成獨立物件是為了可測試性：實體化 entity 需要註冊表裡的 `EntityType` 與 `Level`，本專案沒有
  * Minecraft bootstrap 的測試基礎建設。
  *
- * 每列欄位依序為：玩家 ID、座位、是否 AI、前後分數、前後名次、付款原因 ID（沒有時為空字串）。
+ * 每列欄位依序為：玩家 ID、座位、是否 AI、前後分數、前後名次、逐筆收付（原因 ID 與金額，沒有時為空字串）。
  * 欄位數或數字格式不符的列直接略過。
  */
 internal object WinSettlementRankingCodec {
@@ -15,6 +15,12 @@ internal object WinSettlementRankingCodec {
 
     /** 列分隔字元。 */
     const val ROW_SEPARATOR = '\u001e'
+
+    /** 逐筆收付之間的分隔字元。 */
+    private const val LIST_SEPARATOR = '\u001d'
+
+    /** 收付原因 ID 與金額之間的分隔字元。 */
+    private const val PAIR_SEPARATOR = '\u001c'
 
     /** 目前格式的欄位數。 */
     private const val FIELD_COUNT = 8
@@ -34,7 +40,7 @@ internal object WinSettlementRankingCodec {
             it.currentScore,
             it.previousRank,
             it.currentRank,
-            it.paymentReasonId.orEmpty(),
+            it.paymentReasons.joinToString(LIST_SEPARATOR.toString()) { reason -> "${reason.reasonId}$PAIR_SEPARATOR${reason.amount}" },
         ).joinToString(FIELD_SEPARATOR.toString())
     }
 
@@ -55,7 +61,10 @@ internal object WinSettlementRankingCodec {
             currentScore = fields[4].toIntOrNull() ?: return@mapNotNull null,
             previousRank = fields[5].toIntOrNull() ?: return@mapNotNull null,
             currentRank = fields[6].toIntOrNull() ?: return@mapNotNull null,
-            paymentReasonId = fields[7].ifBlank { null },
+            paymentReasons = fields[7].takeIf(String::isNotBlank)?.split(LIST_SEPARATOR).orEmpty().map { entry ->
+                val (reasonId, amount) = entry.split(PAIR_SEPARATOR).takeIf { it.size == 2 } ?: return@mapNotNull null
+                SettlementPaymentReasonSnapshot(reasonId, amount.toIntOrNull() ?: return@mapNotNull null)
+            },
         )
     }
 }

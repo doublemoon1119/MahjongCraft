@@ -516,7 +516,7 @@ class MahjongHudLayoutEditorModelTest {
         assertEquals(outside, snap(outside))
     }
 
-    /** 內建的鳴牌情境在最前，之後依登記順序排列規則登記的情境。 */
+    /** 內建的吃、碰、槓情境在最前，之後依登記順序排列規則登記的情境。 */
     @Test
     fun `scenarios list the built-in call first and then registered scenarios in order`() {
         assertEquals(

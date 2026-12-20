@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.game.OpeningDiceRollPe
 import com.doublemoon1119.mahjongcraft.format.persistence.game.RoundCompletionSummaryPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.RuleDecisionSubmissionPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.RuleDecisionTimingPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.game.SettlementPaymentReasonPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.TableStatePersistenceDto
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -150,6 +151,7 @@ sealed interface HistoryFactPersistenceDto {
      * 動作成立當下的點數收付。
      *
      * @property action 觸發收付的動作。
+     * @property reasonId 收付原因的完整 namespaced ID。
      * @property scoreDeltasByPlayerId 各玩家的點數增減，鍵為玩家 UUID 字串。
      * @property potDeposit 放進規則點數池的點數，正數為放入、負數為取出。
      */
@@ -157,6 +159,7 @@ sealed interface HistoryFactPersistenceDto {
     @SerialName(HistoryFactTypeKeys.ACTION_SCORED)
     data class ActionScored(
         val action: GameActionPersistenceDto,
+        val reasonId: String,
         val scoreDeltasByPlayerId: Map<String, Int>,
         val potDeposit: Int,
     ) : HistoryFactPersistenceDto
@@ -192,6 +195,7 @@ sealed interface HistoryFactPersistenceDto {
      * @property winDetails 各贏家在結算時已確定的明細。
      * @property responsiblePlayerIds 放銃或其他責任玩家的 UUID 字串。
      * @property winningTileId 和牌張 UUID 字串。沒有和牌張時為 null。
+     * @property paymentReasonsByPlayerId 需要逐項說明的玩家因各原因收付的分數，鍵為玩家 UUID 字串，原因依結算順序排列。
      */
     @Serializable
     @SerialName(HistoryFactTypeKeys.WIN_SETTLED)
@@ -200,6 +204,7 @@ sealed interface HistoryFactPersistenceDto {
         val winDetails: List<HistoryWinDetailsPersistenceDto>,
         val responsiblePlayerIds: List<String>,
         val winningTileId: String?,
+        val paymentReasonsByPlayerId: Map<String, List<SettlementPaymentReasonPersistenceDto>>,
     ) : HistoryFactPersistenceDto
 
     /**
@@ -274,6 +279,17 @@ sealed interface HistoryFactPersistenceDto {
     @SerialName(HistoryFactTypeKeys.TILE_PRESENTATION_CHANGED)
     data class TilePresentationChanged(
         val presentations: Map<String, HistoryTilePresentationPersistenceDto>,
+    ) : HistoryFactPersistenceDto
+
+    /**
+     * 同一交易中依序呈現的桌面。
+     *
+     * @property frames 依呈現順序排列的段落。
+     */
+    @Serializable
+    @SerialName(HistoryFactTypeKeys.TABLE_STEPS_PRESENTED)
+    data class TableStepsPresented(
+        val frames: List<HistoryStepFramePersistenceDto>,
     ) : HistoryFactPersistenceDto
 
     /** 對局移除並返回房間。 */

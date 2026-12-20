@@ -112,6 +112,17 @@ interface MahjongRuleModule<T : MahjongRuleConfig> {
     fun createAutomaticControlPolicy(): AutomaticControlPolicy = NoOpAutomaticControlPolicy
 
     /**
+     * 規則替一位玩家強制打開的本局自動操作，例如和牌後只能打剛摸的牌時打開自動摸切。
+     *
+     * 強制打開的控制與玩家自己啟用的一起生效；強制期間玩家不能關閉，玩家保存的選擇不變。
+     *
+     * @param tableState 目前桌況。
+     * @param player 要判斷的玩家。
+     * @return 強制打開的控制 ID，必須屬於 [getSupportedAutomaticControlIds]。預設沒有。
+     */
+    fun forcedAutomaticControlIds(tableState: TableState, player: MahjongPlayer): Set<String> = emptySet()
+
+    /**
      * 建立整場對局的局位與終局 progression policy。
      *
      * 未覆寫的規則沿用 [MahjongRuleConfig.gameLength] 的固定局數，不啟用延長賽。
@@ -207,6 +218,16 @@ interface MahjongRuleModule<T : MahjongRuleConfig> {
      * @return 此規則的實體牌牆布局 policy。不砌牌牆時為 null。
      */
     fun createPhysicalWallLayoutPolicy(): PhysicalWallLayoutPolicy? = ContinuousPhysicalWallLayoutPolicy
+
+    /**
+     * 一局之中，牌山與保留區最多同時有幾張正面朝上的公開牌，例如日麻開局翻開的寶牌指示牌加上每次開槓追加的。
+     *
+     * 平台依這個數字在開局前就替這些牌在桌面上留好位置，不必等牌翻開才挪動其他牌。實際翻開的牌超過這個數字時，平台可能拒絕擺放。
+     * 張數可以依規則配置而不同。
+     *
+     * @return 最多同時翻開的張數。不翻開牌山的牌時為 `0`。
+     */
+    fun maxFaceUpWallTileCount(): Int = 0
 
     /**
      * 建立目前規則用於一般牌面比較的解讀 policy。
@@ -513,6 +534,22 @@ interface MahjongRuleModule<T : MahjongRuleConfig> {
     ): Map<Uuid, Int> = emptyMap()
 
     /**
+     * 和牌時依這次全部和牌者一起決定的額外收付，例如四川麻將的呼叫轉移：點炮者剛收的槓錢轉給和牌者。
+     *
+     * - 一炮多響時只呼叫一次，[WinExtraPaymentContext] 帶齊全部和牌者與各自的手牌結算。
+     * - 只讀且無副作用。相同的情境必須得到相同結果。
+     * - 每項收付帶自己的原因，結算逐筆列出時依原因分開顯示。每項的分數變化總和必須為 0，違反時以規則錯誤中止。
+     * - 預設沒有額外收付。
+     *
+     * @param context 這次和牌的全部和牌者與結算。
+     * @return 依規則的結算順序排列的額外收付。
+     */
+    fun resolveWinExtraPayments(context: WinExtraPaymentContext): List<WinExtraPayment> = emptyList()
+
+    /** 結算逐筆列出收付時，和牌點數、場上累積點數與連莊點數使用的原因 ID。預設是通用 ID。 */
+    val settlementPaymentReasonIds: SettlementPaymentReasonIds get() = SettlementPaymentReasonIds()
+
+    /**
      * 計算一次一般流局（牌山摸盡）的點數結算。
      *
      * - 實際如何結算由各規則的覆寫決定，例如日麻的聽牌／不聽罰符拆分。這裡不預設任何公式。
@@ -628,14 +665,15 @@ interface MahjongRuleModule<T : MahjongRuleConfig> {
      * 玩家放棄一次原本合法的和牌機會時，回傳這位玩家規則資料的變更。
      *
      * - 呼叫端在玩家放過合法榮和、或摸牌後可以自摸卻選擇捨牌時呼叫，不預先篩選玩家狀態。
-     * - 是否產生後果由規則決定。例如日麻只對立直中的玩家設定本局永久振聽，未立直的玩家維持不變。
-     * - 變更帶著讀到的舊值。不符合契約時本局以規則錯誤中止。
+     * - 是否產生後果由規則決定。例如日麻只對立直中的玩家設定本局永久振聽，未立直的玩家維持不變；
+     *   有的規則依放過的那張牌值多少，限制之後能和的牌。
+     * - 變更帶著讀到的舊值，以 [DeclinedWinContext.player] 的組件為基準。不符合契約時本局以規則錯誤中止。
      * - 預設不做任何變更。
      *
-     * @param player 剛放棄和牌機會的玩家。
+     * @param context 放過和牌的玩家、那張牌與當下的桌況。
      * @return 這位玩家組件的變更。
      */
-    fun onPlayerDeclinedWin(player: MahjongPlayer): ComponentPatch = ComponentPatch()
+    fun onPlayerDeclinedWin(context: DeclinedWinContext): ComponentPatch = ComponentPatch()
 
     /**
      * 玩家宣告 [action] 時會移出手牌的那張牌。[action] 不是本規則會移出手牌的動作、或玩家手中沒有對應的牌時回傳 null。

@@ -44,8 +44,7 @@ class AutomaticDecisionEvaluator(
         )
         // 規則選擇進行中時由規則選擇決定下一步，本局自動操作不搶先打牌或鳴牌。
         if (game.pendingRuleDecision != null) return EvaluatedPlayerDecision(options = options, immediateAction = null)
-        val supportedIds = module.getSupportedAutomaticControlIds()
-        val enabledIds = game.enabledAutomaticControlIdsByPlayerId[playerId].orEmpty().intersect(supportedIds)
+        val enabledIds = game.effectiveAutomaticControlIds(playerId, module)
         val legalActions = options.actions.map(PlayerDecisionActionOption::action)
         val result = module.createAutomaticControlPolicy().evaluate(
             context = AutomaticControlContext(state, player, legalActions, enabledIds),
@@ -59,6 +58,15 @@ class AutomaticDecisionEvaluator(
             immediateAction = result.immediateAction,
         )
     }
+
+    /**
+     * 玩家本局是否有生效的自動操作：自己啟用的，或規則強制打開的。
+     *
+     * @param game 權威遊戲。
+     * @param playerId 玩家識別碼。
+     * @return 有時為 true。
+     */
+    fun hasAutomaticControls(game: Game, playerId: Uuid): Boolean = game.effectiveAutomaticControlIds(playerId, moduleRegistry.getModule(game.tableState.config)).isNotEmpty()
 
     /**
      * 防止規則擴充政策繞過合法動作與選牌契約。

@@ -101,6 +101,9 @@ object MinecraftMessageKeys {
     /** 部分成員距離桌子太遠導致無法開始對局，帶一個成員名單參數（一個 `%s`，已用語系慣例的分隔符號串接）。 */
     const val START_BLOCKED_DISTANT_PLAYERS = "mahjongcraft.message.start_blocked_distant_players"
 
+    /** 依房間選項排出的牌桌放不下所有的牌，無法開始對局。 */
+    const val START_BLOCKED_TABLE_LAYOUT = "mahjongcraft.message.start_blocked_table_layout"
+
     /** 桌面上方有方塊擋住擺牌，無法開始對局。 */
     const val START_BLOCKED_TABLE_SPACE = "mahjongcraft.message.start_blocked_table_space"
 
@@ -139,6 +142,21 @@ object MinecraftMessageKeys {
 
     /** 結算排行中包牌責任者的付款原因。 */
     const val PLAYER_INDICATOR_PAO = "mahjongcraft.message.player_indicator_pao"
+
+    /** 結算排行中和牌點數的收付原因。 */
+    const val PAYMENT_REASON_WIN = "mahjongcraft.message.payment_reason_win"
+
+    /** 結算排行中打出被別人榮和的牌的玩家付出的和牌點數。 */
+    const val PAYMENT_REASON_DEAL_IN = "mahjongcraft.message.payment_reason_deal_in"
+
+    /** 結算排行中別人自摸時其他玩家付出的和牌點數。 */
+    const val PAYMENT_REASON_SELF_DRAWN_ON = "mahjongcraft.message.payment_reason_self_drawn_on"
+
+    /** 結算排行中場上點棒分給贏家的收付原因。 */
+    const val PAYMENT_REASON_STICK_POT = "mahjongcraft.message.payment_reason_stick_pot"
+
+    /** 結算排行中連莊點數的收付原因。 */
+    const val PAYMENT_REASON_COMBO_BONUS = "mahjongcraft.message.payment_reason_combo_bonus"
 
     /** 更換 AI 策略失敗。 */
     const val CHANGE_AI_STRATEGY_FAILED = "mahjongcraft.message.change_ai_strategy_failed"
@@ -246,6 +264,18 @@ object MinecraftMessageKeys {
     /** 強制結束本局的結果名稱，用於結算標題與結算通知，不帶參數。 */
     const val ROUND_OUTCOME_FORCED_END = "mahjongcraft.message.round_outcome_forced_end"
 
+    /** 本局有人胡牌後繼續打、之後才摸完牌牆的結果名稱，用於結算通知與牌譜，不帶參數。 */
+    const val ROUND_OUTCOME_WALL_EXHAUSTED = "mahjongcraft.message.round_outcome_wall_exhausted"
+
+    /** 並列多個名稱時的分隔字，例如一位玩家同時有幾個收付原因。 */
+    const val LIST_SEPARATOR = "mahjongcraft.message.list_separator"
+
+    /** 本局有人胡牌後才摸完牌牆時，結算面板的標題，不帶參數。 */
+    const val ROUND_ENDED_TITLE = "mahjongcraft.message.round_ended_title"
+
+    /** 結算排行面板右下角提醒玩家蹲下才能停住或挑選明細的提示，不帶參數。 */
+    const val SETTLEMENT_INSPECT_HINT = "mahjongcraft.message.settlement_inspect_hint"
+
     /** round-result 訊息末尾可 hover 顯示完整結算內容的標籤。 */
     const val ROUND_RESULT_DETAILS_LABEL = "mahjongcraft.message.round_result_details_label"
 
@@ -315,6 +345,9 @@ object MinecraftMessageKeys {
 
     /** 目前規則不支援這個動作。 */
     const val UNSUPPORTED_GAME_ACTION = "mahjongcraft.message.unsupported_game_action"
+
+    /** 送出的規則選擇不符合規則，例如選了不同花色的牌。 */
+    const val INVALID_RULE_DECISION_SUBMISSION = "mahjongcraft.message.invalid_rule_decision_submission"
 
     /** 桌面正在播放呈現動畫（例如擲骰），暫時無法送出操作。 */
     const val TABLE_ANIMATION_BUSY = "mahjongcraft.message.table_animation_busy"
@@ -420,6 +453,9 @@ object MinecraftMessageKeys {
 
     /** 目前規則不支援指定自動操作，帶控制名稱參數。 */
     const val AUTOMATIC_CONTROL_UNSUPPORTED = "mahjongcraft.message.automatic_control_unsupported"
+
+    /** 規則目前強制打開指定自動操作，玩家不能更改，帶控制名稱參數。 */
+    const val AUTOMATIC_CONTROL_FORCED = "mahjongcraft.message.automatic_control_forced"
 
     /** 自動操作請求未能送出。 */
     const val AUTOMATIC_CONTROL_SEND_FAILED = "mahjongcraft.message.automatic_control_send_failed"
@@ -555,6 +591,7 @@ object MinecraftMessageKeys {
         TABLE_NOT_REACHABLE,
         START_BLOCKED_OFFLINE_PLAYERS,
         START_BLOCKED_DISTANT_PLAYERS,
+        START_BLOCKED_TABLE_LAYOUT,
         START_BLOCKED_TABLE_SPACE,
         AI_ADDED,
         ADD_AI_FAILED,
@@ -572,6 +609,11 @@ object MinecraftMessageKeys {
         AI_STRATEGY_UNCHANGED,
         TARGET_NOT_AI,
         PLAYER_INDICATOR_PAO,
+        PAYMENT_REASON_WIN,
+        PAYMENT_REASON_DEAL_IN,
+        PAYMENT_REASON_SELF_DRAWN_ON,
+        PAYMENT_REASON_STICK_POT,
+        PAYMENT_REASON_COMBO_BONUS,
         CHANGE_AI_STRATEGY_FAILED,
         GAME_CONFIG_CHANGED,
         GAME_CONFIG_UNCHANGED,
@@ -600,6 +642,10 @@ object MinecraftMessageKeys {
         GAME_ACTION_EXHAUSTIVE_DRAW,
         BuiltInExhaustiveDrawReasonTranslationKeys.NORMAL,
         ROUND_OUTCOME_FORCED_END,
+        ROUND_OUTCOME_WALL_EXHAUSTED,
+        ROUND_ENDED_TITLE,
+        SETTLEMENT_INSPECT_HINT,
+        LIST_SEPARATOR,
         ROUND_RESULT_DETAILS_LABEL,
         ROUND_RESULT_BROADCAST,
         CONTINUING_WIN_RESULT_BROADCAST,
@@ -621,6 +667,7 @@ object MinecraftMessageKeys {
         ILLEGAL_GAME_ACTION,
         WALL_EXHAUSTED,
         UNSUPPORTED_GAME_ACTION,
+        INVALID_RULE_DECISION_SUBMISSION,
         TABLE_ANIMATION_BUSY,
         WORLD_PAUSED,
         TABLE_CHANGED,
@@ -654,6 +701,7 @@ object MinecraftMessageKeys {
         AUTOMATIC_CONTROL_PENDING,
         AUTOMATIC_CONTROL_UNAVAILABLE,
         AUTOMATIC_CONTROL_UNSUPPORTED,
+        AUTOMATIC_CONTROL_FORCED,
         AUTOMATIC_CONTROL_SEND_FAILED,
         AUTOMATIC_CONTROL_PREFERENCE_SYNC_FAILED,
         AUTOMATIC_CONTROL_REJECTED,

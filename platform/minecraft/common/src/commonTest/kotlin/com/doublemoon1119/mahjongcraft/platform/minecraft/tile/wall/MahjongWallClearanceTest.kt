@@ -3,10 +3,11 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSide
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileDimensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftTestExtensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongSeatAreaObstacles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongSeatWallClearance
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.RowSpan
@@ -23,12 +24,12 @@ class MahjongWallClearanceTest {
     @Test
     fun `every seat sees the same full wall`() {
         val tileLayout = taiwanTileLayout()
-        val clearance = MahjongTileTableLayout.wallClearance(FULL_WALL_SIDE_LAYOUT, tileLayout, WALL_STACKS, fullWallPlacements(WALL_STACKS))
-        val band = MahjongTileTableLayout.handRowBand()
-        val south = MahjongTileTableLayout.rowSpan(MahjongTileTableLayout.seatWallClearance(clearance, MahjongTableSide.SOUTH), band.left, band.right)
+        val clearance = MahjongTileTableLayout.wallClearance(FULL_WALL_SIDE_LAYOUT, tileLayout, fullWallSideStacks(WALL_STACKS), fullWallPlacements(WALL_STACKS))
+        val band = MahjongTileTableLayout.handRowBand(MahjongTileSize.BASE)
+        val south = MahjongTileTableLayout.rowSpan(MahjongTileTableLayout.seatWallClearance(clearance, MahjongTableSide.SOUTH), band.left, band.right, size = MahjongTileSize.BASE)
 
         MahjongTableSide.entries.forEach { side ->
-            val span = MahjongTileTableLayout.rowSpan(MahjongTileTableLayout.seatWallClearance(clearance, side), band.left, band.right)
+            val span = MahjongTileTableLayout.rowSpan(MahjongTileTableLayout.seatWallClearance(clearance, side), band.left, band.right, size = MahjongTileSize.BASE)
             assertEquals(south.left, span.left, EPSILON, "Left limit differs for $side")
             assertEquals(south.right, span.right, EPSILON, "Right limit differs for $side")
         }
@@ -61,15 +62,15 @@ class MahjongWallClearanceTest {
         val fullClearance = seatClearance(tileLayout, full)
         val blockedRows = rowBands().mapNotNull { (near, far) ->
             val blocking = full.filter { placement ->
-                seatFootprints(tileLayout, listOf(placement)).single().let { it.x > 0.0 && it.z + it.halfZ > near && it.z - it.halfZ < far }
+                seatFootprints(tileLayout, listOf(placement)).single().let { it.x > 0.0 && it.maxZ() > near && it.minZ() < far }
             }
             blocking.takeIf { it.isNotEmpty() }?.let { Triple(near, far, it) }
         }
         assertTrue(blockedRows.isNotEmpty(), "The full wall should reach a row on the right-hand side")
         blockedRows.forEach { (near, far, blocking) ->
             val drawnClearance = seatClearance(tileLayout, full - blocking.toSet())
-            val fullSpan = MahjongTileTableLayout.rowSpan(fullClearance, near, far)
-            val drawnSpan = MahjongTileTableLayout.rowSpan(drawnClearance, near, far)
+            val fullSpan = MahjongTileTableLayout.rowSpan(fullClearance, near, far, size = MahjongTileSize.BASE)
+            val drawnSpan = MahjongTileTableLayout.rowSpan(drawnClearance, near, far, size = MahjongTileSize.BASE)
             assertTrue(drawnSpan.right > fullSpan.right, "Drawing the blocking stacks should free the right side of the row at $near..$far")
             assertEquals(fullSpan.left, drawnSpan.left, EPSILON)
         }
@@ -84,12 +85,12 @@ class MahjongWallClearanceTest {
 
     /** @return 手牌、牌牆與手牌之間、桌緣那三排的局部 Z 範圍。 */
     private fun rowBands(): List<Pair<Double, Double>> {
-        val halfDepth = MahjongTileDimensions.TILE_HEIGHT / 2.0
-        val band = MahjongTileTableLayout.handRowBand()
+        val halfDepth = MahjongTileSize.BASE.height / 2.0
+        val band = MahjongTileTableLayout.handRowBand(MahjongTileSize.BASE)
         return listOf(
             band.left to band.right,
-            MahjongTileTableLayout.FRONT_MELD_ROW_Z - halfDepth to MahjongTileTableLayout.FRONT_MELD_ROW_Z + halfDepth,
-            MahjongTileTableLayout.EDGE_ROW_Z - halfDepth to MahjongTileTableLayout.EDGE_ROW_Z + halfDepth,
+            MahjongTileTableLayout.frontMeldRowZ(MahjongTileSize.BASE) - halfDepth to MahjongTileTableLayout.frontMeldRowZ(MahjongTileSize.BASE) + halfDepth,
+            MahjongTileTableLayout.edgeRowZ(MahjongTileSize.BASE) - halfDepth to MahjongTileTableLayout.edgeRowZ(MahjongTileSize.BASE) + halfDepth,
         )
     }
 
@@ -99,16 +100,16 @@ class MahjongWallClearanceTest {
      * @return 依座位與列排列的範圍。
      */
     private fun spans(tileLayout: TableTileLayoutProfile, seatLayout: MahjongTableSeatLayout, placements: List<TileWallPlacement>): List<RowSpan> {
-        val clearance = MahjongTileTableLayout.wallClearance(FULL_WALL_SIDE_LAYOUT, tileLayout, WALL_STACKS, placements)
+        val clearance = MahjongTileTableLayout.wallClearance(FULL_WALL_SIDE_LAYOUT, tileLayout, fullWallSideStacks(WALL_STACKS), placements)
         return (0 until PLAYER_COUNT).flatMap { seatIndex ->
             val seat = clearance.forSeat(seatLayout, seatIndex)
-            rowBands().map { (near, far) -> MahjongTileTableLayout.rowSpan(seat, near, far) }
+            rowBands().map { (near, far) -> MahjongTileTableLayout.rowSpan(seat, near, far, size = MahjongTileSize.BASE) }
         }
     }
 
     /** @return 南側座位看出去的讓位範圍。 */
     private fun seatClearance(tileLayout: TableTileLayoutProfile, placements: List<TileWallPlacement>): MahjongSeatWallClearance = MahjongTileTableLayout.seatWallClearance(
-        clearance = MahjongTileTableLayout.wallClearance(FULL_WALL_SIDE_LAYOUT, tileLayout, WALL_STACKS, placements),
+        clearance = MahjongTileTableLayout.wallClearance(FULL_WALL_SIDE_LAYOUT, tileLayout, fullWallSideStacks(WALL_STACKS), placements),
         side = MahjongTableSide.SOUTH,
     )
 
@@ -119,7 +120,7 @@ class MahjongWallClearanceTest {
     private fun handShift(tileLayout: TableTileLayoutProfile, clearance: MahjongSeatWallClearance, setAsideTileCount: Int): Double = MahjongPlayerAreaLayout.handShift(
         tileLayout = tileLayout,
         wallClearance = clearance,
-        cornerWidth = 0.0,
+        otherSeatTiles = MahjongSeatAreaObstacles.EMPTY,
         melds = emptyList(),
         setAsideTileCount = setAsideTileCount,
         standingTileCount = HAND_SIZE,

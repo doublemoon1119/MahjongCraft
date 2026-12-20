@@ -53,10 +53,14 @@ class RuleDecisionWinPresentationStager(
                     isTsumo = outcome.responsiblePlayerIds.isEmpty(),
                     revealsWinnerHands = outcome.revealsWinnerHands,
                     winners = outcome.winnerPlayerIds.map { winnerId ->
-                        WinCelebrationWinner(currentState.players.indexOfFirst { it.id == winnerId })
+                        WinCelebrationWinner(
+                            seatIndex = currentState.players.indexOfFirst { it.id == winnerId },
+                            cueIds = win.celebrationCueIds[winnerId].orEmpty(),
+                        )
                     },
                 ),
                 settlement = settlement,
+                fromRuleDecision = true,
             ),
         )
     }
@@ -84,6 +88,7 @@ class RuleDecisionWinPresentationStager(
                 winDetails = details,
                 responsiblePlayerIds = outcome.responsiblePlayerIds.toList(),
                 winningTileId = outcome.winningTileId,
+                paymentReasonsByPlayerId = settlement.paymentReasonsByPlayerId,
             ),
             extensionDataUnavailable = settlement.detailsUnavailable,
         )

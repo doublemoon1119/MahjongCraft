@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.extension
 import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.ExtensionGameActionAiRegistrar
 import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.MahjongAiStrategyRegistrar
 import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.OpponentModelRegistrar
+import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.RuleDecisionAiRegistrar
 import com.doublemoon1119.mahjongcraft.flow.api.registration.v0.GameEventPublicMarkerResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.api.registration.v0.WinCelebrationCueResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.v0.ExtensionGameActionCommandFactoryRegistrar
@@ -25,7 +26,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
  * 此契約只涵蓋與遊戲平台無關的整合，例如：
  * - 規則配置與計算：[registerRuleModules]。
  * - 自訂牌種：[registerTileTypes]。
- * - AI 策略與對手模型：[registerAiStrategies]、[registerOpponentModels]。
+ * - AI 策略、對手模型與規則選擇：[registerAiStrategies]、[registerOpponentModels]、[registerRuleDecisionAiHandlers]。
  * - 網路與存檔資料轉換：[registerNetworkDtos]、[registerPersistenceDtos]。
  *
  * 平台專屬的整合：
@@ -109,6 +110,13 @@ interface MahjongExtension {
      * @param registry 用於登記規則專屬對手模型的 registry。
      */
     fun registerOpponentModels(registry: OpponentModelRegistrar) = Unit
+
+    /**
+     * 登記規則專屬的 AI 規則選擇方式，例如四川麻將要換出的三張。沒有登記的規則，AI 使用依輸入規格產生的預設提交。
+     *
+     * @param registry 用於登記規則專屬選擇方式的 registry。
+     */
+    fun registerRuleDecisionAiHandlers(registry: RuleDecisionAiRegistrar) = Unit
 
     /**
      * 登記需要額外選牌的規則擴充動作如何建立伺服器命令。

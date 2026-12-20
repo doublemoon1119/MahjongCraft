@@ -51,4 +51,29 @@ class WinPresentationProgressTest {
         assertEquals(300L, progress.latestEndGameTime)
         assertSame(hideStep, progress.hiddenTiles.getValue(tileId))
     }
+
+    /** 只列分數變化的面板算進整段演出，但續打的收尾不等它；本局結束的收尾照樣等它。 */
+    @Test
+    fun `a score-only panel does not hold the continuing cleanup`() {
+        val progress = WinPresentationProgress()
+
+        progress.recordEnd(130L)
+        progress.recordScoreOnlyPanel(190L)
+
+        assertEquals(190L, progress.latestEndGameTime)
+        assertEquals(190L, progress.cleanupStartGameTime(100L))
+        assertEquals(130L, progress.continuingCleanupStartGameTime(100L))
+        assertEquals(130L, progress.settlement(roundContinues = true, completedNormally = true, startGameTime = 100L).cleanupStartGameTime)
+        assertEquals(190L, progress.settlement(roundContinues = false, completedNormally = true, startGameTime = 100L).cleanupStartGameTime)
+    }
+
+    /** 只有分數面板時，續打的收尾從演出開始時間開始。 */
+    @Test
+    fun `only a score-only panel starts the continuing cleanup at the start time`() {
+        val progress = WinPresentationProgress()
+
+        progress.recordScoreOnlyPanel(160L)
+
+        assertEquals(100L, progress.continuingCleanupStartGameTime(100L))
+    }
 }

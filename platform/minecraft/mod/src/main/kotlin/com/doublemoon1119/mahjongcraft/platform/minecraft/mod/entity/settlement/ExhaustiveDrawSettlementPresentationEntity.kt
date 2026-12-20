@@ -39,6 +39,9 @@ class ExhaustiveDrawSettlementPresentationEntity(
     /** 完整 namespaced 流局原因 ID。 */
     val reasonId: String get() = entityData[REASON_ID]
 
+    /** 本局有人胡牌後繼續打、之後才摸完牌牆。這時標題是本局結束，不是流局原因。 */
+    val afterWins: Boolean get() = entityData[AFTER_WINS]
+
     /** 全部座位的排行關鍵影格。 */
     val players: List<ExhaustiveDrawSettlementPlayerSnapshot>
         get() = decodePlayers(entityData[PLAYERS])
@@ -57,12 +60,14 @@ class ExhaustiveDrawSettlementPresentationEntity(
      * @param startGameTime 舞台開始的絕對遊戲時間。
      * @param reasonId 流局原因的完整 namespaced ID。
      * @param players 全部座位的結算關鍵影格。
+     * @param afterWins 本局有人胡牌後繼續打、之後才摸完牌牆時為 true。
      */
     fun configure(
         tableId: Uuid,
         startGameTime: Long,
         reasonId: String,
         players: List<ExhaustiveDrawSettlementPlayerSnapshot>,
+        afterWins: Boolean,
     ) {
         check(!level().isClientSide) { "Round settlement stage must be configured by the server" }
         require(players.isNotEmpty()) { "Round settlement must contain at least one player" }
@@ -71,6 +76,7 @@ class ExhaustiveDrawSettlementPresentationEntity(
         entityData.set(START_GAME_TIME, startGameTime)
         entityData.set(END_GAME_TIME, startGameTime + durationTicks(players))
         entityData.set(REASON_ID, reasonId)
+        entityData.set(AFTER_WINS, afterWins)
         entityData.set(PLAYERS, encodePlayers(players))
         enqueueSettlementSounds(startGameTime)
     }
@@ -81,6 +87,19 @@ class ExhaustiveDrawSettlementPresentationEntity(
      * @param tickDelta 本 tick 的部分經過時間。
      */
     fun elapsedTicks(tickDelta: Float): Double = level().gameTime + tickDelta.toDouble() - startGameTime
+
+    /**
+     * 排行榜上要播名次落定效果的玩家，見 [SettlementRankSettling]。
+     *
+     * @return 要播落定效果的玩家。
+     */
+    fun settledPlayers(): Set<ExhaustiveDrawSettlementPlayerSnapshot> = SettlementRankSettling.settledRows(
+        rows = players,
+        previousScore = ExhaustiveDrawSettlementPlayerSnapshot::previousScore,
+        currentScore = ExhaustiveDrawSettlementPlayerSnapshot::currentScore,
+        previousRank = ExhaustiveDrawSettlementPlayerSnapshot::previousRank,
+        currentRank = ExhaustiveDrawSettlementPlayerSnapshot::currentRank,
+    )
 
     override fun canBeCollidedWith(): Boolean = false
 
@@ -127,7 +146,7 @@ class ExhaustiveDrawSettlementPresentationEntity(
                     ),
                 )
             }
-            if (players.any { it.previousRank != it.currentRank }) {
+            if (settledPlayers().isNotEmpty()) {
                 add(
                     element = soundStep(
                         gameTime = startGameTime + rankingSettledSoundTick(hasInformationPhase),
@@ -175,6 +194,7 @@ class ExhaustiveDrawSettlementPresentationEntity(
         data.define(START_GAME_TIME, 0L)
         data.define(END_GAME_TIME, 0L)
         data.define(REASON_ID, "")
+        data.define(AFTER_WINS, false)
         data.define(PLAYERS, "")
     }
 
@@ -184,6 +204,7 @@ class ExhaustiveDrawSettlementPresentationEntity(
         entityData.set(START_GAME_TIME, nbt.getLong(NBT_START_GAME_TIME))
         entityData.set(END_GAME_TIME, nbt.getLong(NBT_END_GAME_TIME))
         entityData.set(REASON_ID, nbt.getString(NBT_REASON_ID))
+        entityData.set(AFTER_WINS, nbt.getBoolean(NBT_AFTER_WINS))
         entityData.set(PLAYERS, nbt.getString(NBT_PLAYERS))
         readAnimationQueueFromNbt(nbt)
     }
@@ -194,6 +215,7 @@ class ExhaustiveDrawSettlementPresentationEntity(
         nbt.putLong(NBT_START_GAME_TIME, startGameTime)
         nbt.putLong(NBT_END_GAME_TIME, endGameTime)
         nbt.putString(NBT_REASON_ID, reasonId)
+        nbt.putBoolean(NBT_AFTER_WINS, afterWins)
         nbt.putString(NBT_PLAYERS, entityData[PLAYERS])
         writeAnimationQueueToNbt(nbt)
     }
@@ -214,9 +236,11 @@ class ExhaustiveDrawSettlementPresentationEntity(
         private const val FIELD_SEPARATOR = '\u001f'
         private const val ROW_SEPARATOR = '\u001e'
         private const val LIST_SEPARATOR = '\u001d'
+        private const val PAIR_SEPARATOR = '\u001c'
         private const val NBT_START_GAME_TIME = "StartGameTime"
         private const val NBT_END_GAME_TIME = "EndGameTime"
         private const val NBT_REASON_ID = "ReasonId"
+        private const val NBT_AFTER_WINS = "AfterWins"
         private const val NBT_PLAYERS = "Players"
         private const val DETAIL_SOUND_ID = "minecraft:entity.experience_orb.pickup"
         private const val RANKING_SETTLED_SOUND_ID = "minecraft:entity.player.levelup"
@@ -227,16 +251,24 @@ class ExhaustiveDrawSettlementPresentationEntity(
         private const val RANKING_ONLY_SETTLED_SOUND_TICK = 110L
 
         /**
-         * 依是否有公開等待牌決定舞台總長度，據此保留或略過等待牌資訊階段。
+         * 依是否有公開等待牌決定舞台總長度，據此保留或略過等待牌資訊階段；有收付明細時再多留時間看完，見 [SettlementBreakdownTiming]。
          *
          * @param players 結算玩家快照。
-         * @return 有等待牌資訊時的雙階段長度，否則為排行榜單階段長度。
+         * @return 有等待牌資訊時的雙階段長度，否則為排行榜單階段長度，加上明細多留的時間。
          */
-        fun durationTicks(players: List<ExhaustiveDrawSettlementPlayerSnapshot>): Long = if (players.any { it.waitingTileAssetKeys.isNotEmpty() }) {
-            DURATION_TICKS
-        } else {
-            RANKING_ONLY_DURATION_TICKS
-        }
+        fun durationTicks(players: List<ExhaustiveDrawSettlementPlayerSnapshot>): Long = SettlementBreakdownTiming.extraTicks(breakdownTurnOrder(players).map { it.second }) +
+            if (players.any { it.waitingTileAssetKeys.isNotEmpty() }) DURATION_TICKS else RANKING_ONLY_DURATION_TICKS
+
+        /**
+         * 依明細輪流展開的順序（最後名次）排列的玩家與明細行數。
+         *
+         * @param players 結算玩家快照。
+         * @return 依最後名次排列的玩家識別碼與明細行數。
+         */
+        fun breakdownTurnOrder(players: List<ExhaustiveDrawSettlementPlayerSnapshot>): List<Pair<String, Int>> = players.sortedBy { it.currentRank }.map { it.playerId to it.paymentReasons.size }
+
+        /** 舞台在桌面上方的高度。 */
+        const val STAGE_HEIGHT_ABOVE_TABLE = 1.4
 
         /**
          * 依玩家列 index 計算逐列出現時間，renderer 與 server 音效共用。
@@ -282,6 +314,10 @@ class ExhaustiveDrawSettlementPresentationEntity(
             ExhaustiveDrawSettlementPresentationEntity::class.java,
             EntityDataSerializers.STRING,
         )
+        private val AFTER_WINS: EntityDataAccessor<Boolean> = SynchedEntityData.defineId(
+            ExhaustiveDrawSettlementPresentationEntity::class.java,
+            EntityDataSerializers.BOOLEAN,
+        )
         private val PLAYERS: EntityDataAccessor<String> = SynchedEntityData.defineId(
             ExhaustiveDrawSettlementPresentationEntity::class.java,
             EntityDataSerializers.STRING,
@@ -307,6 +343,7 @@ class ExhaustiveDrawSettlementPresentationEntity(
                 player.revealedHandTileIds.joinToString(LIST_SEPARATOR.toString()),
                 player.revealedHandAssetKeys.joinToString(LIST_SEPARATOR.toString()),
                 player.waitingTileAssetKeys.joinToString(LIST_SEPARATOR.toString()),
+                player.paymentReasons.joinToString(LIST_SEPARATOR.toString()) { "${it.reasonId}$PAIR_SEPARATOR${it.amount}" },
             ).joinToString(FIELD_SEPARATOR.toString())
         }
 
@@ -320,7 +357,7 @@ class ExhaustiveDrawSettlementPresentationEntity(
             .split(ROW_SEPARATOR)
             .mapNotNull { row ->
                 val fields = row.split(FIELD_SEPARATOR)
-                if (fields.size != 12) return@mapNotNull null
+                if (fields.size != 13) return@mapNotNull null
                 ExhaustiveDrawSettlementPlayerSnapshot(
                     playerId = fields[0],
                     seatIndex = fields[1].toIntOrNull() ?: return@mapNotNull null,
@@ -334,6 +371,10 @@ class ExhaustiveDrawSettlementPresentationEntity(
                     revealedHandTileIds = fields[9].takeIf(String::isNotBlank)?.split(LIST_SEPARATOR).orEmpty(),
                     revealedHandAssetKeys = fields[10].takeIf(String::isNotBlank)?.split(LIST_SEPARATOR).orEmpty(),
                     waitingTileAssetKeys = fields[11].takeIf(String::isNotBlank)?.split(LIST_SEPARATOR).orEmpty(),
+                    paymentReasons = fields[12].takeIf(String::isNotBlank)?.split(LIST_SEPARATOR).orEmpty().map { entry ->
+                        val (reasonId, amount) = entry.split(PAIR_SEPARATOR).takeIf { it.size == 2 } ?: return@mapNotNull null
+                        SettlementPaymentReasonSnapshot(reasonId, amount.toIntOrNull() ?: return@mapNotNull null)
+                    },
                 )
             }
     }

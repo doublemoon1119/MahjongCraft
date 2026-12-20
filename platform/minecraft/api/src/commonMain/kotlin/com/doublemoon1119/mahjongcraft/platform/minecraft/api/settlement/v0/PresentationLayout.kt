@@ -200,6 +200,27 @@ sealed interface PresentationLayout {
     }
 
     /**
+     * 畫出來的箭頭，例如放銃者指向和牌者的關係箭頭。不用字型的箭頭字元，換語言或材質包時大小與位置都不變。
+     *
+     * 放在一列中時與同列的頭像一樣上下置中。
+     *
+     * @property width 箭頭寬度。
+     * @property height 箭頭頭部的高度。
+     * @property argb 箭頭 ARGB。
+     * @property direction 指向的方向。
+     */
+    data class Arrow(
+        val width: Float = 8f,
+        val height: Float = 7f,
+        val argb: Int = 0xFFFFFFFF.toInt(),
+        val direction: PresentationArrowDirection = PresentationArrowDirection.LEFT,
+    ) : PresentationLayout {
+        init {
+            require(width > 0f && height > 0f)
+        }
+    }
+
+    /**
      * 空白節點。
      *
      * @property width 寬度。

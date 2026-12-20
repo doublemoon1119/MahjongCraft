@@ -1,0 +1,31 @@
+{
+  "parent": "mahjongcraft:sichuan/root",
+  "display": {
+    "icon": {
+      "id": "mahjongcraft:mahjong_tile",
+      "components": {
+        "mahjongcraft:tile": "p7"
+      }
+    },
+    "title": {
+      "translate": "mahjongcraft.sichuan.fan.seven_pairs"
+    },
+    "description": {
+      "translate": "advancements.mahjongcraft.sichuan.seven_pairs.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "achieved": {
+      "trigger": "mahjongcraft:mahjong_achievement",
+      "conditions": {
+        "achievements": [
+          "mahjongcraft:sichuan/seven_pairs"
+        ]
+      }
+    }
+  }
+}

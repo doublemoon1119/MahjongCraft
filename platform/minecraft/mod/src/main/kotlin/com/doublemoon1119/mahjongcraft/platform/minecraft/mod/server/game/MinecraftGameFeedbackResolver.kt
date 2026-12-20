@@ -20,9 +20,9 @@ internal object MinecraftGameFeedbackResolver {
         is GameError.NotPlayersTurn -> MinecraftPlayerFeedback.NotYourTurn
         is GameError.IllegalAction -> MinecraftPlayerFeedback.IllegalGameAction
         is GameError.WallExhausted -> MinecraftPlayerFeedback.WallExhausted(ruleModuleId)
+        is GameError.InvalidRuleDecisionSubmission -> MinecraftPlayerFeedback.InvalidRuleDecisionSubmission
         is GameError.UnsupportedAction,
         is GameError.RuleDecisionUnavailable,
-        is GameError.InvalidRuleDecisionSubmission,
         is GameError.InvalidMatchProgression,
         -> MinecraftPlayerFeedback.UnsupportedGameAction
         // 只會由伺服器內部的 ReturnToRoomUseCase 觸發，不會出現在任何玩家指令的回饋路徑上；

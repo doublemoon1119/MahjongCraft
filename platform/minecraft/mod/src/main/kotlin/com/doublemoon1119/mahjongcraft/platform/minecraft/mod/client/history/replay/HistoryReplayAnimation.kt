@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.re
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryReplayArrangement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryReplayWinEffects
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongBotArmAnimation
@@ -20,7 +21,7 @@ import kotlin.uuid.Uuid
  * 回放往後一步時牌的動畫：比較前後兩步的擺放，用對局中同一套規劃與動畫步驟播放，時間以遊戲 tick 計。
  *
  * 有牌從手上打進牌河的玩家在動畫開頭揮一次手，與遊戲中打牌時相同。這一步開始攤牌的手牌不跟著一般的牌動作，等其他牌
- * 動完後照對局中同一套倒牌步驟（[HandRevealSteps]）理牌、倒下或蓋下。
+ * 動完後照對局中同一套倒牌步驟（[HandRevealSteps]）理牌、倒下或蓋下，贏家要翻開的暗槓也在倒牌時翻開。
  *
  * 這一步有胡牌時，照對局中同一套時間軸（[WinCelebrationEffectSteps]）在和牌張上放胡牌特效：攤牌時等手牌全部倒下，
  * 不攤牌時等其他牌動完，再停一下才開始。
@@ -28,16 +29,18 @@ import kotlin.uuid.Uuid
  * @property roundNumber 局序號。
  * @property toStep 動畫結束時的步數。
  * @property before 這一步開始時的擺放，依局內牌索引。
- * @param after 這一步結束時的擺放，依局內牌索引。
+ * @property after 這一步結束時的擺放，依局內牌索引。
  * @param reveals 這一步開始攤牌的手牌。
+ * @param tileSize 這一局規則的桌上牌大小，決定抬起與越過其他牌的高度。
  * @property winningTiles 這一步要放胡牌特效的和牌張，依局內牌索引。沒有時為空。
  */
 internal class HistoryReplayAnimation(
     val roundNumber: Int,
     val toStep: Int,
-    private val before: Map<Int, ArrangedTile>,
-    after: Map<Int, ArrangedTile>,
+    val before: Map<Int, ArrangedTile>,
+    val after: Map<Int, ArrangedTile>,
     reveals: List<HistoryReplayHandRevealMotion> = emptyList(),
+    tileSize: MahjongTileSize,
     private val winningTiles: List<Int> = emptyList(),
 ) {
     /** 有動作的牌依序播放的步驟，依局內牌索引。 */
@@ -60,7 +63,7 @@ internal class HistoryReplayAnimation(
         private set
 
     init {
-        val revealing = reveals.flatMapTo(mutableSetOf()) { it.tiles }
+        val revealing = reveals.flatMapTo(mutableSetOf()) { it.animatedTiles }
         val motions = TableStepMotionPlanner.plan(
             previous = before.entries.associate { (index, tile) -> HistoryReplayArrangement.tileId(index) to tile },
             next = after.entries.associate { (index, tile) -> HistoryReplayArrangement.tileId(index) to tile },
@@ -69,8 +72,8 @@ internal class HistoryReplayAnimation(
         val indexById = after.keys.associateBy(HistoryReplayArrangement::tileId)
         val motionTicks = TableStepMotionPlanner.stepDurationTicks(motions).toDouble()
         val revealStart = motionTicks.toLong()
-        val revealSteps = reveals.map { it.steps(before, after, revealStart) }
-        tileSteps = PlannedTileMotionSteps.forStep(motions, startGameTime = 0L).entries.associate { (id, steps) -> indexById.getValue(id) to steps } +
+        val revealSteps = reveals.map { it.steps(before, after, revealStart, tileSize) }
+        tileSteps = PlannedTileMotionSteps.forStep(motions, startGameTime = 0L, size = tileSize).entries.associate { (id, steps) -> indexById.getValue(id) to steps } +
             revealSteps.flatMap { it.steps.entries }.associate { it.key to it.value }
         swingingPlayers = after.entries.mapNotNull { (index, tile) ->
             val from = before[index]?.row ?: return@mapNotNull null

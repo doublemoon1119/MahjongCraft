@@ -7,8 +7,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.Mahj
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.DecisionCardLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ClaimedTileMarker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ShaderShadowPass
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.WorldPanelDeferral
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.WorldPanelRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelDeferral
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientDecisionPromptStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTileAppearanceResolver
@@ -41,6 +41,8 @@ import net.minecraft.util.Mth
 import net.minecraft.world.inventory.InventoryMenu
 import net.minecraft.world.item.ItemDisplayContext
 import org.joml.Quaternionf
+import java.util.WeakHashMap
+import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
 
 /**
@@ -61,7 +63,7 @@ import kotlin.uuid.toJavaUuid
  * @property tileFaceRenderer 疊加牌面角落標籤的共用 renderer。
  * @property tileAppearanceResolver 依桌子目前公開規則解析牌組外觀。
  * @property moduleRegistry 依對局規則判斷加值牌的 registry。
- * @property decisionPromptStore 提供目前選牌合法候選牌集合，以決定手牌是否降低亮度。
+ * @property decisionPromptStore 提供目前選牌還能點選的牌，以決定手牌是否降低亮度。
  * @property configStore 提供牌面提示等用戶端顯示設定。
  * @property handTileLayoutController 提供本人牌張本幀的絕對位置與姿態。
  * @property renderProbes 開發工具觀察牌張繪製方式的探針，見 [HandTileRenderProbe]。
@@ -78,6 +80,11 @@ class MahjongTileEntityRenderer(
     private val handTileLayoutController: ClientHandTileLayoutController,
     private val renderProbes: HandTileRenderProbes,
 ) : EntityRenderer<MahjongTileEntity>(context) {
+    /**
+     * 每張管理中的牌最後讀到的牌面，以牌的邏輯識別碼核對，見 [resolvedTileAssetKey]。牌隱形、牌面朝下或實體消失後不再保留。
+     */
+    private val lastReadableFaces = WeakHashMap<MahjongTileEntity, Pair<Uuid, String>>()
+
     /** 本人牌張依顯示位置裁切，避免共享位置在畫面外時把私人格位中的牌一起隱藏。 */
     override fun shouldRender(
         entity: MahjongTileEntity,
@@ -105,7 +112,10 @@ class MahjongTileEntityRenderer(
         // 觀察者，不需要另外設計一套同步欄位）當作「動畫佇列還沒輪到、先隱形等待」的統一開關，見
         // AnimatedMahjongEntity KDoc；EntityRenderDispatcher 本身只用這個旗標控制陰影／除錯 hitbox，
         // 不會自動幫自訂 renderer 跳過 render()，所以這裡要自己判斷。
-        if (entity.isInvisible) return
+        if (entity.isInvisible) {
+            lastReadableFaces.remove(entity)
+            return
+        }
         val localDisplay = handTileLayoutController.display(entity)
         val elapsedAnimationTicks = entity.level().gameTime.toDouble() + tickDelta - entity.animationStartGameTime
         val animationFrame = if (localDisplay == null && entity.animating) {
@@ -142,6 +152,9 @@ class MahjongTileEntityRenderer(
         if (lean != null && lean.degrees != 0.0f) {
             matrices.mulPose(Quaternionf().rotateAxis(Math.toRadians(lean.degrees.toDouble()).toFloat(), lean.axisX.toFloat(), 0.0f, lean.axisZ.toFloat()))
         }
+        // 牌模型以標準大小建立；以牌底中心為原點等比縮放到這張牌的大小，姿態補償位移與牌面文字跟著一起縮放。
+        val scale = entity.tileScale.toFloat()
+        matrices.scale(scale, scale, scale)
         matrices.mulPose(
             Axis.YP.rotationDegrees(
                 -(localDisplay?.yawDegrees ?: entity.yRot) + 180.0f - (animationFrame?.yawOffsetDegrees ?: 0.0f),
@@ -466,15 +479,27 @@ class MahjongTileEntityRenderer(
     override fun getTextureLocation(entity: MahjongTileEntity): ResourceLocation = InventoryMenu.BLOCK_ATLAS
 
     /**
-     * 自由放置牌沿用 entity 自身 tracked data。牌局管理中的牌改查 [stateStore]——查不到（不在目前
-     * 對局範圍）或未對目前觀察者揭露時顯示牌背，查得到就換算成對應正面 asset key。
+     * 自由放置牌沿用 entity 自身 tracked data。牌局管理中的牌改查 [stateStore]：
+     *
+     * - 查得到牌面時換算成對應正面 asset key。
+     * - 查不到（不在目前對局範圍）或未對目前觀察者揭露時顯示牌背。
+     * - 原本讀得到的牌在離開視線前就變成讀不到時（例如換牌時選出的牌抬起後才隱形），只要牌還沒隱形、也沒有牌面朝下，
+     *   就沿用最後讀到的牌面，不在這位觀察者眼前突然變成牌背。
      *
      * @return 此觀察者可見的牌面資產 key。無可見快照時為牌背 key。
      */
     private fun MahjongTileEntity.resolvedTileAssetKey(): String {
         if (!managedByGame) return tileAssetKey
-        val face = stateStore.findManagedTileSnapshot(this)?.face ?: return UNKNOWN_TILE_ASSET_KEY
-        return face.toAssetKey(tileAssetRegistry)
+        val tileId = stateStore.snapshotTileId(this)
+        val face = stateStore.findManagedTileSnapshot(this)?.face
+        if (face != null) {
+            val key = face.toAssetKey(tileAssetRegistry)
+            if (tileId != null) lastReadableFaces[this] = tileId to key
+            return key
+        }
+        val remembered = lastReadableFaces[this]?.takeIf { (rememberedId, _) -> rememberedId == tileId && tilePose != MahjongTilePose.FACE_DOWN }
+        if (remembered == null) lastReadableFaces.remove(this)
+        return remembered?.second ?: UNKNOWN_TILE_ASSET_KEY
     }
 
     /**
@@ -621,13 +646,16 @@ class MahjongTileEntityRenderer(
     }
 
     /**
-     * 動作選牌期間（例如立直宣告後選擇捨牌），合法候選牌以外的管理中手牌降低光照。
+     * 降低管理中牌的光照：
+     * - 選牌期間（例如立直宣告後選擇捨牌，或開局選三張同花色的牌），目前不能點選的牌。
+     * - 沒有選牌時，自己回合依規則不能打出的手牌，例如定缺後還有缺門牌時的其他牌。
      *
-     * @return 此管理中牌是否不在目前合法候選集合中。
+     * @return 此管理中牌是否要調暗。
      */
     private fun MahjongTileEntity.isDimmedByTileSelection(): Boolean {
         if (!managedByGame) return false
-        val legalTileIds = decisionPromptStore.activeTileSelectionEligibleTileIds()
-        return legalTileIds.isNotEmpty() && decisionPromptStore.promptTileId(this) !in legalTileIds
+        val tileId = decisionPromptStore.promptTileId(this)
+        val selectable = decisionPromptStore.selectableTileIds ?: return tileId != null && tileId in decisionPromptStore.undiscardableTileIds
+        return tileId !in selectable
     }
 }

@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.Compact
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayRoundReader
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadResult
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.DefaultNetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.toDto
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistryImpl
@@ -32,6 +33,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileA
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileArrangementInput
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileLayoutProfileRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.toArrangementState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.ArrangedTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
@@ -67,18 +69,28 @@ class HistoryReplayArrangementTest {
         assertMatchesLive(TableTileLayoutProfile.STANDARD, physicalWall = false)
     }
 
+    /** 正要交給其他玩家的牌：牌譜與對局中一樣背面朝上放在持有人面前的走道，不擺在副露後面。 */
+    @Test
+    fun `replay arrangement lays passing tiles in the lane like the live table`() = runTest {
+        assertMatchesLive(TableTileLayoutProfile.STANDARD, passing = true)
+    }
+
     /**
      * 比對開局與打出一張牌後兩份桌況的擺放。
      *
      * @param profile 這次使用的桌面牌位配置。
      * @param physicalWall 是否有實體牌牆。沒有時兩邊都不使用牌牆格位。
+     * @param passing 打牌的玩家是否另外把三張牌放進正要交給其他玩家的牌區。
      */
-    private suspend fun assertMatchesLive(profile: TableTileLayoutProfile, physicalWall: Boolean = true) {
+    private suspend fun assertMatchesLive(profile: TableTileLayoutProfile, physicalWall: Boolean = true, passing: Boolean = false) {
         val module = RiichiRuleModule(RULE_MODULE_ID, RiichiRuleConfig(redDoraCount = 0))
         val modules = MahjongModuleRegistryImpl().apply {
             register(MahjongModuleDefinition(RiichiRuleConfig::class, RULE_MODULE_ID) { config, id -> RiichiRuleModule(id, config) })
         }
-        val profiles = TableTileLayoutProfileRegistryImpl().apply { register(TableTileLayoutProfileDefinition(RULE_MODULE_ID, profile)) }
+        val passingAreaIds = if (passing) setOf(PASSING_AREA) else emptySet()
+        val profiles = TableTileLayoutProfileRegistryImpl().apply {
+            register(TableTileLayoutProfileDefinition(RULE_MODULE_ID, profile, passingAreaIds = passingAreaIds))
+        }
         val networkRegistries = DefaultNetworkDtoRegistries().also(::registerBundledNetworkDtos)
         val recorder = ReplayTableNotesRecorder(modules, profiles, TablePropDescriberRegistryImpl(), RoundInfoLineDisplayRegistryImpl(), ComponentRegistryImpl(), networkRegistries)
         val table = GameInitializer.initialize(Uuid.random(), List(PLAYERS) { Uuid.random() }, module, randomness = testRoundRandomness()).tableState
@@ -89,7 +101,12 @@ class HistoryReplayArrangementTest {
                 if (player.id != discarder.id) {
                     player
                 } else {
-                    player.copy(hand = player.hand.copy(tiles = player.hand.tiles - discarded), discardPile = player.discardPile.discardTile(discarded))
+                    val passed = if (passing) player.hand.tiles.drop(1).take(PASSED_TILES) else emptyList()
+                    player.copy(
+                        hand = player.hand.copy(tiles = player.hand.tiles - discarded - passed.toSet()),
+                        discardPile = player.discardPile.discardTile(discarded),
+                        tileAreas = if (passing) player.tileAreas.withArea(PASSING_AREA, passed) else player.tileAreas,
+                    )
                 }
             },
             discardOrder = listOf(discarded.id),
@@ -107,15 +124,54 @@ class HistoryReplayArrangementTest {
             val saved = assertIs<ReplayReadResult.Success<HistoryRoundState>>(reader.readState(document, matchId, 1, position)).value
             val dto = saved.toDto(DefaultNetworkDtoRegistries()).let { if (physicalWall) it else it.copy(wallPlacements = null) }
             val notes = assertNotNull(ReplayTableNotes.decode(dto.presentationNotes, networkRegistries))
-            val replayed = HistoryReplayArrangement.arrange(dto, notes, module, profile) { false }
+            val replayed = HistoryReplayArrangement.arrange(dto, notes, module, profile, passingAreaIds = passingAreaIds) { false }
 
-            assertEquals(placements(live(live, module, profile, physicalWall)), placements(replayed.values.map { it.placement to it.pose }))
+            assertEquals(placements(live(live, module, profile, physicalWall, passingAreaIds)), placements(replayed.values.map { it.placement to it.pose }))
+            dto.players.flatMap { player -> player.tileAreas.flatMap { it.tiles } }.forEach { tile ->
+                assertNotNull(replayed.getValue(tile).passingLane)
+                assertEquals(TilePose.FACE_DOWN, replayed.getValue(tile).pose)
+            }
             // 攤開手牌只改變手牌，其他牌的位置與姿態不變。
-            val opened = HistoryReplayArrangement.arrange(dto, notes, module, profile, sidewaysMarker = { false }, openHands = true)
+            val opened = HistoryReplayArrangement.arrange(dto, notes, module, profile, passingAreaIds = passingAreaIds, sidewaysMarker = { false }, openHands = true)
             val handTiles = dto.players.flatMap { it.handTiles + listOfNotNull(it.lastDrawn) }.toSet()
             assertTrue(handTiles.isNotEmpty() && handTiles.all { opened.getValue(it).pose == TilePose.FACE_UP })
             assertEquals(replayed.filterKeys { it !in handTiles }, opened.filterKeys { it !in handTiles })
+            if (passing && position != HistoryRoundPosition.Initial) assertTakenInTilesWaitForSorting(dto, notes, module, profile, passingAreaIds, replayed)
         }
+    }
+
+    /**
+     * 走道上的牌收回立牌後與對局中一樣算還沒理過；整理手牌的那一段才排進去。
+     *
+     * @param passing 牌放在走道上的桌況。
+     * @param notes 擺放附註。
+     * @param module 規則模組。
+     * @param profile 桌面牌位配置。
+     * @param passingAreaIds 正要交給其他玩家的牌所在的牌區。
+     * @param previous 牌放在走道上時的擺放。
+     */
+    private fun assertTakenInTilesWaitForSorting(
+        passing: HistoryRoundStateDto,
+        notes: ReplayTableNotes,
+        module: RiichiRuleModule,
+        profile: TableTileLayoutProfile,
+        passingAreaIds: Set<String>,
+        previous: Map<Int, ArrangedTile>,
+    ) {
+        val owner = passing.players.first { player -> player.tileAreas.isNotEmpty() }
+        val lane = owner.tileAreas.flatMap { it.tiles }
+        val takenIn = passing.copy(
+            players = passing.players.map { player ->
+                if (player != owner) player else player.copy(handTiles = lane + player.handTiles, tileAreas = emptyList())
+            },
+        )
+
+        val unsorted = HistoryReplayArrangement.unsortedAfter(previous, takenIn, notes, sortedSeats = emptySet())
+        val arranged = HistoryReplayArrangement.arrange(takenIn, notes, module, profile, passingAreaIds = passingAreaIds, sidewaysMarker = { false }, unsortedTiles = unsorted)
+
+        assertEquals(lane.toSet(), unsorted.toSet())
+        assertTrue(lane.all { arranged.getValue(it).unsorted })
+        assertEquals(emptyList(), HistoryReplayArrangement.unsortedAfter(previous, takenIn, notes, sortedSeats = setOf(owner.initialSeatIndex)))
     }
 
     /**
@@ -125,9 +181,16 @@ class HistoryReplayArrangementTest {
      * @param module 規則模組。
      * @param profile 桌面牌位配置。
      * @param physicalWall 是否有實體牌牆。
+     * @param passingAreaIds 正要交給其他玩家的牌所在的牌區。
      * @return 每張牌的位置與姿態。
      */
-    private fun live(state: TableState, module: RiichiRuleModule, profile: TableTileLayoutProfile, physicalWall: Boolean): List<Pair<MahjongTileWallPlacement, TilePose>> {
+    private fun live(
+        state: TableState,
+        module: RiichiRuleModule,
+        profile: TableTileLayoutProfile,
+        physicalWall: Boolean,
+        passingAreaIds: Set<String>,
+    ): List<Pair<MahjongTileWallPlacement, TilePose>> {
         val projection = MahjongTileWallProjectionContext(
             controllerX = 0,
             controllerY = 0,
@@ -135,7 +198,7 @@ class HistoryReplayArrangementTest {
             tableFacing = MahjongTableFacing.NORTH,
             sideLayout = assertNotNull(MahjongTileWallSideLayout.forRule(module, PLAYERS, state.dealerIndex)),
             tileLayout = profile,
-            stacksPerSide = assertNotNull(MahjongTileTableLayout.wallStacksPerSide(module, PLAYERS)),
+            sideStacks = assertNotNull(MahjongTileTableLayout.wallSideStacks(module, PLAYERS)),
         )
         return TableTileArrangement.arrange(
             input = TableTileArrangementInput(
@@ -146,11 +209,11 @@ class HistoryReplayArrangementTest {
                 seatLayout = MahjongTableSeatLayout.forPlayerCount(PLAYERS),
                 table = state.toArrangementState().let { if (physicalWall) it else it.copy(wallPlacements = null) },
                 tileLayout = profile,
-                cornerWidthBySeat = emptyMap(),
                 handPoseStates = emptyList(),
                 wallProjection = projection.takeIf { physicalWall },
                 wallClearance = projection.clearance(assertNotNull(module.createPhysicalWallLayoutPolicy()).roundReach(state)).takeIf { physicalWall },
                 faceUpWallTileIds = emptySet(),
+                passingAreaIds = passingAreaIds,
             ),
         ).values.map { it.placement to it.pose }
     }
@@ -179,6 +242,12 @@ class HistoryReplayArrangementTest {
 
         /** 玩家人數。 */
         const val PLAYERS = 4
+
+        /** 正要交給其他玩家的牌所在的牌區。 */
+        const val PASSING_AREA = "test:passing"
+
+        /** 放進 [PASSING_AREA] 的牌數。 */
+        const val PASSED_TILES = 3
 
         /** 座標比對的精度。 */
         const val ROUNDING = 1_000_000.0

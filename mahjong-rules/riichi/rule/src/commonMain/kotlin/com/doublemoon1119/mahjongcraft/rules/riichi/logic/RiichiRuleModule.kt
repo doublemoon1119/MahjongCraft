@@ -9,11 +9,13 @@ import com.doublemoon1119.mahjongcraft.logic.base.TileOrder
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentPatch
 import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenResult
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
+import com.doublemoon1119.mahjongcraft.logic.module.DeclinedWinContext
 import com.doublemoon1119.mahjongcraft.logic.module.ExhaustiveDrawSettlementResult
 import com.doublemoon1119.mahjongcraft.logic.module.LegalActionAutomaticControlPolicy
 import com.doublemoon1119.mahjongcraft.logic.module.MeldCompletedContext
 import com.doublemoon1119.mahjongcraft.logic.module.PointPotCollection
 import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
+import com.doublemoon1119.mahjongcraft.logic.module.SettlementPaymentReasonIds
 import com.doublemoon1119.mahjongcraft.logic.module.WinResolutionResult
 import com.doublemoon1119.mahjongcraft.logic.table.DealerAndComboForcedRoundEndDeclaration
 import com.doublemoon1119.mahjongcraft.logic.table.ForcedRoundEndDeclaration
@@ -37,7 +39,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.collectRiich
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.riichiPotPoints
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.riichiTileComponentDescriptions
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiPublicIndicatorIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiPaymentReasonIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.RiichiShantenCalculator
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.riichiDeclaration
@@ -87,8 +89,8 @@ class RiichiRuleModule(
     /** 本局自動操作只依合法動作決定，與其他規則共用同一套判斷。 */
     override fun createAutomaticControlPolicy(): LegalActionAutomaticControlPolicy = LegalActionAutomaticControlPolicy
 
-    /** 日麻只公開已經能從桌面立直棒觀察到的立直狀態。 */
-    override fun getPublicPlayerIndicators(tableState: TableState, player: MahjongPlayer): List<PublicPlayerIndicator> = if (isPlayerInRiichi(player)) listOf(PublicPlayerIndicator(RiichiPublicIndicatorIds.RIICHI)) else emptyList()
+    /** 日麻只公開桌上看得到點棒的狀態，見 [riichiPublicIndicators]。 */
+    override fun getPublicPlayerIndicators(tableState: TableState, player: MahjongPlayer): List<PublicPlayerIndicator> = riichiPublicIndicators(tableState, player)
 
     /** 日本麻將手牌整理排序規則。 */
     override val tileOrder: TileOrder = RiichiTileOrder
@@ -279,6 +281,13 @@ class RiichiRuleModule(
     /** 收下供託點數，只將供託組件歸零。 */
     override fun collectStickPot(tableState: TableState): PointPotCollection = collectRiichiPot(tableState)
 
+    /** 放銃、供託與本場用日麻自己的叫法列出。 */
+    override val settlementPaymentReasonIds: SettlementPaymentReasonIds = SettlementPaymentReasonIds(
+        dealIn = RiichiPaymentReasonIds.DEAL_IN,
+        stickPot = RiichiPaymentReasonIds.DEPOSITS,
+        comboBonus = RiichiPaymentReasonIds.HONBA,
+    )
+
     /**
      * 依 [riichiComboBonusPayments] 分攤本場點數。[resolution] 成立包牌時由包牌責任者承擔對應部分。
      */
@@ -402,5 +411,5 @@ class RiichiRuleModule(
     fun getStickPotCount(tableState: TableState): Int = tableState.riichiPotPoints() / RIICHI_STICK_POINTS
 
     /** 立直中的玩家放過和牌時記錄本局永久振聽。未立直時放過和牌只構成同巡振聽，不做任何變更。 */
-    override fun onPlayerDeclinedWin(player: MahjongPlayer): ComponentPatch = player.riichiPermanentFuritenPatch()
+    override fun onPlayerDeclinedWin(context: DeclinedWinContext): ComponentPatch = context.player.riichiPermanentFuritenPatch()
 }

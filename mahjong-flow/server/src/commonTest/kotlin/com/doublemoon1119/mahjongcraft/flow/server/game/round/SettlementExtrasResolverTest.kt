@@ -7,9 +7,13 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.SettlementExtrasAllocation
 import com.doublemoon1119.mahjongcraft.logic.module.SettlementExtrasContext
 import com.doublemoon1119.mahjongcraft.logic.module.SettlementExtrasOccasion
+import com.doublemoon1119.mahjongcraft.logic.module.WinExtraPayment
+import com.doublemoon1119.mahjongcraft.logic.module.WinExtraPaymentContext
+import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiTableComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiPaymentReasonIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
@@ -40,6 +44,13 @@ class SettlementExtrasResolverTest {
         val result = resolve(RiichiRuleModule("test:riichi", RiichiRuleConfig()))
 
         assertEquals(mapOf(winnerIds[0] to 2300, discarderId to -300), result.scoreDeltas)
+        assertEquals(
+            expected = mapOf(
+                winnerIds[0] to listOf(SettlementPaymentReason(RiichiPaymentReasonIds.DEPOSITS, 2000), SettlementPaymentReason(RiichiPaymentReasonIds.HONBA, 300)),
+                discarderId to listOf(SettlementPaymentReason(RiichiPaymentReasonIds.HONBA, -300)),
+            ),
+            actual = result.paymentReasons,
+        )
         assertEquals(setOf(winnerIds[0]), result.stickPotRecipientIds)
         assertEquals(0, result.components[RiichiTableComponents.POT_POINTS])
     }
@@ -90,6 +101,26 @@ class SettlementExtrasResolverTest {
         assertEquals(0, result.components[RiichiTableComponents.POT_POINTS])
     }
 
+    /** 規則依全部和牌者決定的額外收付以規則的原因併入分數變化；總和不為 0 時以規則錯誤中止。 */
+    @Test
+    fun `win extra payments join the score changes`() {
+        val potToNearest = SettlementExtrasAllocation(mapOf(winnerIds[0] to 2000), emptySet())
+        val module = Allocating(
+            extraPayments = { context ->
+                assertEquals(winnerIds, context.winnerIds)
+                listOf(WinExtraPayment(EXTRA_REASON_ID, mapOf(discarderId to -4, winnerIds[1] to 4)))
+            },
+            allocate = { potToNearest },
+        )
+
+        val result = resolve(module)
+        assertEquals(mapOf(winnerIds[0] to 2000, winnerIds[1] to 4, discarderId to -4), result.scoreDeltas)
+        assertEquals(listOf(SettlementPaymentReason(EXTRA_REASON_ID, 4)), result.paymentReasons[winnerIds[1]])
+        assertFailsWith<RuleContractViolationException> {
+            resolve(Allocating(extraPayments = { listOf(WinExtraPayment(EXTRA_REASON_ID, mapOf(winnerIds[1] to 4))) }, allocate = { potToNearest }))
+        }
+    }
+
     /**
      * 以兩位贏家為候選者計算分配。
      *
@@ -111,11 +142,20 @@ class SettlementExtrasResolverTest {
     /**
      * 只覆寫分配方式、其餘委派給日麻的測試規則。
      *
+     * @property extraPayments 測試指定的和牌額外收付。
      * @property allocate 測試指定的分配。
      */
     private class Allocating(
+        private val extraPayments: (WinExtraPaymentContext) -> List<WinExtraPayment> = { emptyList() },
         private val allocate: (SettlementExtrasContext) -> SettlementExtrasAllocation,
     ) : MahjongRuleModule<RiichiRuleConfig> by RiichiRuleModule("test:riichi", RiichiRuleConfig()) {
         override fun allocateSettlementExtras(context: SettlementExtrasContext): SettlementExtrasAllocation = allocate(context)
+
+        override fun resolveWinExtraPayments(context: WinExtraPaymentContext): List<WinExtraPayment> = extraPayments(context)
+    }
+
+    private companion object {
+        /** 測試用的額外收付原因。 */
+        const val EXTRA_REASON_ID = "test:extra"
     }
 }

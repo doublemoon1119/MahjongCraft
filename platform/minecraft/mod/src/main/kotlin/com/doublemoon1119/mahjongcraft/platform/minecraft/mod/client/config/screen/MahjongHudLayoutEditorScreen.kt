@@ -27,8 +27,8 @@ import kotlin.math.roundToInt
  * - 狀態轉換（拖曳、選取、草稿比較）委派給 [MahjongHudLayoutEditorModel]。
  * - 工具列與底部按鈕列的排列委派給 [MahjongHudToolbarLayout]。
  * - 上面兩者都不依賴 Minecraft 型別，可以直接以 JVM 測試驗證。
- * - 工具列每個控制項上方有標籤。HUD 以下拉清單選擇。
- * - 預覽情境只有操作面板有。編輯其他 HUD 時按鈕留在原位但停用，提示框說明原因。
+ * - 工具列每個控制項上方有標籤。HUD 與預覽情境以下拉清單選擇。
+ * - 預覽情境只有操作面板有。編輯其他 HUD 時選擇器留在原位但停用，提示框說明原因。
  * - 選取中的 HUD 以真實內容的半透明預覽畫在草稿位置（見 [MahjongHudPreviewRenderer]），並在外框旁標示名稱與位置。
  *
  * @property parent 開啟這個編輯器的設定畫面，套用草稿與返回都交由它處理。
@@ -155,21 +155,33 @@ class MahjongHudLayoutEditorScreen(
     }
 
     /**
-     * 循環切換操作面板的代表性內容情境。編輯其他 HUD 時停用，提示框說明沒有情境可切換。
+     * 操作面板的代表性內容情境選擇器，點擊展開全部情境的清單。編輯其他 HUD 時停用，提示框說明沒有情境可切換。
      *
      * @param area 控制項範圍。
-     * @return 情境按鈕。
+     * @return 情境選擇器按鈕。
      */
     private fun scenarioSelectorButton(area: MahjongHudToolbarLayout.Area): Button {
-        val button = RestartableMarqueeButtonWidget.builder(Component.translatable(model.scenario.translationKey)) {
-            val entries = previewRenderer.scenarios
-            model = model.selectScenario(CycleButtonInput.next(options = entries, current = model.scenario))
-            rebuildWidgets()
-        }.pressesOnSecondaryClick().dimensions(area.x, area.y, area.width, area.height).build()
+        val entries = previewRenderer.scenarios
+        lateinit var button: RestartableMarqueeButtonWidget
+        button = RestartableMarqueeButtonWidget.builder(previewRenderer.scenarioLabel(model.scenario)) {
+            dropdown.toggle(
+                key = SCENARIO_SELECTOR_KEY,
+                anchor = button,
+                options = entries.map { DropdownOption(label = previewRenderer.scenarioLabel(it)) },
+                selectedIndex = entries.indexOf(model.scenario).takeIf { it >= 0 },
+            ) { index ->
+                model = model.selectScenario(entries[index])
+                rebuildWidgets()
+            }
+        }.dimensions(area.x, area.y, area.width, area.height).build()
+        button.selectorExpanded = { dropdown.isOpenFor(SCENARIO_SELECTOR_KEY) }
         val description = Component.translatable(MinecraftClientConfigScreenKeys.HUD_LAYOUT_SELECTOR_SCENARIO_DESCRIPTION)
         button.active = model.selectedElement.hasScenarios
         toolbarTooltips[button] = if (button.active) {
-            selectionTooltip(description, previewRenderer.scenarios.map { Component.translatable(it.translationKey) to (it == model.scenario) })
+            ControlTooltip.optionLines(
+                description = description,
+                options = entries.map { ControlTooltip.Option(label = previewRenderer.scenarioLabel(it), current = it == model.scenario) },
+            )
         } else {
             listOf(
                 description.copy().withStyle(ChatFormatting.GRAY),
@@ -618,6 +630,9 @@ class MahjongHudLayoutEditorScreen(
     private companion object {
         /** HUD 選擇器展開清單的識別值。 */
         const val HUD_SELECTOR_KEY = "hud"
+
+        /** 預覽情境選擇器展開清單的識別值。 */
+        const val SCENARIO_SELECTOR_KEY = "scenario"
 
         /** 保存失敗訊息與底部按鈕列之間的距離。 */
         const val SAVE_FAILED_GAP = 12

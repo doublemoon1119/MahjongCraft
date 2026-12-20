@@ -11,9 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropTileFaces
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableSeatAnchor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableSeatOffset
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileDimensions
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RIICHI_STICK_POINTS
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.riichiPotPoints
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.carriedOverRiichiSticks
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiFamilyRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.riichiDeclaration
 
@@ -29,10 +27,10 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.riichiDecl
  */
 object RiichiTableProps : TablePropDescriber {
     /** 本場棒的面額。 */
-    private const val COMBO_STICK_VARIANT = "100"
+    internal const val COMBO_STICK_VARIANT = "100"
 
     /** 立直棒與供託的面額。 */
-    private const val STICK_POT_VARIANT = "1000"
+    internal const val STICK_POT_VARIANT = "1000"
 
     /** 立直棒與牌河之間留下的縫隙，讓兩者看得出是分開的（單位：方塊）。 */
     internal const val RIICHI_STICK_CLEARANCE_GAP: Double = 0.05
@@ -46,12 +44,15 @@ object RiichiTableProps : TablePropDescriber {
     /** 角落最多擺出的棒子數，共五層。 */
     internal const val MAX_CORNER_STICKS: Int = STICKS_PER_ROW * 5
 
+    /** 相鄰兩根點棒之間的小間隙（單位：方塊），避免表面重疊閃爍。點棒不隨牌的大小縮放。 */
+    private const val STICK_PADDING: Double = 0.0025
+
     /** 角落一疊相鄰兩根沿排列方向的間距（單位：方塊）。 */
-    private const val CORNER_STICK_STEP: Double = MahjongScoringStickDimensions.STICK_DEPTH + MahjongTileDimensions.TILE_SMALL_PADDING
+    private const val CORNER_STICK_STEP: Double = MahjongScoringStickDimensions.STICK_DEPTH + STICK_PADDING
 
     override fun describe(tableState: TableState, tileFaces: TablePropTileFaces): List<TablePropPlacement> {
         val comboSticks = tableState.comboCount.coerceAtMost(MAX_CORNER_STICKS)
-        val pooledSticks = pooledStickCount(tableState).coerceAtMost(MAX_CORNER_STICKS - comboSticks)
+        val pooledSticks = tableState.carriedOverRiichiSticks().coerceAtMost(MAX_CORNER_STICKS - comboSticks)
         val dealerSeatIndex = tableState.dealerIndex
         return buildList {
             val stickGap = if ((tableState.config as? RiichiFamilyRuleConfig)?.buildsWall == false) WALLLESS_RIICHI_STICK_GAP else RIICHI_STICK_CLEARANCE_GAP
@@ -61,27 +62,10 @@ object RiichiTableProps : TablePropDescriber {
         }
     }
 
-    /**
-     * 只有莊家角落有棒子（積棒加延續供託）。每排最多 [STICKS_PER_ROW] 根，排滿往上疊一層不加寬，所以寬度只隨
-     * 支數成長到一整排為止。
-     */
-    override fun cornerWidth(tableState: TableState, seatIndex: Int): Double {
-        if (seatIndex != tableState.dealerIndex) return 0.0
-        // 兩者各自先限制再相加，極大的本場數或供託也不會讓加總繞回。
-        val cornerStickCount = tableState.comboCount.coerceAtMost(STICKS_PER_ROW) + pooledStickCount(tableState).coerceAtMost(STICKS_PER_ROW)
-        return cornerStickCount.coerceAtMost(STICKS_PER_ROW) * CORNER_STICK_STEP
-    }
-
     /** 目前立直中的座位。 */
     private fun riichiSeatIndices(tableState: TableState): List<Int> = tableState.players.withIndex()
         .filter { (_, player) -> player.riichiDeclaration != null }
         .map { (seatIndex, _) -> seatIndex }
-
-    /** 延續自前局、尚未被收下的供託支數：場上總供託扣掉這局宣告中的立直棒。 */
-    private fun pooledStickCount(tableState: TableState): Int {
-        val stickPotCount = tableState.riichiPotPoints() / RIICHI_STICK_POINTS
-        return (stickPotCount - riichiSeatIndices(tableState).size).coerceAtLeast(0)
-    }
 
     /** 立直棒：從牌河內緣再往桌子中心退半根棒子厚度與 [gap]，沿排列方向置中。 */
     private fun riichiStick(seatIndex: Int, gap: Double) = TablePropPlacement(
@@ -102,7 +86,7 @@ object RiichiTableProps : TablePropDescriber {
     private fun cornerStick(seatIndex: Int, stackIndex: Int, variant: String): TablePropPlacement {
         val column = stackIndex % STICKS_PER_ROW
         val layer = stackIndex / STICKS_PER_ROW
-        val layerHeight = MahjongScoringStickDimensions.STICK_HEIGHT + MahjongTileDimensions.TILE_SMALL_PADDING
+        val layerHeight = MahjongScoringStickDimensions.STICK_HEIGHT + STICK_PADDING
         return TablePropPlacement(
             id = "mahjongcraft:riichi/sticks/corner/$seatIndex/$stackIndex",
             kind = BuiltInTablePropKinds.SCORING_STICK,

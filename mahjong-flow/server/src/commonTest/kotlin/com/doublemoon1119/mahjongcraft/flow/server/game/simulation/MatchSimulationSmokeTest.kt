@@ -13,6 +13,9 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RIICHI_PULL_NOR
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanAfterWin
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanGameLength
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanGameLength
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import kotlinx.coroutines.test.runTest
@@ -94,6 +97,33 @@ class MatchSimulationSmokeTest {
         }
     }
 
+    /**
+     * 四個內建策略以四川麻將的每種玩法與和牌後玩法（血流成河含和牌後能否換牌）各打完一場四局：沒有不合法命令、流程沒有卡住、點數守恆、打滿局數。
+     * 每一局的胡牌與放炮互相對應。
+     */
+    @Test
+    fun `built-in strategies play full sichuan matches`() = runTest {
+        val lineup = listOf(BuiltInAiStrategyKeys.BEGINNER, BuiltInAiStrategyKeys.INTERMEDIATE, BuiltInAiStrategyKeys.ADVANCED, RandomAiStrategy.KEY)
+        val configs = listOf(
+            SichuanRuleConfig(gameLength = SichuanGameLength(totalRounds = SICHUAN_ROUNDS)),
+            SichuanRuleConfig(gameLength = SichuanGameLength(totalRounds = SICHUAN_ROUNDS), afterWin = SichuanAfterWin.BLOOD_FLOW),
+            SichuanRuleConfig(gameLength = SichuanGameLength(totalRounds = SICHUAN_ROUNDS), afterWin = SichuanAfterWin.BLOOD_FLOW, freeDiscardAfterWin = true),
+            SichuanRuleConfig(gameLength = SichuanGameLength(totalRounds = SICHUAN_ROUNDS), exchangeThree = false, afterWin = SichuanAfterWin.ROUND_ENDS),
+        )
+
+        configs.forEachIndexed { index, config ->
+            val result = MatchSimulator(config).play(lineup, seed = SICHUAN_SEED + index)
+            val diagnostic = "$config: rounds played: ${result.rounds.size}; end reason: ${result.matchEndReasonId}; final scores: ${result.finalScoresByPlayer}"
+
+            assertNull(result.failure, result.failure?.describe())
+            assertEquals(SICHUAN_ROUNDS, result.rounds.size, diagnostic)
+            assertEquals(0, result.finalScoresByPlayer.values.sum(), diagnostic)
+            result.rounds.forEach { seats ->
+                assertEquals(seats.any { it.wonByRon }, seats.any { it.dealtIn }, "ron and deal-in must match: $seats")
+            }
+        }
+    }
+
     /** 送出不合法命令的策略會被偵測，且以同一個數字從頭重打時同樣發生。失敗描述附上這個數字。 */
     @Test
     fun `an illegal command is detected and reproduced on replay`() = runTest {
@@ -125,5 +155,11 @@ class MatchSimulationSmokeTest {
     private companion object {
         /** 送出不合法命令的測試策略 key。 */
         const val ILLEGAL_KEY = "test:illegal"
+
+        /** 四川麻將每場模擬打的局數。 */
+        const val SICHUAN_ROUNDS = 4
+
+        /** 四川麻將第一場模擬的種子，之後每場加一。 */
+        const val SICHUAN_SEED = 10
     }
 }

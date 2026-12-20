@@ -13,7 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.Mahjong
  * @property tableFacing 桌子在世界中的朝向。
  * @property sideLayout 規則指定並依本局莊家解析的牌牆面與桌邊對應。
  * @property tileLayout 該規則的桌面牌位配置。
- * @property stacksPerSide 牌牆每面的墩數。
+ * @property sideStacks 牌牆每面的墩數。
  */
 data class MahjongTileWallProjectionContext(
     val controllerX: Int,
@@ -22,13 +22,16 @@ data class MahjongTileWallProjectionContext(
     val tableFacing: MahjongTableFacing,
     val sideLayout: MahjongTileWallSideLayout,
     val tileLayout: TableTileLayoutProfile,
-    val stacksPerSide: Int,
+    val sideStacks: TileWallSideStacks,
 ) {
     /** 牌牆面數只由規則的側面對應決定。 */
     val sideCount: Int get() = sideLayout.sideCount
 
     init {
-        require(stacksPerSide > 0) { "Stacks per side must be positive" }
+        require(sideStacks.sideCount == sideLayout.sideCount) {
+            "The wall has ${sideStacks.sideCount} sides but the side layout places ${sideLayout.sideCount}"
+        }
+        MahjongTileTableLayout.requireWallFits(sideStacks.longest, tileLayout)
     }
 
     /**
@@ -44,7 +47,7 @@ data class MahjongTileWallProjectionContext(
         tableFacing = tableFacing,
         sideLayout = sideLayout,
         tileLayout = tileLayout,
-        stacksPerSide = stacksPerSide,
+        sideStacks = sideStacks,
         placement = placement,
     )
 
@@ -57,7 +60,7 @@ data class MahjongTileWallProjectionContext(
     fun clearance(placements: Collection<TileWallPlacement>): MahjongTableWallClearance = MahjongTileTableLayout.wallClearance(
         sideLayout = sideLayout,
         tileLayout = tileLayout,
-        stacksPerSide = stacksPerSide,
+        sideStacks = sideStacks,
         placements = placements,
     )
 }

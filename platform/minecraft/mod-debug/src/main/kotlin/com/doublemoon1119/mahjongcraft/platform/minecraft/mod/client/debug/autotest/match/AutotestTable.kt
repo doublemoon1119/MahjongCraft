@@ -33,6 +33,7 @@ import net.minecraft.server.MinecraftServer
 import net.minecraft.world.phys.Vec3
 import org.koin.core.context.GlobalContext
 import java.util.concurrent.RejectedExecutionException
+import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
@@ -108,11 +109,48 @@ internal suspend fun AutotestContext.overheadScreenshot(name: String, center: Ve
     screenshotFrom(name, Vec3(center.x, center.y + OVERHEAD_HEIGHT, center.z - OVERHEAD_DISTANCE), yaw = 0f, pitch = OVERHEAD_PITCH)
 }
 
+/**
+ * 從坐在桌邊的眼睛高度看浮在桌上的面板截圖，與玩家實際看到直立面板的角度相同。
+ *
+ * 鏡頭在指定位置的北方，準星稍微朝下、落在桌面以下：面板會依玩家看著哪一行切換明細，準星不落在面板上，截到的才是自動輪流的畫面。
+ *
+ * @param name 截圖名稱。
+ * @param stage 面板所屬表演的位置，也就是面板下方舞台的高度。
+ */
+internal suspend fun AutotestContext.seatedScreenshot(name: String, stage: Vec3) {
+    val eye = Vec3(stage.x, stage.y - SEATED_EYE_BELOW_STAGE, stage.z - SEATED_DISTANCE)
+    val pitch = Math.toDegrees(atan2(SEATED_AIM_BELOW_STAGE - SEATED_EYE_BELOW_STAGE, SEATED_DISTANCE)).toFloat()
+    screenshotFrom(name, eye, yaw = 0f, pitch = pitch)
+}
+
+/**
+ * 從坐著的本人眼睛位置往下看自己的手牌截圖，用來確認手牌牌面看得清楚。鏡頭朝向與本人相同，只把視線壓低。
+ *
+ * @param name 截圖名稱。
+ * @return 截圖成功時為 true。
+ */
+internal suspend fun AutotestContext.handScreenshot(name: String): Boolean {
+    val player = client.player ?: return check("Screenshot $name has a local player", passed = false)
+    return screenshotFrom(name, player.getEyePosition(1.0f), yaw = player.yRot, pitch = HAND_PITCH)
+}
+
+/** 看手牌的鏡頭俯角，坐著時手牌整排都在畫面下半部。 */
+private const val HAND_PITCH = 55f
+
 /** 俯視鏡頭比拍攝位置高多少格。 */
 private const val OVERHEAD_HEIGHT = 5.5
 
 /** 俯視鏡頭在拍攝位置北方多遠。 */
 private const val OVERHEAD_DISTANCE = 4.0
+
+/** 坐著看面板的鏡頭在拍攝位置北方多遠，整個排名面板都在畫面中。 */
+private const val SEATED_DISTANCE = 7.0
+
+/** 坐著看面板的眼睛比舞台低多少格，約是坐在桌邊時眼睛的高度。 */
+private const val SEATED_EYE_BELOW_STAGE = 1.0
+
+/** 坐著看面板的準星對準舞台下方多低，比桌面低，面板最低也在桌面之上。 */
+private const val SEATED_AIM_BELOW_STAGE = 1.9
 
 /** 俯視鏡頭的俯角。 */
 private const val OVERHEAD_PITCH = 52f

@@ -1,9 +1,11 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.presentation
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPreparation
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.RevealedHandSettlement
+import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid
 
@@ -31,6 +33,9 @@ class ExhaustiveDrawSettlementPresentationService(
      * @param reasonId 結束本局的原因 ID，例如規則的流局原因 ID 或強制結束本局的結果 ID。
      * @param tenpaiPlayerIds 一般荒牌流局的聽牌玩家。途中流局，或有玩家收下供託而不顯示聽牌狀態時為 null。
      * @param revealedHands 規則判定可公開的手牌結算資料。
+     * @param earlierWinSettlements 本局的胡牌留到本局結束才列出的完整結算，依胡牌先後排列。
+     * @param statusIdsByPlayerId 規則自訂的玩家結算狀態，取代依聽牌判定的狀態。
+     * @param paymentReasonsByPlayerId 各玩家因各原因收付的分數，依規則的結算順序排列。
      */
     fun publish(
         gameId: Uuid,
@@ -42,7 +47,12 @@ class ExhaustiveDrawSettlementPresentationService(
         reasonId: String,
         tenpaiPlayerIds: Set<Uuid>?,
         revealedHands: List<RevealedHandSettlement>,
+        earlierWinSettlements: List<WinSettlementPresentationRequest>,
+        statusIdsByPlayerId: Map<Uuid, String> = emptyMap(),
+        paymentReasonsByPlayerId: Map<Uuid, List<SettlementPaymentReason>> = emptyMap(),
     ) {
+        val committedStatusIds = statusIdsByPlayerId.toMap()
+        val committedPaymentReasons = paymentReasonsByPlayerId.mapValues { (_, reasons) -> reasons.toList() }
         val committedAiPlayerIds = aiPlayerIds.toSet()
         val committedTenpaiPlayerIds = tenpaiPlayerIds?.toSet()
         val committedRevealedHands = revealedHands.map { hand -> hand.copy(waitingTiles = hand.waitingTiles.toSet()) }
@@ -60,6 +70,9 @@ class ExhaustiveDrawSettlementPresentationService(
                     reasonId = reasonId,
                     tenpaiPlayerIds = committedTenpaiPlayerIds,
                     revealedHands = committedRevealedHands,
+                    earlierWinSettlements = earlierWinSettlements.toList(),
+                    statusIdsByPlayerId = committedStatusIds,
+                    paymentReasonsByPlayerId = committedPaymentReasons,
                 )
             },
         )

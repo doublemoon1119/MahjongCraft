@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransit
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.SettledWinPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
@@ -23,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusi
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.currentRoundConclusionClaimScope
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.EndContinuationPresentationWaitUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.ExhaustiveDrawSettlementPresentationService
+import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.RoundEndScoreTotal
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.RuleFailureLedger
@@ -33,6 +35,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.BeginRuleDe
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueCommitReceipt
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.collectingCommitReceipts
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
@@ -69,6 +72,7 @@ import kotlin.uuid.Uuid
  * @property exhaustiveDrawSettlementPresentationService 建立並發布流局結算呈現資料的服務。
  * @property winPresentationHandoff 胡牌 use case 建構好的呈現內容交接點，見 [WinPresentationHandoff]。
  * @property presentationPublisher 發布不依賴特定平台的呈現請求。
+ * @property moduleRegistry 合計本局結算時查詢規則的和牌收付原因。
  * @property diagnostics 接收呈現發布時的可隔離失敗。
  * @property failurePolicy 判斷失敗能否隔離。
  */
@@ -83,6 +87,7 @@ class RoundConclusionFollowUp(
     private val exhaustiveDrawSettlementPresentationService: ExhaustiveDrawSettlementPresentationService,
     private val winPresentationHandoff: WinPresentationHandoff,
     private val presentationPublisher: GamePresentationPublisher,
+    private val moduleRegistry: MahjongModuleRegistry,
     private val diagnostics: GameFailureDiagnosticsReporter,
     private val failurePolicy: ExtensionFailurePolicy,
 ) {
@@ -285,7 +290,11 @@ class RoundConclusionFollowUp(
         val presentation = winPresentationHandoff.take(credential)
         val reservation = presentationPublisher.reserveRoundConclusion(gameId, current.matchId)
         try {
-            val concluded = concludeRoundUseCase(current, transition, credential.loadGeneration) { adopted, result ->
+            val concluded = concludeRoundUseCase(
+                round = current,
+                transition = transition,
+                loadGeneration = credential.loadGeneration,
+            ) { adopted, result ->
                 when (result) {
                     is ConcludeRoundUseCase.Result.Ended -> if (presentation != null) {
                         winPresentation(adopted, presentation, continuing = null)
@@ -293,7 +302,9 @@ class RoundConclusionFollowUp(
                         drawReason(adopted.tableState)?.let { reason -> concludedDrawPresentation(adopted, transition.previousTableState, reason) }
                     }
 
-                    is ConcludeRoundUseCase.Result.Continued -> presentation?.let { winPresentation(adopted, it, continuing = result.directive) }
+                    is ConcludeRoundUseCase.Result.Continued -> presentation?.let {
+                        winPresentation(adopted, it, continuing = result.directive, settlementAtRoundEnd = result.wallExhausted)
+                    }
 
                     ConcludeRoundUseCase.Result.Stale, is ConcludeRoundUseCase.Result.Aborted -> null
                 }
@@ -364,6 +375,9 @@ class RoundConclusionFollowUp(
                         reasonId = settlement.reason.id,
                         tenpaiPlayerIds = settlement.tenpaiPlayerIds.takeIf { settlement.stickPotCollectorPlayerIds.isEmpty() },
                         revealedHands = settlement.revealedHands,
+                        earlierWinSettlements = settled.deferredWinSettlements,
+                        statusIdsByPlayerId = settlement.statusIdsByPlayerId,
+                        paymentReasonsByPlayerId = settlement.paymentReasonsByPlayerId,
                     )
                 }
             }
@@ -473,13 +487,26 @@ class RoundConclusionFollowUp(
      * @param round 補摘要或判定續局的寫入採用的對局，取它的場地、場次、開局世代與局。
      * @param presentation 胡牌 use case 建構的呈現內容。
      * @param continuing 本局繼續時的判定。本局結束時為 null。
+     * @param settlementAtRoundEnd 結算是否留到本局結束時呈現，這次只呈現胡牌演出。
      * @return 排入胡牌呈現的動作。
      */
-    private fun winPresentation(round: Game, presentation: SettledWinPresentation, continuing: WinRoundDirective.ContinueRound?): () -> Unit {
+    private fun winPresentation(
+        round: Game,
+        presentation: SettledWinPresentation,
+        continuing: WinRoundDirective.ContinueRound?,
+        settlementAtRoundEnd: Boolean = false,
+    ): () -> Unit {
         val gameId = round.id
         // 「結算提供多少資訊」由 settlementDetail 決定；「是否暫停其他玩家」由 roundContinues 與平台
         // 決定（見 WinPresentationRequest KDoc），兩者互不牽連。
         val detail = continuing?.settlementDetail ?: ContinuingWinSettlementDetail.WINNER_DETAILS
+        val settlement = shownSettlement(presentation, continuing, includesWinnerDetails = detail == ContinuingWinSettlementDetail.WINNER_DETAILS)
+        // 本局就此結束時，較早的胡牌只列贏家詳情，分數排行在最後一筆合計整局。
+        val (earlier, shown) = if (continuing == null) {
+            RoundEndScoreTotal.ofWins(round.deferredWinSettlements, settlement, moduleRegistry.getModule(round.tableState.config).settlementPaymentReasonIds)
+        } else {
+            emptyList<WinSettlementPresentationRequest>() to settlement
+        }
         return presenting(gameId, WIN_PRESENTATION_STEP) {
             presentationPublisher.publishWinPresentation(
                 gameId = gameId,
@@ -489,15 +516,45 @@ class RoundConclusionFollowUp(
                 request = WinPresentationRequest(
                     winnerPlayerIds = presentation.winnerPlayerIds,
                     // 胡牌呈現在任何模式下都完整提供（見 ContinuingWinSettlementDetail KDoc）；模式只決定結算提供的資訊範圍。
-                    celebration = presentation.celebration,
-                    settlement = presentation.settlement.copy(
-                        includesWinnerDetails = detail == ContinuingWinSettlementDetail.WINNER_DETAILS,
-                    ),
+                    celebration = presentation.celebration.copy(revealsWinnerHands = revealsWinnerHands(presentation, continuing)),
+                    settlement = shown,
                     roundContinues = continuing != null,
+                    earlierWinSettlements = earlier,
+                    settlementAtRoundEnd = settlementAtRoundEnd,
                 ),
             )
         }
     }
+
+    /**
+     * 這次胡牌是否倒牌：本局繼續時，自摸、榮和與搶槓照規則回報的設定；本局結束或規則選擇直接成立的和牌照胡牌演出自己的決定。
+     *
+     * @param presentation 胡牌 use case 建構的呈現內容。
+     * @param continuing 本局繼續時的判定。本局結束時為 null。
+     * @return 倒牌時為 true。
+     */
+    private fun revealsWinnerHands(presentation: SettledWinPresentation, continuing: WinRoundDirective.ContinueRound?): Boolean = if (continuing == null || presentation.fromRuleDecision) {
+        presentation.celebration.revealsWinnerHands
+    } else {
+        continuing.revealsWinnerHands
+    }
+
+    /**
+     * 呈現給玩家的結算。不倒牌時結算也不列出贏家的手牌，與規則選擇不倒牌的和牌相同。
+     *
+     * @param presentation 胡牌 use case 建構的呈現內容。
+     * @param continuing 本局繼續時的判定。本局結束時為 null。
+     * @param includesWinnerDetails 是否列出贏家詳情。
+     * @return 結算請求。
+     */
+    private fun shownSettlement(
+        presentation: SettledWinPresentation,
+        continuing: WinRoundDirective.ContinueRound?,
+        includesWinnerDetails: Boolean,
+    ): WinSettlementPresentationRequest = presentation.settlement.shownAs(
+        revealsWinnerHands = revealsWinnerHands(presentation, continuing),
+        includesWinnerDetails = includesWinnerDetails,
+    )
 
     /**
      * 建立排入這次結束本局的流局的統一回合結算呈現的動作。場次、開局世代、局與 AI 名單取自 [round]，不另外按場地讀取。
@@ -526,6 +583,7 @@ class RoundConclusionFollowUp(
                 tenpaiPlayerIds = null,
                 // 公開名單與等待牌都取自產生流局時保存的第一次 resolver 結果；呈現階段不能重算。
                 revealedHands = currentState.revealedHandSettlements,
+                earlierWinSettlements = round.deferredWinSettlements,
             )
         }
     }

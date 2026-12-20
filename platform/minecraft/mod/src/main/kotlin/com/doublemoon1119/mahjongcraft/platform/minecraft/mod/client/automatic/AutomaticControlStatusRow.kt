@@ -11,15 +11,17 @@ import kotlin.uuid.Uuid
  * @property controlId 自動操作穩定識別碼。
  * @property label 本地化顯示名稱。
  * @property enabled 目前已確認的啟用狀態。
+ * @property forced 規則強制打開、玩家不能關閉時為 true。
  */
 internal data class AutomaticControlStatusRow(
     val controlId: String,
     val label: Component,
     val enabled: Boolean,
+    val forced: Boolean = false,
 )
 
 /**
- * 合併本機永久偏好與本人本局權威狀態。任何生命週期不符都不顯示。
+ * 合併本機永久偏好與本人本局權威狀態。規則強制打開的控制顯示為開啟。任何生命週期不符都不顯示。
  *
  * @param activeGameId 目前玩家所在對局 ID。
  * @param snapshot 該玩家的最新權威自動操作快照。
@@ -42,7 +44,8 @@ internal fun automaticControlStatusRows(
             AutomaticControlStatusRow(
                 controlId = display.controlId,
                 label = display.label,
-                enabled = display.controlId in snapshot.enabledControlIds,
+                enabled = display.controlId in snapshot.enabledControlIds || display.controlId in snapshot.forcedControlIds,
+                forced = display.controlId in snapshot.forcedControlIds,
             )
         }
 }

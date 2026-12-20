@@ -19,6 +19,12 @@ internal object HistoryCardStyle {
     /** 頭像加上與後方文字的間距。 */
     const val PORTRAIT_STEP = 14
 
+    /** 各家牌列與條列項目的符號縮排。 */
+    const val BULLET_INDENT = 24
+
+    /** 條列清單與上方說明之間，以及清單項目之間的間距。 */
+    const val BULLET_LIST_GAP = 2
+
     /** 卡片內小按鈕的高度，也是放大鏡按鈕的邊長。 */
     const val MINI_BUTTON_SIZE = 16
 

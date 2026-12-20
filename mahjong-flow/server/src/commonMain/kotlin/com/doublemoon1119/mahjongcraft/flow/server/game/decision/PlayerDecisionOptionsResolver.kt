@@ -45,7 +45,7 @@ internal object PlayerDecisionOptionsResolver {
      * @param visibleTiles 這位玩家看得到牌面的每一張實體牌，供捨牌分析扣除剩餘張數。
      * @param moduleRegistry 麻將規則模組註冊中心。
      * @param actionContextResolver 玩家操作情境解析器。
-     * @return 合法動作、選牌需求與可用的捨牌分析。
+     * @return 合法動作、選牌需求、可用的捨牌分析與規則限制的可打出手牌。
      */
     fun resolve(
         state: TableState,
@@ -75,6 +75,7 @@ internal object PlayerDecisionOptionsResolver {
             actions = actionOptions,
             discardAnalyses = if (ownTurn) analyzer?.analyze(tableState = state, player = player, visibleTiles = visibleTiles).orEmpty() else emptyList(),
             referenceTile = referenceTile(state, player, context),
+            discardableTileIds = if (ownTurn) module.discardableTileIds(state, player) else null,
         )
     }
 

@@ -1,19 +1,25 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.framePartialTick
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.renderEntityFollowingLook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.renderEntityLikeInventory
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.renderLivingEntityUpright
 import com.mojang.blaze3d.platform.Lighting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.player.Player
+import org.joml.Quaternionf
 
-/** 房間模型沿用玩家的預覽版面。生物使用原版入口，其他實體依各版本原版物品欄的步驟繪製。 */
+/**
+ * 房間模型沿用玩家的預覽版面。生物使用原版入口，其他實體依各版本原版物品欄的步驟繪製。
+ *
+ * - 身體直立、腳底踩在基線上，頭部看向游標，見 [RoomModelPreviewLayout]。
+ * - 一律以站姿畫出，見 [PreviewStandingPose]。
+ */
 internal object GuiEntityModelRenderer {
     /**
-     * 依卡片原有基線與游標偏移繪製。暫時展示狀態在成功或失敗時都還原。
+     * 依卡片原有基線與游標偏移繪製。暫時改寫的朝向在成功或失敗時都還原。
      *
      * @param entity 已載入的本人或獨立預覽模型。
      * @param context GUI 繪製上下文。
@@ -34,23 +40,30 @@ internal object GuiEntityModelRenderer {
         context.flush()
         CharacterPreviewRenderState().use {
             try {
-                if (entity is LivingEntity) {
-                    LivingPose(entity).use {
-                        renderEntityFollowingLook(context, view.centerX, view.feetY, scale, view.lookX, view.lookY, entity)
+                PreviewStandingPose.render(entity) {
+                    if (entity is LivingEntity) {
+                        LivingPose(entity).use {
+                            entity.yBodyRot = view.bodyYaw()
+                            entity.setYRot(view.headYaw())
+                            entity.setXRot(view.headPitch())
+                            entity.yHeadRot = entity.yRot
+                            entity.yHeadRotO = entity.yRot
+                            renderLivingEntityUpright(context, view.centerX, view.feetY, scale, entity)
+                        }
+                    } else {
+                        renderEntityLikeInventory(
+                            matrices = matrices,
+                            consumers = client.renderBuffers().bufferSource(),
+                            x = view.centerX.toFloat(),
+                            y = view.feetY.toFloat(),
+                            scale = scale.toFloat(),
+                            rotation = view.modelRotation(),
+                            lookRotation = Quaternionf(),
+                            entity = entity,
+                            yaw = view.bodyYaw(),
+                            partialTick = client.framePartialTick,
+                        )
                     }
-                } else {
-                    renderEntityLikeInventory(
-                        matrices = matrices,
-                        consumers = client.renderBuffers().bufferSource(),
-                        x = view.centerX.toFloat(),
-                        y = view.feetY.toFloat(),
-                        scale = scale.toFloat(),
-                        rotation = view.modelRotation(),
-                        lookRotation = view.pitchRotation(),
-                        entity = entity,
-                        yaw = view.bodyYaw(),
-                        partialTick = client.framePartialTick,
-                    )
                 }
             } finally {
                 while (matrices.last() !== originalEntry && !matrices.clear()) matrices.popPose()
@@ -62,7 +75,7 @@ internal object GuiEntityModelRenderer {
     }
 
     /**
-     * 原版生物預覽會暫改朝向。此保護在 renderer 拋錯時也恢復本人。
+     * 預覽時暫改生物的朝向。此保護在 renderer 拋錯時也恢復本人。
      *
      * @property entity 此次預覽的生物。
      */
@@ -82,7 +95,7 @@ internal object GuiEntityModelRenderer {
         /** 進入前的頭部插值朝向。 */
         private val previousHeadYaw = entity.yHeadRotO
 
-        /** 即使原版預覽失敗，也還原它會暫時修改的五項角度。 */
+        /** 即使預覽失敗，也還原暫時修改的五項角度。 */
         override fun close() {
             entity.yBodyRot = bodyYaw
             entity.setYRot(yaw)

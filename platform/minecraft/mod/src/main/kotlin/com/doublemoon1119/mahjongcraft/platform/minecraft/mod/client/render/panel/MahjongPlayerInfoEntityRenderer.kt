@@ -1,23 +1,33 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel
 
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
+import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSide
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileFaceRange
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.playerInfoDisplayName
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.TileFaceRangeSeparator
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelBreakdownStyle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelDeferral
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongPlayerInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoEntry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.shownDeltaFor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.shownChangesFor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.math.Axis
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.entity.EntityRenderer
 import net.minecraft.client.renderer.entity.EntityRendererProvider
+import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.inventory.InventoryMenu
+import net.minecraft.world.item.ItemDisplayContext
+import net.minecraft.world.item.ItemStack
 import kotlin.math.max
 import kotlin.uuid.Uuid
 
@@ -26,18 +36,25 @@ import kotlin.uuid.Uuid
  *
  * @param context Minecraft renderer factory 提供的 client context。
  * @property portraits 繪製各玩家頭像的共用 renderer。
+ * @property tileFaces 繪製公開指示器牌面範圍的共用牌面 renderer。
  * @property indicatorTextResolver 將公開指示器轉成文字與顏色。
+ * @property indicatorIconResolver 找出公開指示器旁邊要畫的物品圖示與牌面範圍。
  * @property configStore 提供玩家資訊面板可見性設定。
  * @property displayNames 依已授權描述解析需本地翻譯的角色名稱。
  */
 class MahjongPlayerInfoEntityRenderer(
     context: EntityRendererProvider.Context,
     private val portraits: PlayerPortraitRenderer,
+    private val tileFaces: MahjongTileFaceRenderer,
     private val indicatorTextResolver: PublicPlayerIndicatorTextResolver,
+    private val indicatorIconResolver: PublicPlayerIndicatorIconResolver,
     private val configStore: MahjongClientConfigStore,
     private val displayNames: ClientPlayerDisplayNameResolver,
 ) : EntityRenderer<MahjongPlayerInfoEntity>(context) {
     private val textRenderer = context.font
+
+    /** 畫指示器圖示的物品 renderer，與桌上點棒共用同一個物品外觀。 */
+    private val itemRenderer = context.itemRenderer
 
     override fun render(
         entity: MahjongPlayerInfoEntity,
@@ -84,15 +101,21 @@ class MahjongPlayerInfoEntityRenderer(
                 )
             }
         }
+        val scoreChanges = entity.scoreChanges
+        val gameTime = entity.level().gameTime
+        val shownChanges = players.associate { player ->
+            player.seatIndex to scoreChanges.shownChangesFor(player.seatIndex, gameTime).map { (reasonId, delta) ->
+                ScoreChangeLine(indicatorTextResolver.resolve(PublicPlayerIndicator(reasonId)), delta)
+            }
+        }
         val width = measureSharedWidth(
             players = players,
             dealerPlayerId = entity.dealerPlayerId,
             names = names,
+            shownChanges = shownChanges,
         )
-        val scoreChanges = entity.scoreChanges
-        val gameTime = entity.level().gameTime
         players.filter { shownSeat(it.seatIndex) }.forEach { player ->
-            val shownDelta = scoreChanges.shownDeltaFor(player.seatIndex, gameTime)
+            val shownChange = shownChanges[player.seatIndex].orEmpty()
             val side = rotateSide(seatLayout.sideOf(player.seatIndex), entity.tableFacing.ordinal)
             matrices.pushPose()
             val offset = sideOffset(side)
@@ -104,7 +127,7 @@ class MahjongPlayerInfoEntityRenderer(
             renderFace(
                 player = player,
                 isDealer = entity.dealerPlayerId == player.playerId,
-                shownDelta = shownDelta,
+                shownChanges = shownChange,
                 width = width,
                 light = light,
                 matrices = matrices,
@@ -120,7 +143,7 @@ class MahjongPlayerInfoEntityRenderer(
      *
      * @param player 要顯示的座位資訊。
      * @param isDealer 該玩家是否為莊家。
-     * @param shownDelta 正在顯示的分數增減。沒有時為 null。
+     * @param shownChanges 正在顯示的分數增減，依原因各一項。
      * @param width 所有玩家共用的面板寬度。
      * @param light 世界光照值。
      * @param matrices 目前的模型矩陣。
@@ -130,52 +153,160 @@ class MahjongPlayerInfoEntityRenderer(
     private fun renderFace(
         player: MahjongPlayerInfoEntry,
         isDealer: Boolean,
-        shownDelta: Int?,
+        shownChanges: List<ScoreChangeLine>,
         width: Float,
         light: Int,
         matrices: PoseStack,
         consumers: MultiBufferSource,
         names: Map<Uuid, String>,
     ) {
-        val indicators = player.indicators.map(indicatorTextResolver::resolve)
-        val height = PANEL_PADDING * 2 + FIRST_ROW_HEIGHT + SCORE_ROW_HEIGHT + indicators.size * INDICATOR_ROW_HEIGHT
+        val indicators = player.indicators.map(::indicatorRow)
+        val height = PANEL_PADDING * 2 + FIRST_ROW_HEIGHT + SCORE_ROW_HEIGHT + shownChanges.size * SCORE_CHANGE_ROW_HEIGHT + indicators.sumOf { it.height().toDouble() }.toFloat()
         val left = -width / 2f
         WorldPanelRenderer.drawBackground(left, -height / 2f, left + width, height / 2f, BACKGROUND, 0f, matrices, consumers)
         val top = -height / 2f + PANEL_PADDING
         portraits.render(player.playerId, player.isAi, left + PANEL_PADDING, top, PORTRAIT_SIZE, 1f, TEXT_Z, matrices, consumers)
         val nameX = left + PANEL_PADDING + PORTRAIT_SIZE + PORTRAIT_GAP
+        val nameY = WorldPanelRenderer.textTopCenteredOn(top + PORTRAIT_SIZE / 2f)
         val suffixWidth = textRenderer.width(windText(player.seatWind)).toFloat() +
             if (isDealer) textRenderer.width(DEALER_MARK) + COLUMN_GAP else 0f
         val displayName = names.getValue(player.playerId)
         val fitted = WorldPanelRenderer.fitText(textRenderer, displayName, (left + width - PANEL_PADDING - nameX - suffixWidth).toInt())
-        WorldPanelRenderer.drawText(textRenderer, Component.literal(fitted), nameX, top + 1f, NAME_COLOR, TEXT_Z, light, matrices, consumers)
+        WorldPanelRenderer.drawText(textRenderer, Component.literal(fitted), nameX, nameY, NAME_COLOR, TEXT_Z, light, matrices, consumers)
         var right = left + width - PANEL_PADDING
         if (isDealer) {
-            WorldPanelRenderer.drawText(textRenderer, Component.literal(DEALER_MARK), right - textRenderer.width(DEALER_MARK), top + 1f, DEALER_COLOR, TEXT_Z, light, matrices, consumers)
+            WorldPanelRenderer.drawText(textRenderer, Component.literal(DEALER_MARK), right - textRenderer.width(DEALER_MARK), nameY, DEALER_COLOR, TEXT_Z, light, matrices, consumers)
             right -= textRenderer.width(DEALER_MARK) + COLUMN_GAP
         }
         val wind = windText(player.seatWind)
-        WorldPanelRenderer.drawText(textRenderer, wind, right - textRenderer.width(wind), top + 1f, WIND_COLOR, TEXT_Z, light, matrices, consumers)
+        WorldPanelRenderer.drawText(textRenderer, wind, right - textRenderer.width(wind), nameY, WIND_COLOR, TEXT_Z, light, matrices, consumers)
         val scoreY = top + FIRST_ROW_HEIGHT
         val score = Component.literal(player.score.toString())
-        val delta = shownDelta?.let { change ->
-            Component.literal(if (change > 0) "+$change" else "−${-change.toLong()}") to if (change > 0) SCORE_GAIN_COLOR else SCORE_LOSS_COLOR
-        }
-        val deltaWidth = delta?.let { (text, _) -> textRenderer.width(text) + COLUMN_GAP } ?: 0f
-        val scoreX = left + (width - textRenderer.width(score) - deltaWidth) / 2f
+        val scoreX = left + (width - textRenderer.width(score)) / 2f
         WorldPanelRenderer.drawText(textRenderer, score, scoreX, scoreY, SCORE_COLOR, TEXT_Z, light, matrices, consumers)
-        delta?.let { (text, color) ->
-            WorldPanelRenderer.drawText(
-                renderer = textRenderer, text = text, x = scoreX + textRenderer.width(score) + COLUMN_GAP,
-                y = scoreY, color = color, z = TEXT_Z, light = light, matrices = matrices, consumers = consumers,
+        var rowY = scoreY + SCORE_ROW_HEIGHT
+        val changeColumns = scoreChangeColumns(shownChanges)
+        val changeLeft = left + (width - changeColumns.width) / 2f
+        shownChanges.forEach { line ->
+            val (label, labelArgb) = line.label
+            val labelColor = OPAQUE or WorldPanelBreakdownStyle.dim(labelArgb and 0xFFFFFF)
+            val labelX = changeLeft + changeColumns.labelLeft
+            WorldPanelRenderer.drawText(textRenderer, SCORE_CHANGE_BULLET, changeLeft, rowY, labelColor, TEXT_Z, light, matrices, consumers)
+            WorldPanelRenderer.drawText(textRenderer, label, labelX, rowY, labelColor, TEXT_Z, light, matrices, consumers)
+            val amount = line.amountText()
+            val amountX = changeLeft + changeColumns.width - textRenderer.width(amount)
+            val leader = Component.literal(
+                WorldPanelBreakdownStyle.leader(textRenderer, amountX - labelX - textRenderer.width(label) - WorldPanelBreakdownStyle.LEADER_GAP * 2),
             )
-        }
-        indicators.forEachIndexed { index, (text, color) ->
             WorldPanelRenderer.drawText(
-                renderer = textRenderer, text = text, x = left + (width - textRenderer.width(text)) / 2f,
-                y = scoreY + SCORE_ROW_HEIGHT + index * INDICATOR_ROW_HEIGHT, color = color, z = TEXT_Z, light = light, matrices = matrices, consumers = consumers,
+                renderer = textRenderer, text = leader, x = amountX - WorldPanelBreakdownStyle.LEADER_GAP - textRenderer.width(leader),
+                y = rowY, color = OPAQUE or WorldPanelBreakdownStyle.LEADER_RGB, z = TEXT_Z, light = light, matrices = matrices, consumers = consumers,
             )
+            val amountColor = if (line.delta > 0) SCORE_GAIN_COLOR else SCORE_LOSS_COLOR
+            WorldPanelRenderer.drawText(
+                renderer = textRenderer, text = amount, x = amountX,
+                y = rowY, color = amountColor, z = TEXT_Z, light = light, matrices = matrices, consumers = consumers,
+            )
+            rowY += SCORE_CHANGE_ROW_HEIGHT
         }
+        indicators.forEach { row ->
+            val (text, color) = row.text
+            val rowLeft = left + (width - row.width()) / 2f
+            val centerY = rowY + row.height() / 2f
+            val textY = if (row.tileRange == null) rowY else WorldPanelRenderer.textTopCenteredOn(centerY)
+            row.icon?.let { icon -> renderIcon(icon, rowLeft, textY, light, matrices, consumers) }
+            WorldPanelRenderer.drawText(
+                renderer = textRenderer, text = text, x = rowLeft + row.iconWidth(),
+                y = textY, color = color, z = TEXT_Z, light = light, matrices = matrices, consumers = consumers,
+            )
+            row.tileRange?.let { range ->
+                renderTileRange(range, rowLeft + row.iconWidth() + textRenderer.width(text) + ICON_GAP, centerY, color, matrices, consumers)
+            }
+            rowY += row.height()
+        }
+    }
+
+    /**
+     * 畫「第一張牌面 ~ 最後一張牌面」，牌面與玩家頭像同高。
+     *
+     * @param range 牌面範圍。
+     * @param left 左緣。
+     * @param centerY 牌面與波浪圖的垂直中心。
+     * @param color 波浪圖的 ARGB 顏色，與同列文字相同。
+     * @param matrices 目前的模型矩陣。
+     * @param consumers 頂點緩衝。
+     */
+    private fun renderTileRange(range: TileFaceRange, left: Float, centerY: Float, color: Int, matrices: PoseStack, consumers: MultiBufferSource) {
+        tileFaces.renderWorldPanel(
+            assetKey = range.firstAssetKey, centerX = left + RANGE_TILE_WIDTH / 2f, centerY = centerY, width = RANGE_TILE_WIDTH, height = PORTRAIT_SIZE,
+            alpha = 1f, z = TEXT_Z, matrices = matrices, consumers = consumers,
+        )
+        val separatorLeft = left + RANGE_TILE_WIDTH + ICON_GAP
+        TileFaceRangeSeparator.renderWorldPanel(separatorLeft, centerY, color, 1f, TEXT_Z, matrices, consumers)
+        val lastLeft = separatorLeft + TileFaceRangeSeparator.WIDTH + ICON_GAP
+        tileFaces.renderWorldPanel(
+            assetKey = range.lastAssetKey, centerX = lastLeft + RANGE_TILE_WIDTH / 2f, centerY = centerY, width = RANGE_TILE_WIDTH, height = PORTRAIT_SIZE,
+            alpha = 1f, z = TEXT_Z, matrices = matrices, consumers = consumers,
+        )
+    }
+
+    /**
+     * @param indicator 公開指示器。
+     * @return 這個指示器的一列。
+     */
+    private fun indicatorRow(indicator: PublicPlayerIndicator): IndicatorRow = IndicatorRow(
+        text = indicatorTextResolver.resolve(indicator),
+        icon = indicatorIconResolver.resolve(indicator),
+        tileRange = indicatorIconResolver.resolveTileRange(indicator),
+    )
+
+    /**
+     * 像物品欄圖示一樣把物品畫在面板上，左上角在 ([x], [y])。
+     *
+     * 面板座標往右、往下為正，朝向觀看者的是負 Z；物品模型往右、往上、朝向觀看者為正，所以繞 X 軸轉半圈對應過去。
+     */
+    private fun renderIcon(icon: ItemStack, x: Float, y: Float, light: Int, matrices: PoseStack, consumers: MultiBufferSource) {
+        matrices.pushPose()
+        // 整個圖示留在面板背景前面，不穿進背景。
+        matrices.translate(x + ICON_SIZE / 2f, y + ICON_SIZE / 2f - ICON_TEXT_BASELINE_OFFSET, TEXT_Z - ICON_SIZE / 2f)
+        matrices.scale(ICON_SIZE, -ICON_SIZE, -ICON_SIZE)
+        itemRenderer.renderStatic(icon, ItemDisplayContext.GUI, light, OverlayTexture.NO_OVERLAY, matrices, consumers, null, 0)
+        matrices.popPose()
+    }
+
+    /**
+     * 一列公開指示器。
+     *
+     * @property text 文字與顏色。
+     * @property icon 文字前面的物品圖示。沒有時為 null。
+     * @property tileRange 文字後面的牌面範圍。沒有時為 null。
+     */
+    private inner class IndicatorRow(val text: Pair<Component, Int>, val icon: ItemStack?, val tileRange: TileFaceRange?) {
+        /** 圖示與後面間距佔用的寬度。沒有圖示時為 0。 */
+        fun iconWidth(): Float = if (icon == null) 0f else ICON_SIZE + ICON_GAP
+
+        /** 牌面範圍與前面間距佔用的寬度。沒有牌面範圍時為 0。 */
+        fun tileRangeWidth(): Float = if (tileRange == null) 0f else ICON_GAP * 3 + RANGE_TILE_WIDTH * 2 + TileFaceRangeSeparator.WIDTH
+
+        /** 整列的寬度。 */
+        fun width(): Float = iconWidth() + textRenderer.width(text.first) + tileRangeWidth()
+
+        /** 整列的高度。有牌面範圍時容納與頭像同高的牌面。 */
+        fun height(): Float = if (tileRange == null) INDICATOR_ROW_HEIGHT else PORTRAIT_SIZE + RANGE_ROW_PADDING
+    }
+
+    /**
+     * 分數增減條列的欄位：條列符號、原因名稱，以及靠右對齊的增減。
+     *
+     * @param lines 要條列的增減。
+     * @return 原因名稱的左界與整塊寬度。沒有增減時寬度為 0。
+     */
+    private fun scoreChangeColumns(lines: List<ScoreChangeLine>): ScoreChangeColumns {
+        if (lines.isEmpty()) return ScoreChangeColumns(labelLeft = 0f, width = 0f)
+        val labelLeft = textRenderer.width(SCORE_CHANGE_BULLET).toFloat()
+        val labelWidth = lines.maxOf { textRenderer.width(it.label.first) }
+        val amountWidth = lines.maxOf { textRenderer.width(it.amountText()) }
+        return ScoreChangeColumns(labelLeft = labelLeft, width = labelLeft + labelWidth + SCORE_CHANGE_AMOUNT_GAP + amountWidth)
     }
 
     /**
@@ -184,12 +315,14 @@ class MahjongPlayerInfoEntityRenderer(
      * @param players 本桌公開的玩家資訊。
      * @param dealerPlayerId 莊家玩家 ID。若與某位玩家相符，量測時預留莊家標記空間。
      * @param names 同一次繪製已解析的本地名稱。
+     * @param shownChanges 各座位正在顯示的分數增減。顯示期間一併預留寬度。
      * @return 介於最小與最大寬度之間的共用面板寬度。
      */
     private fun measureSharedWidth(
         players: List<MahjongPlayerInfoEntry>,
         dealerPlayerId: Uuid?,
         names: Map<Uuid, String>,
+        shownChanges: Map<Int, List<ScoreChangeLine>>,
     ): Float {
         var width = MIN_PANEL_WIDTH
         players.forEach { player ->
@@ -197,9 +330,9 @@ class MahjongPlayerInfoEntityRenderer(
             val header = PANEL_PADDING * 2 + PORTRAIT_SIZE + PORTRAIT_GAP +
                 textRenderer.width(displayName.take(MAX_NAME_CHARACTERS)) + COLUMN_GAP + textRenderer.width(windText(player.seatWind)) +
                 if (player.playerId == dealerPlayerId) textRenderer.width(DEALER_MARK) + COLUMN_GAP else 0f
-            val score = PANEL_PADDING * 2 + textRenderer.width(player.score.toString())
+            val score = PANEL_PADDING * 2 + max(textRenderer.width(player.score.toString()).toFloat(), scoreChangeColumns(shownChanges[player.seatIndex].orEmpty()).width)
             val indicator = player.indicators.maxOfOrNull {
-                PANEL_PADDING * 2 + textRenderer.width(indicatorTextResolver.resolve(it).first)
+                PANEL_PADDING * 2 + indicatorRow(it).width()
             } ?: 0f
             width = max(width, max(header, max(score, indicator)))
         }
@@ -274,6 +407,17 @@ class MahjongPlayerInfoEntityRenderer(
         const val FIRST_ROW_HEIGHT = 15f
         const val SCORE_ROW_HEIGHT = 12f
         const val INDICATOR_ROW_HEIGHT = 11f
+        const val ICON_SIZE = 9f
+        const val ICON_GAP = 2f
+
+        /** 牌面範圍中每張牌的寬度，與牌面頭像相同的 3:4 比例。 */
+        const val RANGE_TILE_WIDTH = PORTRAIT_SIZE * 3f / 4f
+
+        /** 牌面範圍列在牌面上下多留的空間。 */
+        const val RANGE_ROW_PADDING = 2f
+
+        /** 圖示比文字頂端略高一點，讓圖示中心對齊文字中央。 */
+        const val ICON_TEXT_BASELINE_OFFSET = 0.5f
         const val MIN_PANEL_WIDTH = 104f
         const val MAX_PANEL_WIDTH = 176f
         const val MAX_NAME_CHARACTERS = 16
@@ -284,6 +428,35 @@ class MahjongPlayerInfoEntityRenderer(
         const val SCORE_COLOR = 0xFFF3F3F3.toInt()
         const val SCORE_GAIN_COLOR = 0xFF7DDA8B.toInt()
         const val SCORE_LOSS_COLOR = 0xFFF07A7A.toInt()
+        const val SCORE_CHANGE_ROW_HEIGHT = 10f
+        const val SCORE_CHANGE_AMOUNT_GAP = 20f
+        const val OPAQUE = 0xFF000000.toInt()
+        val SCORE_CHANGE_BULLET: Component = Component.literal(WorldPanelBreakdownStyle.BULLET)
         const val DEALER_MARK = "●"
     }
 }
+
+/**
+ * 玩家資訊上條列的一項分數增減。
+ *
+ * @property label 原因名稱與顏色。
+ * @property delta 這項原因的增減。
+ */
+private data class ScoreChangeLine(
+    val label: Pair<Component, Int>,
+    val delta: Int,
+) {
+    /** 增減文字，例如「+1000」「−1000」。 */
+    fun amountText(): Component = Component.literal(if (delta > 0) "+$delta" else "−${-delta.toLong()}")
+}
+
+/**
+ * 分數增減條列的欄位。
+ *
+ * @property labelLeft 原因名稱相對整塊左界的位置。
+ * @property width 整塊寬度。
+ */
+private data class ScoreChangeColumns(
+    val labelLeft: Float,
+    val width: Float,
+)

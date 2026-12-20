@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.turn
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStep
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.AppliedActionScoring
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
@@ -11,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.CompletedGam
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.isOwnTurnWindowOpenFor
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHistoryDraft
+import com.doublemoon1119.mahjongcraft.flow.server.game.history.actionScoredHistoryDraft
 import com.doublemoon1119.mahjongcraft.flow.server.game.preference.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.rulecall.RuleComponentChecker
@@ -22,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.step.recordAbortiveDraw
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionContext
+import com.doublemoon1119.mahjongcraft.logic.module.DeclinedWinContext
 import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
@@ -68,8 +71,9 @@ class DeclareAndDiscardUseCase(
             gameId = gameId,
             history = { before, after, result ->
                 if (result is Outcome.Success && before != null && after != null) {
-                    listOf(
+                    listOfNotNull(
                         acceptedActionHistoryDraft(playerId, action, before, after, listOf(tileId)),
+                        result.value.costScoring?.let(::actionScoredHistoryDraft),
                         acceptedActionHistoryDraft(playerId, GameAction.Discard(tileId), before, after, listOf(tileId)),
                     ) + result.value.abortiveDrawReason?.let { reason ->
                         listOf(acceptedActionHistoryDraft(playerId, GameAction.ExhaustiveDraw(reason), before, after))
@@ -78,7 +82,9 @@ class DeclareAndDiscardUseCase(
                     emptyList<HistoryEventDraft>()
                 }
             },
-            afterReleased = presentationPublisher.publishAdoptedSteps(gameId) { value -> listOf(TableStep(value.tableState, listOf(TableStepEvent.ActionDeclared(playerId, action)))) },
+            afterReleased = presentationPublisher.publishAdoptedSteps(gameId) { value ->
+                listOf(TableStep(value.tableState, listOfNotNull(TableStepEvent.ActionDeclared(playerId, action), value.costScoring?.let(TableStepEvent::ActionScored))))
+            },
         ) { state ->
             if (state == null) return@updateConcluding state to Outcome.Error(GameError.GameNotFound(gameId))
             val player = state.players.firstOrNull { it.id == playerId }
@@ -113,11 +119,20 @@ class DeclareAndDiscardUseCase(
                 discard
             }
             // 宣告附帶的捨牌與一般捨牌相同：先讓規則處理放棄自摸與打牌後的狀態，再套用宣告效果。
-            val declinedChecked = if (player.hand.lastDrawn != null && ownTurnActions.any { it is GameAction.Tsumo }) {
+            val lastDrawn = player.hand.lastDrawn
+            val declinedChecked = if (lastDrawn != null && ownTurnActions.any { it is GameAction.Tsumo }) {
                 ruleComponents.applyPlayerPatch(
                     tableState = state,
                     player = player,
-                    patch = module.onPlayerDeclinedWin(player),
+                    patch = module.onPlayerDeclinedWin(
+                        context = DeclinedWinContext(
+                            tableState = state,
+                            player = player,
+                            winningTile = lastDrawn,
+                            discarderId = null,
+                            isRobbingKan = false,
+                        ),
+                    ),
                     source = "onPlayerDeclinedWin",
                 )
             } else {
@@ -156,6 +171,15 @@ class DeclareAndDiscardUseCase(
                     diagnostic = "Declaration cost exceeds the player's score: $action",
                 )
             }
+            val costScoring = effect.costReasonId?.let { reasonId ->
+                AppliedActionScoring(
+                    actorPlayerId = playerId,
+                    action = action,
+                    reasonId = reasonId,
+                    scoreDeltas = mapOf(playerId to -effect.cost),
+                    potDeposit = effect.cost,
+                )
+            }
             val playerWithEffect = ruleComponents.applyPlayerPatch(
                 tableState = state,
                 player = declaringPlayer,
@@ -181,7 +205,7 @@ class DeclareAndDiscardUseCase(
             )
             val resolved = DiscardReactionResolver.resolve(updatedState, module, playerId, discard.tile)
             if (resolved.pendingReaction != null) {
-                return@updateConcluding resolved to Outcome.Success(InvocationResult(resolved, abortiveDrawReason = null))
+                return@updateConcluding resolved to Outcome.Success(InvocationResult(resolved, costScoring, abortiveDrawReason = null))
             }
             val revealResult = WallRevealDecisionApplier.apply(
                 tableState = resolved,
@@ -203,7 +227,7 @@ class DeclareAndDiscardUseCase(
             val finalState = abortive?.let {
                 stateAfterReveal.recordAbortiveDraw(it, declarerId = null, module = module)
             } ?: stateAfterReveal
-            finalState to Outcome.Success(InvocationResult(tableState = finalState, abortiveDrawReason = abortive))
+            finalState to Outcome.Success(InvocationResult(tableState = finalState, costScoring = costScoring, abortiveDrawReason = abortive))
         }
         if (outcome is Outcome.Error) return outcome
         return Outcome.Success(Unit)
@@ -213,10 +237,12 @@ class DeclareAndDiscardUseCase(
      * 交易成功後供歷史、事件與呈現階段使用的結果。
      *
      * @property tableState 寫入後的權威桌況。
+     * @property costScoring 宣告費用的收付紀錄。宣告不需支付時為 null。
      * @property abortiveDrawReason 本次宣告流程產生的途中流局原因。沒有流局時為 null。
      */
     private data class InvocationResult(
         val tableState: TableState,
+        val costScoring: AppliedActionScoring?,
         val abortiveDrawReason: ExhaustiveDrawReason?,
     )
 }

@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.MahjongAnimationSounds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.testsupport.mergedJsonResource
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiGameActionVoiceSoundIds
+import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.SichuanGameActionVoiceSoundIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanGameActionVoiceSoundIds
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -84,6 +85,10 @@ class ModSoundResourceTest {
         TaiwanGameActionVoiceSoundIds.HU to "mahjongcraft:voice/taiwan/hu",
         TaiwanGameActionVoiceSoundIds.TSUMO to "mahjongcraft:voice/taiwan/tsumo",
         TaiwanGameActionVoiceSoundIds.READY to "mahjongcraft:voice/taiwan/ready",
+        SichuanGameActionVoiceSoundIds.PON to "mahjongcraft:voice/sichuan/pon",
+        SichuanGameActionVoiceSoundIds.KAN to "mahjongcraft:voice/sichuan/kan",
+        SichuanGameActionVoiceSoundIds.HU to "mahjongcraft:voice/sichuan/hu",
+        SichuanGameActionVoiceSoundIds.TSUMO to "mahjongcraft:voice/sichuan/tsumo",
         MahjongAnimationSounds.WIN_LIGHTNING to "mahjongcraft:win/lightning",
     )
 

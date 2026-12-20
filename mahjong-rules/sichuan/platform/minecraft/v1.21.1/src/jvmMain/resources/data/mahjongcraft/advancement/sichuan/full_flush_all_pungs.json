@@ -1,0 +1,31 @@
+{
+  "parent": "mahjongcraft:sichuan/root",
+  "display": {
+    "icon": {
+      "id": "mahjongcraft:mahjong_tile",
+      "components": {
+        "mahjongcraft:tile": "s5"
+      }
+    },
+    "title": {
+      "translate": "mahjongcraft.sichuan.fan.full_flush_all_pungs"
+    },
+    "description": {
+      "translate": "advancements.mahjongcraft.sichuan.full_flush_all_pungs.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "achieved": {
+      "trigger": "mahjongcraft:mahjong_achievement",
+      "conditions": {
+        "achievements": [
+          "mahjongcraft:sichuan/full_flush_all_pungs"
+        ]
+      }
+    }
+  }
+}

@@ -30,9 +30,8 @@ class ThreePlayerRiichiWallLayout(private val config: ThreePlayerRiichiRuleConfi
     override fun resolve(shuffledTiles: List<IdentifiedTile>, opening: WallOpening): TileWallLayoutResult = WallRingLayoutSupport.resolve(
         shuffledTiles = shuffledTiles,
         opening = opening,
-        stacksPerSide = STACKS_PER_SIDE,
+        sideStackCounts = sideStackCounts(),
         reservedWallStacks = config.reservedTileCount / 2,
-        sideCount = SIDE_COUNT,
     )
 
     companion object {

@@ -18,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.ScoringStickTablePropKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropTileFaceCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileLayoutProfileRegistry
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
 
@@ -27,11 +28,13 @@ import net.minecraft.world.entity.Entity
  * @property seatProvider 內建麻將凳座位 provider。
  * @property tileAssets 公開展示牌的資源與規則外觀。
  * @property componentViews 公開展示牌保存組件公開效果所用的轉換。
+ * @property tileLayoutProfiles 公開展示牌依規則取得的牌大小。
  */
 internal class BuiltInNativeMahjongExtension(
     private val seatProvider: SeatProvider<ServerLevel, Entity>,
     private val tileAssets: MinecraftTileAssetRegistry,
     private val componentViews: ComponentViewPersistenceRegistry,
+    private val tileLayoutProfiles: TableTileLayoutProfileRegistry,
 ) : NativeMahjongExtension {
     /** 內建原生 extension 的穩定識別碼。 */
     override val id: String = MahjongCraftMetadata.id("builtin")
@@ -39,7 +42,7 @@ internal class BuiltInNativeMahjongExtension(
     /** 登記點棒與公開展示牌，兩者共用桌面物件規劃流程。 */
     override fun registerTablePropKinds(registry: TablePropKindRegistrar) {
         registry.register(ScoringStickTablePropKind)
-        registry.register(FaceUpTileTablePropKind(tileAssets, TablePropTileFaceCodec(componentViews)))
+        registry.register(FaceUpTileTablePropKind(tileAssets, TablePropTileFaceCodec(componentViews), tileLayoutProfiles))
     }
 
     /** 登記內建麻將凳座位 provider。 */

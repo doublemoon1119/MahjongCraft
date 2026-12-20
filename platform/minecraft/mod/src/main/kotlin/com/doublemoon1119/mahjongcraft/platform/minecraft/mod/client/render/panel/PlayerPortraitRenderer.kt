@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.R
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerProfileResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.modelPartShown
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ExhaustiveDrawSettlementTileFaceRenderType
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.defaultSkinTextures
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
@@ -49,6 +50,7 @@ import kotlin.uuid.toJavaUuid
  *
  * @property sources 規則與第三方提供的宣告式頭像來源。
  * @property tileAssetRegistry 提供 AI 牌面頭像使用的完整 namespace 與路徑映射。
+ * @property tileFaces 繪製牌面頭像的共用牌面 renderer。
  * @property profiles 真人普通名稱與原生皮膚材質的共用解析器。
  * @property characters 此連線已授權的角色外觀，不查詢世界實體。
  * @property previews 直接模型與頭像備援。明確 FACE 可用時不額外截圖。
@@ -56,6 +58,7 @@ import kotlin.uuid.toJavaUuid
 class PlayerPortraitRenderer internal constructor(
     private val sources: PlayerPortraitSourceRegistry,
     private val tileAssetRegistry: MinecraftTileAssetRegistry,
+    private val tileFaces: MahjongTileFaceRenderer,
     private val profiles: ClientPlayerProfileResolver,
     private val characters: AiCharacterClientStateStore,
     private val previews: ClientAiCharacterPreviews,
@@ -66,12 +69,8 @@ class PlayerPortraitRenderer internal constructor(
     /** 已警告過的外觀來源提供者識別碼，避免每次繪製都重複記錄。 */
     private val warnedProviderIds = mutableSetOf<String>()
 
-    /** 已解析的牌面貼圖快取，避免每次繪製都查詢資源管理器。 */
-    private val tileTextures = mutableMapOf<String, ResourceLocation>()
-
-    /** 資源重載或斷線時清除材質解析與診斷，讓已恢復資源能重新使用。 */
+    /** 資源重載或斷線時清除診斷，讓已恢復資源能重新警告。 */
     fun clearResources() {
-        tileTextures.clear()
         warnedProviderIds.clear()
     }
 
@@ -315,7 +314,7 @@ class PlayerPortraitRenderer internal constructor(
             }
             is PlayerPortraitSource.TileFace -> {
                 val width = (size * TILE_ASPECT_RATIO).toInt()
-                context.blit(resolveTileTexture(source.assetKey), x + (size - width) / 2, y, width, size, 0f, 0f, 16, 16, 16, 16)
+                tileFaces.renderGui(context = context, assetKey = source.assetKey, x = x + (size - width) / 2, y = y, width = width, height = size)
             }
             is PlayerPortraitSource.TextureRegion -> {
                 context.blit(resourceId(source.resourceId), x, y, size, size, source.u0 * 256f, source.v0 * 256f, ((source.u1 - source.u0) * 256f).toInt(), ((source.v1 - source.v0) * 256f).toInt(), 256, 256)
@@ -348,10 +347,10 @@ class PlayerPortraitRenderer internal constructor(
         consumers: MultiBufferSource,
     ) = when (source) {
         PlayerPortraitSource.PlayerSkinFace -> renderSkin(playerId, x, y, size, alpha, z, matrices, consumers)
-        is PlayerPortraitSource.TileFace -> {
-            val width = size * TILE_ASPECT_RATIO
-            renderRegion(resolveTileTexture(source.assetKey), x + (size - width) / 2f, y, width, size, alpha, z, 0f, 0f, 1f, 1f, false, matrices, consumers)
-        }
+        is PlayerPortraitSource.TileFace -> tileFaces.renderWorldPanel(
+            assetKey = source.assetKey, centerX = x + size / 2f, centerY = y + size / 2f, width = size * TILE_ASPECT_RATIO, height = size,
+            alpha = alpha, z = z, matrices = matrices, consumers = consumers,
+        )
         is PlayerPortraitSource.TextureRegion -> renderRegion(
             texture = resourceId(source.resourceId), x = x, y = y, width = size, height = size, alpha = alpha, z = z,
             u0 = source.u0, v0 = source.v0, u1 = source.u1, v1 = source.v1, usesEntityLayer = false, matrices = matrices, consumers = consumers,
@@ -440,21 +439,6 @@ class PlayerPortraitRenderer internal constructor(
         vertex(x + width, y, u1, v0)
         vertex(x + width, y + height, u1, v1)
         vertex(x, y + height, u0, v1)
-    }
-
-    /**
-     * 解析牌面貼圖，並快取結果。資源不存在時使用 unknown 牌面。
-     *
-     * @param assetKey 牌面資產 key。
-     * @return 可用的貼圖識別碼。
-     */
-    private fun resolveTileTexture(assetKey: String): ResourceLocation = tileTextures.getOrPut(assetKey) {
-        val requested = resourceId(tileTextureResourceId(assetKey, tileAssetRegistry))
-        if (Minecraft.getInstance().resourceManager.getResource(requested).isPresent) {
-            requested
-        } else {
-            resourceId(tileTextureResourceId(UNKNOWN_TILE_ASSET_KEY, tileAssetRegistry))
-        }
     }
 
     /**

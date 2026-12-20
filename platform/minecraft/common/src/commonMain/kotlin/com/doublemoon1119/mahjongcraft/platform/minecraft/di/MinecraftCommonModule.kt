@@ -62,6 +62,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileEmojiRe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileEmojiRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileLabelRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileLabelRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableLayoutFitChecker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileLayoutProfileRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileLayoutProfileRegistryImpl
 import org.koin.dsl.bind
@@ -120,6 +121,7 @@ val minecraftCommonModule = module {
     single<TablePropDescriberRegistryImpl>() bind TablePropDescriberRegistry::class
     single<ReplayTableNotesRecorder>() bind ReplayPresentationNotes::class
     single<TableTileLayoutProfileRegistryImpl>() bind TableTileLayoutProfileRegistry::class
+    single<TableLayoutFitChecker>()
 
     single<MinecraftTileAssetRegistryImpl>() bind MinecraftTileAssetRegistry::class
     single<TileDisplayNameRegistryImpl>() bind TileDisplayNameRegistry::class

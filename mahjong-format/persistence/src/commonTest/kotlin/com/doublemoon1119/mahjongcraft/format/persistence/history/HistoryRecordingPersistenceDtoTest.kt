@@ -12,11 +12,13 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.History
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingState
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingTerminal
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.ContinuingWinSettlementDetail
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.TileReplacementRemoval
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.TileReplacementRound
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailEntry
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailField
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailValue
@@ -31,10 +33,14 @@ import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentViewSet
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.RevealedHandSettlement
+import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
+import com.doublemoon1119.mahjongcraft.logic.table.WinnerHand
+import com.doublemoon1119.mahjongcraft.logic.table.WinnerHandAudience
+import com.doublemoon1119.mahjongcraft.logic.table.WinnerHandPose
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileComponentViews
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanDiscardPile
@@ -302,8 +308,46 @@ class HistoryRecordingPersistenceDtoTest {
                     actorPlayerId = actorId,
                     fact = HistoryFact.ActionScored(
                         action = GameAction.Kan(GameAction.KanType.CLOSED_KAN, Uuid.random(), List(3) { Uuid.random() }),
+                        reasonId = "test:payment",
                         scoreDeltas = mapOf(actorId to 2000, payerId to -3000),
                         potDeposit = 1000,
+                    ),
+                ),
+            ),
+        )
+        val mapper = HistoryRecordingPersistenceMapper(bundledPersistenceRegistries())
+        val encoded = Json.encodeToString(HistoryRecordingPersistenceDto.serializer(), mapper.encode(state, failOnSkippedHistoryEvent))
+
+        assertEquals(
+            expected = state,
+            actual = mapper.decode(
+                dto = Json.decodeFromString(HistoryRecordingPersistenceDto.serializer(), encoded),
+                skippedEventReporter = failOnSkippedHistoryEvent,
+            ),
+        )
+    }
+
+    /** 本局繼續的判定在 JSON 與 DTO 往返後保留倒牌設定、贏家手牌的擺法與公開範圍。 */
+    @Test
+    fun `win continuation fact round trips`() {
+        val matchId = Uuid.random()
+        val state = HistoryRecordingState(
+            pendingEvents = listOf(
+                element = HistoryOutboxEvent(
+                    matchId = matchId,
+                    venueId = Uuid.random(),
+                    roundNumber = 1,
+                    sequence = 1L,
+                    occurredAtEpochMillis = 1L,
+                    actorPlayerId = null,
+                    fact = HistoryFact.WinContinuationResolved(
+                        directive = WinRoundDirective.ContinueRound(
+                            newlyFinishedPlayerIds = emptySet(),
+                            nextPlayerId = Uuid.random(),
+                            settlementDetail = ContinuingWinSettlementDetail.SCORE_CHANGES_ONLY,
+                            revealsWinnerHands = false,
+                            winnerHand = WinnerHand(WinnerHandPose.STANDING, WinnerHandAudience.OWNER),
+                        ),
                     ),
                 ),
             ),
@@ -573,7 +617,13 @@ class HistoryRecordingPersistenceDtoTest {
                     sequence = 1L,
                     occurredAtEpochMillis = 1L,
                     actorPlayerId = winner,
-                    fact = HistoryFact.WinSettled("mahjongcraft:ron", listOf(details), listOf(Uuid.random()), winningTileId = Uuid.random()),
+                    fact = HistoryFact.WinSettled(
+                        outcomeId = "mahjongcraft:ron",
+                        winDetails = listOf(details),
+                        responsiblePlayerIds = listOf(Uuid.random()),
+                        winningTileId = Uuid.random(),
+                        paymentReasonsByPlayerId = mapOf(Uuid.random() to listOf(SettlementPaymentReason("mahjongcraft:honba", 300))),
+                    ),
                 ),
             ),
         )

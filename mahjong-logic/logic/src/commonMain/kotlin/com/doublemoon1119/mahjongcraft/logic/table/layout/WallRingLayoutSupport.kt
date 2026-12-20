@@ -3,10 +3,10 @@ package com.doublemoon1119.mahjongcraft.logic.table.layout
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 
 /**
- * 內建規則共用的環狀牌牆排列邏輯：牌牆由莊家面起逆時針排成數面，每面墩數相同。
+ * 內建規則共用的環狀牌牆排列邏輯：牌牆由莊家面起逆時針排成數面，各面墩數由規則決定，可以不同。
  *
  * 採用環狀牌牆的規則（例如日本麻將四人與三人、台灣麻將）的 [TileWallLayout] 實作可重用同一段墩位運算，
- * 各規則只需提供自己的面數、每面墩數與保留區墩數。它是選用的輔助，不是 [TileWallLayout] 本身的契約，因為並非
+ * 各規則只需提供自己每面的墩數與保留區墩數，例如每面 17 墩，或 108 張排成 14、13、14、13 墩。它是選用的輔助，不是 [TileWallLayout] 本身的契約，因為並非
  * 所有規則都採用這種牌牆形狀。[TileWallPosition.side] 是從莊家面起逆時針數的牌牆面序號。
  */
 object WallRingLayoutSupport {
@@ -17,34 +17,38 @@ object WallRingLayoutSupport {
     private const val LAYERS_PER_STACK = 2
 
     /**
-     * 依 [sideCount]、[stacksPerSide] 與 [reservedWallStacks] 排列牌牆。
+     * 依 [sideStackCounts] 與 [reservedWallStacks] 排列牌牆。
      *
+     * - 全域墩序號依面的順序接續：先是第一面的墩，接著第二面，以此類推。
      * - 規則保留區從開門缺口本身開始往右連續數 [reservedWallStacks] 墩。往右即全域墩序號遞減，
      *   跨面時繞到前一面的最右墩。
      * - 一般摸牌區緊接在保留區另一端之後，往左（全域墩序號遞增）繞完剩餘墩數，最後回到缺口右側。
      * - 建牌填入順序（哪個索引對應哪面哪墩哪層）與墩內摸牌順序（上層先或下層先）都是內部慣例。
      *   牌組進入此函式前已完成洗牌，不影響公平性。
      *
-     * @throws IllegalArgumentException 當 [shuffledTiles] 張數與 [stacksPerSide] 不吻合、[opening]
-     * 超出面數／墩數範圍，或 [reservedWallStacks] 不在 0 到總墩數之間時拋出。
+     * @throws IllegalArgumentException 當 [sideStackCounts] 是空的或含不是正數的墩數、[shuffledTiles] 張數與總墩數不吻合、
+     * [opening] 超出面數或該面墩數範圍，或 [reservedWallStacks] 不在 0 到總墩數之間時拋出。
      * @param shuffledTiles 已洗牌、包含完整牌牆的牌張列表。
      * @param opening 規則決定的開門面與墩數。
-     * @param stacksPerSide 每面牌牆的墩數。
-     * @param reservedWallStacks 從開門缺口開始保留為規則區的連續墩數，介於 0 到總墩數（[sideCount] × [stacksPerSide]）。
-     * @param sideCount 牌牆面數，預設為四面。
+     * @param sideStackCounts 每面牌牆的墩數，依面的順序排列。清單長度就是牌牆面數，與 [TileWallLayout.sideStackCounts] 相同。
+     * @param reservedWallStacks 從開門缺口開始保留為規則區的連續墩數，介於 0 到總墩數。
      * @return 一般摸牌順序、保留牌與所有牌的結構座標。
      */
     fun resolve(
         shuffledTiles: List<IdentifiedTile>,
         opening: WallOpening,
-        stacksPerSide: Int,
+        sideStackCounts: List<Int>,
         reservedWallStacks: Int,
-        sideCount: Int = FOUR_SIDE_COUNT,
     ): TileWallLayoutResult {
-        val totalStacks = sideCount * stacksPerSide
+        require(sideStackCounts.isNotEmpty() && sideStackCounts.all { it > 0 }) {
+            "Every wall side needs a positive stack count: $sideStackCounts"
+        }
+        val sideCount = sideStackCounts.size
+        val sideStarts = sideStackCounts.runningFold(0, Int::plus)
+        val totalStacks = sideStarts.last()
         val totalTiles = totalStacks * LAYERS_PER_STACK
         require(shuffledTiles.size == totalTiles) {
-            "Wall layout requires exactly $totalTiles tiles for $stacksPerSide stacks per side, got ${shuffledTiles.size}"
+            "Wall layout requires exactly $totalTiles tiles for $sideStackCounts stacks per side, got ${shuffledTiles.size}"
         }
         require(reservedWallStacks in 0..totalStacks) {
             "Reserved wall stacks must be between 0 and $totalStacks, got $reservedWallStacks"
@@ -52,8 +56,9 @@ object WallRingLayoutSupport {
         require(opening.wallSideOffsetFromDealer < sideCount) {
             "Wall side offset ${opening.wallSideOffsetFromDealer} exceeds side count $sideCount"
         }
-        require(opening.stacksFromRight <= stacksPerSide) {
-            "Stacks from right ${opening.stacksFromRight} exceeds stacks per side $stacksPerSide"
+        val openingSideStacks = sideStackCounts[opening.wallSideOffsetFromDealer]
+        require(opening.stacksFromRight <= openingSideStacks) {
+            "Stacks from right ${opening.stacksFromRight} exceeds the $openingSideStacks stacks of side ${opening.wallSideOffsetFromDealer}"
         }
 
         val stacks: List<List<IdentifiedTile>> = (0 until totalStacks).map { globalStack ->
@@ -62,7 +67,7 @@ object WallRingLayoutSupport {
         }
 
         // 開門缺口右側緊鄰的墩（一基底 stacksFromRight 轉零基底）。
-        val breakGlobalStack = opening.wallSideOffsetFromDealer * stacksPerSide + (opening.stacksFromRight - 1)
+        val breakGlobalStack = sideStarts[opening.wallSideOffsetFromDealer] + (opening.stacksFromRight - 1)
 
         val reservedWallGlobalStacks = (0 until reservedWallStacks).map { offset ->
             floorMod(breakGlobalStack - offset, totalStacks)
@@ -77,11 +82,11 @@ object WallRingLayoutSupport {
         val drawOrder = drawWallGlobalStacks.flatMap { stacks[it].asReversed() }
 
         val structure = buildMap {
-            for (globalStack in 0 until totalStacks) {
-                val side = globalStack / stacksPerSide
-                val stack = globalStack % stacksPerSide
-                stacks[globalStack].forEachIndexed { layer, tile ->
-                    put(tile.id, TileWallPosition(side, stack, layer))
+            for (side in 0 until sideCount) {
+                for (stack in 0 until sideStackCounts[side]) {
+                    stacks[sideStarts[side] + stack].forEachIndexed { layer, tile ->
+                        put(tile.id, TileWallPosition(side, stack, layer))
+                    }
                 }
             }
         }

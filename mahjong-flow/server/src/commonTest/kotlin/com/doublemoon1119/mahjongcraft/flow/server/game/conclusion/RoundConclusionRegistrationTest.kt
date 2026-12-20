@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.flow.server.game.round.testWinSettlement
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
@@ -56,6 +57,28 @@ class RoundConclusionRegistrationTest {
         )
         assertEquals(candidate.copy(pendingTransition = transition), registered.game)
         assertEquals(RoundConclusionCredential.of(candidate.copy(pendingTransition = transition), 0L), registered.credential)
+    }
+
+    /**
+     * 和牌時建立的結算只能由以和牌結束本局的寫入記下：
+     *
+     * - 自摸結束本局的寫入可以記下，與本局收尾一起保存。
+     * - 流局結束、本局進行中的寫入，或本局已結束後的其他寫入都不能記下新的結算。
+     */
+    @Test
+    fun `only a write that ends the round with a win records its settlement`() {
+        val previous = inRound()
+        val winner = previous.tableState.players.first()
+        val settlement = testWinSettlement(previous.tableState, "test:rule", outcomeId = BuiltInRoundOutcomeIds.TSUMO)
+        val won = previous.ended(RoundConclusion.Win(setOf(winner.id))) { if (it.id == winner.id) it.withAction(GameAction.Tsumo) else it }
+
+        val registered = assertNotNullGame(RoundConclusionRegistration.register(previous, won.copy(concludedWinSettlement = settlement), 0L).game)
+
+        assertEquals(settlement, registered.concludedWinSettlement)
+        assertIs<PendingGameTransition.ConcludeRound>(registered.pendingTransition)
+        assertViolation(previous, previous.ended(abortive).copy(concludedWinSettlement = settlement))
+        assertViolation(previous, previous.copy(concludedWinSettlement = settlement))
+        assertViolation(registered.copy(concludedWinSettlement = null), registered)
     }
 
     /** 兩家榮和同一張捨牌：和牌依據的反應來源與責任人都是捨牌者。 */

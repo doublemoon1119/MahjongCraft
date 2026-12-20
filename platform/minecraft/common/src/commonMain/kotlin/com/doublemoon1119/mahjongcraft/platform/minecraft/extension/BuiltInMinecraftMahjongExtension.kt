@@ -285,6 +285,15 @@ object BuiltInMinecraftMahjongExtension : MinecraftMahjongExtension {
             },
         )
         registry.register(
+            definition = WinSettlementPresentationFieldProviderDefinition(BuiltInWinSettlementFieldIds.WINNER_POSITION) { snapshot ->
+                if (snapshot.winnerCount > 1) {
+                    PresentationValue.TextValue("(%s/%s)", listOf(snapshot.winnerPosition.toString(), snapshot.winnerCount.toString()))
+                } else {
+                    null
+                }
+            },
+        )
+        registry.register(
             definition = WinSettlementPresentationFieldProviderDefinition(BuiltInWinSettlementFieldIds.WINNER_SUMMARY) { snapshot ->
                 if (snapshot.isTsumo) {
                     PresentationValue.TextValue("%s", listOf(snapshot.winnerDisplayName))
@@ -310,11 +319,6 @@ object BuiltInMinecraftMahjongExtension : MinecraftMahjongExtension {
                         isAi = snapshot.responsiblePlayerIsAi == true,
                     )
                 }
-            },
-        )
-        registry.register(
-            definition = WinSettlementPresentationFieldProviderDefinition(BuiltInWinSettlementFieldIds.RELATION_ARROW) { snapshot ->
-                snapshot.responsiblePlayerId?.let { PresentationValue.TextValue(WinSettlementTextKeys.RELATIONSHIP_ARROW) }
             },
         )
         registry.register(WinSettlementPresentationFieldProviderDefinition(BuiltInWinSettlementFieldIds.PAYMENT_SUMMARY) { null })
@@ -352,6 +356,15 @@ object BuiltInMinecraftMahjongExtension : MinecraftMahjongExtension {
                 display = PublicPlayerIndicatorDisplay(MinecraftMessageKeys.PLAYER_INDICATOR_PAO, colorRgb = PAO_PAYMENT_REASON_COLOR),
             ),
         )
+        listOf(
+            BuiltInPaymentReasonIds.WIN to MinecraftMessageKeys.PAYMENT_REASON_WIN,
+            BuiltInPaymentReasonIds.DEAL_IN to MinecraftMessageKeys.PAYMENT_REASON_DEAL_IN,
+            BuiltInPaymentReasonIds.SELF_DRAWN_ON to MinecraftMessageKeys.PAYMENT_REASON_SELF_DRAWN_ON,
+            BuiltInPaymentReasonIds.STICK_POT to MinecraftMessageKeys.PAYMENT_REASON_STICK_POT,
+            BuiltInPaymentReasonIds.COMBO_BONUS to MinecraftMessageKeys.PAYMENT_REASON_COMBO_BONUS,
+        ).forEach { (id, translationKey) ->
+            registry.register(PublicPlayerIndicatorDisplayDefinition(id, PublicPlayerIndicatorDisplay(translationKey)))
+        }
     }
 
     /** 摸完提示與牌譜槓動作的中立用語。說法不同的規則以同一個文字 ID 覆寫。 */

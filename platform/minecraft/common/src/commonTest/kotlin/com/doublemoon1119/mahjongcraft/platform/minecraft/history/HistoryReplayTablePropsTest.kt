@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableSeatAnchor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableSeatOffset
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.BuiltInTablePropDefinitions
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -31,6 +32,7 @@ class HistoryReplayTablePropsTest {
             placements = listOf(stick, unknown),
             ruleModuleId = "test:rule",
             playerCount = 4,
+            tileLayout = TableTileLayoutProfile.STANDARD,
             arranged = emptyMap(),
             definitions = mapOf(BuiltInTablePropDefinitions.SCORING_STICK.id to BuiltInTablePropDefinitions.SCORING_STICK),
         )
@@ -48,8 +50,8 @@ class HistoryReplayTablePropsTest {
             location = TablePropLocation.Center(0, 0f),
         )
         val definitions = mapOf(BuiltInTablePropDefinitions.SCORING_STICK.id to BuiltInTablePropDefinitions.SCORING_STICK)
-        val target = HistoryReplayTableProps.targets(listOf(center), "test:rule", 4, emptyMap(), definitions).single()
+        val target = HistoryReplayTableProps.targets(listOf(center), "test:rule", 4, TableTileLayoutProfile.STANDARD, emptyMap(), definitions).single()
         assertTrue(target.x in 0.0..1.0 && target.z in 0.0..1.0, "Center prop should be on the table block: $target")
-        assertEquals(expected = emptyList(), actual = HistoryReplayTableProps.targets(listOf(center), "test:rule", 4, emptyMap(), emptyMap()))
+        assertEquals(expected = emptyList(), actual = HistoryReplayTableProps.targets(listOf(center), "test:rule", 4, TableTileLayoutProfile.STANDARD, emptyMap(), emptyMap()))
     }
 }

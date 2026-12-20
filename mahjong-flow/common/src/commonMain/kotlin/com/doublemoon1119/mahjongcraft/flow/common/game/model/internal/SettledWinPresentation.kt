@@ -25,11 +25,14 @@ import kotlin.uuid.Uuid
  * @property winnerPlayerIds 這次一起成立的所有贏家。
  * @property celebration 胡牌演出請求。
  * @property settlement 結算請求。
+ * @property fromRuleDecision 是否為規則選擇直接成立的和牌。這種和牌是否倒牌由規則選擇自己決定，
+ *   不看本局繼續時規則回報的設定。
  */
 data class SettledWinPresentation(
     val winnerPlayerIds: Set<Uuid>,
     val celebration: WinCelebrationRequest,
     val settlement: WinSettlementPresentationRequest,
+    val fromRuleDecision: Boolean = false,
 ) {
     init {
         require(winnerPlayerIds.isNotEmpty()) { "A settled win presentation must have at least one winner" }

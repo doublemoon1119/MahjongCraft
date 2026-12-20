@@ -6,6 +6,7 @@ import net.minecraft.client.Camera
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.client.renderer.MultiBufferSource
@@ -98,6 +99,20 @@ interface ClientEvents {
      * @param listener 收到本幀繪製環境的處理。
      */
     fun onHudRenderBeforeChat(listener: (GuiGraphics) -> Unit)
+
+    /**
+     * 任何畫面收到滑鼠按下、交給畫面處理之前。
+     *
+     * @param listener 收到畫面、滑鼠的 GUI 座標與按鍵。回傳 true 表示已處理，畫面不再收到這次按下。
+     */
+    fun onScreenMouseClick(listener: (Screen, Double, Double, Int) -> Boolean)
+
+    /**
+     * 任何畫面畫完之後，可以把提示畫在畫面最上層。
+     *
+     * @param listener 收到畫面、本幀繪製環境與滑鼠的 GUI 座標。
+     */
+    fun onScreenRenderAfter(listener: (Screen, GuiGraphics, Int, Int) -> Unit)
 
     /**
      * 每一幀繪製除錯用線條之前，可以把線框畫進世界。

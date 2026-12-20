@@ -41,6 +41,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
@@ -126,7 +127,9 @@ class AdvanceAutomaticRuleDecisionUseCaseTest {
             ),
             actual = replacement.fact,
         )
-        assertEquals(3, repository.historyDrafts.size)
+        // 依序呈現的步驟記在最後，牌譜回放依同一份步驟播放。
+        assertEquals(4, repository.historyDrafts.size)
+        assertEquals(batch.size, assertIs<HistoryFact.TableStepsPresented>(repository.historyDrafts.last().fact).frames.size)
     }
 
     /** 驗證沒有自動步驟時不會回報變更或發布牌張更新。 */

@@ -75,5 +75,6 @@ class DecisionCardTextTest {
         triggerActionId = null,
         ruleDecision = null,
         discardAnalyses = emptyList(),
+        undiscardableTileIds = emptyList(),
     )
 }

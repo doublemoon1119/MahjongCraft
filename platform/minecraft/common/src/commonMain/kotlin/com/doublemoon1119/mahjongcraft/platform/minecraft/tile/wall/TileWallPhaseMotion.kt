@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.path.TileWallMotionSegment
 import kotlin.uuid.Uuid
 
 /**

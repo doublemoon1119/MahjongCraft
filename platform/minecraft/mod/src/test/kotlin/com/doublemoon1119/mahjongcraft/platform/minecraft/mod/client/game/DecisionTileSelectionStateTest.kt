@@ -48,6 +48,30 @@ class DecisionTileSelectionStateTest {
         assertNull(state.beginAction(PlayerDecisionActionDto(ACTION_TOKEN, "mahjongcraft:pon", referenceTileAssetKey = null, previewTileAssetKeys = emptyList(), claimedTileIndex = null, tileSelection = null)))
     }
 
+    /** 有組別限制時，選了一張牌之後只能再選同組的牌，其他組的牌調暗；全部取消後又能選任何一組。 */
+    @Test
+    fun `a grouped selection keeps to the group of the first tile`() {
+        val prompt = ruleDecisionPrompt(minCount = 2, maxCount = 2, groupByTileId = mapOf(TILE_A to "m", TILE_B to "p", TILE_C to "m"))
+        state.beginRuleDecision(prompt)
+        assertEquals(setOf(TILE_A, TILE_B, TILE_C), state.selectableTileIds(prompt, isActionSelectionActive = false))
+
+        state.toggle(prompt, TILE_A, isActionSelectionActive = false)
+        state.toggle(prompt, TILE_B, isActionSelectionActive = false)
+
+        assertEquals(setOf(TILE_A), state.highlightedTileIds())
+        assertEquals(setOf(TILE_A, TILE_C), state.selectableTileIds(prompt, isActionSelectionActive = false))
+        state.toggle(prompt, TILE_A, isActionSelectionActive = false)
+        state.toggle(prompt, TILE_B, isActionSelectionActive = false)
+        assertEquals(setOf(TILE_B), state.highlightedTileIds())
+    }
+
+    /** 沒有進行中的選牌時，不調暗任何牌。 */
+    @Test
+    fun `nothing is selectable outside a selection`() {
+        assertNull(state.selectableTileIds(ruleDecisionPrompt(), isActionSelectionActive = false))
+        assertNull(state.selectableTileIds(prompt = null, isActionSelectionActive = false))
+    }
+
     /** 沒有進入任何選牌情境時，右鍵手牌不被消化。 */
     @Test
     fun `ignores a tile outside any selection`() {
@@ -328,16 +352,19 @@ class DecisionTileSelectionStateTest {
      *
      * @param minCount 最少選取張數。
      * @param maxCount 最多選取張數。
+     * @param groupByTileId 候選牌的組別。
      * @return 使用固定候選牌與測試決策鍵的 prompt。
      */
-    private fun ruleDecisionPrompt(minCount: Int = 1, maxCount: Int = 1) = PlayerDecisionPromptDto(
+    private fun ruleDecisionPrompt(minCount: Int = 1, maxCount: Int = 1, groupByTileId: Map<String, String> = emptyMap()) = PlayerDecisionPromptDto(
         matchId = null,
         decisionKey = DECISION_KEY,
         ruleDecision = RuleDecisionPromptDto.TileSelection(
+            stepId = "mahjongcraft:test_step",
             eligibleTileIds = listOf(TILE_A, TILE_B, TILE_C),
             minCount = minCount,
             maxCount = maxCount,
             eligibleTileAssetKeys = emptyList(),
+            groupByTileId = groupByTileId,
         ),
         ruleModuleId = null,
         actions = emptyList(),
@@ -347,6 +374,7 @@ class DecisionTileSelectionStateTest {
         triggerPlayerRelation = null,
         triggerActionId = null,
         discardAnalyses = emptyList(),
+        undiscardableTileIds = emptyList(),
     )
 
     /**
@@ -382,6 +410,7 @@ class DecisionTileSelectionStateTest {
         triggerActionId = null,
         ruleDecision = null,
         discardAnalyses = emptyList(),
+        undiscardableTileIds = emptyList(),
     )
 
     /** 測試使用的識別值。 */

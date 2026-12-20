@@ -101,9 +101,9 @@ class StandardWinSettlementLayoutTest {
     /** 台麻標題使用共用的胡牌動作文字，由各規則的動作用詞決定，不寫死在版面裡。 */
     @Test
     fun `taiwan title uses the win action wording`() {
-        val title = (TaiwanWinSettlementTemplates.TEMPLATE.root as PresentationLayout.Box).children.first().child
+        val titleRow = assertIs<PresentationLayout.Row>((TaiwanWinSettlementTemplates.TEMPLATE.root as PresentationLayout.Box).children.first().child)
 
-        assertEquals(BuiltInWinSettlementFieldIds.OUTCOME_TITLE, assertIs<PresentationLayout.Text>(title).fieldId)
+        assertEquals(BuiltInWinSettlementFieldIds.OUTCOME_TITLE, assertIs<PresentationLayout.Text>(titleRow.children.first()).fieldId)
         assertEquals(
             expected = PresentationValue.TextValue("test.win_action"),
             actual = registry.findFieldProvider(BuiltInWinSettlementFieldIds.OUTCOME_TITLE)?.provide(snapshot(emptyList(), emptyList())),
@@ -113,6 +113,30 @@ class StandardWinSettlementLayoutTest {
             actual = registry.findFieldProvider(TaiwanWinSettlementTemplates.FLOWERS_LABEL)?.provide(snapshot(emptyList(), emptyList())),
         )
         assertTrue(TaiwanWinSettlementTemplates.TEMPLATE.toString().contains("RepeatEntries"))
+    }
+
+    /** 同一次結算有多位贏家時標題後面接著順序與總數，只有一位時不顯示。 */
+    @Test
+    fun `the title shows the winner position only with several winners`() {
+        val titleRow = assertIs<PresentationLayout.Row>((BuiltInWinSettlementTemplates.GENERIC.root as PresentationLayout.Box).children.first().child)
+        val provider = registry.findFieldProvider(BuiltInWinSettlementFieldIds.WINNER_POSITION)
+
+        assertEquals(BuiltInWinSettlementFieldIds.WINNER_POSITION, assertIs<PresentationLayout.IfPresent>(titleRow.children.last()).fieldId)
+        assertEquals(null, provider?.provide(snapshot(emptyList(), emptyList())))
+        assertEquals(
+            expected = PresentationValue.TextValue("(%s/%s)", listOf("2", "4")),
+            actual = provider?.provide(snapshot(emptyList(), emptyList()).copy(winnerPosition = 2, winnerCount = 4)),
+        )
+    }
+
+    /** 和牌者與放銃者之間是畫出來的箭頭，不靠字型的箭頭字元，只在有放銃者時出現。 */
+    @Test
+    fun `the relationship arrow is drawn between the players`() {
+        val relationship = assertIs<PresentationLayout.Row>((BuiltInWinSettlementTemplates.GENERIC.root as PresentationLayout.Box).children[1].child)
+        val responsible = assertIs<PresentationLayout.IfPresent>(relationship.children.last())
+
+        assertEquals(BuiltInWinSettlementFieldIds.RESPONSIBLE_PLAYER_IDENTITY, responsible.fieldId)
+        assertIs<PresentationLayout.Arrow>(assertIs<PresentationLayout.Row>(responsible.child).children.first())
     }
 
     /** 台麻台種清單只有八台以上的台種使用強調樣式。 */

@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
+import com.doublemoon1119.mahjongcraft.logic.module.DeclinedWinContext
 import com.doublemoon1119.mahjongcraft.logic.module.LegalActionAutomaticControlPolicy
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.MeldCompletedContext
@@ -283,7 +284,15 @@ class TaiwanRuleModuleTest {
     fun `declining a win starts passed win and a non-winning discard clears it`() {
         val heavenly = FakeMahjongPlayerFactory.create(components = ComponentSet.EMPTY.with(TaiwanPlayerComponents.READY_DECLARATION, TaiwanReadyKind.HEAVENLY))
 
-        val declined = taiwanModule.onPlayerDeclinedWin(heavenly).applyTo(heavenly.components, BuiltInComponentOwners.PLAYER)
+        val declined = taiwanModule.onPlayerDeclinedWin(
+            context = DeclinedWinContext(
+                tableState = FakeTableStateFactory.create(players = listOf(heavenly)),
+                player = heavenly,
+                winningTile = tile(Tile.Honor.North),
+                discarderId = null,
+                isRobbingKan = false,
+            ),
+        ).applyTo(heavenly.components, BuiltInComponentOwners.PLAYER)
 
         assertEquals(Unit, declined[TaiwanPlayerComponents.PASSED_WIN])
         assertEquals(TaiwanReadyKind.GENERAL, declined[TaiwanPlayerComponents.READY_DECLARATION])

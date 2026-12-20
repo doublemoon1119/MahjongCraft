@@ -19,7 +19,4 @@ enum class SettlementRankingColumnId {
 
     /** 分數增減，靠右對齊。 */
     DELTA,
-
-    /** 付款原因文字，靠左對齊。 */
-    PAYMENT_REASON,
 }

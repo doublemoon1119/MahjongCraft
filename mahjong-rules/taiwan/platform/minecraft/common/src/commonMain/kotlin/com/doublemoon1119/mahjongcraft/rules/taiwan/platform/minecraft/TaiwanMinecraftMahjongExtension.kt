@@ -30,6 +30,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.Ta
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TileDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TileEmojiRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TileLabelRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.WinCelebrationShowcaseRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.WinSettlementPresentationTemplateRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.rule.v0.RuleModuleDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.BuiltInExhaustiveDrawReasonTranslationKeys
@@ -211,6 +212,10 @@ object TaiwanMinecraftMahjongExtension : MinecraftMahjongExtension {
         registry.register(RoundOutcomeDisplayNameDefinition(TaiwanRoundOutcomeIds.SEVEN_FLOWERS, TaiwanTranslationKeys.OUTCOME_SEVEN_FLOWERS))
     }
 
+    override fun registerWinCelebrationShowcases(registry: WinCelebrationShowcaseRegistrar) {
+        taiwanWinCelebrationShowcases().forEach(registry::register)
+    }
+
     override fun registerWinSettlementPresentationTemplates(registry: WinSettlementPresentationTemplateRegistrar) {
         registry.register(TaiwanWinSettlementTemplates.TEMPLATE)
         registry.register(WinSettlementRuleTemplateBindingDefinition(TaiwanRuleModuleIds.TAIWAN, TaiwanWinSettlementTemplates.TEMPLATE_KEY))
@@ -297,7 +302,14 @@ object TaiwanMinecraftMahjongExtension : MinecraftMahjongExtension {
     }
 
     override fun registerTableTileLayoutProfiles(registry: TableTileLayoutProfileRegistrar) {
-        registry.register(TableTileLayoutProfileDefinition(TaiwanRuleModuleIds.TAIWAN, TAIWAN_TABLE_TILE_LAYOUT))
+        // 一位玩家最多補出一副牌的全部花牌。
+        registry.register(
+            definition = TableTileLayoutProfileDefinition(
+                ruleModuleId = TaiwanRuleModuleIds.TAIWAN,
+                profile = TAIWAN_TABLE_TILE_LAYOUT,
+                setAsideTileLimit = TaiwanTileTypes.ALL.size,
+            ),
+        )
     }
 }
 
@@ -349,13 +361,14 @@ internal const val TAIWAN_DEALER_STREAK_LINE: String = "mahjongcraft:taiwan/deal
 private const val DECLARE_READY_ACTION_ORDER: Int = 5
 
 /**
- * 台灣麻將的桌面牌位：牌牆往桌心移動並往左錯開成風車形，副露放在牌牆與手牌之間、全部直立，加槓四張一列，牌河散放在桌子中央。
+ * 台灣麻將的桌面牌位：牌牆往桌心移動、往左錯開，並斜擺 8.4375 度（6/256 圈）形成風車形，副露放在牌牆與手牌之間、全部直立，
+ * 加槓四張一列，牌河散放在桌子中央。
  * 散放的牌河看不出打出順序，所以標示最後打出的牌。
  */
 private val TAIWAN_TABLE_TILE_LAYOUT = TableTileLayoutProfile(
     wallInset = 0.105,
     wallStagger = TableWallStagger.LEFT,
-    wallCornerOverhang = 0.18,
+    wallYaw = 8.4375,
     meldArea = TableMeldArea.BETWEEN_WALL_AND_HAND,
     claimedTileSideways = false,
     addedKan = TableAddedKanPlacement.IN_ROW,

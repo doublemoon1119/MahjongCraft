@@ -10,6 +10,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinec
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.text.RiichiTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.SichuanMinecraftMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.text.SichuanTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -73,5 +76,27 @@ class AutomaticControlDisplayRegistryTest {
         assertFailsWith<IllegalArgumentException> {
             registry.register(AutomaticControlRuleDisplayDefinition(RiichiRuleModuleIds.RIICHI, BuiltInAutomaticControlIds.AUTO_TSUMOGIRI, riichi))
         }
+    }
+
+    /** 四川麻將與三人日麻沒有吃，「不吃碰槓」改叫「不碰槓」；四人日麻與台麻沿用中立名稱，排列順序不變。 */
+    @Test
+    fun `rules without chi rename decline calls`() {
+        val registry = AutomaticControlDisplayRegistryImpl().apply {
+            BuiltInMinecraftMahjongExtension.registerAutomaticControlDisplays(this)
+            RiichiMinecraftMahjongExtension.registerAutomaticControlDisplays(this)
+            SichuanMinecraftMahjongExtension.registerAutomaticControlDisplays(this)
+        }
+        fun find(ruleModuleId: String) = assertNotNull(registry.find(ruleModuleId, BuiltInAutomaticControlIds.DECLINE_CALLS))
+
+        val sichuan = find(SichuanRuleModuleIds.SICHUAN)
+        val threePlayer = find(RiichiRuleModuleIds.THREE_PLAYER)
+        val neutral = find(TaiwanRuleModuleIds.TAIWAN)
+        assertEquals(SichuanTranslationKeys.AUTOMATIC_CONTROL_DECLINE_CALLS, sichuan.labelTranslationKey)
+        assertEquals(SichuanTranslationKeys.AUTOMATIC_CONTROL_DECLINE_CALLS_DESCRIPTION, sichuan.descriptionTranslationKey)
+        assertEquals(RiichiTranslationKeys.THREE_PLAYER_AUTOMATIC_CONTROL_DECLINE_CALLS, threePlayer.labelTranslationKey)
+        assertEquals(RiichiTranslationKeys.THREE_PLAYER_AUTOMATIC_CONTROL_DECLINE_CALLS_DESCRIPTION, threePlayer.descriptionTranslationKey)
+        assertEquals(BuiltInAutomaticControlTranslationKeys.DECLINE_CALLS, neutral.labelTranslationKey)
+        assertEquals(neutral, find(RiichiRuleModuleIds.RIICHI))
+        assertEquals(listOf(neutral.displayOrder), listOf(sichuan, threePlayer).map { it.displayOrder }.distinct())
     }
 }

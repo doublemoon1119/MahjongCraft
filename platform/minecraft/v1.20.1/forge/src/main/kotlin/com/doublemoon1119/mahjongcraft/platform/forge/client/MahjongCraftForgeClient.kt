@@ -1,7 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.forge.client
 
-import com.doublemoon1119.mahjongcraft.extension.ExtensionRegistrationReport
-import com.doublemoon1119.mahjongcraft.extension.ExtensionRegistrationReportFormatter
 import com.doublemoon1119.mahjongcraft.platform.forge.MahjongCraftForge
 import com.doublemoon1119.mahjongcraft.platform.forge.client.loader.ForgeBakedModelLookup
 import com.doublemoon1119.mahjongcraft.platform.forge.client.loader.ForgeClientEvents
@@ -9,15 +7,11 @@ import com.doublemoon1119.mahjongcraft.platform.forge.client.loader.ForgeClientP
 import com.doublemoon1119.mahjongcraft.platform.forge.client.loader.ForgeClientRegistrar
 import com.doublemoon1119.mahjongcraft.platform.forge.loader.ForgeExtensionDiscovery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.bootstrap.MahjongCraftClientBootstrap
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.ClientAiCharacterPreviewRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MahjongClientConfigScreenController
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.extension.BuiltInNativeMahjongClientExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.extension.NativeMahjongClientExtensionBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientModels
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviewRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import net.minecraftforge.client.ConfigScreenHandler
 import net.minecraftforge.client.event.EntityRenderersEvent
 import net.minecraftforge.client.event.RegisterClientReloadListenersEvent
@@ -95,16 +89,7 @@ internal object MahjongCraftForgeClient {
      */
     private fun start(registrar: ForgeClientRegistrar) {
         val koin = GlobalContext.get()
-        val previewSources = NativeMahjongClientExtensionBootstrap.registerAndFreeze(
-            extensions = ForgeExtensionDiscovery.discoverClient(),
-            registry = koin.get<ClientAiCharacterPreviewRegistry>(),
-            tablePropRegistry = koin.get<ClientTablePropPreviewRegistry>(),
-            builtIn = BuiltInNativeMahjongClientExtension(tileAssets = koin.get<MinecraftTileAssetRegistry>()),
-            failurePolicy = koin.get(),
-        )
-        val previewReport = ExtensionRegistrationReport(previewSources)
-        logger.info(ExtensionRegistrationReportFormatter.formatSummary(previewReport))
-        if (logger.isDebugEnabled) logger.debug(ExtensionRegistrationReportFormatter.formatDetails(previewReport))
+        NativeMahjongClientExtensionBootstrap.registerAndReport(koin, ForgeExtensionDiscovery.discoverClient(), logger)
         MahjongCraftClientBootstrap(koin = koin, events = ForgeClientEvents, registrar = registrar).initialize()
     }
 }

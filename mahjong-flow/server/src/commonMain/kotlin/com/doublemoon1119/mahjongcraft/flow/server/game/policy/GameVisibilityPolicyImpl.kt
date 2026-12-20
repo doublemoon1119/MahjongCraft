@@ -49,7 +49,7 @@ class GameVisibilityPolicyImpl(
      */
     private fun cut(game: Game, observerId: Uuid?, canSpectate: Boolean): TableStateSnapshot {
         val playerIds = game.tableState.players.mapTo(linkedSetOf()) { it.id }
-        val winnerIds = game.tableState.winnerPlayerIds()
+        val winnerIds = game.tableState.winnerPlayerIds(game.winContinuationPending())
         val visibleHandPlayerIds = observerId?.let { visibleHandPlayerIds(game, it, canSpectate) }.orEmpty()
         val module = moduleRegistry.getModule(game.tableState.config)
         val snapshot = game.tableState.toSnapshot(visibleHandPlayerIds)
@@ -186,7 +186,7 @@ class GameVisibilityPolicyImpl(
      */
     private fun visibleHandPlayerIds(game: Game, observerId: Uuid, canSpectate: Boolean): Set<Uuid> {
         val playerIds = game.tableState.players.mapTo(linkedSetOf()) { it.id }
-        val winnerIds = game.tableState.winnerPlayerIds()
+        val winnerIds = game.tableState.winnerPlayerIds(game.winContinuationPending())
         if (observerId in playerIds) return winnerIds + observerId
         return when {
             !canSpectate -> emptySet()
@@ -207,7 +207,7 @@ class GameVisibilityPolicyImpl(
      * @return 對應的讀取情境。
      */
     private fun tileReadContext(game: Game, observerId: Uuid, canSpectate: Boolean): TileReadContext = if (game.tableState.players.any { it.id == observerId }) {
-        TileReadContext.Player(observerId, game.tableState.winnerPlayerIds())
+        TileReadContext.Player(observerId, game.tableState.winnerPlayerIds(game.winContinuationPending()))
     } else {
         TileReadContext.Spectator(observerId, visibleHandPlayerIds(game, observerId, canSpectate))
     }

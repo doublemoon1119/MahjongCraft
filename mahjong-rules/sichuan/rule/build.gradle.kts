@@ -1,0 +1,26 @@
+plugins {
+    alias(libs.plugins.mahjongcraft.kotlin.multiplatform)
+    alias(libs.plugins.kotlin.serialization)
+}
+
+version = libs.versions.rules.version.get()
+
+kotlin {
+    jvm()
+
+    sourceSets {
+        commonMain.dependencies {
+            // 內建規則與第三方擴充一樣，只用擴充 API。
+            api(project(":mahjong-extension:mahjong-extension-api"))
+        }
+
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.kotlinx.serialization.json)
+            implementation(project(":mahjong-logic:mahjong-logic-testing"))
+            implementation(project(":mahjong-flow:mahjong-flow-testing"))
+            implementation(project(":mahjong-flow:mahjong-flow-server"))
+        }
+    }
+}

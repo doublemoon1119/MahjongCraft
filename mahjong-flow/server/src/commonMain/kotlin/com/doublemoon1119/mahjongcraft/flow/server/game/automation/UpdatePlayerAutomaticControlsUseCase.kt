@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.automation
 
+import com.doublemoon1119.mahjongcraft.flow.server.game.decision.forcedAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.module.internal.requireValidAutomaticControlIds
@@ -68,7 +69,9 @@ class UpdatePlayerAutomaticControlsUseCase(
         val module = moduleRegistry.getModule(game.tableState.config)
         val supportedControlIds = module.getSupportedAutomaticControlIds()
         requireValidAutomaticControlIds(supportedControlIds)
-        val currentSnapshot = game.automaticControlSnapshotFor(playerId, module.id, supportedControlIds)
+        // 規則強制打開的控制不寫進玩家的選擇；玩家送來的集合有沒有它都照原樣保存。
+        val forcedControlIds = game.forcedAutomaticControlIds(playerId, module)
+        val currentSnapshot = game.automaticControlSnapshotFor(playerId, module.id, supportedControlIds, forcedControlIds)
         // 草稿屬於同桌的另一場時，它的控制與 revision 都不適用於這一場。
         if (expectedMatchId != game.matchId) {
             return@updateGame game to UpdatePlayerAutomaticControlsResult.Stale(currentSnapshot)
@@ -103,7 +106,7 @@ class UpdatePlayerAutomaticControlsUseCase(
             automaticControlRevision = game.nextAutomaticControlRevision(),
         )
         updatedGame to UpdatePlayerAutomaticControlsResult.Accepted(
-            snapshot = updatedGame.automaticControlSnapshotFor(playerId, module.id, supportedControlIds),
+            snapshot = updatedGame.automaticControlSnapshotFor(playerId, module.id, supportedControlIds, forcedControlIds),
             changed = true,
         )
     }

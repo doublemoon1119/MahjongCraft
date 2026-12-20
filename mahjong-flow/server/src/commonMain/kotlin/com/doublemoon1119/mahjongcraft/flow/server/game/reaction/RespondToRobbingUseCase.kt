@@ -27,11 +27,13 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.step.SelfDeclarationAppl
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.WallRevealDecisionApplier
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.publishAdoptedSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.recordAbortiveDraw
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.recordingPresentedSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.tableSteps
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionContext
+import com.doublemoon1119.mahjongcraft.logic.module.DeclinedWinContext
 import com.doublemoon1119.mahjongcraft.logic.module.WinResolutionResult
 import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
@@ -98,45 +100,43 @@ class RespondToRobbingUseCase(
     ): Outcome<Unit, GameError> {
         // AI 名單整場對局不變，先取出供結算呈現使用。
         val aiPlayerIds = gameRepository.getGame(gameId)?.aiPlayerIds.orEmpty()
+        val presented: (RobbingResult) -> List<TableStep> = ::presentationSteps
         val (outcome, credential) = gameRepository.updateTableStateWithBasis(
             gameId = gameId,
-            history = { before, after, result ->
-                if (result is Outcome.Success && before != null && after != null) {
-                    listOf(
-                        element = acceptedActionHistoryDraft(
-                            actorPlayerId = playerId,
-                            action = action,
-                            before = before,
-                            after = after,
-                            affectedTileIds = action.affectedTileIds(),
-                        ),
-                    ) + if (result.value.windowResolved) {
-                        val resolution = result.value
-                        val resolvedActor = resolution.declarerId ?: resolution.ronWinnerIds.singleOrNull()
-                        buildList {
-                            add(
-                                element = HistoryEventDraft(
+            history = recordingPresentedSteps(presented) { before, after, value ->
+                listOf(
+                    element = acceptedActionHistoryDraft(
+                        actorPlayerId = playerId,
+                        action = action,
+                        before = before,
+                        after = after,
+                        affectedTileIds = action.affectedTileIds(),
+                    ),
+                ) + if (value.windowResolved) {
+                    val resolution = value
+                    val resolvedActor = resolution.declarerId ?: resolution.ronWinnerIds.singleOrNull()
+                    buildList {
+                        add(
+                            element = HistoryEventDraft(
+                                actorPlayerId = resolvedActor,
+                                fact = HistoryFact.ReactionResolved(
+                                    resolvedAction = if (resolution.declarerId != null) {
+                                        before.pendingRobbingReaction?.declaredAction
+                                    } else {
+                                        resolution.ronWinningTileId?.let(GameAction::Ron)
+                                    },
                                     actorPlayerId = resolvedActor,
-                                    fact = HistoryFact.ReactionResolved(
-                                        resolvedAction = if (resolution.declarerId != null) {
-                                            before.pendingRobbingReaction?.declaredAction
-                                        } else {
-                                            resolution.ronWinningTileId?.let(GameAction::Ron)
-                                        },
-                                        actorPlayerId = resolvedActor,
-                                    ),
                                 ),
-                            )
-                            addAll(resolution.resolutionHistoryDrafts(resolution.declarerId, before, after))
-                        }
-                    } else {
-                        emptyList()
+                            ),
+                        )
+                        addAll(resolution.resolutionHistoryDrafts(resolution.declarerId, before, after))
                     }
                 } else {
                     emptyList()
                 }
             },
-            afterReleased = presentationPublisher.publishAdoptedSteps(gameId, ::presentationSteps),
+            afterReleased = presentationPublisher.publishAdoptedSteps(gameId, presented),
+            concludedWinSettlement = { it.settlement },
         ) { state, basis ->
             val pending = state?.pendingRobbingReaction
             when {
@@ -172,7 +172,15 @@ class RespondToRobbingUseCase(
                         val declinedResponder = RuleComponentChecker(componentRegistry, module.id).applyPlayerPatch(
                             tableState = state,
                             player = responder,
-                            patch = module.onPlayerDeclinedWin(responder),
+                            patch = module.onPlayerDeclinedWin(
+                                context = DeclinedWinContext(
+                                    tableState = state,
+                                    player = responder,
+                                    winningTile = pending.robbedTile,
+                                    discarderId = pending.declarerId,
+                                    isRobbingKan = true,
+                                ),
+                            ),
                             source = "onPlayerDeclinedWin",
                         )
                         state.copy(players = state.players.map { if (it.id == playerId) declinedResponder else it })
@@ -233,6 +241,7 @@ class RespondToRobbingUseCase(
                             winningTileId = pending.robbedTile.id,
                             responsiblePlayerId = pending.declarerId,
                             resolutions = resolved.resolutions,
+                            extraPaymentReasons = resolved.extraPaymentReasons,
                             detailResolverRegistry = winSettlementDetailResolverRegistry,
                         )
                         newState to Outcome.Success(

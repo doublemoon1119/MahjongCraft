@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.scaleLikeEntityPreview
 import com.mojang.blaze3d.vertex.PoseStack
+import org.joml.Quaternionf
 import org.joml.Vector3f
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -41,6 +42,26 @@ class RoomModelPreviewLayoutTest {
         assertTrue(up.y < 0f, "Model up must point toward the top of the screen")
         assertTrue(front.z < 0f, "Preview must preserve vanilla front-to-back orientation")
         assertEquals(180f, view.bodyYaw())
+    }
+
+    /**
+     * 游標在卡片上方或下方時，身體都不傾斜，只有頭抬起或低下；左右偏移時身體與頭一起轉向游標。
+     */
+    @Test
+    fun `the body stays upright and only the head follows the cursor vertically`() {
+        val card = area(left = 0, top = 0, width = 108)
+        val above = RoomModelPreviewLayout.forCard(card, mouseX = 54, mouseY = -200)
+        val below = RoomModelPreviewLayout.forCard(card, mouseX = 54, mouseY = 400)
+        val upright = Quaternionf().rotateZ(Math.PI.toFloat())
+        for (view in listOf(above, below)) {
+            assertTrue(view.modelRotation().equals(upright, 1.0e-6f), "The model must not tilt: ${view.modelRotation()}")
+        }
+        assertTrue(above.headPitch() < 0f, "A cursor above must raise the head")
+        assertTrue(below.headPitch() > 0f, "A cursor below must lower the head")
+        assertEquals(180f, above.bodyYaw())
+        assertEquals(180f, above.headYaw())
+        val right = RoomModelPreviewLayout.forCard(card, mouseX = 300, mouseY = 42)
+        assertTrue(right.bodyYaw() < 180f && right.headYaw() < right.bodyYaw(), "The head turns further than the body: $right")
     }
 
     /** 套用預覽縮放後法線仍是單位長度，寫入頂點時不重新正規化的載入器也不會讓模型變暗。 */

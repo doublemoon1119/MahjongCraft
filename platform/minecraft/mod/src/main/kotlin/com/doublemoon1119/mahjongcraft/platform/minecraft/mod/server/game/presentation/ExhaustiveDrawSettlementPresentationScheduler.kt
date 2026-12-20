@@ -4,9 +4,11 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawHand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.ExhaustiveDrawSettlementPlayerSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.ExhaustiveDrawSettlementPresentationEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.SettlementPaymentReasonSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
@@ -44,11 +46,13 @@ class ExhaustiveDrawSettlementPresentationScheduler(
      * @param presentationKey 舞台所屬的表演識別碼，見 [ActiveTablePresentations]。
      * @param controllerPos 牌桌 controller 方塊位置。
      * @param tableFacing 牌桌朝向。
+     * @param tileLayout 該規則的桌面牌位配置。
      * @param placement 舞台的世界位置與朝向。
      * @param request 流局結算顯示資料。
      * @param waitingTileAssetsBySeat 各座位聽牌等待牌的素材 key。
      * @param revealedTileAssetsById 可公開牌張識別碼到素材 key 的對應。
      * @param handShiftsBySeat 各座位立牌整排往玩家左手邊平移的距離（負值往右手邊）。
+     * @param earliestStartGameTime 舞台最早可開始的絕對 game time，例如等前面的胡牌結算面板結束。
      * @return 舞台固定結束的絕對 game time。未能生成時為 null。
      */
     fun schedule(
@@ -59,13 +63,15 @@ class ExhaustiveDrawSettlementPresentationScheduler(
         presentationKey: Uuid,
         controllerPos: BlockPos,
         tableFacing: MahjongTableFacing,
+        tileLayout: TableTileLayoutProfile,
         placement: MahjongTileWallPlacement,
         request: ExhaustiveDrawSettlementPresentationRequest,
         waitingTileAssetsBySeat: Map<Int, List<String>>,
         revealedTileAssetsById: Map<Uuid, String>,
         handShiftsBySeat: Map<Int, Double>,
+        earliestStartGameTime: Long,
     ): Long? {
-        val startGameTime = world.gameTime
+        val startGameTime = maxOf(world.gameTime, earliestStartGameTime)
         val playerSnapshots = request.players.map { player ->
             val ranking = player.ranking
             ExhaustiveDrawSettlementPlayerSnapshot(
@@ -81,6 +87,7 @@ class ExhaustiveDrawSettlementPresentationScheduler(
                 revealedHandTileIds = player.revealedHandTileIds.map(Uuid::toString),
                 revealedHandAssetKeys = player.revealedHandTileIds.mapNotNull(revealedTileAssetsById::get),
                 waitingTileAssetKeys = waitingTileAssetsBySeat[ranking.seatIndex].orEmpty(),
+                paymentReasons = player.paymentReasons.map { SettlementPaymentReasonSnapshot(it.reasonId, it.amount) },
             )
         }
         val stage = ExhaustiveDrawSettlementPresentationEntity(type = ModEntities.exhaustiveDrawSettlementPresentation, world = world).apply {
@@ -90,8 +97,9 @@ class ExhaustiveDrawSettlementPresentationScheduler(
                 startGameTime = startGameTime,
                 reasonId = request.reasonId,
                 players = playerSnapshots,
+                afterWins = request.afterWins,
             )
-            moveTo(placement.x, placement.y + STAGE_HEIGHT_OFFSET, placement.z, placement.yaw, 0f)
+            moveTo(placement.x, placement.y + ExhaustiveDrawSettlementPresentationEntity.STAGE_HEIGHT_ABOVE_TABLE, placement.z, placement.yaw, 0f)
         }
         if (!spawnGateway.spawn(world, stage, "exhaustive-draw-settlement", tableId)) return null
         val endGameTime = startGameTime + ExhaustiveDrawSettlementPresentationEntity.durationTicks(playerSnapshots)
@@ -117,6 +125,7 @@ class ExhaustiveDrawSettlementPresentationScheduler(
                         controllerZ = controllerPos.z,
                         tableFacing = tableFacing,
                         seatLayout = MahjongTableSeatLayout.forPlayerCount(request.players.size),
+                        tileLayout = tileLayout,
                         seatIndex = player.ranking.seatIndex,
                         handSize = handTileIds.size,
                         tileIndex = handTileIds.size - 1 - orderIndex,
@@ -140,9 +149,5 @@ class ExhaustiveDrawSettlementPresentationScheduler(
         }
         overlays.hideUntilRemoved(world, tableId, matchId, controllerPos)
         return endGameTime
-    }
-
-    private companion object {
-        const val STAGE_HEIGHT_OFFSET = 1.4
     }
 }

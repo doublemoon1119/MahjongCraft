@@ -19,6 +19,7 @@ class RegisteredAiStrategyServicesTest {
             moduleRegistry = moduleRegistry,
             extensionActionRegistry = ExtensionGameActionAiRegistry(moduleRegistry),
             opponentModelRegistry = OpponentModelRegistry(),
+            ruleDecisionAiRegistry = RuleDecisionAiRegistry(),
         )
         val player = FakeMahjongPlayerFactory.create()
         val snapshot = FakeRiichiTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig()).toSnapshot(visibleHandPlayerIds = setOf(player.id))

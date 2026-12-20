@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileDimensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableDiscardArea
 import kotlin.concurrent.Volatile
 import kotlin.math.PI
@@ -27,9 +27,10 @@ internal object ScatteredDiscardLayout {
      * @param slots 這一局的位置表。
      * @param patternSeed 這一局的位置表種子，與捨牌順序一起決定隨機挑的空位。
      * @param discards 依打出先後排列的牌、打牌者所在方向的單位向量 (x, z) 與是否已被鳴走。包含被鳴走的牌。
+     * @param size 牌的尺寸，決定疊到上一層時的高度。
      * @return 每張牌的位置與角度。位置表沒有空位時疊到上一層，內建規則的牌數不會用完位置表。
      */
-    fun assign(slots: List<ScatteredDiscard>, patternSeed: Int, discards: List<ScatterRequest>): Map<Uuid, ScatteredDiscard> {
+    fun assign(slots: List<ScatteredDiscard>, patternSeed: Int, discards: List<ScatterRequest>, size: MahjongTileSize): Map<Uuid, ScatteredDiscard> {
         val used = BooleanArray(slots.size)
         return discards.withIndex().associate { (order, discard) ->
             val (tileId, towardX, towardZ, isTaken) = discard
@@ -47,7 +48,7 @@ internal object ScatteredDiscardLayout {
             }
             tileId to if (index == null) {
                 val reused = slots[order % slots.size]
-                reused.copy(y = (order / slots.size + 1) * LAYER_HEIGHT)
+                reused.copy(y = (order / slots.size + 1) * (size.depth + size.padding))
             } else {
                 used[index] = !isTaken
                 slots[index]
@@ -71,13 +72,13 @@ internal object ScatteredDiscardLayout {
      * 用 [seed] 排出位置表。同一個種子與範圍只排一次。
      *
      * @param seed 種子。
-     * @param reach 位置離桌心最遠的距離。
+     * @param bounds 牌河範圍。
      * @return 互不重疊、都在範圍內的位置。
      */
-    fun pattern(seed: Int, reach: Double): List<ScatteredDiscard> {
-        val key = PatternKey(seed, reach)
+    fun pattern(seed: Int, bounds: ScatterBounds): List<ScatteredDiscard> {
+        val key = PatternKey(seed, bounds)
         patterns[key]?.let { return it }
-        return generate(seed, reach).also { patterns = patterns + (key to it) }
+        return generate(seed, bounds).also { patterns = patterns + (key to it) }
     }
 
     /**
@@ -85,26 +86,31 @@ internal object ScatteredDiscardLayout {
      * 連續 [GENERATION_PATIENCE] 次都放不下時結束。
      *
      * @param seed 種子。
-     * @param reach 範圍外緣。
+     * @param bounds 牌河範圍。
      * @return 位置表。
      */
-    private fun generate(seed: Int, reach: Double): List<ScatteredDiscard> {
+    private fun generate(seed: Int, bounds: ScatterBounds): List<ScatteredDiscard> {
+        val reach = bounds.reach
+        val size = bounds.tileSize
         val random = Random(seed)
         val slots = mutableListOf<ScatteredDiscard>()
         var failures = 0
         while (failures < GENERATION_PATIENCE) {
             val neighbour = slots.takeIf { it.isNotEmpty() && random.nextDouble() < NEIGHBOUR_CHANCE }?.let { it[random.nextInt(it.size)] }
             val candidate = if (neighbour == null) {
+                // 在範圍自己的座標系裡隨機挑，再轉到桌子座標，斜擺的範圍也均勻分布。
+                val across = random.nextDouble(-reach, reach)
+                val depth = random.nextDouble(-reach, reach)
                 ScatteredDiscard(
-                    x = random.nextDouble(-reach, reach),
+                    x = across * bounds.cos - depth * bounds.sin,
                     y = 0.0,
-                    z = random.nextDouble(-reach, reach),
+                    z = across * bounds.sin + depth * bounds.cos,
                     angleDegrees = random.nextDouble(0.0, FULL_TURN_DEGREES).toFloat(),
                 )
             } else {
-                besideNeighbour(neighbour, random, NEIGHBOUR_SPACING, NEIGHBOUR_TURN_DEGREES)
+                besideNeighbour(neighbour, random, size, size.width * NEIGHBOUR_SPACING_RATIO, NEIGHBOUR_TURN_DEGREES)
             }
-            if (fits(candidate, reach) && slots.none { overlaps(it, candidate) }) {
+            if (fits(candidate, bounds) && slots.none { overlaps(it, candidate, size) }) {
                 slots += candidate
                 failures = 0
             } else {
@@ -114,8 +120,8 @@ internal object ScatteredDiscardLayout {
         // 補空隙：只貼著已排好的位置找，間隔與角度差都更小，把剩下放得進牌的縫填滿。
         failures = 0
         while (slots.isNotEmpty() && failures < INFILL_PATIENCE) {
-            val candidate = besideNeighbour(slots[random.nextInt(slots.size)], random, INFILL_SPACING, INFILL_TURN_DEGREES)
-            if (fits(candidate, reach) && slots.none { overlaps(it, candidate) }) {
+            val candidate = besideNeighbour(slots[random.nextInt(slots.size)], random, size, size.width * INFILL_SPACING_RATIO, INFILL_TURN_DEGREES)
+            if (fits(candidate, bounds) && slots.none { overlaps(it, candidate, size) }) {
                 slots += candidate
                 failures = 0
             } else {
@@ -130,6 +136,7 @@ internal object ScatteredDiscardLayout {
      *
      * @param neighbour 已排好的位置。
      * @param random 排位置表用的隨機序列。
+     * @param size 牌的尺寸。
      * @param maxSpacing 與鄰居之間多留的最大空隙。
      * @param maxTurnDegrees 與鄰居角度相差的最大值。
      * @return 候選位置。
@@ -137,6 +144,7 @@ internal object ScatteredDiscardLayout {
     private fun besideNeighbour(
         neighbour: ScatteredDiscard,
         random: Random,
+        size: MahjongTileSize,
         maxSpacing: Double,
         maxTurnDegrees: Double,
     ): ScatteredDiscard {
@@ -145,9 +153,9 @@ internal object ScatteredDiscardLayout {
         val sign = if (random.nextBoolean()) 1.0 else -1.0
         val spacing = random.nextDouble(0.0, maxSpacing)
         // 在鄰居自己的座標系裡往側邊（寬邊方向）或兩端（長邊方向）移開一張牌的距離，再隨機沿另一個方向錯開一點。
-        val along = sign * if (sideways) MahjongTileDimensions.TILE_WIDTH + MahjongTileDimensions.TILE_SMALL_PADDING + spacing else 0.0
-        val across = sign * if (sideways) 0.0 else MahjongTileDimensions.TILE_HEIGHT + MahjongTileDimensions.TILE_SMALL_PADDING + spacing
-        val slide = random.nextDouble(-NEIGHBOUR_SLIDE, NEIGHBOUR_SLIDE)
+        val along = sign * if (sideways) size.width + size.padding + spacing else 0.0
+        val across = sign * if (sideways) 0.0 else size.height + size.padding + spacing
+        val slide = size.width * random.nextDouble(-NEIGHBOUR_SLIDE_RATIO, NEIGHBOUR_SLIDE_RATIO)
         val localX = along + if (sideways) 0.0 else slide
         val localZ = across + if (sideways) slide else 0.0
         return ScatteredDiscard(
@@ -159,26 +167,29 @@ internal object ScatteredDiscardLayout {
     }
 
     /**
-     * 牌整張落在牌河範圍內：四個角都在牌牆內側，整張牌都在擲骰區之外。
+     * 牌整張落在牌河範圍內：四個角都在牌牆內側，整張牌都在 [ScatterBounds.centerClearance] 之外。
      *
      * @param discard 候選位置。
-     * @param reach 範圍外緣。
+     * @param bounds 牌河範圍。
      * @return 放得下時為 true。
      */
-    internal fun fits(discard: ScatteredDiscard, reach: Double): Boolean = corners(discard).all { (x, z) -> abs(x) <= reach && abs(z) <= reach } &&
-        distanceFromCentre(discard) >= MahjongTileTableLayout.SCATTER_DICE_CLEARANCE
+    internal fun fits(discard: ScatteredDiscard, bounds: ScatterBounds): Boolean = corners(discard, bounds.tileSize).all { (x, z) -> bounds.contains(x, z) } &&
+        distanceFromCentre(discard, bounds.tileSize) >= bounds.centerClearance
 
     /**
      * 兩張牌是否重疊，以實際旋轉後的長方形判斷，並保留一點縫隙。
      *
      * @param first 第一張。
      * @param second 第二張。
+     * @param size 牌的尺寸。
      * @return 重疊或靠得比縫隙還近時為 true。
      */
-    internal fun overlaps(first: ScatteredDiscard, second: ScatteredDiscard): Boolean {
-        if (hypot(first.x - second.x, first.z - second.z) > 2.0 * PADDED_HALF_DIAGONAL) return false
-        val firstCorners = corners(first, MahjongTileDimensions.TILE_SMALL_PADDING / 2.0)
-        val secondCorners = corners(second, MahjongTileDimensions.TILE_SMALL_PADDING / 2.0)
+    internal fun overlaps(first: ScatteredDiscard, second: ScatteredDiscard, size: MahjongTileSize): Boolean {
+        val paddedHalfDiagonal = hypot(size.width / 2.0 + size.padding / 2.0, size.height / 2.0 + size.padding / 2.0)
+        // 兩張牌中心相距超過兩倍的半對角線長時不可能重疊。
+        if (hypot(first.x - second.x, first.z - second.z) > 2.0 * paddedHalfDiagonal) return false
+        val firstCorners = corners(first, size, size.padding / 2.0)
+        val secondCorners = corners(second, size, size.padding / 2.0)
         return (axes(first) + axes(second)).none { (ax, az) ->
             val firstRange = firstCorners.map { (x, z) -> x * ax + z * az }
             val secondRange = secondCorners.map { (x, z) -> x * ax + z * az }
@@ -190,13 +201,14 @@ internal object ScatteredDiscardLayout {
      * 牌旋轉後的四個角。牌在角度 `0` 時寬邊沿 X。
      *
      * @param discard 牌的位置與角度。
+     * @param size 牌的尺寸。
      * @param padding 每邊往外加的距離。
      * @return 四個角的 (x, z)。
      */
-    internal fun corners(discard: ScatteredDiscard, padding: Double = 0.0): List<Pair<Double, Double>> {
+    internal fun corners(discard: ScatteredDiscard, size: MahjongTileSize, padding: Double = 0.0): List<Pair<Double, Double>> {
         val angle = discard.angleDegrees * PI / 180.0
-        val halfWidth = MahjongTileDimensions.TILE_WIDTH / 2.0 + padding
-        val halfHeight = MahjongTileDimensions.TILE_HEIGHT / 2.0 + padding
+        val halfWidth = size.width / 2.0 + padding
+        val halfHeight = size.height / 2.0 + padding
         return listOf(-1.0 to -1.0, 1.0 to -1.0, 1.0 to 1.0, -1.0 to 1.0).map { (sx, sz) ->
             val dx = sx * halfWidth
             val dz = sz * halfHeight
@@ -219,15 +231,16 @@ internal object ScatteredDiscardLayout {
      * 桌心到牌上最近一點的距離。
      *
      * @param discard 牌。
+     * @param size 牌的尺寸。
      * @return 距離。桌心在牌上時為 `0`。
      */
-    internal fun distanceFromCentre(discard: ScatteredDiscard): Double {
+    internal fun distanceFromCentre(discard: ScatteredDiscard, size: MahjongTileSize): Double {
         val angle = discard.angleDegrees * PI / 180.0
         // 把桌心換到牌自己的座標系，再找牌上最近的一點。
         val localX = -discard.x * cos(angle) - discard.z * sin(angle)
         val localZ = discard.x * sin(angle) - discard.z * cos(angle)
-        val nearestX = localX.coerceIn(-MahjongTileDimensions.TILE_WIDTH / 2.0, MahjongTileDimensions.TILE_WIDTH / 2.0)
-        val nearestZ = localZ.coerceIn(-MahjongTileDimensions.TILE_HEIGHT / 2.0, MahjongTileDimensions.TILE_HEIGHT / 2.0)
+        val nearestX = localX.coerceIn(-size.width / 2.0, size.width / 2.0)
+        val nearestZ = localZ.coerceIn(-size.height / 2.0, size.height / 2.0)
         return hypot(localX - nearestX, localZ - nearestZ)
     }
 
@@ -241,12 +254,12 @@ internal object ScatteredDiscardLayout {
      * 位置表的索引。
      *
      * @property seed 種子。
-     * @property reach 範圍外緣。
+     * @property bounds 牌河範圍，包含斜擺的角度與牌的大小，牌譜回放與對局用同一個範圍時才會挑到同一張位置表。
      */
-    private data class PatternKey(val seed: Int, val reach: Double)
+    private data class PatternKey(val seed: Int, val bounds: ScatterBounds)
 
     /** 每一局從中挑一張位置表的種子。每一張都由測試確認位置數多於內建規則牌河上同時可能存在的牌數。 */
-    internal val PATTERN_SEEDS: List<Int> = listOf(12, 29, 58, 136, 164, 221, 291, 296)
+    internal val PATTERN_SEEDS: List<Int> = listOf(12, 20, 29, 58, 136, 164, 291, 296)
 
     /** 排位置表時連續放不下幾次就結束。 */
     private const val GENERATION_PATIENCE: Int = 4_000
@@ -254,11 +267,11 @@ internal object ScatteredDiscardLayout {
     /** 貼著已排好的位置找的機率。 */
     private const val NEIGHBOUR_CHANCE: Double = 0.7
 
-    /** 貼著排時與鄰居之間多留的最大空隙。 */
-    private const val NEIGHBOUR_SPACING: Double = MahjongTileDimensions.TILE_WIDTH * 0.25
+    /** 貼著排時與鄰居之間多留的最大空隙，相對牌寬的比例。 */
+    private const val NEIGHBOUR_SPACING_RATIO: Double = 0.25
 
-    /** 貼著排時沿鄰居的邊錯開的最大距離。 */
-    private const val NEIGHBOUR_SLIDE: Double = MahjongTileDimensions.TILE_WIDTH * 0.5
+    /** 貼著排時沿鄰居的邊錯開的最大距離，相對牌寬的比例。 */
+    private const val NEIGHBOUR_SLIDE_RATIO: Double = 0.5
 
     /** 貼著排時與鄰居角度相差的最大值。 */
     private const val NEIGHBOUR_TURN_DEGREES: Double = 25.0
@@ -266,20 +279,11 @@ internal object ScatteredDiscardLayout {
     /** 補空隙時連續放不下幾次就結束。 */
     private const val INFILL_PATIENCE: Int = 6_000
 
-    /** 補空隙時與鄰居之間多留的最大空隙。 */
-    private const val INFILL_SPACING: Double = MahjongTileDimensions.TILE_WIDTH * 0.05
+    /** 補空隙時與鄰居之間多留的最大空隙，相對牌寬的比例。 */
+    private const val INFILL_SPACING_RATIO: Double = 0.05
 
     /** 補空隙時與鄰居角度相差的最大值。 */
     private const val INFILL_TURN_DEGREES: Double = 8.0
-
-    /** 加上縫隙後牌的半對角線長。兩張牌中心相距超過兩倍時不可能重疊。 */
-    private val PADDED_HALF_DIAGONAL: Double = hypot(
-        x = MahjongTileDimensions.TILE_WIDTH / 2.0 + MahjongTileDimensions.TILE_SMALL_PADDING / 2.0,
-        y = MahjongTileDimensions.TILE_HEIGHT / 2.0 + MahjongTileDimensions.TILE_SMALL_PADDING / 2.0,
-    )
-
-    /** 疊到上一層時每層的高度。 */
-    private const val LAYER_HEIGHT: Double = MahjongTileDimensions.TILE_DEPTH + MahjongTileDimensions.TILE_SMALL_PADDING
 
     /** 一整圈的角度。 */
     private const val FULL_TURN_DEGREES: Double = 360.0
@@ -304,3 +308,31 @@ internal data class ScatterRequest(val tileId: Uuid, val towardX: Double, val to
  * @property angleDegrees 相對南側座位方向的角度，`0` 到 `360` 度。
  */
 internal data class ScatteredDiscard(val x: Double, val y: Double, val z: Double, val angleDegrees: Float)
+
+/**
+ * 散放牌河的範圍：四面牌牆內側圍出的正方形，牌牆斜擺時正方形跟著斜擺。座標以桌子為準，見 [ScatteredDiscard]。
+ *
+ * @property reach 正方形中心到每一邊的距離。
+ * @property yawDegrees 正方形相對桌邊斜擺的角度，與南側牌牆相同。
+ * @property centerClearance 桌心不放牌的半徑：擲骰區，沒有實體牌牆時也包含排在桌子中央的公開牌。
+ * @property tileSize 牌的尺寸。
+ */
+internal data class ScatterBounds(val reach: Double, val yawDegrees: Double, val centerClearance: Double, val tileSize: MahjongTileSize) {
+    /** 正方形自己的橫向在桌子座標中的 X 分量。 */
+    val cos: Double = kotlin.math.cos(yawDegrees * PI / HALF_TURN_DEGREES)
+
+    /** 正方形自己的橫向在桌子座標中的 Z 分量。 */
+    val sin: Double = kotlin.math.sin(yawDegrees * PI / HALF_TURN_DEGREES)
+
+    /**
+     * @param x 桌子座標 X。
+     * @param z 桌子座標 Z。
+     * @return 點在正方形內（含邊上）時為 true。
+     */
+    fun contains(x: Double, z: Double): Boolean = abs(x * cos + z * sin) <= reach && abs(-x * sin + z * cos) <= reach
+
+    private companion object {
+        /** 半圈的角度。 */
+        const val HALF_TURN_DEGREES = 180.0
+    }
+}

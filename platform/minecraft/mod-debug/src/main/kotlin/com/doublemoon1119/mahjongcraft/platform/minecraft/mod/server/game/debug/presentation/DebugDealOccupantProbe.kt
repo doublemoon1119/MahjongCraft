@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.InitialDealProbe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.ManagedTileEntityIds
@@ -64,7 +65,7 @@ internal class DebugDealOccupantProbe : InitialDealProbe {
         val current = armed?.takeIf { it.tableId == tableId && it.matchId == matchId } ?: return
         armed = null
         val uuid = ManagedTileEntityIds.entityId(matchId, tileId).toJavaUuid()
-        val occupant = ManagedTileEntityIds.create(ModEntities.mahjongTile, world, tableId, current.occupantMatchId, tileId).apply {
+        val occupant = ManagedTileEntityIds.create(ModEntities.mahjongTile, world, tableId, current.occupantMatchId, tileId, TableTileLayoutProfile.STANDARD.tileScale).apply {
             setUUID(uuid)
             moveTo(placement.x, placement.y, placement.z, placement.yaw, 0.0f)
         }

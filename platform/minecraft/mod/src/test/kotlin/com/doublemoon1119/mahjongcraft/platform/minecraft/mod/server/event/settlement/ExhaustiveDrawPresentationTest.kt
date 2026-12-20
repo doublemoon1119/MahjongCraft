@@ -403,6 +403,8 @@ class ExhaustiveDrawPresentationTest {
         /** 測試的流局結算請求。 */
         val REQUEST = ExhaustiveDrawSettlementPresentationRequest(
             reasonId = "mahjongcraft:test",
+            afterWins = false,
+            earlierWinSettlements = emptyList(),
             players = listOf(
                 element = ExhaustiveDrawSettlementPlayerPresentation(
                     ranking = ScoreRankingPlayer(

@@ -15,6 +15,10 @@ import kotlin.uuid.Uuid
  * @property celebration 胡牌演出請求。一律呈現、不可省略，這是其他玩家得知「這位玩家胡了」的依據。
  * @property settlement 結算請求。
  * @property roundContinues 本局是否在這次胡牌之後仍然繼續（已完成玩家退出、其他人續打）。
+ * @property earlierWinSettlements 本局較早的胡牌留到本局結束才列出的完整結算，依胡牌先後排列。只在 [roundContinues]
+ *   為 `false` 時可能有內容，平台須在 [settlement] 之前依序呈現。
+ * @property settlementAtRoundEnd 這次只呈現 [celebration]，[settlement] 留到本局結束時與本局其他胡牌的結算一起呈現，
+ *   例如胡牌時牌牆已摸不到下一張牌，本局接著結束。只在 [roundContinues] 為 `true` 時可為 `true`。
  *
  * `false`（本局就此結束）時，整段呈現期間其他玩家都在等待。
  *
@@ -31,8 +35,12 @@ data class WinPresentationRequest(
     val celebration: WinCelebrationRequest,
     val settlement: WinSettlementPresentationRequest,
     val roundContinues: Boolean,
+    val earlierWinSettlements: List<WinSettlementPresentationRequest> = emptyList(),
+    val settlementAtRoundEnd: Boolean = false,
 ) {
     init {
         require(winnerPlayerIds.isNotEmpty()) { "A win presentation must have at least one winner" }
+        require(!roundContinues || earlierWinSettlements.isEmpty()) { "Earlier win settlements are presented only when the round ends" }
+        require(roundContinues || !settlementAtRoundEnd) { "Only a win the round continues after can leave its settlement to the round end" }
     }
 }

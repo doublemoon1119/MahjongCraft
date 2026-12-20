@@ -25,13 +25,13 @@ import com.doublemoon1119.mahjongcraft.logic.module.ExhaustiveDrawSettlementResu
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.SettlementExtrasOccasion
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
-import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionContext
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
+import com.doublemoon1119.mahjongcraft.logic.table.wallExhaustionClassification
 
 /**
  * 宣告一般流局（牌山摸盡）的實例化用例。
@@ -202,7 +202,7 @@ class DeclareExhaustiveDrawUseCase(
                         context = RoundTransitionContext(
                             tableState = newState,
                             outcomeId = settlement.reason.id,
-                            classification = RoundCompletionClassification.EXHAUSTIVE_DRAW,
+                            classification = newState.wallExhaustionClassification,
                             beneficiaryPlayerIds = settlement.tenpaiPlayerIds,
                             responsiblePlayerIds = emptySet(),
                             exhaustiveDrawReason = settlement.reason,
@@ -214,11 +214,13 @@ class DeclareExhaustiveDrawUseCase(
                         pendingTransition = PendingGameTransition.BeginRoundEndDecision(instance = game.nextDecisionRevision()),
                         roundCompletion = RoundCompletionSummary(
                             outcomeId = settlement.reason.id,
-                            classification = RoundCompletionClassification.EXHAUSTIVE_DRAW,
+                            classification = newState.wallExhaustionClassification,
                             beneficiaryPlayerIds = settlement.tenpaiPlayerIds,
                             transitionDirective = transitionDirective,
                             settledScoresByPlayerId = newState.players.associate { it.id to it.score },
                             nextComboCountOverride = null,
+                            settlementStatusIdsByPlayerId = settlement.statusIdsByPlayerId,
+                            paymentReasonsByPlayerId = settlement.paymentReasonsByPlayerId,
                         ),
                     )
                     settled to Outcome.Success(ExhaustiveDrawResult(settled, state, settlement))

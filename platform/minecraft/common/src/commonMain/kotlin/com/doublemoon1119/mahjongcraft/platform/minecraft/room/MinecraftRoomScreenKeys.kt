@@ -59,8 +59,14 @@ object MinecraftRoomScreenKeys {
     const val CANCEL_READY = "mahjongcraft.room.screen.cancel_ready"
     const val START = "mahjongcraft.room.screen.start"
 
+    /** 依房間選項排出的牌桌放不下所有的牌時，開始按鈕的提示。 */
+    const val START_BLOCKED_TABLE_LAYOUT = "mahjongcraft.room.screen.start.blocked_table_layout"
+
     /** 桌面上方有方塊擋住時，開始按鈕的提示。 */
     const val START_BLOCKED_TABLE_SPACE = "mahjongcraft.room.screen.start.blocked_table_space"
+
+    /** 設定頁有尚未套用的變更時，開始按鈕的提示。 */
+    const val START_BLOCKED_UNAPPLIED_SETTINGS = "mahjongcraft.room.screen.start.blocked_unapplied_settings"
     const val LEAVE = "mahjongcraft.room.screen.leave"
     const val DISBAND = "mahjongcraft.room.screen.disband"
     const val ADD_AI = "mahjongcraft.room.screen.add_ai"

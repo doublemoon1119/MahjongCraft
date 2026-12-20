@@ -33,6 +33,7 @@ sealed interface RuleDecisionInputSpecPersistenceDto {
      * @property eligibleTileIds 可選取的牌張識別碼。
      * @property minCount 允許選取的最少數量。
      * @property maxCount 允許選取的最多數量。
+     * @property groupByTileId 每張可選牌所屬的組別。空的時候沒有組別限制。
      */
     @Serializable
     @SerialName("tile_selection")
@@ -40,5 +41,6 @@ sealed interface RuleDecisionInputSpecPersistenceDto {
         val eligibleTileIds: Set<String>,
         val minCount: Int,
         val maxCount: Int,
+        val groupByTileId: Map<String, String>,
     ) : RuleDecisionInputSpecPersistenceDto
 }

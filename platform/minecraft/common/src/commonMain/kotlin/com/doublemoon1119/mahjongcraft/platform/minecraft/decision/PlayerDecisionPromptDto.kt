@@ -19,6 +19,7 @@ import kotlinx.serialization.Serializable
  * @property triggerActionId 觸發反應的動作 ID。
  * @property ruleDecision 規則選擇提示。
  * @property discardAnalyses 目前狀態下的捨牌分析。
+ * @property undiscardableTileIds 自己回合依規則不能打出的手牌 ID，例如定缺後還有缺門牌時的其他牌。沒有限制或不是自己回合時為空。
  */
 @Serializable
 data class PlayerDecisionPromptDto(
@@ -33,4 +34,5 @@ data class PlayerDecisionPromptDto(
     val triggerActionId: String?,
     val ruleDecision: RuleDecisionPromptDto?,
     val discardAnalyses: List<DiscardReadinessAnalysisDto>,
+    val undiscardableTileIds: List<String>,
 )

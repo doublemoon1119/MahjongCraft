@@ -41,6 +41,25 @@ class GameConfigVariantResolverTest {
         )
     }
 
+    /** 規則登記了預設值的玩法時，它就是標準玩法，排在最前面，不再自動產生「標準」。 */
+    @Test
+    fun `registered default variant replaces the generated standard`() {
+        val definition = definition(variants = listOf(closedHandVariant(), defaultVariant(), localVariant()))
+
+        assertEquals(listOf("test:default", "test:closed_hand", "test:local"), GameConfigVariantResolver.options(definition).map { it.id })
+        assertEquals("test:default", GameConfigVariantResolver.current(definition, GameConfig(RiichiRuleConfig())).id)
+        GameConfigVariantResolver.requireDistinctVariants(definition)
+    }
+
+    /** 登記的標準玩法不能把欄位鎖在預設值以外，否則預設設定對不上它。 */
+    @Test
+    fun `registered default variant must lock fields at their defaults`() {
+        val locked = defaultVariant(lockedFields = mapOf(MINIMUM_WIN to GameConfigLockedField(GameConfigPresentationValue.IntegerValue(2), LOCK_REASON)))
+        val definition = definition(variants = listOf(closedHandVariant(), locked))
+
+        assertFailsWith<IllegalArgumentException> { GameConfigVariantResolver.requireDistinctVariants(definition) }
+    }
+
     /** 識別欄位符合哪個玩法就是哪個玩法。識別欄位不顯示在設定頁。 */
     @Test
     fun `current variant follows the identifying fields`() {
@@ -165,14 +184,14 @@ class GameConfigVariantResolverTest {
         assertFailsWith<IllegalArgumentException> { GameConfigLockedField(GameConfigPresentationValue.IntegerValue(1), " ") }
     }
 
-    /** 與標準玩法或另一個玩法指定相同識別值的玩法無法區分，登記時拒絕。 */
+    /** 兩個玩法指定相同識別值時無法區分，登記時拒絕；兩個玩法都取預設值也一樣。 */
     @Test
     fun `registry rejects variants that cannot be told apart`() {
         val sameAsStandard = variant("test:same_as_standard", identifying(openTanyao = true, localYaku = false))
         val duplicate = variant("test:duplicate", identifying(openTanyao = false, localYaku = false))
 
         assertFailsWith<IllegalArgumentException> {
-            GameConfigPresentationRegistryImpl(RuleDecisionDefaults.NONE).register(definition(variants = listOf(sameAsStandard)))
+            GameConfigPresentationRegistryImpl(RuleDecisionDefaults.NONE).register(definition(variants = listOf(defaultVariant(), sameAsStandard)))
         }
         assertFailsWith<IllegalArgumentException> {
             GameConfigPresentationRegistryImpl(RuleDecisionDefaults.NONE)
@@ -212,6 +231,14 @@ class GameConfigVariantResolverTest {
             emptyMap()
         },
     )
+
+    /**
+     * 識別欄位全部取預設值的測試玩法。
+     *
+     * @param lockedFields 鎖定的欄位。
+     * @return 玩法。
+     */
+    private fun defaultVariant(lockedFields: Map<String, GameConfigLockedField> = emptyMap()) = variant(id = "test:default", identifyingValues = identifying(openTanyao = true, localYaku = false), lockedFields = lockedFields)
 
     /** 開啟古役的測試玩法。 */
     private fun localVariant() = variant("test:local", identifying(openTanyao = true, localYaku = true))

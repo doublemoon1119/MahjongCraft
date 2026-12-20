@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.BuiltInTa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropContent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropDimensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropKindDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileDimensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.stick.MahjongScoringStickDenomination
 /** 各版本 adapter 共用的內建物件內容與實際模型尺寸，不包含原生實體工廠。 */
 object BuiltInTablePropDefinitions {
@@ -20,14 +20,15 @@ object BuiltInTablePropDefinitions {
         acceptsContent = { content -> content is TablePropContent.CustomVariant && MahjongScoringStickDenomination.entries.any { it.points.toString() == content.value } },
     )
 
-    /** 公開牌平放時的寬、厚度及牌長，只接受型別化的公開牌面。 */
+    /** 標準大小的公開牌平放時的寬、厚度及牌長，只接受型別化的公開牌面。 */
     val FACE_UP_TILE = TablePropKindDefinition(
         id = BuiltInTablePropKinds.FACE_UP_TILE,
         dimensions = TablePropDimensions(
-            width = MahjongTileDimensions.TILE_WIDTH,
-            height = MahjongTileDimensions.TILE_DEPTH,
-            depth = MahjongTileDimensions.TILE_HEIGHT,
+            width = MahjongTileSize.BASE.width,
+            height = MahjongTileSize.BASE.depth,
+            depth = MahjongTileSize.BASE.height,
         ),
         acceptsContent = { it is TablePropContent.FaceUpTile },
+        scalesWithTiles = true,
     )
 }

@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.turn
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.updateTableSt
 import com.doublemoon1119.mahjongcraft.flow.server.game.rulecall.RuleComponentChecker
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.DrawFollowUpApplier
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.publishAdoptedSteps
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.recordingPresentedSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.tableSteps
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -47,17 +48,14 @@ class DrawTileUseCase(
      */
     suspend operator fun invoke(gameId: Uuid, playerId: Uuid): Outcome<Unit, GameError> {
         // 1. 以原子方式讀取桌況、驗證業務規則並寫回
+        val presented: (DrawResult) -> List<TableStep> = { value -> value.followUp.tableSteps(playerId, value.drawnState) }
         val (outcome) = gameRepository.updateTableStateWithBasis(
             gameId = gameId,
-            history = { before, after, result ->
-                if (result is Outcome.Success && before != null && after != null) {
-                    listOf(acceptedActionHistoryDraft(playerId, GameAction.Draw, before, after, listOf(result.value.drawnTile.id))) +
-                        result.value.followUp.historyDrafts(playerId, before, after)
-                } else {
-                    emptyList<HistoryEventDraft>()
-                }
+            history = recordingPresentedSteps(presented) { before, after, value ->
+                listOf(acceptedActionHistoryDraft(playerId, GameAction.Draw, before, after, listOf(value.drawnTile.id))) +
+                    value.followUp.historyDrafts(playerId, before, after)
             },
-            afterReleased = presentationPublisher.publishAdoptedSteps(gameId) { value -> value.followUp.tableSteps(playerId, value.drawnState) },
+            afterReleased = presentationPublisher.publishAdoptedSteps(gameId, presented),
         ) { state, basis ->
             when {
                 state == null -> state to Outcome.Error(GameError.GameNotFound(gameId))

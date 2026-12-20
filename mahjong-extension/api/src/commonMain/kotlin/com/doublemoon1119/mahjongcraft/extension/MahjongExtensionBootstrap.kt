@@ -98,6 +98,7 @@ object MahjongExtensionBootstrap {
             extension.registerGameActionAiHandlers(registries.gameActionAiRegistry)
             extension.registerAiStrategies(registries.aiStrategyRegistry)
             extension.registerOpponentModels(registries.opponentModelRegistry)
+            extension.registerRuleDecisionAiHandlers(registries.ruleDecisionAiRegistry)
             extension.registerGameActionCommandFactories(registries.gameActionCommandFactoryRegistry)
             extension.registerGameCommandHandlers(registries.gameCommandRegistry)
             extension.registerPostReactionRoundOutcomeResolvers(registries.postReactionRoundOutcomeResolverRegistry)

@@ -78,15 +78,14 @@ class SettlementRankingLayout private constructor(
         }
 
         /**
-         * 兩個結算面板共用的排名欄位：名次、頭像、名稱、（選用的）狀態、分數、增減、（選用的）付款原因。
+         * 兩個結算面板共用的排名欄位：名次、頭像、名稱、（選用的）狀態、分數、增減。
          *
-         * [statusWidth] 為 `null` 時不含狀態欄。[paymentReasonWidth] 為 `null` 時不含付款原因欄。
+         * [statusWidth] 為 `null` 時不含狀態欄。
          *
          * @param faceSize 頭像欄寬。
          * @param scoreWidth 分數欄寬。
          * @param deltaWidth 分數增減欄寬。
          * @param statusWidth 選用狀態欄寬。`null` 時省略。
-         * @param paymentReasonWidth 選用付款原因欄寬。`null` 時省略。
          * @return 按標準順序排列的欄位定義。
          */
         fun standardColumns(
@@ -94,7 +93,6 @@ class SettlementRankingLayout private constructor(
             scoreWidth: Float,
             deltaWidth: Float,
             statusWidth: Float? = null,
-            paymentReasonWidth: Float? = null,
         ): List<SettlementRankingColumn> = listOfNotNull(
             SettlementRankingColumn(SettlementRankingColumnId.RANK, RANK_COLUMN_WIDTH, gapBefore = 0f),
             SettlementRankingColumn(SettlementRankingColumnId.FACE, faceSize, COLUMN_GAP),
@@ -102,7 +100,6 @@ class SettlementRankingLayout private constructor(
             statusWidth?.let { SettlementRankingColumn(SettlementRankingColumnId.STATUS, it, SECTION_GAP) },
             SettlementRankingColumn(SettlementRankingColumnId.SCORE, scoreWidth, SECTION_GAP),
             SettlementRankingColumn(SettlementRankingColumnId.DELTA, deltaWidth, SECTION_GAP),
-            paymentReasonWidth?.let { SettlementRankingColumn(SettlementRankingColumnId.PAYMENT_REASON, it, SECTION_GAP) },
         )
 
         /**

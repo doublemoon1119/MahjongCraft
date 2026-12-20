@@ -15,6 +15,7 @@ import kotlin.uuid.toJavaUuid
  * 建立首次離開牌池的桌面牌，等到落下動畫開始才顯示。
  *
  * 同一個 UUID 仍被擁有者已不是場地目前場次的受管理舊牌佔用時，先同步移除舊牌再生成，見 [isStaleOccupant]。
+ * 牌以 [tileScale] 的大小生成，這是所屬牌桌規則的牌縮放倍率。
  */
 internal fun spawnTableTile(
     gateway: EntitySpawnGateway,
@@ -23,13 +24,14 @@ internal fun spawnTableTile(
     matchId: Uuid,
     tileId: Uuid,
     placement: MahjongTileWallPlacement,
+    tileScale: Double,
 ): MahjongTileEntity? {
     (world.getEntity(ManagedTileEntityIds.entityId(matchId, tileId).toJavaUuid()) as? MahjongTileEntity)
         ?.takeIf { occupant ->
             isStaleOccupant(occupant.managedByGame) { ManagedEntityOwnership.ofMatch(world, occupant.managedTableId, occupant.managedMatchId) }
         }
         ?.discard()
-    val tile = ManagedTileEntityIds.create(ModEntities.mahjongTile, world, tableId, matchId, tileId).apply {
+    val tile = ManagedTileEntityIds.create(ModEntities.mahjongTile, world, tableId, matchId, tileId, tileScale).apply {
         moveTo(placement.x, placement.y, placement.z, placement.yaw, 0.0f)
         isInvisible = true
     }

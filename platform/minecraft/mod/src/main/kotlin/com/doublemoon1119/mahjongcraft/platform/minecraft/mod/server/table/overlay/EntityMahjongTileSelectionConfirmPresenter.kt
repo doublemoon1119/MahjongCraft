@@ -62,6 +62,7 @@ class EntityMahjongTileSelectionConfirmPresenter(
                 controllerZ = controllerPos.z,
                 tableFacing = presentation.tableFacing,
                 seatLayout = presentation.seatLayout,
+                tileLayout = presentation.tileLayout,
                 seatIndex = presentation.seatIndex,
                 segmentIndex = segmentIndex,
             )
@@ -71,6 +72,7 @@ class EntityMahjongTileSelectionConfirmPresenter(
                     matchId = presentation.matchId,
                     playerId = presentation.holderId,
                     decisionKey = presentation.decisionKey,
+                    decision = presentation.decision,
                     segmentIndex = segmentIndex,
                     isPrimary = segmentIndex == primarySegmentIndex,
                 )

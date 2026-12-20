@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.state
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryStepFrame
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableChange
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingDecision
@@ -12,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.result.HistoryRecording
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.time.Clock
 import kotlin.time.TimeSource
+import kotlin.uuid.Uuid
 
 /**
  * 在權威交易中記下歷史：決定新場次是否記錄、記下離場對局的終點、把交易的歷史草稿與桌況變化加到待寫事件，並記下終局證據。
@@ -114,8 +116,10 @@ internal class AuthoritativeHistoryRecorder(
                 null
             }
             runCatching {
+                val (stepDrafts, semanticDrafts) = entry.value.partition { it.fact is HistoryFact.TableStepsPresented }
+                val stepsDraft = stepsDraft(game.matchId, before, after, hasSnapshot, stepDrafts)
                 val presentationDraft = tilePresentationDraft(before, after, hasSnapshot)
-                recording.append(game, entry.value + listOfNotNull(presentationDraft, resultDraft), timestamp, maxPendingHistoryEvents)
+                recording.append(game, semanticDrafts + listOfNotNull(stepsDraft, presentationDraft, resultDraft), timestamp, maxPendingHistoryEvents)
             }.getOrElse { failure ->
                 failureReporter.onHistoryRecordingFailed(game.matchId, failure)
                 recording.recordMissing(game)
@@ -151,6 +155,52 @@ internal class AuthoritativeHistoryRecorder(
                 },
             ),
         )
+    }
+
+    /**
+     * 整理交易的分段呈現：補上每段的牌張呈現變化，放在語意事實之後、牌張呈現與桌況結果之前。
+     *
+     * 以下情況不記錄：開局交易、對局新建或移除、超過 [HistoryStepFrame.MAX_PER_TRANSACTION] 段（回報後略過）、同一交易有多筆分段呈現
+     * （只保留最後一筆）。
+     *
+     * @param matchId 這筆交易的場次，回報時使用。
+     * @param before 交易前的桌況。
+     * @param after 交易後的桌況。
+     * @param hasSnapshot 本交易是否保存開局完整桌況。
+     * @param drafts 使用案例交出的分段呈現。
+     * @return 要寫入的分段呈現。不記錄時為 null。
+     */
+    private fun stepsDraft(
+        matchId: Uuid,
+        before: TableState?,
+        after: TableState?,
+        hasSnapshot: Boolean,
+        drafts: List<HistoryEventDraft>,
+    ): HistoryEventDraft? {
+        val fact = drafts.lastOrNull()?.fact as? HistoryFact.TableStepsPresented ?: return null
+        if (hasSnapshot || before == null || after == null || fact.frames.isEmpty()) return null
+        if (fact.frames.size > HistoryStepFrame.MAX_PER_TRANSACTION) {
+            failureReporter.onHistoryTableChangeUnavailable(
+                matchId = matchId,
+                failure = IllegalStateException("A transaction presented ${fact.frames.size} steps; the replay keeps at most $HistoryStepFrame.MAX_PER_TRANSACTION"),
+            )
+            return null
+        }
+        val resolver = tilePresentationResolver
+        var state: TableState = before
+        var presentations = resolver?.resolve(before).orEmpty()
+        val frames = fact.frames.map { frame ->
+            state = when (val result = frame.result) {
+                is HistoryTableResult.Change -> result.change.applyTo(state)
+                is HistoryTableResult.Checkpoint -> result.tableState
+            }
+            if (resolver == null) return@map frame
+            val current = resolver.resolve(state)
+            val changes = current.filter { (tileId, presentation) -> presentations[tileId] != presentation }
+            presentations = current
+            frame.copy(presentations = changes)
+        }
+        return HistoryEventDraft(actorPlayerId = null, fact = HistoryFact.TableStepsPresented(frames))
     }
 
     /**

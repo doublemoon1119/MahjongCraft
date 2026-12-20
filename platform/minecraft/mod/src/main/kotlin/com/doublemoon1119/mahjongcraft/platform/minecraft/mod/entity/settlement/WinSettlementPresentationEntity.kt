@@ -52,6 +52,12 @@ class WinSettlementPresentationEntity(
     /** 贏家詳情快照。精簡中途胡牌演出可為空。 */
     val winners: List<WinSettlementWinnerSnapshot> get() = decodeWinners(entityData[WINNERS])
 
+    /** 第一位贏家在依序列出的贏家中的順序，從 1 開始，見 `WinSettlementPresentationRequest.firstWinnerPosition`。 */
+    val firstWinnerPosition: Int get() = entityData[FIRST_WINNER_POSITION]
+
+    /** 依序列出的贏家總數，見 `WinSettlementPresentationRequest.winnerTotal`。 */
+    val winnerTotal: Int get() = entityData[WINNER_TOTAL]
+
     /** 結算前後的玩家分數與排行快照。 */
     val rankings: List<WinSettlementRankingSnapshot> get() = WinSettlementRankingCodec.decode(entityData[RANKINGS])
 
@@ -66,12 +72,17 @@ class WinSettlementPresentationEntity(
     }
 
     /**
+     * 只列分數變化的小面板：沒有贏家段（見 `WinSettlementPresentationRequest.includesWinnerDetails` 為 false），例如中途胡牌。
+     * 只列分數有變的玩家的頭像、名稱與分數變化，沒有標題、名次與排序動畫，顯示 [COMPACT_DURATION_TICKS]。
+     */
+    val isCompact: Boolean get() = winners.isEmpty()
+
+    /**
      * 設定這面結算面板的完整內容。
      *
-     * [winners] **允許為空**：中途胡牌（本局在胡牌後仍繼續）用的精簡收尾會跳過贏家段，面板一開場就
-     * 是分數變動動畫（見 `WinSettlementPresentationRequest.includesWinnerDetails` 為 false）。此時 [rankingStartTick] 為 0，
-     * client 端 renderer 的 `elapsed < rankingStart` 分支永遠不成立，贏家段的繪製不會被進入。
-     * [rankings] 則一定要有內容——分數變動是這面面板唯一不可省略的部分。
+     * [winners] 與 [rankings] 不可同時為空：
+     * - [winners] 為空時是只列分數變化的小面板，見 [isCompact]。
+     * - [rankings] 為空時只列贏家詳情，例如本局結束時較早的胡牌，分數排行由最後一面合計。
      *
      * @param tableId 所屬麻將桌 UUID。
      * @param startGameTime 舞台開始的絕對遊戲時間。
@@ -80,9 +91,11 @@ class WinSettlementPresentationEntity(
      * @param isTsumo 本次是否為自摸。
      * @param winActionLabelKey 這次和牌動作在本規則的名稱 translation key。
      * @param winners 贏家詳情快照。可為空。
-     * @param rankings 結算前後分數及排行。不可為空。
+     * @param rankings 結算前後分數及排行。可為空。
      * @param revealTiming 贏家詳情揭示節奏。
      * @param customSoundCues 自訂音效 cue。空集合時使用內建 cue。
+     * @param firstWinnerPosition 第一位贏家在依序列出的贏家中的順序，從 1 開始。
+     * @param winnerTotal 依序列出的贏家總數。
      */
     fun configure(
         tableId: Uuid,
@@ -95,21 +108,37 @@ class WinSettlementPresentationEntity(
         rankings: List<WinSettlementRankingSnapshot>,
         revealTiming: WinSettlementRevealTimingSnapshot,
         customSoundCues: List<WinSettlementSoundCueSnapshot>,
+        firstWinnerPosition: Int,
+        winnerTotal: Int,
     ) {
         check(!level().isClientSide)
-        require(rankings.isNotEmpty()) { "A settlement panel must always show the score changes" }
+        require(winners.isNotEmpty() || rankings.isNotEmpty()) { "A settlement panel must show the winners or the score changes" }
         entityData.set(TABLE_ID, tableId.toString())
         entityData.set(START_GAME_TIME, startGameTime)
         entityData.set(REVEAL_TIMING, encodeRevealTiming(revealTiming))
         entityData.set(CUSTOM_SOUND_CUES, encodeSoundCues(customSoundCues))
-        entityData.set(END_GAME_TIME, startGameTime + durationTicks(winners, revealTiming, scoreRevealDelayTicks(layoutOf(templateKey))))
+        val duration = durationTicks(winners, revealTiming, scoreRevealDelayTicks(layoutOf(templateKey)), breakdownLineCounts(rankings), rankings.isNotEmpty())
+        entityData.set(END_GAME_TIME, startGameTime + duration)
         entityData.set(OUTCOME_ID, outcomeId)
         entityData.set(TEMPLATE_KEY, templateKey)
         entityData.set(IS_TSUMO, isTsumo)
         entityData.set(WIN_ACTION_LABEL_KEY, winActionLabelKey)
         entityData.set(WINNERS, encodeWinners(winners))
+        entityData.set(FIRST_WINNER_POSITION, firstWinnerPosition)
+        entityData.set(WINNER_TOTAL, winnerTotal)
         entityData.set(RANKINGS, WinSettlementRankingCodec.encode(rankings))
         enqueueSettlementSounds(startGameTime)
+    }
+
+    /**
+     * 讓小面板最晚在 [gameTime] 結束，交給接著出現的面板。[gameTime] 已過時下一個 tick 移除；不是小面板時不變。
+     *
+     * @param gameTime 下一面板開始的絕對遊戲時間。
+     */
+    fun endCompactBy(gameTime: Long) {
+        check(!level().isClientSide)
+        if (!isCompact || gameTime >= endGameTime) return
+        entityData.set(END_GAME_TIME, maxOf(gameTime, startGameTime + 1))
     }
 
     /**
@@ -119,6 +148,19 @@ class WinSettlementPresentationEntity(
      * @return 從舞台開始起算、包含部分 tick 的相對時間。
      */
     fun elapsedTicks(tickDelta: Float): Double = level().gameTime + tickDelta.toDouble() - startGameTime
+
+    /**
+     * 排行榜上要播名次落定效果的列，見 [SettlementRankSettling]。
+     *
+     * @return 要播落定效果的列。
+     */
+    fun settledRankings(): Set<WinSettlementRankingSnapshot> = SettlementRankSettling.settledRows(
+        rows = rankings,
+        previousScore = WinSettlementRankingSnapshot::previousScore,
+        currentScore = WinSettlementRankingSnapshot::currentScore,
+        previousRank = WinSettlementRankingSnapshot::previousRank,
+        currentRank = WinSettlementRankingSnapshot::currentRank,
+    )
 
     /**
      * 取得指定贏家在目前揭示序列中的開始 tick。
@@ -134,6 +176,20 @@ class WinSettlementPresentationEntity(
      * @return 排行榜揭示段落的開始 tick。
      */
     fun rankingStartTick(): Long = winners.sumOf(::winnerDurationTicks)
+
+    /**
+     * 排行榜段落在排行榜時間軸上的長度，不含淡出：有收付明細時多留時間讓玩家看完，見 [SettlementBreakdownTiming]。
+     *
+     * @return 排行榜段落的 tick 數。
+     */
+    fun rankingTicks(): Long = rankingTicks(breakdownLineCounts(rankings))
+
+    /**
+     * 排行落定的相對 tick（從舞台開始起算）。
+     *
+     * @return 排行落定的相對 tick。
+     */
+    fun rankingSettledTick(): Long = rankingStartTick() + RANKING_SETTLED_SOUND_TICKS
 
     /**
      * 依目前揭示節奏與模板版面計算贏家段長度。
@@ -156,9 +212,25 @@ class WinSettlementPresentationEntity(
      * @param startGameTime 舞台開始的絕對遊戲時間。
      */
     private fun enqueueSettlementSounds(startGameTime: Long) {
-        val cues = if (customSoundCues.isNotEmpty()) customSoundCues else defaultWinnerSoundCues()
-        enqueueAll((cues + rankingSoundCues()).map { cue -> cue.toAnimationStep(startGameTime) })
+        val cues = when {
+            isCompact -> listOf(compactSoundCue())
+            customSoundCues.isNotEmpty() -> customSoundCues + rankingSoundCues()
+            else -> defaultWinnerSoundCues() + rankingSoundCues()
+        }
+        enqueueAll(cues.map { cue -> cue.toAnimationStep(startGameTime) })
     }
+
+    /**
+     * 小面板出現時的一聲提示。
+     *
+     * @return 淡入時播放的音效 cue。
+     */
+    private fun compactSoundCue(): WinSettlementSoundCueSnapshot = WinSettlementSoundCueSnapshot(
+        eventTick = 0L,
+        soundId = DETAIL_SOUND_ID,
+        volume = SettlementPresentationSoundSpec.ROW_VOLUME,
+        pitch = SettlementPresentationSoundSpec.ROW_BASE_PITCH,
+    )
 
     /**
      * 建立沒有自訂聲音模板時的既有贏家詳情聲音。
@@ -224,10 +296,10 @@ class WinSettlementPresentationEntity(
                 ),
             )
         }
-        if (rankings.any { it.previousRank != it.currentRank }) {
+        if (settledRankings().isNotEmpty()) {
             add(
                 element = WinSettlementSoundCueSnapshot(
-                    eventTick = rankingStart + RANKING_SETTLED_SOUND_TICKS,
+                    eventTick = rankingSettledTick(),
                     soundId = RANKING_SETTLED_SOUND_ID,
                     volume = SettlementPresentationSoundSpec.RANKING_SETTLED_VOLUME,
                     pitch = SettlementPresentationSoundSpec.RANKING_SETTLED_PITCH,
@@ -278,6 +350,8 @@ class WinSettlementPresentationEntity(
         data.define(IS_TSUMO, false)
         data.define(WIN_ACTION_LABEL_KEY, "")
         data.define(WINNERS, "")
+        data.define(FIRST_WINNER_POSITION, 1)
+        data.define(WINNER_TOTAL, 1)
         data.define(RANKINGS, "")
         data.define(REVEAL_TIMING, "")
         data.define(CUSTOM_SOUND_CUES, "")
@@ -298,6 +372,8 @@ class WinSettlementPresentationEntity(
         entityData.set(IS_TSUMO, nbt.getBoolean(NBT_KEY_IS_TSUMO))
         entityData.set(WIN_ACTION_LABEL_KEY, nbt.getString(NBT_KEY_WIN_ACTION_LABEL_KEY))
         entityData.set(WINNERS, nbt.getString(NBT_KEY_WINNERS))
+        entityData.set(FIRST_WINNER_POSITION, nbt.getInt(NBT_KEY_FIRST_WINNER_POSITION))
+        entityData.set(WINNER_TOTAL, nbt.getInt(NBT_KEY_WINNER_TOTAL))
         entityData.set(RANKINGS, nbt.getString(NBT_KEY_RANKINGS))
         entityData.set(REVEAL_TIMING, nbt.getString(NBT_KEY_REVEAL_TIMING))
         entityData.set(CUSTOM_SOUND_CUES, nbt.getString(NBT_KEY_CUSTOM_SOUND_CUES))
@@ -319,6 +395,8 @@ class WinSettlementPresentationEntity(
         nbt.putBoolean(NBT_KEY_IS_TSUMO, isTsumo)
         nbt.putString(NBT_KEY_WIN_ACTION_LABEL_KEY, winActionLabelKey)
         nbt.putString(NBT_KEY_WINNERS, entityData[WINNERS])
+        nbt.putInt(NBT_KEY_FIRST_WINNER_POSITION, firstWinnerPosition)
+        nbt.putInt(NBT_KEY_WINNER_TOTAL, winnerTotal)
         nbt.putString(NBT_KEY_RANKINGS, entityData[RANKINGS])
         nbt.putString(NBT_KEY_REVEAL_TIMING, entityData[REVEAL_TIMING])
         nbt.putString(NBT_KEY_CUSTOM_SOUND_CUES, entityData[CUSTOM_SOUND_CUES])
@@ -331,6 +409,12 @@ class WinSettlementPresentationEntity(
 
         /** 結算舞台結束時間的固定保存鍵。 */
         private const val NBT_KEY_END_GAME_TIME = "EndGameTime"
+
+        /** 第一位贏家順序的固定保存鍵。 */
+        private const val NBT_KEY_FIRST_WINNER_POSITION = "FirstWinnerPosition"
+
+        /** 贏家總數的固定保存鍵。 */
+        private const val NBT_KEY_WINNER_TOTAL = "WinnerTotal"
 
         /** 是否為自摸的固定保存鍵。 */
         private const val NBT_KEY_IS_TSUMO = "IsTsumo"
@@ -377,11 +461,20 @@ class WinSettlementPresentationEntity(
         /** 贏家段落與排行榜段落間的轉場 tick 數。 */
         const val TRANSITION_TICKS = 12L
 
-        /** 排行榜段落的固定 tick 數。 */
+        /** 沒有收付明細時排行榜段落的 tick 數。 */
         const val RANKING_TICKS = 150L
 
         /** 舞台結束前的淡出 tick 數。 */
         const val FADE_OUT_TICKS = 18L
+
+        /** 小面板顯示的總長度，含淡入與淡出。 */
+        const val COMPACT_DURATION_TICKS = 60L
+
+        /** 小面板淡入的 tick 數。 */
+        const val COMPACT_FADE_IN_TICKS = 6L
+
+        /** 小面板淡出的 tick 數。 */
+        const val COMPACT_FADE_OUT_TICKS = 10L
 
         /** 第一列排行揭示相對排行榜開始的延遲 tick 數。 */
         const val RANKING_ROW_START_TICKS = 14L
@@ -441,18 +534,54 @@ class WinSettlementPresentationEntity(
         }
 
         /**
-         * 計算整面面板的長度。[scoreRevealDelayTicks] 同 [winnerDurationTicks]。
+         * 計算整面面板的長度。[scoreRevealDelayTicks] 同 [winnerDurationTicks]。沒有贏家段的小面板固定為 [COMPACT_DURATION_TICKS]，
+         * 沒有排行時在最後一位贏家段結束。
          *
          * @param winners 依揭示順序排列的贏家快照。可為空。
          * @param timing 贏家詳情揭示時間設定。
          * @param scoreRevealDelayTicks 模板版面決定的分數揭示延遲 tick 數。
+         * @param breakdownLineCounts 每位玩家的收付明細行數，見 [breakdownLineCounts]。
+         * @param hasRanking 是否顯示排行。
          * @return 所有贏家段落、排行榜與淡出所需的總 tick 數。
          */
         fun durationTicks(
             winners: List<WinSettlementWinnerSnapshot>,
             timing: WinSettlementRevealTimingSnapshot,
             scoreRevealDelayTicks: Long,
-        ): Long = winners.sumOf { winnerDurationTicks(it, timing, scoreRevealDelayTicks) } + RANKING_TICKS + FADE_OUT_TICKS
+            breakdownLineCounts: List<Int>,
+            hasRanking: Boolean,
+        ): Long = when {
+            winners.isEmpty() -> COMPACT_DURATION_TICKS
+            !hasRanking -> winners.sumOf { winnerDurationTicks(it, timing, scoreRevealDelayTicks) }
+            else -> winners.sumOf { winnerDurationTicks(it, timing, scoreRevealDelayTicks) } + rankingTicks(breakdownLineCounts) + FADE_OUT_TICKS
+        }
+
+        /**
+         * 排行榜段落在排行榜時間軸上的長度，不含淡出。
+         *
+         * @param breakdownLineCounts 每位玩家的收付明細行數。
+         * @return [RANKING_TICKS] 加上明細輪流展開的時間。
+         */
+        fun rankingTicks(breakdownLineCounts: List<Int>): Long = RANKING_TICKS + SettlementBreakdownTiming.extraTicks(breakdownLineCounts)
+
+        /**
+         * 依明細輪流展開的順序（最後名次）排列的玩家與明細行數。
+         *
+         * @param rankings 排名快照。
+         * @return 依最後名次排列的玩家識別碼與明細行數。
+         */
+        fun breakdownTurnOrder(rankings: List<WinSettlementRankingSnapshot>): List<Pair<String, Int>> = rankings.sortedBy { it.currentRank }.map { it.playerId to it.paymentReasons.size }
+
+        /**
+         * 每位玩家的收付明細行數，依明細輪流展開的順序排列。
+         *
+         * @param rankings 排名快照。
+         * @return 明細行數。
+         */
+        fun breakdownLineCounts(rankings: List<WinSettlementRankingSnapshot>): List<Int> = breakdownTurnOrder(rankings).map { it.second }
+
+        /** 舞台在桌面上方的高度。 */
+        const val STAGE_HEIGHT_ABOVE_TABLE = 1.6
 
         /**
          * 計算分數在逐條揭示結束後的延遲。找不到模板時視為 0，逐條揭示一結束就出現。
@@ -490,6 +619,12 @@ class WinSettlementPresentationEntity(
 
         /** 和牌動作名稱同步欄位。 */
         private val WIN_ACTION_LABEL_KEY = SynchedEntityData.defineId(WinSettlementPresentationEntity::class.java, EntityDataSerializers.STRING)
+
+        /** 第一位贏家順序同步欄位。 */
+        private val FIRST_WINNER_POSITION = SynchedEntityData.defineId(WinSettlementPresentationEntity::class.java, EntityDataSerializers.INT)
+
+        /** 贏家總數同步欄位。 */
+        private val WINNER_TOTAL = SynchedEntityData.defineId(WinSettlementPresentationEntity::class.java, EntityDataSerializers.INT)
 
         /** 追蹤贏家詳情快照編碼字串的資料欄位。 */
         private val WINNERS = SynchedEntityData.defineId(WinSettlementPresentationEntity::class.java, EntityDataSerializers.STRING)

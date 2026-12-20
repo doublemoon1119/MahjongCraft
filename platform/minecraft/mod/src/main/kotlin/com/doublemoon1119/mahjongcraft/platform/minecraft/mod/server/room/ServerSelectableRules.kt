@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.DefaultGameConfigProvider
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistry
@@ -65,11 +66,35 @@ class ServerSelectableRules(
         val rules = current()
         if (rules.isOpen(moduleRegistry.getModule(defaults.ruleConfig).id)) return defaults
         val replacement = rules.openRuleModuleIds.firstNotNullOfOrNull(presentations::find) ?: return defaults
-        val ruleConfig = replacement.defaultRuleConfig()
+        return defaultConfig(replacement, defaults)
+    }
+
+    /**
+     * 每條開放規則開新房間時採用的設定：與原本預設設定同一條規則時照用原本的預設設定，其餘用規則自己的預設設定。
+     *
+     * @return 依開放規則的順序排列的設定。
+     */
+    fun openRuleDefaultConfigs(): List<GameConfig> {
+        val defaults = defaultGameConfigProvider.create()
+        val defaultRuleId = moduleRegistry.getModule(defaults.ruleConfig).id
+        return current().openRuleModuleIds.mapNotNull { ruleId ->
+            if (ruleId == defaultRuleId) defaults else presentations.find(ruleId)?.let { defaultConfig(it, defaults) }
+        }
+    }
+
+    /**
+     * 規則的預設設定，共用流程設定從 [defaults] 換成這條規則的預設。
+     *
+     * @param definition 規則的設定呈現定義。
+     * @param defaults 新房間原本的預設設定。
+     * @return 這條規則的預設設定。
+     */
+    private fun defaultConfig(definition: GameConfigPresentationDefinition, defaults: GameConfig): GameConfig {
+        val ruleConfig = definition.defaultRuleConfig()
         return GameConfig(
             ruleConfig = ruleConfig,
             flowConfig = presentations.defaultFlowConfig(
-                ruleModuleId = replacement.ruleModuleId,
+                ruleModuleId = definition.ruleModuleId,
                 ruleConfig = ruleConfig,
                 current = defaults.flowConfig,
             ),

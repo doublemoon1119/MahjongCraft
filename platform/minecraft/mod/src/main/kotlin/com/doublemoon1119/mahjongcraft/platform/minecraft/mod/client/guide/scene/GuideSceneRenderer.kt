@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileDimensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.SceneEntityTranslucency
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.celebration.WinCelebrationEffectGeometry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.MahjongPlayerInfoEntityRenderer
@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.scal
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table.MahjongBotEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileItemRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.UprightPanelFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.LatestDiscardHighlightController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.MatchingTileHighlightController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
@@ -350,7 +351,7 @@ internal class GuideSceneRenderer : AutoCloseable {
             dispatcher.overrideCameraFacingRotation(Quaternionf().setFromNormalized(rotation).conjugate().rotateY(Math.PI.toFloat()))
             matrices.pushPose()
             matrices.translate(info.x, info.y, info.z)
-            dispatcher.getRenderer(entity).render(entity, 0f, 0f, matrices, consumers, FULL_LIGHT)
+            UprightPanelFacing.followingCameraFacing { dispatcher.getRenderer(entity).render(entity, 0f, 0f, matrices, consumers, FULL_LIGHT) }
             matrices.popPose()
         }
         scene.playerInfo?.let { info ->
@@ -420,6 +421,7 @@ internal class GuideSceneRenderer : AutoCloseable {
         val matrices = context.pose()
         matrices.pushPose()
         matrices.translate(tile.x, tile.y, tile.z)
+        matrices.scale(tile.scale.toFloat(), tile.scale.toFloat(), tile.scale.toFloat())
         // 往前進方向的傾斜繞牌底、以世界水平軸旋轉，在朝向之前套用，與對局中的牌相同。
         if (tile.lean.degrees != 0.0f) {
             matrices.mulPose(Quaternionf().rotateAxis(Math.toRadians(tile.lean.degrees.toDouble()).toFloat(), tile.lean.axisX.toFloat(), 0.0f, tile.lean.axisZ.toFloat()))
@@ -507,6 +509,7 @@ internal class GuideSceneRenderer : AutoCloseable {
         val (offsetX, offsetY, offsetZ) = MahjongTileEntityRenderer.poseOriginOffset(tile.pose.rotationDegrees)
         return Matrix4f(sceneMatrix)
             .translate(tile.x.toFloat(), tile.y.toFloat(), tile.z.toFloat())
+            .scale(tile.scale.toFloat())
             .rotateY(Math.toRadians((-tile.yaw + HALF_TURN_DEGREES).toDouble()).toFloat())
             .rotateX(Math.toRadians(tile.pose.rotationDegrees.toDouble()).toFloat())
             .translate(offsetX.toFloat(), offsetY.toFloat(), offsetZ.toFloat())
@@ -514,16 +517,16 @@ internal class GuideSceneRenderer : AutoCloseable {
 
     /** 以牌的幾何中心為原點時，牌的最小角。 */
     private fun tileModelMin(): Vector3f = Vector3f(
-        -(MahjongTileDimensions.TILE_WIDTH / 2.0).toFloat(),
-        -(MahjongTileDimensions.TILE_HEIGHT / 2.0).toFloat(),
-        -(MahjongTileDimensions.TILE_DEPTH / 2.0).toFloat(),
+        -(MahjongTileSize.BASE.width / 2.0).toFloat(),
+        -(MahjongTileSize.BASE.height / 2.0).toFloat(),
+        -(MahjongTileSize.BASE.depth / 2.0).toFloat(),
     )
 
     /** 以牌的幾何中心為原點時，牌的最大角。 */
     private fun tileModelMax(): Vector3f = Vector3f(
-        (MahjongTileDimensions.TILE_WIDTH / 2.0).toFloat(),
-        (MahjongTileDimensions.TILE_HEIGHT / 2.0).toFloat(),
-        (MahjongTileDimensions.TILE_DEPTH / 2.0).toFloat(),
+        (MahjongTileSize.BASE.width / 2.0).toFloat(),
+        (MahjongTileSize.BASE.height / 2.0).toFloat(),
+        (MahjongTileSize.BASE.depth / 2.0).toFloat(),
     )
 
     /**
@@ -840,8 +843,8 @@ internal class GuideSceneRenderer : AutoCloseable {
             )
             return ProjectedBounds(minX = minX, maxX = maxX, minY = minY, maxY = maxY)
         }
-        val tileReach = MahjongTileDimensions.TILE_HEIGHT.toFloat()
         scene.tiles.forEach { tile ->
+            val tileReach = (MahjongTileSize.BASE.height * tile.scale).toFloat()
             val center = Vector3f(tile.x.toFloat(), tile.y.toFloat(), tile.z.toFloat())
             includeBox(Vector3f(center).sub(tileReach, 0f, tileReach), Vector3f(center).add(tileReach, tileReach, tileReach))
         }

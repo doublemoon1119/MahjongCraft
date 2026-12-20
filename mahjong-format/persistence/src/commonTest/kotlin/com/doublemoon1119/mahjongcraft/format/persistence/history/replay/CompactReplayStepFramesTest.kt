@@ -1,0 +1,232 @@
+package com.doublemoon1119.mahjongcraft.format.persistence.history.replay
+
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryStepFrame
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableChange
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableResult
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryOutboxEvent
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundPosition
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundState
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundStepFrame
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceMapper
+import com.doublemoon1119.mahjongcraft.logic.base.DiceRollResult
+import com.doublemoon1119.mahjongcraft.logic.table.DiceRollSource
+import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.logic.table.setup.platform.GameInitializer
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.testing.logic.table.testRoundRandomness
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
+
+/** 驗證牌譜保存交易中依序呈現的中間段落。 */
+class CompactReplayStepFramesTest {
+    /** 中間段落寫入後能依序讀回每一段的桌況，最後一段與交易後的位置相同，整理手牌的座位也一併保存。 */
+    @Test
+    fun `step frames round trip in order`() = runTest {
+        val fixture = fixture()
+        val document = fixture.encode(includeStepFrames = true)
+
+        val decoded = CompactReplayCodec.decodeCompact(document).single()
+        assertEquals(2, decoded[STEP_TRANSACTION].frames.size)
+        val reader = CompactReplayRoundReader(bundledPersistenceRegistries().componentViews)
+        val frames = assertIs<ReplayReadResult.Success<List<HistoryRoundStepFrame>>>(
+            value = reader.readFrames(document, fixture.matchId, 1, STEP_TRANSACTION),
+        ).value
+        val after = assertIs<ReplayReadResult.Success<HistoryRoundState>>(
+            value = reader.readState(document, fixture.matchId, 1, HistoryRoundPosition.AfterTransaction(STEP_TRANSACTION)),
+        ).value
+
+        assertEquals(listOf(HAND_SIZE - 1, HAND_SIZE - 2), frames.map { frame -> frame.state.players.first { it.initialSeatIndex == 0 }.handTiles.size })
+        assertEquals(after.players, frames.last().state.players)
+        assertEquals(listOf(emptySet(), setOf(0)), frames.map { it.sortedSeats })
+        assertTrue(frames.all { it.state.position == HistoryRoundPosition.AfterTransaction(STEP_TRANSACTION) })
+    }
+
+    /** 連續位置查詢要求中間段落時，交易後的位置帶著那筆交易的段落；沒有要求時不帶。 */
+    @Test
+    fun `consecutive states carry step frames only when asked`() = runTest {
+        val fixture = fixture()
+        val document = fixture.encode(includeStepFrames = true)
+        val reader = CompactReplayRoundReader(bundledPersistenceRegistries().componentViews)
+
+        val withFrames = assertIs<ReplayReadResult.Success<List<HistoryRoundState>>>(
+            value = reader.readStates(document, fixture.matchId, 1, HistoryRoundPosition.Initial, 3, includeStepFrames = true),
+        ).value
+        val withoutFrames = assertIs<ReplayReadResult.Success<List<HistoryRoundState>>>(
+            value = reader.readStates(document, fixture.matchId, 1, HistoryRoundPosition.Initial, 3),
+        ).value
+
+        assertEquals(listOf(0, 0, 2), withFrames.map { it.stepFrames.size })
+        assertTrue(withoutFrames.all { it.stepFrames.isEmpty() })
+        assertEquals(withoutFrames, withFrames.map { it.copy(stepFrames = emptyList()) })
+    }
+
+    /** 不保存中間段落時文件沒有段落，讀取得到空清單，交易後的桌況不受影響。 */
+    @Test
+    fun `step frames can be left out`() = runTest {
+        val fixture = fixture()
+        val document = fixture.encode(includeStepFrames = false)
+
+        assertTrue(CompactReplayCodec.decodeCompact(document).flatten().all { it.frames.isEmpty() })
+        val reader = CompactReplayRoundReader(bundledPersistenceRegistries().componentViews)
+        assertEquals(emptyList(), assertIs<ReplayReadResult.Success<List<HistoryRoundStepFrame>>>(reader.readFrames(document, fixture.matchId, 1, STEP_TRANSACTION)).value)
+        val withFrames = assertIs<ReplayReadResult.Success<HistoryRoundState>>(
+            value = reader.readState(fixture.encode(includeStepFrames = true), fixture.matchId, 1, HistoryRoundPosition.AfterTransaction(STEP_TRANSACTION)),
+        ).value
+        val withoutFrames = assertIs<ReplayReadResult.Success<HistoryRoundState>>(
+            value = reader.readState(document, fixture.matchId, 1, HistoryRoundPosition.AfterTransaction(STEP_TRANSACTION)),
+        ).value
+        assertEquals(withFrames, withoutFrames)
+    }
+
+    /** 交易繞一圈回到原本的桌況時沒有結果補丁，中間段落仍然保存，讀回的最後一段與交易前相同。 */
+    @Test
+    fun `step frames of a transaction that returns to its starting table are kept`() = runTest {
+        val opening = opening()
+        val moved = opening.discardFromSeatZero()
+        val frames = listOf(
+            HistoryStepFrame(HistoryTableResult.Change(assertNotNull(HistoryTableChange.between(opening, moved)))),
+            HistoryStepFrame(HistoryTableResult.Checkpoint("test:take_back", opening)),
+        )
+        val matchId = Uuid.random()
+        val fixture = Fixture(
+            matchId = matchId,
+            events = listOf(
+                HistoryOutboxEvent(matchId, opening.id, 1, 1, 1, 100, null, HistoryFact.MatchStarted(opening, GameFlowConfig(), emptyMap())),
+                HistoryOutboxEvent(matchId, opening.id, 1, 2, 2, 200, null, HistoryFact.TableStepsPresented(frames)),
+                HistoryOutboxEvent(matchId, opening.id, 1, 3, 3, 300, null, HistoryFact.MatchCompleted("test:complete", opening.players.associate { it.id to it.score }, emptyMap())),
+                HistoryOutboxEvent(matchId, opening.id, 1, 4, 4, 400, null, HistoryFact.ReturnedToRoom),
+            ),
+        )
+        val document = fixture.encode(includeStepFrames = true)
+
+        val reader = CompactReplayRoundReader(bundledPersistenceRegistries().componentViews)
+        val read = assertIs<ReplayReadResult.Success<List<HistoryRoundStepFrame>>>(reader.readFrames(document, matchId, 1, STEP_TRANSACTION)).value
+        val before = assertIs<ReplayReadResult.Success<HistoryRoundState>>(reader.readState(document, matchId, 1, HistoryRoundPosition.Initial)).value
+
+        assertEquals(listOf(HAND_SIZE - 1, HAND_SIZE), read.map { frame -> frame.state.players.first { it.initialSeatIndex == 0 }.handTiles.size })
+        assertEquals(before.players, read.last().state.players)
+    }
+
+    /** 段落含有未知欄位時整份文件拒絕。 */
+    @Test
+    fun `step frame with an unknown field is rejected`() {
+        val fixture = fixture()
+        val document = fixture.encode(includeStepFrames = true)
+        val content = CompactReplayDictionary.decode(document.getValue(ReplayFormatKeys.PAYLOAD) as JsonObject) as JsonObject
+        val tampered = content.toString().replace("\"${ReplayFormatKeys.FRAME_SORTED_SEATS}\":", "\"unknown\":")
+        val broken = JsonObject(
+            content = mapOf(
+                ReplayFormatKeys.FORMAT_VERSION to JsonPrimitive(CompactReplayCodec.FORMAT_VERSION),
+                ReplayFormatKeys.PAYLOAD to CompactReplayDictionary.encode(Json.parseToJsonElement(tampered)),
+            ),
+        )
+
+        assertTrue(runCatching { CompactReplayCodec.decodeCompact(broken) }.isFailure)
+    }
+
+    /**
+     * 開局後一筆分兩段呈現的交易：第一段打出一張牌，第二段再打出一張並整理手牌。
+     *
+     * @return 測試資料。
+     */
+    private fun fixture(): Fixture {
+        val opening = opening()
+        val first = opening.discardFromSeatZero()
+        val second = first.discardFromSeatZero()
+        val seatZero = opening.players.first { it.initialSeatIndex == 0 }.id
+        val frames = listOf(
+            HistoryStepFrame(HistoryTableResult.Change(assertNotNull(HistoryTableChange.between(opening, first)))),
+            HistoryStepFrame(HistoryTableResult.Change(assertNotNull(HistoryTableChange.between(first, second))), sortedPlayerIds = setOf(seatZero)),
+        )
+        val matchId = Uuid.random()
+        val events = listOf(
+            HistoryOutboxEvent(matchId, opening.id, 1, 1, 1, 100, null, HistoryFact.MatchStarted(opening, GameFlowConfig(), emptyMap())),
+            HistoryOutboxEvent(matchId, opening.id, 1, 2, 2, 200, null, HistoryFact.TableStepsPresented(frames)),
+            HistoryOutboxEvent(matchId, opening.id, 1, 3, 2, 200, null, HistoryFact.TableChanged(HistoryTableResult.Change(assertNotNull(HistoryTableChange.between(opening, second))))),
+            HistoryOutboxEvent(matchId, opening.id, 1, 4, 4, 300, null, HistoryFact.MatchCompleted("test:complete", second.players.associate { it.id to it.score }, emptyMap())),
+            HistoryOutboxEvent(matchId, opening.id, 1, 5, 5, 400, null, HistoryFact.ReturnedToRoom),
+        )
+        return Fixture(matchId, events)
+    }
+
+    /**
+     * 開局桌況。
+     *
+     * @return 剛發完牌的桌況。
+     */
+    private fun opening(): TableState = GameInitializer.initialize(
+        id = Uuid.random(),
+        playerIds = List(4) { Uuid.random() },
+        module = RiichiRuleModule("test:riichi", RiichiRuleConfig()),
+        randomness = testRoundRandomness(dice = DiceRollSource { DiceRollResult.of(List(it) { 1 }) }),
+    ).tableState
+
+    /**
+     * 座位 0 打出手上第一張牌。
+     *
+     * @return 打牌後的桌況。
+     */
+    private fun TableState.discardFromSeatZero(): TableState {
+        val discarder = players.first { it.initialSeatIndex == 0 }
+        val tile = discarder.hand.tiles.first()
+        return copy(
+            players = players.map { player ->
+                if (player.id != discarder.id) {
+                    player
+                } else {
+                    player.copy(hand = player.hand.copy(tiles = player.hand.tiles - tile), discardPile = player.discardPile.discardTile(tile))
+                }
+            },
+            discardOrder = discardOrder + tile.id,
+        )
+    }
+
+    /**
+     * 測試用的一場對局。
+     *
+     * @property matchId 對局識別碼。
+     * @property events 完整的權威事件。
+     */
+    private class Fixture(
+        val matchId: Uuid,
+        val events: List<HistoryOutboxEvent>,
+    ) {
+        /**
+         * 編碼成牌譜文件。
+         *
+         * @param includeStepFrames 是否保存中間段落。
+         * @return 牌譜文件。
+         */
+        fun encode(includeStepFrames: Boolean): JsonObject {
+            val registries = bundledPersistenceRegistries()
+            return CompactReplayCodec.encodeCompact(
+                events = events,
+                mapper = HistoryRecordingPersistenceMapper(registries),
+                registries = registries,
+                presentationNotes = ReplayPresentationNotes.NONE,
+                includeStepFrames = includeStepFrames,
+            )
+        }
+    }
+
+    /** 共用常數。 */
+    private companion object {
+        /** 分段呈現的交易在本局的索引：開局交易之後的第一筆。 */
+        const val STEP_TRANSACTION = 1
+
+        /** 開局時座位 0 的手牌張數。 */
+        const val HAND_SIZE = 13
+    }
+}

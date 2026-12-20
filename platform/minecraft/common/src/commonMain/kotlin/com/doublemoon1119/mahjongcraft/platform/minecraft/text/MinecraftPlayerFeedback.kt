@@ -139,6 +139,9 @@ sealed interface MinecraftPlayerFeedback {
         val distantPlayerIds: List<Uuid>,
     ) : MinecraftPlayerFeedback
 
+    /** 依房間選項排出的牌桌放不下所有的牌，例如牌牆超出桌面，無法開始對局。 */
+    data object StartBlockedByTableLayout : MinecraftPlayerFeedback
+
     /** 桌面上方第一層有方塊擋住牌、牌牆或骰子，無法開始對局。 */
     data object StartBlockedByTableSpace : MinecraftPlayerFeedback
 
@@ -232,6 +235,9 @@ sealed interface MinecraftPlayerFeedback {
 
     /** 目前規則不支援這個動作。 */
     data object UnsupportedGameAction : MinecraftPlayerFeedback
+
+    /** 送出的規則選擇不符合規則，例如選了不同花色的牌。 */
+    data object InvalidRuleDecisionSubmission : MinecraftPlayerFeedback
 
     /** 桌面正在播放呈現動畫（例如擲骰），暫時無法送出操作，請稍候再試。 */
     data object TableAnimationBusy : MinecraftPlayerFeedback

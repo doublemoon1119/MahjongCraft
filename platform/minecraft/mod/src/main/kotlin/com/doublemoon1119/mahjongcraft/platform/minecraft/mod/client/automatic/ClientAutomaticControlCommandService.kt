@@ -41,6 +41,7 @@ class ClientAutomaticControlCommandService(
         if (controlId !in snapshot.supportedControlIds) {
             return ClientAutomaticControlCommandResult.Unsupported(controlId)
         }
+        if (controlId in snapshot.forcedControlIds) return ClientAutomaticControlCommandResult.Forced(controlId)
         val previousEnabled = controlId in snapshot.enabledControlIds
         val enabled = resolveEnabled(previousEnabled, mode)
         if (enabled == previousEnabled) {

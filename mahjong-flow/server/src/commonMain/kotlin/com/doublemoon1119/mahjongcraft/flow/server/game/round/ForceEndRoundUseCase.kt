@@ -230,6 +230,7 @@ class ForceEndRoundUseCase(
             reasonId = RoundConclusion.ForcedEnd.OUTCOME_ID,
             tenpaiPlayerIds = null,
             revealedHands = emptyList(),
+            earlierWinSettlements = adopted.deferredWinSettlements,
         )
     }
 

@@ -415,6 +415,7 @@ class DebugDecisionCommand(
             triggerActionId = if (phase == PlayerDecisionPhaseDto.DISCARD_REACTION) "mahjongcraft:discard" else null,
             ruleDecision = ruleDecision(),
             discardAnalyses = analysisTileId?.let { listOf(analysis(it)) }.orEmpty(),
+            undiscardableTileIds = emptyList(),
         )
 
         /**
@@ -509,15 +510,17 @@ class DebugDecisionCommand(
          * @return 確認、選項或選牌 prompt。非 rule decision 情境時為 null。
          */
         private fun ruleDecision(): RuleDecisionPromptDto? = when (this) {
-            DECISION_CONFIRM -> RuleDecisionPromptDto.Confirmation
-            DECISION_CHOICE -> RuleDecisionPromptDto.SingleChoice(listOf("mahjongcraft:alpha", "mahjongcraft:beta", "mahjongcraft:gamma"), emptyMap(), null)
+            DECISION_CONFIRM -> RuleDecisionPromptDto.Confirmation(DEBUG_STEP_ID)
+            DECISION_CHOICE -> RuleDecisionPromptDto.SingleChoice(DEBUG_STEP_ID, listOf("mahjongcraft:alpha", "mahjongcraft:beta", "mahjongcraft:gamma"), emptyMap(), null)
             DECISION_TILES -> RuleDecisionPromptDto.TileSelection(
+                stepId = DEBUG_STEP_ID,
                 eligibleTileIds = List(14) { Uuid.random().toString() },
                 eligibleTileAssetKeys = listOf(
                     "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "m9", "p1", "p2", "p3", "p4", "p5",
                 ),
                 minCount = 3,
                 maxCount = 3,
+                groupByTileId = emptyMap(),
             )
             else -> null
         }
@@ -724,6 +727,9 @@ class DebugDecisionCommand(
 
         /** 清除 HUD 預覽的 literal。 */
         const val CLEAR_ARGUMENT: String = "clear"
+
+        /** HUD 預覽規則選擇使用的步驟 ID。沒有登記名稱，面板不顯示步驟名稱。 */
+        const val DEBUG_STEP_ID: String = "mahjongcraft:debug/decision_hud"
 
         /** `decision_hud` 子指令 literal。 */
         const val DECISION_HUD_SUBCOMMAND: String = "decision_hud"

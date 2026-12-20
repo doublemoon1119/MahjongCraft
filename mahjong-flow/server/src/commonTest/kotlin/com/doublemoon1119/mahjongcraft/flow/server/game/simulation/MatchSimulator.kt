@@ -260,10 +260,11 @@ internal class MatchSimulator(
             .filter { player -> player.actionHistory.any { it is GameAction.Ron || it == GameAction.Tsumo } }
             .mapTo(mutableSetOf()) { it.id }
         val ronTileIds = final.players.flatMap { player -> player.actionHistory.filterIsInstance<GameAction.Ron>().map { it.tileId } }.toSet()
+        // 一局可以有好幾次和牌的規則（例如四川麻將）中，和過牌的玩家也可能放炮，所以只排除自己和下的那張牌。
         val dealtInIds = final.players
             .filter { player ->
-                player.id !in winnerIds &&
-                    (player.discardPile.entries.any { it.tile.id in ronTileIds } || player.hand.allTiles.any { it.id in ronTileIds })
+                val othersRonTileIds = ronTileIds - player.actionHistory.filterIsInstance<GameAction.Ron>().mapTo(mutableSetOf()) { it.tileId }
+                player.discardPile.entries.any { it.tile.id in othersRonTileIds } || player.hand.allTiles.any { it.id in othersRonTileIds }
             }
             .mapTo(mutableSetOf()) { it.id }
         return final.players.map { player ->

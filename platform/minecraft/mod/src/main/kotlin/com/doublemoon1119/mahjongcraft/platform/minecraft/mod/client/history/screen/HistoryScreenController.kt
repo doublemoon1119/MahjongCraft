@@ -22,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.que
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.HistoryQueryTransport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerProfileResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviews
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationResolver
@@ -56,6 +57,7 @@ import kotlin.uuid.Uuid
  * @param ruleDecisionNames 規則選擇選項的顯示名稱來源。
  * @property setAsideDisplays 移出牌區標題與換牌用語來源。
  * @param ruleWordings 依規則選擇共用文字說法的來源。
+ * @param indicatorTexts 規則自訂的玩家結算狀態與收付原因的文字來源。
  * @property tileDisplayNames 牌面提示中牌名的查詢來源。
  * @property ruleCatalogue 從規則設定頁開啟規則一覽。
  * @property archiveStatus 保存狀態查詢。
@@ -65,6 +67,7 @@ import kotlin.uuid.Uuid
  * @property characterPreviews 牌桌場景中 AI 角色預覽模型的來源。
  * @property tablePropPreviews 牌桌場景中桌上物件的實體來源。
  * @property clientConfig 玩家的顯示設定，例如牌桌場景的最新捨牌與同種牌提示。
+ * @property requestGate 同一 client 連線共用的歷史查詢送出 gate。
  * @property clock 查詢節流、保存狀態冷卻與畫面提示計時的時鐘。
  */
 class HistoryScreenController internal constructor(
@@ -84,6 +87,7 @@ class HistoryScreenController internal constructor(
     ruleDecisionNames: RuleDecisionDisplayNameRegistry,
     private val setAsideDisplays: HistoryTileSetAsideDisplayRegistry,
     ruleWordings: RuleWordingRegistry,
+    indicatorTexts: PublicPlayerIndicatorTextResolver,
     private val tileDisplayNames: TileDisplayNameRegistry,
     private val ruleCatalogue: RuleCatalogueScreenController,
     private val archiveStatus: HistoryArchiveStatusTransport,
@@ -93,14 +97,9 @@ class HistoryScreenController internal constructor(
     private val characterPreviews: ClientAiCharacterPreviews,
     private val tablePropPreviews: ClientTablePropPreviews,
     private val clientConfig: MahjongClientConfigStore,
+    private val requestGate: ClientHistoryRequestGate,
     private val clock: MonotonicClock,
 ) : HistoryScreenAutomation {
-    /** 同一 client 連線共用的歷史查詢送出 gate。 */
-    private val requestGate = ClientHistoryRequestGate(
-        minimumInterval = { transport.minimumInterval.value },
-        now = clock::now,
-        sessionRevision = { transport.sessionRevision.value },
-    )
 
     /** 單局事件頁與牌面頁共用的事件文字呈現。 */
     private val eventPresenter = HistoryRoundEventPresenter(
@@ -110,6 +109,7 @@ class HistoryScreenController internal constructor(
         ruleDecisionNames = ruleDecisionNames,
         setAsideDisplays = setAsideDisplays,
         ruleWordings = ruleWordings,
+        indicatorTexts = indicatorTexts,
     )
 
     /** 等待下一個 tick 的單一開啟要求。 */
@@ -237,6 +237,7 @@ class HistoryScreenController internal constructor(
             replayStep = replay?.step,
             replayStepReady = replay?.state != null && replay.status == HistoryBrowseStatus.Ready,
             replayTransactions = if (replay?.eventsStatus == HistoryBrowseStatus.Ready) replay.eventPages.flatMap { it.transactions } else null,
+            replayStepFrames = replay?.state?.stepFrames?.size,
         )
     }
 
@@ -301,6 +302,18 @@ class HistoryScreenController internal constructor(
         val (x, y) = state.scrollbarThumbPoint() ?: return null
         return Triple(x, y, state.scrollOffset)
     }
+
+    override fun automationShowReplaySettlement(shown: Boolean): Boolean {
+        val replay = Minecraft.getInstance().screen as? HistoryReplayScreen ?: return false
+        replay.setSettlementShown(shown)
+        return true
+    }
+
+    override fun automationReplaySettlementPageCount(): Int = (Minecraft.getInstance().screen as? HistoryReplayScreen)?.settlementPageCount() ?: 0
+
+    override fun automationShowReplaySettlementPage(page: Int): Boolean = (Minecraft.getInstance().screen as? HistoryReplayScreen)?.showSettlementPage(page) == true
+
+    override fun automationScrollRoundEventsTo(transactionIndex: Int): Boolean = (Minecraft.getInstance().screen as? HistoryRoundEventsScreen)?.scrollToTransaction(transactionIndex) == true
 
     override fun automationClose() {
         active?.close()

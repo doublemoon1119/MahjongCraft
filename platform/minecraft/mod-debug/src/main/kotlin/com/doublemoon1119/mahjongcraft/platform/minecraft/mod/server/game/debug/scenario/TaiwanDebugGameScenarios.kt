@@ -8,12 +8,19 @@ import com.doublemoon1119.mahjongcraft.logic.base.Meld
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.logic.base.closedKanFaceDownTileIds
+import com.doublemoon1119.mahjongcraft.logic.base.closedKanPubliclyRevealedTileIds
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
+import com.doublemoon1119.mahjongcraft.logic.table.layout.InitialPhysicalWallLayoutContext
+import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallLayoutResult
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPhysicalLayout
+import com.doublemoon1119.mahjongcraft.logic.table.layout.WallOpening
+import com.doublemoon1119.mahjongcraft.logic.table.layout.policy.InitialPhysicalWallLayoutDecision
+import com.doublemoon1119.mahjongcraft.logic.table.layout.policy.platform.createInitialLayoutValidated
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenario
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioPresentation
@@ -85,6 +92,8 @@ internal object TaiwanDebugGameScenarios {
         TaiwanLastTileFlowerScenario,
         TaiwanBeforePaoPonScenario,
         TaiwanCrowdedMeldsScenario,
+        TaiwanClosedKanWinScenario,
+        TaiwanCrowdedLateRoundScenario,
     )
 }
 
@@ -376,24 +385,174 @@ private object TaiwanCrowdedMeldsScenario : DebugGameScenario {
             wallLayout = requireNotNull(initialization.initialPhysicalWallLayout) { "Taiwan initialization did not produce physical wall layout" },
         )
     }
+}
+
+/**
+ * 和牌時翻開暗槓：呼叫者當莊家，有一組一萬的暗槓，剛摸到南就能自摸。對家也有一組白的暗槓。
+ *
+ * - 呼叫者的立牌為二三四萬、五六七筒、七八九條、北北北與南，摸到的牌是另一張南。
+ * - 對家的立牌是 [PAO_OPPONENT_HAND] 的前十三張，另外兩家是 [PAO_OPPONENT_HAND]：都沒有聽牌。
+ * - 台灣麻將不公開暗槓，兩組暗槓都整組朝下。呼叫者自摸攤牌時只有呼叫者的暗槓翻開。
+ * - 八張花都在活牌尾端。
+ */
+private object TaiwanClosedKanWinScenario : DebugGameScenario {
+    override val id: String = "mahjongcraft:taiwan/debug/closed_kan_win"
+
+    override fun build(context: DebugGameScenarioContext): DebugGameScenarioResult {
+        val module = taiwanScenarioModule(context.currentGame)
+        val initialization = formalFirstRoundKeepingSeats(context, module, dealerPlayerId = context.invokingPlayerId)
+        val initial = initialization.tableState
+        val invokerIndex = initial.seatOf(context.invokingPlayerId)
+        val kanOwnerIndex = (invokerIndex + 2) % PLAYER_COUNT
+        val liveTiles = initial.tileWall.getAllTiles()
+        // 兩家有暗槓的人比起手多拿牌：呼叫者多兩張（暗槓的第四張與摸到的牌），對家多一張（暗槓的第四張）。
+        val invokerTiles = initial.handTilesOf(invokerIndex) + liveTiles.take(2)
+        val kanOwnerTiles = initial.handTilesOf(kanOwnerIndex) + liveTiles[2]
+        val otherFaces = initial.players.indices.filter { it != invokerIndex && it != kanOwnerIndex }.flatMap { seatIndex ->
+            initial.handTilesOf(seatIndex).zip(PAO_OPPONENT_HAND) { tile, face -> tile.id to face }
+        }
+        val dealt = initial.withFaces(
+            assignments = buildList {
+                addAll(invokerTiles.zip(CLOSED_KAN_WIN_INVOKER) { tile, face -> tile.id to face })
+                addAll(kanOwnerTiles.zip(List(KONG_SIZE) { Tile.Honor.White } + PAO_OPPONENT_HAND.take(CLOSED_KAN_STANDING)) { tile, face -> tile.id to face })
+                addAll(otherFaces)
+                addAll(flowerFaces(liveTiles.takeLast(ALL_FLOWERS)))
+            },
+        )
+        val faceById = (dealt.players.flatMap { player -> player.hand.tiles + listOfNotNull(player.hand.lastDrawn) } + dealt.tileWall.getAllTiles())
+            .associateBy { it.id }
+        val invokerOwn = invokerTiles.map { faceById.getValue(it.id) }
+        val kanOwnerOwn = kanOwnerTiles.map { faceById.getValue(it.id) }
+        val wall = TileWall(dealt.tileWall.getAllTiles().drop(CLOSED_KAN_EXTRA_TILES))
+        val players = dealt.players.mapIndexed { seatIndex, player ->
+            when (seatIndex) {
+                invokerIndex -> player.copy(
+                    hand = Hand(tiles = invokerOwn.drop(KONG_SIZE).dropLast(1), melds = listOf(closedKan(invokerOwn.take(KONG_SIZE))))
+                        .organize(module.tileOrder)
+                        .copy(lastDrawn = invokerOwn.last()),
+                )
+                kanOwnerIndex -> player.copy(
+                    hand = Hand(tiles = kanOwnerOwn.drop(KONG_SIZE), melds = listOf(closedKan(kanOwnerOwn.take(KONG_SIZE)))).organize(module.tileOrder),
+                )
+                else -> player.copy(hand = player.hand.organize(module.tileOrder))
+            }
+        }
+        val remainingWallIds = (wall.getAllTiles() + dealt.reservedWallTiles).mapTo(mutableSetOf()) { it.id }
+        val state = dealt.copy(
+            players = players,
+            tileWall = wall,
+            physicalWallLayout = dealt.physicalWallLayout?.retainOnly(remainingWallIds),
+            currentPlayerIndex = invokerIndex,
+            turnPhase = TurnPhase.AwaitingAction,
+        )
+        return DebugGameScenarioResult(
+            game = context.currentGame.withTableState(state),
+            wallStructure = requireNotNull(initialization.wallStructure) { "Taiwan initialization did not produce wall structure" },
+            wallLayout = requireNotNull(initialization.initialPhysicalWallLayout) { "Taiwan initialization did not produce physical wall layout" },
+        )
+    }
 
     /**
-     * 建立一組鳴他家的牌而成立的副露，最後一張是被鳴的牌。
+     * 建立一組不公開的暗槓，擺法與正式宣告相同。
      *
-     * @param type 副露種類。
-     * @param tiles 副露的牌。
-     * @param direction 被鳴的牌的來源。
-     * @return 副露。
+     * @param tiles 暗槓的四張牌。
+     * @return 暗槓。
      */
-    private fun claimedMeld(type: MeldType, tiles: List<IdentifiedTile>, direction: RelativeDirection): Meld = Meld(
-        type = type,
-        tiles = tiles,
-        sourceTile = tiles.last(),
-        sourceDirection = direction,
-        publiclyRevealedTileIds = tiles.mapTo(mutableSetOf()) { it.id },
-        faceDownTileIds = emptySet(),
-    )
+    private fun closedKan(tiles: List<IdentifiedTile>): Meld {
+        val ordered = tiles.sortedBy { it.id.toString() }
+        return Meld(
+            type = MeldType.ClosedKan,
+            tiles = ordered,
+            sourceTile = null,
+            sourceDirection = RelativeDirection.Self,
+            publiclyRevealedTileIds = closedKanPubliclyRevealedTileIds(ordered, revealsClosedKanTiles = false),
+            faceDownTileIds = closedKanFaceDownTileIds(ordered),
+        )
+    }
 }
+
+/**
+ * 最擠的局末：呼叫者當莊家，四家都有五組明槓，八張花都在呼叫者的花牌區。活牌已經摸完，其餘的牌已輪流打進四家的牌河，
+ * 牌牆只剩保留區。
+ *
+ * - 每家的立牌只剩一張，呼叫者另外剛摸到一張牌，輪到呼叫者打牌。
+ * - 二十組明槓依座位順序用 [CROWDED_LATE_KONG_FACES]，被鳴的牌都來自上家。
+ * - 開門位置固定為 [CROWDED_LATE_OPENING]，保留區每次都在同一個地方。
+ * - 只用來看擺放：槓與補花的補牌沒有記在牌牆的補牌進度上。
+ */
+private object TaiwanCrowdedLateRoundScenario : DebugGameScenario {
+    override val id: String = "mahjongcraft:taiwan/debug/crowded_late_round"
+
+    override fun build(context: DebugGameScenarioContext): DebugGameScenarioResult {
+        val module = taiwanScenarioModule(context.currentGame)
+        val initial = formalFirstRoundKeepingSeats(context, module, dealerPlayerId = context.invokingPlayerId).tableState
+        val invokerIndex = initial.seatOf(context.invokingPlayerId)
+        val inventory = (initial.players.indices.flatMap { initial.handTilesOf(it) } + initial.tileWall.getAllTiles() + initial.reservedWallTiles)
+            .sortedBy { it.tile.stableSortKey() }
+        val available = inventory.toMutableList()
+        val kongs = initial.players.indices.associateWith { seatIndex ->
+            CROWDED_LATE_KONG_FACES.drop(seatIndex * CROWDED_LATE_KONGS_PER_SEAT).take(CROWDED_LATE_KONGS_PER_SEAT).map { face ->
+                claimedMeld(MeldType.OpenKan, takeTiles(available, List(KONG_SIZE) { face }), RelativeDirection.Left)
+            }
+        }
+        val flowers = takeTiles(available, TaiwanTileTypes.ALL.map(Tile::Extension))
+        val standing = initial.players.indices.associateWith { takeDistinctFillers(available, 1) }
+        val drawn = takeDistinctFillers(available, 1).single()
+        val reserved = available.takeLast(module.config.reservedTileCount)
+        val discards = available.dropLast(reserved.size)
+        val players = initial.players.mapIndexed { seatIndex, player ->
+            val ownDiscards = discards.filterIndexed { index, _ -> index % PLAYER_COUNT == (seatIndex - invokerIndex + PLAYER_COUNT) % PLAYER_COUNT }
+            player.copy(
+                hand = Hand(tiles = standing.getValue(seatIndex), melds = kongs.getValue(seatIndex), lastDrawn = drawn.takeIf { seatIndex == invokerIndex }),
+                tileAreas = if (seatIndex == invokerIndex) player.tileAreas.withArea(TaiwanPlayerTileAreaIds.FLOWERS, flowers) else player.tileAreas,
+                discardPile = ownDiscards.fold(TaiwanDiscardPile()) { pile, tile -> pile.discardTile(tile) },
+                actionHistory = ownDiscards.flatMap { tile -> listOf(GameAction.Draw, GameAction.Discard(tile.id)) },
+            )
+        }
+        // 開局時的活牌就是現在玩家手上、牌河與花牌區的牌，依序對應到牌牆的格位。
+        val consumed = players.flatMap { player -> player.hand.allTiles + player.discardPile.entries.map { it.tile } + player.setAsideTiles }
+        val template = module.createWallLayout(PLAYER_COUNT).resolve(inventory, CROWDED_LATE_OPENING)
+        val structure = remapStructure(template, consumed, reserved)
+        val reservedIds = reserved.mapTo(mutableSetOf()) { it.id }
+        val policy = module.createPhysicalWallLayoutPolicy()
+        val decision = policy.createInitialLayoutValidated(
+            context = InitialPhysicalWallLayoutContext(TileWallLayoutResult(consumed, reserved, structure), CROWDED_LATE_OPENING, reservedIds),
+        )
+        val layout = when (decision) {
+            is InitialPhysicalWallLayoutDecision.Completed -> decision.layout
+            is InitialPhysicalWallLayoutDecision.Rejected -> error(decision.reasonId)
+        }
+        val state = initial.copy(
+            players = players,
+            tileWall = TileWall(emptyList()),
+            reservedWallTiles = reserved,
+            wallOpening = CROWDED_LATE_OPENING,
+            openingDiceRolls = emptyList(),
+            physicalWallLayout = TileWallPhysicalLayout(placements = layout.placements.filterKeys { it in reservedIds }),
+            currentPlayerIndex = invokerIndex,
+            discardOrder = scenarioDiscardOrder(players),
+            turnPhase = TurnPhase.AwaitingAction,
+        )
+        return DebugGameScenarioResult(game = context.currentGame.withTableState(state), wallStructure = structure, wallLayout = layout)
+    }
+}
+
+/**
+ * 建立一組鳴他家的牌而成立的副露，最後一張是被鳴的牌。
+ *
+ * @param type 副露種類。
+ * @param tiles 副露的牌。
+ * @param direction 被鳴的牌的來源。
+ * @return 副露。
+ */
+private fun claimedMeld(type: MeldType, tiles: List<IdentifiedTile>, direction: RelativeDirection): Meld = Meld(
+    type = type,
+    tiles = tiles,
+    sourceTile = tiles.last(),
+    sourceDirection = direction,
+    publiclyRevealedTileIds = tiles.mapTo(mutableSetOf()) { it.id },
+    faceDownTileIds = emptySet(),
+)
 
 /**
  * 讓 [invokerId] 從活牌最前端摸一張牌，成為輪到行動的玩家，階段為等行動。
@@ -503,22 +662,6 @@ private fun TableState.withFaces(assignments: List<Pair<Uuid, Tile>>): TableStat
     )
 }
 
-/**
- * 換成 [tableState]，保留其餘對局資料。
- *
- * @param tableState 情境的桌況。
- * @return 新的遊戲。
- */
-private fun Game.withTableState(tableState: TableState): Game = Game(
-    tableState = tableState,
-    flowConfig = flowConfig,
-    matchId = matchId,
-    aiPlayerStrategyKeys = aiPlayerStrategyKeys,
-    hostId = hostId,
-    roomPlayerIds = roomPlayerIds,
-    roomAdmission = roomAdmission,
-)
-
 /** 包牌情境呼叫者的十六張牌：前六張是發、中兩組碰，其餘為立牌，碰白並打出北後聽一、四萬。 */
 private val PAO_INVOKER_HAND: List<Tile> = buildList {
     addAll(List(PON_SIZE) { Tile.Honor.Green })
@@ -580,8 +723,38 @@ private val CROWDED_HAND: List<Tile> = listOf(
     Tile.Numeric(Tile.Suit.Bamboo, 6),
 )
 
+/** 和牌時翻開暗槓情境呼叫者的十八張牌：一萬的暗槓、十三張立牌，最後一張是摸到的南。 */
+private val CLOSED_KAN_WIN_INVOKER: List<Tile> = buildList {
+    addAll(List(KONG_SIZE) { Tile.Numeric(Tile.Suit.Character, 1) })
+    (2..4).mapTo(this) { Tile.Numeric(Tile.Suit.Character, it) }
+    (5..7).mapTo(this) { Tile.Numeric(Tile.Suit.Dot, it) }
+    (7..9).mapTo(this) { Tile.Numeric(Tile.Suit.Bamboo, it) }
+    addAll(List(PON_SIZE) { Tile.Honor.North })
+    add(Tile.Honor.South)
+    add(Tile.Honor.South)
+}
+
+/** 有一組暗槓、還沒輪到的人的立牌張數。 */
+private const val CLOSED_KAN_STANDING: Int = 13
+
+/** 和牌時翻開暗槓情境從活牌最前端拿走的張數：呼叫者兩張、對家一張。 */
+private const val CLOSED_KAN_EXTRA_TILES: Int = 3
+
 /** 一組槓的張數。 */
 private const val KONG_SIZE: Int = 4
+
+/** 最擠的局末每家的明槓組數。 */
+private const val CROWDED_LATE_KONGS_PER_SEAT: Int = 5
+
+/** 最擠的局末的開門位置：在莊家那一面、從右邊數來第一墩，與桌面擺放檢查相同。 */
+private val CROWDED_LATE_OPENING: WallOpening = WallOpening(wallSideOffsetFromDealer = 0, stacksFromRight = 1)
+
+/** 最擠的局末二十組明槓的牌：一至九萬、一至九筒、一二條。 */
+private val CROWDED_LATE_KONG_FACES: List<Tile> = buildList {
+    (1..9).mapTo(this) { Tile.Numeric(Tile.Suit.Character, it) }
+    (1..9).mapTo(this) { Tile.Numeric(Tile.Suit.Dot, it) }
+    (1..2).mapTo(this) { Tile.Numeric(Tile.Suit.Bamboo, it) }
+}
 
 /** 包牌情境呼叫者聽的牌，依序交錯排在活牌最前端。 */
 private val PAO_WAITS: List<Tile> = listOf(Tile.Numeric(Tile.Suit.Character, 4), Tile.Numeric(Tile.Suit.Character, 1))

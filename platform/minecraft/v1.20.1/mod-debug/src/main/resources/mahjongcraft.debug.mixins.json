@@ -15,6 +15,7 @@
     "MinecraftFrameCaptureMixin",
     "MinecraftMixin",
     "MinecraftTickRateMixin",
+    "accessor.MouseHandlerAccessor",
     "MouseHandlerMixin",
     "RenderTargetFrameCaptureMixin",
     "ScreenFrameCaptureMixin",

@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.Control
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CycleButtonInput
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownOption
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownOverlay
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.PixelIcon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
@@ -513,7 +514,7 @@ internal class HistoryListScreen(
                     ).renderIfStriped(context, index)
                     val result = results[participant.playerId]
                     context.drawString(font, Component.literal(result?.finalRank?.toString() ?: "—"), rankX, rowY + 1, 0xcccccc)
-                    session.participants.render(participant, context, faceX, rowY, 10, matchId = entry.matchId)
+                    session.participants.render(participant, context, faceX, FormScreenLayout.iconTopCenteredOnText(rowY + 1, FACE_SIZE), FACE_SIZE, matchId = entry.matchId)
                     val nameWidth = (scoreRight - scoreWidth - 12 - nameX).coerceAtLeast(1)
                     val name = HistoryScreenText.trim(session.participants.name(participant, entry.participants, entry.matchId).string, nameWidth, font::width)
                     context.drawString(font, Component.literal(name), nameX, rowY + 1, if (participant.playerId == ownId) 0x8ed5df else 0xffffff)
@@ -618,6 +619,9 @@ internal class HistoryListScreen(
 
     /** 工具列與卡片的色彩與尺寸。 */
     private companion object {
+        /** 參與者頭像的邊長。 */
+        const val FACE_SIZE = 10
+
         /** 排序欄位選擇器的識別值。 */
         const val SORT_SELECTOR_KEY = "sort"
 

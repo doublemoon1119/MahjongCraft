@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.Mo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.BuiltInTablePropDefinitions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileLayoutProfileRegistry
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.AABB
@@ -20,10 +21,12 @@ import kotlin.uuid.Uuid
  *
  * @property tileAssets 牌種資源與規則外觀的唯一查詢來源。
  * @property faceCodec 保存與還原展示牌面的格式。
+ * @property tileLayoutProfiles 取得規則的牌大小，展示牌與同桌的正式牌張一樣大。
  */
 internal class FaceUpTileTablePropKind(
     private val tileAssets: MinecraftTileAssetRegistry,
     private val faceCodec: TablePropTileFaceCodec,
+    private val tileLayoutProfiles: TableTileLayoutProfileRegistry,
 ) : TablePropKind {
     override val definition = BuiltInTablePropDefinitions.FACE_UP_TILE
 
@@ -49,6 +52,7 @@ internal class FaceUpTileTablePropKind(
             assetKey = content.face.toAssetKey(tileAssets)
             appearanceId = appearance.id
             tablePropRuleModuleId = target.ruleModuleId
+            tileScale = tileLayoutProfiles.profileFor(target.ruleModuleId).tileScale
             moveTo(target.x, target.y, target.z, target.yaw, 0f)
         }
     }

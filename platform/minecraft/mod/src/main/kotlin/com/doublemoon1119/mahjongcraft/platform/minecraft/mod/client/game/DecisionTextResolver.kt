@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileFaceRange
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionStatusDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionDisplayNameRegistry
@@ -60,6 +61,30 @@ class DecisionTextResolver(
     fun actionDescription(ruleModuleId: String?, actionId: String): Component? = actionVocabulary.find(ruleModuleId, actionId)
         ?.descriptionKey
         ?.let(Component::translatable)
+
+    /**
+     * 規則選擇步驟的名稱，說明玩家正在做什麼選擇，例如「選三張同花色的牌交給下家」。
+     *
+     * @param stepId 規則選擇步驟 ID。
+     * @return 本地化名稱。規則沒有登記時為 null。
+     */
+    fun ruleDecisionStepName(stepId: String): Component? = ruleDecisionDisplayNames.find(stepId)?.let(Component::translatable)
+
+    /**
+     * 規則選擇步驟的說明，顯示在這個步驟卡片的提示框。
+     *
+     * @param stepId 規則選擇步驟 ID。
+     * @return 本地化說明。規則沒有登記說明時為 null。
+     */
+    fun ruleDecisionStepDescription(stepId: String): Component? = ruleDecisionDisplayNames.findDescription(stepId)?.let(Component::translatable)
+
+    /**
+     * 規則選擇選項卡片上方展示的牌面範圍，例如定缺選項的花色。
+     *
+     * @param optionId 規則選擇選項 ID。
+     * @return 登記的牌面範圍。沒有登記時為 null，卡片展示規則提供的牌。
+     */
+    fun optionPreviewTileRange(optionId: String): TileFaceRange? = ruleDecisionDisplayNames.findPreviewTileRange(optionId)
 
     /**
      * 取得操作卡中央的簡短說明。

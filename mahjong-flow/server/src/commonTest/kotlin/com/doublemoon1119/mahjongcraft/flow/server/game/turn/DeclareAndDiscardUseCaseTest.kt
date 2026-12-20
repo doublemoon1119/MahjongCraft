@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.turn
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.AppliedActionScoring
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.preference.HandSortPreferenceStore
@@ -29,6 +30,7 @@ import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionValidator
 import com.doublemoon1119.mahjongcraft.logic.judgment.TileSelectionRequirement
 import com.doublemoon1119.mahjongcraft.logic.module.DeclarationDiscardEffect
 import com.doublemoon1119.mahjongcraft.logic.module.DeclarationDiscardPolicy
+import com.doublemoon1119.mahjongcraft.logic.module.DeclinedWinContext
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
@@ -159,7 +161,7 @@ class DeclareAndDiscardUseCaseTest {
         )
     }
 
-    /** 第三方 policy 的合法效果可以透過共用流程完成宣告與捨牌。 */
+    /** 第三方 policy 的合法效果可以透過共用流程完成宣告與捨牌，宣告費用記成一筆帶原因的動作收付。 */
     @Test
     fun `third party declaration succeeds through shared flow`() = runTest {
         val fixture = Fixture(cost = 15)
@@ -181,11 +183,30 @@ class DeclareAndDiscardUseCaseTest {
         assertEquals(85, updated.score)
         assertEquals(fixture.table.components, fixture.repository.getTableState(fixture.gameId)?.components)
         assertEquals(fixture.tile.id, fixture.repository.getTableState(fixture.gameId)?.lastDiscardTileId)
-        val actions = fixture.repository.historyDrafts.map { assertIs<HistoryFact.ActionAccepted>(it.fact).action }
-        assertEquals(updated.actionHistory, actions)
+        val facts = fixture.repository.historyDrafts.map { it.fact }
+        val costScoring = AppliedActionScoring(
+            actorPlayerId = fixture.playerId,
+            action = GameAction.Extension(DeclarationAction),
+            reasonId = "test:declaration_cost",
+            scoreDeltas = mapOf(fixture.playerId to -15),
+            potDeposit = 15,
+        )
+        assertEquals(
+            expected = listOf(
+                HistoryFact.ActionAccepted::class,
+                HistoryFact.ActionScored::class,
+                HistoryFact.ActionAccepted::class,
+            ),
+            actual = facts.map { it::class },
+        )
+        assertEquals(updated.actionHistory, facts.filterIsInstance<HistoryFact.ActionAccepted>().map { it.action })
+        assertEquals(HistoryFact.ActionScored(costScoring.action, costScoring.reasonId, costScoring.scoreDeltas, costScoring.potDeposit), facts[1])
         val step = fixture.presentationPublisher.getPublishedTableStepBatches(fixture.gameId).single().single()
         assertEquals(fixture.repository.getTableState(fixture.gameId), step.tableState)
-        assertEquals(listOf<TableStepEvent>(TableStepEvent.ActionDeclared(fixture.playerId, GameAction.Extension(DeclarationAction))), step.events)
+        assertEquals(
+            expected = listOf(TableStepEvent.ActionDeclared(fixture.playerId, GameAction.Extension(DeclarationAction)), TableStepEvent.ActionScored(costScoring)),
+            actual = step.events,
+        )
         assertEquals(listOf(WallRevealCheckpoint.AFTER_DISCARD_REACTIONS), fixture.wallRevealCheckpoints)
     }
 
@@ -578,11 +599,11 @@ class DeclareAndDiscardUseCaseTest {
             }
         }
 
-        override fun onPlayerDeclinedWin(player: MahjongPlayer): ComponentPatch = when (hookMode) {
-            HookMode.RECORD_ORDER -> player.markPatch(DECLINED_WIN_MARK)
+        override fun onPlayerDeclinedWin(context: DeclinedWinContext): ComponentPatch = when (hookMode) {
+            HookMode.RECORD_ORDER -> context.player.markPatch(DECLINED_WIN_MARK)
             HookMode.STALE_PATCH -> STALE_MARK_PATCH
             HookMode.WRITE_OTHER_RULE_COMPONENT, HookMode.RECORD_DISCARD_NOTE -> ComponentPatch()
-            null -> delegate.onPlayerDeclinedWin(player)
+            null -> delegate.onPlayerDeclinedWin(context)
         }
 
         override fun onPlayerDiscarded(player: MahjongPlayer): ComponentPatch = when (hookMode) {
@@ -618,6 +639,7 @@ class DeclareAndDiscardUseCaseTest {
                     ComponentPatch()
                 },
                 cost = cost,
+                costReasonId = "test:declaration_cost".takeIf { cost > 0 },
                 playerComponents = when {
                     malicious -> ComponentPatch(values = ComponentSet.EMPTY.with(wallRevealComponent, RevealedWallState(emptySet())))
                     player.components[hookTrailComponent] != null -> player.markPatch(DECLARED_MARK)

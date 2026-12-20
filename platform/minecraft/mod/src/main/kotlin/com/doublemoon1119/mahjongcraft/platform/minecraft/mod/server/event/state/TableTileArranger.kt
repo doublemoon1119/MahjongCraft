@@ -16,7 +16,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropTileFaces
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropDescriberRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.cornerWidthsBySeat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTableWallClearance
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
@@ -25,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTil
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileArrangement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileArrangementInput
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileLayoutProfileRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileWallSideStacks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.toArrangementState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.ArrangedTile
 import kotlin.uuid.Uuid
@@ -61,8 +61,7 @@ class TableTileArranger(
         wallReach: Collection<TileWallPlacement>,
     ): Map<Uuid, ArrangedTile> {
         val module = moduleRegistry.getModule(state.config)
-        val stacksPerSide = wallStacksPerSide(state)
-        val projection = stacksPerSide?.let {
+        val projection = wallSideStacks(state)?.let {
             MahjongTileWallProjectionContext(
                 controllerX = location.x,
                 controllerY = location.y,
@@ -70,7 +69,7 @@ class TableTileArranger(
                 tableFacing = facing,
                 sideLayout = wallSideLayout(state, state.dealerIndex),
                 tileLayout = tileLayoutFor(state),
-                stacksPerSide = it,
+                sideStacks = it,
             )
         }
         return TableTileArrangement.arrange(
@@ -82,12 +81,13 @@ class TableTileArranger(
                 seatLayout = MahjongTableSeatLayout.forPlayerCount(state.players.size),
                 table = state.toArrangementState(),
                 tileLayout = tileLayoutFor(state),
-                cornerWidthBySeat = describerFor(state).cornerWidthsBySeat(state),
                 handPoseStates = tilePoseStates(state, module),
                 wallProjection = projection,
                 wallClearance = projection?.clearance(wallReach),
                 faceUpWallTileIds = module.publicFaceUpWallTileIds(state, componentRegistry),
+                faceUpWallTileLimit = module.maxFaceUpWallTileCount(),
                 unsortedTileIds = unsortedTileIds,
+                passingAreaIds = tableTileLayoutProfileRegistry.passingAreaIdsFor(module.id),
             ),
         )
     }
@@ -130,12 +130,12 @@ class TableTileArranger(
     fun tileLayoutFor(tableState: TableState): TableTileLayoutProfile = tableTileLayoutProfileRegistry.profileFor(moduleRegistry.getModule(tableState.config).id)
 
     /**
-     * 本局牌牆第一面的墩數，見 [MahjongTileTableLayout.wallStacksPerSide]。
+     * 本局每面牌牆的墩數，見 [MahjongTileTableLayout.wallSideStacks]。
      *
      * @param tableState 本局權威桌況。
-     * @return 第一面牌牆的墩數。規則沒有牌牆布局時為 null。
+     * @return 每面牌牆的墩數。規則沒有牌牆布局時為 null。
      */
-    fun wallStacksPerSide(tableState: TableState): Int? = MahjongTileTableLayout.wallStacksPerSide(moduleRegistry.getModule(tableState.config), tableState.playerCount)
+    fun wallSideStacks(tableState: TableState): TileWallSideStacks? = MahjongTileTableLayout.wallSideStacks(moduleRegistry.getModule(tableState.config), tableState.playerCount)
 
     /**
      * 規則回報牌牆在這一局剩下時間裡可能佔到的位置。
@@ -155,11 +155,11 @@ class TableTileArranger(
     fun wallClearance(
         tableState: TableState,
         placements: Collection<TileWallPlacement>,
-    ): MahjongTableWallClearance? = wallStacksPerSide(tableState)?.let { stacksPerSide ->
+    ): MahjongTableWallClearance? = wallSideStacks(tableState)?.let { sideStacks ->
         MahjongTileTableLayout.wallClearance(
             sideLayout = wallSideLayout(tableState, tableState.dealerIndex),
             tileLayout = tileLayoutFor(tableState),
-            stacksPerSide = stacksPerSide,
+            sideStacks = sideStacks,
             placements = placements,
         )
     }
@@ -171,14 +171,6 @@ class TableTileArranger(
      * @return 讓位範圍。規則沒有牌牆布局時為 null。
      */
     fun roundWallClearance(tableState: TableState): MahjongTableWallClearance? = wallClearance(tableState, roundWallReach(tableState))
-
-    /**
-     * 規則的桌面物件占用的各座位角落寬度。
-     *
-     * @param tableState 用來查詢規則描述與桌面物件的桌況。
-     * @return 以座位為鍵的寬度。規則沒有描述時每個座位都是 0。
-     */
-    fun cornerWidthsBySeat(tableState: TableState): Map<Int, Double> = describerFor(tableState).cornerWidthsBySeat(tableState)
 
     /**
      * 從同一份規則配置與完整玩家名單重建牌牆的桌邊對應。

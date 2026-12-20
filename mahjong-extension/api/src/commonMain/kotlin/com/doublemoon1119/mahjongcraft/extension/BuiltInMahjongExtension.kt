@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.conversion.registerBuiltI
 import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.ComponentRegistrar
 import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.MahjongModuleRegistrar
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
+import com.doublemoon1119.mahjongcraft.logic.table.resolution.registerBuiltInPlayerComponents
 import com.doublemoon1119.mahjongcraft.logic.tile.component.resolution.registerBuiltInTileComponents
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 
@@ -36,6 +37,7 @@ internal class BuiltInMahjongExtension : MahjongExtension {
     override fun registerComponents(registry: ComponentRegistrar) {
         BuiltInComponentOwners.ALL.forEach(registry::registerOwner)
         registerBuiltInTileComponents(registry)
+        registerBuiltInPlayerComponents(registry)
     }
 
     override fun registerAiStrategies(registry: MahjongAiStrategyRegistrar) {

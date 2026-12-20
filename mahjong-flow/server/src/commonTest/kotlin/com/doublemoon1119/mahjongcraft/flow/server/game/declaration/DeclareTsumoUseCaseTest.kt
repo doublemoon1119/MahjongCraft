@@ -228,6 +228,8 @@ class DeclareTsumoUseCaseTest {
         assertTrue(settledDraft.extensionDataUnavailable)
         assertTrue((settledDraft.fact as HistoryFact.WinSettled).winDetails.single().detailFields.isEmpty())
         assertTrue(assertNotNull(staged).settlement.detailsUnavailable)
+        // 結算跟著結束本局的寫入保存，判定續局前伺服器中斷也不會遺失。
+        assertEquals(staged.settlement, fixtures.gameRepo.getGame(gameId)?.concludedWinSettlement)
     }
 
     /**

@@ -89,6 +89,7 @@ object WinSettlementRevealTimeline {
         is PresentationLayout.TileGroups,
         is PresentationLayout.RepeatEntries,
         is PresentationLayout.Spacer,
+        is PresentationLayout.Arrow,
         -> emptyList()
     }
 }

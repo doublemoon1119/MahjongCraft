@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.extension
 import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
 import com.doublemoon1119.mahjongcraft.ai.RandomAiStrategy
+import com.doublemoon1119.mahjongcraft.ai.RuleDecisionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.MahjongAiStrategyDefinition
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.OpponentModelDefinition
 import com.doublemoon1119.mahjongcraft.ai.expectation.NeutralOpponentModel
@@ -154,6 +155,7 @@ class CoreExtensionRegistriesTest {
         gameActionAiRegistry = ExtensionGameActionAiRegistry(MahjongModuleRegistryImpl()),
         aiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = RandomAiStrategy.KEY, services = emptyAiStrategyServices()),
         opponentModelRegistry = OpponentModelRegistry(),
+        ruleDecisionAiRegistry = RuleDecisionAiRegistry(),
         gameActionCommandFactoryRegistry = ExtensionGameActionCommandFactoryRegistry(),
         gameCommandRegistry = ExtensionGameCommandExecutorRegistry(),
         postReactionRoundOutcomeResolverRegistry = PostReactionRoundOutcomeResolverRegistry(),

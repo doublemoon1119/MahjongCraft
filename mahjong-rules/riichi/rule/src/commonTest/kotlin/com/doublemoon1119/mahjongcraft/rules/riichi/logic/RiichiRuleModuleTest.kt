@@ -28,6 +28,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPlayer
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiTableComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.riichiPotPoints
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiPaymentReasonIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.RiichiShantenCalculator
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.riichiDeclaration
@@ -181,6 +182,7 @@ class RiichiRuleModuleTest {
         assertEquals(3000, effect.tableComponents.values[RiichiTableComponents.POT_POINTS])
         assertEquals(2000, effect.tableComponents.expected[RiichiTableComponents.POT_POINTS])
         assertEquals(RIICHI_STICK_POINTS, effect.cost)
+        assertEquals(RiichiPaymentReasonIds.RIICHI_STICK, effect.costReasonId)
     }
 
     /** 供託再加一根立直棒會超出上限時拒絕宣告，不產生效果；超出上限的供託本身也無法放上桌況。 */

@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.ai.ExtensionGameActionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
 import com.doublemoon1119.mahjongcraft.ai.RandomAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.RegisteredAiStrategyServices
+import com.doublemoon1119.mahjongcraft.ai.RuleDecisionAiRegistry
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.AiDecisionContext
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.MahjongAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.MahjongAiStrategyDefinition
@@ -160,6 +161,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.WinSettlementResult
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.table.BuiltInPlayerComponents
 import com.doublemoon1119.mahjongcraft.logic.table.ForcedRoundEndValue
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
@@ -424,6 +426,7 @@ class GameFlowCoordinatorTest {
             moduleRegistry = moduleRegistry,
             extensionActionRegistry = ExtensionGameActionAiRegistry(moduleRegistry),
             opponentModelRegistry = OpponentModelRegistry().apply { RiichiMahjongExtension.registerOpponentModels(this) },
+            ruleDecisionAiRegistry = RuleDecisionAiRegistry(),
         )
         val aiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = RandomAiStrategy.KEY, services = aiStrategyServices).apply {
             registerBuiltInAiStrategies(this)
@@ -535,6 +538,7 @@ class GameFlowCoordinatorTest {
                 exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher, moduleRegistry),
                 winPresentationHandoff = winPresentationHandoff,
                 presentationPublisher = presentationPublisher,
+                moduleRegistry = moduleRegistry,
                 diagnostics = diagnostics,
                 failurePolicy = ExtensionFailurePolicy.Default,
             ),
@@ -2730,6 +2734,133 @@ class GameFlowCoordinatorTest {
         )
     }
 
+    /**
+     * 規則把詳情留到本局結束時：
+     *
+     * - 中途胡牌只送出分數變化，完整結算存進對局。
+     * - 結束本局的胡牌先帶上存下的結算的贏家詳情，再列出自己的完整結算，排行從本局開始合計。
+     */
+    @Test
+    fun `test continuing win details wait for the round end`() = runTest {
+        val firstWinnerId = Uuid.random()
+        val secondWinnerId = Uuid.random()
+        val fixtures = runContinuingWinTsumo(
+            winnerId = firstWinnerId,
+            otherId = secondWinnerId,
+            winningTile = FakeIdentifiedTileFactory.create(Tile.Honor.Red),
+            settlementDetail = ContinuingWinSettlementDetail.DETAILS_AT_ROUND_END,
+            endsAfterFirstWin = true,
+        )
+
+        val first = fixtures.presentationPublisher.getPublishedWinPresentations(gameId).single()
+        assertFalse(first.settlement.includesWinnerDetails, "A continuing win shows only the score changes.")
+        assertTrue(first.earlierWinSettlements.isEmpty())
+        val deferred = assertNotNull(fixtures.gameRepo.getGame(gameId)).deferredWinSettlements.single()
+        assertTrue(deferred.includesWinnerDetails)
+        assertEquals(listOf(firstWinnerId), deferred.winners.map { it.playerId })
+        assertEquals(first.settlement.ranking, deferred.ranking)
+
+        fixtures.gameRepo.updateGame(gameId) { game ->
+            val state = game!!.tableState
+            val updated = state.players.map { player ->
+                if (player.id == secondWinnerId) {
+                    val tiles = daisangenTiles.map { FakeIdentifiedTileFactory.create(it) }
+                    player.copy(hand = Hand(tiles = tiles, lastDrawn = FakeIdentifiedTileFactory.create(Tile.Honor.Red)))
+                } else {
+                    player
+                }
+            }
+            game.copy(tableState = state.copy(players = updated, turnPhase = TurnPhase.AwaitingAction)) to Unit
+        }
+        fixtures.coordinator.dispatchThenDrive(gameId, secondWinnerId, GameCommand.Tsumo)
+
+        val last = fixtures.presentationPublisher.getPublishedWinPresentations(gameId).last()
+        assertFalse(last.roundContinues)
+        assertEquals(listOf(deferred.copy(includesScoreRanking = false, winnerTotal = 2)), last.earlierWinSettlements)
+        assertTrue(last.settlement.includesWinnerDetails)
+        assertEquals(deferred.ranking.players.map { it.previousScore }, last.settlement.ranking.players.map { it.previousScore })
+        assertEquals(listOf(secondWinnerId), last.settlement.winners.map { it.playerId })
+    }
+
+    /**
+     * 胡牌時牌牆已摸不到下一張牌：
+     *
+     * - 這次只呈現胡牌演出，結算存進對局，即使規則要求當下列出贏家詳情。
+     * - 下一位摸牌時牌牆摸完，本局結束的結算先列出存下的結算的贏家詳情，排行從本局開始合計。
+     */
+    @Test
+    fun `test a continuing win on the last tile leaves its settlement to the round end`() = runTest {
+        val winnerId = Uuid.random()
+        val otherId = Uuid.random()
+        val fixtures = continuingWinFixtures(
+            winnerId = winnerId,
+            otherId = otherId,
+            winningTile = FakeIdentifiedTileFactory.create(Tile.Honor.Red),
+            settlementDetail = ContinuingWinSettlementDetail.WINNER_DETAILS,
+        )
+        fixtures.gameRepo.updateGame(gameId) { game ->
+            val state = game!!.tableState
+            val reservedIds = state.reservedWallTiles.mapTo(mutableSetOf()) { it.id }
+            game.copy(tableState = state.copy(tileWall = TileWall(emptyList()), physicalWallLayout = state.physicalWallLayout?.retainOnly(reservedIds))) to Unit
+        }
+
+        assertTrue(fixtures.coordinator.dispatchThenDrive(gameId, winnerId, GameCommand.Tsumo) is Outcome.Success)
+
+        val published = fixtures.presentationPublisher.getPublishedWinPresentations(gameId).single()
+        assertTrue(published.roundContinues)
+        assertTrue(published.settlementAtRoundEnd, "The last tile leaves nothing to draw, so the settlement waits for the round end.")
+        val deferred = assertNotNull(fixtures.gameRepo.getGame(gameId)).deferredWinSettlements.single()
+        assertTrue(deferred.includesWinnerDetails)
+        assertEquals(listOf(winnerId), deferred.winners.map { it.playerId })
+
+        assertWallExhausted(fixtures, gameId) { fixtures.coordinator.dispatchThenDrive(gameId, otherId, GameCommand.Draw) }
+
+        val draw = assertNotNull(fixtures.presentationPublisher.getPublishedExhaustiveDrawSettlement(gameId))
+        assertTrue(draw.afterWins)
+        assertEquals(listOf(deferred.copy(includesScoreRanking = false)), draw.earlierWinSettlements)
+        assertEquals(
+            expected = deferred.ranking.players.map { it.previousScore },
+            actual = draw.players.map { it.ranking.previousScore },
+            message = "The draw ranking counts from the start of the round.",
+        )
+    }
+
+    /** 規則回報不倒牌時，自摸也不倒牌，結算不列贏家的手牌，贏家身上記下演出之後的擺法。 */
+    @Test
+    fun `test continuing win without reveal keeps the winner hand standing`() = runTest {
+        val winnerId = Uuid.random()
+        val fixtures = runContinuingWinTsumo(
+            winnerId = winnerId,
+            otherId = Uuid.random(),
+            winningTile = FakeIdentifiedTileFactory.create(Tile.Honor.Red),
+            settlementDetail = ContinuingWinSettlementDetail.WINNER_DETAILS,
+            revealsWinnerHands = false,
+        )
+
+        val published = fixtures.presentationPublisher.getPublishedWinPresentations(gameId).single()
+        assertFalse(published.celebration.revealsWinnerHands)
+        assertTrue(published.settlement.winners.all { it.standingTileIds.isEmpty() && it.melds.isEmpty() })
+        val winner = fixtures.gameRepo.getTableState(gameId)!!.players.single { it.id == winnerId }
+        assertNotNull(winner.components[BuiltInPlayerComponents.WINNER_HAND])
+    }
+
+    /** 胡牌當下不倒牌、結算留到本局結束的胡牌，到時候的結算仍列出贏家胡牌當下的手牌。 */
+    @Test
+    fun `test a win settled at the round end lists the winner hand even without a reveal`() = runTest {
+        val fixtures = runContinuingWinTsumo(
+            winnerId = Uuid.random(),
+            otherId = Uuid.random(),
+            winningTile = FakeIdentifiedTileFactory.create(Tile.Honor.Red),
+            settlementDetail = ContinuingWinSettlementDetail.DETAILS_AT_ROUND_END,
+            revealsWinnerHands = false,
+        )
+
+        val published = fixtures.presentationPublisher.getPublishedWinPresentations(gameId).single()
+        assertFalse(published.celebration.revealsWinnerHands, "The table still keeps the winner hand standing.")
+        val deferred = assertNotNull(fixtures.gameRepo.getGame(gameId)).deferredWinSettlements.single()
+        assertTrue(deferred.winners.all { it.standingTileIds.isNotEmpty() })
+    }
+
     // 234m 567m 234p 567p 5s（斷么九，13 張立牌）——一般役，**不是**役滿，因此不會有 showcase cue。
     private val tanyaoTiles = listOf(
         Tile.Numeric(Tile.Suit.Character, 2), Tile.Numeric(Tile.Suit.Character, 3), Tile.Numeric(Tile.Suit.Character, 4),
@@ -2825,11 +2956,15 @@ class GameFlowCoordinatorTest {
      * 每次胡牌都判定本局繼續的續局 registry：本次贏家完成，輪到第一位仍在局中的其他玩家。
      *
      * @param settlementDetail 結算要求保留的明細範圍。
+     * @param revealsWinnerHands 回報的胡牌當下是否倒牌。
+     * @param endsAfterFirstWin 已有玩家胡過時，下一次胡牌是否結束本局。
      * @param ruleModuleId 套用的規則模組，未提供時為內建日麻模組。
      * @return 已凍結的續局 registry。
      */
     private fun continuingWinRegistry(
         settlementDetail: ContinuingWinSettlementDetail,
+        revealsWinnerHands: Boolean = true,
+        endsAfterFirstWin: Boolean = false,
         ruleModuleId: String = MahjongModuleRegistryImpl().also(::registerBundledRuleModules).getModule(RiichiRuleConfig()).id,
     ): WinRoundContinuationResolverRegistry {
         return WinRoundContinuationResolverRegistry().apply {
@@ -2845,12 +2980,14 @@ class GameFlowCoordinatorTest {
                     ): WinRoundDirective {
                         // 從 context 取本次贏家，讓同一份 registry 能重複用於同一局內的連續胡牌。
                         val settled = context.settledTableState
+                        if (endsAfterFirstWin && settled.finishedPlayerIds.isNotEmpty()) return WinRoundDirective.EndRound
                         val nextActive = settled.players
                             .first { it.id !in context.winnerPlayerIds && settled.isPlayerActive(it.id) }
                         return WinRoundDirective.ContinueRound(
                             newlyFinishedPlayerIds = context.winnerPlayerIds,
                             nextPlayerId = nextActive.id,
                             settlementDetail = settlementDetail,
+                            revealsWinnerHands = revealsWinnerHands,
                         )
                     }
                 },
@@ -2868,6 +3005,8 @@ class GameFlowCoordinatorTest {
      * @param settlementDetail 結算要求保留的明細範圍。
      * @param handTiles 不含和牌張的立牌牌種。
      * @param ruleDecisionResolvers 規則選擇的解析器。預設沒有任何規則選擇。
+     * @param revealsWinnerHands 規則回報的胡牌當下是否倒牌。
+     * @param endsAfterFirstWin 已有玩家胡過時，下一次胡牌是否結束本局。
      * @return 自摸及續局指令套用後的測試環境。
      */
     private suspend fun runContinuingWinTsumo(
@@ -2877,8 +3016,19 @@ class GameFlowCoordinatorTest {
         settlementDetail: ContinuingWinSettlementDetail,
         handTiles: List<Tile> = daisangenTiles,
         ruleDecisionResolvers: RuleDecisionResolverRegistry = RuleDecisionResolverRegistry().apply { freeze() },
+        revealsWinnerHands: Boolean = true,
+        endsAfterFirstWin: Boolean = false,
     ): Fixtures {
-        val fixtures = continuingWinFixtures(winnerId, otherId, winningTile, settlementDetail, handTiles, ruleDecisionResolvers)
+        val fixtures = continuingWinFixtures(
+            winnerId = winnerId,
+            otherId = otherId,
+            winningTile = winningTile,
+            settlementDetail = settlementDetail,
+            handTiles = handTiles,
+            ruleDecisionResolvers = ruleDecisionResolvers,
+            revealsWinnerHands = revealsWinnerHands,
+            endsAfterFirstWin = endsAfterFirstWin,
+        )
         val result = fixtures.coordinator.dispatchThenDrive(gameId, winnerId, GameCommand.Tsumo)
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         return fixtures
@@ -2893,6 +3043,8 @@ class GameFlowCoordinatorTest {
      * @param settlementDetail 結算要求保留的明細範圍。
      * @param handTiles 不含和牌張的立牌牌種。
      * @param ruleDecisionResolvers 規則選擇的解析器。預設沒有任何規則選擇。
+     * @param revealsWinnerHands 規則回報的胡牌當下是否倒牌。
+     * @param endsAfterFirstWin 已有玩家胡過時，下一次胡牌是否結束本局。
      * @return 輪到 [winnerId] 自摸的測試環境。
      */
     private fun continuingWinFixtures(
@@ -2902,8 +3054,17 @@ class GameFlowCoordinatorTest {
         settlementDetail: ContinuingWinSettlementDetail,
         handTiles: List<Tile> = daisangenTiles,
         ruleDecisionResolvers: RuleDecisionResolverRegistry = RuleDecisionResolverRegistry().apply { freeze() },
+        revealsWinnerHands: Boolean = true,
+        endsAfterFirstWin: Boolean = false,
     ): Fixtures {
-        val fixtures = Fixtures(winRoundContinuationResolverRegistry = continuingWinRegistry(settlementDetail), ruleDecisionResolvers = ruleDecisionResolvers)
+        val fixtures = Fixtures(
+            winRoundContinuationResolverRegistry = continuingWinRegistry(
+                settlementDetail = settlementDetail,
+                revealsWinnerHands = revealsWinnerHands,
+                endsAfterFirstWin = endsAfterFirstWin,
+            ),
+            ruleDecisionResolvers = ruleDecisionResolvers,
+        )
         val winner = FakeMahjongPlayerFactory.create(
             id = winnerId,
             initialSeat = Wind.EAST,

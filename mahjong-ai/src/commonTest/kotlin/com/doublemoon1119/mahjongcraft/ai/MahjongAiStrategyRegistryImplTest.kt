@@ -20,6 +20,7 @@ class MahjongAiStrategyRegistryImplTest {
         moduleRegistry = MahjongModuleRegistryImpl(),
         extensionActionRegistry = extensionActionRegistry,
         opponentModelRegistry = OpponentModelRegistry(),
+        ruleDecisionAiRegistry = RuleDecisionAiRegistry(),
     )
 
     /**

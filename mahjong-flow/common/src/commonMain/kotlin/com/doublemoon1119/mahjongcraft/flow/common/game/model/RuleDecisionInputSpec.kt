@@ -39,16 +39,23 @@ sealed interface RuleDecisionInputSpec {
      * @property eligibleTileIds 可選取的牌張識別碼集合。
      * @property minCount 最少選取張數。
      * @property maxCount 最多選取張數。不可少於最少張數或超過可選牌張數。
+     * @property groupByTileId 每張可選牌所屬的組別，例如花色。
+     * - 空的時候沒有組別限制。
+     * - 不是空的時候每張可選牌都要有組別，一次選取的牌必須全部同組。
      */
     data class TileSelection(
         val eligibleTileIds: Set<Uuid>,
         val minCount: Int,
         val maxCount: Int,
+        val groupByTileId: Map<Uuid, String> = emptyMap(),
     ) : RuleDecisionInputSpec {
         init {
             require(minCount >= 0) { "Minimum tile selection count must not be negative" }
             require(maxCount >= minCount) { "Maximum tile selection count must not be less than minimum" }
             require(maxCount <= eligibleTileIds.size) { "Maximum tile selection count exceeds eligible tiles" }
+            require(groupByTileId.isEmpty() || groupByTileId.keys == eligibleTileIds) {
+                "Tile selection groups must cover exactly the eligible tiles"
+            }
         }
     }
 }

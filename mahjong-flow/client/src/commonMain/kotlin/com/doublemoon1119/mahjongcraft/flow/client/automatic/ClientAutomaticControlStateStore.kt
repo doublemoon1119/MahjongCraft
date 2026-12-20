@@ -59,8 +59,8 @@ class ClientAutomaticControlStateStore {
     /**
      * 套用觀察者視圖帶來的權威快照。
      *
-     * 同一桌同一場只接受較新的 revision。不同桌或不同場代表新的生命週期，取代舊快照並丟棄不屬於它的等待中請求，
-     * 即使 revision 較小也一樣。
+     * 同一桌同一場只接受較新的 revision，或 revision 相同但規則強制打開的控制改變的快照（例如和牌後被鎖住）。
+     * 不同桌或不同場代表新的生命週期，取代舊快照並丟棄不屬於它的等待中請求，即使 revision 較小也一樣。
      * 回傳值表示快照是否真的改變了 store。
      *
      * @param snapshot 新收到的權威快照。
@@ -68,9 +68,7 @@ class ClientAutomaticControlStateStore {
      */
     fun applySnapshot(snapshot: PlayerAutomaticControlSnapshot): Boolean {
         val previous = currentSnapshot
-        if (previous != null && previous.isSameMatch(snapshot) && snapshot.revision <= previous.revision) {
-            return false
-        }
+        if (previous != null && previous.isSameMatch(snapshot) && !snapshot.supersedes(previous)) return false
         val pending = currentPendingRequest
         if (pending != null && (pending.gameId != snapshot.gameId || pending.matchId != snapshot.matchId)) currentPendingRequest = null
         currentSnapshot = snapshot
@@ -79,14 +77,15 @@ class ClientAutomaticControlStateStore {
     }
 
     /**
-     * 套用請求回覆附帶的權威快照。只在它與目前快照屬於同一桌同一場、而且 revision 較新時套用；生命週期只由觀察者視圖切換。
+     * 套用請求回覆附帶的權威快照。只在它與目前快照屬於同一桌同一場、而且較新時套用（見 [applySnapshot]）；
+     * 生命週期只由觀察者視圖切換。
      *
      * @param snapshot 回覆附帶的快照。
      * @return 快照被接受並更新暫存狀態時為 true。
      */
     fun applyReplySnapshot(snapshot: PlayerAutomaticControlSnapshot): Boolean {
         val previous = currentSnapshot ?: return false
-        if (!previous.isSameMatch(snapshot) || snapshot.revision <= previous.revision) return false
+        if (!previous.isSameMatch(snapshot) || !snapshot.supersedes(previous)) return false
         currentSnapshot = snapshot
         notificationRevision += 1L
         return true
@@ -132,3 +131,11 @@ class ClientAutomaticControlStateStore {
     /** 兩份快照是否屬於同一桌的同一場。 */
     private fun PlayerAutomaticControlSnapshot.isSameMatch(other: PlayerAutomaticControlSnapshot): Boolean = gameId == other.gameId && matchId == other.matchId
 }
+
+/**
+ * 同一場的快照是否比 [previous] 新：revision 較大，或 revision 相同但規則強制打開的控制不同。
+ *
+ * @param previous 目前採用的快照。
+ * @return 應取代 [previous] 時為 true。
+ */
+internal fun PlayerAutomaticControlSnapshot.supersedes(previous: PlayerAutomaticControlSnapshot): Boolean = revision > previous.revision || (revision == previous.revision && forcedControlIds != previous.forcedControlIds)

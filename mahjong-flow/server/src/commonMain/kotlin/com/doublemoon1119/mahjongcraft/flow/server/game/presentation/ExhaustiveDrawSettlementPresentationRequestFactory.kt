@@ -4,12 +4,16 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawHand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPlayerPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPlayer
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.concludedDrawOutcome
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.roundRanksByPlayer
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInExhaustiveDrawSettlementStatusIds
 import com.doublemoon1119.mahjongcraft.logic.base.platform.PublicHandOrder
 import com.doublemoon1119.mahjongcraft.logic.base.toValue
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.RevealedHandSettlement
+import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
+import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid
 
@@ -33,7 +37,7 @@ object ExhaustiveDrawSettlementPresentationRequestFactory {
     }
 
     /**
-     * 依結算前後桌況及規則公開結果建立 request。
+     * 依結算前後桌況及規則公開結果建立 request。本局較早有人胡牌時，排行與收付改成整局合計，見 [RoundEndScoreTotal]。
      *
      * [tenpaiPlayerIds] 為 null 時不顯示聽牌／未聽狀態：途中流局，或一般荒牌流局有玩家收下供託時。[aiPlayerIds] 為由 AI 操控的玩家。
      *
@@ -44,6 +48,9 @@ object ExhaustiveDrawSettlementPresentationRequestFactory {
      * @param reasonId 結束本局的原因 ID，例如規則的流局原因 ID 或強制結束本局的結果 ID。
      * @param tenpaiPlayerIds 一般荒牌流局的聽牌玩家。途中流局，或有玩家收下供託而不顯示聽牌狀態時為 null。
      * @param revealedHands 規則判定可公開的手牌結算資料。
+     * @param earlierWinSettlements 本局的胡牌留到本局結束才列出的完整結算，依胡牌先後排列。
+     * @param statusIdsByPlayerId 規則自訂的玩家結算狀態，取代依聽牌判定的狀態。
+     * @param paymentReasonsByPlayerId 各玩家因各原因收付的分數，依規則的結算順序排列。
      * @return 供後續發布的流局結算資料。
      */
     fun create(
@@ -54,14 +61,19 @@ object ExhaustiveDrawSettlementPresentationRequestFactory {
         reasonId: String,
         tenpaiPlayerIds: Set<Uuid>?,
         revealedHands: List<RevealedHandSettlement>,
+        earlierWinSettlements: List<WinSettlementPresentationRequest>,
+        statusIdsByPlayerId: Map<Uuid, String> = emptyMap(),
+        paymentReasonsByPlayerId: Map<Uuid, List<SettlementPaymentReason>> = emptyMap(),
     ): ExhaustiveDrawSettlementPresentationRequest {
         val previousRanks = roundRanksByPlayer(previousState, module)
         val currentRanks = roundRanksByPlayer(currentState, module)
         val revealedByPlayer = revealedHands.associateBy { it.playerId }
         val revealingPlayerIds = revealedHandPlayerIds(currentState, revealedHands)
 
-        return ExhaustiveDrawSettlementPresentationRequest(
+        val request = ExhaustiveDrawSettlementPresentationRequest(
             reasonId = reasonId,
+            afterWins = currentState.concludedDrawOutcome()?.classification == RoundCompletionClassification.WALL_EXHAUSTED_AFTER_WINS,
+            earlierWinSettlements = earlierWinSettlements,
             players = currentState.players.mapIndexed { seatIndex, player ->
                 val previousPlayer = previousState.players.first { it.id == player.id }
                 val reveal = revealedByPlayer[player.id]
@@ -115,6 +127,7 @@ object ExhaustiveDrawSettlementPresentationRequestFactory {
                     },
                     statusId = when {
                         isFinished -> null
+                        player.id in statusIdsByPlayerId -> statusIdsByPlayerId.getValue(player.id)
                         tenpaiPlayerIds != null && player.id in tenpaiPlayerIds && reveal != null ->
                             BuiltInExhaustiveDrawSettlementStatusIds.TENPAI
                         tenpaiPlayerIds != null && player.id !in tenpaiPlayerIds ->
@@ -122,8 +135,10 @@ object ExhaustiveDrawSettlementPresentationRequestFactory {
                         reveal != null -> BuiltInExhaustiveDrawSettlementStatusIds.DRAW_DECLARATION
                         else -> null
                     },
+                    paymentReasons = paymentReasonsByPlayerId[player.id].orEmpty(),
                 )
             },
         )
+        return RoundEndScoreTotal.ofDraw(request, module.settlementPaymentReasonIds)
     }
 }

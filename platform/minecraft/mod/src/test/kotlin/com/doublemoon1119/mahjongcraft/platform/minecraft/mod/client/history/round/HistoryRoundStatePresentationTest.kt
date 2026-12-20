@@ -298,8 +298,10 @@ class HistoryRoundStatePresentationTest {
                 nextDealerSeat = null,
                 scoreChangesBySeat = emptyMap(),
                 winnerDetails = it,
-                hasEarlierWinSettlement = false,
+                earlierWinnerSeats = emptyList(),
                 winningTile = null,
+                settlementStatusIdsBySeat = emptyMap(),
+                paymentReasonsBySeat = emptyMap(),
             )
         },
         wallPlacements = null,

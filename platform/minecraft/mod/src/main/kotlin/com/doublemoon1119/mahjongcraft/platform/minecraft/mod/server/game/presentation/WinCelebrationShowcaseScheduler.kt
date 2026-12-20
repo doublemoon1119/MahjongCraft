@@ -192,7 +192,7 @@ class WinCelebrationShowcaseScheduler(
             .map { ShowcaseSoundSnapshot(it.soundId, it.tickOffset, it.volume, it.pitch) }
         val stage = WinCelebrationShowcaseEntity(type = ModEntities.winCelebrationShowcase, world = world).apply {
             bindPresentation(presentationKey)
-            configure(tableId, startGameTime, endGameTime, Random.nextLong(), winningTileSnapshot, snapshots, extraSounds)
+            configure(tableId, startGameTime, endGameTime, Random.nextLong(), winningTile.tileScale, winningTileSnapshot, snapshots, extraSounds)
             moveTo(stagePlacement.x, stagePlacement.y, stagePlacement.z, stagePlacement.yaw, 0.0f)
         }
         if (!spawnGateway.spawn(world, stage, "win-celebration-showcase", tableId)) return null

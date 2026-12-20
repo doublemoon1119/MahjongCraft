@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.releaseWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.stepHeldWorldUntil
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.overheadScreenshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.seatedScreenshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.presentation.SavedTablePresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.presentation.checkReloadedTablePresentationsNeverShown
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.presentation.clientTablePresentation
@@ -29,7 +30,7 @@ import kotlin.uuid.Uuid
 /**
  * 依序觸發和牌、結算等演出的 debug 預覽並截圖。
  *
- * - 播到固定的畫面時，從上方對準預覽截圖。
+ * - 播到固定的畫面時截圖：結算面板從坐在桌邊的眼睛高度拍，和牌與展示的牌從上方俯視。
  * - 觸發前先停住世界（見 [holdWorld]）：預覽在停住時生成，用戶端看到它們之前不會播完；之後放行到觸發後第
  *   [Presentation.captureTicks] 刻再停住截圖。加速與原速都在同一個遊戲時間截圖。
  * - 截圖之後仍停住，檢查載入的複本（見 [checkReloadedPresentations]）：它們和預覽一起到期，所以世界一刻一刻推進（見
@@ -124,9 +125,14 @@ internal object AutotestPresentationsStep : AutotestStep {
         if (!context.advanceHeldWorldTo("presentation ${presentation.name}", triggeredAt + presentation.captureTicks)) return false
         val positions = context.modEntityPositions().filterKeys { it !in before }.values
         if (!context.check("Presentation ${presentation.name} is still showing at the capture time", positions.isNotEmpty())) return false
-        // 預覽依玩家的位置擺放，鏡頭對準預覽實體範圍的中心。
-        val center = Vec3(positions.map { it.x }.average(), positions.minOf { it.y }, positions.map { it.z }.average())
-        context.overheadScreenshot("presentation-${presentation.name}", center)
+        // 預覽依玩家的位置擺放，鏡頭對準預覽實體範圍的中心。結算面板在最高的實體上方，其他實體（例如攤開的手牌）在桌面。
+        val x = positions.map { it.x }.average()
+        val z = positions.map { it.z }.average()
+        if (presentation.seated) {
+            context.seatedScreenshot("presentation-${presentation.name}", Vec3(x, positions.maxOf { it.y }, z))
+        } else {
+            context.overheadScreenshot("presentation-${presentation.name}", Vec3(x, positions.minOf { it.y }, z))
+        }
         return true
     }
 
@@ -207,15 +213,28 @@ internal object AutotestPresentationsStep : AutotestStep {
      * @property name 截圖與檢查使用的名稱。
      * @property command 不含開頭斜線的指令。
      * @property captureTicks 觸發後到截圖的遊戲刻數，對應想看的畫面。
+     * @property seated 從坐在桌邊的眼睛高度截圖，用於直立的結算面板；否則從上方俯視，用於擺在桌上的牌。
      */
-    private data class Presentation(val name: String, val command: String, val captureTicks: Int)
+    private data class Presentation(val name: String, val command: String, val captureTicks: Int, val seated: Boolean = true)
 
     /** 依序觸發的預覽。 */
     private val PRESENTATIONS = listOf(
-        Presentation(name = "win-tsumo", command = "mahjongcraft debug win tsumo", captureTicks = 50),
-        Presentation(name = "showcase-ron", command = "mahjongcraft debug showcase ron", captureTicks = 160),
+        Presentation(name = "win-tsumo", command = "mahjongcraft debug win tsumo", captureTicks = 50, seated = false),
+        Presentation(name = "showcase-ron", command = "mahjongcraft debug showcase ron", captureTicks = 160, seated = false),
         Presentation(name = "win-settlement", command = "mahjongcraft debug win_settlement riichi tsumo", captureTicks = 160),
-        Presentation(name = "exhaustive-draw", command = "mahjongcraft debug exhaustive_draw_settlement riichi [tenpai=2]", captureTicks = 160),
+        // 排名落定的閃爍之後，名稱下方才展開每位玩家逐筆的收付，截在展開之後。
+        Presentation(name = "win-settlement-ranking", command = "mahjongcraft debug win_settlement riichi tsumo", captureTicks = 300),
+        Presentation(name = "win-settlement-pao", command = "mahjongcraft debug win_settlement riichi pao", captureTicks = 270),
+        Presentation(name = "win-settlement-double-ron", command = "mahjongcraft debug win_settlement riichi ron 2", captureTicks = 470),
+        Presentation(name = "win-settlement-sichuan-tsumo", command = "mahjongcraft debug win_settlement sichuan tsumo", captureTicks = 290),
+        Presentation(name = "win-settlement-sichuan-ron", command = "mahjongcraft debug win_settlement sichuan ron", captureTicks = 290),
+        // 中途胡牌只列分數變化，不展開明細。
+        Presentation(name = "win-settlement-sichuan-continuing", command = "mahjongcraft debug win_settlement sichuan continuing", captureTicks = 25),
+        Presentation(name = "win-settlement-sichuan-round-end-earlier", command = "mahjongcraft debug win_settlement sichuan round_end", captureTicks = 120),
+        Presentation(name = "win-settlement-sichuan-round-end", command = "mahjongcraft debug win_settlement sichuan round_end", captureTicks = 390),
+        Presentation(name = "win-settlement-sichuan-round-end-next-turn", command = "mahjongcraft debug win_settlement sichuan round_end", captureTicks = 450),
+        Presentation(name = "exhaustive-draw", command = "mahjongcraft debug exhaustive_draw_settlement riichi [tenpai=2]", captureTicks = 210),
+        Presentation(name = "exhaustive-draw-sichuan", command = "mahjongcraft debug exhaustive_draw_settlement sichuan", captureTicks = 210),
         Presentation(name = "match-settlement", command = "mahjongcraft debug match_settlement", captureTicks = 160),
     )
 }

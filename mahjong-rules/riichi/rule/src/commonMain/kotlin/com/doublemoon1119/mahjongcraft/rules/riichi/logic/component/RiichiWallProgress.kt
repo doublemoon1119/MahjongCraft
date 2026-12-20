@@ -44,7 +44,7 @@ data class RiichiWallProgress(
         val wanPai = state.reservedWallTiles
 
         // 開局固定公開一組；追加指示牌只依正式公開進度計算，不把等待項目提前視為可見。
-        val indicatorCount = (1 + revealedKanDoraCount).coerceAtMost(5)
+        val indicatorCount = (1 + revealedKanDoraCount).coerceAtMost(MAX_DORA_INDICATOR_COUNT)
 
         val rinshanTileCount = (state.config as? RiichiFamilyRuleConfig)?.rinshanTileCount ?: DEFAULT_RINSHAN_TILE_COUNT
         val completedDraws = completedSupplementalDrawCount + completedNorthDrawCount
@@ -74,6 +74,9 @@ data class RiichiWallProgress(
     companion object {
         /** 桌況規則不是日麻配置時，王牌最前方嶺上牌的張數。比照四人日麻。 */
         internal const val DEFAULT_RINSHAN_TILE_COUNT = 4
+
+        /** 一局最多翻開的寶牌指示牌：開局一張，加上最多四次開槓各一張。 */
+        internal const val MAX_DORA_INDICATOR_COUNT = 5
     }
 }
 

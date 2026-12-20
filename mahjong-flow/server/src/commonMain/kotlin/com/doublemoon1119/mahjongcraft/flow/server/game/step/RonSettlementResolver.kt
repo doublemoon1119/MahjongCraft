@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.SettlementExtrasOccasion
 import com.doublemoon1119.mahjongcraft.logic.module.WinResolutionResult
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
+import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import kotlin.uuid.Uuid
@@ -33,8 +34,13 @@ internal object RonSettlementResolver {
      *
      * @property tableState 榮和結算後的桌況。反應視窗是否清除由呼叫端決定。
      * @property resolutions 各贏家的規則結算結果。
+     * @property extraPaymentReasons 和牌點數以外的收付依原因拆開的結果，見 [SettlementExtrasResolver.Result.paymentReasons]。
      */
-    data class Result(val tableState: TableState, val resolutions: Map<Uuid, WinResolutionResult>)
+    data class Result(
+        val tableState: TableState,
+        val resolutions: Map<Uuid, WinResolutionResult>,
+        val extraPaymentReasons: Map<Uuid, List<SettlementPaymentReason>>,
+    )
 
     /**
      * @param state 目前的桌況（尚未套用本次榮和結算）。
@@ -93,6 +99,7 @@ internal object RonSettlementResolver {
                 turnPhase = TurnPhase.RoundOver(RoundConclusion.Win(winnerIds.toSet())),
             ),
             resolutions = settlements,
+            extraPaymentReasons = extras.paymentReasons,
         )
     }
 }

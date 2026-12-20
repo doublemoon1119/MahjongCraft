@@ -1,6 +1,8 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryDetailValueTypeKeys
+import com.doublemoon1119.mahjongcraft.format.persistence.game.HistoryWinDetailQuantityPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.game.HistoryWinDetailValuePersistenceDto
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
