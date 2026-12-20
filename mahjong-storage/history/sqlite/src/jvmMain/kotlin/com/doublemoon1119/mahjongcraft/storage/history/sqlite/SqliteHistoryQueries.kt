@@ -15,55 +15,9 @@ internal fun SqliteHistoryStore.readSummaryPage(
     cursor: HistorySummaryCursor? = null,
     excludedMatchIds: Set<String> = emptySet(),
 ): HistorySummaryPage = leasedTransaction {
+    val statement = historySummaryPageStatement(limit, cursor, excludedMatchIds)
     val boundedLimit = limit.coerceIn(1, 100)
-    val excluded = excludedMatchIds.joinToString(",") { "?" }
-    val exclusionSql = if (excluded.isEmpty()) "" else "AND match_id NOT IN ($excluded)"
-    val cursorSql = if (cursor == null) {
-        ""
-    } else {
-        "AND (ended_at_epoch_millis > ? OR (ended_at_epoch_millis = ? AND match_id > ?))"
-    }
-    val sql = """
-        WITH terminals AS (
-            SELECT *, ROW_NUMBER() OVER (PARTITION BY match_id ORDER BY ended_at_epoch_millis DESC, table_id ASC) AS row_rank
-            FROM history_terminal
-        ), candidates AS (
-            SELECT m.match_id, 'COMPLETED' AS state, m.started_at_epoch_millis,
-                m.ended_at_epoch_millis, m.rule_id, m.table_id, m.dimension_id
-            FROM history_match m
-            JOIN history_replay r ON r.match_id = m.match_id
-            WHERE m.status = 'COMPLETED' AND m.ended_at_epoch_millis IS NOT NULL
-                AND NOT EXISTS (SELECT 1 FROM history_tombstone z WHERE z.match_id = m.match_id)
-            UNION ALL
-            SELECT t.match_id, 'PARTIAL', m.started_at_epoch_millis,
-                COALESCE(m.ended_at_epoch_millis, t.ended_at_epoch_millis),
-                m.rule_id, COALESCE(m.table_id, t.table_id), m.dimension_id
-            FROM terminals t
-            LEFT JOIN history_match m ON m.match_id = t.match_id
-            WHERE t.row_rank = 1
-                AND NOT EXISTS (SELECT 1 FROM history_replay r JOIN history_match c ON c.match_id = r.match_id
-                    WHERE r.match_id = t.match_id AND c.status = 'COMPLETED' AND c.ended_at_epoch_millis IS NOT NULL)
-                AND (EXISTS (SELECT 1 FROM history_terminal i WHERE i.match_id = t.match_id AND i.completed = 0)
-                    OR EXISTS (SELECT 1 FROM history_gap g WHERE g.match_id = t.match_id)
-                    OR EXISTS (SELECT 1 FROM history_recording_stop s WHERE s.match_id = t.match_id))
-                AND NOT EXISTS (SELECT 1 FROM history_tombstone z WHERE z.match_id = t.match_id)
-        )
-        SELECT match_id, state, started_at_epoch_millis, ended_at_epoch_millis, rule_id, table_id, dimension_id
-        FROM candidates
-        WHERE 1 = 1 $exclusionSql $cursorSql
-        ORDER BY ended_at_epoch_millis ASC, match_id ASC
-        LIMIT ${boundedLimit + 1}
-    """.trimIndent()
-    val arguments = excludedMatchIds.map(HistorySqlArgument::Text) + if (cursor == null) {
-        emptyList()
-    } else {
-        listOf(
-            HistorySqlArgument.Integer(cursor.endedAtEpochMillis),
-            HistorySqlArgument.Integer(cursor.endedAtEpochMillis),
-            HistorySqlArgument.Text(cursor.matchId),
-        )
-    }
-    val rows = selectDynamic(sql, arguments) { row ->
+    val rows = selectDynamic(statement) { row ->
         HistoryStoredMatchSummary(
             matchId = checkNotNull(row.getString(0)),
             state = HistoryStoredMatchState.valueOf(checkNotNull(row.getString(1))),
@@ -108,203 +62,10 @@ fun SqliteHistoryStore.readHistoryQueryPage(query: SqliteHistoryQuery): SqliteHi
  * @return 有界 keyset 摘要頁。
  */
 private fun SqliteHistoryStore.readHistoryQueryPageInTransaction(query: SqliteHistoryQuery): SqliteHistoryQueryPage {
-    require(query.pageSize in 1..50) { "History query page size is out of range" }
-    val arguments = mutableListOf<HistorySqlArgument>()
-
-    /**
-     * 將識別碼作為參數綁定，不將外部字串插入 SQL。
-     *
-     * @param value 識別碼或穩定狀態字串。
-     */
-    fun bindString(value: String) {
-        arguments += HistorySqlArgument.Text(value)
-    }
-
-    /**
-     * 將時間與游標值作為參數綁定。
-     *
-     * @param value 時間或排序界限。
-     */
-    fun bindLong(value: Long) {
-        arguments += HistorySqlArgument.Integer(value)
-    }
-
-    /**
-     * 將名次界限作為參數綁定。
-     *
-     * @param value 名次界限。
-     */
-    fun bindInt(value: Int) {
-        arguments += HistorySqlArgument.Integer(value.toLong())
-    }
-    val endedExpression = "COALESCE(m.ended_at_epoch_millis, (SELECT MAX(t.ended_at_epoch_millis) FROM history_terminal t WHERE t.match_id = m.match_id))"
-    val durationExpression = "CASE WHEN $endedExpression IS NULL OR m.started_at_epoch_millis IS NULL OR $endedExpression < m.started_at_epoch_millis THEN NULL ELSE $endedExpression - m.started_at_epoch_millis END"
-    val outcomeExpression = "CASE WHEN (m.status = 'COMPLETED' AND EXISTS (SELECT 1 FROM history_replay r WHERE r.match_id = m.match_id)) OR EXISTS (SELECT 1 FROM history_terminal t WHERE t.match_id = m.match_id AND t.completed = 1) THEN 'COMPLETED' WHEN EXISTS (SELECT 1 FROM history_terminal t WHERE t.match_id = m.match_id AND t.completed = 0) THEN 'INTERRUPTED' ELSE NULL END"
-    val conditions = mutableListOf<String>()
-    conditions += "NOT EXISTS (SELECT 1 FROM history_tombstone z WHERE z.match_id = m.match_id)"
-    if (!query.includeAll) {
-        conditions += "EXISTS (SELECT 1 FROM history_participant member WHERE member.match_id = m.match_id)"
-    }
-    conditions += "((m.status = 'COMPLETED' AND m.ended_at_epoch_millis IS NOT NULL AND EXISTS (SELECT 1 FROM history_replay r WHERE r.match_id = m.match_id)) OR EXISTS (SELECT 1 FROM history_terminal t WHERE t.match_id = m.match_id))"
-    query.excludedMatchIds.takeIf { it.isNotEmpty() }?.let { ids ->
-        conditions += "m.match_id NOT IN (${ids.joinToString(",") { "?" }})"
-        ids.forEach(::bindString)
-    }
-    query.matchId?.let {
-        conditions += "m.match_id = ?"
-        bindString(it)
-    }
-    query.participantIds?.let { participantIds ->
-        if (participantIds.isEmpty()) {
-            conditions += "1 = 0"
-        } else {
-            conditions += "EXISTS (SELECT 1 FROM history_participant named WHERE named.match_id = m.match_id AND named.player_id IN (${participantIds.joinToString(",") { "?" }}))"
-            participantIds.forEach(::bindString)
-        }
-    }
-    if (!query.includeAll) {
-        val playerId = query.playerId ?: error("Own history query requires a player ID")
-        conditions += "EXISTS (SELECT 1 FROM history_participant owner WHERE owner.match_id = m.match_id AND owner.player_id = ?)"
-        bindString(playerId)
-    }
-    query.ruleId?.let {
-        conditions += "m.rule_id = ?"
-        bindString(it)
-    }
-    query.outcome?.let {
-        conditions += "($outcomeExpression) = ?"
-        bindString(if (it == SqliteHistoryOutcomeFilter.NORMAL_COMPLETED) "COMPLETED" else "INTERRUPTED")
-    }
-    query.aiFilter?.let {
-        conditions += if (it == SqliteHistoryAiFilter.CONTAINS_AI) {
-            "EXISTS (SELECT 1 FROM history_participant ai WHERE ai.match_id = m.match_id AND ai.ai_strategy_id IS NOT NULL)"
-        } else {
-            // 部分索引不能證明已列出所有參與者，因此不能由未見 AI 推論整場沒有 AI。
-            "EXISTS (SELECT 1 FROM history_replay complete WHERE complete.match_id = m.match_id) AND " +
-                "EXISTS (SELECT 1 FROM history_participant known WHERE known.match_id = m.match_id) AND " +
-                "NOT EXISTS (SELECT 1 FROM history_participant ai WHERE ai.match_id = m.match_id AND ai.ai_strategy_id IS NOT NULL)"
-        }
-    }
-    query.integrityFilter?.let {
-        conditions += if (it == SqliteHistoryIntegrityFilter.COMPLETE) {
-            "EXISTS (SELECT 1 FROM history_replay r WHERE r.match_id = m.match_id)"
-        } else {
-            "NOT EXISTS (SELECT 1 FROM history_replay r WHERE r.match_id = m.match_id)"
-        }
-    }
-    query.endedAtLowerInclusive?.let {
-        conditions += "$endedExpression >= ?"
-        bindLong(it)
-    }
-    query.endedAtUpperExclusive?.let {
-        conditions += "$endedExpression < ?"
-        bindLong(it)
-    }
-    val resultJoin = "LEFT JOIN history_participant_result opr ON opr.match_id = m.match_id AND opr.seat_index = owner.seat_index"
-    val ownRank = "opr.final_rank"
-    val ownScore = "opr.final_score"
-    query.minimumRank?.let {
-        conditions += "$ownRank >= ?"
-        bindInt(it)
-    }
-    query.maximumRank?.let {
-        conditions += "$ownRank <= ?"
-        bindInt(it)
-    }
-    val sortExpression = when (query.sortField) {
-        SqliteHistorySortField.ENDED_AT -> endedExpression
-        SqliteHistorySortField.DURATION -> durationExpression
-        SqliteHistorySortField.OWN_RANK -> ownRank
-        SqliteHistorySortField.OWN_SCORE -> ownScore
-    }
-    val filterConditions = conditions.toList()
-    val filterArguments = arguments.toList()
-    val backward = query.direction == SqliteHistoryPageDirection.BEFORE
-    val ascending = query.sortDirection == SqliteHistorySortDirection.ASC
-
-    /**
-     * 建立游標一側的條件。讀頁與計算第一筆的位置共用相同的排序比較。
-     *
-     * @param cursor 排序值及對局 ID。
-     * @param before 是否篩選顯示順序中在游標之前的列。
-     * @return 條件與其參數。
-     */
-    fun cursorPredicate(cursor: SqliteHistoryCursor, before: Boolean): Pair<String, List<HistorySqlArgument>> {
-        require(cursor.nullBucket == (cursor.sortValue == null)) { "History cursor null bucket does not match sort value" }
-        val matchId = HistorySqlArgument.Text(cursor.matchId)
-        val value = cursor.sortValue
-        if (value == null) {
-            val condition = if (before) "($sortExpression IS NOT NULL OR m.match_id < ?)" else "($sortExpression IS NULL AND m.match_id > ?)"
-            return condition to listOf(matchId)
-        }
-        val comparator = if (ascending != before) ">" else "<"
-        val idComparator = if (before) "<" else ">"
-        val comparison = "$sortExpression $comparator ? OR ($sortExpression = ? AND m.match_id $idComparator ?)"
-        val condition = if (before) "($sortExpression IS NOT NULL AND ($comparison))" else "($sortExpression IS NULL OR $comparison)"
-        val sortValue = HistorySqlArgument.Integer(value)
-        return condition to listOf(sortValue, sortValue, matchId)
-    }
-    query.cursor?.let { cursor ->
-        val (predicate, bindings) = cursorPredicate(cursor, before = backward)
-        conditions += predicate
-        arguments += bindings
-    }
-    val nullOrder = "CASE WHEN $sortExpression IS NULL THEN 1 ELSE 0 END ${if (backward) "DESC" else "ASC"}"
-    val valueOrder = "$sortExpression ${if (ascending != backward) "ASC" else "DESC"}"
-    val idOrder = "m.match_id ${if (backward) "DESC" else "ASC"}"
-    val source = """
-        FROM (
-            SELECT match_id, table_id, rule_id, dimension_id, status,
-                started_at_epoch_millis, ended_at_epoch_millis
-            FROM history_match
-            UNION ALL
-            SELECT t.match_id, MIN(t.table_id) AS table_id, NULL AS rule_id, NULL AS dimension_id,
-                CASE WHEN MAX(t.completed) = 1 THEN 'COMPLETED' ELSE 'INTERRUPTED' END AS status,
-                NULL AS started_at_epoch_millis, MAX(t.ended_at_epoch_millis) AS ended_at_epoch_millis
-            FROM history_terminal t
-            WHERE NOT EXISTS (SELECT 1 FROM history_match existing WHERE existing.match_id = t.match_id)
-            GROUP BY t.match_id
-        ) m
-        LEFT JOIN history_participant owner ON owner.match_id = m.match_id
-            ${if (query.includeAll) "AND owner.seat_index = (SELECT MIN(seat_index) FROM history_participant first_owner WHERE first_owner.match_id = m.match_id)" else "AND owner.player_id = ?"}
-        $resultJoin
-    """.trimIndent()
-    val ownerArguments = if (query.includeAll) {
-        emptyList()
-    } else {
-        listOf(HistorySqlArgument.Text(query.playerId ?: error("Own history query requires a player ID")))
-    }
-
-    /**
-     * 計算這次資料庫交易中符合篩選及額外位置條件的筆數。
-     *
-     * @param extraPredicate 選擇性的位置條件與參數。
-     * @return 符合條件的筆數。
-     */
-    fun countMatching(extraPredicate: Pair<String, List<HistorySqlArgument>>? = null): Int {
-        val predicates = filterConditions + listOfNotNull(extraPredicate?.first)
-        return selectDynamic(
-            sql = "SELECT COUNT(*) AS total $source WHERE ${predicates.joinToString(" AND ")}",
-            arguments = ownerArguments + filterArguments + extraPredicate?.second.orEmpty(),
-        ) { row -> checkNotNull(row.getLong(0)).toStoredInt() }.single()
-    }
-    val totalCount = countMatching()
-    val sql = """
-        SELECT m.match_id, m.table_id, m.status, m.started_at_epoch_millis, m.ended_at_epoch_millis, m.rule_id,
-            $endedExpression AS ended_value,
-            $sortExpression AS sort_value,
-            $durationExpression AS duration_value,
-            $ownRank AS own_rank, $ownScore AS own_score,
-            CASE WHEN EXISTS (SELECT 1 FROM history_replay r WHERE r.match_id = m.match_id)
-                THEN 'COMPLETE' ELSE 'INCOMPLETE' END AS integrity,
-            $outcomeExpression AS outcome,
-            owner.player_id AS owner_player_id, owner.seat_index AS owner_seat_index
-        $source
-        WHERE ${conditions.joinToString(" AND ")}
-        ORDER BY $nullOrder, $valueOrder, $idOrder
-        LIMIT ${query.pageSize}
-    """.trimIndent()
-    val rows = selectDynamic(sql, ownerArguments + arguments) { row ->
+    val statements = HistoryListStatements(query)
+    val backward = statements.backward
+    val totalCount = countMatching(statements.count())
+    val rows = selectDynamic(statements.page()) { row ->
         SqliteHistoryQueryEntry(
             matchId = checkNotNull(row.getString(0)),
             tableId = checkNotNull(row.getString(1)),
@@ -354,7 +115,7 @@ private fun SqliteHistoryStore.readHistoryQueryPageInTransaction(query: SqliteHi
     val firstEntryIndex = when {
         entries.isEmpty() -> 0
         query.cursor == null -> if (backward) totalCount - entries.size + 1 else 1
-        else -> countMatching(cursorPredicate(positionOf(entries.first()), before = true)) + 1
+        else -> countMatching(statements.count(statements.cursorPredicate(positionOf(entries.first()), before = true))) + 1
     }
     // 兩側是否還有資料只看本頁在排序中的位置：前面有列才有上一頁，後面有列才有下一頁，不看翻頁的方向。
     val hasEntriesBefore = entries.isNotEmpty() && firstEntryIndex > 1
@@ -399,3 +160,13 @@ private fun SqliteHistoryStore.queryParticipants(matchId: String): List<HistoryQ
         finalRank = it.final_rank?.toStoredInt(),
     )
 }
+
+/**
+ * 在目前交易中計算一個 COUNT 查詢。
+ *
+ * @param statement [HistoryListStatements.count] 的查詢。
+ * @return 筆數。
+ */
+private fun SqliteHistoryStore.countMatching(statement: HistorySqlStatement): Int = selectDynamic(statement) { row ->
+    checkNotNull(row.getLong(0)).toStoredInt()
+}.single()
