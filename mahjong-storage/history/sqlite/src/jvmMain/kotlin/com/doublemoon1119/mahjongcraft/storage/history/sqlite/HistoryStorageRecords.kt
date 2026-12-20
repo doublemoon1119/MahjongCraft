@@ -1,7 +1,5 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
-import org.jetbrains.exposed.v1.core.count
-
 /**
  * 一場待寫事件的序號彙總，不包含 payload。
  *

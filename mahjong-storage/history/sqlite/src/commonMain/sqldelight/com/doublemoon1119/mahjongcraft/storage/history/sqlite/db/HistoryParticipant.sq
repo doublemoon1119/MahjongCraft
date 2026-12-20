@@ -25,3 +25,16 @@ SELECT CAST(COALESCE(SUM(length(CAST(character_appearance AS BLOB))), 0) AS INTE
 
 deleteForMatch:
 DELETE FROM history_participant WHERE match_id = ?;
+
+withResultsForMatch:
+SELECT p.seat_index, p.player_id, p.ai_strategy_id, r.final_score, r.final_rank
+FROM history_participant p
+LEFT JOIN history_participant_result r ON r.match_id = p.match_id AND r.seat_index = p.seat_index
+WHERE p.match_id = :matchId
+ORDER BY p.seat_index;
+
+characterAppearancesForMatch:
+SELECT player_id, CASE WHEN length(CAST(character_appearance AS BLOB)) <= :maximumBytes THEN character_appearance ELSE NULL END AS appearance
+FROM history_participant
+WHERE match_id = :matchId AND character_appearance IS NOT NULL
+LIMIT 4;

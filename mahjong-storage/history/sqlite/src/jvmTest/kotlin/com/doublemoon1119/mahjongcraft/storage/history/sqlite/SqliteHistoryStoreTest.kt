@@ -48,6 +48,49 @@ class SqliteHistoryStoreTest {
         }
     }
 
+    /** 外部寫入的值照舊讀回：整數欄位裡的小數取整數部分，完成旗標的 0 與 1 分別讀成中斷與完成，其他值被拒絕。 */
+    @Test
+    fun `values written outside the store read back as before`() {
+        val path = createTempDirectory("mahjongcraft-history-legacy-values-").resolve("history.sqlite")
+        val database = SqliteHistoryStore.open(path)
+        try {
+            val (event, interrupted, finished, broken) = List(4) { Uuid.random().toString() }
+            val table = Uuid.random().toString()
+            DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
+                connection.prepareStatement(
+                    "INSERT INTO history_pending_event(match_id, sequence, round_number, occurred_at_epoch_millis, payload_version, payload) " +
+                        "VALUES (?, 1, 2.5, 10, 1, '{}')",
+                ).use { statement ->
+                    statement.setString(1, event)
+                    statement.executeUpdate()
+                }
+                listOf(interrupted to 0, finished to 1, broken to 2).forEach { (matchId, completed) ->
+                    connection.prepareStatement(
+                        "INSERT INTO history_terminal(match_id, table_id, ended_at_epoch_millis, completed) VALUES (?, ?, 5, ?)",
+                    ).use { statement ->
+                        statement.setString(1, matchId)
+                        statement.setString(2, table)
+                        statement.setInt(3, completed)
+                        statement.executeUpdate()
+                    }
+                }
+            }
+
+            assertEquals(listOf(PendingHistoryRecord(event, 1L, 2, 10L, 1, "{}")), database.readPending(event))
+            assertEquals(
+                expected = mapOf(
+                    interrupted to listOf(HistoryTerminalRecord(interrupted, table, 5L, completed = false)),
+                    finished to listOf(HistoryTerminalRecord(finished, table, 5L, completed = true)),
+                ),
+                actual = database.readTerminals(listOf(interrupted, finished)),
+            )
+            val failure = assertFailsWith<IllegalStateException> { database.readTerminals(listOf(broken)) }
+            assertEquals("Stored boolean 2 is neither 0 nor 1", failure.message)
+        } finally {
+            database.close()
+        }
+    }
+
     /** 角色外觀隨同封存保存，重開後仍只屬於原場次。 */
     @Test
     fun `archived character appearance survives reopening without live actors`() {

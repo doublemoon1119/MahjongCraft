@@ -16,3 +16,6 @@ SELECT DISTINCT match_id FROM history_round;
 
 deleteForMatch:
 DELETE FROM history_round WHERE match_id = ?;
+
+selectForMatch:
+SELECT round_number, started_at_epoch_millis, ended_at_epoch_millis FROM history_round WHERE match_id = ? ORDER BY round_number;

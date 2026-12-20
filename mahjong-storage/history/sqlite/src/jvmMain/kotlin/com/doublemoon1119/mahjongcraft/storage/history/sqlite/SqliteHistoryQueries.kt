@@ -1,16 +1,6 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStoredMatchState
-import org.jetbrains.exposed.v1.core.ColumnType
-import org.jetbrains.exposed.v1.core.IntegerColumnType
-import org.jetbrains.exposed.v1.core.LongColumnType
-import org.jetbrains.exposed.v1.core.VarCharColumnType
-import org.jetbrains.exposed.v1.core.and
-import org.jetbrains.exposed.v1.core.count
-import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.core.statements.StatementType
-import org.jetbrains.exposed.v1.jdbc.selectAll
-import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 
 /**
  * 以結束時間與對局 ID 執行有界 keyset 分頁，不載入未回傳的摘要列。
@@ -64,18 +54,25 @@ internal fun SqliteHistoryStore.readSummaryPage(
         ORDER BY ended_at_epoch_millis ASC, match_id ASC
         LIMIT ${boundedLimit + 1}
     """.trimIndent()
-    val rows = mutableListOf<HistoryStoredMatchSummary>()
-    val arguments = excludedMatchIds.map { VarCharColumnType() to it } + if (cursor == null) {
+    val arguments = excludedMatchIds.map(HistorySqlArgument::Text) + if (cursor == null) {
         emptyList()
     } else {
         listOf(
-            LongColumnType() to cursor.endedAtEpochMillis,
-            LongColumnType() to cursor.endedAtEpochMillis,
-            VarCharColumnType() to cursor.matchId,
+            HistorySqlArgument.Integer(cursor.endedAtEpochMillis),
+            HistorySqlArgument.Integer(cursor.endedAtEpochMillis),
+            HistorySqlArgument.Text(cursor.matchId),
         )
     }
-    exec(sql, arguments, explicitStatementType = StatementType.SELECT) { result ->
-        while (result.next()) rows += result.toStoredMatchSummary()
+    val rows = selectDynamic(sql, arguments) { row ->
+        HistoryStoredMatchSummary(
+            matchId = checkNotNull(row.getString(0)),
+            state = HistoryStoredMatchState.valueOf(checkNotNull(row.getString(1))),
+            startedAtEpochMillis = row.getLong(2),
+            endedAtEpochMillis = checkNotNull(row.getLong(3)),
+            ruleId = row.getString(4),
+            tableId = row.getString(5),
+            dimensionId = row.getString(6),
+        )
     }
     val hasNext = rows.size > boundedLimit
     val entries = rows.take(boundedLimit)
@@ -102,7 +99,7 @@ internal fun SqliteHistoryStore.readSummaryPage(
  */
 fun SqliteHistoryStore.readHistoryQueryPage(query: SqliteHistoryQuery): SqliteHistoryQueryPage = leasedTransaction {
     require(query.pageSize in 1..50) { "History query page size is out of range" }
-    val arguments = mutableListOf<Pair<ColumnType<*>, Any?>>()
+    val arguments = mutableListOf<HistorySqlArgument>()
 
     /**
      * 將識別碼作為參數綁定，不將外部字串插入 SQL。
@@ -110,7 +107,7 @@ fun SqliteHistoryStore.readHistoryQueryPage(query: SqliteHistoryQuery): SqliteHi
      * @param value 識別碼或穩定狀態字串。
      */
     fun bindString(value: String) {
-        arguments += VarCharColumnType() to value
+        arguments += HistorySqlArgument.Text(value)
     }
 
     /**
@@ -119,7 +116,7 @@ fun SqliteHistoryStore.readHistoryQueryPage(query: SqliteHistoryQuery): SqliteHi
      * @param value 時間或排序界限。
      */
     fun bindLong(value: Long) {
-        arguments += LongColumnType() to value
+        arguments += HistorySqlArgument.Integer(value)
     }
 
     /**
@@ -128,7 +125,7 @@ fun SqliteHistoryStore.readHistoryQueryPage(query: SqliteHistoryQuery): SqliteHi
      * @param value 名次界限。
      */
     fun bindInt(value: Int) {
-        arguments += IntegerColumnType() to value
+        arguments += HistorySqlArgument.Integer(value.toLong())
     }
     val endedExpression = "COALESCE(m.ended_at_epoch_millis, (SELECT MAX(t.ended_at_epoch_millis) FROM history_terminal t WHERE t.match_id = m.match_id))"
     val durationExpression = "CASE WHEN $endedExpression IS NULL OR m.started_at_epoch_millis IS NULL OR $endedExpression < m.started_at_epoch_millis THEN NULL ELSE $endedExpression - m.started_at_epoch_millis END"
@@ -222,9 +219,9 @@ fun SqliteHistoryStore.readHistoryQueryPage(query: SqliteHistoryQuery): SqliteHi
      * @param before 是否篩選顯示順序中在游標之前的列。
      * @return 條件與其參數。
      */
-    fun cursorPredicate(cursor: SqliteHistoryCursor, before: Boolean): Pair<String, List<Pair<ColumnType<*>, Any?>>> {
+    fun cursorPredicate(cursor: SqliteHistoryCursor, before: Boolean): Pair<String, List<HistorySqlArgument>> {
         require(cursor.nullBucket == (cursor.sortValue == null)) { "History cursor null bucket does not match sort value" }
-        val matchId = VarCharColumnType() to cursor.matchId
+        val matchId = HistorySqlArgument.Text(cursor.matchId)
         val value = cursor.sortValue
         if (value == null) {
             val condition = if (before) "($sortExpression IS NOT NULL OR m.match_id < ?)" else "($sortExpression IS NULL AND m.match_id > ?)"
@@ -234,7 +231,7 @@ fun SqliteHistoryStore.readHistoryQueryPage(query: SqliteHistoryQuery): SqliteHi
         val idComparator = if (before) "<" else ">"
         val comparison = "$sortExpression $comparator ? OR ($sortExpression = ? AND m.match_id $idComparator ?)"
         val condition = if (before) "($sortExpression IS NOT NULL AND ($comparison))" else "($sortExpression IS NULL OR $comparison)"
-        val sortValue = LongColumnType() to value
+        val sortValue = HistorySqlArgument.Integer(value)
         return condition to listOf(sortValue, sortValue, matchId)
     }
     query.cursor?.let { cursor ->
@@ -262,7 +259,11 @@ fun SqliteHistoryStore.readHistoryQueryPage(query: SqliteHistoryQuery): SqliteHi
             ${if (query.includeAll) "AND owner.seat_index = (SELECT MIN(seat_index) FROM history_participant first_owner WHERE first_owner.match_id = m.match_id)" else "AND owner.player_id = ?"}
         $resultJoin
     """.trimIndent()
-    val ownerArguments = if (query.includeAll) emptyList() else listOf(VarCharColumnType() to (query.playerId ?: error("Own history query requires a player ID")))
+    val ownerArguments = if (query.includeAll) {
+        emptyList()
+    } else {
+        listOf(HistorySqlArgument.Text(query.playerId ?: error("Own history query requires a player ID")))
+    }
 
     /**
      * 計算這次資料庫交易中符合篩選及額外位置條件的筆數。
@@ -270,17 +271,12 @@ fun SqliteHistoryStore.readHistoryQueryPage(query: SqliteHistoryQuery): SqliteHi
      * @param extraPredicate 選擇性的位置條件與參數。
      * @return 符合條件的筆數。
      */
-    fun countMatching(extraPredicate: Pair<String, List<Pair<ColumnType<*>, Any?>>>? = null): Int {
+    fun countMatching(extraPredicate: Pair<String, List<HistorySqlArgument>>? = null): Int {
         val predicates = filterConditions + listOfNotNull(extraPredicate?.first)
-        var count = 0
-        exec(
-            stmt = "SELECT COUNT(*) AS total $source WHERE ${predicates.joinToString(" AND ")}",
-            args = ownerArguments + filterArguments + extraPredicate?.second.orEmpty(),
-            explicitStatementType = StatementType.SELECT,
-        ) { result ->
-            if (result.next()) count = result.getInt("total")
-        }
-        return count
+        return selectDynamic(
+            sql = "SELECT COUNT(*) AS total $source WHERE ${predicates.joinToString(" AND ")}",
+            arguments = ownerArguments + filterArguments + extraPredicate?.second.orEmpty(),
+        ) { row -> checkNotNull(row.getLong(0)).toStoredInt() }.single()
     }
     val totalCount = countMatching()
     val sql = """
@@ -298,37 +294,30 @@ fun SqliteHistoryStore.readHistoryQueryPage(query: SqliteHistoryQuery): SqliteHi
         ORDER BY $nullOrder, $valueOrder, $idOrder
         LIMIT ${query.pageSize}
     """.trimIndent()
-    val rows = mutableListOf<SqliteHistoryQueryEntry>()
-    exec(sql, ownerArguments + arguments, explicitStatementType = StatementType.SELECT) { result ->
-        while (result.next()) {
-            val matchId = result.getString("match_id")
-            val participants = queryParticipants(matchId)
-            val rounds = HistoryRoundTable.selectAll().where { HistoryRoundTable.matchId eq matchId }
-                .orderBy(HistoryRoundTable.roundNumber)
-                .map {
-                    HistoryQueryRound(
-                        roundNumber = it[HistoryRoundTable.roundNumber],
-                        startedAtEpochMillis = it[HistoryRoundTable.startedAtEpochMillis],
-                        endedAtEpochMillis = it[HistoryRoundTable.endedAtEpochMillis],
-                    )
-                }
-            val ended = result.getLong("ended_value").let { if (result.wasNull()) null else it }
-            val started = result.getLong("started_at_epoch_millis").let { if (result.wasNull()) null else it }
-            rows += SqliteHistoryQueryEntry(
-                matchId = matchId,
-                tableId = result.getString("table_id"),
-                state = if (result.getString("integrity") == "COMPLETE") HistoryStoredMatchState.COMPLETED else HistoryStoredMatchState.PARTIAL,
-                outcome = SqliteHistoryMatchOutcome.valueOf(result.getString("outcome")),
-                startedAtEpochMillis = started,
-                endedAtEpochMillis = ended,
-                ruleId = result.getString("rule_id"),
-                durationMillis = result.getLong("duration_value").let { if (result.wasNull()) null else it },
-                participants = participants,
-                ownFinalScore = result.getInt("own_score").let { if (result.wasNull()) null else it },
-                ownFinalRank = result.getInt("own_rank").let { if (result.wasNull()) null else it },
-                rounds = rounds,
+    val rows = selectDynamic(sql, ownerArguments + arguments) { row ->
+        SqliteHistoryQueryEntry(
+            matchId = checkNotNull(row.getString(0)),
+            tableId = checkNotNull(row.getString(1)),
+            state = if (row.getString(11) == "COMPLETE") HistoryStoredMatchState.COMPLETED else HistoryStoredMatchState.PARTIAL,
+            outcome = SqliteHistoryMatchOutcome.valueOf(checkNotNull(row.getString(12))),
+            startedAtEpochMillis = row.getLong(3),
+            endedAtEpochMillis = row.getLong(6),
+            ruleId = row.getString(5),
+            durationMillis = row.getLong(8),
+            participants = emptyList(),
+            ownFinalScore = row.getLong(10)?.toStoredInt(),
+            ownFinalRank = row.getLong(9)?.toStoredInt(),
+            rounds = emptyList(),
+        )
+    }.map { entry ->
+        val rounds = historyDatabase.historyRoundQueries.selectForMatch(entry.matchId).executeAsList().map {
+            HistoryQueryRound(
+                roundNumber = it.round_number.toStoredInt(),
+                startedAtEpochMillis = it.started_at_epoch_millis,
+                endedAtEpochMillis = it.ended_at_epoch_millis,
             )
         }
+        entry.copy(participants = queryParticipants(entry.matchId), rounds = rounds)
     }
     val entries = if (backward) rows.asReversed().toList() else rows
     if (entries.isEmpty() && query.cursor != null && totalCount > 0) {
@@ -378,18 +367,11 @@ fun SqliteHistoryStore.readHistoryQueryPage(query: SqliteHistoryQuery): SqliteHi
  * @return 最多四位參與者的固定外觀保存文字。
  */
 internal fun SqliteHistoryStore.readCharacterAppearances(matchId: String): Map<String, String> = leasedTransaction {
-    TransactionManager.current().exec(
-        stmt = "SELECT player_id, CASE WHEN length(CAST(character_appearance AS BLOB)) <= ? THEN character_appearance ELSE NULL END " +
-            "FROM history_participant WHERE match_id = ? AND character_appearance IS NOT NULL LIMIT 4",
-        args = listOf(IntegerColumnType() to MAX_CHARACTER_APPEARANCE_BYTES, VarCharColumnType() to matchId),
-    ) { rows ->
-        buildMap {
-            while (rows.next()) {
-                val encoded = rows.getString(2)
-                if (encoded != null) put(rows.getString(1), encoded)
-            }
-        }
-    }.orEmpty()
+    historyDatabase.historyParticipantQueries
+        .characterAppearancesForMatch(maximumBytes = MAX_CHARACTER_APPEARANCE_BYTES.toLong(), matchId = matchId)
+        .executeAsList()
+        .mapNotNull { row -> row.appearance?.let { row.player_id to it } }
+        .toMap()
 }
 
 /**
@@ -398,18 +380,12 @@ internal fun SqliteHistoryStore.readCharacterAppearances(matchId: String): Map<S
  * @param matchId 已通過查詢範圍與公開條件的對局 ID。
  * @return 依開局座位排序的參與者及可證實結果。
  */
-private fun SqliteHistoryStore.queryParticipants(matchId: String): List<HistoryQueryParticipant> = HistoryParticipantTable.selectAll().where { HistoryParticipantTable.matchId eq matchId }
-    .orderBy(HistoryParticipantTable.seatIndex)
-    .map {
-        val result = HistoryParticipantResultTable.selectAll().where {
-            (HistoryParticipantResultTable.matchId eq matchId) and
-                (HistoryParticipantResultTable.seatIndex eq it[HistoryParticipantTable.seatIndex])
-        }.singleOrNull()
-        HistoryQueryParticipant(
-            seatIndex = it[HistoryParticipantTable.seatIndex],
-            playerId = it[HistoryParticipantTable.playerId],
-            aiStrategyId = it[HistoryParticipantTable.aiStrategyId],
-            finalScore = result?.get(HistoryParticipantResultTable.finalScore),
-            finalRank = result?.get(HistoryParticipantResultTable.finalRank),
-        )
-    }
+private fun SqliteHistoryStore.queryParticipants(matchId: String): List<HistoryQueryParticipant> = historyDatabase.historyParticipantQueries.withResultsForMatch(matchId).executeAsList().map {
+    HistoryQueryParticipant(
+        seatIndex = it.seat_index.toStoredInt(),
+        playerId = it.player_id,
+        aiStrategyId = it.ai_strategy_id,
+        finalScore = it.final_score?.toStoredInt(),
+        finalRank = it.final_rank?.toStoredInt(),
+    )
+}

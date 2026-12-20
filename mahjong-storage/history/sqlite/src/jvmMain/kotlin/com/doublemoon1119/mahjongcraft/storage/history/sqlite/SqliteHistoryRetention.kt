@@ -1,8 +1,6 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetentionCandidate
-import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStoredMatchState
-import java.sql.ResultSet
 
 /**
  * 以 SQLite BLOB 長度計算指定對局的邏輯 payload 大小。
@@ -69,21 +67,6 @@ private fun SqliteHistoryStore.logicalPayloadBytesInTransaction(matchIds: Collec
     }
     return total
 }
-
-/**
- * 將摘要查詢列轉為保存場次摘要模型。
- *
- * @return 保留未知 metadata 的摘要。
- */
-internal fun ResultSet.toStoredMatchSummary(): HistoryStoredMatchSummary = HistoryStoredMatchSummary(
-    matchId = getString("match_id"),
-    state = HistoryStoredMatchState.valueOf(getString("state")),
-    startedAtEpochMillis = getLong("started_at_epoch_millis").let { if (wasNull()) null else it },
-    endedAtEpochMillis = getLong("ended_at_epoch_millis"),
-    ruleId = getString("rule_id"),
-    tableId = getString("table_id"),
-    dimensionId = getString("dimension_id"),
-)
 
 /** 單次大小查詢的參數數量上限，避免不限場數時超出 SQLite bind 限制。 */
 private const val PAYLOAD_QUERY_BATCH_SIZE = 500
