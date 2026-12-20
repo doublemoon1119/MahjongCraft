@@ -1032,6 +1032,7 @@
   "mahjongcraft.rule_catalogue.screen.status.missing_provider": "This rule has no explanation.",
   "mahjongcraft.rule_catalogue.screen.status.no_results": "No entries match the search or category. Clear the search or show all categories.",
   "mahjongcraft.rule_catalogue.screen.status.no_rules": "No rules are available to browse.",
+  "mahjongcraft.rule_catalogue.screen.status.provider_failed": "This rule's explanation could not be loaded. Details are in the game log.",
   "mahjongcraft.rule_catalogue.screen.status.unsupported_config": "This rule's explanation does not support these settings. You can switch to the general explanation.",
   "mahjongcraft.rule_catalogue.screen.title": "Rule Catalogue",
   "mahjongcraft.seating.blocked": "Seat space is blocked; you were not automatically seated.",

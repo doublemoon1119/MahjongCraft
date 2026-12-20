@@ -119,7 +119,7 @@ class MinecraftPresentationRegistriesTest {
         tileDisplayNameRegistry = TileDisplayNameRegistryImpl(),
         tileEmojiRegistry = TileEmojiRegistryImpl(),
         tileLabelRegistry = TileLabelRegistryImpl(),
-        ruleCatalogueRegistry = RuleCatalogueRegistryImpl(),
+        ruleCatalogueRegistry = RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default),
         gameActionVocabularyRegistry = GameActionVocabularyRegistryImpl(),
         automaticControlDisplayRegistry = AutomaticControlDisplayRegistryImpl(),
         decisionStatusDisplayNameRegistry = DecisionStatusDisplayNameRegistryImpl(),

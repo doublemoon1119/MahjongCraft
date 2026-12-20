@@ -143,6 +143,7 @@ class RuleCatalogueBrowser(
             !generalExplanation && context.config == null -> RuleCatalogueBrowseStatus.CONFIG_UNAVAILABLE
             resolution == RuleCatalogueResolution.MissingProvider -> RuleCatalogueBrowseStatus.MISSING_PROVIDER
             resolution == RuleCatalogueResolution.UnsupportedConfig -> RuleCatalogueBrowseStatus.UNSUPPORTED_CONFIG
+            resolution is RuleCatalogueResolution.ProviderFailed -> RuleCatalogueBrowseStatus.PROVIDER_FAILED
             catalogue?.entries.isNullOrEmpty() -> RuleCatalogueBrowseStatus.EMPTY_CATALOGUE
             entries.isEmpty() -> RuleCatalogueBrowseStatus.NO_RESULTS
             else -> RuleCatalogueBrowseStatus.AVAILABLE
@@ -158,6 +159,7 @@ class RuleCatalogueBrowser(
             status = status,
             catalogue = catalogue,
             entries = entries,
+            providerFailure = (resolution as? RuleCatalogueResolution.ProviderFailed)?.cause,
         )
     }
 

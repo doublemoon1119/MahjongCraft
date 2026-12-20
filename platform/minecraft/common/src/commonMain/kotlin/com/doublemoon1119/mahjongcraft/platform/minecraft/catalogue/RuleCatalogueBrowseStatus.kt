@@ -14,6 +14,9 @@ enum class RuleCatalogueBrowseStatus {
     /** 目錄來源不支援指定的設定型別。 */
     UNSUPPORTED_CONFIG,
 
+    /** 目錄來源提供說明時失敗。 */
+    PROVIDER_FAILED,
+
     /** 目錄來源存在但沒有提供任何條目。 */
     EMPTY_CATALOGUE,
 

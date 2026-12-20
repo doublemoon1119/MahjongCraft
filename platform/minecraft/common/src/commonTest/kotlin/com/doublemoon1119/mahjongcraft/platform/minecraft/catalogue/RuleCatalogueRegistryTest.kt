@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue
 
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
@@ -25,7 +26,7 @@ class RuleCatalogueRegistryTest {
     /** 非日麻單位與自訂牌種不依賴共用契約中的內建規則分支。 */
     @Test
     fun `third party catalogue supports custom units tiles and text only entries`() {
-        val registry = RuleCatalogueRegistryImpl()
+        val registry = RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default)
         registry.register(TestProvider())
         val result = assertIs<RuleCatalogueResolution.Available>(registry.resolve(RULE_ID))
         assertTrue(result.usesDefaultConfig)
@@ -37,7 +38,7 @@ class RuleCatalogueRegistryTest {
     /** 實際配置不被預設配置替代，缺失規則不回退至已登記來源。 */
     @Test
     fun `unsupported config and missing provider are distinct without fallback`() {
-        val registry = RuleCatalogueRegistryImpl()
+        val registry = RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default)
         registry.register(TestProvider())
         assertEquals(RuleCatalogueResolution.UnsupportedConfig, registry.resolve(RULE_ID, RiichiRuleConfig()))
         assertEquals(RuleCatalogueResolution.MissingProvider, registry.resolve("other:rule"))
@@ -45,10 +46,25 @@ class RuleCatalogueRegistryTest {
         assertFalse(result.usesDefaultConfig)
     }
 
+    /** 來源丟出一般例外時回報失敗，不冒充空目錄；無法隔離的錯誤原樣往外傳。 */
+    @Test
+    fun `a failing provider is reported instead of crashing the screen`() {
+        val failure = IllegalStateException("broken catalogue")
+        val registry = RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default)
+        registry.register(FailingProvider { throw failure })
+
+        assertEquals(RuleCatalogueResolution.ProviderFailed(failure), registry.resolve(RULE_ID))
+        assertEquals(RuleCatalogueResolution.ProviderFailed(failure), registry.resolve(RULE_ID, TaiwanRuleConfig()))
+
+        val fatal = RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default)
+        fatal.register(FailingProvider { throw AssertionError("fatal") })
+        assertFailsWith<AssertionError> { fatal.resolve(RULE_ID) }
+    }
+
     /** 不適用原因只在有實際設定時保留。一般說明沒有實際設定可對照，不帶原因。 */
     @Test
     fun `unavailable reasons appear only with an actual config`() {
-        val registry = RuleCatalogueRegistryImpl()
+        val registry = RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default)
         registry.register(TestProvider())
 
         val general = assertIs<RuleCatalogueResolution.Available>(registry.resolve(RULE_ID))
@@ -61,7 +77,7 @@ class RuleCatalogueRegistryTest {
     /** 重複登記拒絕且不覆蓋原來源，凍結後仍可讀取。 */
     @Test
     fun `duplicate registration and mutation after freeze are rejected`() {
-        val registry = RuleCatalogueRegistryImpl()
+        val registry = RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default)
         registry.register(TestProvider())
         assertFailsWith<IllegalArgumentException> { registry.register(TestProvider()) }
         registry.freeze()
@@ -73,7 +89,7 @@ class RuleCatalogueRegistryTest {
     /** 註冊鍵為獨立快照，不隨後續註冊變更。 */
     @Test
     fun `registration keys are independent snapshots`() {
-        val registry = RuleCatalogueRegistryImpl()
+        val registry = RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default)
         val snapshot = registry.registrationKeys
         registry.register(TestProvider())
         assertTrue(snapshot.isEmpty())
@@ -118,6 +134,21 @@ private class TestProvider : RuleCatalogueProvider {
 
     /** 不匹配配置回傳 null，避免預設配置冒充實際配置。 */
     override fun catalogue(config: MahjongRuleConfig): RuleCatalogue? = if (config is TaiwanRuleConfig) sampleCatalogue() else null
+}
+
+/**
+ * 提供目錄時丟出 [fail] 的失敗。
+ *
+ * @property fail 丟出失敗的動作。
+ */
+private class FailingProvider(private val fail: () -> Nothing) : RuleCatalogueProvider {
+    override val ruleModuleId: String = RULE_ID
+
+    /** 建立一般說明配置。 */
+    override fun defaultRuleConfig(): MahjongRuleConfig = TaiwanRuleConfig()
+
+    /** 一律失敗。 */
+    override fun catalogue(config: MahjongRuleConfig): RuleCatalogue = fail()
 }
 
 /** 測試規則識別碼。 */

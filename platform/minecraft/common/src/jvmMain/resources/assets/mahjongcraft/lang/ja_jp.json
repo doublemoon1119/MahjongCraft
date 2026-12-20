@@ -1032,6 +1032,7 @@
   "mahjongcraft.rule_catalogue.screen.status.missing_provider": "このルールには説明がありません",
   "mahjongcraft.rule_catalogue.screen.status.no_results": "検索や分類に一致する項目がありません\n検索をクリアするか、すべての分類に切り替えてください",
   "mahjongcraft.rule_catalogue.screen.status.no_rules": "閲覧できるルールがありません",
+  "mahjongcraft.rule_catalogue.screen.status.provider_failed": "このルールの説明を読み込めませんでした\n詳細はゲームのログを確認してください",
   "mahjongcraft.rule_catalogue.screen.status.unsupported_config": "このルールの説明は現在の設定に対応していません\n一般説明に切り替えられます",
   "mahjongcraft.rule_catalogue.screen.title": "ルール一覧",
   "mahjongcraft.seating.blocked": "座席の空間が不足しているため、自動着席できませんでした",

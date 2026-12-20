@@ -1,10 +1,19 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue
 
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueProvider
-/** [RuleCatalogueRegistry] 的記憶體實作。registry 不捕捉來源程式錯誤以冒充空目錄。 */
-class RuleCatalogueRegistryImpl : RuleCatalogueRegistry {
+import kotlin.coroutines.cancellation.CancellationException
+
+/**
+ * [RuleCatalogueRegistry] 的記憶體實作。來源丟出的失敗回報為 [RuleCatalogueResolution.ProviderFailed]，不冒充空目錄。
+ *
+ * @property failurePolicy 判斷來源丟出的失敗能否隔離。
+ */
+class RuleCatalogueRegistryImpl(
+    private val failurePolicy: ExtensionFailurePolicy,
+) : RuleCatalogueRegistry {
     /** 依註冊順序保存來源。 */
     private val providers = linkedMapOf<String, RuleCatalogueProvider>()
 
@@ -23,9 +32,29 @@ class RuleCatalogueRegistryImpl : RuleCatalogueRegistry {
         providers[provider.ruleModuleId] = provider
     }
 
-    /** 只向指定規則來源解析，保留實際配置與一般說明的區別。一般說明清除條目的不適用原因。 */
+    /**
+     * 只向指定規則來源解析，保留實際配置與一般說明的區別。一般說明清除條目的不適用原因。
+     *
+     * 來源丟出可以隔離的失敗時回傳 [RuleCatalogueResolution.ProviderFailed]；其他失敗原樣往外傳。
+     */
     override fun resolve(ruleModuleId: String, config: MahjongRuleConfig?): RuleCatalogueResolution {
         val provider = providers[ruleModuleId] ?: return RuleCatalogueResolution.MissingProvider
+        return try {
+            resolve(provider, config)
+        } catch (cause: Throwable) {
+            if (cause is CancellationException || !failurePolicy.isIsolatable(cause)) throw cause
+            RuleCatalogueResolution.ProviderFailed(cause)
+        }
+    }
+
+    /**
+     * 向 [provider] 解析目錄。
+     *
+     * @param provider 規則的目錄來源。
+     * @param config 實際設定；一般說明時為 null。
+     * @return 解析結果。
+     */
+    private fun resolve(provider: RuleCatalogueProvider, config: MahjongRuleConfig?): RuleCatalogueResolution {
         if (config != null) {
             val catalogue = provider.catalogue(config) ?: return RuleCatalogueResolution.UnsupportedConfig
             return RuleCatalogueResolution.Available(catalogue, usesDefaultConfig = false)

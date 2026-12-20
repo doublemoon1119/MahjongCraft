@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue
 
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
@@ -214,7 +215,7 @@ class RuleCataloguePresenterTest {
                 ),
             ),
         )
-        val registry = RuleCatalogueRegistryImpl().apply { register(FixedProvider(THIRD_PARTY_RULE, catalogue)) }
+        val registry = RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default).apply { register(FixedProvider(THIRD_PARTY_RULE, catalogue)) }
         val names = RuleModuleDisplayNameRegistryImpl().apply { register(RuleModuleDisplayNameDefinition(THIRD_PARTY_RULE, "example.rule")) }
         val presenter = presenter(
             extra = mapOf(

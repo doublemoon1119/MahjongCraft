@@ -160,7 +160,7 @@ class MinecraftMahjongExtensionBootstrapTest {
         tileEmojiRegistry: TileEmojiRegistry,
         tileLabelRegistry: TileLabelRegistry,
         automaticControlDisplayRegistry: AutomaticControlDisplayRegistry = AutomaticControlDisplayRegistryImpl(),
-        ruleCatalogueRegistry: RuleCatalogueRegistryImpl = RuleCatalogueRegistryImpl(),
+        ruleCatalogueRegistry: RuleCatalogueRegistryImpl = RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default),
         gameAchievementResolverRegistry: GameAchievementResolverRegistryImpl = GameAchievementResolverRegistryImpl(),
         characterRegistry: AiCharacterRegistry = AiCharacterRegistryImpl(),
         gameActionVocabularyRegistry: GameActionVocabularyRegistry = GameActionVocabularyRegistryImpl(),
@@ -354,7 +354,7 @@ class MinecraftMahjongExtensionBootstrapTest {
         val ruleModuleDisplayNameRegistry = RuleModuleDisplayNameRegistryImpl()
         val tileEmojiRegistry = TileEmojiRegistryImpl()
         val tileLabelRegistry = TileLabelRegistryImpl()
-        val ruleCatalogueRegistry = RuleCatalogueRegistryImpl()
+        val ruleCatalogueRegistry = RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default)
         val gameActionVocabularyRegistry = GameActionVocabularyRegistryImpl()
         val ruleDecisionDisplayNameRegistry = RuleDecisionDisplayNameRegistryImpl()
         val roundOutcomeDisplayNameRegistry = RoundOutcomeDisplayNameRegistryImpl()
