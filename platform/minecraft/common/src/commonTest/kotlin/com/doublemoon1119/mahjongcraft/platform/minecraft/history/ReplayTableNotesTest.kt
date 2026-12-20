@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
@@ -22,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableSeat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableDiscardArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfileDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.failure.ExtensionCallFailureReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropDescriberRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.ScatteredDiscardLayout
@@ -141,7 +143,7 @@ class ReplayTableNotesTest {
      * @param profiles 桌面牌位配置登記。
      * @return 附註來源。
      */
-    private fun recorder(modules: MahjongModuleRegistryImpl, profiles: TableTileLayoutProfileRegistryImpl): ReplayTableNotesRecorder = ReplayTableNotesRecorder(modules, profiles, TablePropDescriberRegistryImpl(), RoundInfoLineDisplayRegistryImpl(), ComponentRegistryImpl(), registries)
+    private fun recorder(modules: MahjongModuleRegistryImpl, profiles: TableTileLayoutProfileRegistryImpl): ReplayTableNotesRecorder = ReplayTableNotesRecorder(modules, profiles, TablePropDescriberRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE), RoundInfoLineDisplayRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE), ComponentRegistryImpl(), registries)
 
     /** 測試用的規則模組 ID。 */
     private companion object {

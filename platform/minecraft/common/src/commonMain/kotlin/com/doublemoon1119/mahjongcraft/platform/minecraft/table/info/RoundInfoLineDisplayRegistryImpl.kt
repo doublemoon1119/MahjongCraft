@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.table.info
 
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLine
@@ -8,8 +9,22 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLineProvider
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLineProviderDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoMessageDefinition
-/** [RoundInfoLineDisplayRegistry] 的記憶體實作。 */
-class RoundInfoLineDisplayRegistryImpl : RoundInfoLineDisplayRegistry {
+import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.failure.ExtensionCallFailureReporter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.failure.isolatedExtensionCall
+
+/**
+ * [RoundInfoLineDisplayRegistry] 的記憶體實作。
+ *
+ * 規則的局況顯示行 provider 失敗時視為沒有顯示行，不中斷局況顯示或牌譜記錄。失敗是否隔離由 [failurePolicy] 判斷，
+ * 隔離的失敗交給 [failureReporter] 記錄。
+ *
+ * @property failurePolicy 判斷擴充丟出的失敗能否隔離。
+ * @property failureReporter 記錄隔離的失敗。
+ */
+class RoundInfoLineDisplayRegistryImpl(
+    private val failurePolicy: ExtensionFailurePolicy,
+    private val failureReporter: ExtensionCallFailureReporter,
+) : RoundInfoLineDisplayRegistry {
     /** 依局況顯示行 key 索引的翻譯資訊。 */
     private val displays = mutableMapOf<String, RoundInfoLineDisplay>()
 
@@ -58,7 +73,16 @@ class RoundInfoLineDisplayRegistryImpl : RoundInfoLineDisplayRegistry {
 
     override fun findMessage(id: String): RoundInfoMessageDefinition? = messages[id]
 
-    override fun buildLines(ruleModuleId: String, tableState: TableState): List<RoundInfoLine> = providers[ruleModuleId]?.buildLines(tableState).orEmpty()
+    override fun buildLines(ruleModuleId: String, tableState: TableState): List<RoundInfoLine> {
+        val provider = providers[ruleModuleId] ?: return emptyList()
+        return isolatedExtensionCall(
+            failurePolicy = failurePolicy,
+            failureReporter = failureReporter,
+            extensionPoint = "round info line provider",
+            registrationId = ruleModuleId,
+            fallback = { emptyList() },
+        ) { provider.buildLines(tableState) }
+    }
 
     override fun freeze() {
         isFrozen = true

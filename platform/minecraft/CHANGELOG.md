@@ -24,3 +24,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   and the other extensions keep running.
 - 第三方附加模組的 MahjongCraft 擴充如果無法載入（例如檔案不完整，或與目前的 MahjongCraft 不相容），會被跳過並寫入錯誤記錄，
   遊戲與其他擴充照常執行。
+- When a third-party extension fails during play, for example while describing table props, round information,
+  win settlement details or a rule explanation, the game uses the default instead and writes the error to the
+  log once.
+- 第三方擴充在遊戲中出錯時（例如描述桌面擺設、局況資訊、和牌結算明細或規則說明），遊戲改用預設內容，並在記錄中寫一次錯誤。

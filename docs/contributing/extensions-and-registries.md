@@ -415,6 +415,10 @@ core extension behavior through one adapter. For example, see the Minecraft guid
   implement the declared type, cannot be linked or fails to construct is skipped with one error log naming the
   extension and the mod that declared it; the other extensions and the game continue. Failures the
   `ExtensionFailurePolicy` does not isolate are rethrown.
+- Calls into registered extension code during play go through `isolatedExtensionCall`, usually by wrapping the
+  implementation when the registry stores it. A failure the policy isolates is passed to
+  `ExtensionCallFailureReporter` and the caller continues with a stated default, such as no lines, no table
+  props, an absent field or the fallback formatter. Name that default in the registry's KDoc and test it.
 - Bootstrap is one-shot. A loaded extension whose registration callback fails still aborts startup, and the
   log names the mod that declared it. Failure aborts startup; earlier writes or previously completed layers are not rolled
   back, and partially initialized registries must not be reused for retry. Tests cover invalid and duplicate

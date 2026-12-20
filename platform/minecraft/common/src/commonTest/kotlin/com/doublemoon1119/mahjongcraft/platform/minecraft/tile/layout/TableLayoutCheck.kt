@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout
 
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
@@ -19,6 +20,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTil
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableDiscardArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftTestExtensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.failure.ExtensionCallFailureReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.BuiltInTablePropDefinitions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropBounds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropDescriberRegistryImpl
@@ -617,7 +619,7 @@ internal object TableLayoutCheck {
     private val PROP_KINDS = listOf(BuiltInTablePropDefinitions.SCORING_STICK, BuiltInTablePropDefinitions.FACE_UP_TILE).associateBy { it.id }
 
     /** 內建規則登記的桌面物件描述。 */
-    private val DESCRIBERS = TablePropDescriberRegistryImpl().apply { BundledMinecraftTestExtensions.all.forEach { it.registerTablePropDescribers(this) } }
+    private val DESCRIBERS = TablePropDescriberRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE).apply { BundledMinecraftTestExtensions.all.forEach { it.registerTablePropDescribers(this) } }
 
     /** 要檢查的內建規則設定，涵蓋會改變牌牆的選項。 */
     val RULES = listOf(

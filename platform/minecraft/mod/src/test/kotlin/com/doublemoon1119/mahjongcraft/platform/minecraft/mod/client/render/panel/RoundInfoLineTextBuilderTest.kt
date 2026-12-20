@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel
 
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
@@ -13,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileAssetDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileEmojiDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.failure.ExtensionCallFailureReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.literalText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineDisplayRegistryImpl
@@ -42,7 +44,7 @@ class RoundInfoLineTextBuilderTest {
         val emojis = TileEmojiRegistryImpl().apply {
             register(TileEmojiDefinition("thirdparty_flower", "🀫"))
         }
-        val displays = RoundInfoLineDisplayRegistryImpl().apply {
+        val displays = RoundInfoLineDisplayRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE).apply {
             register(RoundInfoLineDisplayDefinition("thirdparty:round_info", RoundInfoLineDisplay("thirdparty.round_info.line")))
             register(RoundInfoMessageDefinition("thirdparty:exchange_enabled", "thirdparty.round_info.exchange_enabled"))
             register(
@@ -78,7 +80,7 @@ class RoundInfoLineTextBuilderTest {
     /** 擴充牌沒有登記名稱與 emoji 時，顯示完整牌種 ID。 */
     @Test
     fun `an unnamed extension tile displays its full type id`() {
-        val registry = RoundInfoLineDisplayRegistryImpl().apply {
+        val registry = RoundInfoLineDisplayRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE).apply {
             register(RoundInfoLineDisplayDefinition("example:line", RoundInfoLineDisplay("example.line")))
         }
         val builder = RoundInfoLineTextBuilder(
@@ -100,7 +102,7 @@ class RoundInfoLineTextBuilderTest {
     /** 數字、風位與已登記的訊息參數依各自種類組成文字。 */
     @Test
     fun `built in argument types retain their text forms`() {
-        val registry = RoundInfoLineDisplayRegistryImpl().apply {
+        val registry = RoundInfoLineDisplayRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE).apply {
             register(RoundInfoLineDisplayDefinition("example:line", RoundInfoLineDisplay("example.line")))
             register(RoundInfoMessageDefinition("example:enabled", "example.enabled"))
         }
@@ -132,7 +134,7 @@ class RoundInfoLineTextBuilderTest {
     /** 未登記訊息 ID 與無法辨識參數各依契約退回，並且只警告一次。 */
     @Test
     fun `missing messages and unknown arguments warn once`() {
-        val registry = RoundInfoLineDisplayRegistryImpl().apply {
+        val registry = RoundInfoLineDisplayRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE).apply {
             register(RoundInfoLineDisplayDefinition("example:line", RoundInfoLineDisplay("example.line")))
         }
         val warnings = mutableListOf<String>()

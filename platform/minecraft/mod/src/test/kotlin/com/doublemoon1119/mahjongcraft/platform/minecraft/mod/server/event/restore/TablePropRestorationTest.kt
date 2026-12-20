@@ -1,7 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.restore
 
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.failure.ExtensionCallFailureReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.FakePresentationMatchLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.TableContextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.state.PresentedTables
@@ -179,7 +181,7 @@ class TablePropRestorationTest {
                 moduleRegistry = MahjongModuleRegistryImpl(),
                 componentRegistry = ComponentRegistryImpl(),
                 tableTileLayoutProfileRegistry = TableTileLayoutProfileRegistryImpl(),
-                tablePropDescriberRegistry = TablePropDescriberRegistryImpl(),
+                tablePropDescriberRegistry = TablePropDescriberRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE),
             ),
             moduleRegistry = MahjongModuleRegistryImpl(),
             matchLookup = matches,

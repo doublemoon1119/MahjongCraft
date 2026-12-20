@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogu
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionStatusDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionDisplayNameRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.failure.ExtensionCallFailureReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryDiscardMarkerDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryTileSetAsideDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.hud.HudPreviewScenarioRegistryImpl
@@ -130,11 +131,11 @@ class MinecraftPresentationRegistriesTest {
         historyDiscardMarkerDisplayRegistry = HistoryDiscardMarkerDisplayRegistryImpl(),
         historyTileSetAsideDisplayRegistry = HistoryTileSetAsideDisplayRegistryImpl(),
         ruleDecisionDisplayNameRegistry = RuleDecisionDisplayNameRegistryImpl(),
-        roundInfoLineDisplayRegistry = RoundInfoLineDisplayRegistryImpl(),
-        tablePropDescriberRegistry = TablePropDescriberRegistryImpl(),
+        roundInfoLineDisplayRegistry = RoundInfoLineDisplayRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE),
+        tablePropDescriberRegistry = TablePropDescriberRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE),
         tableTileLayoutProfileRegistry = TableTileLayoutProfileRegistryImpl(),
         winCelebrationShowcaseRegistry = WinCelebrationShowcaseRegistryImpl(),
-        winSettlementTemplateRegistry = WinSettlementPresentationTemplateRegistryImpl(),
+        winSettlementTemplateRegistry = WinSettlementPresentationTemplateRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE),
         matchSettlementTemplateRegistry = MatchSettlementPresentationTemplateRegistryImpl(),
         aiStrategyDisplayNameRegistry = AiStrategyDisplayNameRegistryImpl(),
         ruleModuleDisplayNameRegistry = RuleModuleDisplayNameRegistryImpl(),
