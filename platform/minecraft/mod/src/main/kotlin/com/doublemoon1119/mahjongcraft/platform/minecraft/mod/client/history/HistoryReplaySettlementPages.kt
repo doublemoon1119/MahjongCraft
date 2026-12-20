@@ -1,6 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryFactTypeKeys
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryPaymentReasonDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayFactDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayTransactionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundOutcomeDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundTotalRowDto
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 
@@ -40,6 +44,42 @@ internal object HistoryReplaySettlementPages {
          * @property transactionIndex 記下整局合計的交易索引。
          */
         data class RoundTotal(val transactionIndex: Int) : Page
+    }
+
+    /**
+     * 本局所有帶結算的交易，包含目前這一步之後的，用來判斷本局之後是否還會繼續。
+     *
+     * 等同胡牌的規則效果（例如擴充規則定義的特殊結果）帶著贏家詳情，和胡牌結算一樣列成一頁。
+     *
+     * @param transactions 本局的交易，順序不拘。
+     * @return 依先後排列的帶結算交易。
+     */
+    fun entries(transactions: List<HistoryReplayTransactionDto>): List<Entry> = transactions
+        .sortedBy { it.index }
+        .mapNotNull { transaction ->
+            val outcomes = transaction.facts.mapNotNull(::typedOutcome)
+            if (outcomes.isEmpty()) return@mapNotNull null
+            val winEquivalent = transaction.facts.any { fact ->
+                (fact as? HistoryReplayFactDto.RuleEffect)?.outcome?.classification == RoundCompletionClassification.WIN.name
+            }
+            Entry(
+                transactionIndex = transaction.index,
+                win = winEquivalent || outcomes.any { it.first == HistoryFactTypeKeys.WIN_SETTLED },
+                roundEnd = outcomes.firstOrNull { it.first == HistoryFactTypeKeys.ROUND_COMPLETED }?.second?.classification,
+                total = outcomes.any { it.first == HistoryFactTypeKeys.ROUND_TOTAL_SETTLED },
+            )
+        }
+
+    /**
+     * 帶結算的事實與它的種類。規則效果結束本局時當成局完成。
+     *
+     * @param fact 事實。
+     * @return 事實種類與結算。沒有結算時為 null。
+     */
+    fun typedOutcome(fact: HistoryReplayFactDto): Pair<String, HistoryRoundOutcomeDto>? = when (fact) {
+        is HistoryReplayFactDto.Completion -> fact.outcome?.let { fact.typeKey to it }
+        is HistoryReplayFactDto.RuleEffect -> fact.outcome?.let { HistoryFactTypeKeys.ROUND_COMPLETED to it }
+        else -> null
     }
 
     /**

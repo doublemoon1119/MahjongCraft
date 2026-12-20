@@ -461,7 +461,14 @@ private class NoOpPresentation : GamePresentationPublisher {
     override fun publishWinCelebration(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, request: WinCelebrationRequest) = Unit
 
     /** 丟棄胡牌結算通知。 */
-    override fun publishWinSettlement(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, request: WinSettlementPresentationRequest) = Unit
+    override fun publishWinSettlement(
+        gameId: Uuid,
+        matchId: Uuid,
+        openingGeneration: Long,
+        roundSerial: Int,
+        request: WinSettlementPresentationRequest,
+        earlierWinSettlements: List<WinSettlementPresentationRequest>,
+    ) = Unit
 }
 
 /** 表示沒有需要等待的呈現的無頭 gate。 */

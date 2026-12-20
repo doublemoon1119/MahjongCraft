@@ -303,43 +303,7 @@ internal class HistoryReplaySettlementCard(
      */
     private fun pages(replay: HistoryBrowseReplayState): List<HistoryReplaySettlementPages.Page> {
         pagesCache?.takeIf { it.first === replay.eventPages && it.second == replay.step }?.let { return it.third }
-        return HistoryReplaySettlementPages.pages(settlementEntries(replay), replay.step).also { pagesCache = Triple(replay.eventPages, replay.step, it) }
-    }
-
-    /**
-     * 本局所有帶結算的交易，包含目前這一步之後的，用來判斷本局之後是否還會繼續。
-     *
-     * @param replay 目前回放。
-     * @return 依先後排列的交易。
-     */
-    private fun settlementEntries(replay: HistoryBrowseReplayState): List<HistoryReplaySettlementPages.Entry> = replay.eventPages
-        .flatMap { it.transactions }
-        .sortedBy { it.index }
-        .mapNotNull { transaction ->
-            val outcomes = transaction.facts.mapNotNull(::typedOutcome)
-            if (outcomes.isEmpty()) return@mapNotNull null
-            // 等同胡牌的規則效果（例如擴充規則定義的特殊結果）帶著贏家詳情，和胡牌結算一樣列成一頁。
-            val winEquivalent = transaction.facts.any { fact ->
-                (fact as? HistoryReplayFactDto.RuleEffect)?.outcome?.classification == RoundCompletionClassification.WIN.name
-            }
-            HistoryReplaySettlementPages.Entry(
-                transactionIndex = transaction.index,
-                win = winEquivalent || outcomes.any { it.first == HistoryFactTypeKeys.WIN_SETTLED },
-                roundEnd = outcomes.firstOrNull { it.first == HistoryFactTypeKeys.ROUND_COMPLETED }?.second?.classification,
-                total = outcomes.any { it.first == HistoryFactTypeKeys.ROUND_TOTAL_SETTLED },
-            )
-        }
-
-    /**
-     * 帶結算的事實與它的種類。規則效果結束本局時當成局完成。
-     *
-     * @param fact 事實。
-     * @return 事實種類與結算。沒有結算時為 null。
-     */
-    private fun typedOutcome(fact: HistoryReplayFactDto): Pair<String, HistoryRoundOutcomeDto>? = when (fact) {
-        is HistoryReplayFactDto.Completion -> fact.outcome?.let { fact.typeKey to it }
-        is HistoryReplayFactDto.RuleEffect -> fact.outcome?.let { HistoryFactTypeKeys.ROUND_COMPLETED to it }
-        else -> null
+        return HistoryReplaySettlementPages.pages(HistoryReplaySettlementPages.entries(replay.eventPages.flatMap { it.transactions }), replay.step).also { pagesCache = Triple(replay.eventPages, replay.step, it) }
     }
 
     /**
@@ -370,7 +334,7 @@ internal class HistoryReplaySettlementCard(
         .flatMap { it.transactions }
         .firstOrNull { it.index == index }
         ?.facts
-        ?.mapNotNull(::typedOutcome)
+        ?.mapNotNull(HistoryReplaySettlementPages::typedOutcome)
         .orEmpty()
 
     /**

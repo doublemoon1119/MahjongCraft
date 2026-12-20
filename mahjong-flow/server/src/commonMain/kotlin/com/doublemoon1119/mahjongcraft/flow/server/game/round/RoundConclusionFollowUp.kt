@@ -557,15 +557,16 @@ class RoundConclusionFollowUp(
         val total = adopted.roundCompletion?.roundTotal
         val settlement = applied.winSettlement
         if (settlement != null) {
-            val shown = RoundEndScoreTotal.ofWins(adopted.deferredWinSettlements, settlement, total).second
+            // 與結束本局的胡牌相同：較早的胡牌依序列出贏家詳情，分數排行在最後一筆合計整局。
+            val (earlier, shown) = RoundEndScoreTotal.ofWins(adopted.deferredWinSettlements, settlement, total)
             return presenting(gameId, SPECIAL_OUTCOME_PRESENTATION_STEP) {
                 presentationPublisher.publishWinSettlement(
                     gameId = gameId,
                     matchId = adopted.matchId,
                     openingGeneration = adopted.openingGeneration,
                     roundSerial = adopted.tableState.roundSerial,
-                    // 這裡只呈現這一筆，較早胡牌的詳情不另外列出，編號從這一筆算起。
-                    request = shown.copy(firstWinnerPosition = 1, winnerTotal = shown.winners.size),
+                    request = shown,
+                    earlierWinSettlements = earlier,
                 )
             }
         }

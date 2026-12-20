@@ -904,8 +904,18 @@ class ServerThreadGamePresentationPublisher(
         }
     }
 
-    /** 通知平台顯示逐位贏家詳情與共用分數排行。面板生成後丟錯時，整桌時間軸仍延展到面板結束。 */
-    override fun publishWinSettlement(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, request: WinSettlementPresentationRequest) {
+    /**
+     * 通知平台顯示逐位贏家詳情與共用分數排行。本局較早留到本局結束才列出的胡牌結算依胡牌先後排在這次的面板之前，
+     * 一個結束才接下一個。面板生成後丟錯時，整桌時間軸仍延展到面板結束。
+     */
+    override fun publishWinSettlement(
+        gameId: Uuid,
+        matchId: Uuid,
+        openingGeneration: Long,
+        roundSerial: Int,
+        request: WinSettlementPresentationRequest,
+        earlierWinSettlements: List<WinSettlementPresentationRequest>,
+    ) {
         val identity = resultPublication.capture(gameId, matchId, openingGeneration, roundSerial)
         publish(
             gameId = gameId,
@@ -917,7 +927,16 @@ class ServerThreadGamePresentationPublisher(
         ) { resolved, state, startAt, presentationKey ->
             val progress = WinPresentationProgress()
             try {
-                winPresentations.settle(gameId, matchId, resolved, state, request, startAt, presentationKey, progress)
+                winPresentations.settleInOrder(
+                    gameId = gameId,
+                    matchId = matchId,
+                    resolved = resolved,
+                    state = state,
+                    requests = earlierWinSettlements + request,
+                    earliestStartGameTime = startAt,
+                    presentationKey = presentationKey,
+                    progress = progress,
+                )
             } finally {
                 progress.latestEndGameTime?.let { resolved.tableState.extendPresentationUntil(progress.cleanupStartGameTime(startAt)) }
             }

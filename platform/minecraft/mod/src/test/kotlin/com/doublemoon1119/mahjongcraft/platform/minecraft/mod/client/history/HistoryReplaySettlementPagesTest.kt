@@ -1,6 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryFactTypeKeys
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryPaymentReasonDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayFactDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayTransactionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundOutcomeDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundTotalRowDto
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryReplaySettlementPages.Entry
@@ -93,6 +97,25 @@ class HistoryReplaySettlementPagesTest {
         assertEquals(listOf(Page.Settlement(3), Page.Settlement(8), Page.RoundTotal(8)), HistoryReplaySettlementPages.pages(entries, step = 9))
     }
 
+    /** 先有人胡牌、本局最後以等同胡牌的規則結果結束時，兩次都各列一頁，最後是整局合計。 */
+    @Test
+    fun `a win-equivalent rule result after an earlier win lists both winners`() {
+        val transactions = listOf(
+            transaction(3, HistoryReplayFactDto.Completion(HistoryFactTypeKeys.WIN_SETTLED, outcome(classification = null))),
+            transaction(
+                index = 8,
+                HistoryReplayFactDto.RuleEffect("example:special", "example:special", outcome(classification = win)),
+                HistoryReplayFactDto.Completion(HistoryFactTypeKeys.ROUND_TOTAL_SETTLED, outcome(classification = null)),
+            ),
+        )
+
+        val entries = HistoryReplaySettlementPages.entries(transactions)
+
+        assertEquals(listOf(Entry(3, win = true, roundEnd = null), Entry(8, win = true, roundEnd = win, total = true)), entries)
+        assertEquals(emptyList(), HistoryReplaySettlementPages.pages(entries, step = 4))
+        assertEquals(listOf(Page.Settlement(3), Page.Settlement(8), Page.RoundTotal(8)), HistoryReplaySettlementPages.pages(entries, step = 9))
+    }
+
     /** 沒有人胡牌的流局只有流局那一頁。 */
     @Test
     fun `a draw without wins has one page`() {
@@ -113,4 +136,36 @@ class HistoryReplaySettlementPagesTest {
             actual = HistoryReplaySettlementPages.roundTotal(rows),
         )
     }
+
+    /**
+     * 一筆回放交易。
+     *
+     * @param index 交易索引。
+     * @param facts 交易中的事實。
+     * @return 交易。
+     */
+    private fun transaction(index: Int, vararg facts: HistoryReplayFactDto) = HistoryReplayTransactionDto(index = index, occurredAtEpochMillis = 0L, isOpening = false, declaredTileCountAfter = 0, facts = facts.toList())
+
+    /**
+     * 只有分類的結算。
+     *
+     * @param classification 結束本局的結算分類。不是本局結束時為 null。
+     * @return 結算。
+     */
+    private fun outcome(classification: String?) = HistoryRoundOutcomeDto(
+        reasonId = "example:outcome",
+        beneficiarySeats = emptyList(),
+        scoresBySeat = emptyMap(),
+        classification = classification,
+        responsibleSeats = emptyList(),
+        transitionDirective = null,
+        nextDealerSeat = null,
+        scoreChangesBySeat = emptyMap(),
+        winnerDetails = emptyList(),
+        earlierWinnerSeats = emptyList(),
+        winningTile = null,
+        settlementStatusIdsBySeat = emptyMap(),
+        paymentReasonsBySeat = emptyMap(),
+        roundTotal = emptyList(),
+    )
 }

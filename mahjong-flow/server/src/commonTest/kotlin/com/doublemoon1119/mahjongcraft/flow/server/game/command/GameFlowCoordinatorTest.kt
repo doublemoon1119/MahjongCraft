@@ -125,6 +125,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.round.ResolvePostReactio
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.RoundConclusionFollowUp
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.ScheduleRoundConclusionStepUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.WinRoundContinuationResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.round.testWinSettlement
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.AdvanceAutomaticRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.BeginRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
@@ -8250,6 +8251,23 @@ class GameFlowCoordinatorTest {
         fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw)
 
         assertEquals(listOf(3L to 6), fixtures.resultIdentities("publishWinSettlement"))
+    }
+
+    /** 本局先有人胡牌、最後以等同胡牌的特殊結果結束時，較早的胡牌結算依序排在特殊結果之前，編號接續，排行從本局開始合計。 */
+    @Test
+    fun `a special outcome after an earlier win lists the earlier win first`() = runTest {
+        val playerId = Uuid.random()
+        val fixtures = Fixtures(postReactionResolvers = winEquivalentOutcomeResolvers(playerId))
+        val table = exhaustedWallTable(playerId)
+        val earlier = testWinSettlement(table, RiichiRuleModuleIds.RIICHI, outcomeId = "test:earlier_win")
+        fixtures.gameRepo.setGame(Game(tableState = table, flowConfig = GameFlowConfig(), matchSeed = testMatchSeed(0), deferredWinSettlements = listOf(earlier)))
+
+        fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw)
+
+        val published = fixtures.presentationPublisher.getPublishedWinSettlements(gameId).single()
+        assertEquals(listOf("test:earlier_win"), published.earlierWinSettlements.map { it.outcomeId })
+        assertEquals("test:win_equivalent", published.request.outcomeId)
+        assertEquals(earlier.winners.size + 1, published.request.firstWinnerPosition)
     }
 
     /** 本局繼續的和牌，呈現帶這一局目前的開局世代與局。 */
