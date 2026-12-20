@@ -32,6 +32,13 @@ class WinCelebrationShowcaseRegistryTest {
         assertEquals(true, "test:later" in registry.cueKeys)
     }
 
+    /** cue key 必須是 namespaced ID。 */
+    @Test
+    fun `rejects cue keys that are not namespaced`() {
+        assertFailsWith<IllegalArgumentException> { definition(cueKey = "") }
+        assertFailsWith<IllegalArgumentException> { definition(cueKey = "big_four_winds") }
+    }
+
     /** 第三方展示時間限制為四至十二秒。 */
     @Test
     fun `validates extension duration range`() {

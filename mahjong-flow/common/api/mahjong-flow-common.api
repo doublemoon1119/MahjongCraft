@@ -2184,6 +2184,7 @@ public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/WinCel
 }
 
 public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/WinCelebrationWinner {
+	public static final field Companion Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/WinCelebrationWinner$Companion;
 	public fun <init> (ILjava/util/List;)V
 	public synthetic fun <init> (ILjava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()I
@@ -2195,6 +2196,10 @@ public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/WinCel
 	public final fun getSeatIndex ()I
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/WinCelebrationWinner$Companion {
+	public final fun requireValidCueIds (Ljava/util/List;)V
 }
 
 public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/WinRoundContinuationContext {

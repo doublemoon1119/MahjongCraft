@@ -10,6 +10,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -85,6 +86,18 @@ class WinCelebrationCueResolverRegistryImplTest {
         cues += "test:second"
 
         assertEquals(listOf("test:first"), resolved)
+    }
+
+    /** 回傳格式錯誤或重複的理由 ID 算解析器失敗：回傳空清單並回報。 */
+    @Test
+    fun `malformed cues are reported as a resolver failure`() {
+        listOf(listOf("big_four_winds"), listOf("test:cue", "test:cue")).forEach { cues ->
+            reported.clear()
+            val registry = registryWith { cues }
+
+            assertTrue(registry.resolve(RiichiRuleModuleIds.RIICHI, result).isEmpty())
+            assertIs<IllegalArgumentException>(reported.single().second)
+        }
     }
 
     /** 失敗政策不隔離的錯誤原樣往外丟，不回報。 */
