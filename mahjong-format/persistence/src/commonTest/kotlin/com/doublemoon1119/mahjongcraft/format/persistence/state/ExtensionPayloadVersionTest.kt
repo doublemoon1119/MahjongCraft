@@ -6,14 +6,22 @@ import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.Persi
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.PersistenceDtoVersioning
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.TypedPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.core.PersistenceDtoRegistry
+import com.doublemoon1119.mahjongcraft.format.persistence.migration.PersistenceMigration
+import com.doublemoon1119.mahjongcraft.format.persistence.migration.PersistenceMigrationRegistry
 import com.doublemoon1119.mahjongcraft.format.persistence.migration.UnsupportedPersistenceSchemaVersionException
+import com.doublemoon1119.mahjongcraft.format.persistence.migration.buildBuiltInPersistenceMigrationRegistry
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRegistries
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledComponentValidator
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.failOnSkippedHistoryEvent
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -53,6 +61,67 @@ class ExtensionPayloadVersionTest {
         assertTrue(riichiTypeKey in failure.formatName)
     }
 
+    /** 封套與規則設定都是舊版時，封套的步驟先於規則設定的步驟；只改寫指定的那筆規則設定紀錄。 */
+    @Test
+    fun `an older envelope upgrades before its older rule config`() {
+        val trace = mutableListOf<String>()
+        val codec = codec(
+            registries = versionedRegistries(trace),
+            migrationRegistry = PersistenceMigrationRegistry(
+                currentVersion = 2,
+                migrations = mapOf(1 to PersistenceMigration { state -> state.also { trace += "state 1" } }),
+            ),
+        )
+        val saved = withOlderRuleConfig(bundledCodec.encode(listOf(room), emptyList()))
+
+        assertEquals(room, codec.decode(saved).rooms.getValue(room.id))
+        assertEquals(listOf("state 1", "rule config 1"), trace)
+    }
+
+    /** 封套已是目前版本時，舊版規則設定仍會升級。 */
+    @Test
+    fun `a current envelope still upgrades an older rule config`() {
+        val trace = mutableListOf<String>()
+        val saved = withOlderRuleConfig(bundledCodec.encode(listOf(room), emptyList()))
+
+        assertEquals(room, codec(versionedRegistries(trace)).decode(saved).rooms.getValue(room.id))
+        assertEquals(listOf("rule config 1"), trace)
+    }
+
+    /** 較新版本的封套在任何規則設定升級之前就被拒絕。 */
+    @Test
+    fun `a newer envelope stops before any rule config step`() {
+        val trace = mutableListOf<String>()
+        val saved = withOlderRuleConfig(bundledCodec.encode(listOf(room), emptyList())).let { text ->
+            JsonObject(Json.parseToJsonElement(text).jsonObject + ("schemaVersion" to JsonPrimitive(2))).toString()
+        }
+
+        assertFailsWith<UnsupportedPersistenceSchemaVersionException> { codec(versionedRegistries(trace)).decode(saved) }
+        assertEquals(emptyList(), trace)
+    }
+
+    /**
+     * 把存檔中立直麻將規則設定的紀錄改成假的第 1 版寫法，其他內容不變。
+     *
+     * @param saved 目前版本的存檔文字。
+     * @return 改寫後的存檔文字。
+     */
+    private fun withOlderRuleConfig(saved: String): String {
+        var edited = 0
+        fun edit(element: JsonElement): JsonElement = when (element) {
+            is JsonObject -> if (element["typeKey"] == JsonPrimitive(riichiTypeKey)) {
+                edited++
+                val payload = element.getValue("payload").jsonObject
+                JsonObject(element - "typeVersion" + ("payload" to JsonObject(payload - "redDoraCount" + ("redDora" to payload.getValue("redDoraCount")))))
+            } else {
+                JsonObject(element.mapValues { (_, value) -> edit(value) })
+            }
+            is JsonArray -> JsonArray(element.map(::edit))
+            else -> element
+        }
+        return edit(Json.parseToJsonElement(saved)).toString().also { check(edited == 1) { "Expected one rule config record, found $edited" } }
+    }
+
     /** 內建登記的 registry。 */
     private val bundled = bundledPersistenceRegistries()
 
@@ -71,9 +140,10 @@ class ExtensionPayloadVersionTest {
     /**
      * 建立規則設定改用兩個版本登記的 registry，其他登記與內建相同。
      *
+     * @param trace 記下執行過的規則設定升級步驟。
      * @return 測試 registry。
      */
-    private fun versionedRegistries(): PersistenceRegistries {
+    private fun versionedRegistries(trace: MutableList<String> = mutableListOf()): PersistenceRegistries {
         lateinit var registries: PersistenceRegistries
         val ruleConfigs = PersistenceDtoRegistry<MahjongRuleConfig> { registries }.apply {
             register(
@@ -84,7 +154,9 @@ class ExtensionPayloadVersionTest {
                     toDto = { config: RiichiRuleConfig -> bundled.ruleConfigs.encode(config).payload },
                     toDomain = { payload: JsonObject -> bundled.ruleConfigs.decode(TypedPersistenceDto(riichiTypeKey, payload)) as RiichiRuleConfig },
                     versioning = PersistenceDtoVersioning.of(currentVersion = 2) {
-                        step(fromVersion = 1) { payload -> JsonObject(payload - "redDora" + ("redDoraCount" to payload.getValue("redDora"))) }
+                        step(fromVersion = 1) { payload ->
+                            JsonObject(payload - "redDora" + ("redDoraCount" to payload.getValue("redDora"))).also { trace += "rule config 1" }
+                        }
                     },
                 ),
             )
@@ -97,11 +169,16 @@ class ExtensionPayloadVersionTest {
      * 建立使用指定 registry 的 codec。
      *
      * @param registries 保存格式 registry。
+     * @param migrationRegistry 權威狀態的升級鏈。
      * @return 權威狀態 codec。
      */
-    private fun codec(registries: PersistenceRegistries) = AuthoritativeStatePersistenceCodec(
+    private fun codec(
+        registries: PersistenceRegistries,
+        migrationRegistry: PersistenceMigrationRegistry = buildBuiltInPersistenceMigrationRegistry(),
+    ) = AuthoritativeStatePersistenceCodec(
         registries = registries,
         componentValidator = bundledComponentValidator(),
         skippedHistoryEventReporter = failOnSkippedHistoryEvent,
+        migrationRegistry = migrationRegistry,
     )
 }
