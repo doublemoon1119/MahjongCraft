@@ -183,6 +183,8 @@ class RepositoryTasksConfigurationCacheTest {
             "platform/catalog-only",
         )
             .forEach { root.resolve(it).resolve("README.md").writeText("# Test\n") }
+        listOf("mahjong-logic", "mahjong-ai", "mahjong-flow", "mahjong-format", "mahjong-extension", "mahjong-rules", "mahjong-storage", "platform/minecraft")
+            .forEach { root.resolve(it).apply { mkdirs() }.resolve("CHANGELOG.md").writeText(CHANGELOG) }
         root.resolve(LANG_DIRECTORY).resolve("en_us.json").writeText("{\n  \"a.key\": \"A\",\n  \"b.key\": \"B\"\n}\n")
         root.resolve(KEY_SOURCE).apply { parentFile.mkdirs() }.writeText("object Keys { val A = \"a.key\"; val B = \"b.key\" }\n")
     }
@@ -219,6 +221,9 @@ class RepositoryTasksConfigurationCacheTest {
     }
 
     private companion object {
+        /** 符合版本指南格式的更新說明。 */
+        private const val CHANGELOG = "# Changelog\n\n## Unreleased\n\n### Breaking changes\n\n### Deprecated\n"
+
         /** fixture 中的 Minecraft 語系檔目錄。 */
         const val LANG_DIRECTORY = "platform/minecraft/common/src/jvmMain/resources/assets/mahjongcraft/lang"
 

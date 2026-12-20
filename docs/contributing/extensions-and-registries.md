@@ -418,6 +418,9 @@ core extension behavior through one adapter. For example, see the Minecraft guid
 
 ## Public API Compatibility
 
+Version numbers, the rules for compatible changes, deprecation and changelogs are in
+[Versions and Compatibility](versioning.md).
+
 ### What is protected
 
 One rule decides what extensions may rely on: a public type in a package on a module's protection list

@@ -1,0 +1,143 @@
+# Versions and Compatibility
+
+This guide covers how version numbers change, what each kind of change promises to extensions and players,
+and how changes are recorded. What counts as protected API is decided in
+[Public API Compatibility](extensions-and-registries.md#public-api-compatibility); stored and network formats
+follow [Persistence](persistence.md#format-contracts).
+
+## Version Lines
+
+Each version line has its own version in `gradle/libs.versions.toml`, its own `CHANGELOG.md` and its own
+releases. A release may publish only some of the lines.
+
+| Line | Version entry | Folder |
+| --- | --- | --- |
+| Logic | `logic-version` | `mahjong-logic/` |
+| AI | `ai-version` | `mahjong-ai/` |
+| Flow | `flow-version` | `mahjong-flow/` |
+| Formats | `format-version` | `mahjong-format/` |
+| Extension API | `extension-api-version` | `mahjong-extension/` |
+| Built-in rules | `rules-version` | `mahjong-rules/` |
+| Storage | `storage-version` | `mahjong-storage/` |
+| Minecraft mod | `minecraft-mod-version` | `platform/minecraft/` |
+
+Libraries are platform independent. Each platform under `platform/<platform>/` has its own version line and
+ships a platform distribution, such as the Minecraft mod, that bundles the libraries for its players.
+`verifyProjectVersionPolicy` checks that every module takes the version of the line its folder belongs to.
+
+## Version Numbers
+
+- Releases use semantic versions: `MAJOR.MINOR.PATCH`. Build information, such as a platform target or a
+  commit, is added after `+` and never decides ordering or compatibility.
+- While the major version is `0`, the minor version acts as the major one:
+  - bug fixes and compatible additions raise the patch version, for example `0.4.0` to `0.4.1`;
+  - any breaking change, such as removing, renaming or changing a parameter, or changing a documented
+    behaviour, raises the minor version, for example `0.4.x` to `0.5.0`;
+  - the promise: an extension built against `0.4.0` runs on every `0.4.x` release.
+- From `1.0.0` on, standard semantic versioning applies.
+- Pre-releases for players use `-beta.N`, for example `0.5.0-beta.1`, numbered upwards. Automatically built
+  development versions use `-alpha.<date>.<number>`, for example `0.4.1-alpha.20261214.1+a1b2c3d`. Both sort
+  before the release in semantic version and Maven ordering.
+- Between releases a line stays at its released version until it first changes; the change moves it to the
+  next `-SNAPSHOT`. Anything that changes the built artifact counts, including shared build settings and
+  dependency versions.
+
+## What Counts as Compatible
+
+Compatibility is judged by what each platform distribution actually bundles, because that is all an extension
+sees at run time. A distribution raises its minor version whenever it adopts an incompatible library version or
+breaks one of its own run-time contracts, and a line that depends on a library with an incompatible change
+considers raising its own minor version too.
+
+An addition is compatible only when existing extensions keep compiling and running:
+
+- Do not add abstract members to interfaces that extensions implement; old implementations would fail with
+  `AbstractMethodError`. Add an optional capability or a new versioned interface. A default method that bridges
+  the gap must be tested with an existing implementation compiled with the real compiler settings.
+- Keep released sealed hierarchies and enums that extensions may match exhaustively closed; a new subtype or
+  value makes an old exhaustive `when` throw `NoWhenBranchMatchedException`. Add a new type or API version
+  instead, and design types that need to grow as open types from the start.
+
+Changes that the reference signatures do not show still break source or behaviour, and are breaking changes:
+
+- changing or removing a default argument value;
+- renaming a parameter, which breaks calls with named arguments;
+- removing a `@PublishedApi` declaration that a public `inline` function inlines into callers;
+- reordering properties of the same type in a data class, which changes destructuring;
+- changing a documented event or registration contract, for example whether an event fires before or after the
+  state is committed. Test such contracts through the real host flow.
+
+## Versioned API Packages
+
+Subsystems live in versioned packages such as `api.tile.v0` (see
+[Public API Compatibility](extensions-and-registries.md#public-api-compatibility)).
+
+- A released `vN` only receives compatible additions, compatible bug fixes and `@Deprecated` annotations. It is
+  not changed or removed, except by the removal rule below.
+- A redesign adds `vN+1` beside `vN`, which is a compatible addition, and marks `vN` `@Deprecated` at warning
+  level. `ERROR` or `HIDDEN` would break source compatibility.
+- Removing `vN` is a breaking change: while at `0.x` only with a minor version raise, from `1.0` only with a
+  major one, and at least three months after the deprecation start date. That date is the release date of the
+  first platform distribution release that ships both the deprecated and the replacement API; a library beta
+  does not start it.
+- Record each deprecation in the changelog: the deprecated symbols, the replacement, the release and date the
+  deprecation started, and the earliest removal date. Extensions that treat warnings as errors still have to
+  migrate or suppress the warning.
+
+## Stored Data and Network
+
+- Saves: the supported upgrade paths are written down and tested with old data, including upgrades of the
+  platform itself. Data written by a newer version is refused, as described in [Persistence](persistence.md).
+- Network: when a platform connects a client to a server, both must run the same version of the platform
+  distribution, compared without the build information after `+`, and a different version is refused when the
+  player connects. Each platform documents how it checks this.
+
+## Changelogs
+
+- Each version line keeps `CHANGELOG.md` in its folder. The release reads the section of the released version
+  from it for Modrinth, CurseForge and GitHub Releases.
+- Libraries are written in English, for developers. Platform distributions are written in English and
+  Traditional Chinese, for players.
+- New entries go under `## Unreleased`. A release renames that heading to the version and date, for example
+  `## 0.4.1 - 2027-01-15`, and starts a new empty `## Unreleased`.
+- Every version section has these subsections, in this order, and keeps the first two even when empty:
+  - `### Breaking changes`: every breaking change, with the affected API or target and how to migrate. This
+    includes source, behaviour, save and network breaks, not only what the reference signatures show. A
+    platform distribution also lists player-visible breaks it inherits from the libraries it bundles.
+  - `### Deprecated`: every deprecation, recorded as described above.
+  - `### Added`, `### Changed`, `### Fixed`: as needed.
+- Record a change in the same commit as the change itself.
+
+## Depending on MahjongCraft
+
+Third-party extensions depend on the platform distribution the player installed and never bundle MahjongCraft
+libraries themselves, so only one copy of each library is loaded.
+
+- The lower bound is the first distribution version that contains every API the extension uses. Building
+  against `extension-api:0.4.1` and running on a distribution that still bundles `0.4.0` fails with
+  `NoSuchMethodError`. Each distribution release lists the library versions it bundles for each target.
+- The upper bound excludes the next minor series (from `1.0.0` on, the next major series), including its
+  pre-releases. Each platform below shows how to write it.
+
+## Platforms
+
+Rules that only apply to one platform.
+
+### Minecraft
+
+- `mod.api` signatures contain Minecraft types such as `Entity` and `ServerLevel`, so compatibility is judged per
+  Minecraft target. Each target keeps its own promise; a new target does not affect existing ones. When
+  Minecraft itself breaks an existing target's API, the mod's breaking-change rule applies.
+- Connection check: on Fabric the mod compares the versions during login; on Forge and NeoForge the channel
+  protocol version is the mod version and the loader refuses the connection. A client or server without the mod
+  is not refused by this check.
+- Dependency ranges in the extension mod's metadata:
+  - Fabric (`fabric.mod.json`): `"~0.4.0"`, which means `>=0.4.0 <0.5.0-`. Do not write `">=0.4.0 <0.5.0"`; it
+    accepts `0.5.0-beta.1`.
+  - Forge and NeoForge (`mods.toml`, `neoforge.mods.toml`): `"[0.4.0,0.5.0-alpha)"`. `alpha` is the lowest
+    pre-release label in Maven ordering, so the range excludes every pre-release of `0.5.0`; `[0.4.0,0.5.0)`
+    would accept `0.5.0-beta.1`.
+  - Both ranges still accept pre-releases of later patch versions, such as `0.4.1-beta.1`.
+- Declare the Minecraft versions the extension supports separately.
+- When the installed version is outside the range, the loader refuses to start the game and names the
+  version that is needed.

@@ -98,6 +98,12 @@ class RepositoryVerificationPlugin : Plugin<Project> {
             this.rootDirectory.set(rootDirectory)
             expectedReadmes.set(project.provider { expectedModuleReadmes(project) })
         }
+        val verifyChangelogs = project.tasks.register("verifyChangelogs", VerifyChangelogsTask::class.java) {
+            group = "verification"
+            description = "Verifies that every version line has a CHANGELOG.md in the format of the versioning guide."
+            this.rootDirectory.set(rootDirectory)
+            versionLineDirectories.set(VERSION_LINE_DIRECTORIES.map { rootDirectory.dir(it).asFile }.toSet())
+        }
         val verifyMarkdownLinks = project.tasks.register("verifyMarkdownLinks", VerifyMarkdownLinksTask::class.java) {
             group = "verification"
             description = "Verifies that relative links in Markdown files reach an existing file and heading."
@@ -146,6 +152,7 @@ class RepositoryVerificationPlugin : Plugin<Project> {
                 verifyProjectVersionPolicy,
                 verifyModuleDependencies,
                 verifyModuleReadmes,
+                verifyChangelogs,
                 verifyMarkdownLinks,
                 verifyProvidedVersions,
                 verifyMinecraftLangFileKeyOrder,
@@ -251,6 +258,18 @@ private val FORMAT_PROJECT_PATHS: Set<String> = setOf(
     ":mahjong-rules:riichi:mahjong-rules-riichi",
     ":mahjong-rules:taiwan:mahjong-rules-taiwan",
     ":mahjong-rules:sichuan:mahjong-rules-sichuan",
+)
+
+/** 每條版本線的資料夾，相對於 repository 根目錄；與版本指南的版本線表格一致。 */
+private val VERSION_LINE_DIRECTORIES: List<String> = listOf(
+    "mahjong-logic",
+    "mahjong-ai",
+    "mahjong-flow",
+    "mahjong-format",
+    "mahjong-extension",
+    "mahjong-rules",
+    "mahjong-storage",
+    "platform/minecraft",
 )
 
 /** version policy 使用的 release train 版本名稱。 */
