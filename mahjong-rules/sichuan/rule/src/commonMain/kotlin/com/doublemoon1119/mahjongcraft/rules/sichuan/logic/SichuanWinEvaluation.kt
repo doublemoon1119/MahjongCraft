@@ -112,7 +112,12 @@ internal class SichuanWinEvaluation(config: SichuanRuleConfig) {
             discarderActions.lastOrNull() is GameAction.Discard &&
             discarderActions.dropLast(1).lastOrNull() == GameAction.Draw &&
             discarderActions.dropLast(2).lastOrNull() is GameAction.Kan
-        val isOpening = isTsumo && player.discardPile.entries.isEmpty() && tableState.players.all { it.hand.melds.isEmpty() }
+        // 血戰到底和血流成河和牌後不捨牌，捨牌區仍是空的；已經和過的玩家不再算天和、地和。
+        val hasWonBefore = ownActions.any { it == GameAction.Tsumo || it is GameAction.Ron }
+        val isOpening = isTsumo &&
+            !hasWonBefore &&
+            player.discardPile.entries.isEmpty() &&
+            tableState.players.all { it.hand.melds.isEmpty() }
         val openingWin = when {
             !isOpening -> null
             player.id == tableState.dealerPlayerId -> SichuanFanType.HEAVENLY_WIN

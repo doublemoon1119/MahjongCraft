@@ -49,6 +49,15 @@ class SichuanShantenCalculatorTest {
         assertEquals(ShantenResult.Tenpai(listOf(Tile.Numeric(Tile.Suit.Character, 1))), withSevenPairs.calculate(hand))
     }
 
+    /** 暗槓裡已有四張的牌不能再當聽牌；手牌只差第五張時要先換牌，算一向聽。 */
+    @Test
+    fun `a tile already held four times in a kan is not a wait`() {
+        val kan = FakeMeldFactory.create(MeldType.ClosedKan, tiles("3333m"))
+        val hand = hand("12m 456p 789p 55p").copy(melds = listOf(kan))
+
+        assertEquals(ShantenResult.NotTenpai(1), withoutSevenPairs.calculate(hand))
+    }
+
     /** 標準型的聽牌列出所有能和的牌。 */
     @Test
     fun `standard waits list every completing tile`() {

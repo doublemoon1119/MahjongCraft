@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.sichuan.logic.judgment
 
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
+import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenCalculator
 import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenResult
@@ -19,18 +20,22 @@ class SichuanShantenCalculator(
     private val sevenPairs: Boolean,
 ) : ShantenCalculator {
     override fun calculate(hand: Hand): ShantenResult {
-        val counts = countsOf(hand)
+        val counts = countsOf(hand.standingTiles)
         val exposedMelds = hand.exposedMelds.size
         val shanten = shanten(counts, exposedMelds)
         if (shanten < 0) return ShantenResult.Complete
         if (shanten > 0) return ShantenResult.NotTenpai(shanten)
+        // 副露與暗槓裡的牌也是自己手上的牌，四張都在手上的牌不能再等第五張。
+        val held = countsOf(hand.allTiles)
         val waits = (0 until NUMERIC_KINDS).filter { index ->
-            if (counts[index] >= COPIES_PER_TILE) return@filter false
+            if (held[index] >= COPIES_PER_TILE) return@filter false
             counts[index]++
             val complete = shanten(counts, exposedMelds) < 0
             counts[index]--
             complete
         }
+        // 只差手上已有四張的牌時，要先換掉一張牌才可能和牌，跟一向聽相同。
+        if (waits.isEmpty()) return ShantenResult.NotTenpai(1)
         return ShantenResult.Tenpai(waits.map(StandardMeldSearch::tileAt))
     }
 
@@ -56,14 +61,14 @@ class SichuanShantenCalculator(
     private fun sevenPairsShanten(counts: IntArray): Int = PAIRS_FOR_SEVEN_PAIRS - 1 - counts.sumOf { it / 2 }.coerceAtMost(PAIRS_FOR_SEVEN_PAIRS)
 
     /**
-     * 立牌的 34 格計數。四川麻將只有數牌，其他牌不計入。
+     * 牌張的 34 格計數。四川麻將只有數牌，其他牌不計入。
      *
-     * @param hand 手牌。
+     * @param tiles 要計數的牌張。
      * @return 計數陣列。
      */
-    private fun countsOf(hand: Hand): IntArray {
+    private fun countsOf(tiles: List<IdentifiedTile>): IntArray {
         val counts = IntArray(TILE_KINDS)
-        hand.standingTiles.forEach { tile ->
+        tiles.forEach { tile ->
             if (tile.tile is Tile.Numeric) StandardMeldSearch.indexOf(tile.tile)?.let { counts[it]++ }
         }
         return counts

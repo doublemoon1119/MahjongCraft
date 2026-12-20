@@ -69,7 +69,7 @@ internal class SichuanExhaustiveDrawSettlement(private val config: SichuanRuleCo
         if (config.kanRefundWhenNotReady) {
             val refunding = flowerPigIds + notReadyIds
             tableState.components[SichuanTableComponents.KAN_PAYMENTS]?.payments.orEmpty()
-                .filter { it.receiverId in refunding && !SichuanKanTransfer.wasTransferred(tableState, it) }
+                .filter { it.receiverId in refunding && !(config.kanTransfer && SichuanKanTransfer.wasTransferred(tableState, it)) }
                 .forEach { payment -> payment.paymentsByPlayerId.forEach { (payerId, amount) -> pay(payment.receiverId, payerId, amount.toLong(), SichuanSettlementIds.KAN_REFUND) } }
         }
         require(deltas.values.all { it in Int.MIN_VALUE..Int.MAX_VALUE }) { "Sichuan exhaustive draw payments exceed the supported point range" }
