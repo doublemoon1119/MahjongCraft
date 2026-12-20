@@ -899,6 +899,7 @@
   "mahjongcraft.message.tile_suit_character": "%s Man",
   "mahjongcraft.message.tile_suit_dot": "%s Pin",
   "mahjongcraft.message.unsupported_game_action": "The current rules do not support that action",
+  "mahjongcraft.message.version_mismatch": "This server needs MahjongCraft %s. You have %s.",
   "mahjongcraft.message.wall_exhausted": "The wall has been exhausted",
   "mahjongcraft.message.world_not_ready": "Mahjong is not available right now.",
   "mahjongcraft.message.world_paused": "The world is paused, please try again later",

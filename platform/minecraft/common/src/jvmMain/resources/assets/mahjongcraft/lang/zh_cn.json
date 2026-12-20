@@ -899,6 +899,7 @@
   "mahjongcraft.message.tile_suit_character": "%s万",
   "mahjongcraft.message.tile_suit_dot": "%s筒",
   "mahjongcraft.message.unsupported_game_action": "目前规则不支持这个动作",
+  "mahjongcraft.message.version_mismatch": "此服务器需要 MahjongCraft %s\n你的版本是 %s",
   "mahjongcraft.message.wall_exhausted": "牌墙已摸尽",
   "mahjongcraft.message.world_not_ready": "目前无法使用麻将功能",
   "mahjongcraft.message.world_paused": "世界暂停中，请稍候再试",

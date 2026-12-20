@@ -541,8 +541,12 @@ object MinecraftMessageKeys {
     /** 確定無法恢復時的最後手段與會失去的資料。 */
     const val DATA_RECOVERY_LAST_RESORT = "mahjongcraft.message.data_recovery_last_resort"
 
+    /** 用戶端與伺服器的 MahjongCraft 版本不同而拒絕連線。參數依序為伺服器與用戶端的完整版本。 */
+    const val VERSION_MISMATCH = "mahjongcraft.message.version_mismatch"
+
     /** Minecraft 語系資源必須提供的全部玩家回饋 key。 */
     val ALL: Set<String> = setOf(
+        VERSION_MISMATCH,
         ROOM_PARTICIPANT_EXCLUDED,
         ROOM_LAYOUT_CONFLICT,
         SEATED_PARTICIPANT_UNAVAILABLE,

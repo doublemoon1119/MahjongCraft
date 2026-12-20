@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.fabric.client
 
 import com.doublemoon1119.mahjongcraft.platform.fabric.client.loader.FabricBakedModelLookup
+import com.doublemoon1119.mahjongcraft.platform.fabric.client.loader.FabricClientConnectionVersionCheck
 import com.doublemoon1119.mahjongcraft.platform.fabric.client.loader.FabricClientEvents
 import com.doublemoon1119.mahjongcraft.platform.fabric.client.loader.FabricClientPacketTransport
 import com.doublemoon1119.mahjongcraft.platform.fabric.client.loader.FabricClientRegistrar
@@ -9,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.bootstrap.M
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.extension.NativeMahjongClientExtensionBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientModels
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.ReportedClientVersion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import net.fabricmc.api.ClientModInitializer
 import org.koin.core.context.GlobalContext
@@ -22,6 +24,7 @@ class MahjongCraftModClient : ClientModInitializer {
         ClientModPackets.install(FabricClientPacketTransport)
         ClientModels.install(FabricBakedModelLookup)
         val koin = GlobalContext.get()
+        FabricClientConnectionVersionCheck.register(koin.get<ReportedClientVersion>())
         NativeMahjongClientExtensionBootstrap.registerAndReport(koin, FabricExtensionDiscovery.discoverClient(), logger)
         MahjongCraftClientBootstrap(koin = koin, events = FabricClientEvents, registrar = FabricClientRegistrar).initialize()
     }

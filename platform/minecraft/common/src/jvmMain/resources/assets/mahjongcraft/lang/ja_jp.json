@@ -899,6 +899,7 @@
   "mahjongcraft.message.tile_suit_character": "%s萬",
   "mahjongcraft.message.tile_suit_dot": "%s筒",
   "mahjongcraft.message.unsupported_game_action": "現在のルールではこの操作をサポートしていません",
+  "mahjongcraft.message.version_mismatch": "このサーバーには MahjongCraft %s が必要です\nお使いのバージョンは %s です",
   "mahjongcraft.message.wall_exhausted": "牌山が尽きました",
   "mahjongcraft.message.world_not_ready": "現在、麻雀機能は使用できません",
   "mahjongcraft.message.world_paused": "ワールドが一時停止中です　しばらくしてからもう一度お試しください",

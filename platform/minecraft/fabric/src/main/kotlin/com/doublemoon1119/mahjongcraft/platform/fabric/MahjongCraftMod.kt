@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.extension.platform.CoreExtensionRegistrie
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.platform.fabric.development.MahjongCraftDevelopmentTools
 import com.doublemoon1119.mahjongcraft.platform.fabric.di.fabricServerModule
+import com.doublemoon1119.mahjongcraft.platform.fabric.loader.FabricConnectionVersionCheck
 import com.doublemoon1119.mahjongcraft.platform.fabric.loader.FabricExtensionDiscovery
 import com.doublemoon1119.mahjongcraft.platform.fabric.loader.FabricLoaderPlatform
 import com.doublemoon1119.mahjongcraft.platform.fabric.loader.FabricModRegistrar
@@ -26,6 +27,7 @@ class MahjongCraftMod : ModInitializer {
     override fun onInitialize() {
         // 頻道在建立時就會用到收送方式，必須在任何頻道建立前安裝。
         ModPackets.install(FabricPacketTransport)
+        FabricConnectionVersionCheck.register(FabricLoaderPlatform.modVersion)
         val koin = startDependencyInjection()
         // 開發工具的服務要在擴充登記之前載入，開發工具登記的擴充才能取用。
         val developmentTools = MahjongCraftDevelopmentTools.discover(koin.get<MinecraftEnvironment>())
