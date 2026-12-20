@@ -1,7 +1,5 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
-import java.io.ByteArrayOutputStream
-import java.util.zip.GZIPOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -47,9 +45,7 @@ class HistoryReplayPayloadCodecTest {
     fun `damaged stored bytes are unreadable`() {
         val stored = HistoryReplayPayloadCodec.compress("{\"payload\":true}")
         val crcTampered = stored.copyOf().also { it[it.size - CRC_OFFSET_FROM_END] = (it[it.size - CRC_OFFSET_FROM_END] + 1).toByte() }
-        val invalidUtf8 = ByteArrayOutputStream().also { output ->
-            GZIPOutputStream(output).use { it.write(byteArrayOf(0xC3.toByte(), 0x28)) }
-        }.toByteArray()
+        val invalidUtf8 = gzip(byteArrayOf(0xC3.toByte(), 0x28))
 
         listOf(
             "{\"payload\":true}".encodeToByteArray(),

@@ -2,6 +2,7 @@ import com.doublemoon1119.mahjongcraft.buildlogic.verification.VerifyPackageCycl
 
 plugins {
     alias(libs.plugins.mahjongcraft.kotlin.multiplatform)
+    alias(libs.plugins.mahjongcraft.wasm.check)
     alias(libs.plugins.mahjongcraft.format.contracts)
     alias(libs.plugins.sqldelight)
 }
@@ -29,22 +30,25 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(libs.sqldelight.runtime)
-        }
-
-        jvmMain.dependencies {
-            implementation(libs.sqldelight.jdbc.driver)
             implementation(libs.kotlinx.coroutines)
             implementation(libs.kotlinx.serialization.json)
             implementation(project(":mahjong-logic:mahjong-logic"))
             implementation(project(":mahjong-flow:mahjong-flow-common"))
             api(project(":mahjong-flow:mahjong-flow-server"))
             implementation(project(":mahjong-format:mahjong-format-persistence"))
+        }
+
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+        }
+
+        jvmMain.dependencies {
+            implementation(libs.sqldelight.jdbc.driver)
             implementation(libs.sqlite.jdbc)
             compileOnly(libs.slf4j.api)
         }
 
         jvmTest.dependencies {
-            implementation(kotlin("test"))
             implementation(libs.slf4j.api)
             implementation(libs.kotlinx.coroutines.test)
             implementation(project(":mahjong-logic:mahjong-logic-testing"))
