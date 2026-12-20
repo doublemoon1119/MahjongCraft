@@ -11,6 +11,7 @@ running game: what the client and server exchange, and what is saved.
 | --- | --- |
 | [protocol](protocol/README.md) | Serializable messages exchanged between client and server, and their domain mappings. |
 | [persistence](persistence/README.md) | Serializable persisted state, codecs, and migrations. |
+| [testing](testing/README.md) | Test support that compares the formats with their committed structure files and samples. |
 
 ## Dependency direction
 

@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.mahjongcraft.kotlin.multiplatform)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.mahjongcraft.public.api.abi)
+    alias(libs.plugins.mahjongcraft.format.contracts)
 }
 
 publicApiAbi {
@@ -25,6 +26,7 @@ kotlin {
         }
 
         commonTest.dependencies {
+            implementation(project(":mahjong-format:mahjong-format-testing"))
             // 用內建規則跑完整對局的測試。
             implementation(project(":mahjong-rules:riichi:mahjong-rules-riichi"))
             implementation(project(":mahjong-rules:taiwan:mahjong-rules-taiwan"))

@@ -69,6 +69,8 @@ include(":mahjong-format:protocol")
 project(":mahjong-format:protocol").name = "mahjong-format-protocol"
 include(":mahjong-format:persistence")
 project(":mahjong-format:persistence").name = "mahjong-format-persistence"
+include(":mahjong-format:testing")
+project(":mahjong-format:testing").name = "mahjong-format-testing"
 include(":mahjong-extension")
 include(":mahjong-extension:api")
 project(":mahjong-extension:api").name = "mahjong-extension-api"

@@ -29,6 +29,7 @@ kotlinx-serialization = "1.11.0"
 # 移除條件：ktoml 發布包含 https://github.com/orchestr7/ktoml/pull/404 的版本後升級 ktoml，移除這個項目、它的函式庫項目與
 # tomlDateTimeTypes。
 kotlinx-datetime = "0.8.0-0.6.x-compat"
+kotlinx-io = "0.9.3"
 ktoml = "0.7.1"
 exposed = "1.6.2"
 sqlite-jdbc = "3.55.0.0"
@@ -76,6 +77,7 @@ kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-cor
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 ktoml-core = { group = "com.akuleshov7", name = "ktoml-core", version.ref = "ktoml" }
 kotlinx-datetime = { group = "org.jetbrains.kotlinx", name = "kotlinx-datetime", version.ref = "kotlinx-datetime" }
+kotlinx-io = { group = "org.jetbrains.kotlinx", name = "kotlinx-io-core", version.ref = "kotlinx-io" }
 exposed-core = { group = "org.jetbrains.exposed", name = "exposed-core", version.ref = "exposed" }
 exposed-jdbc = { group = "org.jetbrains.exposed", name = "exposed-jdbc", version.ref = "exposed" }
 sqlite-jdbc = { group = "org.xerial", name = "sqlite-jdbc", version.ref = "sqlite-jdbc" }
@@ -97,6 +99,7 @@ jvm-kotlinx-datetime = { group = "org.jetbrains.kotlinx", name = "kotlinx-dateti
 # 由 build-logic included build 提供，因此不宣告外部版本。
 mahjongcraft-base = { id = "mahjongcraft.base" }
 mahjongcraft-public-api-abi = { id = "mahjongcraft.public-api-abi" }
+mahjongcraft-format-contracts = { id = "mahjongcraft.format-contracts" }
 mahjongcraft-kotlin-multiplatform = { id = "mahjongcraft.kotlin-multiplatform" }
 mahjongcraft-minecraft-mod = { id = "mahjongcraft.minecraft-mod" }
 mahjongcraft-minecraft-loader = { id = "mahjongcraft.minecraft-loader" }
