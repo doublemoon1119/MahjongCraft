@@ -17,6 +17,7 @@ CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMe
   matchId: kotlin.String
   players: List<com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadataCodec.SnapshotDto>
 CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadataCodec.MetadataDto
+  formatVersion: kotlin.Int
   selections: List<com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadataCodec.SelectionDto>
   matches: List<com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadataCodec.MatchDto>
   participants: List<com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadataCodec.SnapshotDto>

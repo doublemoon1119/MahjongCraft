@@ -1,14 +1,17 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.migration
 
 /**
- * 表示存檔 schema version 比目前程式支援的版本更新。
+ * 保存資料的版本比目前程式支援的版本新，通常是較新的 MahjongCraft 寫出的。
  *
- * @property version 存檔宣告的版本。
+ * @param formatName 出問題的格式名稱。
+ * @property version 資料記錄的版本。
  * @property currentVersion 目前程式支援的版本。
  */
 class UnsupportedPersistenceSchemaVersionException(
+    formatName: String,
     val version: Int,
     val currentVersion: Int,
-) : IllegalStateException(
-    "Persistence schema version $version is newer than supported version $currentVersion",
+) : PersistenceVersionException(
+    formatName = formatName,
+    message = "Version $version of $formatName is newer than supported version $currentVersion",
 )

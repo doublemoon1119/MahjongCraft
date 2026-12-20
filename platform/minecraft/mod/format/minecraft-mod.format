@@ -116,6 +116,7 @@ entity.tile.TablePropTileEntity.NBT_KEY_FACE = Face
 entity.tile.TablePropTileEntity.NBT_KEY_TILE_SCALE = TileScale
 server.persistence.MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS = characters
 server.persistence.MahjongAuthoritativeSavedData.NBT_KEY_STATE = state
+server.persistence.MahjongAuthoritativeSavedData.NBT_KEY_VERSION = version
 server.persistence.MahjongPlayerIdentitySavedData.NBT_KEY_ENTRIES = Entries
 server.persistence.MahjongPlayerIdentitySavedData.NBT_KEY_NAME = Name
 server.persistence.MahjongPlayerIdentitySavedData.NBT_KEY_PLAYER_ID = PlayerId

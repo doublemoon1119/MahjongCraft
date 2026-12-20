@@ -2,54 +2,64 @@ package com.doublemoon1119.mahjongcraft.format.persistence.migration
 
 import com.doublemoon1119.mahjongcraft.format.persistence.core.PersistenceEnvelopeDto
 import com.doublemoon1119.mahjongcraft.format.persistence.core.PersistenceSchema
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 
 /**
- * 依 schema version 逐版套用權威存檔 migration 的註冊表。
+ * 權威存檔的升級鏈：依 schema version 逐版升級封套中的權威狀態。
  *
- * [migrations] 的 key 是來源版本。每個 migration 必須只負責轉換到下一個連續版本。
+ * [migrations] 的鍵是來源版本，每個 migration 只轉換到下一個版本。
  *
- * @property currentVersion 目前程式支援的 schema version。
- * @property migrations 以來源 schema version 索引的 migration。
+ * @param currentVersion 目前程式支援的 schema version。
+ * @param migrations 以來源 schema version 為鍵的 migration。
  */
 class PersistenceMigrationRegistry(
-    private val currentVersion: Int = PersistenceSchema.CURRENT_VERSION,
-    private val migrations: Map<Int, PersistenceMigration> = emptyMap(),
+    currentVersion: Int = PersistenceSchema.CURRENT_VERSION,
+    migrations: Map<Int, PersistenceMigration> = emptyMap(),
 ) {
-    init {
-        require(currentVersion >= FIRST_SCHEMA_VERSION) { "Current schema version must be positive" }
-        require(migrations.keys.all { it in FIRST_SCHEMA_VERSION until currentVersion }) {
-            "Migration source versions must be positive and older than the current schema version"
-        }
+    /** 實際執行升級的升級鏈。 */
+    private val chain = ConsecutiveMigrations(
+        formatName = FORMAT_NAME,
+        currentVersion = currentVersion,
+        steps = migrations.mapValues { (_, migration) -> migration::migrate },
+    )
+
+    /** 目前程式支援的 schema version。 */
+    val currentVersion: Int get() = chain.currentVersion
+
+    /**
+     * 在解碼封套之前，直接從 JSON 讀出 schema version 並檢查能否升級。
+     *
+     * 封套格式日後改變時，仍可先讀到版本、拒絕較新的資料。讀不到整數版本時不檢查，由之後的封套解碼回報格式錯誤。
+     *
+     * @param document 整份存檔 JSON。
+     * @throws PersistenceVersionException 版本無效、較新或升級鏈不完整時。
+     */
+    fun preflight(document: JsonElement) {
+        val version = ((document as? JsonObject)?.get(SCHEMA_VERSION_KEY) as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull ?: return
+        chain.preflight(version)
     }
 
     /**
-     * 將 [envelope] 逐版轉換成 [currentVersion]。
+     * 將 [envelope] 逐版轉換成目前版本。
      *
      * @param envelope 待轉換的權威存檔封套。
-     * @throws InvalidPersistenceSchemaVersionException 若存檔版本小於第一版。
-     * @throws UnsupportedPersistenceSchemaVersionException 若存檔來自較新的未知版本。
-     * @throws MissingPersistenceMigrationException 若任一連續 migration 尚未註冊。
+     * @return 目前版本的封套。
+     * @throws PersistenceVersionException 版本無效、較新或升級鏈不完整時。
      */
-    fun migrate(envelope: PersistenceEnvelopeDto): PersistenceEnvelopeDto {
-        if (envelope.schemaVersion < FIRST_SCHEMA_VERSION) {
-            throw InvalidPersistenceSchemaVersionException(envelope.schemaVersion)
-        }
-        if (envelope.schemaVersion > currentVersion) {
-            throw UnsupportedPersistenceSchemaVersionException(envelope.schemaVersion, currentVersion)
-        }
+    fun migrate(envelope: PersistenceEnvelopeDto): PersistenceEnvelopeDto = PersistenceEnvelopeDto(
+        schemaVersion = chain.currentVersion,
+        state = chain.migrate(envelope.schemaVersion, envelope.state),
+    )
 
-        var version = envelope.schemaVersion
-        var state = envelope.state
-        while (version < currentVersion) {
-            val migration = migrations[version] ?: throw MissingPersistenceMigrationException(version, version + 1)
-            state = migration.migrate(state)
-            version++
-        }
-        return PersistenceEnvelopeDto(schemaVersion = version, state = state)
-    }
-
-    /** 存檔 schema 的第一個有效版本。 */
+    /** 權威存檔封套的固定名稱。 */
     private companion object {
-        const val FIRST_SCHEMA_VERSION: Int = 1
+        /** 錯誤訊息中的格式名稱。 */
+        const val FORMAT_NAME: String = "authoritative state"
+
+        /** 封套記錄 schema version 的欄位名稱。 */
+        const val SCHEMA_VERSION_KEY: String = "schemaVersion"
     }
 }

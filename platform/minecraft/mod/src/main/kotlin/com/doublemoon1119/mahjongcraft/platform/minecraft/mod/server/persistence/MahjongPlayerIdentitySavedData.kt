@@ -1,6 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.format.persistence.migration.ConsecutiveMigrations
+import com.doublemoon1119.mahjongcraft.format.persistence.migration.PersistenceVersionException
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import net.minecraft.nbt.CompoundTag
@@ -87,14 +89,24 @@ class MahjongPlayerIdentitySavedData private constructor(
          * @param nbt Minecraft 讀出的身分索引 NBT。
          * @return 載入完成的身分索引。格式錯誤時回傳空索引。
          */
-        fun fromNbt(nbt: CompoundTag): MahjongPlayerIdentitySavedData {
-            if (!nbt.contains(NBT_KEY_VERSION, Tag.TAG_INT.toInt())) {
+        fun fromNbt(nbt: CompoundTag): MahjongPlayerIdentitySavedData = fromNbt(nbt, builtInMigrations())
+
+        /**
+         * 以指定的升級鏈載入身分索引。舊版先升級到目前版本；較新或無法升級的版本回傳空索引。
+         *
+         * @param saved Minecraft 讀出的身分索引 NBT。
+         * @param migrations 身分索引的升級鏈。
+         * @return 載入完成的身分索引。格式錯誤時回傳空索引。
+         */
+        internal fun fromNbt(saved: CompoundTag, migrations: ConsecutiveMigrations<CompoundTag>): MahjongPlayerIdentitySavedData {
+            if (!saved.contains(NBT_KEY_VERSION, Tag.TAG_INT.toInt())) {
                 logger.error("Ignoring player identity index because the format version is missing")
                 return create()
             }
-            val version = nbt.getInt(NBT_KEY_VERSION)
-            if (version != CURRENT_VERSION) {
-                logger.error("Ignoring player identity index with unsupported format version {}", version)
+            val nbt = try {
+                migrations.migrateNbt(saved, NBT_KEY_VERSION)
+            } catch (unsupported: PersistenceVersionException) {
+                logger.error("Ignoring player identity index: {}", unsupported.message)
                 return create()
             }
             if (!nbt.contains(NBT_KEY_ENTRIES, Tag.TAG_LIST.toInt())) {
@@ -122,6 +134,16 @@ class MahjongPlayerIdentitySavedData private constructor(
 
         /** 目前的身分索引格式版本。 */
         const val CURRENT_VERSION: Int = 1
+
+        /**
+         * 建立身分索引的內建升級鏈。
+         *
+         * @return 目前版本為 [CURRENT_VERSION] 的升級鏈。
+         */
+        internal fun builtInMigrations(): ConsecutiveMigrations<CompoundTag> = ConsecutiveMigrations(
+            formatName = "player identity index",
+            currentVersion = CURRENT_VERSION,
+        )
 
         /** Minecraft 普通玩家名稱允許的最大字元數。 */
         private const val MAX_NAME_LENGTH = 16

@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 /**
  * 權威歷史待寫事件的持久化快照。此格式與 SQLite schema 分開演進。
  *
- * @property formatVersion 此快照格式的版本號，目前只接受 [FORMAT_VERSION]。
+ * @property formatVersion 此快照格式的版本號。讀取時先經升級鏈升到 [FORMAT_VERSION]，再解碼成此型別。
  * @property nextSequenceByMatchId 各對局下一個可分配的事件序號，鍵為對局 UUID 字串。
  * @property pendingEvents 尚未交給歷史儲存端的事件。各場次的事件依序號排序。
  * @property firstMissingSequenceByMatchId 各對局第一個無法完整還原的事件序號，鍵為對局 UUID 字串。
@@ -29,7 +29,6 @@ data class HistoryRecordingPersistenceDto(
     val transfersByMatchId: Map<String, HistoryRecordingTransferPersistenceDto>,
 ) {
     init {
-        require(formatVersion == FORMAT_VERSION) { "Unsupported history outbox format $formatVersion" }
         require(
             listOf(nextSequenceByMatchId, firstMissingSequenceByMatchId, decisionsByMatchId, terminalByMatchId, transfersByMatchId)
                 .all { index -> index.keys.all(::isCanonicalUuid) },
