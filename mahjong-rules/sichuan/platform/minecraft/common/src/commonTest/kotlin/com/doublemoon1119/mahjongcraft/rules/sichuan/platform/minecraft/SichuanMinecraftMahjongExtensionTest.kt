@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetai
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuantity
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.GameActionSoundPresentationRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigEditorSpec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.EntryEmphasis
@@ -33,6 +34,7 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.text.Sic
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -175,7 +177,7 @@ class SichuanMinecraftMahjongExtensionTest {
         assertTrue((updated.ruleConfig as SichuanRuleConfig).freeDiscardAfterWin)
     }
 
-    /** 最低和牌番數欄位讀寫規則設定的最低番數。 */
+    /** 最低和牌番數欄位讀寫規則設定的最低番數，可輸入 0 到 10 番，與封頂番數相同。 */
     @Test
     fun `the minimum fan field sets the minimum win constraint`() {
         val minimumFan = sichuanGameConfigPresentation().field(SichuanGameConfigIds.MINIMUM_FAN)
@@ -183,6 +185,10 @@ class SichuanMinecraftMahjongExtensionTest {
         val updated = checkNotNull(minimumFan.update)(GameConfig(SichuanRuleConfig()), GameConfigPresentationValue.IntegerValue(2))
 
         assertEquals(expected = 2, actual = (updated.ruleConfig as SichuanRuleConfig).minimumWinConstraint)
+        assertEquals(expected = GameConfigPresentationValue.IntegerValue(2), actual = minimumFan.read(updated))
+        assertEquals(expected = GameConfigPresentationValue.IntegerValue(0), actual = minimumFan.read(GameConfig(SichuanRuleConfig())))
+        val editor = assertIs<GameConfigEditorSpec.IntegerInput>(minimumFan.editor)
+        assertEquals(expected = 0..10, actual = editor.minimum..editor.maximum)
     }
 
     /** 四川麻將不登記玩法，設定畫面顯示通用的「標準」。 */
