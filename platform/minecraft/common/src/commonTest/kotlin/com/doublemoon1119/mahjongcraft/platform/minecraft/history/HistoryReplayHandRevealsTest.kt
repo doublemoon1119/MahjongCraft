@@ -228,6 +228,7 @@ class HistoryReplayHandRevealsTest {
                     winningTile = null,
                     settlementStatusIdsBySeat = emptyMap(),
                     paymentReasonsBySeat = emptyMap(),
+                    roundTotal = emptyList(),
                 ),
             ),
         ),

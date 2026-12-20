@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.OpeningDiceRoll
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
+import com.doublemoon1119.mahjongcraft.logic.table.RoundTotal
 import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid
@@ -140,6 +141,17 @@ sealed interface HistoryFact {
      */
     data class RoundCompleted(
         val summary: RoundCompletionSummary,
+    ) : HistoryFact
+
+    /**
+     * 本局有多筆結算時，結束本局的那筆寫入算出的整局合計，與當下顯示的合計相同。
+     *
+     * @property outcomeId 結束本局的結果 ID。
+     * @property total 整局合計。
+     */
+    data class RoundTotalSettled(
+        val outcomeId: String,
+        val total: RoundTotal,
     ) : HistoryFact
 
     /**

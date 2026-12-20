@@ -220,7 +220,6 @@ class ServerSession(
             exhaustiveDrawSettlementPresentationService = exhaustiveDrawSettlementPresentationService,
             winPresentationHandoff = winPresentationHandoff,
             presentationPublisher = ports.gamePresentationPublisher,
-            moduleRegistry = ports.mahjongModuleRegistry,
             diagnostics = ports.gameFailureDiagnosticsReporter,
             failurePolicy = ports.extensionFailurePolicy,
         )

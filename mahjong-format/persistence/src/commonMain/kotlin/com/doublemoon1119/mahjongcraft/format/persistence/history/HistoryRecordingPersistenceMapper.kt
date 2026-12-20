@@ -267,6 +267,10 @@ class HistoryRecordingPersistenceMapper(
         is HistoryFact.RoundCompleted -> HistoryFactPersistenceDto.RoundCompleted(
             summary = fact.summary.toPersistenceDto(),
         )
+        is HistoryFact.RoundTotalSettled -> HistoryFactPersistenceDto.RoundTotalSettled(
+            outcomeId = fact.outcomeId,
+            total = fact.total.toPersistenceDto(),
+        )
         is HistoryFact.WinSettled -> HistoryFactPersistenceDto.WinSettled(
             outcomeId = fact.outcomeId,
             winDetails = fact.winDetails.map { it.toPersistenceDto(registries.componentViews) },
@@ -364,6 +368,10 @@ class HistoryRecordingPersistenceMapper(
         )
         is HistoryFactPersistenceDto.RoundCompleted -> HistoryFact.RoundCompleted(
             summary = dto.summary.toDomain(),
+        )
+        is HistoryFactPersistenceDto.RoundTotalSettled -> HistoryFact.RoundTotalSettled(
+            outcomeId = dto.outcomeId,
+            total = dto.total.toDomain(),
         )
         is HistoryFactPersistenceDto.WinSettled -> HistoryFact.WinSettled(
             outcomeId = dto.outcomeId,

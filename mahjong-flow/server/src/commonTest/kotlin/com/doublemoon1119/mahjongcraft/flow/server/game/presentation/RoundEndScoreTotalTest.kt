@@ -8,7 +8,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPresen
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementWinnerPresentation
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
-import com.doublemoon1119.mahjongcraft.logic.module.SettlementPaymentReasonIds
+import com.doublemoon1119.mahjongcraft.logic.table.RoundTotal
+import com.doublemoon1119.mahjongcraft.logic.table.RoundTotalPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -24,73 +25,43 @@ class RoundEndScoreTotalTest {
     fun `a single win stays as it is`() {
         val final = win(before = listOf(25, 25, 25, 25), after = listOf(33, 17, 25, 25))
 
-        val (earlier, total) = RoundEndScoreTotal.ofWins(emptyList(), final, REASONS)
+        val (earlier, total) = RoundEndScoreTotal.ofWins(emptyList(), final, null)
 
         assertEquals(emptyList(), earlier)
         assertSame(final, total)
     }
 
-    /** 較早的胡牌只列贏家詳情；最後一筆的排行從本局開始算，收付依先後接起，補回只有和牌或被自摸一筆而沒列的玩家。 */
+    /** 較早的胡牌只列贏家詳情；最後一筆的排行從本局開始算，收付取記下的整局合計。 */
     @Test
     fun `wins add up from the start of the round`() {
         val first = win(before = listOf(25, 25, 25, 25), after = listOf(33, 17, 25, 25))
-        val second = win(before = listOf(33, 17, 25, 25), after = listOf(29, 13, 37, 21))
+        val second = win(before = listOf(33, 17, 27, 23), after = listOf(29, 13, 39, 19))
+        val lines = listOf(
+            listOf(reason(WIN, 8), reason(SELF_DRAWN_ON, -4)),
+            listOf(reason(SELF_DRAWN_ON, -8), reason(SELF_DRAWN_ON, -4)),
+            listOf(reason(KAN, 2), reason(WIN, 12)),
+            emptyList(),
+        )
 
-        val (earlier, total) = RoundEndScoreTotal.ofWins(listOf(first), second, REASONS)
+        val (earlier, total) = RoundEndScoreTotal.ofWins(listOf(first), second, roundTotal(after = listOf(29, 13, 39, 19), lines = lines))
 
         assertEquals(listOf(first.copy(includesScoreRanking = false, winnerTotal = 2)), earlier)
         assertEquals(listOf(25, 25, 25, 25), total.ranking.players.map { it.previousScore })
-        assertEquals(listOf(29, 13, 37, 21), total.ranking.players.map { it.currentScore })
-        assertEquals(listOf(1, 2, 3, 4), total.ranking.players.map { it.previousRank })
-        assertEquals(
-            expected = mapOf(
-                players[0] to listOf(reason(WIN, 8), reason(SELF_DRAWN_ON, -4)),
-                players[1] to listOf(reason(SELF_DRAWN_ON, -8), reason(SELF_DRAWN_ON, -4)),
-            ),
-            actual = total.paymentReasonsByPlayerId,
-        )
-    }
-
-    /** 兩次胡牌之間有即時收付（例如槓）時，收付加起來不等於合計分數變化的玩家只列分數變化，不列收付。 */
-    @Test
-    fun `a payment between wins leaves the affected players without lines`() {
-        val first = win(before = listOf(25, 25, 25, 25), after = listOf(33, 17, 25, 25))
-        // 兩次胡牌之間第三位玩家收了第四位玩家 2 點的槓錢。
-        val second = win(before = listOf(33, 17, 27, 23), after = listOf(29, 13, 39, 19))
-
-        val (_, total) = RoundEndScoreTotal.ofWins(listOf(first), second, REASONS)
-
-        assertEquals(listOf(25, 25, 25, 25), total.ranking.players.map { it.previousScore })
         assertEquals(listOf(29, 13, 39, 19), total.ranking.players.map { it.currentScore })
-        assertEquals(setOf(players[0], players[1]), total.paymentReasonsByPlayerId.keys)
+        assertEquals(listOf(1, 2, 3, 4), total.ranking.players.map { it.previousRank })
+        assertEquals(players.take(3).zip(lines.take(3)).toMap(), total.paymentReasonsByPlayerId)
     }
 
-    /** 榮和時沒列出的支出補成放槍。 */
+    /** 沒有整局合計時只列分數變化。 */
     @Test
-    fun `an unlisted ron payment is a deal-in`() {
-        val first = win(before = listOf(25, 25, 25, 25), after = listOf(33, 17, 25, 25)).copy(isTsumo = false)
-        val second = win(before = listOf(33, 17, 25, 25), after = listOf(37, 13, 25, 25)).copy(isTsumo = false)
+    fun `a missing total lists only the score changes`() {
+        val first = win(before = listOf(25, 25, 25, 25), after = listOf(33, 17, 25, 25))
+        val second = win(before = listOf(33, 17, 25, 25), after = listOf(29, 13, 37, 21))
 
-        val (_, total) = RoundEndScoreTotal.ofWins(listOf(first), second, REASONS)
+        val (_, total) = RoundEndScoreTotal.ofWins(listOf(first), second, null)
 
-        assertEquals(listOf(reason(DEAL_IN, -8), reason(DEAL_IN, -4)), total.paymentReasonsByPlayerId[players[1]])
-    }
-
-    /** 列出的其他原因照順序保留，與補回的和牌一筆交錯。 */
-    @Test
-    fun `listed reasons keep their order`() {
-        val first = win(
-            before = listOf(25, 25, 25, 25),
-            after = listOf(35, 15, 25, 25),
-            reasons = mapOf(players[0] to listOf(reason(WIN, 8), reason(KAN, 2)), players[1] to listOf(reason(WIN, -8), reason(KAN, -2))),
-        )
-        val second = win(before = listOf(35, 15, 25, 25), after = listOf(41, 15, 25, 19))
-
-        val (_, total) = RoundEndScoreTotal.ofWins(listOf(first), second, REASONS)
-
-        assertEquals(listOf(reason(WIN, 8), reason(KAN, 2), reason(WIN, 6)), total.paymentReasonsByPlayerId[players[0]])
-        assertEquals(listOf(reason(WIN, -8), reason(KAN, -2)), total.paymentReasonsByPlayerId[players[1]])
-        assertEquals(null, total.paymentReasonsByPlayerId[players[3]])
+        assertEquals(emptyMap(), total.paymentReasonsByPlayerId)
+        assertEquals(listOf(25, 25, 25, 25), total.ranking.players.map { it.previousScore })
     }
 
     /** 沒有贏家詳情可列的較早胡牌不再單獨顯示，分數照樣算進合計。 */
@@ -99,7 +70,7 @@ class RoundEndScoreTotalTest {
         val first = win(before = listOf(25, 25, 25, 25), after = listOf(33, 17, 25, 25)).copy(includesWinnerDetails = false)
         val second = win(before = listOf(33, 17, 25, 25), after = listOf(29, 13, 37, 21))
 
-        val (earlier, total) = RoundEndScoreTotal.ofWins(listOf(first), second, REASONS)
+        val (earlier, total) = RoundEndScoreTotal.ofWins(listOf(first), second, null)
 
         assertEquals(emptyList(), earlier)
         assertEquals(listOf(25, 25, 25, 25), total.ranking.players.map { it.previousScore })
@@ -112,13 +83,13 @@ class RoundEndScoreTotalTest {
         val first = win(before = listOf(33, 17, 25, 25), after = listOf(41, 9, 25, 25))
         val second = win(before = listOf(41, 9, 25, 25), after = listOf(37, 5, 37, 21))
 
-        val (earlier, total) = RoundEndScoreTotal.ofWins(listOf(hidden, first), second, REASONS)
+        val (earlier, total) = RoundEndScoreTotal.ofWins(listOf(hidden, first), second, null)
 
         assertEquals(listOf(1 to 2), earlier.map { it.firstWinnerPosition to it.winnerTotal })
         assertEquals(2 to 2, total.firstWinnerPosition to total.winnerTotal)
     }
 
-    /** 流局前有人胡牌時，流局排行從本局開始算；流局有變化卻沒有逐筆資料的玩家不列收付。 */
+    /** 流局前有人胡牌時，流局排行從本局開始算，收付取記下的整局合計。 */
     @Test
     fun `a draw after wins adds up the round`() {
         val first = win(before = listOf(25, 25, 25, 25), after = listOf(33, 17, 25, 25))
@@ -127,22 +98,26 @@ class RoundEndScoreTotalTest {
             after = listOf(33, 21, 23, 23),
             reasons = mapOf(players[1] to listOf(reason(CHECK, 4)), players[2] to listOf(reason(CHECK, -2))),
         )
+        val lines = listOf(emptyList(), listOf(reason(SELF_DRAWN_ON, -8), reason(CHECK, 4)), listOf(reason(CHECK, -2)), emptyList())
 
-        val total = RoundEndScoreTotal.ofDraw(draw.copy(earlierWinSettlements = listOf(first)), REASONS)
+        val total = RoundEndScoreTotal.ofDraw(draw.copy(earlierWinSettlements = listOf(first)), roundTotal(after = listOf(33, 21, 23, 23), lines = lines))
 
         assertEquals(listOf(first.copy(includesScoreRanking = false)), total.earlierWinSettlements)
         assertEquals(listOf(25, 25, 25, 25), total.players.map { it.ranking.previousScore })
         assertEquals(listOf(33, 21, 23, 23), total.players.map { it.ranking.currentScore })
-        assertEquals(
-            expected = listOf(
-                emptyList(),
-                listOf(reason(SELF_DRAWN_ON, -8), reason(CHECK, 4)),
-                listOf(reason(CHECK, -2)),
-                emptyList(),
-            ),
-            actual = total.players.map { it.paymentReasons },
-        )
+        assertEquals(lines, total.players.map { it.paymentReasons })
     }
+
+    /**
+     * 從每人 25 分開始的整局合計。
+     *
+     * @param after 本局結束時各座位的分數。
+     * @param lines 各座位的收付。
+     * @return 整局合計。
+     */
+    private fun roundTotal(after: List<Int>, lines: List<List<SettlementPaymentReason>>) = RoundTotal(
+        players = players.mapIndexed { seat, id -> RoundTotalPlayer(id, previousScore = 25, currentScore = after[seat], lines = lines[seat]) },
+    )
 
     /**
      * 建立一筆胡牌結算，名次依座位。
@@ -231,8 +206,6 @@ class RoundEndScoreTotalTest {
         const val WIN = "test:win_payment"
         const val KAN = "test:kan_payment"
         const val CHECK = "test:check_payment"
-        const val DEAL_IN = "test:deal_in_payment"
         const val SELF_DRAWN_ON = "test:self_drawn_on_payment"
-        val REASONS = SettlementPaymentReasonIds(win = WIN, dealIn = DEAL_IN, selfDrawnOn = SELF_DRAWN_ON)
     }
 }

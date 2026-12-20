@@ -43,6 +43,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.text.RuleWordingRegist
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.minecraftAbortReasonTranslationKey
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
+import kotlin.math.sign
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds as MinecraftBuiltInGameActionIds
 
 /**
@@ -288,13 +289,15 @@ internal class HistoryRoundEventPresenter(
                     HistoryFactTypeKeys.MATCH_COMPLETED -> Component.translatable(MinecraftHistoryScreenKeys.ROUND_MATCH_COMPLETION, outcome?.let { outcomeText(it.reasonId, ruleId) } ?: Component.translatable(MinecraftHistoryScreenKeys.ROUND_OUTCOME_OTHER))
                     HistoryFactTypeKeys.MATCH_ABORTED -> Component.translatable(MinecraftHistoryScreenKeys.ROUND_MATCH_ABORTED, outcome?.let { outcomeText(it.reasonId, ruleId) } ?: Component.translatable(MinecraftHistoryScreenKeys.ROUND_OUTCOME_OTHER))
                     HistoryFactTypeKeys.WIN_SETTLED -> Component.translatable(MinecraftHistoryScreenKeys.ROUND_WIN_SETTLEMENT, outcome?.let { outcomeText(it.reasonId, ruleId) } ?: Component.translatable(MinecraftHistoryScreenKeys.ROUND_OUTCOME_OTHER))
+                    HistoryFactTypeKeys.ROUND_TOTAL_SETTLED -> Component.translatable(MinecraftHistoryScreenKeys.REPLAY_SETTLEMENT_ROUND_END)
                     else -> completionText(outcome, ruleId)
                 },
                 actorSeat = null,
                 directTiles = emptyList(),
                 revealedTiles = emptyList(),
+                // 整局合計只在結算卡片的合計頁列出，不當成一筆結算。
                 outcome = outcome
-                    ?.takeUnless { typeKey == HistoryFactTypeKeys.MATCH_ABORTED }
+                    ?.takeUnless { typeKey == HistoryFactTypeKeys.MATCH_ABORTED || typeKey == HistoryFactTypeKeys.ROUND_TOTAL_SETTLED }
                     ?.let { result -> result.toPresentation(identitySeats, completionOutcomeText(result, ruleId)) },
             )
             is HistoryReplayFactDto.RuleEffect -> HistoryFactPresentation(
@@ -411,13 +414,21 @@ internal class HistoryRoundEventPresenter(
      * @param change 該次交易前後分數差。
      * @return 可附加於玩家分數列的差額文字。
      */
-    fun scoreChangeText(change: Int): Component = Component.literal(
+    fun scoreChangeText(change: Int): Component = scoreChangeText(change.toLong())
+
+    /**
+     * 將分數差轉成具正負號與柔和配色的文字，例如整局合計跨多筆結算的分數差。
+     *
+     * @param change 分數差。
+     * @return 可附加於玩家分數列的差額文字。
+     */
+    fun scoreChangeText(change: Long): Component = Component.literal(
         when {
             change > 0 -> "+$change"
-            change < 0 -> "−${-change.toLong()}"
+            change < 0 -> "−${-change}"
             else -> "±0"
         },
-    ).withStyle { it.withColor(scoreChangeColor(change)) }
+    ).withStyle { it.withColor(scoreChangeColor(change.sign)) }
 
     /**
      * 解析已保存的玩家結算身分。流局原因有登記結算身分用語時（例如日麻一般荒牌流局的聽牌與未聽）使用該用語，

@@ -289,7 +289,7 @@ class HistoryRoundEventPresentationTest {
     fun `match completion localizes built in end reasons`() {
         val reasons = mapOf(BuiltInMatchEndReasonIds.SCHEDULE_COMPLETED to MinecraftHistoryScreenKeys.ROUND_OUTCOME_SCHEDULE_COMPLETED, BuiltInMatchEndReasonIds.TARGET_SCORE_REACHED to MinecraftHistoryScreenKeys.ROUND_OUTCOME_TARGET_SCORE_REACHED, BuiltInMatchEndReasonIds.EXTRA_ROUND_LIMIT_REACHED to MinecraftHistoryScreenKeys.ROUND_OUTCOME_EXTRA_ROUND_LIMIT_REACHED, BuiltInMatchEndReasonIds.PLAYER_BUSTED to MinecraftHistoryScreenKeys.ROUND_OUTCOME_PLAYER_BUSTED, BuiltInMatchEndReasonIds.PLAYERS_INACTIVE to MinecraftHistoryScreenKeys.ROUND_OUTCOME_PLAYERS_INACTIVE)
         reasons.forEach { (reason, key) ->
-            val outcome = HistoryRoundOutcomeDto(reason, emptyList(), emptyMap(), null, emptyList(), null, nextDealerSeat = null, scoreChangesBySeat = emptyMap(), winnerDetails = emptyList(), earlierWinnerSeats = emptyList(), winningTile = null, settlementStatusIdsBySeat = emptyMap(), paymentReasonsBySeat = emptyMap())
+            val outcome = HistoryRoundOutcomeDto(reason, emptyList(), emptyMap(), null, emptyList(), null, nextDealerSeat = null, scoreChangesBySeat = emptyMap(), winnerDetails = emptyList(), earlierWinnerSeats = emptyList(), winningTile = null, settlementStatusIdsBySeat = emptyMap(), paymentReasonsBySeat = emptyMap(), roundTotal = emptyList())
             val fact = presenter().present(events(HistoryReplayFactDto.Completion(HistoryFactTypeKeys.MATCH_COMPLETED, outcome)), null).transactions.single().facts.single()
             assertEquals(MinecraftHistoryScreenKeys.ROUND_MATCH_COMPLETION, (fact.text.contents as TranslatableContents).key)
             assertEquals(key, checkNotNull(fact.outcome).reasonText.string)
@@ -319,6 +319,7 @@ class HistoryRoundEventPresentationTest {
                 winningTile = null,
                 settlementStatusIdsBySeat = emptyMap(),
                 paymentReasonsBySeat = emptyMap(),
+                roundTotal = emptyList(),
             )
             val fact = presenter().present(events(HistoryReplayFactDto.Completion(HistoryFactTypeKeys.ROUND_COMPLETED, outcome)), null).transactions.single().facts.single()
 
@@ -329,7 +330,7 @@ class HistoryRoundEventPresentationTest {
     /** 規則自訂的整場終止原因使用規則登記的特殊結果名稱。 */
     @Test
     fun `match completion uses registered rule end reasons`() {
-        val outcome = HistoryRoundOutcomeDto("example:special", emptyList(), emptyMap(), null, emptyList(), null, nextDealerSeat = null, scoreChangesBySeat = emptyMap(), winnerDetails = emptyList(), earlierWinnerSeats = emptyList(), winningTile = null, settlementStatusIdsBySeat = emptyMap(), paymentReasonsBySeat = emptyMap())
+        val outcome = HistoryRoundOutcomeDto("example:special", emptyList(), emptyMap(), null, emptyList(), null, nextDealerSeat = null, scoreChangesBySeat = emptyMap(), winnerDetails = emptyList(), earlierWinnerSeats = emptyList(), winningTile = null, settlementStatusIdsBySeat = emptyMap(), paymentReasonsBySeat = emptyMap(), roundTotal = emptyList())
         val fact = presenter().present(events(HistoryReplayFactDto.Completion(HistoryFactTypeKeys.MATCH_COMPLETED, outcome)), null).transactions.single().facts.single()
 
         assertEquals("test.special", checkNotNull(fact.outcome).reasonText.string)
@@ -358,6 +359,7 @@ class HistoryRoundEventPresentationTest {
                 winningTile = null,
                 settlementStatusIdsBySeat = emptyMap(),
                 paymentReasonsBySeat = emptyMap(),
+                roundTotal = emptyList(),
             )
             val fact = presenter().present(
                 events = events(HistoryReplayFactDto.Completion(HistoryFactTypeKeys.MATCH_ABORTED, outcome)),
@@ -384,6 +386,7 @@ class HistoryRoundEventPresentationTest {
             winningTile = null,
             settlementStatusIdsBySeat = emptyMap(),
             paymentReasonsBySeat = emptyMap(),
+            roundTotal = emptyList(),
         )
         val fact = presenter().present(
             events = events(HistoryReplayFactDto.Completion(HistoryFactTypeKeys.MATCH_ABORTED, unknown)),
@@ -485,6 +488,7 @@ class HistoryRoundEventPresentationTest {
             winningTile = null,
             settlementStatusIdsBySeat = emptyMap(),
             paymentReasonsBySeat = emptyMap(),
+            roundTotal = emptyList(),
         )
         val fact = presenter().present(
             events = events(HistoryReplayFactDto.Completion(HistoryFactTypeKeys.ROUND_COMPLETED, outcome)),
@@ -501,7 +505,7 @@ class HistoryRoundEventPresentationTest {
     /** 結算存在但缺少分數時，仍保留玩家角色且不把未知分數補為零。 */
     @Test
     fun `missing outcome scores remain unknown`() {
-        val outcome = HistoryRoundOutcomeDto("custom:draw", listOf(1), emptyMap(), null, emptyList(), null, nextDealerSeat = null, scoreChangesBySeat = emptyMap(), winnerDetails = emptyList(), earlierWinnerSeats = emptyList(), winningTile = null, settlementStatusIdsBySeat = emptyMap(), paymentReasonsBySeat = emptyMap())
+        val outcome = HistoryRoundOutcomeDto("custom:draw", listOf(1), emptyMap(), null, emptyList(), null, nextDealerSeat = null, scoreChangesBySeat = emptyMap(), winnerDetails = emptyList(), earlierWinnerSeats = emptyList(), winningTile = null, settlementStatusIdsBySeat = emptyMap(), paymentReasonsBySeat = emptyMap(), roundTotal = emptyList())
         val fact = presenter().present(events(HistoryReplayFactDto.Completion(HistoryFactTypeKeys.ROUND_COMPLETED, outcome)), null)
             .transactions.single().facts.single()
         val rows = checkNotNull(fact.outcome).rows
@@ -749,6 +753,7 @@ class HistoryRoundEventPresentationTest {
             winningTile = null,
             settlementStatusIdsBySeat = mapOf(1 to "test:pig"),
             paymentReasonsBySeat = mapOf(1 to listOf(HistoryPaymentReasonDto("test:check", -16), HistoryPaymentReasonDto("test:refund", 4))),
+            roundTotal = emptyList(),
         )
         val presenter = presenter(displays)
         val presented = checkNotNull(presenter.present(events(HistoryReplayFactDto.Completion(HistoryFactTypeKeys.ROUND_COMPLETED, outcome)), null).transactions.single().facts.single().outcome)
@@ -764,7 +769,7 @@ class HistoryRoundEventPresentationTest {
     @Test
     fun `outcome names come from registered outcomes then exhaustive draw reasons`() {
         val names = listOf("example:special", "example:registered_draw", "example:unknown").map { reasonId ->
-            val outcome = HistoryRoundOutcomeDto(reasonId, listOf(1), emptyMap(), null, emptyList(), null, nextDealerSeat = null, scoreChangesBySeat = emptyMap(), winnerDetails = emptyList(), earlierWinnerSeats = emptyList(), winningTile = null, settlementStatusIdsBySeat = emptyMap(), paymentReasonsBySeat = emptyMap())
+            val outcome = HistoryRoundOutcomeDto(reasonId, listOf(1), emptyMap(), null, emptyList(), null, nextDealerSeat = null, scoreChangesBySeat = emptyMap(), winnerDetails = emptyList(), earlierWinnerSeats = emptyList(), winningTile = null, settlementStatusIdsBySeat = emptyMap(), paymentReasonsBySeat = emptyMap(), roundTotal = emptyList())
             val fact = presenter().present(events(HistoryReplayFactDto.Completion(HistoryFactTypeKeys.ROUND_COMPLETED, outcome)), null)
                 .transactions.single().facts.single()
             checkNotNull(fact.outcome).reasonText.string

@@ -91,6 +91,10 @@ internal object DrawFollowUpApplier {
         val steps: List<CompletedStep>,
         val ending: Ending,
     ) {
+        /** 這串處理依先後套用的即時收付。 */
+        val actionPayments: List<AppliedActionScoring>
+            get() = steps.mapNotNull { it.applied.scoring } + listOfNotNull((ending as? Ending.RuleDecisionRequired)?.scoring)
+
         /** 這串處理是否沒有做任何事。 */
         val isEmpty: Boolean
             get() = steps.isEmpty() && ending == Ending.PlayerTurn

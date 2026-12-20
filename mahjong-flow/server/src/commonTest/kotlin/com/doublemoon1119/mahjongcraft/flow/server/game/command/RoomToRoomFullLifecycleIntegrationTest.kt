@@ -365,7 +365,6 @@ class RoomToRoomFullLifecycleIntegrationTest {
                 exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher, moduleRegistry),
                 winPresentationHandoff = winPresentationHandoff,
                 presentationPublisher = presentationPublisher,
-                moduleRegistry = moduleRegistry,
                 diagnostics = GameFailureDiagnosticsReporter.NONE,
                 failurePolicy = ExtensionFailurePolicy.Default,
             ),

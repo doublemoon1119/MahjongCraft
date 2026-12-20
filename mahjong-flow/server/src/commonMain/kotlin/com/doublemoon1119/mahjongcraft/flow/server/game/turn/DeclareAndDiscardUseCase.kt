@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.CompletedGameActionContext
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.isOwnTurnWindowOpenFor
+import com.doublemoon1119.mahjongcraft.flow.server.game.accounting.RoundAccountingRecording.withActionPayments
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHistoryDraft
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.actionScoredHistoryDraft
 import com.doublemoon1119.mahjongcraft.flow.server.game.preference.HandSortPreferenceStore
@@ -67,30 +68,12 @@ class DeclareAndDiscardUseCase(
         action: GameAction.Extension,
         tileId: Uuid,
     ): Outcome<Unit, GameError> {
-        val (outcome) = gameRepository.updateConcluding(
-            gameId = gameId,
-            history = { before, after, result ->
-                if (result is Outcome.Success && before != null && after != null) {
-                    listOfNotNull(
-                        acceptedActionHistoryDraft(playerId, action, before, after, listOf(tileId)),
-                        result.value.costScoring?.let(::actionScoredHistoryDraft),
-                        acceptedActionHistoryDraft(playerId, GameAction.Discard(tileId), before, after, listOf(tileId)),
-                    ) + result.value.abortiveDrawReason?.let { reason ->
-                        listOf(acceptedActionHistoryDraft(playerId, GameAction.ExhaustiveDraw(reason), before, after))
-                    }.orEmpty()
-                } else {
-                    emptyList<HistoryEventDraft>()
-                }
-            },
-            afterReleased = presentationPublisher.publishAdoptedSteps(gameId) { value ->
-                listOf(TableStep(value.tableState, listOfNotNull(TableStepEvent.ActionDeclared(playerId, action), value.costScoring?.let(TableStepEvent::ActionScored))))
-            },
-        ) { state ->
-            if (state == null) return@updateConcluding state to Outcome.Error(GameError.GameNotFound(gameId))
+        val invocation: suspend (TableState?) -> Pair<TableState?, Outcome<InvocationResult, GameError>> = invocation@{ state ->
+            if (state == null) return@invocation state to Outcome.Error(GameError.GameNotFound(gameId))
             val player = state.players.firstOrNull { it.id == playerId }
-                ?: return@updateConcluding state to Outcome.Error(GameError.PlayerNotInGame(playerId, gameId))
+                ?: return@invocation state to Outcome.Error(GameError.PlayerNotInGame(playerId, gameId))
             if (state.currentPlayer.id != playerId || !state.isOwnTurnWindowOpenFor(playerId)) {
-                return@updateConcluding state to Outcome.Error(GameError.NotPlayersTurn(playerId, gameId))
+                return@invocation state to Outcome.Error(GameError.NotPlayersTurn(playerId, gameId))
             }
 
             val module = moduleRegistry.getModule(state.config)
@@ -99,20 +82,20 @@ class DeclareAndDiscardUseCase(
             val context = LegalActionContext.ownTurn(state, playerId)
             val ownTurnActions = validator.getLegalActions(context)
             if (action !in ownTurnActions) {
-                return@updateConcluding state to Outcome.Error(GameError.IllegalAction(playerId, gameId, action))
+                return@invocation state to Outcome.Error(GameError.IllegalAction(playerId, gameId, action))
             }
             val requirement = validator.tileSelectionRequirement(state, player, action)
             if (requirement != null &&
                 (tileId !in requirement.eligibleTileIds || 1 !in requirement.minCount..requirement.maxCount)
             ) {
-                return@updateConcluding state to Outcome.Error(GameError.IllegalAction(playerId, gameId, action))
+                return@invocation state to Outcome.Error(GameError.IllegalAction(playerId, gameId, action))
             }
             val discardable = module.discardableTileIds(state, player)
             if (discardable != null && tileId !in discardable) {
-                return@updateConcluding state to Outcome.Error(GameError.IllegalAction(playerId, gameId, GameAction.Discard(tileId)))
+                return@invocation state to Outcome.Error(GameError.IllegalAction(playerId, gameId, GameAction.Discard(tileId)))
             }
             val discard = player.hand.discardById(tileId)
-                ?: return@updateConcluding state to Outcome.Error(GameError.IllegalAction(playerId, gameId, GameAction.Discard(tileId)))
+                ?: return@invocation state to Outcome.Error(GameError.IllegalAction(playerId, gameId, GameAction.Discard(tileId)))
             val organized = if (handSortPreferenceStore.isEnabled(playerId)) {
                 discard.copy(hand = discard.hand.organize(module.tileOrder))
             } else {
@@ -162,9 +145,9 @@ class DeclareAndDiscardUseCase(
                 actionHistory = player.actionHistory,
             )
             val policy = module.declarationDiscardPolicy()
-                ?: return@updateConcluding state to Outcome.Error(GameError.IllegalAction(playerId, gameId, action))
+                ?: return@invocation state to Outcome.Error(GameError.IllegalAction(playerId, gameId, action))
             val effect = policy.resolve(state, declaringPlayer, action, discard)
-                ?: return@updateConcluding state to Outcome.Error(GameError.IllegalAction(playerId, gameId, action))
+                ?: return@invocation state to Outcome.Error(GameError.IllegalAction(playerId, gameId, action))
             if (effect.cost > 0 && effect.cost > declaringPlayer.score) {
                 throw RuleContractViolationException(
                     reasonId = GameAbortReasonIds.RULE_EXECUTION_FAILED,
@@ -205,7 +188,7 @@ class DeclareAndDiscardUseCase(
             )
             val resolved = DiscardReactionResolver.resolve(updatedState, module, playerId, discard.tile)
             if (resolved.pendingReaction != null) {
-                return@updateConcluding resolved to Outcome.Success(InvocationResult(resolved, costScoring, abortiveDrawReason = null))
+                return@invocation resolved to Outcome.Success(InvocationResult(resolved, costScoring, abortiveDrawReason = null))
             }
             val revealResult = WallRevealDecisionApplier.apply(
                 tableState = resolved,
@@ -216,7 +199,7 @@ class DeclareAndDiscardUseCase(
                 componentRegistry = componentRegistry,
             )
             if (revealResult is WallRevealDecisionApplier.Result.Rejected) {
-                return@updateConcluding state to Outcome.Error(GameError.UnsupportedAction(gameId, playerId, revealResult.reasonId))
+                return@invocation state to Outcome.Error(GameError.UnsupportedAction(gameId, playerId, revealResult.reasonId))
             }
             revealResult as WallRevealDecisionApplier.Result.Applied
             val stateAfterReveal = revealResult.tableState
@@ -228,6 +211,32 @@ class DeclareAndDiscardUseCase(
                 stateAfterReveal.recordAbortiveDraw(it, declarerId = null, module = module)
             } ?: stateAfterReveal
             finalState to Outcome.Success(InvocationResult(tableState = finalState, costScoring = costScoring, abortiveDrawReason = abortive))
+        }
+        val (outcome) = gameRepository.updateGameConcluding(
+            gameId = gameId,
+            history = { previous, next, result ->
+                val before = previous?.tableState
+                val after = next?.tableState
+                if (result is Outcome.Success && before != null && after != null) {
+                    listOfNotNull(
+                        acceptedActionHistoryDraft(playerId, action, before, after, listOf(tileId)),
+                        result.value.costScoring?.let(::actionScoredHistoryDraft),
+                        acceptedActionHistoryDraft(playerId, GameAction.Discard(tileId), before, after, listOf(tileId)),
+                    ) + result.value.abortiveDrawReason?.let { reason ->
+                        listOf(acceptedActionHistoryDraft(playerId, GameAction.ExhaustiveDraw(reason), before, after))
+                    }.orEmpty()
+                } else {
+                    emptyList<HistoryEventDraft>()
+                }
+            },
+            afterReleased = presentationPublisher.publishAdoptedSteps(gameId) { value ->
+                listOf(TableStep(value.tableState, listOfNotNull(TableStepEvent.ActionDeclared(playerId, action), value.costScoring?.let(TableStepEvent::ActionScored))))
+            },
+        ) { game ->
+            val (nextState, result) = invocation(game?.tableState)
+            val payments = listOfNotNull((result as? Outcome.Success)?.value?.costScoring)
+            val nextGame = if (game == null || nextState == null) null else game.copy(tableState = nextState).withActionPayments(payments)
+            nextGame to result
         }
         if (outcome is Outcome.Error) return outcome
         return Outcome.Success(Unit)

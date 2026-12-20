@@ -297,7 +297,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         displayedRank: Int,
         layout: TableLayout,
         score: Int,
-        delta: Int,
+        delta: Long,
         y: Float,
         alpha: Float,
         focusLevel: Float,
@@ -766,7 +766,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         val player: ExhaustiveDrawSettlementPlayerSnapshot,
         val revealIndex: Int,
         val score: Int,
-        val delta: Int,
+        val delta: Long,
         val position: Double,
     )
 

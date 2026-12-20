@@ -145,6 +145,7 @@ fun AuthoritativeStatePersistenceDto.toGames(
         },
         roundCompletion = runtimeState.roundCompletion?.toDomain(),
         deferredWinSettlements = runtimeState.deferredWinSettlements.map { it.toDomain(componentViewRegistry) },
+        roundAccounting = runtimeState.roundAccounting?.toDomain(),
         concludedWinSettlement = runtimeState.concludedWinSettlement?.toDomain(componentViewRegistry),
         matchEndReasonId = runtimeState.matchEndReasonId,
         pendingRuleDecision = runtimeState.pendingRuleDecision?.toDomain(),

@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbort
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.abortIfCurrent
+import com.doublemoon1119.mahjongcraft.flow.server.game.accounting.RoundAccountingRecording
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionCredential
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionRegistration
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionWriteSource
@@ -94,7 +95,7 @@ class ResolvePostReactionRoundOutcomeUseCase(
                                     ),
                                     extensionDataUnavailable = settlement?.detailsUnavailable == true,
                                 ),
-                            )
+                            ) + next.roundCompletion?.let(RoundAccountingRecording::totalHistoryDrafts).orEmpty()
                         }
                     },
                     afterReleased = { adopted, outcome -> if (adopted != null && outcome is Result.Applied) presentation(adopted, outcome) else null },
@@ -155,6 +156,12 @@ class ResolvePostReactionRoundOutcomeUseCase(
             null
         }
         val roundEnd = PendingGameTransition.BeginRoundEndDecision(instance = game.nextDecisionRevision())
+        val reasonIds = module.settlementPaymentReasonIds
+        val outcomeGame = game.copy(tableState = resolved.settledTableState)
+        // 等同胡牌的結果照胡牌結算記下自己的收付；其他結果沒有逐筆收付，還沒記下的分數變化都算成這一筆。
+        val roundTotal = winSettlement
+            ?.let { RoundAccountingRecording.totalAfterWin(outcomeGame, it, reasonIds) }
+            ?: RoundAccountingRecording.totalAfterRoundEnd(outcomeGame, emptyMap(), reasonIds)
         val settled = game.copy(
             tableState = resolved.settledTableState,
             pendingTransition = roundEnd,
@@ -171,6 +178,7 @@ class ResolvePostReactionRoundOutcomeUseCase(
                 transitionDirective = resolved.transitionDirective,
                 settledScoresByPlayerId = resolved.settledTableState.players.associate { it.id to it.score },
                 nextComboCountOverride = null,
+                roundTotal = roundTotal,
             ),
         )
         return Result.Applied(resolved, winSettlement, settled, roundEnd)

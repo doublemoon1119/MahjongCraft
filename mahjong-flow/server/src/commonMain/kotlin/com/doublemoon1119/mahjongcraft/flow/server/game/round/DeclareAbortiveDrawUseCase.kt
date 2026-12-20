@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransit
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.isOwnTurnWindowOpenFor
+import com.doublemoon1119.mahjongcraft.flow.server.game.accounting.RoundAccountingRecording
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionWriteSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHistoryDraft
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.ExhaustiveDrawSettlementPresentationService
@@ -101,7 +102,7 @@ class DeclareAbortiveDrawUseCase(
                         before = before.tableState,
                         after = after.tableState,
                     ),
-                )
+                ) + after.roundCompletion?.let(RoundAccountingRecording::totalHistoryDrafts).orEmpty()
             } else {
                 emptyList<HistoryEventDraft>()
             }
@@ -161,6 +162,7 @@ class DeclareAbortiveDrawUseCase(
                         transitionDirective = transitionDirective,
                         settledScoresByPlayerId = newState.players.associate { it.id to it.score },
                         nextComboCountOverride = null,
+                        roundTotal = RoundAccountingRecording.totalAfterRoundEnd(game.copy(tableState = newState), emptyMap(), module.settlementPaymentReasonIds),
                     ),
                 ) to Outcome.Success(Declared(exhaustiveDraw.reason, state))
             }
@@ -186,6 +188,7 @@ class DeclareAbortiveDrawUseCase(
             tenpaiPlayerIds = null,
             revealedHands = adopted.tableState.revealedHandSettlements,
             earlierWinSettlements = adopted.deferredWinSettlements,
+            roundTotal = adopted.roundCompletion?.roundTotal,
         )
     }
 

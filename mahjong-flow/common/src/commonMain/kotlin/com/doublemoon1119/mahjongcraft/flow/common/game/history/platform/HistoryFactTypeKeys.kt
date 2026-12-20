@@ -42,6 +42,9 @@ object HistoryFactTypeKeys {
     /** 本局完成事實的種類識別碼。 */
     const val ROUND_COMPLETED: String = "round_completed"
 
+    /** 整局合計事實的種類識別碼。 */
+    const val ROUND_TOTAL_SETTLED: String = "round_total_settled"
+
     /** 和牌結算事實的種類識別碼。 */
     const val WIN_SETTLED: String = "win_settled"
 

@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSett
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchSettlementPlayerPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MeldPresentation
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundAccounting
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPlayer
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailEntry
@@ -16,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuant
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementWinnerPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInExhaustiveDrawSettlementStatusIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRoundOutcomeIds
+import com.doublemoon1119.mahjongcraft.flow.server.game.accounting.RoundAccountingRecording
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.RoundEndScoreTotal
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
@@ -859,7 +861,18 @@ class DebugPresentationCommand(
                     scoresBefore = ron.ranking.players.map { it.currentScore },
                     includesWinnerDetails = true,
                 )
-                val (earlier, total) = RoundEndScoreTotal.ofWins(listOf(ron), tsumo, SettlementPaymentReasonIds())
+                val reasonIds = SettlementPaymentReasonIds()
+                val roundTotal = with(RoundAccountingRecording) {
+                    RoundAccounting(startScores = ron.ranking.players.associate { it.playerId to it.previousScore })
+                        .appendSettlement(ron, reasonIds)
+                        .appendSettlement(tsumo, reasonIds)
+                        .total(
+                            playerOrder = playerIds,
+                            settledScores = tsumo.ranking.players.associate { it.playerId to it.currentScore },
+                            winPaymentReasonIds = reasonIds.winPayments,
+                        )
+                }
+                val (earlier, total) = RoundEndScoreTotal.ofWins(listOf(ron), tsumo, roundTotal)
                 earlier + total
             }
             else -> listOf(

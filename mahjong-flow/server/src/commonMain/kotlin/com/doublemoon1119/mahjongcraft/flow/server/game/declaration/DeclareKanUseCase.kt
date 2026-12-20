@@ -95,6 +95,7 @@ class DeclareKanUseCase(
                 selfDeclarationHistoryDrafts(playerId, acceptedActionHistoryDraft(playerId, kan, before, after, kan.withTiles + kan.tileId), before, after, value)
             },
             afterReleased = presentationPublisher.publishAdoptedSteps(gameId, presented),
+            actionPayments = { it.actionPayments },
         ) { state, basis ->
             when {
                 state == null -> state to Outcome.Error(GameError.GameNotFound(gameId))

@@ -135,9 +135,7 @@ class CompactReplayRoundReader(
             val (_, facts) = advanceWithFacts(source, round, cursor, index, budget)
             facts.mapNotNull { fact ->
                 when (fact) {
-                    is HistoryReplayFact.Completion -> fact.outcome.takeUnless {
-                        fact.typeKey == HistoryFactTypeKeys.MATCH_COMPLETED || fact.typeKey == HistoryFactTypeKeys.MATCH_ABORTED
-                    }
+                    is HistoryReplayFact.Completion -> fact.outcome.takeUnless { fact.typeKey in NON_ROUND_OUTCOME_TYPES }
                     is HistoryReplayFact.RuleEffect -> fact.outcome
                     else -> null
                 }
@@ -232,9 +230,7 @@ class CompactReplayRoundReader(
             val (_, facts) = advanceWithFacts(source, round, cursor, index, budget)
             facts.mapNotNull { fact ->
                 when (fact) {
-                    is HistoryReplayFact.Completion -> fact.outcome.takeUnless {
-                        fact.typeKey == HistoryFactTypeKeys.MATCH_COMPLETED || fact.typeKey == HistoryFactTypeKeys.MATCH_ABORTED
-                    }
+                    is HistoryReplayFact.Completion -> fact.outcome.takeUnless { fact.typeKey in NON_ROUND_OUTCOME_TYPES }
                     is HistoryReplayFact.RuleEffect -> fact.outcome
                     else -> null
                 }
@@ -331,7 +327,7 @@ class CompactReplayRoundReader(
         priorWinnerSeats: List<Int>,
         exhaustiveDrawSettlement: ScoreSnapshot?,
     ): HistoryReplayFact {
-        if (typeKey == HistoryFactTypeKeys.MATCH_COMPLETED || typeKey == HistoryFactTypeKeys.MATCH_ABORTED) return this
+        if (typeKey in NON_ROUND_OUTCOME_TYPES) return this
         val outcome = when (this) {
             is HistoryReplayFact.Completion -> outcome
             is HistoryReplayFact.RuleEffect -> outcome
@@ -651,4 +647,13 @@ class CompactReplayRoundReader(
         val actors: List<Int?>,
         val opening: Boolean,
     )
+
+    private companion object {
+        /** 不是本局結算結果的完成事實：整場結束、中途終止，以及只給結算卡片的整局合計。 */
+        val NON_ROUND_OUTCOME_TYPES = setOf(
+            HistoryFactTypeKeys.MATCH_COMPLETED,
+            HistoryFactTypeKeys.MATCH_ABORTED,
+            HistoryFactTypeKeys.ROUND_TOTAL_SETTLED,
+        )
+    }
 }

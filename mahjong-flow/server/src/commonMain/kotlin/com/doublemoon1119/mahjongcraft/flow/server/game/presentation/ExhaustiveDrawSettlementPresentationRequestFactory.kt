@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.toValue
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.RevealedHandSettlement
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
+import com.doublemoon1119.mahjongcraft.logic.table.RoundTotal
 import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid
@@ -49,6 +50,7 @@ object ExhaustiveDrawSettlementPresentationRequestFactory {
      * @param tenpaiPlayerIds 一般荒牌流局的聽牌玩家。途中流局，或有玩家收下供託而不顯示聽牌狀態時為 null。
      * @param revealedHands 規則判定可公開的手牌結算資料。
      * @param earlierWinSettlements 本局的胡牌留到本局結束才列出的完整結算，依胡牌先後排列。
+     * @param roundTotal 結束本局時算出的整局合計。本局沒有較早列出的胡牌時為 null。
      * @param statusIdsByPlayerId 規則自訂的玩家結算狀態，取代依聽牌判定的狀態。
      * @param paymentReasonsByPlayerId 各玩家因各原因收付的分數，依規則的結算順序排列。
      * @return 供後續發布的流局結算資料。
@@ -62,6 +64,7 @@ object ExhaustiveDrawSettlementPresentationRequestFactory {
         tenpaiPlayerIds: Set<Uuid>?,
         revealedHands: List<RevealedHandSettlement>,
         earlierWinSettlements: List<WinSettlementPresentationRequest>,
+        roundTotal: RoundTotal? = null,
         statusIdsByPlayerId: Map<Uuid, String> = emptyMap(),
         paymentReasonsByPlayerId: Map<Uuid, List<SettlementPaymentReason>> = emptyMap(),
     ): ExhaustiveDrawSettlementPresentationRequest {
@@ -139,6 +142,6 @@ object ExhaustiveDrawSettlementPresentationRequestFactory {
                 )
             },
         )
-        return RoundEndScoreTotal.ofDraw(request, module.settlementPaymentReasonIds)
+        return RoundEndScoreTotal.ofDraw(request, roundTotal)
     }
 }

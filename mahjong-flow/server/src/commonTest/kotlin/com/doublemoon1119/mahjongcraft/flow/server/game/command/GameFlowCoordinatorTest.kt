@@ -538,7 +538,6 @@ class GameFlowCoordinatorTest {
                 exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher, moduleRegistry),
                 winPresentationHandoff = winPresentationHandoff,
                 presentationPublisher = presentationPublisher,
-                moduleRegistry = moduleRegistry,
                 diagnostics = diagnostics,
                 failurePolicy = ExtensionFailurePolicy.Default,
             ),

@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRo
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundPosition
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundState
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundTileCatalog
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundTotalRow
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryTileReference
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryTransitionDirective
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryWinDetailField
@@ -238,6 +239,7 @@ internal object HistoryReplayProjectionMapper {
                 }
                 HistoryFactTypeKeys.ROUND_COMPLETED -> HistoryReplayFact.Completion(type, outcome(obj(fact.getValue(ReplaySourceKeys.SUMMARY)), context))
                 HistoryFactTypeKeys.WIN_SETTLED -> HistoryReplayFact.Completion(type, winSettledOutcome(fact, context))
+                HistoryFactTypeKeys.ROUND_TOTAL_SETTLED -> HistoryReplayFact.Completion(type, roundTotalOutcome(fact, context))
                 HistoryFactTypeKeys.RULE_EFFECT_RESOLVED -> HistoryReplayFact.RuleEffect(
                     typeKey = type,
                     reasonId = string(fact.getValue(ReplaySourceKeys.REASON_ID)),
@@ -515,6 +517,35 @@ internal object HistoryReplayProjectionMapper {
             winnerDetails = details,
             winningTile = value[ReplaySourceKeys.WINNING_TILE]?.takeUnless { it == JsonNull }?.let { ref(it, context) },
             paymentReasonsBySeat = paymentReasons(value, context),
+        )
+    }
+
+    /**
+     * 將整局合計事實投影成依座位的合計。合計照保存的內容顯示，不重新計算。
+     *
+     * @param value 已保存的整局合計事實。
+     * @param context 座位驗證上下文。
+     * @return 帶整局合計的結果。結算後分數取合計中本局結束時的分數。
+     */
+    private fun roundTotalOutcome(value: JsonObject, context: HistoryReplayProjectionContext): HistoryRoundOutcome {
+        val rows = array(obj(value.getValue(ReplaySourceKeys.TOTAL)).getValue(ReplaySourceKeys.TOTAL_PLAYERS)).map { raw ->
+            val row = obj(raw)
+            HistoryRoundTotalRow(
+                seatIndex = context.seat(integer(row.getValue(ReplaySourceKeys.PLAYER_ID))),
+                previousScore = integer(row.getValue(ReplaySourceKeys.PREVIOUS_SCORE)),
+                currentScore = integer(row.getValue(ReplaySourceKeys.CURRENT_SCORE)),
+                lines = array(row.getValue(ReplaySourceKeys.LINES)).map { line ->
+                    val fields = obj(line)
+                    SettlementPaymentReason(namespacedId(fields.getValue(ReplaySourceKeys.REASON_ID)), integer(fields.getValue(ReplaySourceKeys.AMOUNT)))
+                },
+            )
+        }
+        require(rows.isNotEmpty() && rows.map { it.seatIndex }.distinct().size == rows.size) { "Replay round total must list each seat once" }
+        return HistoryRoundOutcome(
+            reasonId = namespacedId(value.getValue(ReplaySourceKeys.OUTCOME_ID)),
+            beneficiarySeats = emptyList(),
+            scoresBySeat = rows.associate { it.seatIndex to it.currentScore },
+            roundTotal = rows,
         )
     }
 

@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.settlement
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPresentation
-import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import kotlin.uuid.Uuid
 
 /** 流局與胡牌結算共用的純排行動畫計算。 */
@@ -18,8 +18,8 @@ object ScoreRankingAnimation {
         return presentation.players.map { player ->
             AnimatedScoreRankingRow(
                 player = player,
-                score = interpolate(player.previousScore, player.currentScore, eased),
-                delta = interpolate(0, player.currentScore - player.previousScore, eased),
+                score = interpolate(player.previousScore.toLong(), player.currentScore.toLong(), eased).toInt(),
+                delta = interpolate(0L, player.currentScore.toLong() - player.previousScore, eased),
                 position = interpolate(player.previousRank.toDouble(), player.currentRank.toDouble(), eased),
             )
         }
@@ -31,11 +31,11 @@ object ScoreRankingAnimation {
         .mapIndexed { index, row -> row.player.playerId to index + 1 }
         .toMap()
 
-    /** 以整數終點保證最後一幀精確收斂的線性插值。 */
-    private fun interpolate(start: Int, end: Int, progress: Double): Int = if (progress >= 1.0) {
+    /** 以整數終點保證最後一幀精確收斂的線性插值。以 [Long] 計算，分數相差超出 [Int] 範圍時也不會溢位。 */
+    private fun interpolate(start: Long, end: Long, progress: Double): Long = if (progress >= 1.0) {
         end
     } else {
-        (start + (end - start) * progress).roundToInt()
+        (start + (end - start) * progress).roundToLong()
     }
 
     /** 以雙精度保存排行列平滑位移的線性插值。 */

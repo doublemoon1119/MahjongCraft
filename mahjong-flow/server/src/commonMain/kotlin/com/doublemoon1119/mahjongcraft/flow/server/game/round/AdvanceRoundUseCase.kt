@@ -238,6 +238,7 @@ class AdvanceRoundUseCase(
                                     pendingTransition = PendingGameTransition.ReturnToRoom,
                                     roundCompletion = null,
                                     deferredWinSettlements = emptyList(),
+                                    roundAccounting = null,
                                     concludedWinSettlement = null,
                                     matchEndReasonId = decision.reasonId,
                                     matchResult = MatchResult(
@@ -310,6 +311,7 @@ class AdvanceRoundUseCase(
                                     pendingTransition = null,
                                     roundCompletion = null,
                                     deferredWinSettlements = emptyList(),
+                                    roundAccounting = null,
                                     concludedWinSettlement = null,
                                     matchEndReasonId = null,
                                 )

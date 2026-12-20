@@ -302,6 +302,7 @@ class HistoryRoundStatePresentationTest {
                 winningTile = null,
                 settlementStatusIdsBySeat = emptyMap(),
                 paymentReasonsBySeat = emptyMap(),
+                roundTotal = emptyList(),
             )
         },
         wallPlacements = null,

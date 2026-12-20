@@ -132,7 +132,7 @@ class SettlementRankingLayout private constructor(
                 minWidth = MIN_SCORE_COLUMN_WIDTH,
             )
             val deltaWidth = contentColumnWidth(
-                contentWidths = scores.map { (previous, current) -> textWidth(formatDelta(current - previous)).toFloat() },
+                contentWidths = scores.map { (previous, current) -> textWidth(formatDelta(current.toLong() - previous)).toFloat() },
                 padding = NUMERIC_COLUMN_PADDING,
                 minWidth = MIN_DELTA_COLUMN_WIDTH,
             )
@@ -145,7 +145,15 @@ class SettlementRankingLayout private constructor(
          * @param delta 分數變化量。
          * @return 符合版面格式的增減文字。
          */
-        fun formatDelta(delta: Int): String = when {
+        fun formatDelta(delta: Int): String = formatDelta(delta.toLong())
+
+        /**
+         * 分數增減的顯示文字：正數帶 `+`，零顯示 `±0`。分數差可能超出 [Int] 範圍時使用，例如兩個極端分數相減。
+         *
+         * @param delta 分數變化量。
+         * @return 符合版面格式的增減文字。
+         */
+        fun formatDelta(delta: Long): String = when {
             delta > 0 -> "+$delta"
             delta < 0 -> delta.toString()
             else -> "±0"

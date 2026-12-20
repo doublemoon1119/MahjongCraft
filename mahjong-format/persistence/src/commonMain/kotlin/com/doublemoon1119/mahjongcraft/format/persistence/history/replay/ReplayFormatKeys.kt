@@ -437,6 +437,21 @@ internal object ReplaySourceKeys {
     /** 有單位數值的數值。 */
     const val AMOUNT = "amount"
 
+    /** 整局合計。 */
+    const val TOTAL = "total"
+
+    /** 整局合計中的玩家。 */
+    const val TOTAL_PLAYERS = "players"
+
+    /** 整局合計中玩家第一筆列出的結算之前的分數。 */
+    const val PREVIOUS_SCORE = "previousScore"
+
+    /** 整局合計中玩家本局結束時的分數。 */
+    const val CURRENT_SCORE = "currentScore"
+
+    /** 整局合計中玩家依先後列出的收付。 */
+    const val LINES = "lines"
+
     /** 不引用局內牌張的結算展示牌面。 */
     const val TILE_FACES = "faces"
 

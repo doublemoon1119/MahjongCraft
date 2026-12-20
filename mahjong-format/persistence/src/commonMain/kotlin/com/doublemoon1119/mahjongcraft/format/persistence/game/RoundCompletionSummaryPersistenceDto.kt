@@ -15,6 +15,7 @@ import kotlinx.serialization.Serializable
  * @property nextComboCountOverride 指定的下一局連莊次數。沒有指定時為 null。
  * @property settlementStatusIdsByPlayerId 規則自訂的玩家結算狀態。
  * @property paymentReasonsByPlayerId 各玩家因各原因收付的分數，依規則的結算順序排列。
+ * @property roundTotal 整局合計。沒有時為 null。
  */
 @Serializable
 @SerialName("round_completion_summary")
@@ -28,4 +29,5 @@ data class RoundCompletionSummaryPersistenceDto(
     val nextComboCountOverride: Int?,
     val settlementStatusIdsByPlayerId: Map<String, String>,
     val paymentReasonsByPlayerId: Map<String, List<SettlementPaymentReasonPersistenceDto>>,
+    val roundTotal: RoundTotalPersistenceDto?,
 )

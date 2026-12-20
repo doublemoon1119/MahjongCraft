@@ -56,6 +56,7 @@ class DrawTileUseCase(
                     value.followUp.historyDrafts(playerId, before, after)
             },
             afterReleased = presentationPublisher.publishAdoptedSteps(gameId, presented),
+            actionPayments = { it.followUp.actionPayments },
         ) { state, basis ->
             when {
                 state == null -> state to Outcome.Error(GameError.GameNotFound(gameId))

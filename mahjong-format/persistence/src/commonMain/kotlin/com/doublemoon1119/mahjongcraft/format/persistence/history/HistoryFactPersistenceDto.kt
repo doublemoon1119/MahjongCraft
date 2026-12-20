@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.config.GameFlowConfigP
 import com.doublemoon1119.mahjongcraft.format.persistence.game.GameActionPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.OpeningDiceRollPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.RoundCompletionSummaryPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.game.RoundTotalPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.RuleDecisionSubmissionPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.RuleDecisionTimingPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.SettlementPaymentReasonPersistenceDto
@@ -186,6 +187,19 @@ sealed interface HistoryFactPersistenceDto {
     @SerialName(HistoryFactTypeKeys.ROUND_COMPLETED)
     data class RoundCompleted(
         val summary: RoundCompletionSummaryPersistenceDto,
+    ) : HistoryFactPersistenceDto
+
+    /**
+     * 結束本局的那筆寫入算出的整局合計。
+     *
+     * @property outcomeId 結束本局的結果 ID。
+     * @property total 整局合計。
+     */
+    @Serializable
+    @SerialName(HistoryFactTypeKeys.ROUND_TOTAL_SETTLED)
+    data class RoundTotalSettled(
+        val outcomeId: String,
+        val total: RoundTotalPersistenceDto,
     ) : HistoryFactPersistenceDto
 
     /**

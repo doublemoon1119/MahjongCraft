@@ -171,6 +171,14 @@ private fun HistoryRoundOutcome.toDto(registries: NetworkDtoConverter): HistoryR
     winningTile = winningTile?.tileIndex,
     settlementStatusIdsBySeat = settlementStatusIdsBySeat,
     paymentReasonsBySeat = paymentReasonsBySeat.mapValues { (_, reasons) -> reasons.map { HistoryPaymentReasonDto(it.reasonId, it.amount) } },
+    roundTotal = roundTotal.map { row ->
+        HistoryRoundTotalRowDto(
+            seat = row.seatIndex,
+            previousScore = row.previousScore,
+            currentScore = row.currentScore,
+            lines = row.lines.map { HistoryPaymentReasonDto(it.reasonId, it.amount) },
+        )
+    },
 )
 
 /**

@@ -70,6 +70,7 @@ class DeclareTileSetAsideUseCase(
                 selfDeclarationHistoryDrafts(playerId, acceptedActionHistoryDraft(playerId, action, before, after, listOf(value.setAsideTile.id)), before, after, value)
             },
             afterReleased = presentationPublisher.publishAdoptedSteps(gameId, presented),
+            actionPayments = { it.actionPayments },
         ) { state, basis ->
             when {
                 state == null -> state to Outcome.Error(GameError.GameNotFound(gameId))

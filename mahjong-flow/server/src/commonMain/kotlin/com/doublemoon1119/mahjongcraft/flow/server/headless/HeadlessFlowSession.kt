@@ -276,7 +276,6 @@ class HeadlessFlowSession(
                 exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentation, moduleRegistry),
                 winPresentationHandoff = winHandoff,
                 presentationPublisher = presentation,
-                moduleRegistry = moduleRegistry,
                 diagnostics = GameFailureDiagnosticsReporter.NONE,
                 failurePolicy = ExtensionFailurePolicy.Default,
             ),
