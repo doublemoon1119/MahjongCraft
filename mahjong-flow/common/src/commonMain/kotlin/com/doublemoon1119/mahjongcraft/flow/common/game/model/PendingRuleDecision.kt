@@ -53,14 +53,15 @@ data class PendingRuleDecision(
     /** 開啟視窗的方式。 */
     companion object {
         /**
-         * 以新的視窗身分開啟 [step]。
+         * 以 [id] 這個新的視窗身分開啟 [step]。
          *
          * @param step 規則要求的選擇步驟。
          * @param timing 視窗開啟的時間點。
+         * @param id 新視窗的識別碼。
          * @return 尚未有任何提交的新視窗。
          */
-        fun open(step: RuleDecisionStep, timing: RuleDecisionTiming): PendingRuleDecision = PendingRuleDecision(
-            id = Uuid.random(),
+        fun open(step: RuleDecisionStep, timing: RuleDecisionTiming, id: Uuid = Uuid.random()): PendingRuleDecision = PendingRuleDecision(
+            id = id,
             timing = timing,
             step = step,
         )

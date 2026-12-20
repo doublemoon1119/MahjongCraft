@@ -21,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AiDecisionExe
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.HistoryTilePresentationResolverImpl
 import com.doublemoon1119.mahjongcraft.flow.server.headless.HeadlessFlowRegistries
 import com.doublemoon1119.mahjongcraft.flow.server.headless.HeadlessFlowSession
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.format.persistence.state.AuthoritativeStatePersistenceCodec
@@ -44,7 +45,7 @@ import kotlin.uuid.Uuid
  * - 只登記 [create] 傳入的 extension 與規則中立的內建整合，不載入任何隨 MahjongCraft 發布的規則。
  * - 權威狀態只屬於這張桌子；保存與讀檔走正式的存檔格式。
  * - 時間是虛擬的，只在 [advanceTime] 時前進；歷史記錄的時間戳也跟著虛擬時間。
- * - 房間、真人玩家與場次的識別碼依建立順序固定，AI 決策在呼叫端的協程裡同步完成，沒有等待上限。
+ * - 房間、玩家、場次、副露、反應視窗與規則選擇視窗的識別碼依建立順序固定，AI 決策在呼叫端的協程裡同步完成，沒有等待上限。
  * - 命令只做那一個命令，之後的 AI 與自動步驟要另外呼叫 [runAutomatic]。
  */
 class ExtensionTestTable private constructor(
@@ -315,7 +316,7 @@ class ExtensionTestTable private constructor(
             enforcesVenueWriteProofs = true,
             startsInitializing = startsInitializing,
         )
-        return HeadlessFlowSession(registries = flowRegistries, store = store, decisionExecutor = decisionExecutor, clock = clock.monotonic)
+        return HeadlessFlowSession(registries = flowRegistries, store = store, decisionExecutor = decisionExecutor, clock = clock.monotonic, ids = ids)
     }
 
     /**
@@ -402,15 +403,14 @@ class ExtensionTestTable private constructor(
  *
  * @param seed 識別碼的前半段。
  */
-private class IdSequence(seed: Int) {
+private class IdSequence(seed: Int) : IdSource {
     /** 識別碼的前半段。 */
     private val high = ID_PREFIX or seed.toLong().and(SEED_MASK)
 
     /** 下一個識別碼的後半段。 */
     private var low = 0L
 
-    /** 下一個識別碼。 */
-    fun next(): Uuid = Uuid.fromLongs(high, ++low)
+    override fun next(): Uuid = Uuid.fromLongs(high, ++low)
 
     private companion object {
         /** 前半段的固定開頭，讓測試識別碼一眼可認。 */

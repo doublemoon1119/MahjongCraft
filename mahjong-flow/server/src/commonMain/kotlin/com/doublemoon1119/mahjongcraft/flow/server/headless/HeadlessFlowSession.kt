@@ -64,6 +64,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.start.StartGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.GameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.game.turn.DiscardTileUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.turn.DrawTileUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateRestorer
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
@@ -95,6 +96,7 @@ import kotlin.uuid.Uuid
  * @param decisionExecutor 呼叫 AI 策略的執行器。
  * @param roundRandomnessSource 每一局的亂數來源。固定內容的對局可指定骰子與牌山排列。
  * @param clock 決策計時使用的時鐘。
+ * @param ids 新的房間、AI 玩家、副露、反應視窗與規則選擇視窗識別碼的來源。
  * @param instrumentation 包裝部分元件的量測接點。
  */
 class HeadlessFlowSession(
@@ -103,6 +105,7 @@ class HeadlessFlowSession(
     decisionExecutor: AiDecisionExecutor,
     roundRandomnessSource: RoundRandomnessSource = RoundRandomnessSource.SEEDED,
     clock: MonotonicClock = MonotonicClockImpl(),
+    ids: IdSource = IdSource.RANDOM,
     instrumentation: HeadlessFlowInstrumentation = HeadlessFlowInstrumentation.NONE,
 ) {
     /** 隔離的對局倉庫，以正式的組件驗證器檢查每次寫入。 */
@@ -115,7 +118,7 @@ class HeadlessFlowSession(
     private val memberships = PlayerMembershipRepositoryImpl()
 
     /** 建立房間。 */
-    val createRoom: CreateRoomUseCase = CreateRoomUseCase(store, memberships)
+    val createRoom: CreateRoomUseCase = CreateRoomUseCase(store, memberships, ids = ids)
 
     /** 真人加入房間。 */
     val joinRoom: JoinRoomUseCase = JoinRoomUseCase(roomRepository, memberships)
@@ -124,7 +127,7 @@ class HeadlessFlowSession(
     val toggleReady: ToggleReadyUseCase = ToggleReadyUseCase(roomRepository)
 
     /** 加入 AI 座位。 */
-    val addAiPlayer: AddAiPlayerUseCase = AddAiPlayerUseCase(roomRepository, registries.aiStrategyRegistry)
+    val addAiPlayer: AddAiPlayerUseCase = AddAiPlayerUseCase(roomRepository, registries.aiStrategyRegistry, ids = ids)
 
     /** 房主更新房間設定。 */
     val updateConfig: UpdateConfigUseCase = UpdateConfigUseCase(roomRepository)
@@ -192,6 +195,7 @@ class HeadlessFlowSession(
                 handSortPreferenceStore = handSort,
                 postActionExhaustiveDrawResolverRegistry = postAction,
                 presentationPublisher = presentation,
+                ids = ids,
             ),
         )
         decisionTimers = GameDecisionTimerManager(gameRepository, GameDecisionAuthorityResolver(), PlayerDecisionTimerFactory(clock), clock)
@@ -213,15 +217,15 @@ class HeadlessFlowSession(
         )
         returnToRoom = ReturnToRoomUseCase(store, presentation, GameFailureDiagnosticsReporter.NONE, ExtensionFailurePolicy.Default)
         val ruleDecisionWins = RuleDecisionWinPresentationStager(winHandoff, winDetails)
-        val beginRuleDecision = BeginRuleDecisionUseCase(gameRepository, moduleRegistry, ruleDecisions, abortGame)
-        val scheduleRoundConclusionStep = ScheduleRoundConclusionStepUseCase(gameRepository, moduleRegistry, ruleDecisions, abortGame, ExtensionFailurePolicy.Default)
+        val beginRuleDecision = BeginRuleDecisionUseCase(gameRepository, moduleRegistry, ruleDecisions, abortGame, ids = ids)
+        val scheduleRoundConclusionStep = ScheduleRoundConclusionStepUseCase(gameRepository, moduleRegistry, ruleDecisions, abortGame, ExtensionFailurePolicy.Default, ids = ids)
         val router = GameActionRouter(
-            drawTileUseCase = DrawTileUseCase(gameRepository, moduleRegistry, presentation, componentRegistry = componentRegistry),
-            discardTileUseCase = DiscardTileUseCase(gameRepository, moduleRegistry, handSort, postAction, presentation, componentRegistry = componentRegistry),
+            drawTileUseCase = DrawTileUseCase(gameRepository, moduleRegistry, presentation, componentRegistry = componentRegistry, ids = ids),
+            discardTileUseCase = DiscardTileUseCase(gameRepository, moduleRegistry, handSort, postAction, presentation, componentRegistry = componentRegistry, ids = ids),
             declareTsumoUseCase = DeclareTsumoUseCase(gameRepository, moduleRegistry, presentation, winHandoff, createCue, winDetails, componentRegistry = componentRegistry),
-            declareKanUseCase = DeclareKanUseCase(gameRepository, moduleRegistry, presentation, componentRegistry = componentRegistry),
-            respondToDiscardUseCase = RespondToDiscardUseCase(gameRepository, moduleRegistry, handSort, presentation, winHandoff, createCue, winDetails, postAction, componentRegistry = componentRegistry),
-            respondToRobbingUseCase = RespondToRobbingUseCase(gameRepository, moduleRegistry, presentation, winHandoff, createCue, winDetails, componentRegistry = componentRegistry),
+            declareKanUseCase = DeclareKanUseCase(gameRepository, moduleRegistry, presentation, componentRegistry = componentRegistry, ids = ids),
+            respondToDiscardUseCase = RespondToDiscardUseCase(gameRepository, moduleRegistry, handSort, presentation, winHandoff, createCue, winDetails, postAction, componentRegistry = componentRegistry, ids = ids),
+            respondToRobbingUseCase = RespondToRobbingUseCase(gameRepository, moduleRegistry, presentation, winHandoff, createCue, winDetails, componentRegistry = componentRegistry, ids = ids),
             declareAbortiveDrawUseCase = DeclareAbortiveDrawUseCase(gameRepository, moduleRegistry, presentation, ExhaustiveDrawSettlementPresentationService(presentation, moduleRegistry)),
             extensionCommandExecutor = commands,
             submitRuleDecisionUseCase = SubmitRuleDecisionUseCase(
@@ -231,6 +235,7 @@ class HeadlessFlowSession(
                 presentationPublisher = presentation,
                 winPresentationStager = ruleDecisionWins,
                 handSortPreferenceStore = handSort,
+                ids = ids,
             ),
         )
         val ai = AiTurnDriver(
@@ -271,6 +276,7 @@ class HeadlessFlowSession(
                     resolution = registries.winRoundContinuationResolverRegistry,
                     ruleDecisionResolverRegistry = ruleDecisions,
                     abortGameHandler = abortGame,
+                    ids = ids,
                 ),
                 endContinuationPresentationWaitUseCase = EndContinuationPresentationWaitUseCase(gameRepository, decisionTimers),
                 exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentation, moduleRegistry),
@@ -290,6 +296,7 @@ class HeadlessFlowSession(
                 roundRandomnessSource = roundRandomnessSource,
                 absenceSettings = MatchAbsenceSettings.DISABLED,
                 failurePolicy = ExtensionFailurePolicy.Default,
+                ids = ids,
             ),
             returnToRoomUseCase = returnToRoom,
             aiTurnDriver = ai,
@@ -310,6 +317,7 @@ class HeadlessFlowSession(
                 presentationPublisher = presentation,
                 winPresentationStager = ruleDecisionWins,
                 handSortPreferenceStore = handSort,
+                ids = ids,
             ),
             beginRuleDecisionUseCase = beginRuleDecision,
             failurePolicy = ExtensionFailurePolicy.Default,
@@ -325,6 +333,7 @@ class HeadlessFlowSession(
             resolverRegistry = ruleDecisions,
             failurePolicy = ExtensionFailurePolicy.Default,
             roundRandomnessSource = roundRandomnessSource,
+            ids = ids,
         )
     }
 

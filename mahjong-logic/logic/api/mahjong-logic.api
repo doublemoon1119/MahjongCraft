@@ -202,8 +202,8 @@ public final class com/doublemoon1119/mahjongcraft/logic/base/Hand {
 	public fun <init> (Ljava/util/List;Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;)V
 	public synthetic fun <init> (Ljava/util/List;Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun addTile (Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;)Lcom/doublemoon1119/mahjongcraft/logic/base/Hand;
-	public final fun call (Lcom/doublemoon1119/mahjongcraft/logic/base/MeldType;Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;Lcom/doublemoon1119/mahjongcraft/logic/base/RelativeDirection;Ljava/util/Set;Ljava/util/Set;)Lcom/doublemoon1119/mahjongcraft/logic/base/Hand;
-	public static synthetic fun call$default (Lcom/doublemoon1119/mahjongcraft/logic/base/Hand;Lcom/doublemoon1119/mahjongcraft/logic/base/MeldType;Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;Lcom/doublemoon1119/mahjongcraft/logic/base/RelativeDirection;Ljava/util/Set;Ljava/util/Set;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/base/Hand;
+	public final fun call (Lcom/doublemoon1119/mahjongcraft/logic/base/MeldType;Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;Lcom/doublemoon1119/mahjongcraft/logic/base/RelativeDirection;Ljava/util/Set;Ljava/util/Set;Lkotlin/uuid/Uuid;)Lcom/doublemoon1119/mahjongcraft/logic/base/Hand;
+	public static synthetic fun call$default (Lcom/doublemoon1119/mahjongcraft/logic/base/Hand;Lcom/doublemoon1119/mahjongcraft/logic/base/MeldType;Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;Lcom/doublemoon1119/mahjongcraft/logic/base/RelativeDirection;Ljava/util/Set;Ljava/util/Set;Lkotlin/uuid/Uuid;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/base/Hand;
 	public final fun component1 ()Ljava/util/List;
 	public final fun component2 ()Ljava/util/List;
 	public final fun component3 ()Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;

@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.preference.HandSortPrefe
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.RuleDecisionPresentationUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.RuleDecisionWinPresentationStager
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import kotlin.uuid.Uuid
 
@@ -31,6 +32,7 @@ import kotlin.uuid.Uuid
  * @property presentationPublisher 更新規則選擇結果改變的牌區與局況。
  * @property winPresentationStager 將規則選擇步驟直接成立的和牌交給共用胡牌演出與結算呈現。
  * @property handSortPreferenceStore 規則選擇過程中玩家整理手牌時，查詢是否依規則牌序整理。
+ * @property ids 規則選擇視窗識別碼的來源。
  */
 class SubmitRuleDecisionUseCase(
     private val gameRepository: GameRepository,
@@ -39,6 +41,7 @@ class SubmitRuleDecisionUseCase(
     private val presentationPublisher: GamePresentationPublisher,
     private val winPresentationStager: RuleDecisionWinPresentationStager,
     private val handSortPreferenceStore: HandSortPreferenceStore,
+    private val ids: IdSource = IdSource.RANDOM,
 ) {
     /**
      * 對指定對局提交一次規則選擇。
@@ -116,7 +119,7 @@ class SubmitRuleDecisionUseCase(
             if (submitted.isComplete) {
                 val resolution = resolver.resolve(submittedGame.tableState, submitted, module)
                 completedResolution = resolution
-                updated = RuleDecisionWindows.advance(submittedGame, submitted, resolution, module, resolverRegistry, handSortPreferenceStore::isEnabled)
+                updated = RuleDecisionWindows.advance(submittedGame, submitted, resolution, module, resolverRegistry, handSortPreferenceStore::isEnabled, ids)
             }
             val winSettlement = completedResolution?.win?.let { win ->
                 winPresentationStager.settlement(submittedGame.tableState, updated.tableState, module, game.aiPlayerIds, win)

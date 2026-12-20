@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinSettleme
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.DiscardReactionResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.PostActionExhaustiveDrawResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
@@ -70,6 +71,7 @@ class DiscardReactionOptionsTest {
             module = fixture.module,
             discarderId = fixture.discarder.id,
             discardedTile = fixture.discarded,
+            ids = IdSource.RANDOM,
         )
 
         val pendingReaction = assertIs<PendingReaction>(result.pendingReaction)
@@ -95,6 +97,7 @@ class DiscardReactionOptionsTest {
             module = fixture.module,
             discarderId = fixture.discarder.id,
             discardedTile = fixture.discarded,
+            ids = IdSource.RANDOM,
         )
 
         assertNull(result.pendingReaction)

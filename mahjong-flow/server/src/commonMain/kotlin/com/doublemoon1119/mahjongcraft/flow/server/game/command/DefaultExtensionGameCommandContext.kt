@@ -18,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.reportedExhau
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.PostActionExhaustiveDrawResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.publishAdoptedSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.turn.DeclareAndDiscardUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
@@ -34,6 +35,7 @@ import kotlin.uuid.Uuid
  * @param postActionExhaustiveDrawResolverRegistry 動作完成後主動觸發途中流局的判定 registry。
  * @property presentationPublisher 對局呈現通知服務。
  * @param componentRegistry 本環境已凍結的組件與效果來源。
+ * @param ids 反應視窗與搶和視窗識別碼的來源。
  */
 class DefaultExtensionGameCommandContext(
     private val gameRepository: GameRepository,
@@ -42,6 +44,7 @@ class DefaultExtensionGameCommandContext(
     postActionExhaustiveDrawResolverRegistry: PostActionExhaustiveDrawResolverRegistry,
     private val presentationPublisher: GamePresentationPublisher,
     componentRegistry: ComponentRegistry,
+    ids: IdSource = IdSource.RANDOM,
 ) : ExtensionGameCommandContext {
     /** 宣告並捨牌的共用流程。 */
     private val declareAndDiscardUseCase = DeclareAndDiscardUseCase(
@@ -51,6 +54,7 @@ class DefaultExtensionGameCommandContext(
         postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
         presentationPublisher = presentationPublisher,
         componentRegistry = componentRegistry,
+        ids = ids,
     )
 
     /** 移出手牌的共用流程。 */
@@ -59,6 +63,7 @@ class DefaultExtensionGameCommandContext(
         moduleRegistry = moduleRegistry,
         presentationPublisher = presentationPublisher,
         componentRegistry = componentRegistry,
+        ids = ids,
     )
 
     override suspend fun declareAndDiscard(

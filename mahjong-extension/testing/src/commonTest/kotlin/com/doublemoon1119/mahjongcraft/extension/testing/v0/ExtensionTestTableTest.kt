@@ -46,6 +46,32 @@ class ExtensionTestTableTest {
         assertEquals(400, facts.filterIsInstance<HistoryFact.MatchCompleted>().single().finalScoresByPlayerId.values.sum())
     }
 
+    /** 同樣的座位與種子打同樣的操作，兩張桌子在每個真人決定前的存檔與整場歷史完全相同。 */
+    @Test
+    fun `the same seed gives the same saves and history`() = runTest {
+        suspend fun play(): Pair<List<String>, List<HistoryFact>> {
+            val table = table(ExtensionTestSeat.Human, ExtensionTestSeat.Ai(), ExtensionTestSeat.Ai(), ExtensionTestSeat.Ai())
+            assertIs<Outcome.Success<Unit>>(table.start(seatOrder = table.playerIds()))
+            val saves = mutableListOf<String>()
+            while (true) {
+                table.runAutomatic()
+                val game = table.game() ?: break
+                if (game.isMatchOver) break
+                // 存檔包含房間、玩家、副露與開著的反應視窗，任何一個隨機產生都會讓兩次存檔不同。
+                saves += table.saveAndReload()
+                assertIs<Outcome.Success<Unit>>(table.decideForHuman(table.hostId))
+            }
+            return saves to table.historyFacts()
+        }
+
+        val (firstSaves, firstFacts) = play()
+        val (secondSaves, secondFacts) = play()
+
+        assertTrue(firstSaves.isNotEmpty())
+        assertEquals(firstSaves, secondSaves)
+        assertEquals(firstFacts, secondFacts)
+    }
+
     /** 自摸時其他每位玩家各付設定的點數。 */
     @Test
     fun `tsumo pays the configured amount from every other player`() = runTest {

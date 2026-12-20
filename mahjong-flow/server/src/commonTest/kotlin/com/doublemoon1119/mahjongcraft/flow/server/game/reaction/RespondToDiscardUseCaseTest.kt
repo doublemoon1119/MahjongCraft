@@ -24,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.step.DiscardReactionReso
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.PostActionExhaustiveDrawResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.turn.completeRiichiReservedWall
 import com.doublemoon1119.mahjongcraft.flow.server.game.turn.withFirstKanPhysicalWallLayout
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.ExtensionGameAction
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
@@ -1960,6 +1961,7 @@ class RespondToDiscardUseCaseTest {
                 module = fixtures.moduleRegistry.getModule(config),
                 discarderId = discarderId,
                 discardedTile = discardedTile,
+                ids = IdSource.RANDOM,
             ),
         )
         return MultiRonTable(south.id, west.id, north.id.takeIf { withNorthWinner }, discardedTile)

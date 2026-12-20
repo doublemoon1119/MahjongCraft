@@ -1752,7 +1752,8 @@ public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/Pendin
 }
 
 public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/PendingRuleDecision$Companion {
-	public final fun open (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionStep;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionTiming;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PendingRuleDecision;
+	public final fun open (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionStep;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionTiming;Lkotlin/uuid/Uuid;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PendingRuleDecision;
+	public static synthetic fun open$default (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PendingRuleDecision$Companion;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionStep;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionTiming;Lkotlin/uuid/Uuid;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PendingRuleDecision;
 }
 
 public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/PlayerDecisionIdentity {

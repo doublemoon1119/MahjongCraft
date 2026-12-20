@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.AppliedActionScori
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.rulecall.RuleComponentChecker
 import com.doublemoon1119.mahjongcraft.flow.server.game.rulecall.RuleHookResultValidator
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
@@ -74,6 +75,7 @@ internal object SelfDeclarationApplier {
      * @param incomingTile 觸發本次槓牌的牌張。
      * @param module 對局採用的規則模組。
      * @param componentRegistry 解析及驗證補牌組件的正式定義。
+     * @param ids 新副露識別碼的來源。
      * @return 已套用的動作與補牌結果，或規則拒絕結果。
      */
     fun apply(
@@ -83,10 +85,11 @@ internal object SelfDeclarationApplier {
         incomingTile: IdentifiedTile,
         module: MahjongRuleModule<*>,
         componentRegistry: ComponentRegistry,
+        ids: IdSource,
     ): Result {
         val scored = ActionScoringApplier.apply(
             before = state,
-            after = kanCandidateState(state, declarerId, kanAction, incomingTile, module, componentRegistry),
+            after = kanCandidateState(state, declarerId, kanAction, incomingTile, module, componentRegistry, ids),
             actorPlayerId = declarerId,
             action = kanAction,
             sourcePlayerId = null,
@@ -115,6 +118,7 @@ internal object SelfDeclarationApplier {
      * @param incomingTile 觸發本次動作的牌張。
      * @param module 對局採用的規則模組。
      * @param componentRegistry 初始化與驗證組件的正式定義。
+     * @param ids 新副露識別碼的來源。
      * @return 候選桌況。不是這三種動作或規則拒絕時為 null。
      */
     fun declaredState(
@@ -124,8 +128,9 @@ internal object SelfDeclarationApplier {
         incomingTile: IdentifiedTile,
         module: MahjongRuleModule<*>,
         componentRegistry: ComponentRegistry,
+        ids: IdSource,
     ): TableState? = when (action) {
-        is GameAction.Kan -> kanCandidateState(state, declarerId, action, incomingTile, module, componentRegistry)
+        is GameAction.Kan -> kanCandidateState(state, declarerId, action, incomingTile, module, componentRegistry, ids)
         is GameAction.Extension -> setAsideCandidateState(state, declarerId, action, module, componentRegistry)
         else -> null
     }
@@ -169,6 +174,7 @@ internal object SelfDeclarationApplier {
         incomingTile: IdentifiedTile,
         module: MahjongRuleModule<*>,
         componentRegistry: ComponentRegistry,
+        ids: IdSource,
     ): TableState {
         val declarer = state.players.first { it.id == declarerId }
         val handAfterMeld = when (kanAction.type) {
@@ -190,6 +196,7 @@ internal object SelfDeclarationApplier {
                     direction = RelativeDirection.Self,
                     publiclyRevealedTileIds = closedKanPubliclyRevealedTileIds(kanTiles, revealsClosedKanTiles),
                     faceDownTileIds = closedKanFaceDownTileIds(kanTiles),
+                    meldId = ids.next(),
                 )
             }
 

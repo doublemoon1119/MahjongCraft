@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.step.PostActionExhaustiv
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.WallRevealDecisionApplier
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.publishAdoptedSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.recordAbortiveDraw
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionContext
@@ -45,6 +46,7 @@ import kotlin.uuid.Uuid
  * @property postActionExhaustiveDrawResolverRegistry 捨牌完成後主動觸發途中流局的判定 registry。
  * @property presentationPublisher 對局 in-process 呈現觸發器。
  * @property componentRegistry 正式組件定義與純效果來源。
+ * @property ids 反應視窗識別碼的來源。
  */
 class DiscardTileUseCase(
     private val gameRepository: GameRepository,
@@ -53,6 +55,7 @@ class DiscardTileUseCase(
     private val postActionExhaustiveDrawResolverRegistry: PostActionExhaustiveDrawResolverRegistry,
     private val presentationPublisher: GamePresentationPublisher,
     private val componentRegistry: ComponentRegistry,
+    private val ids: IdSource = IdSource.RANDOM,
 ) {
     /**
      * 執行捨牌邏輯。
@@ -162,7 +165,7 @@ class DiscardTileUseCase(
                         val updatedPlayers = state.players.map { if (it.id == playerId) updatedPlayer else it }
                         val stateAfterDiscard = state.copy(players = updatedPlayers, discardOrder = state.discardOrder + tileId)
 
-                        val resolved = DiscardReactionResolver.resolve(stateAfterDiscard, module, playerId, discardedTile)
+                        val resolved = DiscardReactionResolver.resolve(stateAfterDiscard, module, playerId, discardedTile, ids)
                         if (resolved.pendingReaction != null) {
                             return@updateConcluding resolved to Outcome.Success(DiscardResult(resolved, abortiveDrawReason = null))
                         }

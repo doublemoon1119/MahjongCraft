@@ -22,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.step.PostActionExhaustiv
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.WallRevealDecisionApplier
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.publishAdoptedSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.recordAbortiveDraw
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionContext
@@ -44,6 +45,7 @@ import kotlin.uuid.Uuid
  * @property postActionExhaustiveDrawResolverRegistry 動作後途中流局判定。
  * @property presentationPublisher 對局呈現發布器。
  * @property componentRegistry 正式組件定義與純效果來源。
+ * @property ids 反應視窗識別碼的來源。
  */
 class DeclareAndDiscardUseCase(
     private val gameRepository: GameRepository,
@@ -52,6 +54,7 @@ class DeclareAndDiscardUseCase(
     private val postActionExhaustiveDrawResolverRegistry: PostActionExhaustiveDrawResolverRegistry,
     private val presentationPublisher: GamePresentationPublisher,
     private val componentRegistry: ComponentRegistry,
+    private val ids: IdSource = IdSource.RANDOM,
 ) {
     /**
      * 驗證並原子套用宣告與捨牌。
@@ -186,7 +189,7 @@ class DeclareAndDiscardUseCase(
                 ),
                 source = "declarationDiscardPolicy",
             )
-            val resolved = DiscardReactionResolver.resolve(updatedState, module, playerId, discard.tile)
+            val resolved = DiscardReactionResolver.resolve(updatedState, module, playerId, discard.tile, ids)
             if (resolved.pendingReaction != null) {
                 return@invocation resolved to Outcome.Success(InvocationResult(resolved, costScoring, abortiveDrawReason = null))
             }

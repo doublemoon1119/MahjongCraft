@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.abort.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.abortIfCurrent
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.RuleFailureLedger
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import kotlin.uuid.Uuid
 
@@ -20,12 +21,14 @@ import kotlin.uuid.Uuid
  * @property moduleRegistry 依桌況設定取得規則模組。
  * @property resolverRegistry 取得規則提供的選擇流程解析器。
  * @property abortGameHandler 規則契約無法安全繼續時，以失敗交易讀到的對局版本為條件中止它。
+ * @property ids 規則選擇視窗識別碼的來源。
  */
 class BeginRuleDecisionUseCase(
     private val gameRepository: GameRepository,
     private val moduleRegistry: MahjongModuleRegistry,
     private val resolverRegistry: RuleDecisionResolverRegistry,
     private val abortGameHandler: GameAbortHandler,
+    private val ids: IdSource = IdSource.RANDOM,
 ) {
     /**
      * 在 [timing] 開啟規則選擇視窗。規則不需要選擇時不改變對局。
@@ -64,7 +67,7 @@ class BeginRuleDecisionUseCase(
                     if (game.pendingTransition != null || game.pendingRuleDecision != null) {
                         return@updateGame game to BeginUpdate(Outcome.Success(false), emptyList())
                     }
-                    val opened = RuleDecisionWindows.open(game, timing, moduleRegistry.getModule(game.tableState.config), resolverRegistry)
+                    val opened = RuleDecisionWindows.open(game, timing, moduleRegistry.getModule(game.tableState.config), resolverRegistry, ids)
                     opened.game to BeginUpdate(Outcome.Success(opened.game.pendingRuleDecision != null), opened.historyDrafts)
                 }
             }

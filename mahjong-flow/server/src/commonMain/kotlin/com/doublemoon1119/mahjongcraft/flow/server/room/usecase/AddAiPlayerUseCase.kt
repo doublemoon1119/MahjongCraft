@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.ai.BuiltInAiStrategyKeys
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomError
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.flow.server.room.RoomRosterChangePolicy
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
 import kotlin.uuid.Uuid
@@ -17,11 +18,13 @@ import kotlin.uuid.Uuid
  * @property roomRepository 權威房間數據倉庫。
  * @property strategyRegistry 確認 AI 策略已登記。未登記的 key 不會寫入房間。
  * @property rosterPolicy 不讀取外部狀態的名冊位置限制。
+ * @property ids 新加入 AI 玩家識別碼的來源。
  */
 class AddAiPlayerUseCase(
     private val roomRepository: RoomRepository,
     private val strategyRegistry: MahjongAiStrategyRegistry,
     private val rosterPolicy: RoomRosterChangePolicy = RoomRosterChangePolicy.UNRESTRICTED,
+    private val ids: IdSource = IdSource.RANDOM,
 ) {
     /**
      * 執行新增 AI 玩家邏輯。
@@ -49,7 +52,7 @@ class AddAiPlayerUseCase(
                 room.isFull -> room to Outcome.Error(RoomError.RoomIsFull(roomId))
                 else -> {
                     // 產生 AI 的 Uuid 並更新領域模型
-                    val aiId = Uuid.random()
+                    val aiId = ids.next()
                     val updatedRoom = room.copy(
                         playerIds = room.playerIds + aiId,
                         aiPlayerStrategyKeys = room.aiPlayerStrategyKeys + (aiId to resolvedStrategyKey),

@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionWinOut
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionResolution
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionWin
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
@@ -65,6 +66,7 @@ class RuleDecisionWindowsTest {
             module = module,
             resolverRegistry = RuleDecisionResolverRegistry(),
             sortsHand = { false },
+            ids = IdSource.RANDOM,
         )
 
         assertEquals(outcome, advanced.ruleDecisionWin)
@@ -84,6 +86,7 @@ class RuleDecisionWindowsTest {
             module = module,
             resolverRegistry = RuleDecisionResolverRegistry(),
             sortsHand = { false },
+            ids = IdSource.RANDOM,
         )
 
         assertNull(advanced.pendingTransition)
@@ -103,6 +106,7 @@ class RuleDecisionWindowsTest {
             module = module,
             resolverRegistry = RuleDecisionResolverRegistry(),
             sortsHand = { false },
+            ids = IdSource.RANDOM,
         )
 
         assertEquals(PendingGameTransition.SettleExhaustiveDraw, advanced.pendingTransition)
@@ -129,6 +133,7 @@ class RuleDecisionWindowsTest {
                 module = module,
                 resolverRegistry = RuleDecisionResolverRegistry(),
                 sortsHand = { false },
+                ids = IdSource.RANDOM,
             )
         }
     }
@@ -146,6 +151,7 @@ class RuleDecisionWindowsTest {
                 module = module,
                 resolverRegistry = RuleDecisionResolverRegistry(),
                 sortsHand = { false },
+                ids = IdSource.RANDOM,
             )
         }
     }
@@ -165,6 +171,7 @@ class RuleDecisionWindowsTest {
                 module = module,
                 resolverRegistry = RuleDecisionResolverRegistry(),
                 sortsHand = { false },
+                ids = IdSource.RANDOM,
             )
         }
     }
@@ -185,6 +192,7 @@ class RuleDecisionWindowsTest {
                     module = module,
                     resolverRegistry = RuleDecisionResolverRegistry(),
                     sortsHand = { false },
+                    ids = IdSource.RANDOM,
                 )
             }
         }
@@ -211,6 +219,7 @@ class RuleDecisionWindowsTest {
                 module = module,
                 resolverRegistry = RuleDecisionResolverRegistry(),
                 sortsHand = { false },
+                ids = IdSource.RANDOM,
             )
         }
     }
@@ -235,6 +244,7 @@ class RuleDecisionWindowsTest {
             module = module,
             resolverRegistry = RuleDecisionResolverRegistry(),
             sortsHand = { it == winner.id },
+            ids = IdSource.RANDOM,
         )
 
         val hands = advanced.tableState.players.associate { player -> player.id to player.hand.tiles.map { it.tile } }
@@ -280,6 +290,7 @@ class RuleDecisionWindowsTest {
                 module = module,
                 resolverRegistry = RuleDecisionResolverRegistry(),
                 sortsHand = { false },
+                ids = IdSource.RANDOM,
             )
         }
     }
@@ -298,6 +309,7 @@ class RuleDecisionWindowsTest {
                 module = module,
                 resolverRegistry = RuleDecisionResolverRegistry(),
                 sortsHand = { false },
+                ids = IdSource.RANDOM,
             )
         }
 
@@ -321,6 +333,7 @@ class RuleDecisionWindowsTest {
                 module = module,
                 resolverRegistry = RuleDecisionResolverRegistry(),
                 sortsHand = { false },
+                ids = IdSource.RANDOM,
             )
         }
     }

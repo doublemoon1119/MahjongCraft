@@ -1,9 +1,11 @@
 package com.doublemoon1119.mahjongcraft.flow.server.room.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoomAdmissionState
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomError
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.MembershipAttempt
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.publishedVenue
@@ -18,10 +20,12 @@ import kotlin.uuid.Uuid
  *
  * @property authoritativeStateStore Room 與 Game 共用的權威狀態儲存。
  * @property membershipRepository 玩家唯一場地歸屬倉庫。
+ * @property ids 這次房間識別碼的來源。
  */
 class CreateRoomUseCase(
     private val authoritativeStateStore: AuthoritativeStateStore,
     private val membershipRepository: PlayerMembershipRepository,
+    private val ids: IdSource = IdSource.RANDOM,
 ) {
     /**
      * 使用完整規則與流程設定建立房間。
@@ -61,6 +65,7 @@ class CreateRoomUseCase(
                                 playerIds = listOf(hostId),
                                 readyPlayerIds = emptyList(),
                                 aiPlayerStrategyKeys = if (hostAiStrategyKey == null) emptyMap() else mapOf(hostId to hostAiStrategyKey),
+                                admission = RoomAdmissionState(instanceId = ids.next()),
                             )
                             AuthoritativeStateUpdate(
                                 state = state.copy(rooms = state.rooms + (roomId to newRoom)),

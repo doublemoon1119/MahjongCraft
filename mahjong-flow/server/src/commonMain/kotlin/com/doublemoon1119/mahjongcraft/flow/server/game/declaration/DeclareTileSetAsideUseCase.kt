@@ -18,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.step.TileSetAsideResolve
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.publishAdoptedSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.recordingPresentedSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.tableSteps
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionContext
@@ -43,12 +44,14 @@ import kotlin.uuid.Uuid
  * @property moduleRegistry 麻將規則模組註冊中心。
  * @property presentationPublisher 對局 in-process 呈現觸發器。
  * @property componentRegistry 正式組件定義與純效果來源。
+ * @property ids 搶和視窗識別碼的來源。
  */
 class DeclareTileSetAsideUseCase(
     private val gameRepository: GameRepository,
     private val moduleRegistry: MahjongModuleRegistry,
     private val presentationPublisher: GamePresentationPublisher,
     private val componentRegistry: ComponentRegistry,
+    private val ids: IdSource = IdSource.RANDOM,
 ) {
     /**
      * 執行宣告。
@@ -103,7 +106,7 @@ class DeclareTileSetAsideUseCase(
         if (action !in legalActions) return illegal
         val setAsideTile = module.tileSetAsideBy(declarer, action) ?: return illegal
 
-        return when (val resolution = TileSetAsideResolver.resolve(state, playerId, action, setAsideTile, module, componentRegistry = componentRegistry)) {
+        return when (val resolution = TileSetAsideResolver.resolve(state, playerId, action, setAsideTile, module, componentRegistry = componentRegistry, ids = ids)) {
             is TileSetAsideResolver.Resolution.RobbingWindowOpened -> resolution.tableState to Outcome.Success(
                 value = SetAsideResult(
                     tableState = resolution.tableState,
@@ -127,7 +130,7 @@ class DeclareTileSetAsideUseCase(
             is TileSetAsideResolver.Resolution.Applied -> {
                 val applied = resolution.applied
                 val followUp = if (applied.drawnTiles.isNotEmpty()) {
-                    DrawFollowUpApplier.run(applied.tableState, playerId, DrawSource.Supplemental(action), applied.drawnTiles, module, componentRegistry = componentRegistry)
+                    DrawFollowUpApplier.run(applied.tableState, playerId, DrawSource.Supplemental(action), applied.drawnTiles, module, componentRegistry = componentRegistry, ids = ids)
                 } else {
                     null
                 }

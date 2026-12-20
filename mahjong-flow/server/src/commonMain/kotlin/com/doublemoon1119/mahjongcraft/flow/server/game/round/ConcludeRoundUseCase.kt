@@ -21,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.RuleFailureLe
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionWindows
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.isSameRoundAs
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
@@ -48,6 +49,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
  * @property resolution 和牌後本局要不要繼續的判定。
  * @property ruleDecisionResolverRegistry 取得規則提供的選擇流程。
  * @property abortGameHandler 規則契約無法安全繼續時，以交易讀到的對局版本為條件中止它。
+ * @property ids 規則選擇視窗識別碼的來源。
  */
 class ConcludeRoundUseCase(
     private val gameRepository: GameRepository,
@@ -55,6 +57,7 @@ class ConcludeRoundUseCase(
     private val resolution: WinRoundContinuationResolution,
     private val ruleDecisionResolverRegistry: RuleDecisionResolverRegistry,
     private val abortGameHandler: GameAbortHandler,
+    private val ids: IdSource = IdSource.RANDOM,
 ) {
     /**
      * 接手 [transition]。
@@ -177,7 +180,7 @@ class ConcludeRoundUseCase(
                     } ?: game.roundAccounting,
                     concludedWinSettlement = null,
                 )
-                val opened = RuleDecisionWindows.open(continued, RuleDecisionTiming.WIN_CONTINUES, module, ruleDecisionResolverRegistry)
+                val opened = RuleDecisionWindows.open(continued, RuleDecisionTiming.WIN_CONTINUES, module, ruleDecisionResolverRegistry, ids)
                 val wait = PendingGameTransition.AwaitContinuationPresentation(instance = game.nextDecisionRevision())
                 val waiting = opened.game.copy(pendingTransition = wait)
                 waiting to Update(Result.Continued(waiting, directive, wait, wallExhausted), listOf(resolved) + opened.historyDrafts)
