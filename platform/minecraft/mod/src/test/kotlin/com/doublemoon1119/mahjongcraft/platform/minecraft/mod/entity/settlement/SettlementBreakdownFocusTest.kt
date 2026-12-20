@@ -76,10 +76,22 @@ class SettlementBreakdownFocusTest {
         focus.update(start + 1.0, settled, turnOrder, gazed = null)
         focus.update(start + 2.0, settled, turnOrder, gazed = "c")
 
-        assertEquals(1f, focus.update(start + 2.0 + turnC * 2, settled, turnOrder, gazed = "c")["c"])
+        assertEquals(1f, focus.drawEveryTick(start + 2.0, start + 2.0 + turnC * 2, gazed = "c")["c"])
         assertEquals(SettlementBreakdownIndicator(count = 2, current = 1, progress = 0f), focus.indicator)
         focus.update(start + 3.0 + turnC * 2, settled, turnOrder, gazed = "b")
         assertEquals(1, focus.indicator?.current)
+    }
+
+    /** 蹲著看一行時把面板轉出畫面，面板不在畫面上的這段時間照常播放，回到畫面時不再停住。 */
+    @Test
+    fun `time away from the screen is played even after a pause`() {
+        val focus = SettlementBreakdownFocus<String>()
+        val gazedAt = start + 1.0
+        focus.update(start, settled, turnOrder, gazed = null)
+        focus.update(gazedAt, settled, turnOrder, gazed = "c")
+
+        focus.update(gazedAt + turnC / 2, settled, turnOrder, gazed = null)
+        assertEquals(SettlementBreakdownIndicator(count = 2, current = 1, progress = 0.5f), focus.indicator)
     }
 
     /** 視線離開後從停住的地方繼續，播完換下一位。 */
@@ -90,7 +102,7 @@ class SettlementBreakdownFocusTest {
         focus.update(start, settled, turnOrder, gazed = null)
         focus.update(gazedAt, settled, turnOrder, gazed = "c")
         val leftAt = gazedAt + 100.0
-        focus.update(leftAt, settled, turnOrder, gazed = "c")
+        focus.drawEveryTick(gazedAt, leftAt, gazed = "c")
         focus.update(leftAt, settled, turnOrder, gazed = null)
 
         focus.update(leftAt + turnC / 2, settled, turnOrder, gazed = null)
@@ -107,7 +119,7 @@ class SettlementBreakdownFocusTest {
         focus.update(start, settled, turnOrder, gazed = null)
         focus.update(halfway, settled, turnOrder, gazed = null, holding = true)
 
-        assertEquals(1f, focus.update(halfway + turnA * 3, settled, turnOrder, gazed = null, holding = true)["a"])
+        assertEquals(1f, focus.drawEveryTick(halfway, halfway + turnA * 3, gazed = null, holding = true)["a"])
         assertEquals(0.5f, focus.indicator?.progress)
         focus.update(halfway + turnA * 3, settled, turnOrder, gazed = null)
         focus.update(halfway + turnA * 3 + turnA / 2, settled, turnOrder, gazed = null)
@@ -124,5 +136,23 @@ class SettlementBreakdownFocusTest {
         val resumed = focus.update(start + done + done / 2, settled, turnOrder, gazed = "a").getValue("a")
 
         assertEquals(halfway, resumed)
+    }
+
+    /**
+     * 從 [from] 到 [to] 每個 tick 畫一次面板，像面板一直在畫面上一樣。
+     *
+     * @param from 上一次畫面的 tick。
+     * @param to 最後一次畫面的 tick。
+     * @param gazed 這段時間玩家看著的那一行。
+     * @param holding 這段時間玩家是否看著明細區。
+     * @return 最後一次畫面的展開程度。
+     */
+    private fun SettlementBreakdownFocus<String>.drawEveryTick(from: Double, to: Double, gazed: String?, holding: Boolean = false): Map<String, Float> {
+        var tick = from
+        while (tick + 1.0 < to) {
+            tick += 1.0
+            update(tick, settled, turnOrder, gazed = gazed, holding = holding)
+        }
+        return update(to, settled, turnOrder, gazed = gazed, holding = holding)
     }
 }
