@@ -50,6 +50,17 @@ chain from the stored version before running any step, so a newer version or a m
 is changed, and the error names the format. Stored JSON objects use `migrateJson`; Minecraft NBT uses the mod's
 `migrateNbt`.
 
+The SQLite history database uses the same shape at three levels, each with its own version:
+
+- **The database** records its version in a version row. Opening an older file runs the SQL steps, the
+  version update and a check of the resulting tables in one transaction, so a failure leaves the file as it
+  was. A newer file, a missing step or an invalid version row is refused before anything is written.
+- **Each pending event row** records its payload version. Rows are upgraded when read, so archiving and
+  comparisons always see the current event. A row this build cannot read stays in the database and holds
+  back only its own match.
+- **Each archived replay row** records its storage version, which decides how the stored bytes are
+  unpacked. A replay with an unknown version is reported as unreadable and kept unchanged.
+
 Extensions version their own stored payloads. A persistence definition, such as a rule configuration or a tile
 component, takes a `PersistenceDtoVersioning` with its current version and one JSON step per older version. The
 registry writes the current version beside the payload, upgrades older payloads before decoding them, and
