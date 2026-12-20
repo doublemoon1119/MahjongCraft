@@ -1,0 +1,37 @@
+[rules]
+    selectable = [ "mahjongcraft:taiwan", "mahjongcraft:riichi" ]
+
+[player-disconnection]
+    policy = "leave_after_timeout"
+    timeout-seconds = 45
+
+[inactive-players]
+    rounds = 5
+
+[offline-players]
+    pause-timeout-seconds = 600
+
+[ai-player]
+    missing-policy = "continue_match"
+
+[table]
+    break-policy = "allow_waiting_room_only"
+    orphaned-policy = "keep_and_warn"
+
+[mahjong-tile]
+    physical-collision-enabled = false
+
+[history]
+    enabled = false
+    include-ai-matches = false
+    include-interrupted-matches = true
+    query-enabled = false
+    allow-admin-query = false
+    query-minimum-interval-ms = 500
+    query-max-outstanding = 12
+    query-rejection-reply-interval-ms = 2000
+    max-matches = 250
+    retention-days = 120
+
+    [history.sqlite]
+        max-disk-mib = 512

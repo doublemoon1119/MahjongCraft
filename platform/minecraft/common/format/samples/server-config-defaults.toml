@@ -1,0 +1,37 @@
+[rules]
+    selectable = [ ]
+
+[player-disconnection]
+    policy = "leave_immediately"
+    timeout-seconds = 30
+
+[inactive-players]
+    rounds = 2
+
+[offline-players]
+    pause-timeout-seconds = 0
+
+[ai-player]
+    missing-policy = "abort_match"
+
+[table]
+    break-policy = "deny_while_occupied"
+    orphaned-policy = "remove_all"
+
+[mahjong-tile]
+    physical-collision-enabled = true
+
+[history]
+    enabled = true
+    include-ai-matches = true
+    include-interrupted-matches = false
+    query-enabled = true
+    allow-admin-query = true
+    query-minimum-interval-ms = 250
+    query-max-outstanding = 32
+    query-rejection-reply-interval-ms = 1000
+    max-matches = 100
+    retention-days = 90
+
+    [history.sqlite]
+        max-disk-mib = 256

@@ -52,6 +52,33 @@ object FormatContractFiles {
     }
 
     /**
+     * 比對一個以文字描述內容的位元組檔，例如資料庫檔：位元組每次產生都不同（例如含隨機 ID 或壓縮結果），描述文字則每次相同。
+     *
+     * - 一般測試比對描述文字，並要求位元組檔存在。位元組檔的內容由呼叫端另外讀回檢查。
+     * - 更新模式下，描述改變或位元組檔不存在時兩個檔一起改寫。描述沒變時保留原本的位元組檔，更新不會產生無意義的改動。
+     *
+     * @param bytesPath 位元組檔相對於格式檔資料夾的路徑，以 `/` 分隔。
+     * @param actualBytes 目前程式寫出的位元組。
+     * @param descriptionPath 描述文字檔相對於格式檔資料夾的路徑，以 `/` 分隔。
+     * @param actualDescription 目前寫出內容的描述。
+     * @throws AssertionError 描述不一致或任一檔案不存在，且不是更新模式時拋出。
+     */
+    fun assertDescribedBytes(bytesPath: String, actualBytes: ByteArray, descriptionPath: String, actualDescription: String) {
+        val bytesFile = resolve(bytesPath)
+        val descriptionFile = resolve(descriptionPath)
+        val description = actualDescription.encodeToByteArray()
+        if (updating) {
+            if (readOrNull(bytesFile) == null || readOrNull(descriptionFile)?.contentEquals(description) != true) {
+                write(bytesFile, actualBytes)
+                write(descriptionFile, description)
+            }
+            return
+        }
+        assertBytes(descriptionPath, description)
+        if (readOrNull(bytesFile) == null) throw AssertionError("Format contract file $bytesFile is missing. $UPDATE_HINT")
+    }
+
+    /**
      * 讀取已提交的檔案，給讀回測試使用。
      *
      * @param relativePath 相對於格式檔資料夾的路徑，以 `/` 分隔。
