@@ -1,6 +1,9 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.migration
 
 import com.doublemoon1119.mahjongcraft.format.persistence.core.PersistenceEnvelopeDto
+import com.doublemoon1119.mahjongcraft.format.persistence.version.InvalidPersistenceSchemaVersionException
+import com.doublemoon1119.mahjongcraft.format.persistence.version.MissingPersistenceMigrationException
+import com.doublemoon1119.mahjongcraft.format.persistence.version.UnsupportedPersistenceSchemaVersionException
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put

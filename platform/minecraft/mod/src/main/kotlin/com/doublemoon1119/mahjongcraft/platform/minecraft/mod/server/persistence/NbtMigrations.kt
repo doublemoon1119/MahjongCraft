@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence
 
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.ConsecutiveMigrations
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.PersistenceVersionException
+import com.doublemoon1119.mahjongcraft.format.persistence.version.ConsecutiveMigrations
+import com.doublemoon1119.mahjongcraft.format.persistence.version.PersistenceVersionException
 import net.minecraft.nbt.CompoundTag
 
 /**

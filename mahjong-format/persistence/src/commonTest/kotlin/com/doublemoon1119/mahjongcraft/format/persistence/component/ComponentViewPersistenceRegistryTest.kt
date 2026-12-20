@@ -11,8 +11,8 @@ import com.doublemoon1119.mahjongcraft.format.persistence.core.persistenceJson
 import com.doublemoon1119.mahjongcraft.format.persistence.game.TileFaceViewPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.game.toPersistenceDto
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.MissingPersistenceMigrationException
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.UnsupportedPersistenceSchemaVersionException
+import com.doublemoon1119.mahjongcraft.format.persistence.version.MissingPersistenceMigrationException
+import com.doublemoon1119.mahjongcraft.format.persistence.version.UnsupportedPersistenceSchemaVersionException
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentViewSet

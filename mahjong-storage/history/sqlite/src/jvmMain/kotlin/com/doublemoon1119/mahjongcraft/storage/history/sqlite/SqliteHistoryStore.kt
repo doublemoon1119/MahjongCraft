@@ -9,7 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryDiskUs
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetentionCandidate
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStore
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStoredMatchState
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.ConsecutiveMigrations
+import com.doublemoon1119.mahjongcraft.format.persistence.version.ConsecutiveMigrations
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.db.HistoryDatabase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred

@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.v0
 
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.ConsecutiveMigrations
+import com.doublemoon1119.mahjongcraft.format.persistence.version.ConsecutiveMigrations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableControllerState
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.StringTag

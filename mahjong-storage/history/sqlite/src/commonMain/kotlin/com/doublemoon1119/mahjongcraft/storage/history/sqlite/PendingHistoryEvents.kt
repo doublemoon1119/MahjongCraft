@@ -4,11 +4,11 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.History
 import com.doublemoon1119.mahjongcraft.format.persistence.core.persistenceJson
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryOutboxEventPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceMapper
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.ConsecutiveMigrations
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.MissingPersistenceMigrationException
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.PersistenceVersionException
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.UnsupportedPersistenceSchemaVersionException
 import com.doublemoon1119.mahjongcraft.format.persistence.migration.buildBuiltInHistoryEventMigrations
+import com.doublemoon1119.mahjongcraft.format.persistence.version.ConsecutiveMigrations
+import com.doublemoon1119.mahjongcraft.format.persistence.version.MissingPersistenceMigrationException
+import com.doublemoon1119.mahjongcraft.format.persistence.version.PersistenceVersionException
+import com.doublemoon1119.mahjongcraft.format.persistence.version.UnsupportedPersistenceSchemaVersionException
 import kotlinx.serialization.json.JsonObject
 
 /**

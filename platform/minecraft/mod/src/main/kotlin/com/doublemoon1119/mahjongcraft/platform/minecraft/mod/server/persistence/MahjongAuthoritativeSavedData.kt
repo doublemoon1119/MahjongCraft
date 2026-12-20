@@ -4,8 +4,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeSavePublic
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSaveTarget
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.PreparedAuthoritativeSave
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.ConsecutiveMigrations
 import com.doublemoon1119.mahjongcraft.format.persistence.state.AuthoritativeStatePersistenceCodec
+import com.doublemoon1119.mahjongcraft.format.persistence.version.ConsecutiveMigrations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadataCodec

@@ -8,9 +8,9 @@ import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.Typed
 import com.doublemoon1119.mahjongcraft.format.persistence.core.PersistenceDtoRegistry
 import com.doublemoon1119.mahjongcraft.format.persistence.migration.PersistenceMigration
 import com.doublemoon1119.mahjongcraft.format.persistence.migration.PersistenceMigrationRegistry
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.UnsupportedPersistenceSchemaVersionException
 import com.doublemoon1119.mahjongcraft.format.persistence.migration.buildBuiltInPersistenceMigrationRegistry
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRegistries
+import com.doublemoon1119.mahjongcraft.format.persistence.version.UnsupportedPersistenceSchemaVersionException
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledComponentValidator

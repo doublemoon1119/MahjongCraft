@@ -3,8 +3,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistenc
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.ConsecutiveMigrations
 import com.doublemoon1119.mahjongcraft.format.persistence.state.AuthoritativeStatePersistenceCodec
+import com.doublemoon1119.mahjongcraft.format.persistence.version.ConsecutiveMigrations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadataCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.dimensionDataStorage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.saveToFile

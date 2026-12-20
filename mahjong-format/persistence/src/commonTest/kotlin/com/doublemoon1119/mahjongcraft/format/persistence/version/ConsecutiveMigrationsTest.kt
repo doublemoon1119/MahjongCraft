@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.format.persistence.migration
+package com.doublemoon1119.mahjongcraft.format.persistence.version
 
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive

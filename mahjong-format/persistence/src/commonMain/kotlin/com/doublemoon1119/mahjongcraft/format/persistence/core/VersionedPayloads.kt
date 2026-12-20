@@ -2,8 +2,8 @@ package com.doublemoon1119.mahjongcraft.format.persistence.core
 
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.PersistenceDtoVersioning
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.TypedPersistenceDto
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.ConsecutiveMigrations
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.PersistenceVersionException
+import com.doublemoon1119.mahjongcraft.format.persistence.version.ConsecutiveMigrations
+import com.doublemoon1119.mahjongcraft.format.persistence.version.PersistenceVersionException
 import kotlinx.serialization.json.JsonObject
 
 /**

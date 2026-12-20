@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.Persi
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.PersistenceDtoDefinition
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.TypedPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0.PersistenceDtoRegistrar
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.PersistenceVersionException
+import com.doublemoon1119.mahjongcraft.format.persistence.version.PersistenceVersionException
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.JsonObject

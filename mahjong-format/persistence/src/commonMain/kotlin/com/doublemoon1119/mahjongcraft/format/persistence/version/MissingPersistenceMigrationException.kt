@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.format.persistence.migration
+package com.doublemoon1119.mahjongcraft.format.persistence.version
 
 /**
  * 升級鏈在兩個相鄰版本之間缺少一步。

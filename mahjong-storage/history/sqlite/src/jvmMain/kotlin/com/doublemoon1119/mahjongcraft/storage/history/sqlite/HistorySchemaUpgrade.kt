@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
 import app.cash.sqldelight.db.SqlDriver
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.ConsecutiveMigrations
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.InvalidPersistenceSchemaVersionException
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.MissingPersistenceMigrationException
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.PersistenceVersionException
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.UnsupportedPersistenceSchemaVersionException
+import com.doublemoon1119.mahjongcraft.format.persistence.version.ConsecutiveMigrations
+import com.doublemoon1119.mahjongcraft.format.persistence.version.InvalidPersistenceSchemaVersionException
+import com.doublemoon1119.mahjongcraft.format.persistence.version.MissingPersistenceMigrationException
+import com.doublemoon1119.mahjongcraft.format.persistence.version.PersistenceVersionException
+import com.doublemoon1119.mahjongcraft.format.persistence.version.UnsupportedPersistenceSchemaVersionException
 import java.nio.file.Path
 import java.sql.Connection
 

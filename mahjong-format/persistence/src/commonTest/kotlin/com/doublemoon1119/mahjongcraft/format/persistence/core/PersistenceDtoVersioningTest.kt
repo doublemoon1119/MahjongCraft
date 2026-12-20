@@ -3,10 +3,10 @@ package com.doublemoon1119.mahjongcraft.format.persistence.core
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.PersistenceDtoDefinition
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.PersistenceDtoVersioning
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.TypedPersistenceDto
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.InvalidPersistenceSchemaVersionException
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.MissingPersistenceMigrationException
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.UnsupportedPersistenceSchemaVersionException
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.emptyPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.format.persistence.version.InvalidPersistenceSchemaVersionException
+import com.doublemoon1119.mahjongcraft.format.persistence.version.MissingPersistenceMigrationException
+import com.doublemoon1119.mahjongcraft.format.persistence.version.UnsupportedPersistenceSchemaVersionException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject

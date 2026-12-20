@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.character
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.ConsecutiveMigrations
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.PersistenceVersionException
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.migrateJson
+import com.doublemoon1119.mahjongcraft.format.persistence.version.ConsecutiveMigrations
+import com.doublemoon1119.mahjongcraft.format.persistence.version.PersistenceVersionException
+import com.doublemoon1119.mahjongcraft.format.persistence.version.migrateJson
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.json.Json

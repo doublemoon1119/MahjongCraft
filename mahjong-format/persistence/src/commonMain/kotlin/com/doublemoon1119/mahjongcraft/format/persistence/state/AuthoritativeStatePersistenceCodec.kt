@@ -8,12 +8,12 @@ import com.doublemoon1119.mahjongcraft.format.persistence.core.PersistenceEnvelo
 import com.doublemoon1119.mahjongcraft.format.persistence.core.persistenceJson
 import com.doublemoon1119.mahjongcraft.format.persistence.core.requireNoDuplicateJsonKeys
 import com.doublemoon1119.mahjongcraft.format.persistence.history.SkippedHistoryEventReporter
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.ConsecutiveMigrations
 import com.doublemoon1119.mahjongcraft.format.persistence.migration.PersistenceMigrationRegistry
 import com.doublemoon1119.mahjongcraft.format.persistence.migration.buildBuiltInHistoryRecordingMigrations
 import com.doublemoon1119.mahjongcraft.format.persistence.migration.buildBuiltInPersistenceMigrationRegistry
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.migrateJson
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRegistries
+import com.doublemoon1119.mahjongcraft.format.persistence.version.ConsecutiveMigrations
+import com.doublemoon1119.mahjongcraft.format.persistence.version.migrateJson
 import com.doublemoon1119.mahjongcraft.logic.component.table.platform.AuthoritativeComponentValidator
 import kotlinx.serialization.json.JsonObject
 

@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.format.persistence.migration
+package com.doublemoon1119.mahjongcraft.format.persistence.version
 
 /**
  * 保存資料的版本比目前程式支援的版本新，通常是較新的 MahjongCraft 寫出的。

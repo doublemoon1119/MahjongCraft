@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.format.persistence.migration
 
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryOutboxEventPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.version.ConsecutiveMigrations
 import kotlinx.serialization.json.JsonObject
 
 /**
